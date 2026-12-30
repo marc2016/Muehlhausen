@@ -94,7 +94,7 @@ check_change() {
     check_issue "$change" "$n"
   done
   [ "$failures" -eq "$before" ] || return 0
-  echo "ok: $change -> $(sed 's/^/#/' <<<"$numbers" | paste -sd ' ')"
+  echo "ok: $change -> #${numbers//$'\n'/ #}"
 }
 
 # Active changes.

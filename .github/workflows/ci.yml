@@ -1,0 +1,212 @@
+name: CI
+
+# Verifies every push and pull request. After the checks have passed, the two
+# container images (frontend and backend) are built, started together and checked
+# from the outside, and then built for all platforms. They are published to the
+# GitHub Container Registry only from main and from version tags, always both.
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Runs on main and on tags always finish, because they publish images.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && github.ref_type != 'tag' }}
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+      - name: Build and test
+        run: ./mvnw --batch-mode --no-transfer-progress verify
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Lint
+        run: npm run lint
+      - name: Check formatting
+        run: npm run format:check
+      - name: Type check
+        run: npm run typecheck
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
+
+  scripts:
+    name: Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check the shell scripts
+        run: shellcheck scripts/*.sh
+      - name: Test the issue status script
+        run: scripts/sync-issue-status.test.sh
+
+  images:
+    name: Container images
+    needs: [backend, frontend, scripts]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUBLISH: ${{ github.event_name == 'push' && (github.ref_type == 'tag' || github.ref == 'refs/heads/main') }}
+      PLATFORMS: linux/amd64,linux/arm64
+      # The same rules for both images, so that they always carry the same tags.
+      # Pre-release tags such as v1.2.3-rc.1 only produce their full version.
+      TAG_RULES: |
+        type=raw,value=edge,enable=${{ github.ref == 'refs/heads/main' }}
+        type=sha,prefix=sha-,enable=${{ github.ref == 'refs/heads/main' }}
+        type=semver,pattern={{version}}
+        type=semver,pattern={{major}}.{{minor}}
+        type=raw,value=latest,enable=${{ github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+
+      # v1.2.3 becomes 1.2.3; every other build is a development build.
+      - name: Derive the version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; else version="0.0.0-dev"; fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Derive tags and labels of the backend image
+        id: meta-backend
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/marc2016/muehlhausen-backend
+          flavor: latest=false
+          tags: ${{ env.TAG_RULES }}
+          labels: |
+            org.opencontainers.image.title=Mühlhausen backend
+            org.opencontainers.image.description=The server of the Mühlhausen pixel game
+            org.opencontainers.image.version=${{ env.VERSION }}
+
+      - name: Derive tags and labels of the frontend image
+        id: meta-frontend
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/marc2016/muehlhausen-frontend
+          flavor: latest=false
+          tags: ${{ env.TAG_RULES }}
+          labels: |
+            org.opencontainers.image.title=Mühlhausen frontend
+            org.opencontainers.image.description=The Mühlhausen pixel game and the web server that forwards the API to the backend
+            org.opencontainers.image.version=${{ env.VERSION }}
+
+      # ---- Test both images together, on the runner's own architecture --------
+      - name: Build the backend image for the smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          load: true
+          tags: muehlhausen-backend:ci
+          build-args: |
+            APP_VERSION=${{ env.VERSION }}
+            GIT_COMMIT=${{ github.sha }}
+          cache-from: type=gha,scope=backend
+
+      - name: Build the frontend image for the smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          load: true
+          tags: muehlhausen-frontend:ci
+          build-args: APP_VERSION=${{ env.VERSION }}
+          cache-from: type=gha,scope=frontend
+
+      - name: Smoke test of both containers
+        env:
+          MUEHLHAUSEN_BACKEND_IMAGE: muehlhausen-backend:ci
+          MUEHLHAUSEN_FRONTEND_IMAGE: muehlhausen-frontend:ci
+          SMOKE_VERSION: ${{ env.VERSION }}
+        run: scripts/smoke-test.sh --no-build
+
+      # ---- Build both images for all platforms before pushing either ----------
+      - name: Build the backend image for all platforms
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          platforms: ${{ env.PLATFORMS }}
+          labels: ${{ steps.meta-backend.outputs.labels }}
+          build-args: |
+            APP_VERSION=${{ env.VERSION }}
+            GIT_COMMIT=${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
+
+      - name: Build the frontend image for all platforms
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          platforms: ${{ env.PLATFORMS }}
+          labels: ${{ steps.meta-frontend.outputs.labels }}
+          build-args: APP_VERSION=${{ env.VERSION }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
+
+      # ---- Publish: both builds above succeeded, so these only upload ---------
+      - name: Log in to the GitHub Container Registry
+        if: env.PUBLISH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the backend image
+        if: env.PUBLISH == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          platforms: ${{ env.PLATFORMS }}
+          push: true
+          tags: ${{ steps.meta-backend.outputs.tags }}
+          labels: ${{ steps.meta-backend.outputs.labels }}
+          build-args: |
+            APP_VERSION=${{ env.VERSION }}
+            GIT_COMMIT=${{ github.sha }}
+          cache-from: type=gha,scope=backend
+
+      - name: Push the frontend image
+        if: env.PUBLISH == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: frontend
+          platforms: ${{ env.PLATFORMS }}
+          push: true
+          tags: ${{ steps.meta-frontend.outputs.tags }}
+          labels: ${{ steps.meta-frontend.outputs.labels }}
+          build-args: APP_VERSION=${{ env.VERSION }}
+          cache-from: type=gha,scope=frontend
