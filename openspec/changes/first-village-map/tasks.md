@@ -7,6 +7,8 @@
 - [x] 1.3 Draw the map in the look of the drafts on a preview page, and verify in a browser on a desktop and a phone size, including the drive below the railway
 - [x] 1.4 Describe in `tools/map/README.md` how to rebuild and preview the map, and verify the commands run as written
 - [x] 1.5 Widen the streets, pave them with asphalt and add pavements, façades, fences, traffic lights, zebra crossings and gardens, and verify with tests that fences and parked cars leave the streets free and in a browser that the preview shows them
+- [x] 1.6 Read roof colours, solar panels, pools, trees and fields from the aerial images, and verify that they lie on the outlines of the buildings
+- [x] 1.7 Draw the art with twice the resolution, add German street furniture and signs and show the heights, and verify with tests that signs stand near their streets and off the road, and in a browser in all four seasons
 
 ## 2. In the game (after #2)
 

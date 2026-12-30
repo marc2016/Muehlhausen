@@ -1,6 +1,6 @@
 # Map of Mühlhausen
 
-Builds the map of the game from OpenStreetMap. The finished map is in
+Builds the map of the game from OpenStreetMap, aerial images and height data. The finished map is in
 [`frontend/public/map/`](../../frontend/public/map); the scripts are only needed to change it.
 
 ```bash
@@ -10,7 +10,14 @@ python3 -m unittest discover tools/map          # check it
 python3 tools/map/preview.py /tmp/preview       # look at it, on foot and by car
 python3 -m http.server -d /tmp/preview 8000     # then open http://localhost:8000
 python3 tools/map/fetch_osm.py                  # only to get newer OpenStreetMap data
+python3 tools/map/fetch_height.py               # only to get the heights again
+python3 tools/map/read_aerial.py <folder>       # only to read newer aerial images
 ```
+
+The aerial images are not in the repository. They come from the map service of North
+Rhine-Westphalia (`https://www.wms.nrw.de/geobasis/wms_nw_dop`, layer `nw_dop_rgb`), as four
+pictures `nw.jpg`, `no.jpg`, `sw.jpg` and `so.jpg` that together cover 411660 to 413100 east and
+5710180 to 5711750 north in EPSG:25832.
 
 To show another part of the village, change `area.py`, download the data and build again.
 
@@ -22,3 +29,9 @@ under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/
 downloaded through [Overture Maps](https://overturemaps.org), which adds estimated heights of some
 buildings by Microsoft under the same licence. Wherever the map is shown, this
 credit has to be visible.
+
+Roof colours, solar panels, pools, trees and crops were read from the aerial images of
+[Geobasis NRW](https://www.bezreg-koeln.nrw.de/geobasis-nrw). The heights come from the
+[Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS, which combine open sources
+such as EU-DEM and SRTM; see their [attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+Both are named next to the credit for OpenStreetMap.

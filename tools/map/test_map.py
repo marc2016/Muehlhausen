@@ -4,7 +4,8 @@ import hashlib
 import unittest
 
 import numpy as np
-from shapely.geometry import Point
+from PIL import Image
+from shapely.geometry import LineString, Point
 
 import build_map
 from area import HEIGHT, WIDTH
@@ -51,6 +52,28 @@ class MapTest(unittest.TestCase):
                 for t in np.linspace(0, 1, 9):
                     x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
                     self.assertFalse(road[int(y), int(x)], (kind, a, b))
+
+    def test_aerial_facts_are_on_the_map(self):
+        facts = build_map.aerial_facts()
+        roofs = {b["roof"] for b in self.map["world"]["buildings"]}
+        self.assertLessEqual(set(facts["roofs"].values()), roofs)
+        self.assertGreater(sum("solar" in b for b in self.map["world"]["buildings"]), 80)
+
+    def test_street_signs_name_streets_nearby(self):
+        streets = self.map["world"]["streets"]
+        signs = [t for t in self.map["world"]["things"] if t[0] == "street_sign"]
+        self.assertGreater(len(signs), 25)
+        for _, x, y, names in signs:
+            for name in names:
+                self.assertLess(min(LineString(l).distance(Point(x, y)) for l in streets[name] if len(l) > 1), 25, name)
+
+    def test_heights(self):
+        image = np.array(Image.open(build_map.OUT / "height.png")).astype(float)
+        height = build_map.LOW + image[..., 0] + image[..., 1] / 256
+        self.assertEqual((HEIGHT // 4 + 1, WIDTH // 4 + 1), height.shape)
+        # The village lies in a hollow between the Hellweg in the south and the hill in the east.
+        self.assertGreater(height[-1].mean(), height[0].mean() + 25)
+        self.assertLess(abs(np.diff(height, axis=0)).max(), 2)
 
     def test_parked_cars_leave_the_streets_free(self):
         streets = [g.buffer(build_map.ROADS[p["class"]][1] / 2) for g, p in build_map.load("segment")

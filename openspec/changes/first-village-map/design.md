@@ -18,11 +18,11 @@ Overture Maps redistributes OpenStreetMap as files that can be read for a small 
 
 ### Distances instead of tiles
 
-A first version used 16-pixel tiles. Streets in Mühlhausen run at every angle and turned into staircases, and the map took 23 MB. Now `edges.png` holds the distance to the nearest edge of water, paved road and dirt road for every square metre, `walks.png` the same for pavements and garden paths, and `land.png` what covers the ground. The renderer computes each pixel from these, which gives smooth, organic edges as in the drafts. The game can turn each 256-pixel piece of ground into a Phaser texture when it comes into view.
+A first version used 16-pixel tiles. Streets in Mühlhausen run at every angle and turned into staircases, and the map took 23 MB. Now `edges.png` holds the distance to the nearest edge of water, paved road and dirt road for every square metre, `walks.png` the same for pavements and garden paths, and `land.png` what covers the ground. The renderer computes each pixel from these, which gives smooth, organic edges as in the drafts. The game can turn each 128-unit piece of ground into a Phaser texture when it comes into view.
 
-### Scale: eight pixels are one metre
+### Scale: eight units are one metre
 
-Real distances are kept. A car of the drafts is 50 pixels long, about six metres, and the narrowest drivable way is four metres wide. Village streets are drawn eight to 9.5 metres wide, wider than in reality, so that two cars pass each other easily.
+Real distances are kept. A car of the drafts is 50 units long, about six metres, and the narrowest drivable way is four metres wide. Village streets are drawn eight to 9.5 metres wide, wider than in reality, so that two cars pass each other easily.
 
 ### Buildings stand upright
 
@@ -30,7 +30,19 @@ The art shows houses from the front. Each group of touching buildings is therefo
 
 ### What is real and what is invented
 
-Real, where OpenStreetMap knows it: outlines of buildings, some roof shapes, floors and heights, traffic lights, zebra crossings, place signs, sports grounds, noise barriers and a few hedges and walls. Invented, but the same on every build: façades, colours, doors, most garden fences and hedges, things in gardens and parked cars. The aerial images of North Rhine-Westphalia would give real roof colours, but their server could not be reached. Photos of single houses can replace invented façades later.
+Real, where OpenStreetMap knows it: outlines of buildings, some roof shapes, floors and heights, traffic lights, zebra crossings, place signs, sports grounds, noise barriers and a few hedges and walls. From the aerial images: roof colours, solar panels, pools, trees outside the woods, and which fields carry corn. Invented, but the same on every build: façades, doors, most garden fences and hedges, shrubs, things in gardens, parked cars and street furniture. Street name signs show real names, but where they stand and which traffic signs a junction has follows from the kind of the streets. Photos of single houses can replace invented façades later.
+
+### Aerial images are read once
+
+The images are laid over the outlines from OpenStreetMap, which fit to about a metre. `read_aerial.py` stores only what it finds, about 100 KB, so the images need not be in the repository. Solar panels and pools were picked by eye, because dark roofs and panels have the same colour. The images are from early spring: fields that are green then carry corn that is ripe in summer.
+
+### Heights as light and banks
+
+The ground rises by about 45 metres from north to south. The map stays flat for walking and driving. Slopes are lit from the north-west, and on grass a bank marks every three metres of height where the ground is steep enough. The data have one value for about 30 metres, so walls, ditches and the railway embankment are not in them. Raising the picture itself was rejected, because buildings and streets would no longer fit the collisions.
+
+### Two pixels per unit
+
+All art is drawn in units of an eighth of a metre with two by two pixels each, so that the sizes of the drafts still hold and half units give the detail. The slowly changing values of the ground are computed for every second unit and blended, which keeps a 128-unit piece at about 17 ms.
 
 ### Collisions
 
@@ -40,4 +52,4 @@ Buildings, fences, trunks and street furniture block whole square metres. Water 
 
 - [Four small buildings have no room beside the streets] → They are left out.
 - [Lise-Meitner-Straße joins the other streets only south of the map] → It is visible but cannot be reached by road.
-- [Drawing a piece of ground takes about 20 ms] → The preview draws the next pieces ahead while driving; zooming out (#8) will need a coarser picture of the ground.
+- [Drawing a piece of ground takes about 17 ms] → The preview draws the next pieces ahead while driving; zooming out (#8) will need a coarser picture of the ground.

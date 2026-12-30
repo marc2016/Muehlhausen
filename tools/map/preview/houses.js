@@ -2,30 +2,32 @@
 // hipped or flat roofs, white windows with roller shutters. Uses the helpers of art.js.
 const BRICK = { rot: ['#8a4634', '#a95a43', '#b7664c', '#c67a5c'], dunkel: ['#5c332c', '#74433a', '#824c41', '#965c4e'], sand: ['#a88a62', '#c4a67a', '#d0b387', '#ddc49b'] };
 const PLASTER = { weiss: ['#f3f0e8', '#e2ddd0'], creme: ['#f1e3bd', '#dfcd9f'], grau: ['#cfd0cf', '#b9bbbc'] };
-const TILES = { rot: ['#8f3626', '#ab4630', '#c25a3c', '#6b2519'], braun: ['#5f3c2f', '#765040', '#8f6650', '#432820'], anthrazit: ['#3d4350', '#4c5362', '#626a7b', '#2a2e39'], snow: ROOF.snow };
+const TILES = { rot: ['#8f3626', '#ab4630', '#c25a3c', '#6b2519'], braun: ['#5f3c2f', '#765040', '#8f6650', '#432820'], anthrazit: ['#3d4350', '#4c5362', '#626a7b', '#2a2e39'], grau: ROOF.grau, hell: ROOF.hell, gruen: ROOF.gruen, snow: ROOF.snow };
 function facade(g, x, y, w, h, kind) {
   const b = BRICK[kind], p = PLASTER[kind];
   if (b) {
-    R(g, x, y, w, h, b[0]);
-    for (let r = 0; r * 3 < h; r++) for (let i = -1; i * 6 < w; i++) { const a = Math.max(x, x + i * 6 + (r % 2) * 3), e = Math.min(x + i * 6 + (r % 2) * 3 + 5, x + w), k = hash(i, r, w); if (e > a) R(g, a, y + r * 3, e - a, Math.min(2, h - r * 3), k < .2 ? b[3] : k < .75 ? b[2] : b[1]); }
-  } else if (p) { R(g, x, y, w, h, p[0]); for (let i = 0; i < w * h / 26; i++) R(g, x + hash(i, w) * (w - 2), y + hash(w, i) * h, 2, 1, p[1]); }
+    const joint = mix(b[0], '#b9b0a2', .35); // running bond with light joints
+    pixels(g, x, y, w, h, (X, Y) => { const r = Y / 3 | 0, u = X + (r & 1) * 4; if (Y % 3 === 2 || u % 8 === 7) return joint; const k = hash(u >> 3, r, w); return k < .1 ? b[0] : k < .38 ? b[1] : k < .86 ? b[2] : b[3]; });
+  } else if (p) pixels(g, x, y, w, h, (X, Y) => { const k = hash(X, Y, w), n = noise(X, Y, 26, w); return k < .07 ? p[1] : n > .74 ? mix(p[0], p[1], .45) : k > .97 ? '#ffffff' : p[0]; });
   else { wall(g, x, y, w, h, 'fach'); timber(g, x, y, w, h, 16); return; }
   R(g, x, y, 1, h, 'rgba(255,255,255,.18)'); R(g, x + w - 2, y, 2, h, 'rgba(40,20,20,.18)');
 }
 function pane(g, x, y, w, h, sn, shut) {
-  R(g, x - 1, y - 1, w + 2, h + 2, '#4a4540'); R(g, x, y, w, h, '#fbfaf5');
-  R(g, x + 1, y + 1, w - 2, h - 2, '#5c86a0'); R(g, x + 1, y + 1, w - 2, Math.max(2, h * .35 | 0), '#8fb9cf');
-  line(g, x + 3, y + h - 3, x + 5, y + h - 6, 1, '#c6e2ee');
-  if (w > 9) R(g, x + (w >> 1), y, 1, h, '#fbfaf5');
-  if (shut) { R(g, x + 1, y + 1, w - 2, shut, '#d9d5ca'); for (let i = 2; i < shut; i += 2) R(g, x + 1, y + i, w - 2, 1, '#bdb8ab'); }
-  R(g, x - 2, y + h + 1, w + 4, 2, sn ? '#fff' : '#b9b4a8');
+  R(g, x - 1, y - 1, w + 2, h + 2, '#5a544e'); R(g, x - .5, y - .5, w + 1, h + 1, '#fbfaf5');
+  pixels(g, x + .5, y + .5, w - 1, h - 1, (X, Y) => { const d = X + Y; return d % 23 > 17 && Y > 5 ? '#a9cddd' : Y < 6 ? '#8fb9cf' : Y > h * 2 - 8 ? '#4a7088' : '#5c86a0'; });
+  // Curtains at the sides, a plant on the sill.
+  const k = hash(x, y, w); if (k < .7) for (const [a, d] of [[x + .5, 1], [x + w - 2.5, -1]]) { R(g, a, y + .5, 2, h - 2, '#eeeae0'); R(g, a + (d > 0 ? .5 : 1), y + .5, .5, h - 2, '#cfc9bb'); }
+  if (k > .55) { R(g, x + w * .3, y + h - 3, 2, 2, '#b5623e'); R(g, x + w * .3 - .5, y + h - 5, 3, 2, '#4f8f3e'); R(g, x + w * .3, y + h - 5.5, 1, 1, '#7cc24c'); }
+  if (w > 9) R(g, x + w / 2 - .5, y, 1, h, '#fbfaf5'); R(g, x + w / 2 + .5, y + h / 2, .5, 1.5, '#8a8f98');
+  if (shut) { R(g, x, y, w, shut, '#d9d5ca'); for (let i = 1; i < shut; i++) R(g, x, y + i, w, .5, '#b5b0a3'); R(g, x, y + shut - .5, w, .5, '#8f8a7e'); }
+  R(g, x - 2, y + h + 1, w + 4, 1.5, sn ? '#fff' : '#c9c4b8'); R(g, x - 2, y + h + 2, w + 4, .5, '#8f8a7e'); R(g, x - 1, y + h + 2.5, w + 2, .5, 'rgba(0,0,0,.22)');
 }
 const DOORS = ['#f4f2ea', '#6b3f28', '#3f4a58', '#3f6b4b', '#8c2f2a', '#2f5570'];
 function entrance(g, x, y, c, sn) { // x is the middle, y the ground
   R(g, x - 8, y - 24, 16, 24, '#4a4540'); R(g, x - 7, y - 23, 14, 23, '#fbfaf5'); R(g, x - 5, y - 22, 10, 22, c);
-  R(g, x - 3, y - 19, 6, 8, '#8fb9cf'); R(g, x - 3, y - 19, 6, 2, '#c6e2ee'); R(g, x + 3, y - 9, 1, 3, '#d8d3c0'); R(g, x - 5, y - 1, 10, 1, 'rgba(0,0,0,.35)');
+  R(g, x - 4.5, y - 21, .5, 20, 'rgba(255,255,255,.35)'); R(g, x - 3.5, y - 19.5, 7, 9, '#fbfaf5'); R(g, x - 4, y - 8.5, 8, .5, 'rgba(0,0,0,.3)'); R(g, x - 4, y - 4, 8, .5, 'rgba(0,0,0,.3)'); R(g, x - 3, y - 19, 6, 8, '#8fb9cf'); R(g, x - 3, y - 19, 6, 2, '#c6e2ee'); R(g, x + 3, y - 9, 1, 3, '#d8d3c0'); R(g, x - 5, y - 1, 10, 1, 'rgba(0,0,0,.35)');
   R(g, x - 11, y - 29, 22, 3, sn ? '#fff' : '#555b66'); R(g, x - 11, y - 26, 22, 1, '#2f333b'); R(g, x + 10, y - 19, 2, 4, '#f2d98a');
-  R(g, x - 9, y - 1, 18, 2, '#c4c0b6');
+  R(g, x - 9, y - 1, 18, 2, '#c4c0b6'); R(g, x - 9, y - .5, 18, .5, '#8f8a80'); R(g, x - 5, y - .5, 10, 1, '#5f6b52'); R(g, x + 9.5, y - 15, 3, 3.5, '#d9dbde'); R(g, x + 9.5, y - 14, 3, .5, '#7a7f88'); // mat and letter box
 }
 function house(b, id, season) {
   const M_ = 8, w = b.w * M_, h = b.h * M_, sn = season === 'winter', r = n => hash(id, n, 77), ov = 5, W = w + ov * 2, p = TILES[sn ? 'snow' : b.roof];
@@ -51,30 +53,43 @@ function house(b, id, season) {
   if (front) {
     if (gh > 24) pane(g, cx - 6, top + D + gh - 12, 12, 12, sn, shutter(3)); if (gh > 38) for (const s of [-1, 1]) pane(g, cx + s * 24 - 5, top + D + gh - 9, 10, 10, sn, 0);
     for (let x = 0; x < W; x++) g.clearRect(x, 0, 1, top + D + slope(x));
-    for (let x = 0; x < W; x++) {
-      const Y = top + D + slope(x), left = x < cx, q = left ? p : [p[3], p[0], p[1], p[3]];
-      for (let y = Y - D; y < Y; y++) R(g, x, y, 1, 1, rpix(left ? x : W - x, y - Y + D * 4 + 6, q));
-      R(g, x, Y, 1, 2, sn ? '#fff' : '#e8e4da'); R(g, x, Y + 2, 1, 1, '#8c887e'); if (x >= ov && x < W - ov) R(g, x, Y + 3, 1, 2, 'rgba(40,25,25,.3)');
+    const dk = [p[3], p[0], p[1], p[3]];
+    pixels(g, 0, 0, W, H, (X, Y) => { const x = X / 2, y = Y / 2, e = top + D + Math.abs(x + .25 - cx) * .68; return y < e && y >= e - D ? rpix(x < cx ? x : W - x, y - e + D * 4 + 6, x < cx ? p : dk) : null; });
+    for (let x = 0; x < W; x += .5) {
+      const Y = half(top + D + Math.abs(x + .25 - cx) * .68);
+      R(g, x, Y, .5, 2, sn ? '#fff' : '#e8e4da'); R(g, x, Y + 1.5, .5, .5, '#c4bfb2'); R(g, x, Y + 2, .5, 1, '#8c887e'); if (x >= ov && x < W - ov) R(g, x, Y + 3, .5, 2, 'rgba(40,25,25,.3)');
     }
-    R(g, cx - 1, top, 2, D, p[2]);
+    R(g, cx - 1, top, 2, D, p[2]); R(g, cx + .5, top, .5, D, p[0]); for (let y = 0; y < D; y += 3) R(g, cx - 1, top + y, 2, .5, p[0]);
+    if (b.solar && !sn && D > 26) panels(g, 8, W / 2 - 12, x => top + D + slope(x) - D + 7, Math.min(3, (D - 12) / 11 | 0), .68);
   } else if (flat) {
-    R(g, 1, top, W - 2, D, sn ? '#e8f0f9' : '#8f8d8c'); for (let i = 0; i < W * D / 30; i++) R(g, 2 + hash(i, id) * (W - 6), top + hash(id, i) * D, 2, 1, sn ? '#fff' : hash(i, 3) < .5 ? '#a19f9c' : '#7d7b7b');
+    R(g, 1, top, W - 2, D, sn ? '#e8f0f9' : '#8f8d8c'); for (let i = 0; i < W * D / 7; i++) R(g, 2 + hash(i, id) * (W - 6), top + hash(id, i) * D, hash(i, 5) < .3 ? 1 : .5, .5, sn ? '#fff' : hash(i, 3) < .5 ? '#a9a7a3' : '#757373');
     R(g, 1, top, W - 2, 2, sn ? '#fff' : '#c9c7c2'); R(g, 1, top, 2, D, '#c9c7c2'); R(g, W - 3, top, 2, D, '#6c6a6b'); R(g, 1, y0 - 4, W - 2, 5, '#dedbd3'); R(g, 1, y0, W - 2, 1, '#6c6a6b'); if (w > 60) { R(g, W * .6, top + D * .3, 12, 8, '#dfeef4'); R(g, W * .6, top + D * .3, 12, 2, '#fff'); }
   } else {
     const hip = b.shape === 'hipped' ? Math.min(W * .28, D * .8) : 0;
-    for (let y = 0; y < D; y++) { const inset = Math.round(hip * (1 - y / D)); for (let x = inset; x < W - inset; x++) { const side = hip && (x < hip * (1 - y / D) + 0 || x >= W - hip * (1 - y / D)); R(g, x, top + y, 1, 1, side ? p[3] : rpix(x, y, p)); } if (hip) { R(g, inset, top + y, 2, 1, p[2]); R(g, W - inset - 2, top + y, 2, 1, p[3]); } }
-    R(g, hip, top, W - hip * 2, 2, p[2]); if (!hip) { R(g, 0, top, 1, D, sn ? '#fff' : '#d8d4ca'); R(g, W - 1, top, 1, D, '#6a655f'); }
+    pixels(g, 0, top, W, D, (X, Y) => { const x = X / 2, inset = hip * (1 - Y / 2 / D); return x < inset || x >= W - inset ? null : rpix(x, Y / 2, p); });
+    for (let y = 0; y < D; y++) { const inset = Math.round(hip * (1 - y / D)); if (hip) { R(g, inset, top + y, 2, 1, p[2]); R(g, W - inset - 2, top + y, 2, 1, p[3]); } }
+    R(g, hip, top, W - hip * 2, 2, p[2]); R(g, hip, top + 1.5, W - hip * 2, .5, p[0]); for (let x = hip; x < W - hip; x += 3) R(g, x, top, .5, 2, p[0]); if (!hip) { R(g, 0, top, 1, D, sn ? '#fff' : '#d8d4ca'); R(g, W - 1, top, 1, D, '#6a655f'); }
     R(g, 0, y0 - 1, W, 1, sn ? '#fff' : '#cfd2d6'); R(g, 0, y0, W, 2, '#8a8f97'); R(g, ov, y0 + 2, w, 3, 'rgba(40,25,25,.35)'); // gutter
     // Dormers, roof windows and solar panels.
     const k = r(5), room = W - hip * 2 - 40;
-    if (D > 38 && b.floors < 3 && k < .3 && room > 30) { const n = room > 90 ? 2 : 1; for (let i = 0; i < n; i++) dormer(g, Math.round(hip + 20 + (i + .5) * room / n) - 11, y0 - 27, p, b.wall, sn); }
-    else if (k < .58 && D > 32) { for (let x = hip + 16; x < W - hip - 40; x += 34) { R(g, x, y0 - 24, 9, 12, '#2f333b'); R(g, x + 1, y0 - 23, 7, 10, sn ? '#eef5fc' : '#7fa9c0'); R(g, x + 1, y0 - 23, 7, 3, '#b9d8e6'); } }
-    else if (k < .84 && D > 30 && !sn && room > 30) { const n = Math.floor(Math.min(room, 96) / 11), m = Math.min(3, Math.floor((D - 14) / 10)); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const x = Math.round(hip + 12 + i * 11), y = top + 7 + j * 10; R(g, x, y, 11, 10, '#8a93a5'); R(g, x + 1, y + 1, 9, 8, '#1f2c4c'); R(g, x + 1, y + 1, 9, 1, '#3c5284'); R(g, x + 5, y + 1, 1, 8, '#31446f'); } }
+    if (b.solar && !sn && D > 24) panels(g, hip + 10, W - hip - 24, () => top + 6, Math.min(4, (D - 10) / 11 | 0), 0);
+    else if (D > 38 && b.floors < 3 && k < .34 && room > 30) { const n = room > 90 ? 2 : 1; for (let i = 0; i < n; i++) dormer(g, Math.round(hip + 20 + (i + .5) * room / n) - 11, y0 - 27, p, b.wall, sn); }
+    else if (k < .72 && D > 32) for (let x = hip + 16; x < W - hip - 40; x += 34) { R(g, x, y0 - 24, 9, 12, '#2f333b'); R(g, x + 1, y0 - 23, 7, 10, sn ? '#eef5fc' : '#7fa9c0'); R(g, x + 1, y0 - 23, 7, 3, '#b9d8e6'); line(g, x + 2, y0 - 15, x + 6, y0 - 19, .5, '#d5e9f2'); R(g, x, y0 - 12, 9, .5, '#8a8f97'); }
   }
-  if (!flat && !b.wing) { const x = Math.round(front ? cx + 9 : W * (.68 + r(6) * .12)), y = front ? Math.round(top + D * .25) - 6 : 2; R(g, x, y, 9, 17, sn ? '#7a5148' : '#6d4a42'); R(g, x + 6, y, 3, 17, '#523530'); for (let i = 4; i < 17; i += 4) R(g, x, y + i, 9, 1, '#4c312c'); R(g, x - 1, y, 11, 3, sn ? '#fff' : '#9a9692'); R(g, x + 3, y, 3, 1, '#2a2020'); }
+  if (!flat && !b.wing) { const x = Math.round(front ? cx + 9 : W * (.68 + r(6) * .12)), y = front ? Math.round(top + D * .25) - 6 : 2; R(g, x, y, 9, 17, sn ? '#7a5148' : '#6d4a42'); R(g, x + 6, y, 3, 17, '#523530'); for (let i = 3; i < 17; i += 2) { R(g, x, y + i, 9, .5, '#4c312c'); for (let j = i % 4; j < 9; j += 3) R(g, x + j, y + i - 1.5, .5, 1.5, '#4c312c'); } R(g, x - 1, y, 11, 3, sn ? '#fff' : '#9a9692'); R(g, x + 3, y, 3, 1, '#2a2020'); }
   if (!front && r(7) < .3) { const x = W - 20, y = y0 - 13; disc(g, x, y, 4, 4, '#d9dbde'); disc(g, x + 1, y, 2, 2, '#b3b7bd'); R(g, x, y + 4, 1, 4, '#6a6f78'); }
   R(g, ov + 1, y0, 2, H - y0 - 1, '#9aa0a8'); R(g, ov + 2, y0, 1, H - y0 - 1, '#6f757e'); // downpipe
   return { c: outline(c, '#2f2220'), ov };
+}
+// Solar panels in rows; `at` gives the upper edge, which falls to the side on a gable roof.
+function panels(g, x0, x1, at, rows, fall) {
+  for (let x = x0; x + 8 <= x1 + 8; x += 8.5) for (let r = 0; r < rows; r++) {
+    pixels(g, x, at(x) + r * 11 - (fall ? 5 : 0), 8, 10.5 + (fall ? 5.5 : 0), (X, Y) => {
+      const y = fall ? Y - 10 + Math.floor(X * fall) : Y; if (y < 0 || y > 20) return null;
+      if (!X || X === 15 || !y || y === 20) return '#aab2c0'; if (X % 5 === 0 || y % 5 === 0) return '#3a4d7a';
+      return (X + y) % 34 > 27 ? '#4a69a4' : y < 8 ? '#27375f' : '#1d2947';
+    });
+  }
 }
 function dormer(g, x, y, p, kind, sn) {
   R(g, x, y + 6, 23, 18, BRICK[kind] ? '#e9e5da' : (PLASTER[kind] || ['#f4e8cc'])[0]); R(g, x, y + 6, 23, 1, 'rgba(0,0,0,.25)'); pane(g, x + 5, y + 9, 13, 11, sn, 0);
@@ -89,11 +104,11 @@ function barrier(kind, dx, dy, season) {
   const flat = Math.abs(dx) >= Math.abs(dy);
   for (const i of order) {
     const x = X(i), y = Y(i), post = i === 0 || i === (n >> 1);
-    if (kind === 'fence' || kind === 'white') { const a = kind === 'white' ? ['#f4f2ea', '#c9c6bb', '#fff'] : ['#a87442', '#7a4a2a', '#d8a56a']; R(g, x, y - 8, 1, 2, a[1]); R(g, x, y - 4, 1, 2, a[1]); if (i % 4 < 2) { R(g, x, y - 10, 1, 10, i % 4 ? a[1] : a[0]); R(g, x, y - 11, 1, 1, sn ? '#fff' : a[2]); } if (!flat && i % 4 < 2) R(g, x - 1, y - 10, 2, 9, a[0]); }
+    if (kind === 'fence' || kind === 'white') { const a = kind === 'white' ? ['#f4f2ea', '#c9c6bb', '#fff'] : ['#a87442', '#7a4a2a', '#d8a56a']; R(g, x, y - 8, 1, 2, a[1]); R(g, x, y - 4, 1, 2, a[1]); if (i % 4 < 2) { R(g, x, y - 10, 1, 10, i % 4 ? a[1] : a[0]); R(g, x, y - 11, 1, 1, sn ? '#fff' : a[2]); } if (!flat && i % 4 < 2) R(g, x - 1, y - 10, 2, 9, a[0]); if (i % 4 === 0) { R(g, x + .5, y - 9, .5, 8, a[1]); R(g, x, y - 7.5, .5, .5, '#4a4038'); R(g, x, y - 3.5, .5, .5, '#4a4038'); } }
     else if (kind === 'mesh') { R(g, x, y - 11, 1, 1, '#4f7a5c'); R(g, x, y - 1, 1, 1, '#4f7a5c'); if (i % 3 === 0) R(g, x, y - 11, 1, 11, '#6f9a7caa'); R(g, x, y - 6, 1, 1, '#6f9a7c'); if (post) R(g, x - 1, y - 13, 2, 14, '#3d6349'); }
     else if (kind === 'pasture') { R(g, x, y - 9, 1, 1, '#d8d2c4'); R(g, x, y - 5, 1, 1, '#d8d2c4'); if (i === 0) { R(g, x - 1, y - 12, 3, 13, '#7a5636'); R(g, x - 1, y - 12, 1, 13, '#a8794c'); R(g, x - 1, y - 12, 3, 1, sn ? '#fff' : '#c99a66'); } }
-    else if (kind === 'hedge') { const q = sn ? ['#a9bfd8', '#cddcec', '#fff'] : season === 'herbst' ? ['#6a5a28', '#8a7a34', '#b09a48'] : ['#23562f', '#34783a', '#58a045'], k = hash(i, dx, 3); R(g, x - 4, y - 11 + (k < .3 ? 1 : 0), 8, 12, q[0]); R(g, x - 4, y - 11, 7, 8, q[1]); R(g, x - 4, y - 12 + (k < .4 ? 1 : 0), 7, 4, k < .5 ? q[2] : q[1]); if (k > .7) R(g, x - 2, y - 6, 2, 2, q[2]); }
-    else if (kind === 'low_wall') { R(g, x - 2, y - 6, 4, 7, i % 6 === 0 ? '#7a4335' : '#a35d47'); R(g, x - 2, y - 3, 4, 1, '#7a4335'); R(g, x - 3, y - 8, 5, 2, sn ? '#fff' : '#cfcabd'); }
+    else if (kind === 'hedge') { if (i === n) continue; const q = sn ? ['#a9bfd8', '#cddcec', '#fff'] : season === 'herbst' ? ['#6a5a28', '#8a7a34', '#b09a48'] : ['#23562f', '#34783a', '#58a045'], k = hash(i, dx, 3); R(g, x - 4, y - 11 + (k < .3 ? 1 : 0), 8, 12, q[0]); R(g, x - 4, y - 11, 7, 8, q[1]); R(g, x - 4, y - 12 + (k < .4 ? 1 : 0), 7, 4, k < .5 ? q[2] : q[1]); if (k > .7) R(g, x - 2, y - 6, 2, 2, q[2]); for (let m = 0; m < 9; m++) { const a = hash(i, m, dx + 9), e = hash(m, i, dy + 5); R(g, x - 4 + a * 7, y - 11.5 + e * 11, 1, .5, q[a * 3 | 0]); R(g, x - 4 + e * 7, y - 11 + a * 11, .5, .5, q[e * 3 | 0]); } }
+    else if (kind === 'low_wall') { R(g, x - 2, y - 6, 4, 7, i % 6 === 0 ? '#7a4335' : '#a35d47'); R(g, x - 2, y - 4.5, 4, .5, '#c9b9a5'); R(g, x - 2, y - 3, 4, .5, '#c9b9a5'); R(g, x - 2, y - 1.5, 4, .5, '#c9b9a5'); if (i % 3 === 0) { R(g, x, y - 6, .5, 1.5, '#c9b9a5'); R(g, x - 1.5, y - 2.5, .5, 1, '#c9b9a5'); } R(g, x - 3, y - 8, 5, 2, sn ? '#fff' : '#cfcabd'); }
     else if (kind === 'stone') { R(g, x - 2, y - 10, 4, 11, i % 7 === 0 ? '#6f6c68' : '#96928b'); R(g, x - 2, y - 11, 4, 2, '#c4c0b6'); }
     else { R(g, x - 1, y - 24, 3, 25, i % 5 === 0 ? '#7c8a72' : '#a5b29a'); R(g, x - 1, y - 25, 3, 2, '#c9d1c0'); if (post) R(g, x - 1, y - 26, 3, 27, '#5f6a5a'); }
   }
@@ -114,8 +129,41 @@ const PROPS = {
   bollard(g) { R(g, 0, 0, 4, 11, '#f4f2ea'); R(g, 0, 3, 4, 3, '#d2432f'); return [4, 11]; },
   bicycle_parking(g) { for (let i = 0; i < 4; i++) { R(g, i * 9, 4, 1, 10, '#8a8f98'); R(g, i * 9 + 5, 4, 1, 10, '#8a8f98'); R(g, i * 9, 3, 6, 1, '#c4c8d0'); } disc(g, 6, 11, 4, 4, '#26242c'); disc(g, 18, 11, 4, 4, '#26242c'); disc(g, 6, 11, 2, 2, '#c4c8d0'); disc(g, 18, 11, 2, 2, '#c4c8d0'); line(g, 6, 10, 12, 5, 2, '#d2432f'); line(g, 12, 5, 18, 10, 2, '#d2432f'); return [36, 16]; },
   gate(g) { for (let y = 2; y < 12; y += 4) R(g, 0, y, 30, 1, '#9aa0a8'); for (const x of [0, 15, 29]) R(g, x, 0, 2, 14, '#6a7280'); return [31, 14]; },
-  place_sign(g, S, sn) { R(g, 6, 16, 3, 16, '#9aa0a8'); R(g, 41, 16, 3, 16, '#9aa0a8'); R(g, 0, 0, 50, 19, '#2a2018'); R(g, 1, 1, 48, 17, '#ffd21f'); text(g, 'MÜHLHAUSEN', 5, 4, '#2a2018'); R(g, 13, 13, 24, 1, '#2a2018'); if (sn) R(g, 0, 0, 50, 2, '#fff'); return [50, 32]; },
+  place_sign(g, S, sn) { R(g, 6, 20, 2, 18, '#9aa0a8'); R(g, 47, 20, 2, 18, '#9aa0a8'); R(g, 0, 0, 55, 24, '#1c1a18'); R(g, .5, .5, 54, 23, '#ffd21f'); R(g, 1.5, 1.5, 52, 21, '#1c1a18'); R(g, 2, 2, 51, 20, '#ffd21f'); label(g, 'Mühlhausen', 27.5, 9, 7, '#1c1a18'); label(g, 'Kreisstadt Unna', 27.5, 17.5, 5, '#1c1a18'); if (sn) R(g, 0, 0, 55, 1.5, '#fff'); return [55, 38]; },
+  pool(g, S, sn) { disc(g, 22, 15, 21, 13, '#8a8f98'); disc(g, 22, 13, 21, 12, '#dfe6ea'); disc(g, 22, 13, 19, 10, sn ? '#cddcec' : '#4fb8de'); if (!sn) for (let i = 0; i < 26; i++) R(g, 7 + hash(i, 4) * 28, 6 + hash(4, i) * 14, 2 + hash(i, 6) * 2, .5, i % 3 ? '#a5e2f4' : '#2f94c0'); R(g, 35, 1, 1, 14, '#c4c8d0'); R(g, 39, 1, 1, 14, '#c4c8d0'); for (const y of [3, 6, 9]) R(g, 35, y, 5, .5, '#8a8f98'); return [45, 30]; },
+  pool_square(g, S, sn) { R(g, 0, 0, 34, 56, '#d8d2c4'); for (let i = 0; i < 56; i += 4) R(g, 0, i, 34, .5, '#b9b3a5'); for (let i = 0; i < 34; i += 4) R(g, i, 0, .5, 56, '#b9b3a5'); R(g, 4, 4, 26, 48, '#f4f2ea'); R(g, 5, 5, 24, 46, sn ? '#cddcec' : '#4fb8de'); R(g, 5, 5, 24, 3, '#2f94c0'); if (!sn) for (let i = 0; i < 44; i++) R(g, 6 + hash(i, 4) * 19, 9 + hash(4, i) * 40, 3, .5, i % 3 ? '#a5e2f4' : '#2f94c0'); return [34, 56]; },
+  // Street furniture as it stands in Germany.
+  letterbox(g, S, sn) { R(g, 3, 10, 1.5, 15, '#6a6f78'); R(g, 9.5, 10, 1.5, 15, '#6a6f78'); R(g, 0, 0, 14, 15, '#f7c600'); R(g, 0, 0, 14, 1.5, sn ? '#fff' : '#ffe06a'); R(g, 12.5, 1, 1.5, 14, '#c99a00'); R(g, 2, 3, 9, 1.5, '#2a2620'); R(g, 3, 7, 7, 5, '#fff'); for (let i = 0; i < 3; i++) R(g, 4, 8 + i * 1.5, 5, .5, '#8a8f98'); return [14, 25]; },
+  cabinet(g, S, sn) { R(g, 0, 1, 18, 18, '#a9ada6'); R(g, 0, 0, 18, 2, sn ? '#fff' : '#c9ccc5'); R(g, 9, 2, .5, 16, '#7c807a'); R(g, 16.5, 2, 1.5, 17, '#888c85'); for (let i = 0; i < 3; i++) { R(g, 2, 4 + i, 5, .5, '#7c807a'); R(g, 11, 4 + i, 4.5, .5, '#7c807a'); } R(g, 7.5, 10, 1, 2, '#4a4e4a'); R(g, 0, 18, 18, 2, '#6f736d'); return [18, 20]; },
+  hydrant_sign(g) { R(g, 4, 8, 1.5, 14, '#9aa0a8'); R(g, 0, 0, 9.5, 8, '#d2342c'); R(g, .5, .5, 8.5, 7, '#fff'); plate(g, 'H', 2, 1.5); R(g, 4, 2, 3.5, .5, '#1c1c28'); R(g, 4.5, 4, .5, 3, '#1c1c28'); R(g, 2.5, 5, 5, .5, '#1c1c28'); return [10, 22]; },
+  delineator(g, S, sn) { R(g, 0, 0, 3, 15, '#f4f2ea'); R(g, 2.5, 0, .5, 15, '#c4c0b6'); R(g, 0, 3, 3, 4, '#23262e'); R(g, 1, 3.5, 1, 3, '#ffb93a'); if (sn) R(g, 0, 0, 3, 1, '#fff'); return [3, 15]; },
+  bins(g, S, sn) { [['#4a4e55', '#33363c'], ['#2f63a8', '#33363c'], ['#4a4e55', '#e8c020'], ['#4a4e55', '#7a4f2c']].forEach(([c, l], i) => { const x = i * 8; R(g, x, 4, 7, 12, c); R(g, x + 5.5, 4, 1.5, 12, mix(c, '#000000', .3)); R(g, x - .5, 2, 8, 2.5, sn ? '#ffffff' : l); R(g, x - .5, 2, 8, .5, mix(l, '#ffffff', .4)); R(g, x + 1, 7, 3, .5, '#0004'); R(g, x + .5, 15.5, 2, 1.5, '#1c1c22'); }); return [32, 17]; },
+  hydrangea(g, S, sn) { put(g, blob(22, 18, [[7, 11, 6], [15, 11, 6], [11, 8, 7]], sn ? ['#a9bfd8', '#cddcec', '#eef5fc', '#ffffff'] : ['#2e6b34', '#418a3c', '#62a848', '#8ccb5c'], 3), 0, 0); if (S.fl) for (let i = 0; i < 9; i++) { const x = 2 + hash(i, 8) * 15, y = 2 + hash(8, i) * 10, c = i % 3 ? '#8c9fe8' : '#e08ac0'; disc(g, x, y, 1.5, 1, c); R(g, x, y - .5, 1, .5, '#e4e8ff'); } return [22, 18]; },
+  box(g, S, sn) { put(g, blob(16, 16, [[8, 8, 7.5]], sn ? ['#a9bfd8', '#cddcec', '#eef5fc', '#ffffff'] : ['#1f5530', '#2c6b38', '#438a45', '#69ab55'], 5), 0, 0); return [16, 16]; },
+  thuja(g, S, sn) { put(g, blob(16, 40, [[8, 9, 5], [8, 17, 6.5], [8, 26, 7.5], [8, 33, 7]], sn ? ['#35675a', '#5d8b80', '#cddcec', '#ffffff'] : ['#1f5236', '#2c6a41', '#418550', '#66a25a'], 6), 0, 0); return [16, 40]; },
 };
+/* Signs. The first ones follow the German road traffic regulations. */
+const letters = (g, s, x, y, size, c) => { // small text without grey edges
+  const [t, q] = raw(Math.ceil(size * s.length * 1.7) + 8, Math.ceil(size * 3)); q.font = `bold ${size * 2}px Arial, Helvetica, sans-serif`; q.textBaseline = 'middle'; const w = Math.ceil(q.measureText(s).width);
+  q.fillText(s, 1, size * 1.5); const id = q.getImageData(0, 0, t.width, t.height), k = rgb(c); for (let i = 0; i < id.data.length; i += 4) { id.data[i + 3] = id.data[i + 3] > 105 ? 255 : 0; id.data.set(k, i); }
+  q.putImageData(id, 0, 0); if (g) g.drawImage(t, half(x - w / 4), half(y - size * .75), t.width / 2, t.height / 2); return w / 2;
+};
+const label = (g, s, x, y, size, c) => letters(g, s, x, y, size, c);
+const pole = (g, x, y, h) => { R(g, x - .5, y, 2, h, '#9aa0a8'); R(g, x - .5, y, .5, h, '#d5d9de'); };
+const SIGNS = {
+  give_way(g) { pole(g, 8, 13, 22); for (let y = 0; y < 14; y += .5) { const w = 8 * (1 - y / 14); R(g, 8.5 - w, y, w * 2, .5, '#d2342c'); } for (let y = 1.5; y < 9; y += .5) { const w = 5.6 * (1 - (y - 1.5) / 9.5); R(g, 8.5 - w, y, w * 2, .5, '#fff'); } return [17, 35]; },
+  priority(g) { pole(g, 8, 14, 21); for (let y = -8; y <= 8; y += .5) { const w = 8 - Math.abs(y); R(g, 8.5 - w, 8 + y, w * 2, .5, '#fff'); } for (let y = -5; y <= 5; y += .5) { const w = 5 - Math.abs(y); R(g, 8.5 - w, 8 + y, w * 2, .5, '#ffcf1f'); } return [17, 35]; },
+  zone30(g) { pole(g, 9, 21, 16); R(g, 0, 0, 19, 22, '#8a8f98'); R(g, .5, .5, 18, 21, '#fff'); disc(g, 9, 8, 7, 7, '#d2342c'); disc(g, 9, 8, 5, 5, '#fff'); label(g, '30', 9.5, 8.7, 5, '#1c1c28'); label(g, 'ZONE', 9.5, 18.5, 3.6, '#1c1c28'); return [19, 37]; },
+  crossing(g) { pole(g, 8, 16, 19); R(g, 0, 0, 17, 17, '#1f5fb4'); R(g, 0, 0, 17, .5, '#fff'); R(g, 0, 16.5, 17, .5, '#fff'); R(g, 0, 0, .5, 17, '#fff'); R(g, 16.5, 0, .5, 17, '#fff'); for (let y = 2; y < 15; y += .5) { const w = 7 * (y - 2) / 13; R(g, 8.5 - w, y, w * 2, .5, '#fff'); } R(g, 8, 5, 1.5, 1.5, '#1c1c28'); R(g, 7.5, 7, 2.5, 3.5, '#1c1c28'); line(g, 8, 10, 6.5, 13, 1, '#1c1c28'); line(g, 9, 10, 10.5, 13, 1, '#1c1c28'); return [17, 35]; },
+  living_street(g) { pole(g, 12, 15, 20); R(g, 0, 0, 26, 17, '#fff'); R(g, .5, .5, 25, 16, '#1f5fb4'); R(g, 17, 4, 7, 6, '#fff'); for (let i = 0; i < 4; i++) R(g, 17 + i, 4 - i, 7 - i * 2, 1, '#fff'); R(g, 4, 3, 2, 2, '#fff'); R(g, 3.5, 5.5, 3, 5, '#fff'); R(g, 4, 10, 1, 4, '#fff'); R(g, 5.5, 10, 1, 4, '#fff'); R(g, 10, 6, 1.5, 1.5, '#fff'); R(g, 9.5, 8, 2.5, 3, '#fff'); R(g, 10, 11, 1.5, 3, '#fff'); R(g, 13, 12, 6, 2, '#fff'); return [26, 35]; },
+  parking_sign(g) { pole(g, 8, 16, 19); R(g, 0, 0, 17, 17, '#fff'); R(g, .5, .5, 16, 16, '#1f5fb4'); label(g, 'P', 8.7, 9, 11, '#ffffff'); return [17, 35]; },
+};
+function streetSign(names) { // white letters on blue, one board for each street
+  const w = Math.max(...names.map(n => letters(null, n, 0, 0, 5, '#ffffff'))) + 7, [c, g] = mk(w, 30 + names.length * 9);
+  pole(g, w / 2 - .5, 2, 28 + names.length * 9);
+  names.forEach((n, i) => { R(g, 0, i * 9, w, 8.5, '#f4f2ea'); R(g, .5, i * 9 + .5, w - 1, 7.5, '#1d4f9c'); label(g, n, w / 2, i * 9 + 4.6, 5, '#ffffff'); });
+  return { c: outline(c, '#1c2230'), dx: w / 2 + 1 };
+}
 function trafficLight(phase, sn) { // 0 red, 1 red and amber, 2 green, 3 amber
   const [c, g] = mk(11, 46); R(g, 4, 22, 3, 24, '#8a8f98'); R(g, 4, 22, 1, 24, '#c4c8d0'); R(g, 0, 0, 11, 24, '#23262e'); if (sn) R(g, 0, 0, 11, 2, '#fff');
   const on = [phase < 2, phase % 2 === 1, phase === 2], a = ['#ff4a3a', '#ffc02e', '#4be06a'], b = ['#5a2522', '#5c4a20', '#1f4a2c'];

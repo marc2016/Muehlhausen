@@ -20,6 +20,13 @@ Village streets SHALL be asphalt, with room for two cars side by side, and SHALL
 - **WHEN** a player follows the Heerener Straße to the railway bridge
 - **THEN** traffic lights stand on both sides of it
 
+### Requirement: Heights are visible
+The map SHALL show where the ground rises and falls, and the player SHALL be able to read the height of the place.
+
+#### Scenario: Go up to the Hellweg
+- **WHEN** a player goes from the middle of the village to the south
+- **THEN** banks and light show the slope and the displayed height rises
+
 ### Requirement: Source is credited
 Wherever the map is shown, the game SHALL show "© OpenStreetMap contributors" with a link to the licence.
 

@@ -6,6 +6,7 @@ frontend/public/map/ and is the same on every run:
 - land.png: what covers the ground, one pixel for half a metre, as a number from LAND
 - edges.png: distance to the edge of water (red), asphalt (green) and dirt road (blue),
   one pixel per metre: 128 is the edge, 20 steps are a metre, smaller is inside
+- height.png: height of the ground, see write_heights
 - walks.png: the same for pavements and slab paths
 - world.json: streets, rails, buildings, trees and everything else that stands around
 
@@ -34,6 +35,7 @@ GROUND = ["grass", "lawn", "meadow", "forest", "wheat", "maize", "beet", "furrow
           "gravel", "water", "path", "track", "sidewalk", "planks", "paving", "asphalt", "main_road"]
 G = {name: i for i, name in enumerate(GROUND)}
 LAND = ["grass", "meadow", "forest", "wheat", "maize", "beet", "furrow", "yard", "pitch", "sand", "gravel"]
+CROPS = ["", "wheat", "maize", "beet", "furrow"]  # numbers in source/fields.png
 GREEN = {G[n] for n in ("grass", "lawn", "meadow", "forest")}
 ROAD = {G[n] for n in ("track", "paving", "asphalt", "main_road")}
 PAVED = {"pedestrian", "living_street", "unclassified", "residential", "tertiary", "secondary", "primary", "service"}
@@ -58,6 +60,7 @@ ROADS = {
     "secondary": ("main_road", 10, True), "primary": ("main_road", 11, False),
 }
 WALK = 1.9  # width of the pavement
+LOW = 50  # metres above the sea, the zero of source/height.png
 STREAM = {"stream": 1.3, "ditch": 0.8, "drain": 0.8}
 
 
@@ -93,6 +96,19 @@ def seeded(*key):
     return random.Random("/".join(map(str, key)))
 
 
+def aerial_facts():
+    """What was read from the aerial images, see read_aerial.py."""
+    return {**json.loads((HERE / "source" / "aerial.json").read_text()), **json.loads((HERE / "source" / "aerial_by_eye.json").read_text())}
+
+
+def sow(ground, names, step):
+    """Put the crops of the aerial images on the farmland; `step` is pixels per metre."""
+    crops = np.array(Image.open(HERE / "source" / "fields.png").resize((WIDTH * step, HEIGHT * step), Image.NEAREST))
+    farmland = np.isin(ground, [names.index(c) for c in CROPS[1:]])
+    for i, crop in enumerate(CROPS[1:], 1):
+        ground[farmland & (crops == i)] = names.index(crop)
+
+
 def paint_land():
     for geometry, p in load("land_use"):
         kind = p["class"]
@@ -117,6 +133,7 @@ def build_ground():
     layers = sorted(paint_land(), key=lambda l: (-(l[0] == 1), l[0], -l[1].area))
     for _, geometry, code in layers:
         ground[raster(geometry)] = code
+    sow(ground, GROUND, 1)
     village = raster(unary_union([g for g, p in load("land_use") if p["class"] in ("residential", "farmyard", "school")]).buffer(6))
 
     for geometry, p in load("water"):
@@ -283,6 +300,7 @@ def land_cover(rails):
     for _, geometry, code in sorted(paint_land(), key=lambda l: (-(l[0] == 1), l[0], -l[1].area)):
         name = GROUND[code]
         land[fine(geometry)] = LAND.index("grass" if name == "lawn" else name)
+    sow(land, LAND, 2)
     for g, _ in rails:
         land[fine(g.buffer(3.2))] = LAND.index("grass")
     return land
@@ -321,7 +339,9 @@ def describe_buildings(placed, ground):
     ridge runs along the longer side, as it does on nearly every house here.
     """
     out, places = [], []
+    seen = aerial_facts()
     for x, y, mask, p in placed:
+        osm = p["osm"].split("@")[0]
         rng = seeded("style", p["osm"].split("@")[0])
         area, kind = int(mask.sum()), p.get("class", "")
         cy, cx = min(HEIGHT - 1, max(0, y + mask.shape[0] // 2)), min(WIDTH - 1, max(0, x + mask.shape[1] // 2))
@@ -332,6 +352,7 @@ def describe_buildings(placed, ground):
         wall = rng.choices(("rot", "dunkel", "weiss", "creme", "grau", "sand"), (30, 12, 28, 14, 8, 8))[0]
         if yard:
             roof, wall = rng.choice(("rot", "rot", "anthrazit")), rng.choices(("rot", "dunkel", "fach"), (55, 20, 25))[0]
+        roof = seen["roofs"].get(osm, roof)
         parts = rectangles(mask)
         for n, (a, b, w, h) in enumerate(parts):
             shape_ = p.get("roof_shape") or ("hipped" if rng.random() < 0.08 else "gabled")
@@ -350,6 +371,8 @@ def describe_buildings(placed, ground):
                      "floors": min(3, floors if not n or w * h > 60 else 1), "shape": shape_, "ridge": ridge}
             if kind in ("semidetached_house", "terrace") and w >= 11 or kind == "apartments" and w >= 18:
                 entry["doors"] = 2
+            if osm in seen["solar"] and not n:
+                entry["solar"] = 1
             if n:
                 entry["wing"] = 1
             out.append(entry)
@@ -521,7 +544,7 @@ def pitches():
     return out
 
 
-def plant(ground, taken, roads, rails, paths, buildings, barriers, lights, village):
+def plant(ground, taken, roads, rails, paths, buildings, barriers, lights, zebras, village):
     """Trees, bushes and street furniture, as [kind, x, y] with the foot of each in metres."""
     things = []
     blocked = taken | np.isin(ground, list(ROAD | {G[n] for n in ("water", "sidewalk", "path", "planks")}))
@@ -536,7 +559,7 @@ def plant(ground, taken, roads, rails, paths, buildings, barriers, lights, villa
         cx, cy = math.floor(x), math.floor(y)
         if not (room <= cx < WIDTH - room and room <= cy < HEIGHT - room):
             return False
-        if blocked[cy - room:cy + room + 1, cx - room:cx + room + 1].any():
+        if blocked[cy - room:cy + room + 1, cx - room:cx + room + 1].any() or blocked[max(0, int(y - 0.1)), cx]:
             return False
         blocked[cy, cx] = True
         things.append([kind, round(float(x), 2), round(float(y), 2)])
@@ -556,7 +579,7 @@ def plant(ground, taken, roads, rails, paths, buildings, barriers, lights, villa
     def beside(x, y, u, v, width, along=0):
         """The first free square beside a street, seen from a point on it."""
         for far in np.arange(width / 2 + 0.8, width / 2 + 5, 0.4):
-            a, b = x - v * far + u * along, y + u * far + v * along
+            a, b = round(float(x - v * far + u * along), 2), round(float(y + u * far + v * along), 2)
             if 1 <= a < WIDTH - 1 and 1 <= b < HEIGHT - 1 and not taken[int(b), int(a)] and \
                     not {int(ground[int(b), int(a)]), int(ground[int(b - 0.1), int(a)])} & no_go:
                 return a, b
@@ -586,6 +609,14 @@ def plant(ground, taken, roads, rails, paths, buildings, barriers, lights, villa
                             things.append(["place_sign", round(spot[0], 2), round(spot[1], 2)])
                             blocked[int(spot[1]) - 1:int(spot[1]) + 1, int(spot[0]) - 3:int(spot[0]) + 4] = True
                     inside = now
+
+    def clear(x, y, country=False):
+        return not blocked[int(y), int(x)] or ground[int(y), int(x)] == G["sidewalk"] and not taken[int(y), int(x)] if not country \
+            else not village[int(y), int(x)] and not blocked[int(y), int(x)]
+
+    for t in signs(roads, zebras, beside, clear):
+        things.append(t)
+        blocked[int(t[2]), int(t[1])] = True
 
     # Cars in the car parks and in front of the garages.
     lanes = unary_union([g.buffer(ROADS[p["class"]][1] / 2) for g, p in roads if p["class"] in PAVED | {"service"}])
@@ -622,15 +653,38 @@ def plant(ground, taken, roads, rails, paths, buildings, barriers, lights, villa
                         things.append(["street_lamp", round(x, 2), round(y, 2)])
                         blocked[int(y), int(x)] = True
 
+    # Pools and trees that the aerial images show. Trees keep away from each other in reality
+    # already, so they only have to find a free place.
+    seen = aerial_facts()
+    for x, y, kind in seen["pools"]:
+        spots = [(x + dx, y + dy) for dx in range(-6, 7) for dy in range(-6, 7)]
+        spots = [(a, b) for a, b in spots if not blocked[int(b) - 3:int(b) + 1, int(a) - 2:int(a) + 3].any()]
+        if spots:
+            a, b = min(spots, key=lambda s: math.dist(s, (x, y)))
+            things.append(["pool" if kind == "round" else "pool_square", round(a, 2), round(b, 2)])
+            blocked[int(b) - 4:int(b) + 2, int(a) - 3:int(a) + 4] = True
     rng = random.Random(7)
+    for x, y, needles in seen["trees"]:
+        if ground[min(HEIGHT - 1, y), min(WIDTH - 1, x)] != G["forest"]:
+            put("spruce" if needles else rng.choices(("tree", "blossom", "bush"), (74, 8, 18))[0], x + rng.random(), y + rng.random())
     for b in buildings:  # Bushes at the corners of the houses.
         if b["form"] in ("haus", "scheune"):
             for x in (b["x"] - 1, b["x"] + b["w"] + 1):
                 if rng.random() < 0.4:
                     put("bush", x, b["y"] + b["h"] + rng.random())
+            if b["form"] == "haus" and not b.get("wing"):  # The front garden
+                doors = doors_of(b)
+                for at in np.arange(1.2, b["w"] - 1, 2.2):
+                    if rng.random() < 0.5 and all(abs(at - d) > 1.9 for d in doors):
+                        put(rng.choices(("hydrangea", "box", "bush", "thuja"), (38, 30, 24, 8))[0], b["x"] + at, b["y"] + b["h"] + 1.3 + rng.random() * 0.5)
+                if rng.random() < 0.4:
+                    x, y = b["x"] + b["w"] + 2.6, b["y"] + b["h"] - rng.random()
+                    if 3 < x < WIDTH - 3 and y < HEIGHT - 1 and not blocked[int(y), int(x) - 2:int(x) + 3].any():
+                        put("bins", x, y)
+                        blocked[int(y), int(x) - 2:int(x) + 3] = True
             if b["form"] == "haus" and not b.get("wing"):  # Life in the garden behind and beside the house.
                 for _ in range(rng.choice((1, 2, 2, 3))):
-                    kind = rng.choices(("flowerbed", "vegetables", "table", "trampoline", "laundry", "woodpile", "garden_shed", "swing"),
+                    kind = rng.choices(("flowerbed", "vegetables", "table", "trampoline", "laundry", "woodpile", "garden_shed", "swing"),  # invented
                                        (30, 18, 14, 9, 8, 9, 8, 4))[0]
                     for _ in range(6):
                         x, y = b["x"] + rng.uniform(-7, b["w"] + 7), b["y"] + rng.uniform(-9, b["h"] + 6)
@@ -657,12 +711,8 @@ def plant(ground, taken, roads, rails, paths, buildings, barriers, lights, villa
             elif wild and luck < 0.6:
                 put(rng.choices(("bush", "tree"), (65, 35))[0], px, py)
             elif code == "lawn":
-                if luck < 0.075:
-                    put(rng.choices(("tree", "blossom", "spruce"), (62, 22, 16))[0], px, py, 1)
-                elif luck < 0.13:
+                if luck < 0.05:
                     put("bush", px, py)
-            elif code in ("grass", "meadow") and luck < 0.016:
-                put(rng.choice(("tree", "tree", "bush", "blossom")), px, py, 1)
     near_water = neighbours(ground == G["water"]) > 0
     for y, x in zip(*np.nonzero(near_water & np.isin(ground, list(GREEN)))):
         luck = rng.random()
@@ -705,6 +755,109 @@ def rail_bridges(roads, rails):
     return [[round(min(xs) - 7), round(max(xs) + 7)]] if xs else []
 
 
+def drains(roads):
+    """Gullies in the gutter, on both sides in turn, as [x, y, direction of the street]."""
+    out = []
+    streets = [(g, p) for g, p in roads if ROADS[p["class"]][2]]
+    everything = unary_union([g.buffer(ROADS[p["class"]][1] / 2) for g, p in roads if p["class"] in PAVED])
+    for g, p in streets:
+        for line in getattr(g, "geoms", [g]):
+            for n, at in enumerate(np.arange(8, line.length - 2, 16)):
+                a, b = line.interpolate(at), line.interpolate(at + 0.5)
+                u, v = (b.x - a.x) * 2, (b.y - a.y) * 2
+                off = (ROADS[p["class"]][1] / 2 - 0.35) * (1 if n % 2 else -1)
+                q = Point(a.x - v * off, a.y + u * off)
+                if 0 <= q.x < WIDTH and 0 <= q.y < HEIGHT and everything.boundary.distance(q) < 0.6:
+                    out.append([round(q.x, 2), round(q.y, 2), round(u, 3), round(v, 3)])
+    return out
+
+
+def signs(roads, zebras, beside, clear):
+    """Street furniture as it stands in Germany: [kind, x, y] and the names on a street sign.
+
+    The names and the zebra crossings are real; which traffic sign stands at a junction
+    follows from the kind of the streets and is not known from the data.
+    """
+    out = []
+
+    def put(kind, spot, room, *more):
+        if spot and clear(*spot) and all(math.dist(spot, t[1:3]) > (room if t[0] == kind else 1.6) for t in out):
+            out.append([kind, round(spot[0], 2), round(spot[1], 2), *more])
+            return True
+        return False
+
+    lines = [(line, p) for g, p in roads for line in getattr(g, "geoms", [g])]
+    named = [(line, p) for line, p in lines if p.get("name")]
+    widths = {id(line): ROADS[p["class"]][1] for line, p in lines}
+    for line, p in named:
+        for end in (0, line.length):
+            q = line.interpolate(end)
+            if not (12 < q.x < WIDTH - 12 and 12 < q.y < HEIGHT - 12):
+                continue
+            other = [(l, o) for l, o in named if o["name"] != p["name"] and l.distance(q) < 1.5]
+            if not other:
+                continue
+            cross, o = max(other, key=lambda c: widths[id(c[0])])
+            at = min(line.length, widths[id(cross)] / 2 + 3)
+            n, m = line.interpolate(abs(end - at)), line.interpolate(abs(end - at - 0.5))
+            d = n.distance(m)
+            if d < 0.1:
+                continue
+            u, v = (m.x - n.x) / d, (m.y - n.y) / d  # away from the junction
+            width = widths[id(line)]
+            names = sorted({p["name"], o["name"]})
+            if not any(t[0] == "street_sign" and t[3] == names and math.dist(t[1:3], (q.x, q.y)) < 45 for t in out):
+                put("street_sign", beside(n.x, n.y, u, v, width), 14, names) or put("street_sign", beside(n.x, n.y, -u, -v, width), 14, names)
+            if o["class"] in ("tertiary", "primary") and p["class"] in ("residential", "living_street", "unclassified", "service"):
+                put("give_way", beside(n.x, n.y, -u, -v, width, -2), 20)
+                put("living_street" if p["class"] == "living_street" else "zone30", beside(n.x, n.y, u, v, width, 5), 40)
+                k = cross.project(q) - 24
+                if k > 1:
+                    a, b = cross.interpolate(k), cross.interpolate(k + 0.5)
+                    e = a.distance(b) or 1
+                    put("priority", beside(a.x, a.y, (b.x - a.x) / e, (b.y - a.y) / e, widths[id(cross)]), 110)
+    for x, y, u, v, width in zebras:
+        for way in (1, -1):
+            put("crossing", beside(x, y, u * way, v * way, width, -2.6), 5)
+    for g, p in load("infrastructure"):
+        if p["class"] == "parking" and g.area > 250:
+            c = g.centroid
+            line, _ = min(lines, key=lambda l: l[0].distance(c))
+            a = line.interpolate(line.project(c))
+            put("parking_sign", beside(a.x, a.y, 1, 0, 5), 30)
+    for line, p in lines:
+        kind = p["class"]
+        for n, at in enumerate(np.arange(9, line.length - 3, 12.5)):
+            a, b = line.interpolate(at), line.interpolate(at + 0.5)
+            if not (3 < a.x < WIDTH - 3 and 3 < a.y < HEIGHT - 3):
+                continue
+            u, v, width = (b.x - a.x) * 2, (b.y - a.y) * 2, widths[id(line)]
+            if ROADS[kind][2]:
+                what = {2: "cabinet", 5: "hydrant_sign", 9: "letterbox"}.get(int(seeded("street", p["osm"], n).random() * 26))
+                if what:
+                    way = 1 if n % 2 else -1
+                    put(what, beside(a.x, a.y, u * way, v * way, width + 2.6), {"cabinet": 70, "hydrant_sign": 90, "letterbox": 260}[what])
+            if kind in ("primary", "tertiary", "unclassified") and n % 2:
+                for way in (1, -1):
+                    spot = beside(a.x, a.y, u * way, v * way, width)
+                    if spot and clear(*spot, True):
+                        put("delineator", spot, 12)
+    return out
+
+
+def write_heights():
+    """height.png: one pixel for four metres, red are metres above LOW and green 1/256 of them."""
+    raw = np.array(Image.open(HERE / "source" / "height.png")).astype(np.float32) / 256
+    w, h = WIDTH // 4 + 1, HEIGHT // 4 + 1
+    fine = np.array(Image.fromarray(raw).resize((w, h), Image.BICUBIC, box=(0.375, 0.375, 0.375 + w / 4, 0.375 + h / 4)))
+    # Soft passes hide the steps of the coarse data.
+    for _ in range(12):
+        p = np.pad(fine, 1, mode="edge")
+        fine = (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:] + 4 * fine) / 8
+    whole = np.round(fine * 256).astype(int)
+    Image.fromarray(np.dstack([whole >> 8, whole & 255, whole * 0]).astype(np.uint8)).save(OUT / "height.png", optimize=True)
+
+
 def points(line):
     return [[round(x, 1), round(y, 1)] for x, y in line.simplify(0.2).coords]
 
@@ -717,7 +870,7 @@ def build():
     paths = [(line, 1.4) for line in walks] + [(line, 2.4) for line in drives]
     barriers = off_road(garden_fences(ground, taken, roads, buildings, paths) + walls(ground, taken), ground)
     zebras, lights = road_marks(roads)
-    things = plant(ground, taken, roads, rails, paths, buildings, barriers, lights, village)
+    things = plant(ground, taken, roads, rails, paths, buildings, barriers, lights, zebras, village)
     seen, fits, start = reachable(ground, taken, roads)
 
     parking = [(g, 0) for g, p in load("infrastructure") if p["class"] == "parking"]
@@ -745,9 +898,10 @@ def build():
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
         "start": {"x": start[0], "y": start[1]}, "land": LAND, "rails": tracks, "railBridges": rail_bridges(roads, rails),
-        "mainRoads": main, "throughRoads": through, "zebras": zebras, "lights": lights, "pitches": pitches(), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things,
+        "mainRoads": main, "throughRoads": through, "zebras": zebras, "drains": drains(roads), "lowest": LOW, "lights": lights, "pitches": pitches(), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things,
     }
     OUT.mkdir(parents=True, exist_ok=True)
+    write_heights()
     Image.fromarray(land_cover(rails)).save(OUT / "land.png", optimize=True)
     Image.fromarray(edges).save(OUT / "edges.png", optimize=True)
     Image.fromarray(slabs).save(OUT / "walks.png", optimize=True)
