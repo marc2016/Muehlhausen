@@ -17,7 +17,7 @@ The repository holds no code yet. The map, the characters and the multiplayer mo
 
 ### Assumptions (proposed defaults, not yet confirmed by the owner)
 
-- The server uses Spring Boot, as Boardcraft does. The owner decided on Java, not on a framework.
+- The frontend uses Phaser and the server Java, which the owner named as the likely choice. The server uses Spring Boot, as Boardcraft does.
 - Texts in the game are German. More languages would be a change of their own.
 - There is no database yet. It comes with the first change that has something to save.
 - There is no real-time connection yet. It comes with the multiplayer mode (#4).

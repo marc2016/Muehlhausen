@@ -20,7 +20,7 @@ The repository is empty apart from the OpenSpec setup. Boardcraft, by the same o
 
 ### Phaser 4 with TypeScript and Vite
 
-The owner chose Phaser. Version 4 is the current major version, so a new game starts there. TypeScript catches mistakes in the messages shared with the server early, and Vite is what Boardcraft uses. No React: the title scene needs no interface library, and a later change can add one if menus call for it.
+The owner leans towards Phaser. Version 4 is the current major version, so a new game starts there. TypeScript catches mistakes in the messages shared with the server early, and Vite is what Boardcraft uses. No React: the title scene needs no interface library, and a later change can add one if menus call for it.
 
 ### Pixel rendering
 

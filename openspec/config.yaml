@@ -6,9 +6,9 @@ context: |
   the real village of Unna-Mühlhausen. It must be playable online.
   Stardew Valley is the model for the look only: whether there is any farming is open, so
   do not assume it. Players can get into cars and drive around, a bit like in GTA.
-  Decided by the owner: the frontend uses Phaser, the server is written in Java, and
-  frontend and backend are two separate Docker images published to the GitHub Container
-  Registry (ghcr.io).
+  Decided by the owner: frontend and backend are two separate Docker images published to
+  the GitHub Container Registry (ghcr.io). The owner leans towards Phaser for the frontend
+  and a Java server; the change project-foundation proposes both.
   Every change belongs to a GitHub issue; follow AGENTS.md.
   Write all artifacts in English.
 
