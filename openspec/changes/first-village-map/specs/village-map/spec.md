@@ -1,0 +1,46 @@
+# Spec Delta
+
+## Purpose
+
+Defines what the map of Mühlhausen shows, where its data comes from and how players move on it.
+
+## ADDED Requirements
+
+### Requirement: Map shows the real village
+The map SHALL show the streets, waters, woods, fields, railway and buildings of Mühlhausen at their real position, taken from OpenStreetMap, with one scale for the whole map.
+
+#### Scenario: Follow a known street
+- **WHEN** a player follows the Heerener Straße through the village
+- **THEN** the junctions come in the same order and at the same distances as in reality
+
+### Requirement: Source is credited
+Wherever the map is shown, the game SHALL show "© OpenStreetMap contributors" with a link to the licence.
+
+#### Scenario: Open the map
+- **WHEN** the map is visible
+- **THEN** the credit is visible without any further step
+
+### Requirement: Streets are usable by car
+Every street on the map SHALL be wide enough for a car, free of obstacles and connected to the other streets, unless its only connection lies outside the map.
+
+#### Scenario: Drive to another street
+- **WHEN** a car drives from the middle of the village to any other connected street
+- **THEN** it can get there without leaving the roads
+
+#### Scenario: Drive under the railway
+- **WHEN** a car follows the Heerener Straße to the railway bridge
+- **THEN** it passes below the tracks
+
+### Requirement: Map is reproducible
+Building the map twice from the same data SHALL give the same files.
+
+#### Scenario: Rebuild the map
+- **WHEN** a developer runs the build script without changing data or script
+- **THEN** no file of the map changes
+
+### Requirement: Player walks through the village
+The game SHALL let the player walk through the map and stop at buildings, water and other obstacles.
+
+#### Scenario: Walk into a house
+- **WHEN** the player walks against the wall of a house
+- **THEN** the character stops in front of it

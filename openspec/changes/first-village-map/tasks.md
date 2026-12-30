@@ -1,0 +1,19 @@
+# Tasks
+
+## 1. Map from OpenStreetMap
+
+- [x] 1.1 Download the area and store a snapshot in `tools/map/source/`, and verify that only OpenStreetMap features are in it
+- [x] 1.2 Build the map into `frontend/public/map/`, and verify with tests that a rebuild changes nothing, streets are free of obstacles and every street can be reached by car
+- [x] 1.3 Draw the map in the look of the drafts on a preview page, and verify in a browser on a desktop and a phone size, including the drive below the railway
+- [x] 1.4 Describe in `tools/map/README.md` how to rebuild and preview the map, and verify the commands run as written
+
+## 2. In the game (after #2)
+
+- [ ] 2.1 Move the renderer from `tools/map/preview/` to the frontend in TypeScript and draw the ground as Phaser textures, and verify that the game shows the same picture as the preview
+- [ ] 2.2 Let the player walk with the keyboard and by touch, and verify that buildings, trees and water stop the character
+- [ ] 2.3 Show the credit to OpenStreetMap in the map scene, and verify that it is visible on a desktop and a phone size
+- [ ] 2.4 Run the map tests in CI, and verify that they fail when the committed map is out of date
+
+## Workflow follow-up
+
+- Archive the change in the pull request that closes #3.

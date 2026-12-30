@@ -1,0 +1,116 @@
+<title>Mühlhausen zum Durchfahren</title>
+<meta name="claude:search" content="Begehbare und befahrbare Pixelkarte des Dorfes Mühlhausen bei Unna, gebaut aus Daten von OpenStreetMap. Man fährt mit einem roten Auto oder läuft durch die echten Straßen, sieht Straßennamen und eine Übersichtskarte und schaltet die Jahreszeit um. Optik ähnlich Stardew Valley.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { color-scheme: dark; background: #2c4a2b; color: #4a2410; font: 500 17px/1.3 "Pixelify Sans", "Trebuchet MS", sans-serif; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; image-rendering: pixelated; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  .wood { position: fixed; background: #f7d592; color: #4a2410; border: 4px solid #8a4b20; outline: 3px solid #4a2410; box-shadow: inset 0 0 0 3px #d9974a; border-radius: 4px; font: inherit; }
+  button.wood { cursor: pointer; } button.wood:focus-visible { outline-color: #fff; }
+  #street { top: 14px; left: 14px; padding: 8px 15px; font-size: 20px; font-weight: 700; max-width: calc(100vw - 180px); }
+  #map { top: 14px; right: 14px; padding: 7px; } #map canvas { width: 121px; height: 132px; }
+  #map.big { z-index: 2; } #map.big canvas { width: min(84vw, 80vh * .9167); height: min(80vh, 84vw * 1.0909); }
+  #act { right: 14px; bottom: 14px; min-width: 116px; min-height: 52px; padding: 8px 14px; background: #d2432f; color: #fff6dc; box-shadow: inset 0 0 0 3px #ee6a4a; }
+  #season { right: 14px; bottom: 80px; min-width: 116px; min-height: 48px; padding: 8px 14px; }
+  #help { left: 14px; bottom: 40px; padding: 8px 15px; max-width: min(400px, calc(100vw - 170px)); font-size: 15px; }
+  #credit { position: fixed; left: 0; bottom: 0; padding: 3px 9px; background: #2a1712d9; font: 13px/1.5 system-ui, sans-serif; } #credit a { color: #ffe9b8; }
+  @media (max-width: 600px) { #map:not(.big) canvas { width: 88px; height: 96px; } #street { font-size: 17px; max-width: calc(100vw - 150px); } }
+</style>
+<canvas id="view" tabindex="0" aria-label="Karte von Mühlhausen"></canvas>
+<div id="street" class="wood" aria-live="polite">Karte wird geladen</div>
+<button id="map" class="wood" type="button" aria-label="Übersichtskarte größer oder kleiner"><canvas id="mini" width="352" height="384"></canvas></button>
+<div id="help" class="wood"></div>
+<button id="season" class="wood" type="button">Sommer</button>
+<button id="act" class="wood" type="button">Aussteigen</button>
+<div id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
+<script src="art.js"></script>
+<script src="map.js"></script>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id), view = $('view'), out = view.getContext('2d');
+  const pixels = async src => { const i = new Image(); i.src = src; await i.decode(); const [c, g] = mk(i.width, i.height); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
+  const [world, land, edges] = await Promise.all([fetch('world.json').then(r => r.json()), pixels('land.png'), pixels('edges.png')]);
+  const map = new GameMap(world, land, edges), start = { x: world.start.x * M, y: world.start.y * M };
+  const car = { ...start, vx: 0, vy: 0, d: 0, f: 0 }, man = { x: 0, y: 0, d: 0, f: 0 }, puffs = [];
+  let driving = true, zoom = 2, w = 0, h = 0, scene, g, small = map.overview();
+  const seasons = Object.keys(SEASONS), touch = matchMedia('(pointer: coarse)').matches;
+  function resize() {
+    const r = devicePixelRatio || 1; view.width = innerWidth * r; view.height = innerHeight * r;
+    zoom = Math.max(1, Math.round(Math.max(view.width / 640, view.height / 420)));
+    w = Math.ceil(view.width / zoom); h = Math.ceil(view.height / zoom); [scene, g] = mk(w, h);
+  }
+  addEventListener('resize', resize); resize();
+  // The car stands between its wheels; so much room it needs around that point.
+  const fits = (x, y) => [[-15, -9], [0, -9], [15, -9], [-15, 0], [15, 0], [0, 0]].every(([a, b]) => !map.blocked(x + a, y + b));
+  const free = (x, y) => [[-5, -4], [5, -4], [-5, 0], [5, 0]].every(([a, b]) => !map.blocked(x + a, y + b));
+  function toggle() {
+    if (driving) {
+      if (Math.hypot(car.vx, car.vy) > 30) return;
+      for (const [a, b] of [[0, 14], [-36, 0], [36, 0], [0, -26]]) if (free(car.x + a, car.y + b)) { Object.assign(man, { x: car.x + a, y: car.y + b, d: 0 }); car.vx = car.vy = 0; driving = false; break; }
+    } else if (Math.hypot(man.x - car.x, man.y - car.y) < 60) driving = true;
+    labels();
+  }
+  function labels() {
+    $('act').textContent = driving ? 'Aussteigen' : 'Einsteigen';
+    $('help').textContent = touch ? (driving ? 'Finger ziehen zum Fahren' : 'Finger ziehen zum Laufen, am Auto einsteigen') : (driving ? 'Pfeiltasten: fahren. E: aussteigen. M: Karte.' : 'Pfeiltasten: laufen. E: am Auto einsteigen. M: Karte.');
+  }
+  labels();
+  const big = () => $('map').classList.toggle('big');
+  $('map').onclick = e => { big(); e.currentTarget.blur(); }; $('act').onclick = e => { toggle(); e.currentTarget.blur(); };
+  $('season').onclick = e => { map.setSeason(seasons[(seasons.indexOf(map.season) + 1) % 4]); small = map.overview(); $('season').textContent = SEASONS[map.season].n; e.currentTarget.blur(); };
+  const names = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' }, keys = new Set(), stick = { id: null, x: 0, y: 0 };
+  addEventListener('keydown', e => { if (names[e.code]) { keys.add(names[e.code]); e.preventDefault(); } else if (!e.repeat && e.code === 'KeyE') toggle(); else if (!e.repeat && e.code === 'KeyM') big(); });
+  addEventListener('keyup', e => keys.delete(names[e.code])); addEventListener('blur', () => keys.clear());
+  view.addEventListener('pointerdown', e => { Object.assign(stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 }); view.setPointerCapture(e.pointerId); });
+  view.addEventListener('pointermove', e => { if (e.pointerId === stick.id) { const x = e.clientX - stick.ox, y = e.clientY - stick.oy, l = Math.max(50, Math.hypot(x, y)); stick.x = x / l; stick.y = y / l; } });
+  for (const n of ['pointerup', 'pointercancel']) view.addEventListener(n, e => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; } });
+
+  const side = (o, x, y) => { if (Math.abs(x) > Math.abs(y) * 1.15) o.d = x < 0 ? 1 : 2; else if (Math.abs(y) > Math.abs(x) * 1.15) o.d = y < 0 ? 3 : 0; };
+  function update(t) {
+    let x = keys.has('r') - keys.has('l') + stick.x, y = keys.has('d') - keys.has('u') + stick.y; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } if (l < .15) x = y = 0;
+    if (!driving) {
+      if (x || y) { const a = man.x + x * 78 * t, b = man.y + y * 78 * t; if (free(a, man.y)) man.x = a; if (free(man.x, b)) man.y = b; side(man, x, y); man.f += t * 8; } else man.f = 0;
+      return;
+    }
+    const road = map.edge(1, car.x, car.y) < 4 || map.edge(2, car.x, car.y) < 4, top = road ? 190 : 80, k = 1 - Math.exp(-t * (x || y ? 2.6 : 3.4));
+    car.vx += (x * top - car.vx) * k; car.vy += (y * top - car.vy) * k;
+    const a = car.x + car.vx * t, b = car.y + car.vy * t;
+    if (fits(a, car.y)) car.x = a; else car.vx *= -.25;
+    if (fits(car.x, b)) car.y = b; else car.vy *= -.25;
+    const v = Math.hypot(car.vx, car.vy); if (v > 8 && (x || y)) side(car, car.vx, car.vy); car.f += v * t / 6;
+    if (v > 20 && Math.random() < t * 14) puffs.push({ x: car.x - car.vx / v * 24, y: car.y - 4 - car.vy / v * 14, a: 1 });
+  }
+  function draw() {
+    const me = driving ? car : man, clamp = (v, m) => Math.round(Math.max(0, Math.min(m, v))), cx = clamp(me.x - w / 2, map.W * M - w), cy = clamp(me.y - 12 - h / 2, map.H * M - h);
+    const extra = [], c = auto(LACK[0], car.d, car.f, driving);
+    extra.push({ c, x: car.x - c.width / 2, y: car.y + 6 - c.height, base: car.y + 4 });
+    if (!driving) { const p = person(P.du, man.d, Math.floor(man.f) % 4); extra.push({ c: p, x: man.x - p.width / 2, y: man.y + 1 - p.height, base: man.y }); }
+    for (const p of puffs) extra.push({ c: puff, x: p.x - 3, y: p.y - 4 - (1 - p.a) * 8, base: p.y });
+    map.draw(g, cx, cy, w, h, extra);
+    out.imageSmoothingEnabled = false; out.drawImage(scene, 0, 0, w * zoom, h * zoom);
+    // Prepare what comes next, one piece per frame.
+    const dx = driving ? Math.sign(Math.round(car.vx / 30)) : 0, dy = driving ? Math.sign(Math.round(car.vy / 30)) : 0;
+    if (dx || dy) ahead: for (let v = Math.floor((cy + dy * CHUNK) / CHUNK); v * CHUNK < cy + dy * CHUNK + h; v++) for (let u = Math.floor((cx + dx * CHUNK) / CHUNK); u * CHUNK < cx + dx * CHUNK + w; u++)
+      if (u >= 0 && v >= 0 && u < map.W * M / CHUNK && v < map.H * M / CHUNK && !map.ready(u, v)) { map.chunk(u, v); break ahead; }
+  }
+  const puff = (() => { const [c, q] = mk(7, 7); q.globalAlpha = .5; disc(q, 3, 3, 3, 3, '#f4f0e6'); return c; })();
+  const mini = $('mini').getContext('2d');
+  function hud() {
+    const me = driving ? car : man; $('street').textContent = map.street(me.x, me.y) || 'Mühlhausen';
+    mini.imageSmoothingEnabled = true; mini.drawImage(small, 0, 0, 352, 384);
+    const r = $('map').classList.contains('big') ? 5 : 11, x = me.x / M / 4, y = me.y / M / 4; disc(mini, x | 0, y | 0, r, r, '#fff'); disc(mini, x | 0, y | 0, r - 2, r - 2, '#d2432f');
+  }
+  let last = performance.now(), next = 0;
+  function frame(now) {
+    let t = Math.min(.1, (now - last) / 1000); last = now;
+    for (const p of puffs) p.a -= t * 1.6; while (puffs.length && puffs[0].a <= 0) puffs.shift();
+    for (; t > 0; t -= 1 / 60) update(Math.min(t, 1 / 60));
+    draw(); if (now > next) { hud(); next = now + 200; } requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  window.preview = { map, car, man, toggle, get driving() { return driving; } };
+})().catch(e => { document.getElementById('street').textContent = 'Die Karte konnte nicht geladen werden: ' + e.message; });
+</script>

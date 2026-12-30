@@ -1,0 +1,51 @@
+"""Checks of the finished map: python3 -m unittest discover tools/map"""
+
+import hashlib
+import unittest
+
+import numpy as np
+
+import build_map
+from area import HEIGHT, WIDTH
+
+
+def digest():
+    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(build_map.OUT.iterdir())}
+
+
+class MapTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.committed = digest()
+        cls.map = build_map.build()
+
+    def test_committed_map_is_up_to_date(self):
+        self.assertEqual(self.committed, digest())
+
+    def test_every_street_is_reachable_by_car(self):
+        seen = self.map["seen"]
+        drivable = build_map.PAVED | {"service", "track"}
+        missing = []
+        for g, p in build_map.load("segment"):
+            if p["subtype"] != "road" or p["class"] not in drivable or not p.get("name"):
+                continue
+            for line in getattr(g, "geoms", [g]):
+                points = [line.interpolate(d) for d in range(0, int(line.length) + 1, 2)]
+                inside = [q for q in points if 4 < q.x < WIDTH - 4 and 4 < q.y < HEIGHT - 4]
+                hit = sum(seen[int(q.y) - 2:int(q.y) + 2, int(q.x) - 2:int(q.x) + 2].any() for q in inside)
+                if len(inside) > 5 and hit / len(inside) < 0.95:
+                    missing.append((p["name"], p["class"], int(hit), len(inside)))
+        # Lise-Meitner-Straße joins the other streets only south of the map.
+        self.assertEqual({"Lise-Meitner-Straße"}, {m[0] for m in missing})
+
+    def test_streets_are_free_of_obstacles(self):
+        road = np.isin(self.map["ground"], list(build_map.ROAD))
+        self.assertFalse((road & self.map["taken"]).any())
+        for b in self.map["world"]["buildings"]:
+            self.assertFalse(road[b["y"]:b["y"] + b["h"], b["x"]:b["x"] + b["w"]].any(), b)
+        firm = [t for t in self.map["world"]["things"] if t[0] not in ("bush", "reeds")]
+        self.assertEqual([], [t for t in firm if road[int(t[2] - 0.1), int(t[1])]])
+
+
+if __name__ == "__main__":
+    unittest.main()
