@@ -1,9 +1,72 @@
 # Mühlhausen
 
 A 2D pixel game for the browser with the look of Stardew Valley, set in the village of
-Unna-Mühlhausen. It will be playable online, with a frontend built on Phaser and a Java
-server, each shipped as its own Docker image.
+Unna-Mühlhausen. It will be playable online. So far there is a title screen that shows
+whether the server is reachable; the map comes next.
 
-The game is being planned; there is nothing to play yet. Tasks are in the
-[issues](https://github.com/marc2016/Muehlhausen/issues), plans and specifications in
-[`openspec/`](openspec/), and the way of working in [`AGENTS.md`](AGENTS.md).
+| Folder      | What it is                                             |
+| ----------- | ------------------------------------------------------ |
+| `frontend/` | The game: Phaser, TypeScript and Vite, served by nginx |
+| `backend/`  | The server: Java 25 and Spring Boot                    |
+| `openspec/` | Plans and specifications                               |
+
+Tasks are in the [issues](https://github.com/marc2016/Muehlhausen/issues), and the way of
+working is described in [`AGENTS.md`](AGENTS.md).
+
+## Run the whole game
+
+Needs Docker. Builds both images and serves the game on <http://localhost:8080>:
+
+```bash
+docker compose up --build
+```
+
+## Develop
+
+The backend needs a JDK 25 and listens on port 8080:
+
+```bash
+cd backend
+./mvnw spring-boot:run   # start it
+./mvnw verify            # build and test
+```
+
+The frontend needs Node.js 24. The development server on <http://localhost:5173> forwards
+`/api/` to the backend and reloads on every change:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+npm run lint && npm run format:check && npm run typecheck && npm test && npm run build
+```
+
+`scripts/smoke-test.sh` builds both images, starts them together and checks them from the
+outside. CI runs the same test.
+
+## Docker images
+
+CI publishes two images to the GitHub Container Registry, always together and with the
+same tags, for `amd64` and `arm64`:
+
+- `ghcr.io/marc2016/muehlhausen-frontend`
+- `ghcr.io/marc2016/muehlhausen-backend`
+
+| Tag                         | Published from           |
+| --------------------------- | ------------------------ |
+| `edge`, `sha-<commit>`      | every push to `main`     |
+| `1.2.3`, `1.2` and `latest` | the version tag `v1.2.3` |
+| `1.2.3-rc.1`                | the tag `v1.2.3-rc.1`    |
+
+Browsers only talk to the frontend container, on port 8080. It forwards the API to the
+address in `MUEHLHAUSEN_BACKEND_URL`, for example `http://backend:8080`.
+
+A new package can start as private. To make it public, open it under
+<https://github.com/marc2016?tab=packages>, then _Package settings_ and _Change
+visibility_.
+
+To release a version, push a tag on `main`:
+
+```bash
+git tag v1.2.3 && git push origin v1.2.3
+```
