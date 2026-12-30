@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: muehlhausen
+  web:
+    resources:
+      # The frontend container delivers the game, so / answers 404 here.
+      add-mappings: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      show-components: never

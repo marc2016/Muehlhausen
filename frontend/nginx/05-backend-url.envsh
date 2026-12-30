@@ -1,0 +1,27 @@
+#!/bin/sh
+# Checks the one setting this container needs before nginx starts. It is sourced
+# by the image's entrypoint, so that a missing setting stops the container with
+# a message that names it, instead of an nginx error about an invalid URL.
+
+if [ -z "${MUEHLHAUSEN_BACKEND_URL:-}" ]; then
+  echo >&2 "muehlhausen-frontend: MUEHLHAUSEN_BACKEND_URL is not set."
+  echo >&2 "Set it to the address of the backend container, for example http://backend:8080"
+  exit 1
+fi
+
+# A trailing slash would replace the path of every forwarded request.
+MUEHLHAUSEN_BACKEND_URL="${MUEHLHAUSEN_BACKEND_URL%/}"
+
+case "$MUEHLHAUSEN_BACKEND_URL" in
+  http://*/* | https://*/*)
+    echo >&2 "muehlhausen-frontend: MUEHLHAUSEN_BACKEND_URL must not contain a path: $MUEHLHAUSEN_BACKEND_URL"
+    exit 1
+    ;;
+  http://?* | https://?*) ;;
+  *)
+    echo >&2 "muehlhausen-frontend: MUEHLHAUSEN_BACKEND_URL must start with http:// or https://: $MUEHLHAUSEN_BACKEND_URL"
+    exit 1
+    ;;
+esac
+
+export MUEHLHAUSEN_BACKEND_URL

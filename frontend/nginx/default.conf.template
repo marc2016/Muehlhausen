@@ -1,0 +1,64 @@
+# Delivery rules of the frontend container.
+#
+# The container is the entry point for browsers: it delivers the game and
+# forwards the API to the backend container, so both share one origin.
+#
+# This file is a template. At container start, ${MUEHLHAUSEN_BACKEND_URL} and
+# ${NGINX_LOCAL_RESOLVERS} are filled in from the environment; everything that
+# starts with a plain $ is an nginx variable and stays as it is.
+
+# A reverse proxy in front of this container may already have terminated TLS.
+map $http_x_forwarded_proto $forwarded_proto {
+    default $http_x_forwarded_proto;
+    ''      $scheme;
+}
+
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+
+    root /usr/share/nginx/html;
+    charset utf-8;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/css application/javascript application/json;
+
+    # The address is kept in a variable so that its name is looked up when a
+    # request is forwarded, not once at start. The container therefore starts
+    # without the backend and finds it again after the backend restarted.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+    set $backend "${MUEHLHAUSEN_BACKEND_URL}";
+
+    # Answered by this container itself, whatever the state of the backend.
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # The API. The path is passed on unchanged.
+    location ~ ^/api(/|$) {
+        proxy_connect_timeout 5s;
+        proxy_http_version 1.1;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_pass $backend;
+    }
+
+    # Files with a hash in their name never change: cached for a year.
+    location /assets/ {
+        try_files $uri =404;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    # Everything else, the entry page included, is revalidated, so that browsers
+    # pick up a new version.
+    location / {
+        try_files $uri $uri/index.html =404;
+        add_header Cache-Control "no-cache";
+    }
+}

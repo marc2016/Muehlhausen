@@ -1,0 +1,17 @@
+# Builds and starts the whole game: `docker compose up --build`, then open
+# http://localhost:8080. MUEHLHAUSEN_PORT changes the port.
+name: muehlhausen
+
+services:
+  backend:
+    build: backend
+    image: ${MUEHLHAUSEN_BACKEND_IMAGE:-muehlhausen-backend:local}
+
+  # Browsers talk to this container only; it forwards the API to `backend`.
+  frontend:
+    build: frontend
+    image: ${MUEHLHAUSEN_FRONTEND_IMAGE:-muehlhausen-frontend:local}
+    environment:
+      MUEHLHAUSEN_BACKEND_URL: http://backend:8080
+    ports:
+      - "127.0.0.1:${MUEHLHAUSEN_PORT:-8080}:8080"
