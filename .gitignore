@@ -1,0 +1,17 @@
+# Build output
+target/
+dist/
+node_modules/
+
+# Local settings and logs
+.env
+*.log
+
+# IDE and OS files
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.DS_Store

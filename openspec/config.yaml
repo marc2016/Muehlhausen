@@ -1,0 +1,17 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  Mühlhausen is a 2D pixel game for the browser with the look of Stardew Valley, set in
+  the real village of Unna-Mühlhausen. It must be playable online.
+  Stardew Valley is the model for the look only: whether there is any farming is open, so
+  do not assume it. Players can get into cars and drive around, a bit like in GTA.
+  Decided by the owner: the frontend uses Phaser, the server is written in Java, and
+  frontend and backend are two separate Docker images published to the GitHub Container
+  Registry (ghcr.io).
+  Every change belongs to a GitHub issue; follow AGENTS.md.
+  Write all artifacts in English.
+
+rules:
+  proposal:
+    - 'Name the GitHub issue this change belongs to as "Issue: #<n>" within the first ten lines, several as "Issue: #<n>, #<m>". CI checks it. If there is none yet, create it first as AGENTS.md describes.'
