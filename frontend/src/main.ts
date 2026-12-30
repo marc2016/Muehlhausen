@@ -3,19 +3,31 @@ import './style.css'
 
 import { AUTO, Game, Scale } from 'phaser'
 
+import { MapScene } from './MapScene'
 import { FONT, TitleScene } from './TitleScene'
 
 // Phaser draws text once, so the font has to be there before the first scene.
 // If it cannot be loaded, the game starts with the browser's own font.
 await document.fonts.load(`8px ${FONT}`, 'Mü').catch(() => [])
 
-new Game({
+/** The game has one pixel for every pixel of the screen, so that none is blurred. */
+const size = () => ({
+  width: Math.round(innerWidth * devicePixelRatio),
+  height: Math.round(innerHeight * devicePixelRatio),
+  zoom: 1 / devicePixelRatio,
+})
+
+const game = new Game({
   type: AUTO,
   parent: 'game',
-  // Fits Full HD exactly four times.
-  width: 480,
-  height: 270,
   pixelArt: true,
-  scale: { mode: Scale.FIT, autoCenter: Scale.CENTER_BOTH },
-  scene: TitleScene,
+  scale: { mode: Scale.NONE, ...size() },
+  scene: [TitleScene, MapScene],
+})
+
+addEventListener('resize', () => {
+  const { width, height, zoom } = size()
+  game.scale.resize(width, height)
+  // Last, because only this gives the canvas its new size on the page.
+  game.scale.setZoom(zoom)
 })

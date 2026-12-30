@@ -1,0 +1,294 @@
+import { type GameObjects, Scale, Scene, Scenes, type Types } from 'phaser'
+
+import { type Canvas, P, person } from './map/art'
+import { createHud, type Hud } from './map/hud'
+import { CHUNK, GameMap, type Item, M, type World } from './map/map'
+import { type Walker, walk } from './map/player'
+import { TextureStore } from './map/textures'
+import { FONT } from './TitleScene'
+
+/** The map is drawn with two pixels per unit. */
+const PX = 2
+/** Things are put into the scene this many units before they come into view. */
+const MARGIN = 32
+const IMAGES = ['land', 'edges', 'walks', 'height'] as const
+
+interface Shown {
+  canvas: Canvas
+  image: GameObjects.Image
+}
+
+/** The village: the player walks through the map by keyboard or touch. */
+export class MapScene extends Scene {
+  private map!: GameMap
+  private man!: Walker
+  private store!: TextureStore
+  private hud?: Hud
+  private readonly ground = new Map<string, Shown>()
+  private readonly things = new Map<object, Shown>()
+  private readonly steps = new Map<string, Canvas>()
+  private figure!: Shown
+  private keys!: Record<string, { isDown: boolean }>
+  private failed = false
+  /** The part of the map in view, in units. */
+  private view = { x: 0, y: 0, w: 0, h: 0 }
+  /** Where the things were last put into the scene, and when to do it again. */
+  private placed = { x: Infinity, y: 0, next: 0 }
+  private frame = 0
+
+  constructor() {
+    super('map')
+  }
+
+  preload() {
+    this.failed = false
+    this.message('Karte wird geladen ...')
+    this.load.on('loaderror', () => (this.failed = true))
+    this.load.json('world', 'map/world.json')
+    for (const name of IMAGES) this.load.image(name, `map/${name}.png`)
+  }
+
+  create() {
+    this.children.removeAll(true)
+    if (this.failed) {
+      this.message('Karte nicht geladen.\n\nZum Wiederholen\ntippen')
+      const again = () => this.scene.restart()
+      this.input.once('pointerdown', again)
+      this.input.keyboard?.once('keydown', again)
+      return
+    }
+    const [land, edges, walks, heights] = IMAGES.map((name) =>
+      this.pixels(name),
+    )
+    this.map = new GameMap(this.cache.json.get('world') as World, {
+      land,
+      edges,
+      walks,
+      heights,
+    })
+    const { start } = this.map.world
+    this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
+    this.store = new TextureStore(this.textures)
+    this.figure = this.show(this.picture(), 0, 0)
+    for (const d of this.map.bridge()) this.showItem(d)
+
+    this.input.addPointer(1)
+    this.keys = this.input.keyboard!.addKeys(
+      'UP,DOWN,LEFT,RIGHT,W,A,S,D',
+    ) as Types.Input.Keyboard.CursorKeys & Record<string, { isDown: boolean }>
+    this.hud = createHud(
+      matchMedia('(pointer: coarse)').matches
+        ? 'Finger ziehen zum Laufen'
+        : 'Laufen: Pfeiltasten oder WASD',
+    )
+    this.placed.x = Infinity
+    this.resize()
+    this.scale.on(Scale.Events.RESIZE, this.resize, this)
+    this.events.once(Scenes.Events.SHUTDOWN, this.close, this)
+  }
+
+  update(time: number, delta: number) {
+    if (!this.hud) return
+    const [x, y] = this.direction()
+    if (x || y) this.hud.hideHelp()
+    // Small steps, so that a slow frame does not carry anyone through a fence.
+    for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
+      walk(this.map, this.man, x, y, Math.min(left, 1 / 60))
+    this.drawFigure()
+    this.follow()
+    this.drawGround()
+    this.drawThings(time)
+  }
+
+  /** Reads the colours of a loaded picture, which is then no longer needed. */
+  private pixels(name: string) {
+    const image = this.textures.get(name).getSourceImage() as HTMLImageElement
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width
+    canvas.height = image.height
+    const g = canvas.getContext('2d', { willReadFrequently: true })!
+    g.drawImage(image, 0, 0)
+    this.textures.remove(name)
+    return g.getImageData(0, 0, image.width, image.height).data
+  }
+
+  private message(text: string) {
+    const { width, height } = this.scale
+    this.add
+      .text(width / 2, height / 2, text, {
+        fontFamily: FONT,
+        fontSize: 8 * Math.max(1, Math.round(width / 330)),
+        align: 'center',
+        color: '#f7d592',
+      })
+      .setOrigin(0.5)
+  }
+
+  /** The direction from the keys or from the finger; at most 1 long. */
+  private direction(): [number, number] {
+    const down = (...names: string[]) =>
+      names.some((name) => this.keys[name].isDown) ? 1 : 0
+    let x = down('RIGHT', 'D') - down('LEFT', 'A'),
+      y = down('DOWN', 'S') - down('UP', 'W')
+    const finger = [this.input.mousePointer, this.input.pointer1].find(
+      (p) => p?.isDown,
+    )
+    if (!x && !y && finger) {
+      // Fifty pixels of the page are full speed.
+      const reach = 50 * devicePixelRatio
+      x = (finger.x - finger.downX) / reach
+      y = (finger.y - finger.downY) / reach
+    }
+    const length = Math.max(1, Math.hypot(x, y))
+    return [x / length, y / length]
+  }
+
+  /** Pixels stay whole: one pixel of the art is a whole number of the screen's. */
+  private resize() {
+    const { width, height } = this.scale,
+      zoom = Math.max(1, Math.round(Math.max(width / 640, height / 420) / PX))
+    this.cameras.main.setOrigin(0, 0).setZoom(zoom)
+    this.view.w = Math.ceil(width / zoom / PX)
+    this.view.h = Math.ceil(height / zoom / PX)
+    this.placed.x = Infinity
+  }
+
+  /** Keeps the player in the middle, but shows nothing beyond the map. */
+  private follow() {
+    const { map, man, view } = this,
+      at = (middle: number, seen: number, all: number) =>
+        Math.floor(Math.max(0, Math.min(all - seen, middle - seen / 2)) * PX) /
+        PX
+    view.x = at(man.x, view.w, map.W * M)
+    view.y = at(man.y - 12, view.h, map.H * M)
+    this.cameras.main.setScroll(view.x * PX, view.y * PX)
+  }
+
+  private picture() {
+    const f = Math.floor(this.man.step) % 4,
+      key = `${this.man.side}${f}`
+    let c = this.steps.get(key)
+    if (!c) this.steps.set(key, (c = person(P.du, this.man.side, f)))
+    return c
+  }
+
+  private drawFigure() {
+    const c = this.picture(),
+      { image } = this.figure
+    if (c !== this.figure.canvas) {
+      image.setTexture(this.store.take(c))
+      this.store.release(this.figure.canvas)
+      this.figure.canvas = c
+    }
+    image
+      .setPosition(
+        Math.floor((this.man.x - c.w / 2) * PX),
+        Math.floor((this.man.y + 1 - c.h) * PX),
+      )
+      .setDepth(this.man.y)
+  }
+
+  private drawGround() {
+    const { view, map } = this,
+      columns = (map.W * M) / CHUNK,
+      rows = (map.H * M) / CHUNK
+    const each = (border: number, visit: (u: number, v: number) => boolean) => {
+      const u0 = Math.max(0, Math.floor(view.x / CHUNK) - border),
+        v0 = Math.max(0, Math.floor(view.y / CHUNK) - border),
+        u1 = Math.min(columns, Math.ceil((view.x + view.w) / CHUNK) + border),
+        v1 = Math.min(rows, Math.ceil((view.y + view.h) / CHUNK) + border)
+      for (let v = v0; v < v1; v++)
+        for (let u = u0; u < u1; u++) if (visit(u, v)) return
+    }
+    const add = (u: number, v: number) => {
+      const key = `${u},${v}`
+      if (this.ground.has(key)) return false
+      const shown = this.show(map.chunk(u, v), u * CHUNK, v * CHUNK)
+      shown.image.setDepth(-1)
+      this.ground.set(key, shown)
+      return true
+    }
+    each(0, (u, v) => {
+      add(u, v)
+      return false
+    })
+    // What comes next is drawn ahead, one piece every few frames.
+    if (++this.frame % 4 === 0) each(1, add)
+    for (const [key, shown] of this.ground) {
+      const [u, v] = key.split(',').map((n) => +n * CHUNK),
+        far = 3 * CHUNK
+      if (
+        u < view.x - far ||
+        v < view.y - far ||
+        u > view.x + view.w + far ||
+        v > view.y + view.h + far
+      ) {
+        this.hide(shown)
+        this.ground.delete(key)
+      }
+    }
+  }
+
+  /** Puts what stands near the view into the scene and takes the rest out. */
+  private drawThings(time: number) {
+    const { view, placed, map } = this
+    if (
+      time < placed.next &&
+      Math.abs(view.x - placed.x) < MARGIN / 2 &&
+      Math.abs(view.y - placed.y) < MARGIN / 2
+    )
+      return
+    this.placed = { x: view.x, y: view.y, next: time + 250 }
+    const gone = new Map(this.things)
+    for (const item of map.view(
+      view.x - MARGIN,
+      view.y - MARGIN,
+      view.w + MARGIN * 2,
+      view.h + MARGIN * 2,
+    )) {
+      const shown = this.things.get(item.id)
+      // Traffic lights change their picture.
+      if (shown?.canvas === item.c) gone.delete(item.id)
+      else {
+        if (shown) this.hide(shown)
+        gone.delete(item.id)
+        this.things.set(item.id, this.showItem(item))
+      }
+    }
+    for (const [id, shown] of gone) {
+      this.hide(shown)
+      this.things.delete(id)
+    }
+    this.hud!.place(
+      map.street(this.man.x, this.man.y) || 'Mühlhausen',
+      map.height(this.man.x, this.man.y),
+    )
+  }
+
+  private showItem(item: Item) {
+    const shown = this.show(item.c, item.x, item.y)
+    shown.image.setDepth(item.base)
+    return shown
+  }
+
+  private show(canvas: Canvas, x: number, y: number): Shown {
+    const image = this.add
+      .image(x * PX, y * PX, this.store.take(canvas))
+      .setOrigin(0, 0)
+    return { canvas, image }
+  }
+
+  private hide({ canvas, image }: Shown) {
+    image.destroy()
+    this.store.release(canvas)
+  }
+
+  private close() {
+    this.scale.off(Scale.Events.RESIZE, this.resize, this)
+    this.hud?.remove()
+    this.hud = undefined
+    this.ground.clear()
+    this.things.clear()
+    this.store.clear()
+  }
+}

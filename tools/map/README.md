@@ -7,7 +7,8 @@ Builds the map of the game from OpenStreetMap, aerial images and height data. Th
 pip install -r tools/map/requirements.txt
 python3 tools/map/build_map.py                  # build the map from the stored data
 python3 -m unittest discover tools/map          # check it
-python3 tools/map/preview.py /tmp/preview       # look at it, on foot and by car
+(cd frontend && npm ci)                         # once, for the preview
+python3 tools/map/preview.py /tmp/preview       # look at it, on foot and by car, in all seasons
 python3 -m http.server -d /tmp/preview 8000     # then open http://localhost:8000
 python3 tools/map/fetch_osm.py                  # only to get newer OpenStreetMap data
 python3 tools/map/fetch_height.py               # only to get the heights again
@@ -18,6 +19,9 @@ The aerial images are not in the repository. They come from the map service of N
 Rhine-Westphalia (`https://www.wms.nrw.de/geobasis/wms_nw_dop`, layer `nw_dop_rgb`), as four
 pictures `nw.jpg`, `no.jpg`, `sw.jpg` and `so.jpg` that together cover 411660 to 413100 east and
 5710180 to 5711750 north in EPSG:25832.
+
+The game draws the map with the code in [`frontend/src/map/`](../../frontend/src/map); the preview
+uses the same code and adds a car, an overview and the seasons.
 
 To show another part of the village, change `area.py`, download the data and build again.
 

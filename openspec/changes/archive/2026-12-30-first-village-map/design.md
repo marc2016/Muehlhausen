@@ -18,7 +18,7 @@ Overture Maps redistributes OpenStreetMap as files that can be read for a small 
 
 ### Distances instead of tiles
 
-A first version used 16-pixel tiles. Streets in Mühlhausen run at every angle and turned into staircases, and the map took 23 MB. Now `edges.png` holds the distance to the nearest edge of water, paved road and dirt road for every square metre, `walks.png` the same for pavements and garden paths, and `land.png` what covers the ground. The renderer computes each pixel from these, which gives smooth, organic edges as in the drafts. The game can turn each 128-unit piece of ground into a Phaser texture when it comes into view.
+A first version used 16-pixel tiles. Streets in Mühlhausen run at every angle and turned into staircases, and the map took 23 MB. Now `edges.png` holds the distance to the nearest edge of water, paved road and dirt road for every square metre, `walks.png` the same for pavements and garden paths, and `land.png` what covers the ground. The renderer computes each pixel from these, which gives smooth, organic edges as in the drafts. The game turns each 128-unit piece of ground into a Phaser texture when it comes into view.
 
 ### Scale: eight units are one metre
 
@@ -48,8 +48,14 @@ All art is drawn in units of an eighth of a metre with two by two pixels each, s
 
 Buildings, fences, trunks and street furniture block whole square metres. Water blocks where no road crosses it. The server can use the same files later.
 
+### One renderer for game and preview
+
+`frontend/src/map/` draws every picture on a canvas and says where it stands. The game shows these pictures as Phaser textures, sorted by their foot; the preview copies them to one canvas. Both therefore show the same. Textures leave the graphics memory when nothing in view uses them.
+
+The game has one pixel for every pixel of the screen instead of the fixed 480 by 270 of the title, and enlarges the art by a whole number. The larger picture shows the fine art without blur on phones and desktops. Street name, height and credit are HTML above the canvas, so that the credit is a real link.
+
 ## Risks / Trade-offs
 
 - [Four small buildings have no room beside the streets] → They are left out.
 - [Lise-Meitner-Straße joins the other streets only south of the map] → It is visible but cannot be reached by road.
-- [Drawing a piece of ground takes about 17 ms] → The preview draws the next pieces ahead while driving; zooming out (#8) will need a coarser picture of the ground.
+- [Drawing a piece of ground takes about 17 ms] → The game draws the next pieces ahead, one every few frames; zooming out (#8) will need a coarser picture of the ground.

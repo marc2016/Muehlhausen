@@ -1,13 +1,14 @@
 # Mühlhausen
 
 A 2D pixel game for the browser with the look of Stardew Valley, set in the village of
-Unna-Mühlhausen. It will be playable online. So far there is a title screen that shows
-whether the server is reachable; the map comes next.
+Unna-Mühlhausen. It will be playable online. So far players can walk
+through the village, whose map is built from OpenStreetMap.
 
 | Folder      | What it is                                             |
 | ----------- | ------------------------------------------------------ |
 | `frontend/` | The game: Phaser, TypeScript and Vite, served by nginx |
 | `backend/`  | The server: Java 25 and Spring Boot                    |
+| `tools/`    | Scripts that build the [map](tools/map/README.md)      |
 | `openspec/` | Plans and specifications                               |
 
 Tasks are in the [issues](https://github.com/marc2016/Muehlhausen/issues), and the way of
