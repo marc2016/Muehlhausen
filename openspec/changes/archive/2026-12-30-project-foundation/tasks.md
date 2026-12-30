@@ -24,9 +24,9 @@
 
 ## 4. Delivery
 
-- [ ] 4.1 Add `.github/workflows/ci.yml` with the jobs `frontend` and `backend`, and verify both pass on a pushed branch
-- [ ] 4.2 Add the job `images` with smoke test, both platforms, tags and labels, and verify on a pull request that both images are built and not published
-- [ ] 4.3 Describe the images, their tags, making the packages public and releasing a version in `README.md`, and verify the image names and tags match the workflow
+- [x] 4.1 Add `.github/workflows/ci.yml` with the jobs `frontend` and `backend`, and verify both pass on a pushed branch
+- [x] 4.2 Add the job `images` with smoke test, both platforms, tags and labels, and verify on a pull request that both images are built and not published
+- [x] 4.3 Describe the images, their tags, making the packages public and releasing a version in `README.md`, and verify the image names and tags match the workflow
 
 ## Workflow follow-up
 
