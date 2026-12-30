@@ -13,6 +13,13 @@ The map SHALL show the streets, waters, woods, fields, railway and buildings of 
 - **WHEN** a player follows the Heerener Straße through the village
 - **THEN** the junctions come in the same order and at the same distances as in reality
 
+### Requirement: Streets look like those of the village
+Village streets SHALL be asphalt, with room for two cars side by side, and SHALL show the traffic lights and zebra crossings that OpenStreetMap has at their real position.
+
+#### Scenario: Arrive at the railway bridge
+- **WHEN** a player follows the Heerener Straße to the railway bridge
+- **THEN** traffic lights stand on both sides of it
+
 ### Requirement: Source is credited
 Wherever the map is shown, the game SHALL show "© OpenStreetMap contributors" with a link to the licence.
 

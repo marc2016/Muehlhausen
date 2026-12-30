@@ -19,5 +19,6 @@ To show another part of the village, change `area.py`, download the data and bui
 The files in `tools/map/source/` and `frontend/public/map/` are derived from OpenStreetMap,
 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), and are available
 under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). They were
-downloaded through [Overture Maps](https://overturemaps.org). Wherever the map is shown, this
+downloaded through [Overture Maps](https://overturemaps.org), which adds estimated heights of some
+buildings by Microsoft under the same licence. Wherever the map is shown, this
 credit has to be visible.

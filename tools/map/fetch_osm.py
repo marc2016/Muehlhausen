@@ -29,8 +29,12 @@ THEMES = {
     "water": "base",
     "infrastructure": "base",
 }
-KEEP = ("subtype", "class", "rail_flags")
-INFRASTRUCTURE = {"bench", "bus_stop", "street_lamp", "parking", "recycling", "post_box", "information", "waste_basket"}
+KEEP = ("subtype", "class", "rail_flags", "roof_shape", "num_floors", "height")
+TAGS = ("sport", "traffic_signals", "vending", "wall", "crossing_ref")
+INFRASTRUCTURE = {
+    "bench", "bus_stop", "street_lamp", "parking", "recycling", "post_box", "information", "waste_basket", "wall", "fence",
+    "hedge", "retaining_wall", "gate", "traffic_signals", "crossing", "vending_machine", "siren", "bollard", "bicycle_parking",
+}
 
 
 def filesystem():
@@ -70,6 +74,9 @@ def main():
                 continue
             properties = {k: row[k] for k in KEEP if row.get(k)}
             properties["osm"] = source["record_id"]
+            properties |= {k: v for k, v in row.get("source_tags") or [] if k in TAGS}
+            if surfaces := sorted({r["value"] for r in row.get("road_surface") or [] if r["value"]}):
+                properties["surface"] = surfaces[0]
             if name := (row.get("names") or {}).get("primary"):
                 properties["name"] = name
             # Rails keep their full length, because the bridge positions are fractions of it.

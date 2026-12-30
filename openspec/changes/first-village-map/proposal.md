@@ -9,14 +9,18 @@ The game is set in the real village of Unna-Mühlhausen, so the player has to re
 ## What Changes
 
 - Add `tools/map/`: a script that downloads the OpenStreetMap data of the village, a snapshot of that data, and a script that turns it into the map.
-- Add `frontend/public/map/`: the finished map, about 500 KB for 1408 × 1536 metres.
+- Add `frontend/public/map/`: the finished map, about 720 KB for 1408 × 1536 metres.
 - Add a preview page that shows the map outside the game, on foot and by car, in all four seasons.
 - Then show the map in the game and let the player walk through it.
+
+### Decided by the owner
+
+- Streets are wider than in the first version and made of asphalt, not cobbles.
+- The map shows more detail, among it fences and traffic lights, and houses look closer to the real ones.
 
 ### Assumptions (not yet confirmed by the owner)
 
 - The map covers Mühlhausen with a strip of Uelzen in the west and the Werler Straße in the south.
-- Village streets are cobbled as in the drafts; only the Werler Straße is asphalt.
 
 ## Capabilities
 

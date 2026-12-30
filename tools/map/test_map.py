@@ -4,6 +4,7 @@ import hashlib
 import unittest
 
 import numpy as np
+from shapely.geometry import Point
 
 import build_map
 from area import HEIGHT, WIDTH
@@ -43,8 +44,20 @@ class MapTest(unittest.TestCase):
         self.assertFalse((road & self.map["taken"]).any())
         for b in self.map["world"]["buildings"]:
             self.assertFalse(road[b["y"]:b["y"] + b["h"], b["x"]:b["x"] + b["w"]].any(), b)
-        firm = [t for t in self.map["world"]["things"] if t[0] not in ("bush", "reeds")]
+        firm = [t for t in self.map["world"]["things"] if t[0] not in ("bush", "reeds", "car")]
         self.assertEqual([], [t for t in firm if road[int(t[2] - 0.1), int(t[1])]])
+        for kind, line in self.map["world"]["barriers"]:
+            for a, b in zip(line, line[1:]):
+                for t in np.linspace(0, 1, 9):
+                    x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+                    self.assertFalse(road[int(y), int(x)], (kind, a, b))
+
+    def test_parked_cars_leave_the_streets_free(self):
+        streets = [g.buffer(build_map.ROADS[p["class"]][1] / 2) for g, p in build_map.load("segment")
+                   if p["subtype"] == "road" and p["class"] in build_map.PAVED | {"service"}]
+        cars = [Point(t[1], t[2] - 2) for t in self.map["world"]["things"] if t[0] == "car"]
+        self.assertTrue(cars)
+        self.assertEqual([], [c.wkt for c in cars if any(s.contains(c) for s in streets)])
 
 
 if __name__ == "__main__":

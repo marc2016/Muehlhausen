@@ -6,6 +6,7 @@
 - [x] 1.2 Build the map into `frontend/public/map/`, and verify with tests that a rebuild changes nothing, streets are free of obstacles and every street can be reached by car
 - [x] 1.3 Draw the map in the look of the drafts on a preview page, and verify in a browser on a desktop and a phone size, including the drive below the railway
 - [x] 1.4 Describe in `tools/map/README.md` how to rebuild and preview the map, and verify the commands run as written
+- [x] 1.5 Widen the streets, pave them with asphalt and add pavements, façades, fences, traffic lights, zebra crossings and gardens, and verify with tests that fences and parked cars leave the streets free and in a browser that the preview shows them
 
 ## 2. In the game (after #2)
 
