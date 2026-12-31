@@ -20,6 +20,7 @@ import { type Guest, lookOf, Others } from './online/others'
 import { pedals } from './pad/pedals'
 import { Play } from './play/play'
 import { Ears, HORNS } from './sound/ears'
+import type { Effect } from './sound/effects'
 import { sound } from './sound/sound'
 import { FONT } from './TitleScene'
 import type { Drive } from './vehicles/drive'
@@ -38,6 +39,12 @@ interface Shown {
   canvas: Canvas
   image: GameObjects.Image
   coarse: number
+}
+
+/** What the button for the horn says where it is not a horn. */
+const HORN_LABELS: Partial<Record<Effect, string>> = {
+  bell: 'Klingeln',
+  siren: 'Martinshorn',
 }
 
 /** The village: the player walks through the map by keyboard or touch. */
@@ -149,6 +156,7 @@ export class MapScene extends Scene {
     this.input.keyboard!.on('keydown-F', this.couple, this)
     this.input.keyboard!.on('keydown-SPACE', this.jump, this)
     this.input.keyboard!.on('keydown-H', this.horn, this)
+    this.input.keyboard!.on('keydown-L', this.flash, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
     this.hud = createHud(this.help(), (by) => this.zoom(by))
@@ -281,6 +289,12 @@ export class MapScene extends Scene {
           glow
             .fillStyle(0xffc56a, 0.09 * night)
             .fillCircle(x * PX, y * PX, size * part * PX)
+    this.fleet.tick(Math.min(0.1, delta / 1000))
+    for (const [x, y] of this.fleet.beacons())
+      for (const part of [1, 0.7, 0.4])
+        glow
+          .fillStyle(0x4f9cff, 0.07 + 0.1 * night)
+          .fillCircle(x * PX, y * PX, (26 + 30 * night) * part * PX)
     this.fireworks.update(Math.min(0.1, delta / 1000), view, moment.rockets)
     this.fireworks.draw((x, y, size, colour, alpha) =>
       glow
@@ -341,9 +355,15 @@ export class MapScene extends Scene {
     const horn = fleet.driven && HORNS[fleet.driven.kind]
     if (horn)
       list.push({
-        label: horn === 'bell' ? 'Klingeln' : 'Hupen',
+        label: HORN_LABELS[horn] ?? 'Hupen',
         button: 'R1',
         run: () => this.horn(),
+      })
+    if (fleet.canFlash)
+      list.push({
+        label: fleet.driven!.blue ? 'Blaulicht aus' : 'Blaulicht an',
+        button: 'A',
+        run: () => fleet.flash(),
       })
     if (fleet.canJump)
       list.push({ label: 'Springen', button: 'A', run: () => fleet.jump() })
@@ -382,6 +402,10 @@ export class MapScene extends Scene {
 
   private jump() {
     this.fleet.jump()
+  }
+
+  private flash() {
+    this.fleet.flash()
   }
 
   private horn() {
@@ -426,6 +450,8 @@ export class MapScene extends Scene {
             bicycle: '. H: klingeln',
             car: '. H: hupen',
             combine: '. H: hupen',
+            bus: '. H: hupen',
+            fire: '. L: Blaulicht. H: Martinshorn',
           }
       return (
         (touch
@@ -808,6 +834,7 @@ export class MapScene extends Scene {
     this.input.keyboard?.off('keydown-F', this.couple, this)
     this.input.keyboard?.off('keydown-SPACE', this.jump, this)
     this.input.keyboard?.off('keydown-H', this.horn, this)
+    this.input.keyboard?.off('keydown-L', this.flash, this)
     this.ears.leave()
     this.play.close()
     this.online?.close()

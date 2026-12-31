@@ -18,6 +18,8 @@ export interface Vehicle extends Motion {
   readonly size: Drive
   /** Which of the colours of its kind. */
   colour: number
+  /** Are its blue lights on? */
+  blue?: boolean
   /** The trailer it pulls. */
   tows?: Vehicle
 }
@@ -118,5 +120,11 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       if (!tractor.tows) add(kind, left + 70, front + 30, 0, colour)
     }
   }
+  // A bus waits at the stop in the Werler Straße, a fire engine at the station
+  // of the volunteers, and one of each in the streets near the start.
+  add('bus', 1084 * M, 1413.6 * M, Math.PI - 0.07, 0)
+  add('fire', 157.5 * M, 656 * M, DOWN, 0)
+  add('bus', 871 * M, 824 * M, DOWN - 0.12, 1)
+  add('fire', 903 * M, 734.3 * M, Math.PI + 0.2, 0)
   return all
 }

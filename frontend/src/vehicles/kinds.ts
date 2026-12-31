@@ -1,8 +1,10 @@
 import { LACK } from '../map/art'
 import { BICYCLE, bicycle, riding } from './bicycle'
+import { BUS, bus } from './bus'
 import { CAR, CAR_MODELS } from './car'
 import { COMBINE, COMBINE_MODELS } from './combine'
 import type { Drive } from './drive'
+import { FIRE, fireEngine, FLASHES } from './fire'
 import type { Model, Tones } from './model'
 import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
 import { TRACTOR, tractor } from './tractor'
@@ -18,6 +20,8 @@ export interface Kind {
   open?: true
   /** The pictures of a jump, if it can do one. */
   jump?: Model[]
+  /** The tones of its blue lights, which flash in turn; the last are off. */
+  blue?: Record<string, Tones>[]
   colours: Record<string, Tones>[]
 }
 
@@ -76,6 +80,25 @@ export const KINDS = {
       farm('#ee6a4a', '#c8402c', '#8f2a20', CREAM),
       farm('#6fb04c', '#4a8f3a', '#2f652b', CREAM),
     ],
+  },
+  bus: {
+    size: BUS,
+    empty: bus(false),
+    driven: [bus(true)],
+    colours: [
+      { ...paint({ r: '#ee6a4a', m: '#d2342c', d: '#9c221f' }), band: CREAM },
+      {
+        ...paint({ r: '#fff3dc', m: '#ead9b0', d: '#bfa97c' }),
+        band: ['#6fb04c', '#4a8f3a', '#2f652b'],
+      },
+    ],
+  },
+  fire: {
+    size: FIRE,
+    empty: fireEngine(false),
+    driven: [fireEngine(true)],
+    blue: FLASHES,
+    colours: [paint({ r: '#f0533c', m: '#cc2a22', d: '#8f1a18' })],
   },
   bicycle: {
     size: BICYCLE,
