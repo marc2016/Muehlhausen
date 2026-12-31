@@ -398,7 +398,7 @@ export class MapScene extends Scene {
     this.moment = this.clock.moment()
     const { season, advent, greeting, time } = this.moment
     this.snowing = snowfall(this.clock.now(), season)
-    this.hud!.day(`${SEASONS[season].n} · ${time}`, greeting)
+    this.hud!.day(SEASONS[season].n, time, greeting)
     sound.play(season)
     if (season === before.season && advent === before.advent) return
     this.map.setSeason(season, advent)

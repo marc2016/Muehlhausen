@@ -8,7 +8,7 @@ Defines the floating controller with which players on touch screens walk, drive 
 
 ### Requirement: Touch screens show a controller
 
-On touch screens the game SHALL show a half transparent controller over the playing field, with a joystick at the bottom left and the buttons A, B, L1, L2, R1 and R2. It SHALL also be there inside houses, SHALL NOT be shown for mouse and keyboard, and SHALL NOT cover the mini map, the bag, the errand or the zoom buttons.
+On touch screens the game SHALL show a half transparent controller over the playing field, with a joystick at the bottom left and the buttons A, B, L1, L2, R1 and R2. It SHALL also be there inside houses, SHALL NOT be shown for mouse and keyboard, and SHALL NOT cover the mini map, the bag, the errand or the menu button.
 
 #### Scenario: Turn the phone
 
@@ -45,7 +45,7 @@ In a vehicle R2 SHALL accelerate and L2 SHALL brake and then go backwards, with 
 
 ### Requirement: Buttons say what they do
 
-Each button SHALL name what it does at the moment and SHALL be dimmed when it does nothing. Several SHALL work at once, together with the joystick, without zooming.
+Each button SHALL name what it does at the moment and SHALL be invisible, without moving the others, when it does nothing. Several SHALL work at once, together with the joystick, without zooming.
 
 #### Scenario: Honk while driving
 
