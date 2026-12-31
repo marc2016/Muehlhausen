@@ -214,10 +214,15 @@ export class Round {
   /** How long the whole way takes, in seconds. */
   readonly period: number
 
-  constructor(map: GameMap, period: number, closings: Closing[] = []) {
-    this.period = period
+  /** `lasts` says how long the whole way takes, from its length in units. */
+  constructor(
+    map: GameMap,
+    lasts: (length: number) => number,
+    closings: Closing[] = [],
+  ) {
     const net = network(map)
     if (!net.used.includes(true)) {
+      this.period = lasts(0)
       this.x = this.y = this.time = this.angle = new Float32Array(0)
       return
     }
@@ -226,6 +231,7 @@ export class Round {
     this.y = Float32Array.from(line, (p) => p[1])
     const n = line.length,
       at = (i: number) => line[(i + n) % n]
+    this.period = lasts(n * GAP)
     this.angle = Float32Array.from(line, (_, i) =>
       Math.atan2(at(i + 3)[1] - at(i - 3)[1], at(i + 3)[0] - at(i - 3)[0]),
     )
