@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { P } from '../map/art'
+import { height, jumping } from '../map/player'
 import { Connection } from './connection'
 import { lookOf, Others } from './others'
 
@@ -200,4 +201,30 @@ test('a car on a tow truck of others goes up evenly', () => {
   others.receive([{ id: 2, ...at(0), ride: ride(0.2) }], 1, 1000)
   others.receive([{ id: 2, ...at(0), ride: ride(0.4) }], 1, 1100)
   expect(others.at(1200).get(2)!.ride!.load!.part).toBeCloseTo(0.3)
+})
+
+test('others jump once for each jump, however often the server says it', () => {
+  const others = new Others(),
+    hear = (time: number, jump?: true) =>
+      others.receive([{ id: 2, ...at(0), jump }], 1, time)
+  hear(0)
+  let jumps = 0,
+    up = false,
+    top = 0
+  for (let time = 0; time < 2000; time += 10) {
+    if (time % 100 === 0)
+      hear(
+        time,
+        (time >= 200 && time < 600) ||
+          (time >= 800 && time < 1200) ||
+          undefined,
+      )
+    const guest = others.at(time).get(2)!
+    if (jumping(guest) && !up) jumps++
+    up = jumping(guest)
+    top = Math.max(top, height(guest))
+  }
+  expect(jumps).toBe(2)
+  expect(top).toBeGreaterThan(9)
+  expect(up).toBe(false)
 })
