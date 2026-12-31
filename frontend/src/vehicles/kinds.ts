@@ -122,6 +122,7 @@ import {
 } from './service'
 import { alcove, liner, type Living, LIVING, sleek } from './motorhomes'
 import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
+import { SLED, sled, sledding } from './sled'
 import { ICESKATES, iceskates, leaping, sliding } from './iceskates'
 import { gliding, hopping, SKATES, skates } from './skates'
 import { SWEEPER, SWEEPER_LIGHTS, SWEEPER_TONES, SWEEPERS } from './sweeper'
@@ -790,6 +791,13 @@ export const KINDS = {
     jump: leaping,
     open: true,
     colours: LACK.map(paint),
+  },
+  sled: {
+    size: SLED,
+    empty: sled,
+    driven: sledding,
+    open: true,
+    colours: [POPPY],
   },
   sleigh: {
     size: SLEIGH,

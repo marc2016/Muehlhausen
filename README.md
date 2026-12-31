@@ -27,6 +27,8 @@ EU-DEM, SRTM.</sub>
 - **Explore the village.** Walk, sprint and jump, sit down on benches and walk into the
   homes through their front doors. The rooms are made up.
 - **Go to the lake.** Swim in it from spring to autumn, and skate on its ice in winter.
+- **Go sledging.** When snow lies, take the sled out of your bag and slide down the hills.
+  The best slope starts on the Mühlhauser Berg.
 - **Drive nearly everything.** Cars, buses, bicycles, skateboards, go-karts, fire engines,
   police cars, ambulances, a tow truck that takes other cars away, and helicopters.
 - **Work in the fields.** Tractors pull trailers, ploughs, seed drills, balers and more,
