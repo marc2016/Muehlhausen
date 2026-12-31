@@ -19,23 +19,30 @@ import { EYE, type Point, Wild } from './wild'
 // Which wild animals live where, and those that are no birds. Hens are among them,
 // since they are out by day only and run away as well.
 
+/** From the middle of the widest bridge below which ducks swim to its side, in units. */
+const NARROW = 20
+
 export class Duck extends Wild {
   protected readonly wide = 4
   protected readonly range = 14 * M
   private time = 0
 
-  /** Only on open water, not under a bridge. */
+  override readonly swims = true
+
+  /** Where all of it is on the water, also below a narrow bridge. */
   override allowed(x: number, y: number) {
     const { map } = this
     return (
-      [-3, 3].every((d) => map.water(x + d, y) < -4) &&
-      map.water(x, y - 5) < -1 &&
+      map.water(x, y) < -2 &&
+      !map.ashoreBy(x, y, 5.5, 8) &&
       !map.ice(x, y) &&
-      map.edge(1, x, y) > 8 &&
-      map.edge(2, x, y) > 6 &&
-      map.walk(x, y) > 6 &&
+      map.toDeck(x, y) > -NARROW &&
       Math.hypot(x - this.home.x, y - this.home.y) < this.range
     )
+  }
+  /** Is there no bridge above it? */
+  open(x: number, y: number) {
+    return this.map.toDeck(x, y) > 10
   }
   look() {
     return `duck${this.coat}${this.side}${Math.floor(this.time) % 2}`
@@ -62,6 +69,8 @@ export class Duck extends Wild {
         }
       }
     }
+    // Below a bridge it does not rest.
+    if (!this.goal && !this.open(this.x, this.y)) this.rest = 0
     this.wander(near ? 26 : 8, seconds)
   }
 }
@@ -490,7 +499,8 @@ export function wildlife(map: GameMap): Home[] {
     ),
     ducks = scatter(map, 5, 0.4, 141, (home) =>
       !map.deep(home.x, home.y) &&
-      new Duck(map, zero, home, 0).allowed(home.x, home.y)
+      new Duck(map, zero, home, 0).allowed(home.x, home.y) &&
+      map.toDeck(home.x, home.y) > 10
         ? {
             ...home,
             make: (random) =>

@@ -261,6 +261,8 @@ type Placed =
 type Rail = [ax: number, ay: number, bx: number, by: number]
 /** So far from its line the side of a bridge stops everyone, in units. */
 const THICK = 2
+/** So much of the water the northern bank hides, in units. */
+const BANK = 3.5
 /** So far beside a footbridge one does not fall into the water yet, in units. */
 const DECK = 3
 
@@ -741,6 +743,35 @@ export class GameMap {
       this.edge(2, x, y) > 4 &&
       this.walk(x, y) > 5
     )
+  }
+  /** How far it is to a bridge or a way, in units; below zero one is on it. */
+  toDeck(x: number, y: number) {
+    return Math.min(this.edge(1, x, y), this.edge(2, x, y), this.walk(x, y))
+  }
+  /** The same to the edge as it is drawn, which is not quite even. */
+  toDeckLine(x: number, y: number) {
+    return Math.min(this.paved(x, y), this.dirt(x, y), this.walk(x, y))
+  }
+  /**
+   * How far something that floats here reaches over the bank, 0 if not at all. It is
+   * `wide` units wide to each side and `tall` above the water; (x, y) is the middle of
+   * its waterline. The northern bank hides a strip of the water.
+   */
+  ashoreBy(x: number, y: number, wide: number, tall: number) {
+    let over = 0
+    for (const [u, v, room] of [
+      [-wide, 0, 1],
+      [wide, 0, 1],
+      [-wide * 0.6, 2, 1],
+      [wide * 0.6, 2, 1],
+      [-wide, -tall * 0.4, 1],
+      [wide, -tall * 0.4, 1],
+      [-wide, -tall * 0.4 - BANK, 0],
+      [wide, -tall * 0.4 - BANK, 0],
+      [0, -tall - BANK, 0],
+    ])
+      over += Math.max(0, this.water(x + u, y + v) + room)
+    return over
   }
   /** Where a point lies in a stream: how far to its left or right, and how far down. */
   static flow(segs: number[][], x: number, y: number) {

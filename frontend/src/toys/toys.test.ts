@@ -147,17 +147,47 @@ test('toys keep away from the stones', () => {
   expect(hits / seen).toBeLessThan(0.03)
 })
 
-test('it is hidden below a bridge and comes out again', () => {
-  const { toys, clock } = game(country(JOINED, 64)),
-    seen: boolean[] = []
-  toys.launch(0, { x: 50 * M, y: 84 * M })
-  for (let t = 0; t < 40; t++) {
+test('no part of a toy is over the bank, however crooked the stream', () => {
+  const map = country([
+      [
+        1.7,
+        [
+          [4, 20],
+          [40, 24],
+          [52, 60],
+          [90, 66],
+          [124, 100],
+        ],
+      ],
+    ]),
+    { toys, clock } = game(map)
+  for (const [n, x] of [8, 14, 20, 26].entries())
+    toys.launch(n * 4, { x: x * M, y: 21 * M + n * 3 })
+  let seen = 0
+  for (let t = 0; t < 120; t++) {
     clock.now += 1000
-    seen.push([...toys.swimming()].length > 0)
+    toys.update()
+    for (const [, { x, y }] of toys.swimming()) {
+      seen++
+      expect(map.ashoreBy(x, y, 5, 8)).toBeLessThan(1)
+    }
   }
-  const hidden = seen.indexOf(false)
-  expect(hidden).toBeGreaterThan(0)
-  expect(seen.lastIndexOf(true)).toBeGreaterThan(hidden)
+  expect(seen).toBeGreaterThan(300)
+})
+
+test('it passes below a bridge without a jump and is there all the time', () => {
+  const { toys, clock } = game(country(JOINED, 64))
+  toys.launch(0, { x: 58 * M, y: 84 * M })
+  let last = 58 * M
+  for (let t = 0; t < 100; t++) {
+    clock.now += 100
+    toys.update()
+    const [[, { x, seen }]] = [...toys.swimming()]
+    expect(seen).toBe(1)
+    expect(x - last).toBeLessThan(3)
+    last = x
+  }
+  expect(last).toBeGreaterThan(66 * M)
 })
 
 test('two games show a toy in the same place, whenever they heard of it', () => {
