@@ -670,7 +670,7 @@ export class Traffic {
   private plan(trip: Trip) {
     const { map, fleet, roads } = this,
       { car } = trip,
-      still: Car[] = [...fleet.vehicles, ...this.post].filter(
+      still: Car[] = [...fleet.all, ...this.post].filter(
         (v) => close(car, v, 260) && v !== car && !this.moves(trip, v),
       ),
       ground: Ground = {
@@ -771,7 +771,7 @@ export class Traffic {
   /** All others that are on their way near this one. */
   private moving(trip: Trip): Car[] {
     const { car } = trip
-    return [...this.fleet.vehicles, ...this.post].filter(
+    return [...this.fleet.all, ...this.post].filter(
       (v) =>
         v !== car &&
         close(car, v, 400) &&
