@@ -625,6 +625,17 @@ export function christmasTree(sn: boolean, phase: number) {
   R(g, cx - 1, 4, 2, 3, '#fffbe6')
   return outline(c, '#17332c')
 }
+export function streetLamp(sn: boolean) {
+  const [c, g] = mk(11, 38)
+  R(g, 4, 12, 3, 24, '#3a4454')
+  R(g, 4, 12, 1, 24, '#6a7890')
+  R(g, 2, 35, 7, 3, '#3a4454')
+  R(g, 2, 3, 7, 9, '#3a4454')
+  R(g, 3, 4, 5, 7, '#cfe0e4')
+  R(g, 1, 2, 9, 2, sn ? '#fff' : '#566276')
+  R(g, 4, 0, 3, 2, '#566276')
+  return outline(c, '#1c2230')
+}
 export function bush(season: SeasonName, seed: number) {
   const S = SEASONS[season],
     p =
