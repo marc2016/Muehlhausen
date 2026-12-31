@@ -214,7 +214,8 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   if (world.car)
     add('car', (world.car.x + 3.1) * M, (world.car.y + 1) * M, -DOWN, 0)
   // Close to the start stands a tractor that already has its trailer.
-  const first = add('tractor', 827 * M, 756 * M, DOWN, 0)
+  // At the end of the street, not on the lawn beside the garages.
+  const first = add('tractor', 828 * M, 746 * M, DOWN, 0)
   if (first) first.tows = add('tipper', first.x, first.y - 55, DOWN, 0)
   for (const [kind, x, y] of world.things)
     if (kind === 'car')

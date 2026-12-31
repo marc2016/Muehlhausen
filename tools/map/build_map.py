@@ -1260,7 +1260,9 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
                 if b.get("back"):  # The gate is on the far side.
                     y = b["y"] - 1.9
                     room = np.s_[max(0, int(y - 6)):b["y"], int(x) - 2:int(x) + 2]
-                if not np.isin(ground[room], list(no_go | {G["sidewalk"]})).any():
+                # Behind the garage only where its drive leads there; else the car would stand on the lawn.
+                if not np.isin(ground[room], list(no_go | {G["sidewalk"]})).any() and \
+                        (not b.get("back") or edges[int(y - 3), int(x), -1] < 128):
                     park(x, y)
 
     for x, y, r in islands():
@@ -1386,6 +1388,7 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
         elif luck < 0.128:
             put("willow", x + 0.5, y + 0.9)
     decorate(things, ground, blocked, hidden, fenced, taken, buildings, gardens)
+    things[:] = [t for t in things if not on_roof(t, buildings)]
     return sorted(things, key=lambda t: (t[2], t[1]))
 
 
@@ -1394,6 +1397,31 @@ DECORATION = {
     "gnome": (15, 1, 1), "bird_house": (14, 1, 1), "bird_bath": (11, 2, 1), "windmill": (10, 1, 1), "lantern": (10, 1, 1), "pond": (8, 5, 3),
     "garden_bench": (9, 3, 1), "rose_arch": (6, 4, 1), "sundial": (5, 1, 1), "canopy_swing": (6, 4, 2), "fire_bowl": (6, 2, 1), "hammock": (5, 5, 1),
 }
+
+
+# How high the pictures of things are that are lower than a house, in metres.
+SMALL = {"laundry": 3.5, "trampoline": 3.8, "table": 4.5, "swing": 4, "pool": 4, "pool_square": 7.3, "sandpit": 2.5, "garden_shed": 4.8,
+       "greenhouse": 4.3, "woodpile": 2.6, "bins": 2.4, "bins_two": 2.4, "bins_three": 2.4, "bin_shed": 2.6, "water_butt": 2.3,
+       "gnome": 2, "bird_house": 3.6, "bird_bath": 2.1, "lantern": 2.1, "windmill": 3, "sundial": 2.3, "fire_bowl": 1.8, "barbecue": 3.1,
+       "loungers": 3.5, "canopy_swing": 4, "hammock": 2.8, "garden_bench": 2.1, "rose_arch": 4.4, "raised_bed": 2, "compost": 2.4,
+       "flowerbed": 2.3, "vegetables": 3, "pond": 3, "planter": 2.1, "box": 2.3}
+
+
+def on_roof(thing, buildings):
+    """Is a low thing so close behind a building that only its top would show above the roof, as if it stood on it?"""
+    kind, x, y = thing[:3]
+    if kind not in SMALL:
+        return False
+    for b in buildings:
+        if not b["x"] - 1 < x < b["x"] + b["w"] + 1 or not y <= b["y"] + b["h"]:
+            continue
+        # So far the picture of the building reaches up behind its ground plan.
+        rise = 1.6 if b["form"] == "garage" else 2.1 if b["form"] == "halle" else \
+            (3.9 if b["shape"] == "flat" else 4.1 if b["ridge"] == "front" else 4.6) + 1.5 * (b["floors"] - 1)
+        covered = y - (b["y"] - rise)
+        if 0.2 * SMALL[kind] < covered < SMALL[kind]:
+            return True
+    return False
 
 
 def decorate(things, ground, blocked, hidden, fenced, taken, buildings, gardens):
