@@ -346,9 +346,17 @@ export class MiniMap {
   /** What the picture of the village and the last view were made from. */
   private drawn = ''
   private seen = ''
+  /** Its size on the page. Asking for it each time would make the browser lay out the page. */
+  private size = { w: 0, h: 0 }
+  private readonly sizes = new ResizeObserver(() => this.measure())
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
+    this.sizes.observe(canvas)
+  }
+
+  private measure() {
+    this.size = { w: this.canvas.clientWidth, h: this.canvas.clientHeight }
   }
 
   /** Shows the surroundings of a place, given in units, and what else is there. */
@@ -361,15 +369,15 @@ export class MiniMap {
     }
     // One pixel of the overview for each pixel of the page.
     const { whole } = this,
-      w = canvas.clientWidth,
-      h = canvas.clientHeight,
+      { w, h } = this.size,
       u = Math.floor(x / M / SCALE),
       v = Math.floor(y / M / SCALE),
       seen = `${u},${v},${w},${h},${trace(shows)}`
     if (!w || !h || seen === this.seen) return
     this.seen = seen
-    canvas.width = w
-    canvas.height = h
+    // Setting the size makes a new picture, even if it stays the same.
+    if (canvas.width !== w) canvas.width = w
+    if (canvas.height !== h) canvas.height = h
     const left = begin(u, w, whole.width),
       top = begin(v, h, whole.height),
       c = canvas.getContext('2d')!

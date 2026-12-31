@@ -40,10 +40,13 @@ class Addresses {
     private final Accounts accounts;
     private final Mailer mailer;
     private final Village village;
+    private final AdminLog log;
     private final Throttle passwordMails = new Throttle(3, Duration.ofHours(1));
     private final Throttle addressMails = new Throttle(3, Duration.ofHours(1));
 
-    Addresses(JdbcClient database, TransactionTemplate transaction, Accounts accounts, Mailer mailer, Village village) {
+    Addresses(JdbcClient database, TransactionTemplate transaction, Accounts accounts, Mailer mailer, Village village,
+        AdminLog log) {
+        this.log = log;
         this.database = database;
         this.transaction = transaction;
         this.accounts = accounts;
@@ -126,6 +129,7 @@ class Addresses {
             } catch (DuplicateKeyException e) {
                 throw new Refusal(HttpStatus.CONFLICT, "address-taken");
             }
+            log.player(found.account(), "confirmed", null);
             return found.address();
         });
     }
@@ -165,6 +169,7 @@ class Addresses {
             return;
         }
         passwordMails.count(to.account().id());
+        log.somebody("forgotten", to.account());
         mail(to);
     }
 
@@ -197,6 +202,7 @@ class Addresses {
             return found;
         });
         village.disconnect(account.id());
+        log.player(account, "reset", null);
         return account.name();
     }
 
