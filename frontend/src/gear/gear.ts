@@ -15,6 +15,7 @@ export const DEVICES = [
   'whistle',
   'shovel',
   'axe',
+  'umbrella',
 ] as const
 export type Device = (typeof DEVICES)[number]
 
@@ -30,6 +31,7 @@ export const NAMES: Record<Device, string> = {
   whistle: 'Trillerpfeife',
   shovel: 'Schaufel',
   axe: 'Axt',
+  umbrella: 'Regenschirm',
 }
 
 /** What others see of a player's devices. */
@@ -172,6 +174,8 @@ export class Gear {
       case 'shovel':
       case 'axe':
         return this.around.work(this.held).label
+      case 'umbrella':
+        return on ? 'Zuklappen' : 'Aufspannen'
       default:
         return null
     }
@@ -208,6 +212,10 @@ export class Gear {
         this.on = true
         this.wait = STROKE
         around.work(this.held).run()
+        break
+      case 'umbrella':
+        this.on = !this.on
+        around.sound('swish')
         break
       case 'binoculars':
       case 'kite':
