@@ -103,8 +103,9 @@ class Accounts {
         return new Account(id.get(), name, Role.PLAYER);
     }
 
-    Account signIn(String name, String password) {
-        Optional<Login> login = find(name == null ? "" : name);
+    /** With the name or the mail address. */
+    Account signIn(String who, String password) {
+        Optional<Login> login = find(who == null ? "" : who);
         if (login.isEmpty()) {
             matches(password, nobody);
             throw new Refusal(HttpStatus.UNAUTHORIZED, "wrong");
@@ -228,12 +229,15 @@ class Accounts {
         return Normalizer.normalize(name.strip(), Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
     }
 
+    /** Finds an account by its name or, since names have no @, by its address: first by a confirmed one. */
     private Optional<Login> find(String name) {
         // PostgreSQL knows no texts with this character.
         if (name.indexOf(0) >= 0) {
             return Optional.empty();
         }
-        return database.sql("select * from account where name_key = ?").param(key(name))
+        return database.sql(name.contains("@")
+            ? "select * from account where lower(mail) = lower(?) order by mail_confirmed desc, id limit 1"
+            : "select * from account where name_key = ?").param(name.contains("@") ? name.strip() : key(name))
             .query((row, number) ->
                 new Login(read(row, number), row.getString("password_hash"), row.getBoolean("blocked")))
             .optional();

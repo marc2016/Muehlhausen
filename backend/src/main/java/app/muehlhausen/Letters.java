@@ -75,7 +75,7 @@ class Letters {
 
     /** How many players would get a letter. */
     int count(String audience) {
-        return database.sql("select count(*) from account where not blocked and mail is not null and "
+        return database.sql("select count(*) from account where not blocked and mail_confirmed and "
             + AUDIENCES.get(audience)).query(Integer.class).single();
     }
 
@@ -93,7 +93,7 @@ class Letters {
                 """).param(about).param(words).param(audience).param(author.id()).query(Long.class).single();
             var fill = database.sql("""
                 insert into delivery (letter_id, account_id)
-                select :letter, id from account where not blocked and mail is not null and
+                select :letter, id from account where not blocked and mail_confirmed and
                 """ + " " + AUDIENCES.get(audience)).param("letter", letter);
             if ("one".equals(audience)) {
                 fill = fill.param("account", account);
@@ -159,7 +159,7 @@ class Letters {
     private Optional<Delivery> next() {
         return database.sql("""
             select d.id, l.subject, l.text, l.audience, d.attempts, a.name, a.mail, a.news_key,
-                not a.blocked and a.mail is not null and (l.audience <> 'news' or a.news) as wanted
+                not a.blocked and a.mail_confirmed and (l.audience <> 'news' or a.news) as wanted
             from delivery d join letter l on l.id = d.letter_id join account a on a.id = d.account_id
             where d.state = 'open' and d.due_at <= now() order by d.due_at, d.id limit 1
             """)

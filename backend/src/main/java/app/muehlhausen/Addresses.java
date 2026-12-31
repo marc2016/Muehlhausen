@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -18,8 +19,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 class Addresses {
 
-    /** The confirmed address, the one whose link was not opened yet, and whether the player wants news. */
-    record Contact(String address, String pending, boolean news) {
+    /**
+     * The player's address and whether its link was opened; another one that shall replace
+     * it and still has to be confirmed; and whether the player wants news.
+     */
+    record Contact(String address, boolean confirmed, String pending, boolean news) {
     }
 
     private record Recipient(Account account, String address) {
@@ -58,11 +62,12 @@ class Addresses {
 
     Contact of(Account account) {
         return database.sql("""
-            select mail, news, (select address from link where account_id = a.id and purpose = 'address'
-                and expires_at > now() limit 1) as pending
+            select mail, mail_confirmed, news, (select address from link where account_id = a.id
+                and purpose = 'address' and expires_at > now() and mail_confirmed limit 1) as pending
             from account a where id = ?
             """).param(account.id())
-            .query((row, number) -> new Contact(row.getString("mail"), row.getString("pending"), row.getBoolean("news")))
+            .query((row, number) -> new Contact(row.getString("mail"), row.getBoolean("mail_confirmed"),
+                row.getString("pending"), row.getBoolean("news")))
             .single();
     }
 
@@ -70,10 +75,21 @@ class Addresses {
         database.sql("update account set news = ? where id = ?").param(news).param(account.id()).update();
     }
 
-    /** Sends a link to the new address. Until it is opened, the former one counts. */
+    /**
+     * Notes the address and sends a link to it. A confirmed one counts until the link to
+     * the new one is opened. Without a mail server the address waits unconfirmed.
+     */
     void change(Account account, String given) {
         String address = checked(given);
-        mailer.requireReady();
+        if (of(account).confirmed()) {
+            mailer.requireReady();
+        } else {
+            database.sql("update account set mail = ? where id = ? and not mail_confirmed")
+                .param(address).param(account.id()).update();
+        }
+        if (!mailer.isReady()) {
+            return;
+        }
         // One who writes to foreign addresses is stopped by either of them.
         List<Object> keys = List.of(account.id(), address.toLowerCase(Locale.ROOT));
         keys.forEach(addressMails::check);
@@ -92,14 +108,6 @@ class Addresses {
             new Link("Adresse bestätigen", mailer.link("adresse", token)), NOTE, null)));
     }
 
-    /** Forgets the address, and the one that was not confirmed. */
-    void remove(Account account) {
-        database.sql("""
-            with ended as (delete from link where account_id = :id)
-            update account set mail = null, news = false where id = :id
-            """).param("id", account.id()).update();
-    }
-
     /** Somebody opened the link, so the address is theirs. */
     String confirm(String token) {
         return transaction.execute(status -> {
@@ -112,7 +120,12 @@ class Addresses {
             long id = found.account().id();
             // Whoever reads the former address must not get in any more.
             forget(id, "password");
-            database.sql("update account set mail = ? where id = ?").param(found.address()).param(id).update();
+            try {
+                database.sql("update account set mail = ?, mail_confirmed = true where id = ?")
+                    .param(found.address()).param(id).update();
+            } catch (DuplicateKeyException e) {
+                throw new Refusal(HttpStatus.CONFLICT, "address-taken");
+            }
             return found.address();
         });
     }
@@ -128,21 +141,21 @@ class Addresses {
             throw new Refusal(HttpStatus.BAD_REQUEST, "who");
         }
         boolean isAddress = given.contains("@");
-        mailer.soon(() -> database.sql("select * from account where not blocked and mail is not null and "
-                + (isAddress ? "lower(mail) = lower(?)" : "name_key = ?") + " order by id limit 5")
+        mailer.soon(() -> database.sql("select * from account where not blocked and mail_confirmed and "
+                + (isAddress ? "lower(mail) = lower(?)" : "name_key = ?"))
             .param(isAddress ? given : Accounts.key(given))
-            .query((row, number) -> new Recipient(Accounts.read(row, number), row.getString("mail"))).list()
-            .forEach(this::sendPasswordLink));
+            .query((row, number) -> new Recipient(Accounts.read(row, number), row.getString("mail"))).optional()
+            .ifPresent(this::sendPasswordLink));
     }
 
     /** Sends a link to this player because an admin wants that. */
     void sendPasswordLink(Account account) {
         mailer.requireReady();
-        String address = of(account).address();
-        if (address == null) {
+        Contact contact = of(account);
+        if (!contact.confirmed()) {
             throw new Refusal(HttpStatus.CONFLICT, "no-address");
         }
-        mailer.soon(() -> mail(new Recipient(account, address)));
+        mailer.soon(() -> mail(new Recipient(account, contact.address())));
     }
 
     private void sendPasswordLink(Recipient to) {

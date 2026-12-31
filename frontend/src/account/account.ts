@@ -4,8 +4,11 @@ export type Role = 'player' | 'moderator' | 'admin'
 
 export interface Account {
   id: number
+  /** The nickname. */
   name: string
   role: Role
+  /** Accounts from before may lack one. */
+  hasAddress: boolean
 }
 
 /** Somebody else's account, as moderators and admins see it. */
@@ -13,6 +16,24 @@ export interface User extends Account {
   blocked: boolean
   createdAt: string
   seenAt: string
+  /** Only admins see it. */
+  address: string | null
+  confirmed: boolean
+  news: boolean
+  /** Is the player in the village right now? */
+  present: boolean
+  devices: number
+  savedAt: string | null
+}
+
+/** What the server knows about reaching the player by mail. */
+export interface Contact {
+  address: string | null
+  /** Did the player open the link in the mail? */
+  confirmed: boolean
+  /** Shall replace the address as soon as its link is opened. */
+  pending: string | null
+  news: boolean
 }
 
 export const ROLES: Record<Role, string> = {
@@ -21,19 +42,24 @@ export const ROLES: Record<Role, string> = {
   admin: 'Admin',
 }
 
-/** Who plays, and whether the server takes new players. */
-export const session: { account: Account | null; registration: boolean } = {
+/** Who plays, whether the server takes new players, and whether it can send mails. */
+export const session: {
+  account: Account | null
+  registration: boolean
+  mail: boolean
+} = {
   account: null,
   registration: false,
+  mail: false,
 }
 
 const PATIENCE = 10_000
 
 const REASONS: Record<string, string> = {
-  name: 'Der Name braucht 3 bis 20 Zeichen: Buchstaben und Ziffern, dazwischen einzelne Leerzeichen, Punkte oder Striche.',
+  name: 'Der Spitzname braucht 3 bis 20 Zeichen: Buchstaben und Ziffern, dazwischen einzelne Leerzeichen, Punkte oder Striche.',
   password:
     'Das Passwort braucht mindestens 8 Zeichen und darf nicht zu lang sein.',
-  taken: 'Diesen Namen gibt es schon.',
+  taken: 'Diesen Spitznamen gibt es schon.',
   closed: 'Neue Konten sind gerade nicht möglich.',
   full: 'Es gibt keinen Platz mehr für neue Konten.',
   blocked: 'Dieses Konto ist gesperrt.',
@@ -42,6 +68,13 @@ const REASONS: Record<string, string> = {
   role: 'Das darfst du nicht.',
   time: 'Diese Zeit geht nicht. Möglich sind die Jahre 2000 bis 2099.',
   unknown: 'Dieses Konto gibt es nicht mehr.',
+  address: 'Das ist keine gültige E-Mail-Adresse.',
+  'address-taken': 'Diese Adresse gehört schon zu einem anderen Konto.',
+  'no-address': 'Zu diesem Konto gibt es keine bestätigte E-Mail-Adresse.',
+  'no-mail': 'Der Server kann gerade keine E-Mails verschicken.',
+  link: 'Dieser Link gilt nicht mehr. Er wurde schon benutzt oder ist zu alt.',
+  letter: 'Betreff oder Text fehlt oder ist zu lang.',
+  nobody: 'Es gibt niemanden, der diese E-Mail bekommen würde.',
 }
 
 /** The server refused, or did not answer. The message is for the player. */
@@ -52,7 +85,8 @@ export async function ask<T>(
   method: string,
   path: string,
   body?: object,
-  wrong = 'Name oder Passwort stimmt nicht.',
+  wrong = 'Die Anmeldung stimmt nicht. Prüfe Spitzname oder E-Mail und das Passwort.',
+  patience = PATIENCE,
 ): Promise<T> {
   let response: Response
   try {
@@ -60,7 +94,7 @@ export async function ask<T>(
       method,
       headers: body && { 'Content-Type': 'application/json' },
       body: body && JSON.stringify(body),
-      signal: AbortSignal.timeout(PATIENCE),
+      signal: AbortSignal.timeout(patience),
     })
     if (response.status === 204) return undefined as T
     if (response.ok) return (await response.json()) as T
@@ -106,6 +140,7 @@ export async function whoPlays(): Promise<'in' | 'out' | 'offline'> {
     const state = (await response.json()) as typeof session
     if (typeof state.registration !== 'boolean') throw new Error('No server')
     session.registration = state.registration
+    session.mail = state.mail === true
     if (state.account) {
       enter(state.account)
       return 'in'
@@ -118,8 +153,15 @@ export async function whoPlays(): Promise<'in' | 'out' | 'offline'> {
   }
 }
 
-export async function register(name: string, password: string) {
-  enter(await ask<Account>('POST', 'account', { name, password }))
+export async function register(
+  name: string,
+  password: string,
+  address: string,
+  news: boolean,
+) {
+  enter(
+    await ask<Account>('POST', 'account', { name, password, address, news }),
+  )
 }
 
 export async function signIn(name: string, password: string) {
@@ -144,6 +186,20 @@ export async function becomeAdmin(code: string) {
 
 const WRONG_PASSWORD = 'Dein jetziges Passwort stimmt nicht.'
 
+/** The player's own mail address. */
+export const contact = {
+  get: () => ask<Contact>('GET', 'account/address'),
+  /** The password is needed only to replace an address. */
+  change: (address: string, password = '') =>
+    ask<Contact>(
+      'PUT',
+      'account/address',
+      { password, address },
+      WRONG_PASSWORD,
+    ),
+  setNews: (news: boolean) => ask<Contact>('PUT', 'account/news', { news }),
+}
+
 export async function changePassword(password: string, newPassword: string) {
   enter(
     await ask<Account>(
@@ -165,13 +221,24 @@ function leave() {
   forget('account')
 }
 
+/** Gives an address to an account from before. */
+export async function addAddress(address: string, news: boolean) {
+  await contact.change(address)
+  if (news) await contact.setNews(true)
+  enter({ ...session.account!, hasAddress: true })
+}
+
 /** What moderators and admins do with the accounts of others. */
 export const users = {
-  list: (search: string, from: number) =>
+  list: (wanted: Record<string, string>) =>
     ask<{ total: number; users: User[] }>(
       'GET',
-      `users?${new URLSearchParams({ search, from: String(from) })}`,
+      `users?${new URLSearchParams(wanted)}`,
     ),
+  rename: (id: number, name: string) =>
+    ask<void>('PUT', `users/${id}/name`, { name }),
+  signOut: (id: number) => ask<void>('DELETE', `users/${id}/sessions`),
+  sendLink: (id: number) => ask<void>('POST', `users/${id}/password-link`),
   block: (id: number, blocked: boolean) =>
     ask<void>('PUT', `users/${id}/blocked`, { blocked }),
   setRole: (id: number, role: Role) =>

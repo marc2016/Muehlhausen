@@ -82,7 +82,7 @@ class AdminController {
         return answer(database.sql("""
             select count(*), count(*) filter (where blocked), count(*) filter (where created_at > now() - interval '7 days'),
                 count(*) filter (where seen_at >= %s), count(*) filter (where seen_at > now() - interval '7 days'),
-                count(mail), (select count(*) from account_game), (select count(*) from note)
+                count(*) filter (where mail_confirmed), (select count(*) from account_game), (select count(*) from note)
             from account
             """.formatted(TODAY))
             .query((row, number) -> new Overview(row.getInt(1), accounts.maxAccounts(), row.getInt(2), row.getInt(3),

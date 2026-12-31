@@ -34,7 +34,7 @@ class UserController {
 
     /** Moderators do not see the address. */
     record User(long id, String name, String role, boolean blocked, Instant createdAt, Instant seenAt,
-        String address, boolean news, boolean present, int devices, Instant savedAt) {
+        String address, boolean confirmed, boolean news, boolean present, int devices, Instant savedAt) {
     }
 
     record Users(long total, List<User> users) {
@@ -59,8 +59,8 @@ class UserController {
     private static final Map<String, String> ORDERS = Map.of(
         "name", "name_key", "new", "created_at desc, id desc", "seen", "seen_at desc, id desc");
     private static final Map<String, String> STATES = Map.of(
-        "", "true", "blocked", "blocked", "present", "id = any(:present)", "address", "mail is not null",
-        "no-address", "mail is null");
+        "", "true", "blocked", "blocked", "present", "id = any(:present)", "address", "mail_confirmed",
+        "no-address", "not mail_confirmed");
 
     private final Accounts accounts;
     private final JdbcClient database;
@@ -100,7 +100,8 @@ class UserController {
             .params(values).param("count", PAGE).param("from", Math.max(0, from))
             .query((row, number) -> new User(row.getLong("id"), row.getString("name"), row.getString("role"),
                 row.getBoolean("blocked"), instant(row, "created_at"), instant(row, "seen_at"),
-                isAdmin ? row.getString("mail") : null, isAdmin && row.getBoolean("news"),
+                isAdmin ? row.getString("mail") : null, isAdmin && row.getBoolean("mail_confirmed"),
+                isAdmin && row.getBoolean("news"),
                 present.contains(row.getLong("id")), row.getInt("devices"), instant(row, "saved_at")))
             .list();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Users(total, users));

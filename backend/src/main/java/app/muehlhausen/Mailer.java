@@ -111,7 +111,7 @@ class Mailer {
     }
 
     String from() {
-        return from == null ? null : from.toUnicodeString();
+        return from == null ? null : from.getPersonal() + " <" + from.getAddress() + ">";
     }
 
     String publicUrl() {

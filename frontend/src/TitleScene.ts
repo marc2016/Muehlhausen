@@ -1,6 +1,6 @@
 import { type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
-import { openGate } from './account/gate'
+import { mustAsk, openGate } from './account/gate'
 import { session, whoPlays } from './account/account'
 import { fetchServerInfo, serverStatusText } from './server'
 
@@ -74,7 +74,7 @@ export class TitleScene extends Scene {
       going = true
       const enter = () => this.scene.start('map')
       // Whoever is not signed in does that first. Without a server nobody has to.
-      if ((await player) !== 'out') enter()
+      if ((await player) === 'offline' || !mustAsk()) enter()
       else openGate(enter, () => (going = false))
     }
     this.input.on('pointerup', play)

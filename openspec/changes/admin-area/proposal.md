@@ -9,15 +9,16 @@ Marc wants to manage the game without playing it, in a comprehensive and well de
 ## What Changes
 
 - A new page `/admin/` beside the game: overview, players, mails, village, notes, settings and a log. Moderators see the overview and the players only.
-- Players may add a mail address when they register or later, and confirm it with a link. The address is optional.
+- Whoever registers needs a mail address and chooses a nickname, and signs in with either. Accounts from before are asked for an address before the game starts. A link by mail confirms it.
 - "Forgotten password": a link by mail leads to a page where the player sets a new one.
 - Admins write mails to one player, to everybody who wants news, or to everybody with an address, and see what became of them.
 - The list of players inside the game is replaced by a link to the admin area, which can do more.
-- The mail server is set in `.env`. Without one the game works as before and the forms for mail are hidden.
+- The mail server is set in `.env`. Without one the game works as before and addresses stay unconfirmed.
 
 ### Assumptions (chosen without asking, easy to change)
 
-- The mail address stays optional. It counts only once it is confirmed.
+- Players can play before they confirm their address. Until then it gets nothing but the link to confirm it.
+- Without a mail server addresses are asked for all the same and wait unconfirmed.
 - News need the player's consent, and every such mail has a link that ends them.
 - Moderators do not see mail addresses.
 - The log names what admins did for 180 days.
@@ -31,7 +32,7 @@ Marc wants to manage the game without playing it, in a comprehensive and well de
 
 ### Modified Capabilities
 
-- `accounts`: accounts are managed in the admin area; admins can also rename and sign out players and send a link for a new password.
+- `accounts`: an address and a nickname; accounts are managed in the admin area; admins can also rename and sign out players and send a link for a new password.
 - `server-installation`: settings for a mail server.
 
 ## Impact
