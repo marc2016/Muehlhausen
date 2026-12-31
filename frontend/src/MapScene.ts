@@ -54,7 +54,7 @@ import {
   type Paint,
   sparklerLight,
 } from './gear/effects'
-import { carrying, FEET, icon, TIPS } from './gear/look'
+import { carrying, FEET, icon, tipOf } from './gear/look'
 import { copy, SHOWN } from './gear/panel'
 import { addHandy } from './phone/quick'
 import { type Ball, Football, ME } from './football/football'
@@ -67,7 +67,7 @@ import { Jobs } from './jobs/jobs'
 import type { Village } from './jobs/places'
 import { parcels } from './jobs/parcels'
 import { police } from './jobs/police'
-import { type Canvas, type Look, SEASONS, shadow } from './map/art'
+import { type Canvas, type Look, SEASONS, shadow, shorter } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
 import { type Moment, VillageClock } from './map/calendar'
 import { bubble } from './map/creatures'
@@ -117,7 +117,7 @@ import { Creature } from './map/creatures'
 import { Passer } from './map/passers'
 import { Courier, Post } from './map/post'
 import { pose } from './map/poses'
-import { depthAt, SLOW, SUNK, swimmer } from './map/swim'
+import { depthAt, SLOW, sunkOf, swimmer } from './map/swim'
 import {
   drawStrike,
   Puddles,
@@ -199,10 +199,11 @@ import { type Being, HALT, HEARD, Traffic } from './vehicles/traffic'
 import { tyresOf } from './vehicles/tyres'
 
 /** From the feet of somebody to where their name begins, in units. */
-const overhead = (man: Guest) =>
+const overhead = (man: Guest, look: Look) =>
   man.pose === POSES.sleep
     ? 48
-    : 31 +
+    : 31 -
+      shorter(look) +
       height(man) +
       // An open umbrella is above the head.
       (man.gear?.on && heldOf(man.gear.held) === 'umbrella' ? 14 : 0)
@@ -607,6 +608,8 @@ export class MapScene extends Scene {
       release: (caught) => this.shoals.release(caught),
       bouquet: () => toNumbers(this.play.game.bouquet ?? []),
       eat: (food) => {
+        if (isBeer(food) && own.look.child)
+          return this.play.say('Bier ist nur für Erwachsene.')
         const friend = isBeer(food) ? this.drinker : undefined
         if (!this.play.eat(food, friend)) return
         if (friend) sound.effect('clink')
@@ -621,13 +624,13 @@ export class MapScene extends Scene {
       launch: () => {
         if (!useRocket(this.play.game)) return
         this.play.keep()
-        this.launch(this.man)
+        this.launch(this.man, own.look)
       },
       ride: (what) => this.rideOff(what),
       toy: (kind) => this.toy[kind],
       float: (kind, man) => this.setAfloat(kind, man),
       rise: ({ x, y, side }) => {
-        const [dx, dy] = TIPS.lantern[side]
+        const [dx, dy] = tipOf('lantern', side, own.look.child)
         // A hair's breadth of chance, so that each lantern takes a way of its own.
         const stir = (v: number) =>
           Math.round((v + Math.random() * 2 - 1) * 10) / 10
@@ -1990,7 +1993,14 @@ export class MapScene extends Scene {
       else if (id === null)
         lamps.push({ x: man.x, y: man.y - 12, size: 34, strength: 0.35 })
       if (gear && this.handsOf(walker))
-        lamps.push(...sparklerLight(walker, gear, performance.now() / 1000))
+        lamps.push(
+          ...sparklerLight(
+            walker,
+            gear,
+            performance.now() / 1000,
+            (id === null ? own.look : this.others.look(id)).child,
+          ),
+        )
     }
     lamps.push(...this.fireworks.lamps(), ...this.eve.lamps(view))
     if (gloom > 0.5) lamps.push(...this.toysView.lamps())
@@ -3135,9 +3145,9 @@ export class MapScene extends Scene {
   }
 
   /** Sends a rocket up from somebody's hand, if it can be seen from here. */
-  private launch(man: Walker) {
+  private launch(man: Walker, look: Look) {
     const { view } = this,
-      [dx, dy] = TIPS.fuse[man.side],
+      [dx, dy] = tipOf('fuse', man.side, look.child),
       x = man.x + dx,
       y = man.y + dy - height(man)
     if (
@@ -3162,7 +3172,7 @@ export class MapScene extends Scene {
       water = (x: number, y: number) => this.map.openWater(x, y),
       up = (walker: Walker) => ({ ...walker, y: walker.y - height(walker) })
     for (const id of this.fuses.out(this.walkers))
-      this.launch(this.walkers.get(id)!)
+      this.launch(this.walkers.get(id)!, this.others.look(id))
     lines.clear()
     sparks.clear()
     if (!fleet.ridden && this.gearSeen && gear.seen)
@@ -3172,6 +3182,7 @@ export class MapScene extends Scene {
         float: gear.float,
         biting: gear.biting,
         cutting: this.cutting(gear.seen, man),
+        child: own.look.child,
       })
     for (const [id, guest] of this.walkers)
       if (guest.gear?.on && !this.seated.has(id) && this.handsOf(guest))
@@ -3181,6 +3192,7 @@ export class MapScene extends Scene {
           float:
             heldOf(guest.gear.held) === 'rod' ? castAt(water, guest) : null,
           cutting: this.cutting(guest.gear, guest),
+          child: this.others.look(id).child,
         })
     this.drawMoving(
       this.gearEffects.draw(
@@ -3877,8 +3889,8 @@ export class MapScene extends Scene {
   }
 
   /** How much lower the head of somebody is who swims, in units. */
-  private sunk({ x, y }: Walker) {
-    return SUNK[depthAt(this.map, x, y)]
+  private sunk({ x, y }: Walker, look: Look) {
+    return sunkOf(look, depthAt(this.map, x, y))
   }
 
   /** Above the head, so that it takes no room from the displays on phones. */
@@ -3889,7 +3901,13 @@ export class MapScene extends Scene {
     if (this.fleet.ridden || this.trip) return
     this.stamina.bar(
       man.x,
-      man.y - 32 + this.sunk(man) - roof - 4 * coarse - height(man),
+      man.y -
+        32 +
+        shorter(own.look) +
+        this.sunk(man, own.look) -
+        roof -
+        4 * coarse -
+        height(man),
       coarse,
       (x, y, w, h, colour) =>
         bar
@@ -4059,7 +4077,8 @@ export class MapScene extends Scene {
         more = 0,
       ) => {
         if (!name || walker.inside) return
-        let rise = overhead(walker) - this.sunk(walker) + more
+        const look = id === 'own' ? own.look : others.look(id)
+        let rise = overhead(walker, look) - this.sunk(walker, look) + more
         if (vehicle) {
           // Pictures of a vehicle that turns differ in height: the name glides.
           const top = fleet.rise(vehicle),

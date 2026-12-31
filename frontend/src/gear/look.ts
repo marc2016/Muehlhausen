@@ -9,6 +9,8 @@ import {
   outline,
   put,
   R,
+  SHORTER,
+  shorter,
 } from '../map/art'
 import { drawBall } from '../football/look'
 import { bouquet, bouquetIcon } from '../flowers/bouquet'
@@ -42,9 +44,11 @@ const YELLOW = '#ffd24a',
 
 type Draw = (g: Ctx) => void
 
-/** The size of a figure with a device; the feet are in the middle at the bottom. */
+/** The size of a figure with a device. */
 const W = 96,
-  H = 64
+  H = 70
+/** Where the feet are in such a picture, in units from its top. */
+export const FEET = 60
 
 function net(g: Ctx, x: number, y: number, big = 1) {
   disc(g, x, y, 4.5 * big, 4 * big, LIGHT)
@@ -582,6 +586,16 @@ export const TIPS = {
   saw: { 0: [6, 1], 1: [-29, -11], 2: [29, -11], 3: [9, -27] },
 } as const
 
+/** Such a place for somebody on foot, seen from a side. Children hold things lower. */
+export function tipOf(
+  name: keyof typeof TIPS,
+  side: Side,
+  child = false,
+): readonly [x: number, y: number] {
+  const [x, y] = TIPS[name][side]
+  return [x, child ? y + SHORTER : y]
+}
+
 /** What only the neighbours have who clear the snow. */
 type Tool = 'cart' | 'broom'
 
@@ -918,7 +932,7 @@ export function carrying(
   if (device === 'umbrella' && on) return sheltered(look, side, step, 'red')
   const [tool, t] = mk(W - 2, H - 2),
     [c, g] = mk(W, H)
-  t.translate(W / 2 - 1, H - 6)
+  t.translate(W / 2 - 1, FEET - 2 + shorter(look))
   if (side === 1) t.scale(-1, 1)
   hold(t, device, side === 1 ? 2 : side, on, look, flowers, toy)
   const edged = outline(tool),
@@ -930,16 +944,13 @@ export function carrying(
   if (!before) figure()
   if (device === 'saw' && on) {
     const [hat, h] = mk(W - 2, H - 2)
-    h.translate(W / 2 - 1, H - 6)
+    h.translate(W / 2 - 1, FEET - 2 + shorter(look))
     if (side === 1) h.scale(-1, 1)
     helmet(h, side === 1 ? 2 : side)
     put(g, outline(hat), 0, 0)
   }
   return c
 }
-
-/** Where the feet are in such a picture, in units from its top. */
-export const FEET = H - 4
 
 let flown: Canvas[] | undefined
 

@@ -64,7 +64,17 @@ const upper = (visor: boolean): Model => ({
     return undefined
   },
 })
+/** How much shorter the body of a child is on wheels; the legs reach the pedals. */
+const LESS = 2.5
+/** The same with a shorter body. */
+const small = (model: Model): Model => ({
+  ...model,
+  height: model.height - LESS,
+  at: (a, y, h) => model.at(a, y, h < 3 ? h : h + LESS),
+})
 const UPPER = { helmet: upper(false), visor: upper(true) }
+
+const SMALL = { helmet: small(UPPER.helmet), visor: small(UPPER.visor) }
 
 /** Arms and legs. They reach for the vehicle and are drawn along with it. */
 function limbs(x: number, y: number, z: number, pose: Pose) {
@@ -110,6 +120,8 @@ export const ridden = (
     x: pose.x * 2,
     z: Math.round(pose.z * 2),
     model: visor ? UPPER.visor : UPPER.helmet,
+    child: visor ? SMALL.visor : SMALL.helmet,
+    less: LESS * 2,
     face: !visor,
   },
 })
@@ -155,7 +167,18 @@ export function clothes(look: Look): Clothes {
     bald = look.cut === 'bald',
     top = hat ?? (bald ? skin : hair)
   return {
-    key: [skin, hair, shirt, pants, shoe, scarf, hat, bald, ...face].join(),
+    key: [
+      skin,
+      hair,
+      shirt,
+      pants,
+      shoe,
+      scarf,
+      hat,
+      bald,
+      look.child,
+      ...face,
+    ].join(),
     look,
     tones: {
       skin: tones(skin),

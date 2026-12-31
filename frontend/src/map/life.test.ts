@@ -310,11 +310,18 @@ test('a passer-by greets once and walks on', () => {
 })
 
 /** Lets everything live around a player who stands still, on a small screen. */
-function live(map: GameMap, seconds: number, x: number, y: number) {
-  const life = new Life(map, map, numbers()),
+function live(
+  map: GameMap,
+  seconds: number,
+  x: number,
+  y: number,
+  seed?: number,
+) {
+  const life = new Life(map, map, numbers(seed)),
     man = at(x, y),
     view = { x: (x - 10) * M, y: (y - 10) * M, w: 20 * M, h: 20 * M },
     seen = new Set<object>(),
+    young = new Set<object>(),
     inside = (c: { x: number; y: number }) =>
       Math.abs(c.x - man.x) < 10 * M && Math.abs(c.y - man.y) < 10 * M
   let popped = 0
@@ -324,19 +331,25 @@ function live(map: GameMap, seconds: number, x: number, y: number) {
     for (const one of people) {
       if (i && !seen.has(one) && inside(one)) popped++
       seen.add(one)
+      if (one.kid !== null) young.add(one)
     }
   }
-  return { life, man, people: seen.size, popped }
+  return { life, man, people: seen.size, kids: young.size, popped }
 }
 
-test('people come to a street with houses and never appear in view', () => {
+/** A street with houses all along it. */
+function street() {
   const buildings = [0, 1, 2, 3, 4].map((i) => ({ ...house, x: 4 + i * 18 })),
     streets = {
       Mühlenweg: [
         Array.from({ length: 18 }, (_, i): [number, number] => [5 + i * 5, 20]),
       ],
-    },
-    { people, popped } = live(village({ buildings, streets }), 60, 45, 60)
+    }
+  return village({ buildings, streets })
+}
+
+test('people come to a street with houses and never appear in view', () => {
+  const { people, popped } = live(street(), 60, 45, 60)
 
   expect(people).toBeGreaterThan(2)
   expect(popped).toBe(0)
@@ -605,4 +618,28 @@ test('passers-by wait their turn to look for a way', () => {
   pass(one, 1)
   expect(one.x).not.toBe(x)
   expect(looks.left).toBe(0)
+})
+
+test('children are out by day and at home in the dark', () => {
+  const kids = (dark: boolean) => {
+    const map = street()
+    Object.defineProperty(map, 'dark', { value: dark })
+    return [1, 2, 3]
+      .map((i) => live(map, 20, 45, 60, i * 7919))
+      .reduce((all, { kids, people }) => {
+        expect(people).toBeGreaterThan(0)
+        return all + kids
+      }, 0)
+  }
+  expect(kids(false)).toBeGreaterThan(0)
+  expect(kids(true)).toBe(0)
+})
+
+test('a child is not asked for help and greets in its own words', () => {
+  const map = village({ buildings: [house] }),
+    [from, to] = corners(map),
+    one = new Passer(map, numbers(), from, to, { kid: 1 })
+  expect(one.idle).toBe(false)
+  expect(one.look()).toContain('child1')
+  expect(new Passer(map, numbers(), from, to, 1).idle).toBe(true)
 })
