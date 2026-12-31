@@ -8,7 +8,7 @@ The game SHALL have go-karts that the player gets into like a car and stays visi
 - **THEN** the character sits in it with a helmet on
 
 ### Requirement: Tow trucks take cars away
-The game SHALL have tow trucks that pull a car or a go-kart from behind onto their bed, by key and by button, carry it and put it down elsewhere. The truck SHALL stand still meanwhile, and the action SHALL be offered only where the bed and the car have room.
+The game SHALL have tow trucks that pull a car, a patrol car or a go-kart from behind onto their bed, by key and by button, carry it and put it down elsewhere. The truck SHALL stand still meanwhile, and the action SHALL be offered only where the bed and the car have room.
 
 #### Scenario: Load a car
 - **WHEN** the player backs up to a parked car, stops and presses F or the button

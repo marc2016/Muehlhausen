@@ -138,7 +138,7 @@ class VillageTests {
         anna.send(move(11, 21, 2));
         ben.await(shows(annaId, 11, 21, 2));
 
-        String ride = "\"ride\":{\"vehicle\":7,\"angle\":-1.5,\"blue\":true,\"work\":true,\"trailer\":8,\"trailerAngle\":0.25,"
+        String ride = "\"ride\":{\"vehicle\":7,\"angle\":-1.5,\"blue\":true,\"air\":true,\"work\":true,\"trailer\":8,\"trailerAngle\":0.25,"
             + "\"load\":{\"vehicle\":9,\"part\":0.5,\"turned\":true}}}";
         anna.send(move(12, 22, 2).replace("}", "," + ride));
         ben.await(m -> m.contains(ride));

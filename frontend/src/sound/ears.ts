@@ -26,6 +26,10 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   combine: 'deepHorn',
   bus: 'deepHorn',
   fire: 'siren',
+  police: 'siren',
+  policeVan: 'siren',
+  ambulance: 'siren',
+  doctor: 'siren',
   tow: 'deepHorn',
   kart: 'horn',
   giant: 'deepHorn',
@@ -145,7 +149,11 @@ export class Ears {
     if (!driven) return
     const pace = Math.abs(driven.speed)
     // In the air the wheels do not roll.
-    sound.motor(driven.kind, jumping ? 0 : pace / driven.size.speed)
+    // A rotor works hardest while it lifts and flies.
+    const work = driven.high
+      ? 0.4 + (0.6 * pace) / driven.size.speed
+      : pace / driven.size.speed
+    sound.motor(driven.kind, jumping ? 0 : work)
     if (driven.kind !== 'bicycle') return
     this.way += pace * seconds
     if (this.way < TICK) return

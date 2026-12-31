@@ -14,7 +14,7 @@ The owner wants go-karts to sit in and drive, and a tow truck that really pulls 
 
 ### Assumptions (not yet confirmed by the owner)
 
-- The tow truck takes cars and go-karts, one at a time, but no tractors, buses, bicycles or skateboards.
+- The tow truck takes cars, patrol cars and go-karts, one at a time, but no tractors, buses, bicycles or skateboards.
 - Towing has no missions and no reward.
 
 ## Capabilities

@@ -49,9 +49,20 @@ import {
   WAGON,
   wagon,
 } from './implements'
-import { FIRE, fireEngine, FLASHES } from './fire'
+import { BEACONS, FIRE, fireEngine, FLASHES } from './fire'
 import { KART, kart } from './kart'
 import type { Model, Tones } from './model'
+import { HELICOPTER, helicopter } from './helicopter'
+import {
+  AMBULANCE,
+  ambulance,
+  DOCTOR,
+  doctorCar,
+  POLICE,
+  POLICE_VAN,
+  policeCar,
+  policeVan,
+} from './rescue'
 import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
 import { TOW, towTruck } from './towtruck'
 import { TRACTOR, tractor } from './tractor'
@@ -88,6 +99,10 @@ export interface Kind {
   towable?: true
   /** The tones of its blue lights, which flash in turn; the last are off. */
   blue?: Record<string, Tones>[]
+  /** Where the two blue lights are: along, across and above the middle. */
+  beacons?: [number, number, number][]
+  /** It has a rotor and can fly. */
+  flies?: true
   colours: Record<string, Tones>[]
 }
 
@@ -102,6 +117,19 @@ const farm = (r: string, m: string, d: string, rim: Tones) => ({
 const RED: Tones = ['#ee6a4a', '#c8402c', '#8f2a20'],
   YELLOW: Tones = ['#ffe07a', '#f0bc30', '#b88618'],
   CREAM: Tones = ['#fff3dc', '#ead9b0', '#bfa97c']
+
+const pair = (along: number, height: number): [number, number, number][] => [
+  [along, -4.5, height],
+  [along, 4.5, height],
+]
+const SIGNAL: Tones = ['#f0503a', '#d8321f', '#a02014'],
+  BLUE: Tones = ['#3f74c8', '#2458a8', '#1a4282'],
+  SILVER: Tones = ['#f4f6f8', '#dfe3e8', '#b4bac4']
+const service = (body: Tones, seam: string, band: Tones) => ({
+  paint: body,
+  seam: [seam, seam, seam] as Tones,
+  band,
+})
 
 export const KINDS = {
   car: {
@@ -278,6 +306,7 @@ export const KINDS = {
     empty: fireEngine(false),
     driven: [fireEngine(true)],
     blue: FLASHES,
+    beacons: BEACONS,
     colours: [paint({ r: '#f0533c', m: '#cc2a22', d: '#8f1a18' })],
   },
   tow: {
@@ -312,6 +341,58 @@ export const KINDS = {
     jump: jumping,
     open: true,
     colours: LACK.map(paint),
+  },
+  police: {
+    size: POLICE,
+    empty: policeCar(false),
+    driven: [policeCar(true)],
+    towable: true,
+    blue: FLASHES,
+    beacons: pair(-2, 18),
+    colours: [service(SILVER, '#9aa2ae', BLUE)],
+  },
+  policeVan: {
+    size: POLICE_VAN,
+    empty: policeVan(false),
+    driven: [policeVan(true)],
+    blue: FLASHES,
+    beacons: pair(7, 22),
+    colours: [service(SILVER, '#9aa2ae', BLUE)],
+  },
+  ambulance: {
+    size: AMBULANCE,
+    empty: ambulance(false),
+    driven: [ambulance(true)],
+    blue: FLASHES,
+    beacons: pair(10, 26),
+    colours: [service(['#ffffff', '#f0eee8', '#c8c6c0'], '#a8a6a0', SIGNAL)],
+  },
+  doctor: {
+    size: DOCTOR,
+    empty: doctorCar(false),
+    driven: [doctorCar(true)],
+    blue: FLASHES,
+    beacons: pair(-1, 21),
+    colours: [service(['#fff06a', '#f4d828', '#c0a41a'], '#b09412', SIGNAL)],
+  },
+  policeHelicopter: {
+    size: HELICOPTER,
+    empty: helicopter(false, 'POLIZEI'),
+    driven: [helicopter(true, 'POLIZEI')],
+    flies: true,
+    colours: [
+      {
+        ...service(['#5a8ad8', '#2f62b4', '#214a8c'], '#214a8c', SILVER),
+        white: ['#2458a8', '#2458a8', '#1a4282'],
+      },
+    ],
+  },
+  rescueHelicopter: {
+    size: HELICOPTER,
+    empty: helicopter(false, 'NOTARZT'),
+    driven: [helicopter(true, 'NOTARZT')],
+    flies: true,
+    colours: [service(['#ffe566', '#f6cf24', '#c49e16'], '#b09412', SIGNAL)],
   },
 } satisfies Record<string, Kind>
 
