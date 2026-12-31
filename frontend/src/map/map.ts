@@ -95,7 +95,7 @@ export type Point = [number, number]
  * A thing on the map: kind and position, for street signs the names, and for
  * traffic lights a number: lights with different numbers take turns.
  */
-export type Thing = [string, number, number, (string[] | number)?]
+export type Thing = [string, number, number, (string[] | string | number)?]
 
 /** A goal: the middle of its line in metres and the direction out of the pitch. */
 export type Goal = [x: number, y: number, u: number, v: number]
@@ -2366,7 +2366,7 @@ export class GameMap {
             const c = regrown(stage, () => this.whole(k, x, y))
             return { c, dx: c.w / 2 }
           })
-        : this.thing(k, x, y, names)
+        : this.thing(k, x, y, typeof names === 'string' ? undefined : names)
     return at(s, half(x * M - s.dx), half(o.base - s.c.h + 1))
   }
   /** What has become of a tree of the map that was felled; the place is in metres. */
