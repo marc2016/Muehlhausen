@@ -64,6 +64,7 @@ It runs on computers and phones. On touch screens a joystick and buttons appear.
 | F, G                     | in a vehicle: hitch or unhitch, start or stop the work of a farm machine |
 | H, L                     | horn, blue lights                                                        |
 | T, Z                     | use what is in hand, pitch the tent                                      |
+| G                        | put away what is in hand                                                 |
 | K, M                     | take on a job, sound                                                     |
 | Enter, Esc               | say yes or open the chat, say no or close                                |
 | Mouse wheel, + and -     | zoom                                                                     |

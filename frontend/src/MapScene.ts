@@ -2527,6 +2527,14 @@ export class MapScene extends Scene {
         button: 'L2',
         run: () => this.useGear(),
       })
+    // It stands first, because the controller gives L1 to the last that asks for it.
+    if (this.handsFree && this.gear.held)
+      list.unshift({
+        label: 'Wegstecken',
+        key: 'G',
+        button: 'L1',
+        run: () => this.putAway(),
+      })
     // The stick alone flies a helicopter.
     this.hud!.actions(list, !!fleet.driven && !flight)
   }
@@ -2937,6 +2945,14 @@ export class MapScene extends Scene {
     this.gripping = false
   }
 
+  /** Puts what is in hand back into the bag. */
+  private putAway() {
+    this.gear.putAway()
+    this.closeToys?.()
+    this.play.hold(null)
+    sound.effect('swish')
+  }
+
   private useGear() {
     // The same key packs it up again.
     if (this.fleet.unpacked) this.fleet.stop()
@@ -3335,7 +3351,7 @@ export class MapScene extends Scene {
         : 'Das Pferd läuft mit. E: loslassen, hinten an einem Pferdeanhänger einladen'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. P: Handy. J: Aufgaben. K: Job übernehmen. N: Karte. T: Gerät aus der Tasche. Z: Zelt. Was du an einem Ort tun kannst, steht mit seiner Taste rechts unten, zum Beispiel E: streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. P: Handy. J: Aufgaben. K: Job übernehmen. N: Karte. T: Gerät aus der Tasche. G: wegstecken. Z: Zelt. Was du an einem Ort tun kannst, steht mit seiner Taste rechts unten, zum Beispiel E: streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
