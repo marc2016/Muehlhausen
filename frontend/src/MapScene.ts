@@ -19,6 +19,7 @@ import { Life, SAID } from './map/life'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import type { Sign } from './map/minimap'
 import { fits, type Walker, walk } from './map/player'
+import { Post } from './map/post'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
 import { Snow, snowfall } from './map/snow'
@@ -105,6 +106,7 @@ export class MapScene extends Scene {
   private store!: TextureStore
   private fleet!: Fleet
   private trains!: Trains
+  private post!: Post
   private ears!: Ears
   private hud?: Hud
   private play!: Play
@@ -219,6 +221,9 @@ export class MapScene extends Scene {
     this.fieldsView = new FieldsView(this, this.store, this.fields)
     this.life = new Life(this.map, this.fleet)
     this.trains = new Trains(this.map)
+    this.post = new Post(this.map)
+    this.fleet.others = this.post
+    this.life.visitors = this.post.couriers
     this.ears = new Ears(sound, this.map)
     sound.play(this.moment.season)
     // Above everything on the ground: the night and the lights in it.
@@ -282,6 +287,7 @@ export class MapScene extends Scene {
       this.move(x, y, Math.min(left, 1 / 60))
     meter.mark('Bewegung')
     this.runTrains(Math.min(0.1, delta / 1000))
+    this.runPost(Math.min(0.1, delta / 1000))
     meter.mark('Fahrzeuge')
     if (y < -Math.abs(x) && this.goIn()) return
     this.offer()
@@ -304,6 +310,7 @@ export class MapScene extends Scene {
       this.moment,
     )
     this.ears.rail(this.trains, this.man)
+    this.ears.post(this.post.deliveries, this.man)
     this.online?.send({ ...this.man, ride: this.fleet.ride })
     this.drawFigure(this.figure, P.du, this.man)
     this.figure.image.setVisible(!this.fleet.driven)
@@ -316,7 +323,10 @@ export class MapScene extends Scene {
     // The pictures of the cars are drawn here when a train first comes into view.
     const trains = this.trains.view(this.view)
     meter.mark('Fahrzeuge')
-    this.drawMoving([...this.life.view(), ...trains], this.living)
+    this.drawMoving(
+      [...this.life.view(), ...trains, ...this.post.view(this.view)],
+      this.living,
+    )
     this.drawSanta(delta)
     meter.mark('Tiere und Passanten')
     this.drawGround()
@@ -357,6 +367,30 @@ export class MapScene extends Scene {
       who.x += way[0]
       who.y += way[1]
     }
+  }
+
+  /** Moves the parcel van and the postman on. */
+  private runPost(seconds: number) {
+    const { post, fleet, life, trains, man } = this,
+      guests = [...this.walkers].filter(([id]) => !this.seated.has(id))
+    post.update(
+      seconds,
+      this.clock.real() / 1000,
+      this.clock.now().getUTCHours(),
+      this.view,
+      {
+        taken: (x, y) => fleet.taken(x, y),
+        closed: (x, y) => trains.closed(x, y),
+        players: [
+          ...(fleet.driven ? [] : [man]),
+          ...guests.map(([, guest]) => guest),
+        ],
+        walkers: life.creatures.filter(
+          (c) => c.girth && !c.gone && !life.visitors.includes(c),
+        ),
+      },
+    )
+    life.traffic = post.out
   }
 
   /** An admin plays, who can do more than others. */
@@ -445,6 +479,7 @@ export class MapScene extends Scene {
       ),
       ...fleet.headlights(),
       ...this.trains.lamps(),
+      ...this.post.lamps(),
     ]
     for (const [id, walker] of [[null, man], ...this.walkers] as const) {
       if (id === null ? fleet.driven : this.seated.has(id)) continue
@@ -895,6 +930,7 @@ export class MapScene extends Scene {
         x,
         y,
       }))
+    for (const { x, y } of this.post.out) signs.push({ kind: 'post', x, y })
     if (goal) signs.push({ kind: 'goal', x: goal.x, y: goal.y })
     return signs
   }

@@ -11,13 +11,14 @@ const WATER = '#4fa3d2',
   ROOF = '#a8442f',
   MARK = '#e0261b',
   GUEST = '#28a0a0',
-  GOAL = '#ffd23e'
+  GOAL = '#ffd23e',
+  POST = '#ffcc00'
 /** The button on the mini map, as in the style sheet. */
 const CORNER = 28
 
 /** Who or what else is on the map, in units: another player or the goal of an errand. */
 export interface Sign {
-  kind: 'guest' | 'goal'
+  kind: 'guest' | 'post' | 'goal'
   x: number
   y: number
 }
@@ -158,7 +159,7 @@ interface View {
 export function place({ kind, x, y }: Sign, view: View) {
   const u = Math.floor(x / M / SCALE) - view.left,
     v = Math.floor(y / M / SCALE) - view.top
-  if (kind === 'guest')
+  if (kind !== 'goal')
     return u < 0 || v < 0 || u >= view.w || v >= view.h ? null : { x: u, y: v }
   // The whole arrow is to be seen.
   const at = {
@@ -170,18 +171,18 @@ export function place({ kind, x, y }: Sign, view: View) {
   return at
 }
 
-/** Draws the signs, the goal above the players. */
+/** Draws the signs, the players above the post and the goal above all. */
 export function drawSigns(
   c: CanvasRenderingContext2D,
   signs: readonly Sign[],
   view: View,
 ) {
-  for (const kind of ['guest', 'goal'] as const)
+  for (const kind of ['post', 'guest', 'goal'] as const)
     for (const sign of signs) {
       const at = sign.kind === kind && place(sign, view)
       if (!at) continue
       if (kind === 'goal') arrow(c, at.x, at.y)
-      else mark(c, at.x, at.y, GUEST)
+      else mark(c, at.x, at.y, kind === 'post' ? POST : GUEST)
     }
 }
 

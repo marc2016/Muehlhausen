@@ -3,6 +3,7 @@ import type { Moment } from '../map/calendar'
 import type { Creature } from '../map/creatures'
 import { GameMap, M } from '../map/map'
 import type { Walker } from '../map/player'
+import type { Delivery } from '../map/post'
 import type { Trains } from '../map/trains'
 import type { KindName } from '../vehicles/kinds'
 import type { Vehicle } from '../vehicles/parked'
@@ -124,6 +125,15 @@ export class Ears {
           (1 - far / WHISTLE) ** 1.5,
           (x - man.x) / WHISTLE,
         )
+    }
+  }
+
+  /** The van and the bicycle of the post. */
+  post(deliveries: readonly Delivery[], man: Walker) {
+    for (const { heard, x, y } of deliveries) {
+      const far = Math.hypot(x - man.x, y - man.y)
+      if (heard && far < VOICE)
+        this.sound.effect(heard, (1 - far / VOICE) ** 1.5, (x - man.x) / VOICE)
     }
   }
 

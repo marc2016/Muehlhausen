@@ -67,7 +67,12 @@ export function place(
 }
 
 /** How far a point is from the edge of a vehicle; at most 0 is inside. */
-export function distance(at: Motion, size: Drive, x: number, y: number) {
+export function distance(
+  at: Pick<Motion, 'x' | 'y' | 'angle'>,
+  size: Pick<Drive, 'length' | 'width'>,
+  x: number,
+  y: number,
+) {
   const c = Math.cos(at.angle),
     s = Math.sin(at.angle),
     dx = x - at.x,

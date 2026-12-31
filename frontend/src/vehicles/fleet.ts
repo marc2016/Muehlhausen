@@ -99,6 +99,8 @@ export class Fleet implements Ground {
   driven: Vehicle | null = null
   /** Those that other players drive or pull. */
   private lent = new Map<Vehicle, Lent>()
+  /** What else is in the way of everyone: the vehicles of the post. */
+  others?: { covers(x: number, y: number): boolean }
   private readonly wardrobe = new Map<number, Clothes>()
   /** The cars on tow trucks, and which truck has them. */
   private readonly cargo = new Map<Vehicle, Vehicle>()
@@ -139,6 +141,7 @@ export class Fleet implements Ground {
   blocked(x: number, y: number) {
     return (
       this.map.blocked(x, y) ||
+      !!this.others?.covers(x, y) ||
       this.vehicles.some(
         (v) =>
           v !== this.driven &&
@@ -147,6 +150,13 @@ export class Fleet implements Ground {
           !this.cargo.has(v) &&
           distance(v, v.size, x, y) <= 0,
       )
+    )
+  }
+
+  /** Is any vehicle here, whoever drives it? */
+  taken(x: number, y: number) {
+    return this.vehicles.some(
+      (v) => !v.high && !this.cargo.has(v) && distance(v, v.size, x, y) <= 0,
     )
   }
 
