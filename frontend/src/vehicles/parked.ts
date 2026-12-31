@@ -133,6 +133,18 @@ export const spare = (): Vehicle[] =>
     }
   })
 
+/** The buses that drive the line through the village. */
+export const lineBuses = (): Vehicle[] =>
+  Array.from({ length: 4 }, (_, i) => ({
+    kind: 'bus',
+    size: KINDS.bus.size,
+    x: AWAY * (i + 50),
+    y: AWAY,
+    angle: 0,
+    speed: 0,
+    colour: 0,
+  }))
+
 /**
  * What drives by timetable, for the time that a player has it. Vehicles are told
  * to others by their number, so all are there in every game and season.

@@ -46,7 +46,14 @@ import { type Kind, KINDS } from './kinds'
 import { type Clothes, clothes } from './rider'
 import { secondTones, withCompanion } from './companion'
 import { HEADINGS, type Model, paint, type Picture, SHADOW } from './model'
-import { AWAY, parked, regulars, spare, type Vehicle } from './parked'
+import {
+  AWAY,
+  lineBuses,
+  parked,
+  regulars,
+  spare,
+  type Vehicle,
+} from './parked'
 import { made, nameOf, type Pocket, unpacked } from './pocket'
 import { type Body, shove } from './shove'
 import { laden, loadTones, STEPS, towTruck, WINCH } from './towtruck'
@@ -167,6 +174,8 @@ export class Fleet implements Ground {
   readonly hired = new Map<Vehicle, Clothes>()
   /** Cars that are not on the map until a villager needs one. */
   private readonly spare: Vehicle[]
+  /** The buses of the line; see `Buses`. */
+  readonly buses: Vehicle[]
   /** What drives by timetable while nobody has taken it, by its name there. */
   readonly regulars = regulars()
   /** Where the others stand at first, and those that wait to be put back there. */
@@ -205,7 +214,8 @@ export class Fleet implements Ground {
     this.vehicles = parked(this, world)
     this.spare = spare()
     for (const v of this.vehicles) this.starts.set(v, { ...v })
-    this.vehicles.push(...this.spare, ...this.regulars.values())
+    this.buses = lineBuses()
+    this.vehicles.push(...this.spare, ...this.buses, ...this.regulars.values())
     this.pads = this.vehicles.flatMap(({ home }) => (home ? [{ ...home }] : []))
   }
 

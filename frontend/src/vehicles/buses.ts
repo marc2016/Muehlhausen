@@ -1,0 +1,508 @@
+import { bubble, type Car } from '../map/creatures'
+import { type Life, SAID, type View } from '../map/life'
+import { dislike } from '../map/footway'
+import { type GameMap, type Item, M } from '../map/map'
+import { type Corner, type Passer, PEOPLE } from '../map/passers'
+import { fits } from '../map/player'
+import { place } from './drive'
+import type { Fleet } from './fleet'
+import {
+  type BusStop,
+  type Call,
+  calls,
+  LINE,
+  route,
+  stopsOf,
+  whole,
+} from './line'
+import type { Vehicle } from './parked'
+import { type Spot, Way } from './roads'
+import type { Halts, Traffic } from './traffic'
+
+/** The front door is for getting on, the other one for getting off. */
+const DOORS = { on: 38, off: -4 }
+/** So near to the view people wait at a stop, and so far away no more. */
+const NEAR = 6 * M
+const FAR = 40 * M
+/** The most who wait at a stop, and the most in a bus. */
+const WAIT = 4
+const SEATS = 24
+/** From so far passers-by come to a stop, and one tries it each second. */
+const COME = 14 * M
+const LUCK = 0.12
+/** The doors are open at least and at most so long, in seconds. */
+const SHORT = 4
+const LONG = 16
+/** Out of sight a bus waits so long at a stop if another is shortly ahead. */
+const PAUSE = 40
+/** Between two who get off. */
+const NEXT = 0.9
+/** Whoever gets on rides so many stops at the most. */
+const RIDE = 5
+/** A bus that nobody uses drives its line again after so many seconds. */
+const BACK = 45
+const ALONE = 60 * M
+/** What the player reads stays so long. */
+const READ = 3.5
+
+const THANKS = ['Danke!', 'Tschüss!', 'Bis die Tage!', 'Schönen Tag noch!']
+const DRIVEN = ['Danke fürs Mitnehmen!', 'Gut gefahren!', 'Tschüss, danke!']
+
+interface Rider {
+  person: number
+  /** So many stops are left. */
+  left: number
+}
+
+/** A stop with those who wait there. */
+interface Shelter {
+  stop: BusStop
+  street: [Corner, Corner]
+  /** Where there is room to wait, and which side people look to. */
+  spots: Spot[]
+  side: 0 | 1 | 2 | 3
+  waiting: Passer[]
+  awake: boolean
+}
+
+interface Service {
+  way: Corner[]
+  calls: Call[]
+}
+
+/** The doors are open. */
+interface Opening {
+  shelter: Shelter
+  time: number
+  next: number
+}
+
+class Bus implements Halts {
+  readonly car: Vehicle
+  readonly riders: Rider[] = []
+  service?: Service
+  way?: Way
+  /** The corner of the line at which its way began. */
+  from = 0
+  call = 0
+  opening: Opening | null = null
+  /** It has just been at the stop here and is not to open its doors again. */
+  served: BusStop | null = null
+  idle = 0
+  words = ''
+  read = 0
+
+  constructor(car: Vehicle) {
+    this.car = car
+  }
+
+  get next() {
+    const call = this.service?.calls[this.call]
+    // Not right after it at the same one, where a line has a single stop.
+    if (!call || (call.stop === this.served && this.corner < this.left + 2))
+      return null
+    return call.front
+  }
+  get holds() {
+    return !!this.opening
+  }
+  /** So many corners are behind it, and were when it left the last stop. */
+  get corner() {
+    return this.way?.passed ?? 0
+  }
+  left = 0
+  /** Which part of the line is behind it. */
+  get part() {
+    const n = this.service?.way.length ?? 1
+    return ((this.from + this.corner) % n) / n
+  }
+  /** Set by the traffic when it stands at the next stop. */
+  there = false
+  arrived() {
+    this.there = true
+  }
+}
+
+const outside = (view: View, { x, y }: Spot) =>
+  Math.max(view.x - x, x - view.x - view.w, view.y - y, y - view.y - view.h)
+
+/** The buses of the line, their stops and their passengers. */
+export class Buses {
+  readonly services: Service[] = []
+  readonly shelters: Shelter[] = []
+  private readonly all: Bus[]
+  private second = 0
+  private readonly map: GameMap
+  private readonly fleet: Fleet
+  private readonly traffic: Traffic
+  private readonly life: Life
+  private readonly random: () => number
+  private readonly pictures = new Map<string, ReturnType<typeof bubble>>()
+  /** The doors of a bus near the player open. */
+  onOpen: (at: Spot) => void = () => {}
+
+  constructor(
+    map: GameMap,
+    fleet: Fleet,
+    traffic: Traffic,
+    life: Life,
+    random: () => number = Math.random,
+    line = LINE,
+  ) {
+    this.map = map
+    this.fleet = fleet
+    this.traffic = traffic
+    this.life = life
+    this.random = random
+    // Those that stand somewhere from the beginning take people along, too.
+    this.all = fleet.vehicles
+      .filter(({ kind }) => kind === 'bus')
+      .map((car) => new Bus(car))
+    const stops = stopsOf(map),
+      { roads } = traffic
+    for (const via of stops.length ? [line, [...line].reverse()] : []) {
+      const way = route(roads, via)
+      if (way.length)
+        this.services.push({ way, calls: calls(roads, way, stops) })
+    }
+    for (const { way, calls: list } of this.services)
+      for (const { stop, edge } of list)
+        if (!this.shelters.some((s) => s.stop === stop))
+          this.shelters.push(
+            this.shelter(stop, [way[edge], way[(edge + 1) % way.length]]),
+          )
+    const mine = this.mine
+    mine.forEach((bus, i) => {
+      const service = this.services[i % 2]
+      if (service)
+        this.start(bus, service, (Math.floor(i / 2) + this.random() / 3) / 2)
+    })
+  }
+
+  /** The buses of the line; the others only stand somewhere. */
+  private get mine() {
+    return this.all.filter(({ car }) => this.fleet.buses.includes(car))
+  }
+
+  /** Those who wait or are on their way to a door. */
+  get waiting(): Passer[] {
+    return this.shelters.flatMap((s) => s.waiting)
+  }
+
+  /** The buses that are on their way with a driver. */
+  get out(): Car[] {
+    return this.mine
+      .filter(({ car }) => this.fleet.hired.has(car))
+      .map(({ car }) => car)
+  }
+
+  /** How many passengers are in it? */
+  riders(car: Vehicle) {
+    return this.all.find((bus) => bus.car === car)?.riders.length ?? 0
+  }
+
+  update(seconds: number, view: View) {
+    this.second += seconds
+    const chance = this.second >= 1
+    if (chance) this.second = 0
+    for (const shelter of this.shelters) this.gather(shelter, view, chance)
+    for (const bus of this.all) this.run(bus, seconds, view)
+  }
+
+  private shelter(stop: BusStop, street: [Corner, Corner]): Shelter {
+    const [a, b] = street,
+      long = Math.hypot(b.x - a.x, b.y - a.y) || 1,
+      u = (b.x - a.x) / long,
+      v = (b.y - a.y) / long,
+      spots: Spot[] = []
+    // Beside the sign, away from the street, and not too close to each other.
+    for (const along of [-14, -28, 14, -42, 28, -56, 42, -70])
+      for (const out of [2, 0, 4, -2, 6, -4]) {
+        const x = stop.x + u * along - v * out,
+          y = stop.y + v * along + u * out
+        if (spots.length >= WAIT) break
+        // On the pavement or the verge, not in somebody's garden.
+        if (this.map.edge(1, x, y) < 2 || dislike(this.map, x, y) > 3) continue
+        if (!fits(this.fleet, x, y)) continue
+        spots.push({ x, y })
+        break
+      }
+    const side = Math.abs(v) > Math.abs(u) ? (v > 0 ? 2 : 1) : u > 0 ? 3 : 0
+    return { stop, street, spots, side, waiting: [], awake: false }
+  }
+
+  /** People come to the stop, unless nobody is near enough to see it. */
+  private gather(shelter: Shelter, view: View, chance: boolean) {
+    const { stop, spots, street, waiting } = shelter,
+      far = outside(view, stop)
+    for (const p of waiting.filter((one) => one.gone))
+      waiting.splice(waiting.indexOf(p), 1)
+    if (far > FAR) {
+      waiting.length = 0
+      shelter.awake = false
+      return
+    }
+    if (!shelter.awake && far < FAR / 1.5) {
+      shelter.awake = true
+      const n = Math.min(
+        spots.length,
+        1 + Math.floor(this.random() * spots.length),
+      )
+      for (let i = 0; i < n; i++) {
+        const p = this.life.stranger(street, waiting)
+        Object.assign(p, spots[i])
+        p.await(spots[i], shelter.side, true)
+        waiting.push(p)
+      }
+    }
+    if (!chance || waiting.length >= spots.length || this.random() > LUCK)
+      return
+    const p = far < NEAR * 3 && this.life.recruit(stop, COME)
+    if (!p) return
+    waiting.push(p)
+    this.line(shelter)
+  }
+
+  /** Everybody goes to a place of their own. */
+  private line({ waiting, spots, side }: Shelter) {
+    const free = [...spots]
+    for (const p of waiting) {
+      const i = free.reduce(
+          (a, s, k) => (p.distance(s) < p.distance(free[a]) ? k : a),
+          0,
+        ),
+        [spot] = free.splice(i, 1)
+      if (spot) p.await(spot, side)
+    }
+  }
+
+  private start(bus: Bus, service: Service, part: number) {
+    const { way, calls: list } = service
+    let left = (part % 1) * whole(way),
+      from = 0
+    for (; ; from = (from + 1) % way.length) {
+      const a = way[from],
+        b = way[(from + 1) % way.length],
+        long = Math.hypot(b.x - a.x, b.y - a.y)
+      if (left < long) break
+      left -= long
+    }
+    const at = (i: number) => way[(from + i) % way.length]
+    bus.service = service
+    bus.from = from
+    bus.way = new Way(this.traffic.roads, at(0), at(1), left, this.random, at)
+    bus.call = Math.max(
+      0,
+      list.findIndex(
+        ({ edge, along }) =>
+          edge > from || (edge === from && along > left + bus.car.size.length),
+      ),
+    )
+    bus.opening = null
+    bus.there = false
+    bus.served = null
+    bus.idle = 0
+    this.traffic.send(
+      bus.car,
+      bus.way,
+      Math.floor(this.random() * PEOPLE.length),
+      bus,
+    )
+  }
+
+  private run(bus: Bus, seconds: number, view: View) {
+    const { car } = bus,
+      { fleet } = this,
+      own = car === fleet.driven,
+      hired = !own && fleet.hired.has(car) && this.traffic.serves(car)
+    bus.read -= seconds
+    if (!hired) bus.there = false
+    if (hired) {
+      this.follow(bus)
+      bus.idle = 0
+      if (bus.there && !bus.opening)
+        this.open(bus, bus.service!.calls[bus.call].stop, view)
+    } else if (own) {
+      const stop = Math.abs(car.speed) < 4 ? this.beside(car) : undefined
+      if (!stop) {
+        if (bus.opening) this.close(bus)
+        if (Math.abs(car.speed) > 20) bus.served = null
+      } else if (!bus.opening && bus.served !== stop) {
+        this.open(bus, stop, view)
+        this.tell(bus, stop.name)
+      } else if (!bus.opening) {
+        // Someone has come to the stop in the meantime.
+        const shelter = this.shelters.find((s) => s.stop === stop)!
+        if (shelter.waiting.some((p) => p.arrived) && bus.riders.length < SEATS)
+          this.open(bus, stop, view)
+      }
+    } else {
+      if (bus.opening) this.close(bus)
+      // Left somewhere: once nobody is near, a driver fetches it.
+      const alone =
+        fleet.buses.includes(car) &&
+        !fleet.moved(car) &&
+        outside(view, car) > ALONE
+      bus.idle = alone ? bus.idle + seconds : 0
+      if (bus.idle > BACK && this.services.length) this.resume(bus, view)
+    }
+    if (bus.opening) this.serve(bus, seconds, own)
+  }
+
+  /** Puts a bus back on the line where nobody sees it, away from the others. */
+  private resume(bus: Bus, view: View) {
+    const service =
+        this.services[this.mine.indexOf(bus) % 2] ?? this.services[0],
+      part = this.random(),
+      long = whole(service.way)
+    let left = part * long
+    for (const [i, a] of service.way.entries()) {
+      const b = service.way[(i + 1) % service.way.length]
+      left -= Math.hypot(b.x - a.x, b.y - a.y)
+      if (left > 0) continue
+      const free = this.out.every((o) => Math.hypot(o.x - a.x, o.y - a.y) > FAR)
+      if (outside(view, a) > ALONE && free) this.start(bus, service, part)
+      return
+    }
+  }
+
+  /** Looks for the next stop once the bus has passed one without stopping. */
+  private follow(bus: Bus) {
+    const { way, service, from } = bus,
+      n = service!.way.length,
+      call = service!.calls[bus.call]
+    if (!call || bus.opening) return
+    const edge = (from + way!.passed) % n,
+      behind = (edge - call.edge + n) % n
+    if (behind > 0 && behind < 6) this.skip(bus)
+  }
+
+  private skip(bus: Bus) {
+    bus.call = (bus.call + 1) % bus.service!.calls.length
+    bus.there = false
+  }
+
+  /** The stop that is beside the doors of a bus, on their side. */
+  private beside(car: Vehicle): BusStop | undefined {
+    const c = Math.cos(car.angle),
+      s = Math.sin(car.angle)
+    return this.shelters.find(({ stop }) => {
+      const dx = stop.x - car.x,
+        dy = stop.y - car.y,
+        along = dx * c + dy * s,
+        right = dy * c - dx * s
+      return along > -40 && along < 75 && right > 8 && right < 44
+    })?.stop
+  }
+
+  private open(bus: Bus, stop: BusStop, view: View) {
+    const shelter = this.shelters.find((s) => s.stop === stop)!
+    bus.opening = { shelter, time: 0, next: 1 }
+    if (bus.served !== stop || !!bus.there)
+      for (const rider of bus.riders) rider.left--
+    bus.served = stop
+    if (outside(view, bus.car) < NEAR) this.onOpen(bus.car)
+  }
+
+  /** The doors close; who is not in yet waits for the next bus. */
+  private close(bus: Bus) {
+    const { shelter } = bus.opening!
+    bus.opening = null
+    bus.left = bus.corner
+    if (bus.there) this.skip(bus)
+    this.line(shelter)
+  }
+
+  private serve(bus: Bus, seconds: number, own: boolean) {
+    const { car, riders } = bus,
+      opening = bus.opening!,
+      { shelter } = opening,
+      { waiting, street } = shelter
+    opening.time += seconds
+    if (!shelter.awake) return this.unseen(bus)
+    const off = riders.findIndex(({ left }) => left <= 0)
+    if (off >= 0) {
+      if (opening.time < opening.next) return
+      opening.next = opening.time + NEXT
+      const [rider] = riders.splice(off, 1),
+        list = own ? DRIVEN : THANKS,
+        words = list[Math.floor(this.random() * list.length)]
+      this.life.alight(rider.person, this.step(car, DOORS.off), street, words)
+      if (own) this.count(bus)
+      return
+    }
+    if (opening.time < 1) return
+    const door = this.step(car, DOORS.on)
+    let coming = false
+    for (const p of waiting) {
+      if (p.gone || riders.length >= SEATS) continue
+      // Whoever is still far away does not make it.
+      if (p.distance(door) > 12 * M) continue
+      coming = true
+      p.await(door, 0, true)
+      if (!p.arrived) continue
+      p.gone = true
+      riders.push({
+        person: p.person,
+        left: 1 + Math.floor(this.random() * RIDE),
+      })
+      if (own) this.count(bus)
+    }
+    if (own) {
+      if (!coming && opening.time > SHORT) this.close(bus)
+    } else if ((!coming && opening.time > SHORT) || opening.time > LONG)
+      this.close(bus)
+  }
+
+  /** Is another bus of the same direction shortly ahead? */
+  private follows(bus: Bus) {
+    return this.mine.some((other) => {
+      if (other === bus || other.service !== bus.service) return false
+      const ahead = (other.part - bus.part + 1) % 1
+      return this.fleet.hired.has(other.car) && ahead < 0.25
+    })
+  }
+
+  /** Nobody sees who gets on and off. */
+  private unseen(bus: Bus) {
+    const { riders } = bus,
+      { time } = bus.opening!
+    // Right behind another bus it lets some time pass.
+    if (time < (this.follows(bus) ? PAUSE : SHORT * 1.5)) return
+    for (let i = riders.length; i--;)
+      if (riders[i].left <= 0) riders.splice(i, 1)
+    for (let n = Math.floor(this.random() * 3); n > 0; n--)
+      if (riders.length < SEATS)
+        riders.push({
+          person: Math.floor(this.random() * PEOPLE.length),
+          left: 1 + Math.floor(this.random() * RIDE),
+        })
+    this.close(bus)
+  }
+
+  /** In front of a door. */
+  private step(car: Vehicle, along: number): Spot {
+    const [x, y] = place(car, along, car.size.width / 2 + 7)
+    return { x, y }
+  }
+
+  private tell(bus: Bus, words: string) {
+    bus.words = words
+    bus.read = READ
+  }
+  private count(bus: Bus) {
+    const n = bus.riders.length
+    this.tell(bus, n === 1 ? '1 Fahrgast' : `${n || 'Keine'} Fahrgäste`)
+  }
+
+  /** What the player reads above the bus. */
+  view(): Item[] {
+    return this.all.flatMap((bus) => {
+      if (bus.read <= 0 || bus.car !== this.fleet.driven) return []
+      let c = this.pictures.get(bus.words)
+      if (!c) this.pictures.set(bus.words, (c = bubble(bus.words)))
+      const { x, y } = bus.car
+      return [{ id: bus, c, x: x - c.w / 2, y: y - 46 - c.h, base: SAID }]
+    })
+  }
+}
