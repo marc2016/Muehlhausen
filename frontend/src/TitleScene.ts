@@ -13,6 +13,8 @@ import { openBuilder } from './avatar/builder'
 import { dress } from './avatar/own'
 import { fetchServerInfo, serverStatusText } from './server'
 import { pixelRatio, safeArea } from './screen'
+import { sound } from './sound/sound'
+import { MusicButton } from './title/music'
 import { artZoom, placeGate } from './title/plan'
 import { TitleVillage } from './title/village'
 
@@ -26,6 +28,8 @@ const BOARD = 112
 /** The height of the sign in its picture, and how many milliseconds it slides. */
 const SIGN = 116
 const SLIDE = 450
+/** The music is so loud here, compared with the map. */
+const QUIET = 0.5
 const DARK = '#2b2b3a'
 const LIGHT = '#fff6dc'
 /** Where the two chains start in the picture of the logo. */
@@ -40,6 +44,7 @@ export class TitleScene extends Scene {
     own: boolean
   }[] = []
   private village!: TitleVillage
+  private music!: MusicButton
   /** Everything in front of the village, with its own camera. */
   private front!: GameObjects.Layer
   private frontCamera!: Cameras.Scene2D.Camera
@@ -67,6 +72,9 @@ export class TitleScene extends Scene {
   create() {
     this.cameras.main.setBackgroundColor(0x8fd3e8)
     this.village = new TitleVillage(this)
+    const { clock } = this.village
+    sound.play(() => clock.moment(), QUIET)
+    this.music = new MusicButton(sound)
     this.front = this.add.layer()
     this.frontCamera = this.cameras.add()
     this.cameras.main.ignore(this.front)
@@ -119,6 +127,7 @@ export class TitleScene extends Scene {
     this.events.once(Scenes.Events.SHUTDOWN, () => {
       this.scale.off(Scale.Events.RESIZE, this.layout, this)
       this.village.remove()
+      this.music.remove()
     })
     let going = false
     const play = async () => {
@@ -158,6 +167,7 @@ export class TitleScene extends Scene {
 
   override update(_: number, delta: number) {
     this.village.update(delta)
+    this.music.update()
     // On dark grass the texts are light.
     const colour = this.village.night > 0.4 ? LIGHT : DARK
     for (const { text, own } of this.lines)

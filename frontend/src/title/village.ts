@@ -99,7 +99,7 @@ const number = (light: Light) =>
 export class TitleVillage {
   readonly layer: GameObjects.Layer
   private readonly scene: Scene
-  private readonly clock = new VillageClock(location.search)
+  readonly clock = new VillageClock(location.search)
   private readonly store: TextureStore
   /** Drawn pictures by name, for the season that shows. */
   private pictures = new Map<string, Canvas>()
