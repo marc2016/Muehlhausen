@@ -1,4 +1,5 @@
 import { type Seat, seatsOf } from './bench'
+import { covers, type Place, seatsAt } from '../camp/camp'
 import { grow, hedge, type Piece } from './hedges'
 import type { Lamp } from './darkness'
 import { isPine, treeAt } from './flora'
@@ -196,14 +197,17 @@ export class GameMap {
   advent = false
   /** Light in the windows. */
   private night = false
+  private lit = false
   private readonly images: MapImages
   private readonly rows = new Map<number, Placed[]>()
   /** Square metres that cannot be entered. */
   private readonly solids = new Set<number>()
   /** Squares of four metres around the houses, where people mow and plant. */
   private readonly gardens = new Set<number>()
-  /** Where one can sit. */
-  readonly seats: readonly Seat[]
+  /** Where one can sit; camps bring more seats. */
+  seats: readonly Seat[]
+  private readonly benches: readonly Seat[]
+  private camps: readonly Place[] = []
   private sprites = new Map<string, { c: Canvas }>()
   private chunks = new Map<string, Canvas>()
   /** Reduced pictures for a view from further away; they are small and all stay. */
@@ -224,7 +228,7 @@ export class GameMap {
     this.images = images
     this.W = world.width
     this.H = world.height
-    this.seats = seatsOf(world, M)
+    this.seats = this.benches = seatsOf(world, M)
     const add = (o: Placed, y: number) => {
       const r = Math.floor(y / 32)
       ;(this.rows.get(r) ?? this.rows.set(r, []).get(r)!).push(o)
@@ -340,9 +344,15 @@ export class GameMap {
     this.deck = null
   }
 
-  setNight(night: boolean) {
-    if (night === this.night) return
+  /** Is it night on the map? */
+  get dark() {
+    return this.night
+  }
+  /** In a thunderstorm the windows are `lit` by day, too. */
+  setNight(night: boolean, lit = night) {
     this.night = night
+    if (lit === this.lit) return
+    this.lit = lit
     this.sprites = new Map()
     this.small = new Map()
   }
@@ -1739,7 +1749,7 @@ export class GameMap {
           tor: true,
         })
       }
-      return house(b, i, this.season, this.advent, this.night)
+      return house(b, i, this.season, this.advent, this.lit)
     })
   }
   thing(kind: string, x: number, y: number, more?: string[] | number) {
@@ -1989,6 +1999,11 @@ export class GameMap {
     }
     return list
   }
+  /** The tents, tables and logs of these camps stand in the way, and on the logs one can sit. */
+  setCamps(camps: readonly Place[]) {
+    this.camps = camps
+    this.seats = [...this.benches, ...camps.flatMap(seatsAt)]
+  }
   blocked(x: number, y: number) {
     // in pixels
     const i = Math.floor(x / M),
@@ -1998,7 +2013,8 @@ export class GameMap {
       j < 0 ||
       i >= this.W ||
       j >= this.H ||
-      this.solids.has(j * this.W + i)
+      this.solids.has(j * this.W + i) ||
+      this.camps.some((camp) => covers(camp, x, y))
     )
       return true
     const { tree } = this.world

@@ -31,6 +31,11 @@ export class Life {
   private readonly map: GameMap
   private readonly random: () => number
   private readonly homes: Home[]
+  /** Homes whose animals depend on the season and the time of day. */
+  private readonly wild: Set<Home>
+  /** Those whose animals belong to another time and are still there. */
+  private readonly late = new Set<Home>()
+  private time = ''
   private readonly corners: Corner[]
   private readonly awake = new Map<Home, Creature[]>()
   private passers: Passer[] = []
@@ -50,7 +55,8 @@ export class Life {
       blocked: { value: (x: number, y: number) => obstacles.blocked(x, y) },
     }) as GameMap
     this.random = random
-    this.homes = [...homes(this.map), ...wildlife(this.map)]
+    this.wild = new Set(wildlife(this.map))
+    this.homes = [...homes(this.map), ...this.wild]
     this.corners = corners(map).filter(
       (c) => c.lively && c.next.some((n) => n.lively),
     )
@@ -62,10 +68,25 @@ export class Life {
 
   /** Moves everything on by `seconds`. The player may sit in `car`. */
   update(seconds: number, man: Walker, view: View, car: Car | null = null) {
+    const time = `${this.map.season}${this.map.dark}`
+    if (time !== this.time) {
+      this.time = time
+      for (const home of this.awake.keys())
+        if (this.wild.has(home)) this.late.add(home)
+    }
     for (const home of this.homes) {
       const far = outside(view, home)
-      if (far > AWAKE * 2) this.awake.delete(home)
-      else if (far < AWAKE && !this.awake.has(home))
+      if (
+        far > AWAKE * 2 ||
+        // Day and night animals take turns where nobody sees it.
+        (this.late.has(home) &&
+          far > NEAR &&
+          this.awake.get(home)!.every((c) => c.gone || outside(view, c) > NEAR))
+      ) {
+        this.awake.delete(home)
+        this.late.delete(home)
+      }
+      if (far < AWAKE && !this.awake.has(home))
         this.awake.set(home, home.make(this.random))
     }
     this.passers = this.passers.filter((p) => outside(view, p) < FAR * 1.5)
