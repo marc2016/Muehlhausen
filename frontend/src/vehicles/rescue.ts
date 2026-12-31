@@ -29,8 +29,10 @@ export const AMBULANCE: Drive = {
 /** Letters of three by five pixels, row by row. */
 const LETTERS: Record<string, string> = {
   A: '010101111101101',
+  D: '110101101101110',
   E: '111100110100111',
   G: '011100101101011',
+  H: '101101111101101',
   I: '111010010010111',
   L: '100100100100111',
   N: '110101101101101',
@@ -44,7 +46,8 @@ const LETTERS: Record<string, string> = {
 
 /**
  * Is a point of the side of a vehicle part of a word? The word is around
- * `middle`, its foot at `foot`, and can be read from outside on both sides.
+ * `middle`, its foot at `foot`, and can be read from outside on both sides. The
+ * pixels of the letters are `wide` by `high` units.
  */
 export function word(
   text: string,
@@ -53,10 +56,12 @@ export function word(
   z: number,
   middle: number,
   foot: number,
+  wide = 0.5,
+  high = 0.5,
 ) {
   const long = text.length * 4 - 1,
-    along = (y > 0 ? x - middle : middle - x) * 2 + long / 2,
-    row = 4 - Math.floor((z - foot) * 2),
+    along = (y > 0 ? x - middle : middle - x) / wide + long / 2,
+    row = 4 - Math.floor((z - foot) / high),
     column = Math.floor(along)
   if (row < 0 || row > 4 || column < 0 || column >= long) return false
   if (column % 4 === 3) return false

@@ -166,6 +166,45 @@ test('a vehicle waits for the player, then goes on and catches up', () => {
   expect(v.late).toBe(0)
 })
 
+test('a vehicle lets a car go first, but not for ever', () => {
+  const { service, at } = onTheWay(),
+    [v] = service.vehicles
+  service.update(at, null)
+  const { x, y, angle } = v.spot,
+    car = { x: x + Math.cos(angle) * 150, y: y + Math.sin(angle) * 150 }
+  let t = at,
+    stood = 0
+  for (let k = 0; k < 20 * 30; k++) {
+    service.update((t += 1 / 30), null, [car])
+    if (!v.spot.speed) stood += 1 / 30
+  }
+  expect(stood).toBeGreaterThan(4)
+  expect(stood).toBeLessThan(8)
+  expect(v.spot.speed).toBeGreaterThan(0)
+})
+
+test('a vehicle stands when somebody whistles nearby', () => {
+  const { service, at } = onTheWay(),
+    [v] = service.vehicles
+  service.update(at, null)
+  const { x, y } = v.spot
+  service.whistle({ x: x + 900, y }, 270, 9)
+  service.update(at + 0.1, null)
+  expect(v.spot.speed).toBeGreaterThan(0)
+  service.whistle({ x: x + 100, y }, 270, 9)
+  let t = at + 0.1
+  const go = (seconds: number) => {
+    for (let left = seconds; left > 0; left -= 1 / 30)
+      service.update((t += 1 / 30), null)
+  }
+  go(8)
+  expect(v.spot.speed).toBe(0)
+  expect(service.out[0].speed).toBe(0)
+  expect(Math.hypot(v.spot.x - x, v.spot.y - y)).toBeLessThan(20)
+  go(2)
+  expect(v.spot.speed).toBeGreaterThan(0)
+})
+
 test('a vehicle stops in a game with slow pictures, too', () => {
   const { service, at } = onTheWay(),
     [v] = service.vehicles
