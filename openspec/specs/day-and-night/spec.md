@@ -27,11 +27,11 @@ The village SHALL be bright by day and dark by night, with dawn and dusk between
 
 ### Requirement: Light in the dark
 
-In the dark, street lamps and lit windows SHALL shine, vehicles that somebody drives SHALL have headlights, and everybody on foot SHALL carry a torch, the other players included.
+In the dark, street lamps and lit windows SHALL shine, vehicles that somebody drives SHALL have headlights, and the torches that players have switched on SHALL shine, those of the other players included. Without a torch the player SHALL still see the own figure.
 
 #### Scenario: Walk across a field at night
 
-- **WHEN** a player walks at night where there is no lamp
+- **WHEN** a player walks at night where there is no lamp and switches the torch on
 - **THEN** the player sees the ground in front of the figure
 
 #### Scenario: Drive at night
