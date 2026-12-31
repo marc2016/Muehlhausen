@@ -5,6 +5,7 @@ import type { VillageClock } from './calendar'
 import type { View } from './life'
 import { CHUNK, GameMap, M } from './map'
 import { GAP } from './rounds'
+import { spanOf } from './paint'
 import type { Service } from './service'
 import type { TextureStore } from './textures'
 import { PX } from './zoom'
@@ -145,15 +146,16 @@ export class StreetSnow {
   draw(view: View, coarse: number, fallen: Fallen, now: number) {
     const until = performance.now() + BUDGET,
       { map, tiles } = this,
+      span = spanOf(coarse),
       border = ++this.frame % 4 === 0 ? 1 : 0,
-      u0 = Math.floor(view.x / CHUNK),
-      v0 = Math.floor(view.y / CHUNK),
-      u1 = Math.ceil((view.x + view.w) / CHUNK),
-      v1 = Math.ceil((view.y + view.h) / CHUNK)
+      u0 = Math.floor(view.x / span),
+      v0 = Math.floor(view.y / span),
+      u1 = Math.ceil((view.x + view.w) / span),
+      v1 = Math.ceil((view.y + view.h) / span)
     let ahead = false
     for (let v = v0 - border; v < v1 + border; v++)
       for (let u = u0 - border; u < u1 + border; u++) {
-        if (u < 0 || v < 0 || u * CHUNK >= map.W * M || v * CHUNK >= map.H * M)
+        if (u < 0 || v < 0 || u * span >= map.W * M || v * span >= map.H * M)
           continue
         const outside = u < u0 || v < v0 || u >= u1 || v >= v1,
           key = `${u},${v},${coarse}`
@@ -172,20 +174,20 @@ export class StreetSnow {
         const busy = this.visited(tile),
           since = now - tile.drawn
         if (
-          since > (busy || tile.busy ? QUICK : IDLE) &&
+          since > (busy || tile.busy ? QUICK * coarse : IDLE) &&
           (busy || tile.busy || performance.now() < until)
         )
           this.paint(tile, fallen, now)
       }
-    const far = 2 * CHUNK
+    const far = 2 * span
     for (const [key, tile] of tiles) {
       const [u, v, c] = key.split(',').map(Number)
       if (
         c !== coarse ||
-        u * CHUNK < view.x - far ||
-        v * CHUNK < view.y - far ||
-        u * CHUNK > view.x + view.w + far ||
-        v * CHUNK > view.y + view.h + far
+        u * span < view.x - far ||
+        v * span < view.y - far ||
+        u * span > view.x + view.w + far ||
+        v * span > view.y + view.h + far
       ) {
         if (tile) this.hide(tile)
         tiles.delete(key)
@@ -194,13 +196,14 @@ export class StreetSnow {
   }
 
   /** Is a vehicle on this piece, or close to it? */
-  private visited({ x, y }: Tile) {
+  private visited({ x, y, coarse }: Tile) {
+    const span = spanOf(coarse)
     return this.service.vehicles.some(
       ({ spot }) =>
         spot.x > x - 60 &&
         spot.y > y - 60 &&
-        spot.x < x + CHUNK + 60 &&
-        spot.y < y + CHUNK + 60,
+        spot.x < x + span + 60 &&
+        spot.y < y + span + 60,
     )
   }
 
@@ -217,16 +220,16 @@ export class StreetSnow {
   /** Works out what does not change; null where there is no street. */
   private make(u: number, v: number, coarse: number): Tile | null {
     const { map } = this,
-      x0 = u * CHUNK,
-      y0 = v * CHUNK,
-      n = (CHUNK * PX) / coarse,
+      span = spanOf(coarse),
+      x0 = u * span,
+      y0 = v * span,
+      n = (span * PX) / coarse,
       side = Math.min(CHUNK, n),
-      cell = CHUNK / side,
+      cell = span / side,
       each = n / side,
       needs = new Uint8Array(n * n),
       times = new Float32Array(side * side * PASSES).fill(NaN),
-      rails = map.near(map.world.rails, x0, y0, CHUNK, CHUNK, 10),
-      points = this.near.get(`${u},${v}`) ?? []
+      rails = map.near(map.world.rails, x0, y0, span, span, 10)
     let any = false
     for (let j = 0; j < side; j++)
       for (let i = 0; i < side; i++) {
@@ -234,7 +237,11 @@ export class StreetSnow {
           y = y0 + (j + 0.5) * cell
         if (map.edge(1, x, y) > 1.5) continue
         if (rails.length && GameMap.along(rails, x, y)[0] < 10) continue
-        const track = this.passes(points, x, y, times, (j * side + i) * PASSES)
+        const points =
+            this.near.get(
+              `${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`,
+            ) ?? [],
+          track = this.passes(points, x, y, times, (j * side + i) * PASSES)
         for (let b = 0; b < each; b++)
           for (let a = 0; a < each; a++) {
             const X = i * each + a,
@@ -257,7 +264,7 @@ export class StreetSnow {
       }
     if (!any) return null
     const [canvas] = raw(n, n)
-    canvas.w = canvas.h = CHUNK
+    canvas.w = canvas.h = span
     const image = this.scene.add
       .image(x0 * PX, y0 * PX, this.store.take(canvas))
       .setOrigin(0)

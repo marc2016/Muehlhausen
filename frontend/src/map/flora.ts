@@ -229,6 +229,8 @@ const SHRUBBY: Partial<Record<Habitat, number>> = {
   bank: 0.012,
 }
 
+const SHRUBBIEST = Math.max(...Object.values(SHRUBBY))
+
 /** Units between two places where something may grow. */
 const STEP = 11
 
@@ -270,8 +272,13 @@ export function habitat(map: GameMap, x: number, y: number): Habitat | null {
       : 'verge'
 }
 
-/** What grows on one piece of ground, from north to south. */
-export function plantsOn(map: GameMap, cx: number, cy: number): Plant[] {
+/** What grows on one piece of ground, from north to south, or only the `shrubs`. */
+export function plantsOn(
+  map: GameMap,
+  cx: number,
+  cy: number,
+  shrubs = false,
+): Plant[] {
   const out: Plant[] = [],
     ox = cx * CHUNK,
     oy = cy * CHUNK,
@@ -280,11 +287,12 @@ export function plantsOn(map: GameMap, cx: number, cy: number): Plant[] {
     for (let u = Math.ceil(ox / STEP); u * STEP < ox + CHUNK; u++) {
       const x = u * STEP + Math.floor(hash(u, v, 101) * STEP),
         y = v * STEP + Math.floor(hash(u, v, 102) * STEP),
-        place = habitat(map, x, y)
+        luck = hash(u, v, 103)
+      if (shrubs && luck >= SHRUBBIEST) continue
+      const place = habitat(map, x, y)
       if (!place || onRails(x, y) || map.blocked(x, y) || map.blocked(x, y - 5))
         continue
       const grows = GROWS[place],
-        luck = hash(u, v, 103),
         shrub = SHRUBBY[place]
       let name: PlantName
       if (shrub && luck < shrub) {
@@ -298,7 +306,8 @@ export function plantsOn(map: GameMap, cx: number, cy: number): Plant[] {
         )
           continue
         name = choose(SHRUBS[place]!, hash(u, v, 104))
-      } else {
+      } else if (shrubs) continue
+      else {
         // Dense in some places and open in others
         const open = noise(x, y, 70, 105) + (noise(x, y, 22, 106) - 0.5) * 0.7
         if (

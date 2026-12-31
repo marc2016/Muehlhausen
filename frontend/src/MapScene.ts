@@ -33,8 +33,10 @@ import { Darkness, type Lamp } from './map/darkness'
 import { type Brush, Fireworks } from './map/fireworks'
 import { type Action, createHud, type Hud } from './map/hud'
 import { Life, SAID } from './map/life'
-import { CHUNK, GameMap, type Item, M, type World } from './map/map'
+import { GameMap, type Item, M, type World } from './map/map'
 import type { Sign } from './map/minimap'
+import { type Layer, spanOf, type Piece, WIDE } from './map/paint'
+import { Painter } from './map/painter'
 import {
   fall,
   fits,
@@ -60,7 +62,7 @@ import { Service, SPACING } from './map/service'
 import { type Brush as Pen, Snow } from './map/snow'
 import { Stamina } from './map/stamina'
 import { Fallen, StreetSnow } from './map/streetsnow'
-import { TextureStore } from './map/textures'
+import { type Shared, TextureStore } from './map/textures'
 import { Trains } from './map/trains'
 import { Undergrowth } from './map/undergrowth'
 import { Glide } from './map/glide'
@@ -126,6 +128,25 @@ interface Shown {
   image: GameObjects.Image
   coarse: number
 }
+/** A piece of the ground or of what stands on it. */
+interface Laid extends Shown {
+  piece: Piece
+}
+
+/** How far up the pieces lie; those of another step of the zoom are below until they go. */
+const LEVELS: Record<Layer, [now: number, before: number]> = {
+  ground: [-1, -2],
+  // Above everything that lies on the ground, and below all who move.
+  standing: [-0.3, -0.35],
+}
+/** What flies is higher than this, and nothing on the ground hides it. */
+const AIR = 1e5
+/** From this step of the zoom on, whoever is at most so many units long is only a dot, */
+const TINY = 8
+/** and is left out: sparrows, hens and hedgehogs, but nobody who walks on two legs. */
+const SPECK = 24
+/** After so many milliseconds the village appears even if it is not drawn yet. */
+const PATIENCE = 2000
 
 /** What the button for a machine says. */
 const LEVER = {
@@ -187,7 +208,17 @@ export class MapScene extends Scene {
   private debug?: Debug
   /** An admin looks around, away from the character. */
   private look?: LookAround
-  private readonly ground = new Map<string, Shown>()
+  private painter!: Painter
+  /** The pieces of the ground and, in a wide view, of what stands on it. */
+  private readonly laid = new Map<string, Laid>()
+  /** The step for which all pieces in view were there once, and whether they are now. */
+  private wide = { coarse: 0, whole: false }
+  /** Is every house and tree in view shown by itself? */
+  private placedAll = false
+  /** The village is dark since then, until its ground is drawn. */
+  private hidden?: number
+  /** How the view moves, in units per second. */
+  private drift = { x: 0, y: 0, vx: 0, vy: 0 }
   private readonly things = new Map<object, Shown>()
   /** Animals, passers-by and what they say. */
   private readonly living = new Map<object, Shown>()
@@ -236,7 +267,6 @@ export class MapScene extends Scene {
   private view = { x: 0, y: 0, w: 0, h: 0 }
   /** Where the things were last put into the scene, and when to do it again. */
   private placed = { x: Infinity, y: 0, right: 0, bottom: 0, next: 0 }
-  private frame = 0
   private readonly clock = new VillageClock(location.search)
   private moment!: Moment
   /** When to look at the clock again. */
@@ -304,18 +334,29 @@ export class MapScene extends Scene {
       return
     }
     const [land, edges, walks, heights] = IMAGES.map((name) =>
-      this.pixels(name),
+      this.pixels(name, name === 'land' || name === 'walks' ? 1 : 4),
     )
     this.moment = this.clock.moment()
     this.meant = this.forecast()
     this.weather = { ...this.meant }
     const world = this.cache.json.get('world') as World
+    // Parked cars can be driven, so they are not part of the map.
+    const still = {
+        ...world,
+        things: world.things.filter(([kind]) => kind !== 'car'),
+      },
+      images = { land, edges, walks, heights }
     this.map = new GameMap(
-      // Parked cars can be driven, so they are not part of the map.
-      { ...world, things: world.things.filter(([kind]) => kind !== 'car') },
-      { land, edges, walks, heights },
+      still,
+      images,
       this.moment.season,
       this.moment.advent,
+    )
+    this.painter = new Painter(
+      this.map,
+      still,
+      images,
+      Math.max(this.moment.night, 0.6 * this.weather.storm) > 0.5,
     )
     const { start } = this.map.world
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
@@ -472,6 +513,7 @@ export class MapScene extends Scene {
       () => this.admin(),
     )
     this.placed.x = Infinity
+    this.hideUntilDrawn()
     this.resize()
     this.follow()
     this.scale.on(Scale.Events.RESIZE, this.resize, this)
@@ -584,7 +626,7 @@ export class MapScene extends Scene {
     this.drawMarks()
     this.drawSanta(delta)
     meter.mark('Tiere und Passanten')
-    this.drawGround()
+    this.drawGround(delta)
     this.streets?.draw(this.view, this.coarse, this.fallen, time)
     meter.mark('Boden')
     this.drawCurrent(time)
@@ -778,9 +820,8 @@ export class MapScene extends Scene {
     this.undergrowth.clear()
     this.hide(this.overview)
     this.showOverview()
-    for (const shown of [...this.ground.values(), ...this.things.values()])
-      this.hide(shown)
-    this.ground.clear()
+    // The ground stays as it was until the new one is drawn.
+    for (const shown of this.things.values()) this.hide(shown)
     this.things.clear()
     this.placed.x = Infinity
   }
@@ -976,7 +1017,9 @@ export class MapScene extends Scene {
       clouded(moment.light, this.weather, flare * 0.6),
       this.lamps(),
     )
-    this.map.setNight(night > 0.5, this.gloom > 0.5)
+    const lit = this.gloom > 0.5
+    this.map.setNight(night > 0.5, lit)
+    this.painter.wear({ season: moment.season, advent: moment.advent, lit })
     glow.clear()
     // By day the sparks would vanish in the bright snow if they only added light.
     glow.setBlendMode(night > 0.5 ? BlendModes.ADD : BlendModes.NORMAL)
@@ -1244,12 +1287,7 @@ export class MapScene extends Scene {
     }
     if (!changed && stages.size === this.felled) return
     this.felled = stages.size
-    const pieces = this.map.setStages(stages)
-    for (const [key, shown] of this.ground)
-      if (pieces.has(key.slice(0, key.lastIndexOf(',')))) {
-        this.hide(shown)
-        this.ground.delete(key)
-      }
+    this.painter.regrow(stages, this.map.setStages(stages))
     this.placed.next = 0
   }
 
@@ -1631,16 +1669,32 @@ export class MapScene extends Scene {
     this.cameras.main.fadeIn(200)
   }
 
-  /** Reads the colours of a loaded picture, which is then no longer needed. */
-  private pixels(name: string) {
-    const image = this.textures.get(name).getSourceImage() as HTMLImageElement
-    const canvas = document.createElement('canvas')
-    canvas.width = image.width
-    canvas.height = image.height
+  /**
+   * Reads the colours of a loaded picture, which is then no longer needed: all
+   * four `bytes` of each pixel or, of a picture in shades of grey, only one.
+   */
+  private pixels(name: string, bytes: 1 | 4) {
+    const image = this.textures.get(name).getSourceImage() as HTMLImageElement,
+      { width, height } = image,
+      all = new Uint8ClampedArray(width * height * bytes),
+      canvas = document.createElement('canvas'),
+      // In strips, because all at once would take a lot of memory for a moment.
+      strip = 256
+    canvas.width = width
+    canvas.height = strip
     const g = canvas.getContext('2d', { willReadFrequently: true })!
-    g.drawImage(image, 0, 0)
+    for (let y = 0; y < height; y += strip) {
+      const h = Math.min(strip, height - y)
+      g.clearRect(0, 0, width, strip)
+      g.drawImage(image, 0, -y)
+      const { data } = g.getImageData(0, 0, width, h)
+      if (bytes === 4) all.set(data, y * width * 4)
+      else
+        for (let i = 0, o = y * width; i < width * h; i++)
+          all[o + i] = data[i * 4]
+    }
     this.textures.remove(name)
-    return g.getImageData(0, 0, image.width, image.height).data
+    return all
   }
 
   private message(text: string) {
@@ -1671,6 +1725,7 @@ export class MapScene extends Scene {
     this.step = Math.max(0, Math.min(last, this.step + by))
     this.widen(0)
     this.placed.x = Infinity
+    this.placedAll = false
     this.hud?.zoom(this.step > 0, this.step < last)
   }
 
@@ -1875,6 +1930,7 @@ export class MapScene extends Scene {
     for (const item of items) {
       // Too small to read from further away.
       if (this.coarse > 1 && item.base === SAID) continue
+      if (this.coarse >= TINY && Math.max(item.c.w, item.c.h) <= SPECK) continue
       let shown = kept.get(item.id)
       if (!shown) kept.set(item.id, (shown = this.showItem(item)))
       this.put(shown, item)
@@ -1890,7 +1946,7 @@ export class MapScene extends Scene {
   private put(shown: Shown, { c, x, y, base }: Omit<Item, 'id'>) {
     const small = reduce(c, this.coarse)
     if (small !== shown.canvas) {
-      shown.image.setTexture(this.store.take(small))
+      shown.image.setTexture(...this.store.share(small))
       this.store.release(shown.canvas)
       shown.canvas = small
     }
@@ -1900,74 +1956,169 @@ export class MapScene extends Scene {
       .setDepth(base)
   }
 
-  private drawGround() {
-    const { view, map } = this,
-      columns = (map.W * M) / CHUNK,
-      rows = (map.H * M) / CHUNK
-    const each = (border: number, visit: (u: number, v: number) => boolean) => {
-      const u0 = Math.max(0, Math.floor(view.x / CHUNK) - border),
-        v0 = Math.max(0, Math.floor(view.y / CHUNK) - border),
-        u1 = Math.min(columns, Math.ceil((view.x + view.w) / CHUNK) + border),
-        v1 = Math.min(rows, Math.ceil((view.y + view.h) / CHUNK) + border)
-      const all: [number, number][] = []
-      for (let v = v0; v < v1; v++)
-        for (let u = u0; u < u1; u++) all.push([u, v])
-      // From the middle, where the player is, to the edges.
-      const x = (view.x + view.w / 2) / CHUNK - 0.5,
-        y = (view.y + view.h / 2) / CHUNK - 0.5,
-        far = ([u, v]: [number, number]) => Math.hypot(u - x, v - y)
-      all.sort((a, b) => far(a) - far(b))
-      for (const [u, v] of all) if (visit(u, v)) return
+  /** The camera shows nothing until the ground around the player is there. */
+  private hideUntilDrawn() {
+    this.hidden = performance.now()
+    this.cameras.main.setVisible(false)
+    delete this.game.canvas.dataset.shown
+  }
+
+  /** Lays out the pieces that the painter has finished, and asks for those that are missing. */
+  private drawGround(delta: number) {
+    const { view, map, painter, laid, coarse, drift, wide } = this,
+      span = spanOf(coarse),
+      columns = Math.ceil((map.W * M) / span),
+      rows = Math.ceil((map.H * M) / span),
+      layers: Layer[] = coarse < WIDE ? ['ground'] : ['ground', 'standing'],
+      middle = { x: view.x + view.w / 2, y: view.y + view.h / 2 },
+      seconds = Math.max(0.001, delta / 1000),
+      // A jump to another place is no movement.
+      pace = (now: number, before: number, v: number) => {
+        const next = (now - before) / seconds
+        return Math.abs(next) > 1000 ? 0 : v * 0.9 + next * 0.1
+      }
+    drift.vx = pace(middle.x, drift.x, drift.vx)
+    drift.vy = pace(middle.y, drift.y, drift.vy)
+    drift.x = middle.x
+    drift.y = middle.y
+    /** The pieces of a part of the map, from the middle to the edges. */
+    const within = (x: number, y: number, w: number, h: number) => {
+      const all: Piece[] = [],
+        far = ({ u, v }: Piece) =>
+          Math.hypot(
+            (u + 0.5) * span - middle.x - drift.vx,
+            (v + 0.5) * span - middle.y - drift.vy,
+          )
+      for (
+        let v = Math.max(0, Math.floor(y / span));
+        v < Math.min(rows, Math.ceil((y + h) / span));
+        v++
+      )
+        for (
+          let u = Math.max(0, Math.floor(x / span));
+          u < Math.min(columns, Math.ceil((x + w) / span));
+          u++
+        )
+          for (const layer of layers) all.push({ layer, u, v, coarse })
+      return all.sort((a, b) => far(a) - far(b))
     }
-    const { coarse } = this
-    const add = (u: number, v: number) => {
-      const key = `${u},${v},${coarse}`
-      if (this.ground.has(key)) return false
-      const shown = this.show(map.chunk(u, v, coarse), u * CHUNK, v * CHUNK)
-      shown.image.setDepth(-1)
-      this.ground.set(key, shown)
-      return true
-    }
+    const missing: Piece[] = [],
+      names = new Set<string>()
     let whole = true,
-      drawn = false
-    each(0, (u, v) => {
-      // A wide view fills up over some pictures, by one piece each at the least.
-      whole =
-        (coarse === 1 && !this.gliding) ||
-        !drawn ||
-        performance.now() < this.until
-      if (whole && add(u, v)) drawn = true
-      return !whole
-    })
-    // What comes next is drawn ahead, one piece every few frames.
-    if (whole && ++this.frame % 4 === 0) each(1, add)
-    for (const [key, shown] of this.ground) {
-      const [u, v] = key.split(',').map((n) => +n * CHUNK),
-        far = 3 * CHUNK
-      if (shown.coarse !== coarse) shown.image.setDepth(-2)
+      added = 0
+    const lay = (pieces: Piece[], most: number) => {
+      let all = true
+      for (const piece of pieces) {
+        const name = painter.name(piece)
+        if (names.has(name)) continue
+        names.add(name)
+        if (laid.has(name)) continue
+        const canvas = painter.get(piece)
+        if (!canvas) missing.push(piece)
+        if (!canvas || added >= most) {
+          all = false
+          continue
+        }
+        added++
+        const shown = this.show(
+          canvas,
+          piece.u * span,
+          piece.v * span,
+          this.store.take(canvas),
+        )
+        shown.image.setDepth(LEVELS[piece.layer][0])
+        laid.set(name, { ...shown, piece })
+      }
+      return all
+    }
+    whole = lay(within(view.x, view.y, view.w, view.h), 12)
+    // What comes next, one at a time: a piece on every side, and further where the view goes.
+    lay(
+      within(
+        view.x - span + Math.min(0, drift.vx),
+        view.y - span + Math.min(0, drift.vy),
+        view.w + span * 2 + Math.abs(drift.vx),
+        view.h + span * 2 + Math.abs(drift.vy),
+      ),
+      1,
+    )
+    painter.want(missing)
+    wide.whole = whole
+    if (whole) wide.coarse = coarse
+    for (const [name, shown] of laid) {
+      const { piece } = shown,
+        size = spanOf(piece.coarse),
+        x = piece.u * size,
+        y = piece.v * size,
+        far = Math.max(2 * size, 256),
+        old = piece.coarse !== coarse || name !== painter.name(piece)
+      if (old) shown.image.setDepth(LEVELS[piece.layer][1])
       if (
-        (whole && shown.coarse !== coarse) ||
-        u < view.x - far ||
-        v < view.y - far ||
-        u > view.x + view.w + far ||
-        v > view.y + view.h + far
+        // The trees of a wide view go when each of them stands there by itself.
+        (old &&
+          whole &&
+          (coarse >= WIDE || piece.layer === 'ground' || this.placedAll)) ||
+        x + size < view.x - far ||
+        y + size < view.y - far ||
+        x > view.x + view.w + far ||
+        y > view.y + view.h + far
       ) {
         this.hide(shown)
-        this.ground.delete(key)
+        laid.delete(name)
       }
     }
+    if (
+      this.hidden !== undefined &&
+      (whole || performance.now() - this.hidden > PATIENCE)
+    ) {
+      this.hidden = undefined
+      this.cameras.main.setVisible(true).fadeIn(200)
+      // For the browser test, which measures how long this takes.
+      this.game.canvas.dataset.shown = ''
+    }
+  }
+
+  /** Where in the view someone or something moves that a house or tree may hide. */
+  private *moving() {
+    const figures = [
+      this.living.values(),
+      this.guests.values(),
+      this.campShown.values(),
+      [this.figure],
+      this.fleet.images(),
+    ]
+    for (const list of figures)
+      for (const { image, canvas } of list) {
+        const { x, y, depth, visible } = image
+        if (visible && depth > 0 && depth < AIR)
+          yield {
+            x: x / PX,
+            y: y / PX,
+            w: canvas.w,
+            h: canvas.h,
+            base: depth,
+          }
+      }
   }
 
   /** Puts what stands near the view into the scene and takes the rest out. */
   private drawThings(time: number) {
-    const { view, placed, map, coarse } = this,
-      margin = MARGIN * coarse
+    const { view, placed, map, coarse, wide } = this,
+      margin = MARGIN * coarse,
+      // Then nearly all of it is part of the large pieces.
+      drawn = coarse >= WIDE
+    // Until these are there, everything stays as it is; only the pictures get ready.
+    if (drawn && wide.coarse !== coarse) {
+      map.covers(this.moving(), coarse, performance.now() + 3)
+      return
+    }
     if (
       time < placed.next &&
-      Math.abs(view.x - placed.x) < margin / 2 &&
-      Math.abs(view.y - placed.y) < margin / 2 &&
-      Math.abs(view.x + view.w - placed.right) < margin / 2 &&
-      Math.abs(view.y + view.h - placed.bottom) < margin / 2
+      (drawn ||
+        (Math.abs(view.x - placed.x) < margin / 2 &&
+          Math.abs(view.y - placed.y) < margin / 2 &&
+          Math.abs(view.x + view.w - placed.right) < margin / 2 &&
+          Math.abs(view.y + view.h - placed.bottom) < margin / 2))
     )
       return
     this.placed = {
@@ -1975,8 +2126,9 @@ export class MapScene extends Scene {
       y: view.y,
       right: view.x + view.w,
       bottom: view.y + view.h,
-      next: time + 250,
+      next: time + (drawn ? 100 : 250),
     }
+    this.placedAll = true
     const gone = new Map(this.things)
     const part = [
       view.x - margin,
@@ -1985,22 +2137,38 @@ export class MapScene extends Scene {
       view.h + margin * 2,
     ] as const
     const until = Math.max(this.until, performance.now() + 2)
-    for (const item of [
-      ...map.view(...part, coarse, until),
-      ...this.play
-        .items(...part)
-        .map((item) => ({ ...item, c: reduce(item.c, coarse) })),
-    ]) {
+    const items = this.play
+      .items(...part)
+      .map((item) => ({ ...item, c: reduce(item.c, coarse) }))
+    if (drawn) {
+      const lively = map.lively(...part, coarse, until),
+        boxes = [...items, ...lively].map(({ c, x, y, base }) => ({
+          x,
+          y,
+          w: c.w,
+          h: c.h,
+          base,
+        }))
+      items.push(
+        ...lively,
+        ...map.covers([...boxes, ...this.moving()], coarse, until),
+      )
+    } else items.push(...map.view(...part, coarse, until))
+    for (const item of items) {
       const shown = this.things.get(item.id)
       gone.delete(item.id)
       if (item.late) {
         this.placed.next = 0
+        this.placedAll = false
         continue
       }
+      let now = shown
       // Traffic lights change their picture.
-      if (shown?.canvas === item.c) continue
-      if (shown) this.hide(shown)
-      this.things.set(item.id, this.showItem(item))
+      if (shown?.canvas !== item.c) {
+        if (shown) this.hide(shown)
+        this.things.set(item.id, (now = this.showItem(item)))
+      }
+      this.crop(now!.image, item)
     }
     for (const [id, shown] of gone) {
       this.hide(shown)
@@ -2009,6 +2177,23 @@ export class MapScene extends Scene {
     this.hud!.place(
       map.street(this.spot.x, this.spot.y) || 'Mühlhausen',
       map.height(this.spot.x, this.spot.y),
+    )
+  }
+
+  /** Of what hides someone only that part is shown, because the rest may itself be hidden. */
+  private crop(image: GameObjects.Image, { over, x, y }: Item) {
+    if (!over) {
+      if (image.isCropped) image.setCrop()
+      return
+    }
+    const by = PX / this.coarse,
+      left = Math.floor((over.x - x) * by),
+      top = Math.floor((over.y - y) * by)
+    image.setCrop(
+      left,
+      top,
+      Math.ceil((over.x + over.w - x) * by) - left,
+      Math.ceil((over.y + over.h - y) * by) - top,
     )
   }
 
@@ -2023,7 +2208,7 @@ export class MapScene extends Scene {
     this.leaveHouse()
     if (this.look) Object.assign(this.look, { x, y })
     else Object.assign(this.man, { x, y, side: 0, step: 0 })
-    this.cameras.main.fadeIn(200)
+    this.hideUntilDrawn()
   }
 
   /** Where the player stands or looks around, for a note. */
@@ -2042,12 +2227,14 @@ export class MapScene extends Scene {
   /** What the debug display shows about the village. */
   private running() {
     const { street, x, y } = this.here(),
-      { count, bytes } = this.store.size
+      { count, bytes } = this.store.size,
+      { map, painter, fleet } = this
     return {
       street,
       place: `${street}, x ${Math.round(x)} m, y ${Math.round(y)} m`,
       textures: count,
       memory: bytes,
+      kept: map.bytes + painter.bytes + fleet.bytes,
       zoom: `${this.step + 1} von ${this.steps.length}`,
       players: this.players,
     }
@@ -2055,7 +2242,8 @@ export class MapScene extends Scene {
 
   /** Seen for a moment where a wide view is not drawn yet. */
   private showOverview() {
-    this.overview = this.show(this.map.overview(), 0, 0)
+    const canvas = this.map.overview()
+    this.overview = this.show(canvas, 0, 0, this.store.take(canvas))
     this.overview.image.setDepth(-3)
   }
 
@@ -2065,13 +2253,14 @@ export class MapScene extends Scene {
     return shown
   }
 
-  private show(canvas: Canvas, x: number, y: number): Shown {
+  /** Large pictures that are seen side by side need a texture of their own, a `key`. */
+  private show(canvas: Canvas, x: number, y: number, key?: string): Shown {
     const coarse = Math.round((canvas.w * PX) / canvas.width),
       image = this.add
         .image(
           Math.floor((x * PX) / coarse) * coarse,
           Math.floor((y * PX) / coarse) * coarse,
-          this.store.take(canvas),
+          ...(key ? ([key] satisfies Shared) : this.store.share(canvas)),
         )
         .setScale(coarse)
         .setOrigin(0, 0)
@@ -2124,7 +2313,9 @@ export class MapScene extends Scene {
     this.input.off('wheel', this.zoomWheel, this)
     this.hud?.remove()
     this.hud = undefined
-    this.ground.clear()
+    this.laid.clear()
+    this.painter.close()
+    this.wide.coarse = 0
     this.things.clear()
     this.living.clear()
     this.flying.clear()

@@ -19,12 +19,13 @@ function country(
   changes: Partial<World> = {},
 ) {
   const picture = (value: (y: number) => number[]) => {
-    const data = new Uint8ClampedArray(SIZE * SIZE * 4)
+    const bytes = value(0).length,
+      data = new Uint8ClampedArray(SIZE * SIZE * bytes)
     for (let y = 0; y < SIZE; y++)
       for (let x = 0; x < SIZE; x++)
         data.set(
           value(y + 0.5).map((d) => 128 + d * 20),
-          (y * SIZE + x) * 4,
+          (y * SIZE + x) * bytes,
         )
     return data
   }
@@ -53,7 +54,7 @@ function country(
       ...changes,
     },
     {
-      land: new Uint8ClampedArray(SIZE * SIZE * 16),
+      land: new Uint8ClampedArray(SIZE * SIZE * 4),
       edges: picture((y) => [Math.abs(y - 84) - 4, Math.abs(y - 20) - 4, 6, 0]),
       walks: picture(() => [6]),
       heights: new Uint8ClampedArray((SIZE / 4 + 1) ** 2 * 4),

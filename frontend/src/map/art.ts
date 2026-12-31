@@ -1,6 +1,8 @@
 // Pixel art from the approved drafts, drawn in code: houses, trees, people and cars.
 // All sizes are in units of an eighth of a metre. A unit has two by two pixels, so halves are
 // allowed everywhere and give the fine detail.
+import { PixelCanvas } from './pixels'
+
 /** A drawing surface; w and h are its size in units. */
 export type Canvas = HTMLCanvasElement & { w: number; h: number }
 export type Ctx = CanvasRenderingContext2D
@@ -13,7 +15,12 @@ export interface Sprite {
 }
 
 export const raw = (w: number, h: number): [Canvas, Ctx] => {
-  const c = document.createElement('canvas') as Canvas
+  // In the worker that draws the ground there is no document.
+  const c = (
+    typeof document === 'undefined'
+      ? new PixelCanvas()
+      : document.createElement('canvas')
+  ) as Canvas
   c.width = w
   c.height = h
   const g = c.getContext('2d', { willReadFrequently: true })!

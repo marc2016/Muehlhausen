@@ -18,7 +18,7 @@ import { meter } from './meter'
 /** What only the village can say. */
 export type Village = Pick<
   State,
-  'place' | 'textures' | 'memory' | 'zoom' | 'players'
+  'place' | 'textures' | 'memory' | 'kept' | 'zoom' | 'players'
 > & { street: string }
 
 /** Milliseconds between two updates of the display, and between two questions to the server. */

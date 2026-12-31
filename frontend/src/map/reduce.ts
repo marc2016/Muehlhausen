@@ -18,23 +18,48 @@ export function blend(
     data = new Uint8ClampedArray(w * h * 4)
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
-      const solid = [0, 0, 0, 0],
-        faint = [0, 0, 0, 0]
-      for (let y = j * by; y < Math.min(height, (j + 1) * by); y++)
-        for (let x = i * by; x < Math.min(width, (i + 1) * by); x++) {
-          const o = (y * width + x) * 4,
-            a = from[o + 3],
-            sum = a > SOLID ? solid : faint,
-            weight = a > SOLID ? 1 : a
-          for (let k = 0; k < 3; k++) sum[k] += from[o + k] * weight
-          sum[3] += weight
+      // Sums of the solid and the faint pixels, written out because this runs so often.
+      let r = 0,
+        g = 0,
+        b = 0,
+        n = 0,
+        fr = 0,
+        fg = 0,
+        fb = 0,
+        shade = 0
+      const bottom = Math.min(height, (j + 1) * by),
+        right = Math.min(width, (i + 1) * by)
+      for (let y = j * by; y < bottom; y++)
+        for (
+          let o = (y * width + i * by) * 4;
+          o < (y * width + right) * 4;
+          o += 4
+        ) {
+          const a = from[o + 3]
+          if (a > SOLID) {
+            r += from[o]
+            g += from[o + 1]
+            b += from[o + 2]
+            n++
+          } else if (a) {
+            fr += from[o] * a
+            fg += from[o + 1] * a
+            fb += from[o + 2] * a
+            shade += a
+          }
         }
-      const hard = solid[3] >= by * by * 0.4,
-        sum = hard ? solid : faint
-      if (!sum[3]) continue
       const o = (j * w + i) * 4
-      for (let k = 0; k < 3; k++) data[o + k] = sum[k] / sum[3]
-      data[o + 3] = hard ? 255 : faint[3] / (by * by)
+      if (n >= by * by * 0.4) {
+        data[o] = r / n
+        data[o + 1] = g / n
+        data[o + 2] = b / n
+        data[o + 3] = 255
+      } else if (shade) {
+        data[o] = fr / shade
+        data[o + 1] = fg / shade
+        data[o + 2] = fb / shade
+        data[o + 3] = shade / (by * by)
+      }
     }
   return { data, w, h }
 }
@@ -56,7 +81,9 @@ export function reduce(canvas: Canvas, by: number): Canvas {
       by,
     )
   const [c, g] = raw(w, h)
-  g.putImageData(new ImageData(data, w, h), 0, 0)
+  const image = g.createImageData(w, h)
+  image.data.set(data)
+  g.putImageData(image, 0, 0)
   c.w = canvas.w
   c.h = canvas.h
   sizes.set(by, (small = c))
