@@ -48,6 +48,8 @@ const village = (more: Partial<Surroundings> = {}) => ({
   work: () => ({ label: 'Graben', run: vi.fn() }),
   buried: () => false,
   bait: () => false,
+  lure: () => ({ what: 'minnow' as Catch, near: false }),
+  release: vi.fn(),
   eat: vi.fn(),
   rockets: () => 3,
   launch: vi.fn(),
@@ -109,6 +111,8 @@ test('a fish is caught only while it bites', () => {
   expect(gear.label(false)).toBe('Anziehen!')
   gear.use(man)
   expect(around.keep).toHaveBeenCalledWith('minnow')
+  expect(around.release).toHaveBeenLastCalledWith(false)
+  expect(around.release).toHaveBeenCalledWith(true)
 
   gear.use(man)
   run(gear, 5)

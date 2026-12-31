@@ -26,6 +26,7 @@ import {
   sparklerLight,
 } from './gear/effects'
 import { carrying, FEET, TIPS } from './gear/look'
+import { Shoals } from './map/fish'
 import type { HouseScene, Visit } from './HouseScene'
 import { type Canvas, type Look, SEASONS, shadow } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
@@ -285,6 +286,7 @@ export class MapScene extends Scene {
   /** What was last looked at, and when to look again. */
   private trees = { version: -1, next: 0 }
   private gear!: Gear
+  private shoals!: Shoals
   private readonly gearEffects = new GearEffects()
   private readonly fuses = new Fuses()
   /** Pictures of kites and floats, and what is painted under and above the night. */
@@ -398,6 +400,7 @@ export class MapScene extends Scene {
     )
     const { start } = this.map.world
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
+    this.shoals = new Shoals(this.map)
     this.gear = new Gear({
       say: (text, what) => this.play.say(text, what),
       sound: (effect, volume) => sound.effect(effect, volume),
@@ -407,6 +410,8 @@ export class MapScene extends Scene {
       buried: () => this.treasures.nearest(this.man).far < 14,
       work: (tool) => this.tools.work(tool),
       bait: () => this.tools.bait(),
+      lure: (at) => this.shoals.lure(at),
+      release: (caught) => this.shoals.release(caught),
       eat: (food) => {
         if (this.play.eat(food)) this.stamina.rest(SNACK)
       },
@@ -719,7 +724,7 @@ export class MapScene extends Scene {
     this.drawGround(delta)
     this.streets?.draw(this.view, this.coarse, this.fallen, time)
     meter.mark('Boden')
-    this.drawCurrent(time)
+    this.drawCurrent(time, Math.min(0.1, delta / 1000))
     this.drawTrail(time)
     meter.mark('Licht, Wasser, Schnee')
     this.drawThings(time)
@@ -982,7 +987,6 @@ export class MapScene extends Scene {
     this.fieldsView.draw(this.view, this.coarse, this.moment.season, time)
   }
 
-  /** The light that moves with the water of the streams. */
   /** Leads the player on, and says so on the signpost. */
   private navigate(seconds: number) {
     const { navigation, man, play } = this,
@@ -1045,11 +1049,20 @@ export class MapScene extends Scene {
     }
   }
 
-  private drawCurrent(time: number) {
+  /** The fish, and the light that moves with the water of the streams. */
+  private drawCurrent(time: number, seconds: number) {
     const { view, current } = this
     current.clear()
     // From far away the strokes are too fine to see.
     if (this.coarse > 1) return
+    this.shoals.update(seconds, view, this.gear.biting)
+    this.shoals.draw(
+      (x, y, w, h, colour, alpha) =>
+        current
+          .fillStyle(colour, alpha)
+          .fillRect(Math.round(x * PX), Math.round(y * PX), w * PX, h * PX),
+      view,
+    )
     this.map.ripples(
       time / 1000,
       view.x,

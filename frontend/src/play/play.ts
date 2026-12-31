@@ -6,7 +6,7 @@ import { openBuilder } from '../avatar/builder'
 import { undress } from '../avatar/own'
 import { seatAt } from '../map/bench'
 import { Album, type Photo } from '../gear/album'
-import { type Catch, CATCHES, FISH } from '../gear/catches'
+import { type Catch, CATCHES, isFish } from '../gear/catches'
 import type { Held } from '../gear/held'
 import type { Canvas } from '../map/art'
 import { type GameMap, type Item, M } from '../map/map'
@@ -295,7 +295,7 @@ export class Play {
   caught(what: Catch) {
     const catches = (this.saves.game.catches ??= {})
     catches[what] = (catches[what] ?? 0) + 1
-    if (FISH.includes(what) && what !== 'boot') addFood(this.game, 'fish')
+    if (isFish(what)) addFood(this.game, 'fish')
     this.keep()
     this.panel.refresh()
   }
