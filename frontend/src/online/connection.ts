@@ -1,4 +1,5 @@
 import type { TimeNews } from '../map/calendar'
+import type { GearSeen } from '../gear/gear'
 import type { Side } from '../map/player'
 import { wrap } from '../vehicles/drive'
 
@@ -31,6 +32,7 @@ export interface Position {
   y: number
   side: Side
   ride?: Ride
+  gear?: GearSeen
   /** In the air on foot. */
   jump?: true
 }
@@ -94,7 +96,7 @@ export class Connection {
   }
 
   /** Tells the server where the player is. May be called for every frame. */
-  send({ x, y, side, ride, jump }: Position) {
+  send({ x, y, side, ride, gear, jump }: Position) {
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
     const now = performance.now()
     if (now - this.sent.time < PAUSE) return
@@ -109,6 +111,7 @@ export class Connection {
           angle: fine(ride.angle),
           trailerAngle: ride.trailerAngle && fine(ride.trailerAngle),
         },
+        gear,
         jump,
       })
     if (text === this.sent.text) return
