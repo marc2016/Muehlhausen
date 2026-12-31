@@ -28,7 +28,7 @@ import {
 } from './gear/effects'
 import { carrying, FEET, TIPS } from './gear/look'
 import { Shoals } from './map/fish'
-import type { HouseScene, Visit } from './HouseScene'
+import type { Home, House, HouseScene, Visit } from './HouseScene'
 import { createJobButton } from './jobs/button'
 import { fireBrigade } from './jobs/fire'
 import { Jobs } from './jobs/jobs'
@@ -114,6 +114,7 @@ import { Fleet } from './vehicles/fleet'
 import type { Vehicle } from './vehicles/parked'
 import type { Pocket } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
+import type { MotorhomeKind } from './vehicles/motorhomes'
 import { Buses } from './vehicles/buses'
 import { Loans, type Regular } from './vehicles/loans'
 import { along, Navigation, type Traveller } from './navigation/navigation'
@@ -141,6 +142,8 @@ const overhead = (man: Guest) =>
 const MARGIN = 32
 /** So far the player reaches to pick a flower. */
 const REACH = 16
+/** What the help adds in every motorhome. */
+const LIVED_IN = '. F: nach hinten ins Wohnmobil gehen. H: hupen'
 /** How the button for a jump on foot looks; the space bar does the same. */
 const JUMP = { label: 'Springen', button: 'B', elsewhere: true } as const
 /** On foot this button works while it is held, as the pedals do. */
@@ -298,6 +301,8 @@ export class MapScene extends Scene {
   private figure!: Shown
   private readonly shadow = shadow()
   private camping!: Camping
+  /** Is the player in the back of the motorhome that they drive? */
+  private lived = false
   private readonly campView = new CampView()
   private readonly campShown = new Map<object, Shown>()
   /** The camps in the village by the number of their player; this one's has none. */
@@ -727,6 +732,7 @@ export class MapScene extends Scene {
     this.runGullies()
     meter.mark('Fahrzeuge')
     if (y < -Math.abs(x) && this.goIn()) return
+    if (this.walkInto(x, y)) return
     this.offer()
     meter.mark('Bewegung')
     const { rain, snow, storm, grey } = this.weather
@@ -764,15 +770,7 @@ export class MapScene extends Scene {
     )
     this.ears.rail(this.trains, this.man)
     this.ears.post(this.post.deliveries, this.man)
-    this.online?.send({
-      ...this.man,
-      ride: this.fleet.ride,
-      gear: this.gearSeen,
-      camp: this.camping.own,
-      pose: this.camping.pose,
-      jump: jumping(this.man) || undefined,
-      aboard: this.fleet.aboard,
-    })
+    this.tellOthers()
     this.drawFigure(this.figure, own.look, this.man, this.gearSeen)
     this.fleet.wear(own.look)
     this.drawStamina()
@@ -1544,6 +1542,12 @@ export class MapScene extends Scene {
         button: 'L1',
         run: () => this.couple(),
       })
+    if (fleet.walkable)
+      list.push({
+        label: 'Nach hinten',
+        button: 'A',
+        run: () => this.liveIn(true),
+      })
     const { lever } = fleet
     if (lever)
       list.push({ label: LEVER[lever], button: 'A', run: () => this.lever() })
@@ -1599,6 +1603,14 @@ export class MapScene extends Scene {
         // R1 has no room for a long word next to R2.
         button: fleet.ridden ? 'B' : deed ? 'L1' : free(),
         run: () => (fleet.ridden ? this.act() : this.getIn()),
+      })
+    const door = this.home
+    if (door && free() !== 'B')
+      list.push({
+        // R1 has no room for a longer word next to R2.
+        label: 'Hinein',
+        button: free(),
+        run: () => this.moveInto(door),
       })
     if (!fleet.ridden)
       this.camping.deeds().forEach(({ label }, n) => {
@@ -1995,11 +2007,29 @@ export class MapScene extends Scene {
       }
   }
 
+  /** Tells the others where the player is and what they do; `now` does not wait. */
+  private tellOthers(now = false) {
+    this.online?.send(
+      {
+        ...this.man,
+        ride: this.fleet.ride,
+        gear: this.gearSeen,
+        camp: this.camping.own,
+        pose: this.camping.pose,
+        jump: jumping(this.man) || undefined,
+        aboard: this.fleet.aboard,
+      },
+      now,
+    )
+  }
+
   private horn() {
     this.ears.horn(this.fleet.driven)
   }
 
   private couple() {
+    if (this.fleet.walkable) return this.liveIn(true)
+    if (this.home) return this.moveInto(this.home)
     if (this.fleet.coupling) sound.effect('couple')
     this.fleet.couple()
   }
@@ -2122,6 +2152,9 @@ export class MapScene extends Scene {
             tow: '. F: Auto auf- und abladen, rückwärts heranfahren und halten. H: hupen',
             kart: '. H: hupen',
             sweeper: '. Langsam über verstopfte Gullys fahren. H: hupen',
+            alcove: LIVED_IN,
+            sleek: LIVED_IN,
+            liner: LIVED_IN,
           }
       return (
         (touch
@@ -2142,6 +2175,60 @@ export class MapScene extends Scene {
     if (this.fleet.ridden || this.play.asking) return false
     const door = this.map.door(this.man.x, this.man.y)
     if (!door) return false
+    this.visit(door)
+    if (door.building.shop)
+      this.hud!.help(
+        `Im Dorfladen: Geh zu einem Regal und drück ${matchMedia('(pointer: coarse)').matches ? 'A' : 'E'}. Gerade gibt es: ${this.play.season}.`,
+      )
+    return true
+  }
+
+  /** Goes into a motorhome if the player walks against its open door. */
+  private walkInto(x: number, y: number) {
+    const { home } = this
+    if (!home || Math.hypot(x, y) < 0.5) return false
+    // Its door is on its right-hand side.
+    const inwards = x * Math.sin(home.angle) - y * Math.cos(home.angle)
+    if (inwards < 0.7 * Math.hypot(x, y)) return false
+    this.moveInto(home)
+    return true
+  }
+
+  /** The motorhome at whose door the player stands. */
+  private get home() {
+    // Whoever asks for help gets an answer first.
+    if (this.play.asking || this.sitting || this.camping.busy) return undefined
+    return this.fleet.home(this.man)
+  }
+
+  private moveInto(home: Vehicle) {
+    // At the wheel as well, so that nobody else drives it away meanwhile.
+    this.fleet.enter(home)
+    Object.assign(this.man, { x: home.x, y: home.y, step: 0, air: 0 })
+    this.liveIn(false)
+  }
+
+  /** Shows the inside of the motorhome in which the player is. */
+  private liveIn(inside: boolean) {
+    const { driven } = this.fleet
+    if (!driven) return
+    driven.speed = 0
+    this.tellOthers(true)
+    this.lived = true
+    const home: Home = {
+      kind: driven.kind as MotorhomeKind,
+      camping: this.camping,
+      inside,
+      drive: () => (this.lived = false),
+    }
+    this.visit({ home })
+    this.hud!.help(
+      'Im Wohnmobil: Bett, Küche, Sitzecke und vorne das Steuer. Essen zum Kochen gibt es im Dorfladen.',
+    )
+  }
+
+  /** Shows the inside of a house while the map sleeps. */
+  private visit(place: House | { home: Home }) {
     this.gear.stop()
     this.camping.close()
     this.closePlants?.()
@@ -2160,26 +2247,27 @@ export class MapScene extends Scene {
     this.ears.leave()
     sound.effect('door')
     const visit: Visit = {
-      ...door,
+      ...place,
       night: this.moment.night > 0.5,
       stamina: this.stamina,
       offer,
       shop: this.play,
     }
-    if (door.building.shop)
-      this.hud!.help(
-        `Im Dorfladen: Geh zu einem Regal und drück ${matchMedia('(pointer: coarse)').matches ? 'A' : 'E'}. Gerade gibt es: ${this.play.season}.`,
-      )
     this.names?.show([])
     this.scene.launch('house', visit)
     this.scene.sleep()
-    return true
   }
 
   /** Back in front of the door the player went in through. */
   private comeOut() {
     // Keys released inside the house would still count as held down.
     this.input.keyboard?.resetKeys()
+    this.camping.close()
+    const motorhome = this.fleet.driven
+    if (this.lived) this.fleet.stepOut(this.man)
+    this.lived = false
+    // Out of a motorhome, or back at its wheel
+    if (motorhome) this.hud!.help(this.help())
     this.man.side = 0
     this.man.step = 0
     this.man.air = 0

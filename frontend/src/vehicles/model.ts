@@ -36,6 +36,7 @@ export const MATERIALS: Record<string, Tones> = {
   beet: ['#f0dcc0', '#dcc0a0', '#b8987a'],
   dirt: ['#8a6242', '#6e4c32', '#523824'],
   shade: ['#b4b8c0', '#8f949e', '#737883'],
+  solar: ['#33466e', '#2a3a5c', '#1f2b46'],
   steel: ['#b4bac4', '#9298a4', '#737986'],
   amber: ['#ffd27a', '#ffae2c', '#d8821a'],
   plate: ['#ffffff', '#f4f4ee', '#d5d5cc'],

@@ -886,3 +886,60 @@ test('nobody gets out in the air, and when the pilot is gone it is on the ground
   expect(car).toMatchObject({ x: 600, y: 600, high: 0 })
   expect(Math.hypot(man.x - 600, man.y - 600)).toBeLessThan(80)
 })
+
+/** A meadow with a motorhome, whose door is to the south. */
+function campsite(wall?: (x: number, y: number) => boolean) {
+  const fleet = meadow(wall),
+    home: Vehicle = {
+      ...fleet.vehicles[0],
+      kind: 'alcove',
+      size: KINDS.alcove.size,
+      x: 400,
+      y: 400,
+      angle: 0,
+    }
+  fleet.vehicles.push(home)
+  return { fleet, home, door: walker(400 + KINDS.alcove.living.door, 419) }
+}
+
+test('the player gets in through the door of a motorhome and out again', () => {
+  const { fleet, home, door } = campsite()
+  expect(fleet.home(door)).toBe(home)
+  // Not from the other side, and not into a car.
+  expect(fleet.home(walker(400, 381))).toBeUndefined()
+  expect(fleet.home(walker(108, 120))).toBeUndefined()
+
+  fleet.enter(home)
+  expect(fleet.home(door)).toBeUndefined()
+  const man = walker(home.x, home.y)
+  fleet.stepOut(man)
+  expect(fleet.driven).toBeNull()
+  expect(man).toMatchObject({ x: door.x, y: door.y })
+})
+
+test('the back of a motorhome can be reached only while it stands', () => {
+  const { fleet, home } = campsite()
+  expect(fleet.walkable).toBe(false)
+  fleet.enter(home)
+  expect(fleet.walkable).toBe(true)
+  push(fleet, 2)
+  expect(fleet.walkable).toBe(false)
+  fleet.enter(fleet.vehicles[0])
+  expect(fleet.walkable).toBe(false)
+})
+
+test('whoever parks with the door at a wall gets out on the other side', () => {
+  const { fleet, home } = campsite((_, y) => y > 413),
+    man = walker(home.x, home.y)
+  fleet.enter(home)
+  fleet.stepOut(man)
+  expect(fleet.driven).toBeNull()
+  expect(man.y).toBeLessThan(home.y)
+})
+
+test('nobody walks into a motorhome that another player has', () => {
+  const { fleet, home, door } = campsite(),
+    ride = { vehicle: fleet.vehicles.indexOf(home), angle: 0 }
+  fleet.lend(new Map([[2, { ...walker(home.x, home.y), ride }]]), lookOf)
+  expect(fleet.home(door)).toBeUndefined()
+})

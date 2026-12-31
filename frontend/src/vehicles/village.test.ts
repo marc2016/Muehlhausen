@@ -37,6 +37,7 @@ test('everything that has a place of its own finds room on the real map', () => 
       ...(['policeHelicopter', 'rescueHelicopter'] as const),
       ...(['giant', 'chopper', 'beet', 'telehandler', 'plough'] as const),
       ...(['harrow', 'drill', 'sprayer', 'slurry', 'spreader'] as const),
+      ...(['alcove', 'sleek', 'liner'] as const),
       ...(['baler', 'mower', 'rake', 'wagon'] as const),
     ]
   for (const kind of twice) expect(count(kind), kind).toBe(2)
