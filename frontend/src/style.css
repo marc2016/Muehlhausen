@@ -306,6 +306,33 @@ canvas {
   gap: 10px;
 }
 
+/* Takes on a job for the vehicle, or cancels it. */
+.play .play-job {
+  padding: 6px 10px;
+  text-align: right;
+  pointer-events: auto;
+  background: #2f6b3a;
+}
+
+.play-job[hidden],
+.play-job small[hidden] {
+  display: none;
+}
+
+.play-job small,
+.play-job span {
+  display: block;
+}
+
+.play-job small {
+  margin-bottom: 4px;
+  font-size: 7px;
+}
+
+.play .play-running {
+  background: #6b4a3a;
+}
+
 .play-way {
   display: flex;
   align-items: center;
@@ -1428,6 +1455,35 @@ body:has(.play-ask:not([hidden])) .notice {
     transform: none;
   }
 
+  /* Below the way, and beside the place right below the bag. */
+  .play .play-job {
+    position: absolute;
+    top: 58px;
+    right: 58px;
+    max-width: calc(var(--wide) - 186px);
+    white-space: nowrap;
+  }
+
+  .play-job small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* It reaches further down than the mini map. */
+  .play:has(.play-job:not([hidden])) .play-say,
+  body:has(.play-job:not([hidden])) .notice {
+    top: 182px;
+  }
+
+  body:has(.play-job:not([hidden])) .hud-help {
+    margin-top: 30px;
+  }
+
+  /* What was just said is newer than the help. */
+  body:has(.play-say:not([hidden])) .hud-help {
+    display: none;
+  }
+
   .notice {
     top: calc(154px + var(--safe-top));
     bottom: auto;
@@ -1556,6 +1612,30 @@ body:has(.play-ask:not([hidden])) .notice {
     max-width: calc(var(--wide) - 250px);
   }
 
+  /* A job stands in the top row, beside the bag. */
+  .play .play-job {
+    top: 0;
+    max-width: 164px;
+  }
+
+  body:has(.play-job:not([hidden])) .hud-place {
+    max-width: calc(var(--wide) - 312px);
+  }
+
+  .play:has(.play-job:not([hidden])) .play-say,
+  body:has(.play-job:not([hidden])) .hud-help {
+    top: 66px;
+    margin-top: 0;
+  }
+
+  body:has(.play-job:not([hidden])) .notice {
+    top: calc(66px + var(--safe-top));
+  }
+
+  .play:has(.play-ask:not([hidden])) .play-job {
+    display: none;
+  }
+
   /* There is one place for texts and the way to the errand. */
   .play:has(.play-say:not([hidden])) .play-way,
   body:has(.hud-help:not([hidden])) .play .play-way {
@@ -1611,6 +1691,13 @@ body:has(.play-ask:not([hidden])) .notice {
     left: 12px;
     max-width: calc(var(--wide) - 88px);
     transform: none;
+  }
+
+  .play:has(.play-job:not([hidden])) .play-say,
+  body:has(.play-job:not([hidden])) .hud-help,
+  body:has(.play-job:not([hidden])) .notice {
+    top: 12px;
+    margin-top: 0;
   }
 
   .play-ask {
