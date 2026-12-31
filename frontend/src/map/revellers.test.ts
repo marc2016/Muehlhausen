@@ -119,6 +119,20 @@ test('they come out of a house or along the street while the player looks, and g
   expect(revellers.items()).toEqual([])
 })
 
+test('later in the day the group where the game starts is still there', () => {
+  const revellers = new Revellers(
+    map,
+    net,
+    doors,
+    () => false,
+    () => undefined as never,
+  )
+  expect(
+    play(revellers, { share: 0.01, rate: 0.1 }, 60).length,
+  ).toBeGreaterThan(0)
+  expect(revellers.out.length).toBeGreaterThanOrEqual(near.slots.length)
+})
+
 test('groups keep away from where vehicles are parked', () => {
   const parked = (x: number, y: number) => far({ x, y }, near) < 100
   for (const { x, y, slots } of placesOf(map, net, parked))

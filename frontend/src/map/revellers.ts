@@ -150,6 +150,8 @@ export function placesOf(
   return places
 }
 
+const far = (p: Spot, x: number, y: number) => Math.hypot(p.x - x, p.y - y)
+
 /** Draws somebody with something in hand. */
 export type Hold = (
   look: (typeof PEOPLE)[number],
@@ -422,6 +424,7 @@ export class Revellers {
   private readonly hold: Hold
   private readonly random: () => number
   private places: Place[] | null = null
+  private first?: Place
   private readonly groups = new Map<Place, Group>()
   /** Places at which people have been missed since the last picture. */
   private readonly missed = new Set<Place>()
@@ -462,6 +465,14 @@ export class Revellers {
     this.share = share
     if (!share && !groups.size) return
     this.places ??= placesOf(this.map, this.net, this.parked)
+    // Where the game starts there is always somebody.
+    const { x, y } = this.map.world.start
+    this.first ??= this.places.reduce<Place | undefined>(
+      (best, p) =>
+        best && far(best, x * M, y * M) <= far(p, x * M, y * M) ? best : p,
+      undefined,
+    )
+    const { first } = this
     const outside = (p: Spot) =>
         Math.max(
           view.x - p.x,
@@ -470,7 +481,8 @@ export class Revellers {
           p.y - view.y - view.h,
         ),
       seen = (p: Spot) => outside(p) < 2 * M,
-      wanted = (p: Place) => hash(p.id, 3, 883) < share
+      wanted = (p: Place) =>
+        share > 0 && (p === first || hash(p.id, 3, 883) < share)
     for (const [place, group] of groups)
       if (
         outside(place) > NEAR * 1.5 ||
