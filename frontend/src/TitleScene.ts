@@ -44,12 +44,12 @@ export class TitleScene extends Scene {
   private front!: GameObjects.Layer
   private frontCamera!: Cameras.Scene2D.Camera
   private board: GameObjects.Rectangle[] = []
-  /** The line on the board. */
-  private start!: GameObjects.Text
   private logo?: GameObjects.Image
   private chains: GameObjects.TileSprite[] = []
   /** The window for signing in, while it is open. */
   private gate?: HTMLElement
+  /** From here on the window covers the texts at the bottom, in pixels of the picture. */
+  private covered = Infinity
   /** What the notch and the home indicator take, in pixels of the title. */
   private free = { top: 0, bottom: 0 }
   /** Where the sign is while it is not in its place, in pixels of the picture. */
@@ -77,6 +77,7 @@ export class TitleScene extends Scene {
     this.slid = undefined
     this.chains = []
     this.logo = undefined
+    this.covered = Infinity
     if (this.textures.exists('logo')) this.hangLogo()
     else this.write((height) => this.signTop(height) + 50, 'Mühlhausen', 24)
     // A board like those of the sign, so that the text can be read before the houses.
@@ -84,7 +85,7 @@ export class TitleScene extends Scene {
       this.add.rectangle(0, 0, 1, 1, colour).setOrigin(0),
     )
     this.front.add(this.board)
-    this.start = this.write(
+    this.write(
       (height) => this.signTop(height) + BOARD + 7,
       matchMedia('(pointer: coarse)').matches
         ? 'Zum Spielen tippen'
@@ -127,8 +128,9 @@ export class TitleScene extends Scene {
       // Whoever has no figure yet builds it first.
       const enter = async (online = true) => {
         if (await dress(online)) {
-          // The sign goes back to its place behind the builder.
-          this.follow()
+          // The builder is narrower than the sign on large screens and covers
+          // the texts in part on small ones.
+          this.front.setVisible(false)
           openBuilder('Später', start)
         } else start()
       }
@@ -178,6 +180,7 @@ export class TitleScene extends Scene {
   private follow(gate?: HTMLElement) {
     this.gate = gate
     if (!gate) {
+      this.covered = Infinity
       this.slideTo(this.restTop())
       return
     }
@@ -214,6 +217,7 @@ export class TitleScene extends Scene {
     )
     gate.style.top = `${panel}px`
     gate.style.maxHeight = `${height - safe.top - safe.bottom - 24}px`
+    this.covered = (panel + gate.offsetHeight) / pixel
     this.slideTo(sign / pixel)
   }
 
@@ -328,8 +332,11 @@ export class TitleScene extends Scene {
           .setVisible(links > 0),
       )
     }
-    this.start.setVisible(!this.gate)
-    for (const { text, top } of this.lines)
-      text.setPosition(Math.floor(width / 2), Math.floor(top(height)))
+    // Both lines at the bottom go together, so that none is cut in half.
+    const free = !this.gate || this.covered < height - this.free.bottom - 36
+    for (const { text, top, own } of this.lines)
+      text
+        .setPosition(Math.floor(width / 2), Math.floor(top(height)))
+        .setVisible(own ? !this.gate : free || top(height) < height / 2)
   }
 }

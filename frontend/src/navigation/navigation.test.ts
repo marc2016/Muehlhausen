@@ -185,6 +185,22 @@ test('whoever leaves the way gets a new one', () => {
   expect(Math.hypot(start.x - man.x, start.y - man.y)).toBeLessThan(M)
 })
 
+test('the way follows a goal that moves, until it is gone', () => {
+  const { nav, said } = guide(village()),
+    man: Traveller = { ...at(20, 20), means: 'foot', u: 0, v: 0 }
+  let car: Spot | null = at(80, 20)
+  nav.start('Bus', car, () => car)
+  for (let i = 0; i < 30; i++) nav.update(0.1, man)
+  expect(nav.route!.points.at(-1)!.y / M).toBeLessThan(25)
+  car = at(80, 70)
+  for (let i = 0; i < 50; i++) nav.update(0.1, man)
+  expect(nav.route!.points.at(-1)!.y / M).toBeGreaterThan(65)
+  car = null
+  for (let i = 0; i < 30; i++) nav.update(0.1, man)
+  expect(nav.goal).toBeNull()
+  expect(said).toEqual(['Bus ist nicht mehr da.'])
+})
+
 test('in the air there is only the direction', () => {
   const { nav, said } = guide(village()),
     man: Traveller = { ...at(20, 20), means: 'air', u: 0, v: 0 }

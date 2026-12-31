@@ -33,6 +33,8 @@ const BUDGET = 5
 const OFF = { foot: 12 * M, car: 16 * M, air: 0 }
 /** Seconds until a new way is looked for again. */
 const PATIENCE = 2
+/** A goal that has moved so far needs a new way. */
+const MOVED = 15 * M
 /** The goal is reached from so far away. */
 const THERE = { foot: 3 * M, car: 12 * M, air: 20 * M }
 /** The last part is shown for walking if the goal is further from the street. */
@@ -65,6 +67,8 @@ export function along({ points, far }: Route, at: number): Spot {
 /** Leads the player to a place and finds a new way whenever they leave the old one. */
 export class Navigation {
   goal: (Spot & { name: string }) | null = null
+  /** Where the goal is now, if it moves; null if it is gone. */
+  private chased?: () => Spot | null
   route: Route | null = null
   /** How far the player has come on the way, in units. */
   at = 0
@@ -93,14 +97,19 @@ export class Navigation {
     this.say = say
   }
 
-  /** Leads the player to the free place nearest to a point. */
-  start(name: string, to: Spot) {
+  /**
+   * Leads the player to the free place nearest to a point. `chased` tells where
+   * the goal is now, if it can move.
+   */
+  start(name: string, to: Spot, chased?: () => Spot | null) {
     this.stop()
+    this.chased = chased
     this.goal = { name, ...(landing(this.map, to) ?? { x: to.x, y: to.y }) }
   }
 
   stop() {
     this.goal = this.route = null
+    this.chased = undefined
     this.search = this.means = undefined
     this.at = this.wait = 0
     this.told = this.lost = false
@@ -123,13 +132,15 @@ export class Navigation {
 
   /** Call it for every frame, after the player has moved. */
   update(seconds: number, man: Traveller) {
+    this.chase()
     const { goal } = this
     if (!goal) return
     this.man = { x: man.x, y: man.y }
     this.wait -= seconds
     if (man.means !== this.means) {
+      // To a goal that moves the old way is good enough for a moment.
+      if (this.means || man.means === 'air') this.route = null
       this.means = man.means
-      this.route = null
       this.search = man.means === 'air' ? undefined : this.look(man, goal)
       this.wait = PATIENCE
     }
@@ -154,6 +165,20 @@ export class Navigation {
     if (off > OFF[man.means] && !this.search && this.wait <= 0) {
       this.search = this.look(man, goal)
       this.wait = PATIENCE
+    }
+  }
+
+  /** Looks for a new way once the goal has moved on. The old one stays meanwhile. */
+  private chase() {
+    const { goal, chased } = this
+    if (!goal || !chased || this.search || this.wait > 0) return
+    const now = chased()
+    if (!now) {
+      this.stop()
+      this.say(`${goal.name} ist nicht mehr da.`, false)
+    } else if (distance(now, goal) > MOVED) {
+      Object.assign(goal, landing(this.map, now) ?? { x: now.x, y: now.y })
+      this.means = undefined
     }
   }
 

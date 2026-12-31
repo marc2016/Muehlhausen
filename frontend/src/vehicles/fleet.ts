@@ -7,7 +7,7 @@ import type { Car } from '../map/creatures'
 import type { Lamp } from '../map/darkness'
 import { type GameMap, M, type World } from '../map/map'
 import type { Part as Moved } from '../map/trains'
-import { fits, type Walker } from '../map/player'
+import { fits, type Obstacles, type Walker } from '../map/player'
 import type { Ride } from '../online/connection'
 import type { Guest } from '../online/others'
 import { reduce } from '../map/reduce'
@@ -178,10 +178,23 @@ export class Fleet implements Ground {
   /** Obstacles for everyone else: the map and all vehicles but those that
    * a player moves. */
   blocked(x: number, y: number) {
+    return this.shut(this.vehicles, x, y)
+  }
+
+  /** What is in the way around a place, as long as nothing moves. */
+  around(x: number, y: number, far: number): Obstacles {
+    const close = this.vehicles.filter(({ x: a, y: b, size }) => {
+      const reach = far + size.length + size.width
+      return Math.abs(a - x) <= reach && Math.abs(b - y) <= reach
+    })
+    return { blocked: (a, b) => this.shut(close, a, b) }
+  }
+
+  private shut(vehicles: Vehicle[], x: number, y: number) {
     return (
       this.map.blocked(x, y) ||
       !!this.others?.covers(x, y) ||
-      this.vehicles.some(
+      vehicles.some(
         (v) =>
           // First, because it rules out nearly all of them at once
           covers(v, v.size, x, y) &&
