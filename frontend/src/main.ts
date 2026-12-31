@@ -6,12 +6,14 @@ import { AUTO, Game, Scale } from 'phaser'
 
 import { listenForErrors } from './debug/errors'
 import { HouseScene } from './HouseScene'
+import { fetchAhead } from './map/files'
 import { MapScene } from './MapScene'
 import { gameSize } from './screen'
 import { sound } from './sound/sound'
 import { FONT, TitleScene } from './TitleScene'
 
 listenForErrors()
+void fetchAhead()
 
 // Phaser draws text once, so the font has to be there before the first scene.
 // If it cannot be loaded, the game starts with the browser's own font.
