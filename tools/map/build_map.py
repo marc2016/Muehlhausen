@@ -1640,7 +1640,6 @@ def drains(roads):
     out = []
     streets = [(g, p) for g, p in roads if ROADS[p["class"]][2]]
     everything = unary_union([g.buffer(ROADS[p["class"]][1] / 2) for g, p in roads if surface_of(p) == "asphalt"])
-    uncover(gates, things)
     for g, p in streets:
         for line in getattr(g, "geoms", [g]):
             for n, at in enumerate(np.arange(8, line.length - 2, 16)):
@@ -1661,7 +1660,6 @@ def manholes(roads, zebras, rails):
     """
     out = []
     everything = unary_union([g.buffer(ROADS[p["class"]][1] / 2) for g, p in roads if surface_of(p) == "asphalt"])
-    uncover(gates, things)
     tracks = unary_union([g for g, p in rails])
     streets = [(line, p) for g, p in roads if ROADS[p["class"]][2] for line in getattr(g, "geoms", [g])]
     # The long streets first, so that their covers are spread evenly.
