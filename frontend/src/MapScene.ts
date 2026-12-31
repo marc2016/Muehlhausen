@@ -5,6 +5,8 @@ import { closeAccount, wantsAdmin } from './account/panel'
 import { createAdminMenu } from './admin/menu'
 import { timePart } from './admin/time'
 import { direction, held, type Keys, walkKeys } from './controls'
+import { meter } from './debug/meter'
+import { createDebug, type Debug } from './debug/panel'
 import type { Visit } from './HouseScene'
 import { type Canvas, type Look, P, person, SEASONS } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
@@ -21,6 +23,7 @@ import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
 import { Snow, snowfall } from './map/snow'
 import { TextureStore } from './map/textures'
+import { Trains } from './map/trains'
 import { Undergrowth } from './map/undergrowth'
 import { PX, type Zoom, zooms } from './map/zoom'
 import { FACING } from './notes/note'
@@ -101,10 +104,13 @@ export class MapScene extends Scene {
   private undergrowth!: Undergrowth
   private store!: TextureStore
   private fleet!: Fleet
+  private trains!: Trains
   private ears!: Ears
   private hud?: Hud
   private play!: Play
   private online?: Connection
+  /** How many are online, or null without a connection. */
+  private players: number | null = null
   private readonly others = new Others()
   /** Where the others are in this frame. */
   private walkers = new Map<number, Guest>()
@@ -113,6 +119,7 @@ export class MapScene extends Scene {
   private readonly guests = new Map<number, Shown>()
   private removeNotes?: () => void
   private removeMenu?: () => void
+  private debug?: Debug
   private readonly ground = new Map<string, Shown>()
   private readonly things = new Map<object, Shown>()
   /** Animals, passers-by and what they say. */
@@ -211,6 +218,7 @@ export class MapScene extends Scene {
     this.fields = new Fields(this.map)
     this.fieldsView = new FieldsView(this, this.store, this.fields)
     this.life = new Life(this.map, this.fleet)
+    this.trains = new Trains(this.map)
     this.ears = new Ears(sound, this.map)
     sound.play(this.moment.season)
     // Above everything on the ground: the night and the lights in it.
@@ -238,7 +246,8 @@ export class MapScene extends Scene {
     if (session.account)
       this.online = new Connection(
         (players, self) => {
-          this.hud?.online(players && players.length)
+          this.players = players && players.length
+          this.hud?.online(this.players)
           this.others.receive(players ?? [], self, performance.now())
         },
         () => location.reload(),
@@ -271,8 +280,12 @@ export class MapScene extends Scene {
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
       this.move(x, y, Math.min(left, 1 / 60))
+    meter.mark('Bewegung')
+    this.runTrains(Math.min(0.1, delta / 1000))
+    meter.mark('Fahrzeuge')
     if (y < -Math.abs(x) && this.goIn()) return
     this.offer()
+    meter.mark('Bewegung')
     this.life.update(
       Math.min(0.1, delta / 1000),
       // Nobody pushes someone off a bench.
@@ -280,6 +293,7 @@ export class MapScene extends Scene {
       this.view,
       this.fleet.flying ? null : this.fleet.driven,
     )
+    meter.mark('Tiere und Passanten')
     this.lookAtClock(time)
     this.play.update()
     this.ears.update(
@@ -289,18 +303,26 @@ export class MapScene extends Scene {
       this.life.creatures,
       this.moment,
     )
+    this.ears.rail(this.trains, this.man)
     this.online?.send({ ...this.man, ride: this.fleet.ride })
     this.drawFigure(this.figure, P.du, this.man)
     this.figure.image.setVisible(!this.fleet.driven)
     this.walkers = this.others.at(performance.now())
     this.drawGuests()
     this.follow()
+    meter.mark('Übriges Spiel')
     this.workFields(time)
     this.fleet.draw(this.view, this.coarse)
-    this.drawMoving(this.life.view(), this.living)
+    // The pictures of the cars are drawn here when a train first comes into view.
+    const trains = this.trains.view(this.view)
+    meter.mark('Fahrzeuge')
+    this.drawMoving([...this.life.view(), ...trains], this.living)
     this.drawSanta(delta)
+    meter.mark('Tiere und Passanten')
     this.drawGround()
+    meter.mark('Boden')
     this.drawCurrent(time)
+    meter.mark('Licht, Wasser, Schnee')
     this.drawThings(time)
     this.undergrowth.update(
       time,
@@ -309,17 +331,44 @@ export class MapScene extends Scene {
       this.coarse,
       this.man,
     )
+    meter.mark('Häuser und Dinge')
     this.drawSnow(delta)
     this.drawLights(delta)
+    meter.mark('Licht, Wasser, Schnee')
     this.hud.around(this.map, this.man.x, this.man.y, this.signs())
+    meter.mark('Minikarte')
+  }
+
+  /** Moves the trains on, and everyone else off their tracks. */
+  private runTrains(seconds: number) {
+    const { trains, fleet, man, life } = this
+    // Nobody whistles at a helicopter in the air.
+    trains.update(this.clock.real() / 1000, fleet.driven?.high ? null : man)
+    fleet.makeWay(trains, seconds)
+    if (fleet.driven) ({ x: man.x, y: man.y } = fleet.driven)
+    for (const who of fleet.driven
+      ? life.creatures
+      : [man, ...life.creatures]) {
+      const ground = who === man ? fleet : this.map,
+        way = trains.aside([{ x: who.x, y: who.y }], seconds, (dx, dy) =>
+          fits(ground, who.x + dx, who.y + dy),
+        )
+      if (!way) continue
+      who.x += way[0]
+      who.y += way[1]
+    }
   }
 
   /** An admin plays, who can do more than others. */
   private admin() {
     if (!this.hud) return
     this.hud.teleport((x, y) => this.teleport(x, y))
+    this.debug = createDebug(document.querySelector('.hud')!, this.game, () =>
+      this.running(),
+    )
     this.removeMenu = createAdminMenu(document.querySelector('.hud-place')!, [
       timePart(this.clock, () => (this.nextLook = 0)),
+      this.debug.part,
     ])
   }
 
@@ -395,6 +444,7 @@ export class MapScene extends Scene {
         this.coarse <= 2,
       ),
       ...fleet.headlights(),
+      ...this.trains.lamps(),
     ]
     for (const [id, walker] of [[null, man], ...this.walkers] as const) {
       if (id === null ? fleet.driven : this.seated.has(id)) continue
@@ -1048,6 +1098,20 @@ export class MapScene extends Scene {
     }
   }
 
+  /** What the debug display shows about the village. */
+  private running() {
+    const { street, x, y } = this.here(),
+      { count, bytes } = this.store.size
+    return {
+      street,
+      place: `${street}, x ${Math.round(x)} m, y ${Math.round(y)} m`,
+      textures: count,
+      memory: bytes,
+      zoom: `${this.step + 1} von ${this.steps.length}`,
+      players: this.players,
+    }
+  }
+
   /** Seen for a moment where a wide view is not drawn yet. */
   private showOverview() {
     this.overview = this.show(this.map.overview(), 0, 0)
@@ -1091,11 +1155,14 @@ export class MapScene extends Scene {
     this.play.close()
     this.online?.close()
     this.online = undefined
+    this.players = null
     this.others.receive([], null, 0)
     this.guests.clear()
     this.removeNotes?.()
     this.removeMenu?.()
     this.removeMenu = undefined
+    this.debug?.remove()
+    this.debug = undefined
     this.dark.remove()
     closeAccount()
     this.input.keyboard?.off('keydown', this.zoomKey, this)

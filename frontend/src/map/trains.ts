@@ -1,0 +1,411 @@
+import type { Drive } from '../vehicles/drive'
+import { HEADINGS, paint, type Picture } from '../vehicles/model'
+import { FREIGHT, PASSENGER, type Wagon } from '../vehicles/train'
+import { mk } from './art'
+import type { Lamp } from './darkness'
+import type { View } from './life'
+import { type GameMap, type Item, M, type Point } from './map'
+
+interface Train {
+  wagons: Wagon[]
+  /** Units per second. */
+  speed: number
+  long: number
+}
+const train = (wagons: Wagon[], speed: number): Train => ({
+  wagons,
+  speed,
+  long: wagons.reduce((sum, w) => sum + w.long, 0),
+})
+const REGIO = train(PASSENGER, 240),
+  GOODS = train(FREIGHT, 160)
+
+/** After so many seconds the timetable begins again. */
+export const PERIOD = 240
+/** When which train starts on which track. */
+const TIMETABLE = [
+  { train: REGIO, track: 1, at: 0 },
+  { train: GOODS, track: 0, at: 60 },
+  { train: REGIO, track: 0, at: 120 },
+  { train: GOODS, track: 1, at: 180 },
+]
+
+/** Half the width of a wagon, and what stays free beside it. */
+const SIDE = 13
+/** So many seconds before the front arrives, everyone gets off the track. */
+const JUMP = 0.12
+/** How fast people and vehicles are moved aside at the least. */
+const PUSH = 170
+/** Bogies are so far from the ends of a wagon. */
+const BOGIE = 15
+/** A train whistles so many seconds before a crossing or the player. */
+const WARNING = 2.5
+/** Twice as fine as one pixel at the end of a wagon needs. */
+const FINE = 8
+/** So many pictures are kept, and so far outside the view they are prepared. */
+const KEPT = 40
+const AHEAD = 260
+/** What touches the bridge is drawn above its deck. */
+const BRIDGE = 1e6 + 1
+
+/** A part of the track from one bend to the next. */
+interface Piece {
+  x: number
+  y: number
+  /** The direction. */
+  u: number
+  v: number
+  /** Where it begins along the track, and its length. */
+  at: number
+  long: number
+}
+
+export class Track {
+  readonly pieces: Piece[] = []
+  readonly long: number
+
+  constructor(line: Point[]) {
+    let at = 0
+    for (let i = 1; i < line.length; i++) {
+      const [x, y] = line[i - 1].map((n) => n * M),
+        [a, b] = line[i].map((n) => n * M),
+        long = Math.hypot(a - x, b - y)
+      if (!long) continue
+      this.pieces.push({ x, y, u: (a - x) / long, v: (b - y) / long, at, long })
+      at += long
+    }
+    this.long = at
+  }
+
+  /** The point so far along the track. */
+  point(at: number): [number, number] {
+    const p =
+        this.pieces.find((q) => at < q.at + q.long) ?? this.pieces.at(-1)!,
+      far = at - p.at
+    return [p.x + p.u * far, p.y + p.v * far]
+  }
+
+  /** The nearest place on the track, and how far to the right of it (x, y) is. */
+  locate(x: number, y: number) {
+    let best = { at: 0, across: Infinity, u: 1, v: 0 },
+      least = Infinity
+    for (const p of this.pieces) {
+      const dx = x - p.x,
+        dy = y - p.y,
+        along = Math.max(0, Math.min(p.long, dx * p.u + dy * p.v)),
+        far = Math.hypot(dx - along * p.u, dy - along * p.v)
+      if (far >= least) continue
+      least = far
+      best = {
+        at: p.at + along,
+        across: dy * p.u - dx * p.v,
+        u: p.u,
+        v: p.v,
+      }
+    }
+    return { ...best, far: least }
+  }
+}
+
+/** A train on its way; `head` is its front, along the track. */
+interface Running {
+  key: string
+  train: Train
+  track: Track
+  head: number
+  warned: boolean
+}
+
+/** A person, or a vehicle with its size and direction. */
+export interface Part {
+  x: number
+  y: number
+  angle?: number
+  size?: Drive
+}
+
+/** Where a part reaches from its middle, seen in the direction (u, v). */
+function reach({ angle = 0, size }: Part, u: number, v: number) {
+  if (!size) return [6, 6]
+  const c = Math.abs(Math.cos(angle) * u + Math.sin(angle) * v),
+    s = Math.abs(Math.sin(angle) * u - Math.cos(angle) * v),
+    a = size.length / 2,
+    b = size.width / 2
+  return [c * a + s * b, s * a + c * b]
+}
+
+/** Where the middle of each wagon is, if it is on the map. */
+function placed({
+  track,
+  head,
+  train,
+}: Pick<Running, 'track' | 'head' | 'train'>) {
+  let front = head
+  return train.wagons.flatMap((wagon, i) => {
+    const middle = front - wagon.long / 2,
+      bogie = wagon.long / 2 - BOGIE
+    front -= wagon.long
+    if (middle < 0 || middle > track.long) return []
+    const [a, b] = track.point(middle + bogie),
+      [c, d] = track.point(middle - bogie)
+    return {
+      i,
+      wagon,
+      x: (a + c) / 2,
+      y: (b + d) / 2,
+      angle: Math.atan2(b - d, a - c),
+    }
+  })
+}
+
+/**
+ * The trains on the railway line. Where they are follows from the time alone,
+ * so that all players see the same.
+ */
+export class Trains {
+  running: Running[] = []
+  /** Where a train whistles in this moment. */
+  whistles: { x: number; y: number }[] = []
+  private time = NaN
+  private readonly map: GameMap
+  private readonly tracks: Track[]
+  /** Where streets cross each track on the level, along it. */
+  private readonly crossings: number[][]
+  private readonly pictures = new Map<string, Picture>()
+  /** The identity of each wagon for the scene. */
+  private readonly ids = new Map<string, object>()
+
+  constructor(map: GameMap) {
+    this.map = map
+    this.tracks = map.world.rails.map((line) => new Track(line))
+    this.crossings = this.tracks.map((track) => this.crossed(track))
+  }
+
+  /** `time` is in seconds and the same for all players. */
+  update(time: number, player: Part | null) {
+    const passed = time - this.time,
+      before = new Map(this.running.map((r) => [r.key, r]))
+    this.time = time
+    this.whistles = []
+    this.running = []
+    for (const [i, { train, track: n, at }] of TIMETABLE.entries()) {
+      const track = this.tracks[n]
+      if (!track) continue
+      const round = Math.floor((time - at) / PERIOD),
+        head = (time - at - round * PERIOD) * train.speed
+      if (head - train.long > track.long) continue
+      const key = `${i},${round}`,
+        last = before.get(key),
+        run = { key, train, track, head, warned: last?.warned ?? false }
+      this.running.push(run)
+      // After a pause, as inside a house, nothing is made up for.
+      if (!last || passed > 1) continue
+      const soon = WARNING * train.speed
+      let whistle = this.crossings[n].some(
+        (c) => last.head < c - soon && head >= c - soon,
+      )
+      if (player && !run.warned && !this.below(player)) {
+        const { at: on, far } = track.locate(player.x, player.y)
+        if (far < SIDE + 4 && on > head && on < head + soon)
+          whistle = run.warned = true
+      }
+      if (whistle) {
+        const [x, y] = track.point(head)
+        this.whistles.push({ x, y })
+      }
+    }
+  }
+
+  /** How far the nearest train is, and in which direction along x. */
+  near({ x, y }: Part): { far: number; dx: number } | null {
+    let best: { far: number; dx: number } | null = null
+    for (const { track, head, train } of this.running) {
+      const { at } = track.locate(x, y),
+        [a, b] = track.point(
+          Math.max(0, head - train.long, Math.min(head, track.long, at)),
+        ),
+        far = Math.hypot(a - x, b - y)
+      if (!best || far < best.far) best = { far, dx: a - x }
+    }
+    return best
+  }
+
+  /**
+   * How far something on a track has to move in these `seconds` to get out of
+   * the way of a train. Its parts move together. `free` tells if there is room
+   * at the end of the way.
+   */
+  aside(
+    parts: Part[],
+    seconds: number,
+    free: (dx: number, dy: number) => boolean,
+  ): [number, number] | null {
+    if (this.below(parts[0])) return null
+    for (const { track, head, train } of this.running) {
+      const { u, v, far } = track.locate(parts[0].x, parts[0].y)
+      if (far > 200) continue
+      // The part nearest to each side of the track, and to the train's ends.
+      let left = Infinity,
+        right = -Infinity,
+        rear = Infinity,
+        front = -Infinity
+      for (const part of parts) {
+        const { at, across } = track.locate(part.x, part.y),
+          [a, b] = reach(part, u, v)
+        left = Math.min(left, across - b)
+        right = Math.max(right, across + b)
+        rear = Math.min(rear, at - a)
+        front = Math.max(front, at + a)
+      }
+      if (
+        rear > head + JUMP * train.speed ||
+        front < head - train.long ||
+        left >= SIDE ||
+        right <= -SIDE
+      )
+        continue
+      const ways = [SIDE - left, -SIDE - right].sort(
+        (a, b) => Math.abs(a) - Math.abs(b),
+      )
+      for (const way of ways)
+        for (let more = 0; more <= 64; more += 8) {
+          const whole = way + Math.sign(way) * more
+          if (!free(-v * whole, u * whole)) continue
+          const step = Math.max(PUSH, Math.abs(whole) / JUMP) * seconds,
+            now = Math.sign(whole) * Math.min(Math.abs(whole), step)
+          return [-v * now, u * now]
+        }
+    }
+    return null
+  }
+
+  /** The headlights in front, and the light behind the windows. */
+  lamps(): Lamp[] {
+    return this.running.flatMap((run) =>
+      placed(run).flatMap(({ i, wagon, x, y, angle }): Lamp[] => {
+        const at = (along: number, up: number) => ({
+            x: x + Math.cos(angle) * along,
+            y: y + Math.sin(angle) * along - up,
+          }),
+          out: Lamp[] = []
+        if (i === 0)
+          out.push({
+            ...at(wagon.long / 2 - 4, 8),
+            size: 260,
+            strength: 1,
+            angle,
+          })
+        // Only people need light; coal does not.
+        if (PASSENGER.includes(wagon))
+          for (const along of [-42, -14, 14, 42])
+            out.push({ ...at(along, 8), size: 40, strength: 0.7 })
+        return out
+      }),
+    )
+  }
+
+  /** The wagons in this part of the map. */
+  view(view: View): Item[] {
+    const items: Item[] = []
+    let ready = true
+    for (const { key, track, head, train } of this.running) {
+      for (const { i, wagon, x, y, angle } of placed({ track, head, train })) {
+        const far =
+          Math.max(
+            view.x - x,
+            x - view.x - view.w,
+            view.y - y,
+            y - view.y - view.h,
+          ) - wagon.long
+        if (far > AHEAD) continue
+        const all = HEADINGS * FINE,
+          turn = angle / (Math.PI * 2),
+          heading = (Math.round(turn * all) + all) % all
+        // Those that only come later are drawn one by one.
+        if (far > 0 && !ready) continue
+        if (!this.pictures.has(this.name(wagon, heading))) ready = false
+        const p = this.picture(wagon, heading)
+        if (far > 0) continue
+        const name = `${key},${i}`
+        let id = this.ids.get(name)
+        if (!id) this.ids.set(name, (id = {}))
+        items.push({
+          id,
+          c: p.canvas,
+          x: x - p.dx,
+          y: y - p.dy,
+          base: this.onBridge(x, wagon.long / 2) ? BRIDGE + y / 1e4 : y,
+        })
+      }
+    }
+    for (const name of this.ids.keys())
+      if (!this.running.some(({ key }) => name.startsWith(`${key},`)))
+        this.ids.delete(name)
+    return items
+  }
+
+  private onBridge(x: number, reach: number) {
+    return this.map.world.railBridges.some(
+      ([a, b]) => x > a * M - reach && x < b * M + reach,
+    )
+  }
+
+  /** On the street below the bridge? */
+  private below({ x }: Part) {
+    return this.onBridge(x, 0)
+  }
+
+  private crossed(track: Track) {
+    const out: number[] = []
+    for (const lines of Object.values(this.map.world.streets))
+      for (const line of lines)
+        for (let i = 1; i < line.length; i++) {
+          const [a, b] = [line[i - 1], line[i]].map(([x, y]) =>
+            track.locate(x * M, y * M),
+          )
+          // Far from the track the sides say nothing about a crossing.
+          if (a.across * b.across >= 0 || Math.min(a.far, b.far) > 40 * M)
+            continue
+          const part = a.across / (a.across - b.across),
+            at = a.at + (b.at - a.at) * part
+          if (
+            at > 0 &&
+            at < track.long &&
+            !this.below({ x: track.point(at)[0], y: 0 })
+          )
+            out.push(at)
+        }
+    return out
+  }
+
+  private name = ({ model }: Wagon, heading: number) =>
+    `${PASSENGER.concat(FREIGHT).findIndex((w) => w.model === model)},${heading}`
+
+  private picture(wagon: Wagon, heading: number) {
+    const name = this.name(wagon, heading),
+      kept = this.pictures.get(name),
+      p = kept ?? trimmed(wagon, heading / FINE)
+    // The one used last is at the end.
+    this.pictures.delete(name)
+    this.pictures.set(name, p)
+    if (this.pictures.size > KEPT)
+      this.pictures.delete(this.pictures.keys().next().value!)
+    return p
+  }
+}
+
+/** The picture without the empty rows above and below a long wagon. */
+function trimmed({ model, colours }: Wagon, heading: number): Picture {
+  const { canvas, dx, dy } = paint(model, heading, colours),
+    turn = (heading / HEADINGS) * Math.PI * 2,
+    half =
+      (Math.abs(Math.sin(turn)) * model.length +
+        Math.abs(Math.cos(turn)) * model.width) /
+      2,
+    top = Math.max(0, Math.floor(dy - half - model.height - 4)),
+    // The shadow reaches a bit further down.
+    bottom = Math.min(canvas.h, Math.ceil(dy + half + model.height * 0.5 + 4)),
+    [c, g] = mk(canvas.w, bottom - top)
+  g.drawImage(canvas, 0, -top, canvas.w, canvas.h)
+  return { canvas: c, dx, dy: dy - top }
+}

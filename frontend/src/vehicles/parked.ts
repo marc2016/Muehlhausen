@@ -1,3 +1,4 @@
+import { Track } from '../map/trains'
 import { hash } from '../map/art'
 import { M, type World } from '../map/map'
 import {
@@ -78,7 +79,8 @@ const apart = (a: Vehicle, b: Vehicle) =>
 
 /** Where the vehicles stand when the game starts, the same in every game. */
 export function parked(ground: Ground, world: World): Vehicle[] {
-  const all: Vehicle[] = []
+  const all: Vehicle[] = [],
+    tracks = (world.rails ?? []).map((line) => new Track(line))
   /** Adds a vehicle if there is room; the position is in units. */
   const add = (
     kind: KindName,
@@ -90,6 +92,9 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     const { size } = KINDS[kind],
       v: Vehicle = { kind, size, x, y, angle, speed: 0, colour }
     if (!hasRoom(ground, v, v.size)) return undefined
+    // The next train would push it away.
+    if (tracks.some((track) => track.locate(x, y).far < size.length / 2 + 14))
+      return undefined
     if (!all.every((other) => apart(v, other))) return undefined
     all.push(v)
     return v
