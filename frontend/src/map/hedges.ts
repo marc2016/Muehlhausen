@@ -1,6 +1,6 @@
 // Hedges grow as one plant: the leaves of a whole hedge are laid out along its line first, and the
 // pieces that stand on the map are cut out of it. So no piece shows where it ends.
-import { hash, mix, mk, noise, pixels, type SeasonName } from './art'
+import { hash, mix, mk, noise, pixels, type SeasonName, tufts } from './art'
 
 type Point = [number, number]
 interface Kind {
@@ -218,6 +218,15 @@ export function hedge({ plant, own, from }: Piece, season: SeasonName) {
       p[3],
     ],
     edge = mix(p[0], '#101c18', 0.6),
+    leaves = tufts(
+      x0 * 2,
+      y0 * 2,
+      w * 2,
+      h * 2,
+      5,
+      320,
+      (x, y) => (hash(x, y, 321) - 0.5) * 0.3,
+    ),
     [c, g] = mk(w, h)
   // All noise uses the place on the map, so that it goes on in the next piece.
   const rag = (X: number, Y: number) =>
@@ -241,7 +250,7 @@ export function hedge({ plant, own, from }: Piece, season: SeasonName) {
       const snow = cover(near, X / 2, Y / 2) + (noise(X, Y, 6, 317) - 0.5) * 0.7
       if (snow > 0.3) return snow > 0.5 ? '#ffffff' : '#dbe7f4'
     }
-    // Tufts of leaves, each with a light top and a dark foot.
+    // Flowers stand in rows that are not seen, because most places stay empty.
     const row = Math.floor(Y / 5),
       a = X + (row & 1) * 3,
       tuft = Math.floor(a / 6),
@@ -256,12 +265,13 @@ export function hedge({ plant, own, from }: Piece, season: SeasonName) {
       v < 3
     )
       return flowers[Math.floor(hash(tuft, row, 319) * flowers.length)]
-    const l =
-      light +
-      (noise(X, Y, 13, 320) - 0.5) * 0.5 +
-      (hash(tuft, row, 321) - 0.5) * 0.3 +
-      (v === 0 && u > 0 && u < 4 ? 0.2 : v === 4 || u === 5 ? -0.2 : 0) +
-      (hash(X, Y, 322) - 0.5) * 0.12
+    const o = j * w * 2 + i,
+      l =
+        light +
+        (noise(X, Y, 13, 320) - 0.5) * 0.5 +
+        (leaves.light[leaves.of[o]] ?? 0) +
+        leaves.shade[o] +
+        (hash(X, Y, 322) - 0.5) * 0.12
     return shades[Math.max(0, Math.min(6, Math.round((l + 0.5) * 5.2)))]
   })
   return { c, x: from[0] - x0, y: from[1] - y0 }
