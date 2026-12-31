@@ -26,6 +26,8 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   combine: 'deepHorn',
   bus: 'deepHorn',
   fire: 'siren',
+  tow: 'deepHorn',
+  kart: 'horn',
   giant: 'deepHorn',
   chopper: 'deepHorn',
   beet: 'deepHorn',

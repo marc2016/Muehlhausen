@@ -29,6 +29,11 @@ function riding(from: Position, to: Position, part: number) {
   const ride = { ...b, angle: between(a.angle, b.angle, part) }
   if (b.trailer !== undefined && a.trailer === b.trailer)
     ride.trailerAngle = between(a.trailerAngle, b.trailerAngle, part)
+  if (a.load && b.load?.vehicle === a.load.vehicle)
+    ride.load = {
+      ...b.load,
+      part: a.load.part + (b.load.part - a.load.part) * part,
+    }
   return ride
 }
 

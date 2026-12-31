@@ -53,6 +53,14 @@ const LEVER = {
   off: 'Ausschalten',
 }
 
+/** What the button for a trailer or for the bed of a tow truck says. */
+const COUPLING = {
+  hitch: 'Anhängen',
+  unhitch: 'Abhängen',
+  load: 'Aufladen',
+  unload: 'Abladen',
+}
+
 /** What the button for the horn says where it is not a horn. */
 const HORN_LABELS: Partial<Record<Effect, string>> = {
   bell: 'Klingeln',
@@ -384,7 +392,7 @@ export class MapScene extends Scene {
       { coupling } = fleet
     if (coupling)
       list.push({
-        label: coupling === 'hitch' ? 'Anhängen' : 'Abhängen',
+        label: COUPLING[coupling],
         run: () => this.couple(),
       })
     const { lever } = fleet
@@ -495,6 +503,7 @@ export class MapScene extends Scene {
         ? {
             tractor: ' Anhänger: rückwärts heranfahren',
             giant: ' Geräte: rückwärts heranfahren',
+            tow: ' Autos aufladen: rückwärts heranfahren und halten',
           }
         : {
             tractor:
@@ -510,6 +519,8 @@ export class MapScene extends Scene {
             combine: '. G: Vorsatz heben und senken. H: hupen',
             bus: '. H: hupen',
             fire: '. L: Blaulicht. H: Martinshorn',
+            tow: '. F: Auto auf- und abladen, rückwärts heranfahren und halten. H: hupen',
+            kart: '. H: hupen',
           }
       return (
         (touch

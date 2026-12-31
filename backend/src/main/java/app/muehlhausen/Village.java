@@ -42,14 +42,15 @@ class Village extends TextWebSocketHandler {
         }
     }
 
-    /** What a player drives, whether its blue lights are on or its machine works, and the trailer behind it. The games know what the numbers stand for. */
+    /** What a player drives, whether its blue lights are on or its machine works, the trailer behind it and the car on its bed. The games know what the numbers stand for. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Ride(Integer vehicle, Double angle, Boolean blue, Boolean work, Integer trailer, Double trailerAngle) {
+    record Ride(Integer vehicle, Double angle, Boolean blue, Boolean work, Integer trailer, Double trailerAngle, Load load) {
 
         boolean valid() {
             return vehicle != null && isNumber(vehicle) && angle != null && isAngle(angle)
                 && (trailer == null) == (trailerAngle == null)
-                && (trailer == null || isNumber(trailer) && isAngle(trailerAngle));
+                && (trailer == null || isNumber(trailer) && isAngle(trailerAngle))
+                && (load == null || load.valid());
         }
 
         private static boolean isNumber(int value) {
@@ -58,6 +59,15 @@ class Village extends TextWebSocketHandler {
 
         private static boolean isAngle(double value) {
             return Math.abs(value) <= 4;
+        }
+    }
+
+    /** A car on a tow truck, how far it is up (from 0 to 1), and whether its front points to the back. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Load(Integer vehicle, Double part, Boolean turned) {
+
+        boolean valid() {
+            return vehicle != null && Ride.isNumber(vehicle) && part != null && part >= 0 && part <= 1;
         }
     }
 
