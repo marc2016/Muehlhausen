@@ -34,6 +34,11 @@ The display SHALL say in plain German what may be a problem and, where the game 
 - **WHEN** the frame rate is low because drawing the ground takes most of the time
 - **THEN** the display says that the game stutters and names the ground
 
+#### Scenario: Stutters some time ago
+
+- **WHEN** the game stuttered at least five times since the display was opened, but not in the last seconds
+- **THEN** the display says how often, where it was worst and why
+
 #### Scenario: The device limits the frame rate
 
 - **WHEN** the game runs at a steady 30 frames per second with little work
@@ -51,7 +56,7 @@ The display SHALL say in plain German what may be a problem and, where the game 
 
 ### Requirement: The figures can be looked at and passed on
 
-The display SHALL show on demand the time each part of a frame takes, the streets with stutters since it was opened, the number of things in the scene, the graphics memory, the graphics, the connection, the last error, the place and the version, and SHALL let the admin copy them as text.
+The display SHALL show on demand the time each part of a frame takes, the streets with stutters since it was opened, the number of things in the scene, the graphics memory, the memory of kept pictures, the graphics, the connection, the last error, the place and the version, and SHALL let the admin copy them as text.
 
 #### Scenario: Find the slow place
 

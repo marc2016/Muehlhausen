@@ -7,7 +7,8 @@ import type { View } from './life'
 import { CHUNK, type GameMap } from './map'
 import { bent, inBloom, plant, WOODY } from './plants'
 import { reduce } from './reduce'
-import type { TextureStore } from './textures'
+import { WIDE } from './paint'
+import type { Shared, TextureStore } from './textures'
 import { PX } from './zoom'
 
 /** Plants are shown this many units before they come into view. */
@@ -31,7 +32,7 @@ export class Undergrowth {
   private readonly shown = new Map<Plant, Shown>()
   /** Images that are not in use at the moment. */
   private readonly spare: GameObjects.Image[] = []
-  private readonly pictures = new Map<string, { canvas: Canvas; key: string }>()
+  private readonly pictures = new Map<string, { canvas: Canvas; key: Shared }>()
   private readonly insects = new Insects()
   private readonly air: GameObjects.Graphics
   /** Fireflies, in front of the darkness */
@@ -140,6 +141,8 @@ export class Undergrowth {
             visit(u, v)
       }
     this.places.flowers = []
+    // In a wide view the shrubs are part of large pieces, see standing.ts.
+    if (coarse >= WIDE) return
     each((u, v) => {
       for (const p of this.chunk(u, v)) {
         if (
@@ -191,7 +194,7 @@ export class Undergrowth {
         coarse,
       )
       // Kept until the season changes: plants change their pictures all the time.
-      entry = { canvas, key: this.store.take(canvas) }
+      entry = { canvas, key: this.store.share(canvas) }
       this.pictures.set(id, entry)
     }
     return entry
@@ -201,9 +204,9 @@ export class Undergrowth {
     const { canvas, key } = this.picture(p, 0, coarse),
       snap = (units: number) => Math.floor((units * PX) / coarse) * coarse,
       image =
-        this.spare.pop() ?? this.scene.add.image(0, 0, key).setOrigin(0, 0)
+        this.spare.pop() ?? this.scene.add.image(0, 0, ...key).setOrigin(0, 0)
     image
-      .setTexture(key)
+      .setTexture(...key)
       .setScale(coarse)
       .setPosition(snap(p.x - canvas.w / 2), snap(p.y + 1 - canvas.h))
       .setDepth(p.y)
@@ -231,7 +234,7 @@ export class Undergrowth {
             : Math.max(-1, Math.min(3, Math.round(gust * 1.2 + 0.6)))
       if (pose === shown.pose) continue
       shown.pose = pose
-      shown.image.setTexture(this.picture(p, pose, 1).key)
+      shown.image.setTexture(...this.picture(p, pose, 1).key)
     }
   }
 

@@ -63,6 +63,8 @@ export const M = 8
 export const CHUNK = 128
 /** Metres of height between two banks. */
 const RISE = 3
+/** The sides of the squares in which `covers` looks for things, in units. */
+const CELL = 256
 /** What a traffic light shows now: 0 is red, 1 red and yellow, 2 green, 3 yellow. */
 export function lightOf(number: number) {
   // Twenty seconds for both directions; in between all wait.
@@ -144,7 +146,7 @@ export interface World {
   pitches: [string, number, number, number, number, number, number][]
 }
 
-/** The pixels of the map's pictures, four bytes each. */
+/** The pixels of the map's pictures: one byte each for `land` and `walks`, else four. */
 export interface MapImages {
   land: Uint8ClampedArray
   edges: Uint8ClampedArray
@@ -166,6 +168,25 @@ type Placed =
   | { base: number; goal: Goal }
   | { base: number; span: Span }
 
+/** From where to where a thing may reach from left to right, in units. */
+function extent(o: Placed): [number, number] {
+  if ('f' in o) return [o.f[1] - 20, o.f[1] + 20]
+  if ('hedge' in o) return [o.hedge.from[0] - 40, o.hedge.from[0] + 40]
+  if ('goal' in o) return [o.goal[0] * M - 60, o.goal[0] * M + 60]
+  if ('span' in o) return [o.span.x, o.span.x + o.span.w]
+  if ('b' in o) return [o.b.x * M - 10, (o.b.x + o.b.w) * M + 10]
+  return [o.t[1] * M - 40, o.t[1] * M + 40]
+}
+/** No thing reaches higher than this. */
+function topOf(o: Placed) {
+  if ('f' in o) return o.f[2] - 40
+  if ('hedge' in o) return o.hedge.from[1] - 40
+  if ('goal' in o) return o.goal[1] * M - 80
+  if ('span' in o) return o.span.y
+  if ('b' in o) return o.b.y * M - 60
+  return o.base - 110
+}
+
 /** The line of a hedge in units, with a point at least every two metres. */
 function cut(line: Point[]): [number, number][] {
   const out: [number, number][] = []
@@ -181,6 +202,15 @@ function cut(line: Point[]): [number, number][] {
   return out
 }
 
+/** Where in the village a picture is, in units, and its foot. */
+export interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+  base: number
+}
+
 /** A picture on the map. `base` is its foot, which decides what covers what. */
 export interface Item {
   /** The same object whenever the same thing is in view. */
@@ -191,8 +221,12 @@ export interface Item {
   base: number
   /** There was no time to draw it; the picture is empty. */
   late?: boolean
+  /** The part of it that hides someone, see `covers`. */
+  over?: Omit<Box, 'base'>
+  /** It has more than one picture and changes them by itself. */
+  changes?: boolean
   /** Can one stand below it? Then it turns transparent, so that one sees oneself. */
-  over?: (x: number, y: number) => boolean
+  below?: (x: number, y: number) => boolean
 }
 
 /** Stands for a picture that is not drawn yet. */
@@ -219,6 +253,9 @@ export class GameMap {
   private litHouses = false
   private readonly images: MapImages
   private readonly rows = new Map<number, Placed[]>()
+  /** The same things by squares, see `covers`. */
+  private readonly cells = new Map<number, Placed[]>()
+  private readonly changing: Placed[] = []
   /** Square metres that cannot be entered. */
   private readonly solids = new Set<number>()
   /** Squares of four metres around the houses, where people mow and plant. */
@@ -228,12 +265,10 @@ export class GameMap {
   private readonly benches: readonly Seat[]
   private camps: readonly Place[] = []
   private sprites = new Map<string, { c: Canvas }>()
-  private chunks = new Map<string, Canvas>()
-  /** Reduced pictures for a view from further away; they are small and all stay. */
+  /** Reduced pictures for a view from further away. */
   private small = new Map<string, { c: Canvas }>()
-  private far = new Map<string, Canvas>()
   private coarse = 1
-  private stages = new Map<string, Stage>()
+  private stages: ReadonlyMap<string, Stage> = new Map()
   private until = Infinity
   private deck: Item[] | null = null
   private readonly windows = new Map<Building, [number, number][]>()
@@ -252,6 +287,16 @@ export class GameMap {
     const add = (o: Placed, y: number) => {
       const r = Math.floor(y / 32)
       ;(this.rows.get(r) ?? this.rows.set(r, []).get(r)!).push(o)
+      const [x0, x1] = extent(o)
+      for (let c = Math.floor(x0 / CELL); c <= Math.floor(x1 / CELL); c++) {
+        const cell = Math.floor(o.base / CELL) * 1000 + c
+        ;(this.cells.get(cell) ?? this.cells.set(cell, []).get(cell)!).push(o)
+      }
+      if (
+        't' in o &&
+        ['traffic_light', 'christmas_tree', 'spruce'].includes(o.t[0])
+      )
+        this.changing.push(o)
     }
     const block = (x: number, y: number, w: number, h: number) => {
       for (let j = Math.floor(y); j < y + h; j++)
@@ -378,15 +423,21 @@ export class GameMap {
     this.season = s
     this.advent = advent
     this.sprites = new Map()
-    this.chunks = new Map()
     this.small = new Map()
-    this.far = new Map()
     this.deck = null
   }
 
   /** Is it night on the map? */
   get dark() {
     return this.night
+  }
+  /** What the kept pictures and the map take of the memory. */
+  get bytes() {
+    let sum = 0
+    for (const each of Object.values(this.images)) sum += each.length
+    for (const kept of [this.sprites, this.small])
+      for (const { c } of kept.values()) sum += c.width * c.height * 4
+    return sum
   }
   /** In a thunderstorm the windows are `lit` by day, too. */
   setNight(night: boolean, lit = night) {
@@ -425,12 +476,12 @@ export class GameMap {
       b = v | 0,
       p = u - a,
       q = v - b,
-      i = (b * this.W + a) * 4,
+      i = b * this.W + a,
       d = this.images.walks,
-      n = this.W * 4
+      n = this.W
     return (
-      (((d[i] * (1 - p) + d[i + 4] * p) * (1 - q) +
-        (d[i + n] * (1 - p) + d[i + n + 4] * p) * q -
+      (((d[i] * (1 - p) + d[i + 1] * p) * (1 - q) +
+        (d[i + n] * (1 - p) + d[i + n + 1] * p) * q -
         128) *
         M) /
       20
@@ -537,13 +588,13 @@ export class GameMap {
         0,
         Math.min(this.H * 2 - 1, (y / 4 + (noise(x, y, 13, 22) - 0.5) * 5) | 0),
       )
-    return this.world.land[this.images.land[(j * this.W * 2 + i) * 4]]
+    return this.world.land[this.images.land[j * this.W * 2 + i]]
   }
   /** What covers a place, as a number in `world.land`, without the frayed edges of `cover`. */
   land(x: number, y: number) {
     const i = Math.max(0, Math.min(this.W * 2 - 1, (x / 4) | 0)),
       j = Math.max(0, Math.min(this.H * 2 - 1, (y / 4) | 0))
-    return this.images.land[(j * this.W * 2 + i) * 4]
+    return this.images.land[j * this.W * 2 + i]
   }
   near(
     lines: Point[][],
@@ -591,28 +642,21 @@ export class GameMap {
       return ((t % 8) + 8) % 8 < 1 ? '#8a5a36' : '#6a4526'
     return null
   }
-  /** A piece of ground; every pixel of it stands for `coarse` pixels each way. */
-  chunk(cx: number, cy: number, coarse = 1) {
-    const key = cx + ',' + cy + ',' + coarse,
-      kept = coarse > 1 ? this.far : this.chunks,
-      hit = kept.get(key)
-    if (hit) {
-      kept.delete(key)
-      kept.set(key, hit)
-      return hit
-    }
+  /**
+   * Draws the ground of a square of `span` units; every pixel stands for
+   * `coarse` pixels each way. This takes long, see painter.ts.
+   */
+  ground(ox: number, oy: number, span: number, coarse = 1): Canvas {
     // From further away only some points are worked out, and blended by twos.
-    const N = CHUNK * 2,
+    const N = span * 2,
       gap = coarse > 1 ? Math.max(2, coarse / 2) : 1,
       n = N / gap,
       [c, g] = raw(N / coarse, N / coarse),
       id = g.createImageData(n, n),
       D = id.data,
       S = SEASONS[this.season],
-      win = this.season === 'winter',
-      ox = cx * CHUNK,
-      oy = cy * CHUNK
-    c.w = c.h = CHUNK
+      win = this.season === 'winter'
+    c.w = c.h = span
     g.scale(2 / coarse, 2 / coarse)
     const list = (a: string[]) => a.map(rgb),
       G = list(S.g),
@@ -687,41 +731,41 @@ export class GameMap {
             ? ['#b08a4e', '#c6a05f', '#916f3d']
             : CROPS[k],
       )
-    const rails = this.near(this.world.rails, ox, oy, CHUNK, CHUNK, 30),
-      main = this.near(this.world.mainRoads, ox, oy, CHUNK, CHUNK, 60),
-      through = this.near(this.world.throughRoads, ox, oy, CHUNK, CHUNK, 60)
+    const rails = this.near(this.world.rails, ox, oy, span, span, 30),
+      main = this.near(this.world.mainRoads, ox, oy, span, span, 60),
+      through = this.near(this.world.throughRoads, ox, oy, span, span, 60)
     const streams = this.near(
       this.world.streams.map((s) => s[1]),
       ox,
       oy - 12,
-      CHUNK,
-      CHUNK + 24,
+      span,
+      span + 24,
       40,
     )
     const close = (l: number[][], m: number) =>
         l.filter(
           (z) =>
-            Math.abs(z[0] * M - ox - CHUNK / 2) < CHUNK / 2 + m &&
-            Math.abs(z[1] * M - oy - CHUNK / 2) < CHUNK / 2 + m,
+            Math.abs(z[0] * M - ox - span / 2) < span / 2 + m &&
+            Math.abs(z[1] * M - oy - span / 2) < span / 2 + m,
         ),
       zebras = close(this.world.zebras, 80),
       lights = close(this.world.lights, 80),
       drains = close(this.world.drains, 8),
       fields = this.world.pitches.filter(
         (f) =>
-          Math.hypot(f[1] * M - ox - CHUNK / 2, f[2] * M - oy - CHUNK / 2) <
+          Math.hypot(f[1] * M - ox - span / 2, f[2] * M - oy - span / 2) <
           (f[5] * M) / 2 + 300,
       )
     // What changes slowly is worked out for every second unit and blended in between.
-    const TOP = 12,
-      CELL = coarse < 4 ? 2 : 4,
-      NX = CHUNK / CELL + 3,
-      NY = (CHUNK + TOP) / CELL + 3,
+    const cell = coarse < 4 ? 2 : Math.min(8, coarse),
+      TOP = cell === 8 ? 16 : 12,
+      NX = span / cell + 3,
+      NY = (span + TOP) / cell + 3,
       field = (f: (x: number, y: number) => number) => {
         const o = new Float32Array(NX * NY)
         for (let j = 0; j < NY; j++)
           for (let i = 0; i < NX; i++)
-            o[j * NX + i] = f(ox + i * CELL, oy - TOP + j * CELL)
+            o[j * NX + i] = f(ox + i * cell, oy - TOP + j * cell)
         return o
       }
     const Fw = field((x: number, y: number) => this.water(x, y)),
@@ -767,12 +811,17 @@ export class GameMap {
     let I = 0,
       p = 0,
       q = 0
-    const at = (F: Float32Array, d = 0) => {
-      const n = I - Math.round((d * 2) / CELL) * NX
-      return (
-        (F[n] * (1 - p) + F[n + 1] * p) * (1 - q) +
-        (F[n + NX] * (1 - p) + F[n + NX + 1] * p) * q
-      )
+    // How much each of the four corners counts at the place that is worked out.
+    let c0 = 0,
+      c1 = 0,
+      c2 = 0,
+      c3 = 0
+    const at = (F: Float32Array) =>
+      F[I] * c0 + F[I + 1] * c1 + F[I + NX] * c2 + F[I + NX + 1] * c3
+    /** The same so many units further up. */
+    const above = (F: Float32Array, d: number) => {
+      const n = I - Math.round((d * 2) / cell) * NX
+      return F[n] * c0 + F[n + 1] * c1 + F[n + NX] * c2 + F[n + NX + 1] * c3
     }
     const W2 = this.W * 2,
       H2 = this.H * 2
@@ -781,7 +830,7 @@ export class GameMap {
     const cover = (x: number, y: number) => {
       const i = Math.max(0, Math.min(W2 - 1, (x / 4 + ca) | 0)),
         j = Math.max(0, Math.min(H2 - 1, (y / 4 + cb) | 0))
-      return this.world.land[this.images.land[(j * W2 + i) * 4]]
+      return this.world.land[this.images.land[j * W2 + i]]
     }
     const gutter = list(win ? ['#a7b3c5', '#8f9cb0'] : ['#8f8b86', '#75716d']),
       stem =
@@ -795,14 +844,18 @@ export class GameMap {
           Y = oy * 2 + j,
           x = X / 2,
           y = Y / 2,
-          fx = i / 2 / CELL,
-          fy = (j / 2 + TOP) / CELL
+          fx = i / 2 / cell,
+          fy = (j / 2 + TOP) / cell
         let k = null,
           light = 1,
           high = 0
         I = (fy | 0) * NX + (fx | 0)
         p = fx - (fx | 0)
         q = fy - (fy | 0)
+        c0 = (1 - p) * (1 - q)
+        c1 = p * (1 - q)
+        c2 = (1 - p) * q
+        c3 = p * q
         const w = at(Fw),
           r = at(Fr),
           s = at(Fs),
@@ -822,7 +875,8 @@ export class GameMap {
           k = h < 0.05 ? as[4] : h < 0.12 ? as[1] : h > 0.95 ? as[3] : as[0]
           if (h > 0.992) k = gutter[0]
           if (e < 1.5 && r > -2.5) {
-            const across = Math.abs(at(Fr, 1) - r) > Math.abs(Fr[I + 1] - Fr[I])
+            const across =
+              Math.abs(above(Fr, 1) - r) > Math.abs(Fr[I + 1] - Fr[I])
             k =
               r < -2 || (across ? X : Y) % 7 === 0 || r > -0.5
                 ? gutter[1]
@@ -933,7 +987,7 @@ export class GameMap {
           // How many units below the northern bank does this place lie?
           let face = 9
           for (let d = 1; d < 6; d++)
-            if (at(Fw, d / 1) >= 0) {
+            if (above(Fw, d) >= 0) {
               face = d * 2
               break
             }
@@ -1302,14 +1356,10 @@ export class GameMap {
     // They are too small to be seen from far away.
     for (
       let v = Math.floor((oy - 8) / step);
-      v * step < oy + CHUNK + 8 && coarse < 4;
+      v * step < oy + span + 8 && coarse < 4;
       v++
     )
-      for (
-        let u = Math.floor((ox - 8) / step);
-        u * step < ox + CHUNK + 8;
-        u++
-      ) {
+      for (let u = Math.floor((ox - 8) / step); u * step < ox + span + 8; u++) {
         const x = (u * step + hash(u, v, 20) * step) | 0,
           y = (v * step + hash(u, v, 21) * step) | 0,
           k = hash(u, v, 22)
@@ -1363,8 +1413,8 @@ export class GameMap {
       }
     if (coarse < 4) this.litter(g, ox, oy)
     // Manhole covers, drains and cracks on the streets.
-    for (let v = Math.floor(oy / 90) - 1; v * 90 < oy + CHUNK + 90; v++)
-      for (let u = Math.floor(ox / 90) - 1; u * 90 < ox + CHUNK + 90; u++) {
+    for (let v = Math.floor(oy / 90) - 1; v * 90 < oy + span + 90; v++)
+      for (let u = Math.floor(ox / 90) - 1; u * 90 < ox + span + 90; u++) {
         const x = (u * 90 + hash(u, v, 60) * 90) | 0,
           y = (v * 90 + hash(u, v, 61) * 90) | 0,
           r = this.edge(1, x, y),
@@ -1393,13 +1443,13 @@ export class GameMap {
     // One path for all hedges, so that the shade is even where pieces meet.
     g.fillStyle = '#1a2040'
     g.beginPath()
-    for (const o of this.between(oy - 20, oy + CHUNK + 20))
+    for (const o of this.between(oy - 20, oy + span + 20))
       if ('hedge' in o)
         for (const { x, y, r, low } of o.hedge.own)
-          if (low && x > ox - 20 && x < ox + CHUNK + 20)
+          if (low && x > ox - 20 && x < ox + span + 20)
             g.rect(half(x - r + 3), half(y + r * 0.75 - 3), half(r * 2 + 1), 6)
     g.fill()
-    for (const o of this.between(oy - 20, oy + CHUNK + 20)) {
+    for (const o of this.between(oy - 20, oy + span + 20)) {
       if ('f' in o || 'hedge' in o || 'goal' in o || 'span' in o) continue
       if ('b' in o) {
         const b = o.b
@@ -1415,7 +1465,7 @@ export class GameMap {
         g.lineTo(x1, o.base + 3)
         g.fill()
       } else if (o.t[0] === 'flowerbed' || o.t[0] === 'vegetables') continue
-      else if (Math.abs(o.t[1] * M - ox - CHUNK / 2) < CHUNK) {
+      else if (Math.abs(o.t[1] * M - ox - span / 2) < span / 2 + 64) {
         const big =
           !this.stage(o.t[1], o.t[2]) &&
           ![
@@ -1446,9 +1496,6 @@ export class GameMap {
       }
     }
     g.restore()
-    kept.set(key, c)
-    if (kept.size > (coarse > 2 ? 1500 : coarse > 1 ? 500 : 160))
-      kept.delete(kept.keys().next().value!)
     return c
   }
   /** Leaves in autumn and petals in spring lie below the trees. */
@@ -1520,7 +1567,7 @@ export class GameMap {
                 ? rgb(path[0])
                 : edges[e] < 128
                   ? [63, 143, 196]
-                  : colours[land[(y * 4 * this.W * 2 + x * 4) * 4]]
+                  : colours[land[y * 4 * this.W * 2 + x * 4]]
         id.data.set([...k, 255], (y * w + x) * 4)
       }
     g.putImageData(id, 0, 0)
@@ -1606,9 +1653,6 @@ export class GameMap {
         : G[0]
     }
     return null
-  }
-  ready(cx: number, cy: number) {
-    return this.chunks.has(cx + ',' + cy + ',1')
   }
 
   /* The railway bridge, drawn above cars and people */
@@ -1765,6 +1809,8 @@ export class GameMap {
       const whole = make(),
         small = { ...whole, c: reduce(whole.c, this.coarse) }
       this.small.set(name, small)
+      if (this.small.size > 3000)
+        this.small.delete(this.small.keys().next().value!)
       return small
     }
     const s = (this.sprites.get(key) as T | undefined) ?? make()
@@ -1983,131 +2029,171 @@ export class GameMap {
   }
   private stands(cx: number, cy: number, w: number, h: number): Item[] {
     const list: Item[] = []
-    const late = (s: { c: Canvas }) => s.c === NOTHING
     for (const o of this.between(cy - 10, cy + h + 400)) {
-      if ('f' in o) {
-        const [k, x, y, dx, dy] = o.f
-        if (x < cx - 20 || x > cx + w + 20 || y > cy + h + 40) continue
-        const s = this.sprite(k + dx + ',' + dy, () =>
-          barrier(k, dx, dy, this.season),
-        )
-        list.push({
-          id: o,
-          c: s.c,
-          x: x - s.x,
-          y: y - s.y,
-          base: o.base,
-          late: late(s),
-        })
-      } else if ('hedge' in o) {
-        const [x, y] = o.hedge.from
-        if (x < cx - 40 || x > cx + w + 40 || y > cy + h + 40) continue
-        const s = this.sprite(`hedge${x},${y},${o.hedge.to}`, () =>
-          hedge(o.hedge, this.season),
-        )
-        list.push({
-          id: o,
-          c: s.c,
-          x: x - s.x,
-          y: y - s.y,
-          base: o.base,
-          late: late(s),
-        })
-      } else if ('goal' in o) {
-        const [x, y, u, v] = o.goal
-        if (Math.abs(x * M - cx - w / 2) > w / 2 + 60 || y * M > cy + h + 80)
-          continue
-        const s = this.sprite(`goal${u},${v}`, () => goalFrame(u, v))
-        list.push({
-          id: o,
-          c: s.c,
-          x: half(x * M - s.x),
-          y: half(y * M - s.y),
-          base: o.base,
-          late: late(s),
-        })
-      } else if ('span' in o) {
-        const { span } = o
-        if (span.x > cx + w || span.x + span.w < cx || span.y > cy + h) continue
-        const s = this.sprite(`deck${span.x},${span.y}`, () => ({
-          c: deck(span, this.season === 'winter'),
-        }))
-        list.push({
-          id: o,
-          c: s.c,
-          x: span.x,
-          y: span.y,
-          base: 1e6,
-          late: late(s),
-          over: (x, y) => below(span, x, y),
-        })
-      } else if ('b' in o) {
-        const b = o.b
-        if (
-          (b.x + b.w) * M + 10 < cx ||
-          b.x * M - 10 > cx + w ||
-          b.y * M - 60 > cy + h
-        )
-          continue
-        const s = this.building(b, o.i)
-        list.push({
-          id: o,
-          c: s.c,
-          x: b.x * M - s.ov - 1,
-          y: o.base - s.c.h + 1,
-          base: o.base,
-          late: late(s),
-        })
-      } else {
-        const [k, x, y, names] = o.t
-        if (x * M < cx - 40 || x * M > cx + w + 40 || o.base > cy + h + 110)
-          continue
-        const stage = this.stage(x, y),
-          s = stage
-            ? this.sprite(`${stage}${k}${x},${y}`, () => {
-                const c = regrown(stage, () => this.whole(k, x, y))
-                return { c, dx: c.w / 2 }
-              })
-            : this.thing(k, x, y, names)
-        list.push({
-          id: o,
-          c: s.c,
-          x: half(x * M - s.dx),
-          y: half(o.base - s.c.h + 1),
-          base: o.base,
-          late: late(s),
-        })
-      }
+      const [x0, x1] = extent(o)
+      if (x1 < cx || x0 > cx + w || topOf(o) > cy + h) continue
+      list.push(this.item(o))
     }
     return list
   }
-  /** The tents, tables and logs of these camps stand in the way, and on the logs one can sit. */
+  /** What stands in front of these boxes and hides a part of them. */
+  covers(boxes: Iterable<Box>, coarse: number, until: number): Item[] {
+    this.coarse = coarse
+    this.until = until
+    const found = new Map<Placed, Item>(),
+      // Those who move are somewhere else until this is worked out again.
+      edge = coarse
+    for (const { base, ...box } of boxes) {
+      const x = box.x - edge,
+        y = box.y - edge,
+        w = box.w + edge * 2,
+        h = box.h + edge * 2,
+        row = Math.floor(base / CELL)
+      for (let r = row; r <= row + 1; r++)
+        for (let c = Math.floor(x / CELL); c <= Math.floor((x + w) / CELL); c++)
+          for (const o of this.cells.get(r * 1000 + c) ?? []) {
+            if (o.base <= base || topOf(o) > y + h) continue
+            const [x0, x1] = extent(o)
+            if (x1 < x || x0 > x + w || !this.shows(o)) continue
+            const item = found.get(o) ?? this.item(o)
+            if (item.late) {
+              found.set(o, item)
+              continue
+            }
+            const left = Math.max(x, item.x),
+              top = Math.max(y, item.y),
+              right = Math.min(x + w, item.x + item.c.w),
+              bottom = Math.min(y + h, item.y + item.c.h)
+            if (left >= right || top >= bottom || item.changes) continue
+            const over = (item.over ??= {
+                x: left,
+                y: top,
+                w: right - left,
+                h: bottom - top,
+              }),
+              x2 = Math.max(over.x + over.w, right),
+              y2 = Math.max(over.y + over.h, bottom)
+            over.x = Math.min(over.x, left)
+            over.y = Math.min(over.y, top)
+            over.w = x2 - over.x
+            over.h = y2 - over.y
+            found.set(o, item)
+          }
+    }
+    this.coarse = 1
+    return [...found.values()]
+  }
+  /** What changes its picture in this part of the map, such as traffic lights. */
+  lively(
+    cx: number,
+    cy: number,
+    w: number,
+    h: number,
+    coarse: number,
+    until: number,
+  ): Item[] {
+    this.coarse = coarse
+    this.until = until
+    const list = this.changing
+      .filter((o) => {
+        const [x0, x1] = extent(o)
+        return (
+          x1 > cx &&
+          x0 < cx + w &&
+          o.base > cy &&
+          topOf(o) < cy + h &&
+          this.shows(o) &&
+          this.changes(o)
+        )
+      })
+      .map((o) => this.item(o))
+    this.coarse = 1
+    return list
+  }
+  /** Traffic lights and Christmas lights change by themselves. */
+  private changes(o: Placed) {
+    if (!('t' in o)) return false
+    const [kind, x, y] = o.t
+    return (
+      kind === 'traffic_light' ||
+      kind === 'christmas_tree' ||
+      (kind === 'spruce' && this.advent && this.inGarden(x, y))
+    )
+  }
+  private shows(o: Placed) {
+    return this.advent || !('t' in o) || o.t[0] !== 'christmas_tree'
+  }
+  private item(o: Placed): Item {
+    const at = (s: { c: Canvas }, x: number, y: number): Item => ({
+      id: o,
+      c: s.c,
+      x,
+      y,
+      base: o.base,
+      late: s.c === NOTHING,
+      changes: this.changes(o),
+    })
+    if ('f' in o) {
+      const [k, x, y, dx, dy] = o.f,
+        s = this.sprite(k + dx + ',' + dy, () =>
+          barrier(k, dx, dy, this.season),
+        )
+      return at(s, x - s.x, y - s.y)
+    }
+    if ('hedge' in o) {
+      const [x, y] = o.hedge.from,
+        s = this.sprite(`hedge${x},${y},${o.hedge.to}`, () =>
+          hedge(o.hedge, this.season),
+        )
+      return at(s, x - s.x, y - s.y)
+    }
+    if ('goal' in o) {
+      const [x, y, u, v] = o.goal,
+        s = this.sprite(`goal${u},${v}`, () => goalFrame(u, v))
+      return at(s, half(x * M - s.x), half(y * M - s.y))
+    }
+    if ('span' in o) {
+      const { span } = o,
+        s = this.sprite(`deck${span.x},${span.y}`, () => ({
+          c: deck(span, this.season === 'winter'),
+        }))
+      return { ...at(s, span.x, span.y), below: (x, y) => below(span, x, y) }
+    }
+    if ('b' in o) {
+      const s = this.building(o.b, o.i)
+      return at(s, o.b.x * M - s.ov - 1, o.base - s.c.h + 1)
+    }
+    const [k, x, y, names] = o.t,
+      stage = this.stage(x, y),
+      s = stage
+        ? this.sprite(`${stage}${k}${x},${y}`, () => {
+            const c = regrown(stage, () => this.whole(k, x, y))
+            return { c, dx: c.w / 2 }
+          })
+        : this.thing(k, x, y, names)
+    return at(s, half(x * M - s.dx), half(o.base - s.c.h + 1))
+  }
   /** What has become of a tree of the map that was felled; the place is in metres. */
   stage(x: number, y: number): Stage | undefined {
     return this.stages.get(`${x},${y}`)
   }
 
   /**
-   * Takes over the stages of all felled trees, by their place in metres. Returns the
-   * pieces of the ground whose shade has changed and that have to be shown anew.
+   * Takes over the stages of all felled trees, by their place in metres.
+   * Returns the places, in units, where the village looks different now.
    */
-  setStages(stages: Map<string, Stage>): Set<string> {
-    const before = this.stages,
-      changed = new Set<string>()
+  setStages(stages: ReadonlyMap<string, Stage>): [x: number, y: number][] {
+    const before = this.stages
     this.stages = stages
-    for (const place of new Set([...before.keys(), ...stages.keys()])) {
-      if (before.has(place) === stages.has(place)) continue
-      const [x, y] = place.split(',').map((n) => +n * M)
-      for (const u of [x - 20, x + 20])
-        for (const v of [y - 8, y + 8])
-          changed.add(`${Math.floor(u / CHUNK)},${Math.floor(v / CHUNK)}`)
-    }
-    for (const kept of [this.chunks, this.far])
-      for (const key of kept.keys())
-        if (changed.has(key.slice(0, key.lastIndexOf(',')))) kept.delete(key)
-    return changed
+    return [...new Set([...before.keys(), ...stages.keys()])]
+      .filter((place) => before.get(place) !== stages.get(place))
+      .map((place) => {
+        const [x, y] = place.split(',')
+        return [+x * M, +y * M]
+      })
   }
 
+  /** The tents, tables and logs of these camps stand in the way, and on the logs one can sit. */
   setCamps(camps: readonly Place[]) {
     this.camps = camps
     this.seats = [...this.benches, ...camps.flatMap(seatsAt)]

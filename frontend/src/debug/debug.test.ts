@@ -31,6 +31,7 @@ const state = (meter: Meter, other: Partial<State> = {}): State => ({
   things: 10,
   textures: 5,
   memory: 0,
+  kept: 90 * 1024 * 1024,
   webgl: true,
   screen: '800 x 600',
   zoom: '1 von 4',
@@ -116,6 +117,18 @@ test('names a single stutter and its cause', () => {
   ])
 })
 
+test('remembers a place where it stuttered often', () => {
+  const jolts = (count: number) =>
+    run(
+      ...times<[number, object]>(count, [135, { Boden: 120 }]),
+      ...times<[number, object]>(400, [16, {}]),
+    ).meter
+  expect(texts(jolts(29))).toEqual([
+    'Seit dem Öffnen 29-mal gestockt, am längsten 135 ms (Heerener Straße). Ursache: "Boden".',
+  ])
+  expect(texts(jolts(1))).toEqual([])
+})
+
 test('names trouble with the server only if there should be one', () => {
   const off = { players: null, answer: null }
   expect(texts(smooth(), off)).toEqual([
@@ -132,6 +145,7 @@ test('puts errors of the program first', () => {
   const found = texts(smooth(), {
     webgl: false,
     memory: 1e9,
+    kept: 90 * 1024 * 1024,
     errors: { count: 2, last: 'Error: Oh' },
   })
   expect(found[0]).toBe('Fehler im Programm (2): Error: Oh')

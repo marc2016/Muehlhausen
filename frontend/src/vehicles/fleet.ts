@@ -1,6 +1,7 @@
 import type { GameObjects, Scene } from 'phaser'
 
 import type { Working } from '../farm/fields'
+import { Album } from './album'
 import { type Canvas, hash, type Look, mk } from '../map/art'
 import type { Car } from '../map/creatures'
 import type { Lamp } from '../map/darkness'
@@ -99,6 +100,9 @@ interface Lent {
   way: number
 }
 
+/** Milliseconds of each picture for vehicles that come into view. */
+const BUDGET = 6
+
 /** A car pushes another car this fast; what is heavier goes slower. */
 const PUSH = 60
 const SLOWEST = 15
@@ -139,7 +143,7 @@ export class Fleet implements Ground {
   private air = 0
   /** Time for the blue lights, in seconds. */
   private time = 0
-  private readonly pictures = new Map<string, Picture>()
+  private readonly pictures = new Album()
   private readonly shown = new Map<
     object,
     { image: GameObjects.Image; canvas: Canvas }[]
@@ -909,6 +913,7 @@ export class Fleet implements Ground {
       x < view.x + view.w + border &&
       y < view.y + view.h + border
     this.drawRopes(coarse)
+    this.pictures.next()
     for (const at of this.pads)
       this.show(
         at,
@@ -917,12 +922,19 @@ export class Fleet implements Ground {
           : [],
         coarse,
       )
-    for (const v of this.vehicles)
-      this.show(
-        v,
-        seen(v.x, v.y, 95 + (v.high ?? 0)) ? this.parts(v) : [],
-        coarse,
+    const until = performance.now() + BUDGET
+    for (const v of this.vehicles) {
+      const near = seen(v.x, v.y, 95 + (v.high ?? 0))
+      // A wide view can bring dozens at once; then some appear a moment later.
+      if (
+        near &&
+        v !== this.driven &&
+        !this.shown.has(v) &&
+        performance.now() > until
       )
+        continue
+      this.show(v, near ? this.parts(v) : [], coarse)
+    }
   }
 
   private show(what: object, parts: Part[], coarse: number) {
@@ -934,10 +946,10 @@ export class Fleet implements Ground {
         canvas = reduce(picture.canvas, coarse)
       let image = old?.image
       if (canvas !== old?.canvas) {
-        const key = this.store.take(canvas)
+        const key = this.store.share(canvas)
         image = image
-          ? image.setTexture(key)
-          : this.scene.add.image(0, 0, key).setOrigin(0, 0)
+          ? image.setTexture(...key)
+          : this.scene.add.image(0, 0, ...key).setOrigin(0, 0)
         if (old) this.store.release(old.canvas)
       }
       image
@@ -1041,10 +1053,18 @@ export class Fleet implements Ground {
     }
   }
 
+  /** All pictures of vehicles in the scene. */
+  *images() {
+    for (const parts of this.shown.values()) yield* parts
+  }
+
+  /** What the kept pictures take of the memory. */
+  get bytes() {
+    return this.pictures.bytes
+  }
+
   private keep(key: string, draw: () => Picture) {
-    let p = this.pictures.get(key)
-    if (!p) this.pictures.set(key, (p = draw()))
-    return p
+    return this.pictures.get(key, draw)
   }
 
   private pad() {

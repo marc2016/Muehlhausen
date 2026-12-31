@@ -15,12 +15,13 @@ const SIZE = 96
  */
 function village(changes: Partial<World> = {}, cover = 'meadow') {
   const picture = (value: (x: number, y: number) => number[]) => {
-    const data = new Uint8ClampedArray(SIZE * SIZE * 4)
+    const bytes = value(0, 0).length,
+      data = new Uint8ClampedArray(SIZE * SIZE * bytes)
     for (let y = 0; y < SIZE; y++)
       for (let x = 0; x < SIZE; x++)
         data.set(
           value(x + 0.5, y + 0.5).map((d) => 128 + d * 20),
-          (y * SIZE + x) * 4,
+          (y * SIZE + x) * bytes,
         )
     return data
   }
@@ -56,7 +57,7 @@ function village(changes: Partial<World> = {}, cover = 'meadow') {
       ...changes,
     },
     {
-      land: new Uint8ClampedArray(SIZE * SIZE * 16),
+      land: new Uint8ClampedArray(SIZE * SIZE * 4),
       edges: picture((_x, y) => [
         Math.abs(y - 82) - 2,
         Math.abs(y - 20) - 4,

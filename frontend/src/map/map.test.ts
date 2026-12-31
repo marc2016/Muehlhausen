@@ -1,7 +1,16 @@
 import { beforeEach, expect, test } from 'vitest'
 
 import { freeSeat, seatAt, standUp } from './bench'
-import { type Building, GameMap, M, type MapImages, type World } from './map'
+import {
+  type Building,
+  CHUNK,
+  GameMap,
+  M,
+  type MapImages,
+  type World,
+} from './map'
+import type { Piece } from './paint'
+import { Painter } from './painter'
 import { type Walker, fits, walk } from './player'
 import { findSpots } from '../play/spots'
 
@@ -10,12 +19,13 @@ const SIZE = 32
 /** Meadow with a stream from x = 20 to 24, a street across it at y = 8 to 12. */
 function meadow(changes: Partial<World> = {}): GameMap {
   const distances = (value: (x: number, y: number) => number[]) => {
-    const data = new Uint8ClampedArray(SIZE * SIZE * 4)
+    const bytes = value(0, 0).length,
+      data = new Uint8ClampedArray(SIZE * SIZE * bytes)
     for (let y = 0; y < SIZE; y++)
       for (let x = 0; x < SIZE; x++)
         data.set(
           value(x + 0.5, y + 0.5).map((d) => 128 + d * 20),
-          (y * SIZE + x) * 4,
+          (y * SIZE + x) * bytes,
         )
     return data
   }
@@ -24,7 +34,7 @@ function meadow(changes: Partial<World> = {}): GameMap {
     heights = new Uint8ClampedArray(n * n * 4)
   for (let i = 0; i < n * n; i++) heights[i * 4] = Math.floor(i / n)
   const images: MapImages = {
-    land: new Uint8ClampedArray(SIZE * SIZE * 16),
+    land: new Uint8ClampedArray(SIZE * SIZE * 4),
     edges: distances((x, y) => [
       Math.abs(x - 22) - 2,
       Math.abs(y - 10) - 2,
@@ -338,4 +348,67 @@ test('whoever gets up stands in front of the bench, or where there is room', () 
     aside = standUp(narrow, seat)
   expect(fits(narrow, aside.x, aside.y)).toBe(true)
   expect(freeSeat(narrow.seats, aside, [])).toBeDefined()
+})
+
+test('covers what stands behind a house only with the part in front of it', () => {
+  const map = meadow({ buildings: [house] }),
+    at = (y: number) =>
+      map.covers(
+        [{ x: 12 * M, y: y * M - 20, w: 12, h: 20, base: y * M }],
+        4,
+        Infinity,
+      ),
+    [front] = at(house.y + 2)
+
+  expect(front.base).toBeGreaterThan((house.y + 2) * M)
+  expect(front.over!.w).toBeLessThan(house.w * M)
+  // In front of the house nothing hides them.
+  expect(at(house.y + house.h + 2)).toHaveLength(0)
+})
+
+test('without workers the pieces are drawn one by one', () => {
+  const map = meadow({ buildings: [house] }),
+    painter = new Painter(map, map.world, {} as MapImages, false),
+    pieces: Piece[] = [
+      { layer: 'ground', u: 0, v: 0, coarse: 1 },
+      { layer: 'standing', u: 0, v: 0, coarse: 4 },
+    ]
+  painter.want(pieces)
+  expect(pieces.map((p) => !!painter.get(p))).toEqual([true, false])
+  painter.want(pieces.slice(1))
+  const [ground, standing] = pieces.map((p) => painter.get(p)!)
+  expect(ground.w).toBe(CHUNK)
+  expect(standing.w).toBe(CHUNK * 2)
+  expect(painter.bytes).toBeGreaterThan(0)
+
+  // At night the windows are lit, so the houses are drawn again, the ground is not.
+  painter.wear({ season: map.season, advent: map.advent, lit: true })
+  expect(pieces.map((p) => !!painter.get(p))).toEqual([true, false])
+})
+
+test('a felled tree leaves the pieces that show it, and only those', () => {
+  const map = meadow({ things: [['tree', 9, 25] as [string, number, number]] }),
+    painter = new Painter(map, map.world, {} as MapImages, false),
+    at = (layer: Piece['layer'], u: number): Piece => ({
+      layer,
+      u,
+      v: 0,
+      coarse: 4,
+    }),
+    ink = (piece: Piece) => {
+      painter.want([piece])
+      const c = painter.get(piece)!
+      return c
+        .getContext('2d')!
+        .getImageData(0, 0, c.width, c.height)
+        .data.filter((value, i) => i % 4 === 3 && value).length
+    },
+    tree = ink(at('standing', 0))
+  ink(at('ground', 5))
+  const stages = new Map([['9,25', 'stump' as const]])
+  painter.regrow(stages, map.setStages(stages))
+
+  expect(painter.get(at('standing', 0))).toBeUndefined()
+  expect(painter.get(at('ground', 5))).toBeDefined()
+  expect(ink(at('standing', 0))).toBeLessThan(tree / 2)
 })

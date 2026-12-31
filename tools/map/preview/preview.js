@@ -37,7 +37,7 @@ function overview(map) {
             : e[i] < 134
               ? [63, 143, 196]
               : C[
-                  map.world.land[map.images.land[(y * 2 * map.W * 2 + x * 2) * 4]]
+                  map.world.land[map.images.land[y * 2 * map.W * 2 + x * 2]]
                 ]
       const l =
         1 +
@@ -87,10 +87,22 @@ function overview(map) {
   return c
 }
 
+// The pieces of the ground that were drawn so far.
+const pieces = new Map()
+function piece(map, u, v) {
+  const key = u + ',' + v + ',' + map.season
+  let c = pieces.get(key)
+  if (!c) {
+    pieces.set(key, (c = map.ground(u * CHUNK, v * CHUNK, CHUNK)))
+    if (pieces.size > 160) pieces.delete(pieces.keys().next().value)
+  }
+  return c
+}
+
 // Everything in view, from back to front. `extra` are the cars and people: { c, x, y, base }.
 function drawMap(map, g, cx, cy, w, h, extra) {
   for (let v = Math.max(0, Math.floor(cy / CHUNK)); v * CHUNK < Math.min(cy + h, map.H * M); v++)
-    for (let u = Math.max(0, Math.floor(cx / CHUNK)); u * CHUNK < Math.min(cx + w, map.W * M); u++) put(g, map.chunk(u, v), u * CHUNK - cx, v * CHUNK - cy);
+    for (let u = Math.max(0, Math.floor(cx / CHUNK)); u * CHUNK < Math.min(cx + w, map.W * M); u++) put(g, piece(map, u, v), u * CHUNK - cx, v * CHUNK - cy);
   map.ripples(performance.now() / 1000, cx, cy, w, h, (x, y, dx, dy, a) => {
     g.globalAlpha = a * .75;
     for (let i = 0; i < 6; i++) R(g, half(x + dx * i) - cx, half(y + dy * i) - cy, i === 2 || i === 3 ? 1.5 : 1, .5, '#e6f7fc');
@@ -102,8 +114,8 @@ function drawMap(map, g, cx, cy, w, h, extra) {
 
 (async () => {
   const $ = id => document.getElementById(id), view = $('view'), out = view.getContext('2d');
-  const pixels = async src => { const i = new Image(); i.src = src; await i.decode(); const [c, g] = raw(i.width, i.height); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
-  const [world, land, edges, walks, heights] = await Promise.all([fetch('world.json').then(r => r.json()), pixels('land.png'), pixels('edges.png'), pixels('walks.png'), pixels('height.png')]);
+  const pixels = async (src, bytes = 4) => { const i = new Image(); i.src = src; await i.decode(); const [c, g] = raw(i.width, i.height); g.drawImage(i, 0, 0); const { data } = g.getImageData(0, 0, i.width, i.height); return bytes === 4 ? data : data.filter((_, n) => n % 4 === 0); };
+  const [world, land, edges, walks, heights] = await Promise.all([fetch('world.json').then(r => r.json()), pixels('land.png', 1), pixels('edges.png'), pixels('walks.png', 1), pixels('height.png')]);
   const today = momentOf(wallClock(new Date())), fireworks = new Fireworks();
   // The feasts to choose from; it begins with the one of today.
   const feasts = [['Alltag', false, 0, 0], ['Advent', true, 0, 0], ['Silvester', true, 1.5, 1]];
@@ -178,7 +190,7 @@ function drawMap(map, g, cx, cy, w, h, extra) {
     // Prepare what comes next, one piece per frame.
     const dx = driving ? Math.sign(Math.round(car.vx / 30)) : 0, dy = driving ? Math.sign(Math.round(car.vy / 30)) : 0;
     if (dx || dy) ahead: for (let v = Math.floor((cy + dy * CHUNK) / CHUNK); v * CHUNK < cy + dy * CHUNK + h; v++) for (let u = Math.floor((cx + dx * CHUNK) / CHUNK); u * CHUNK < cx + dx * CHUNK + w; u++)
-      if (u >= 0 && v >= 0 && u < map.W * M / CHUNK && v < map.H * M / CHUNK && !map.chunks.has(u + ',' + v)) { map.chunk(u, v); break ahead; }
+      if (u >= 0 && v >= 0 && u < map.W * M / CHUNK && v < map.H * M / CHUNK && !pieces.has(u + ',' + v + ',' + map.season)) { piece(map, u, v); break ahead; }
   }
   const puff = (() => { const [c, q] = mk(7, 7); q.globalAlpha = .5; disc(q, 3, 3, 3, 3, '#f4f0e6'); return c; })();
   $('mini').width = map.W / 4; $('mini').height = map.H / 4;

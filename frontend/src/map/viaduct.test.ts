@@ -13,9 +13,7 @@ test('a deck is cut into pieces without gaps', () => {
   for (const pair of viaducts!) {
     const parts = spans(pair)
     expect(parts[0].x).toBe(parts[0].from)
-    parts
-      .slice(1)
-      .forEach((s, i) => expect(s.x).toBe(parts[i].x + parts[i].w))
+    parts.slice(1).forEach((s, i) => expect(s.x).toBe(parts[i].x + parts[i].w))
     const last = parts.at(-1)!
     expect(last.x + last.w).toBe(last.to)
     for (const s of parts) expect(s.w).toBeLessThanOrEqual(256)

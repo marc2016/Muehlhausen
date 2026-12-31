@@ -29,12 +29,13 @@ const HOUSES = [house(30, 40), house(90, 40), house(150, 40)]
 
 function village(changes: Partial<World> = {}, half = 4) {
   const picture = (value: (x: number, y: number) => number[]) => {
-    const data = new Uint8ClampedArray(SIZE * SIZE * 4)
+    const bytes = value(0, 0).length,
+      data = new Uint8ClampedArray(SIZE * SIZE * bytes)
     for (let y = 0; y < SIZE; y++)
       for (let x = 0; x < SIZE; x++)
         data.set(
           value(x + 0.5, y + 0.5).map((d) => 128 + d * 20),
-          (y * SIZE + x) * 4,
+          (y * SIZE + x) * bytes,
         )
     return data
   }
@@ -71,7 +72,7 @@ function village(changes: Partial<World> = {}, half = 4) {
       ...changes,
     },
     {
-      land: new Uint8ClampedArray(SIZE * SIZE * 16),
+      land: new Uint8ClampedArray(SIZE * SIZE * 4),
       edges: picture((_x, y) => [6, Math.abs(y - 60) - half, 6, 0]),
       walks: picture((_x, y) => [Math.abs(y - 60) - 7]),
       heights: new Uint8ClampedArray((SIZE / 4 + 1) ** 2 * 4),

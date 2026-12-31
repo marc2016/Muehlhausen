@@ -23,7 +23,7 @@ export async function start(page: Page): Promise<number> {
     let tapped = 0
     addEventListener('pointerup', () => (tapped ||= performance.now()), true)
     new MutationObserver((_, observer) => {
-      if (!document.querySelector('.hud')) return
+      if (!document.querySelector('canvas[data-shown]')) return
       observer.disconnect()
       // The frame that is being drawn now is on the screen when the next one begins.
       requestAnimationFrame(() =>
@@ -31,7 +31,7 @@ export async function start(page: Page): Promise<number> {
           () => (window.startTook = performance.now() - tapped),
         ),
       )
-    }).observe(document, { childList: true, subtree: true })
+    }).observe(document, { attributes: true, childList: true, subtree: true })
   })
   await page.goto(ADDRESS)
   await expect(page.locator('canvas')).toBeVisible()
@@ -44,7 +44,8 @@ export async function start(page: Page): Promise<number> {
   })
   // The street and the clock are filled in by the running map, not when it is built.
   await expect(page.locator('.hud-place strong')).not.toBeEmpty()
-  expect(await colours(page), 'the map is drawn').toBeGreaterThan(30)
+  // It fades in.
+  await expect.poll(() => colours(page), 'the map is drawn').toBeGreaterThan(30)
   return page.evaluate(() => window.startTook!)
 }
 
