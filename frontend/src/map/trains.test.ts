@@ -45,16 +45,19 @@ const trains = (of = world) => new Trains({ world: of } as GameMap),
 const START = PERIOD * 100,
   east = (metres: number) => START + (metres * M) / 240
 
-test('four trains per round, each on the right-hand track', () => {
+test('four trains per round on the line, each on the right-hand track', () => {
   const t = trains(real),
     trackOf = real.rails.map((line) => new Track(line)),
     seen = new Set<string>()
   for (let s = 0; s < PERIOD; s++) {
     t.update(START + s, nobody)
     for (const { key, track, train } of t.running) {
+      if (track.round) continue
       seen.add(key.split(',')[0])
       // On right-hand traffic the other track is to the left.
-      const other = trackOf.find((o) => o.long !== track.long)!
+      const other = trackOf
+        .slice(0, 2)
+        .find((o) => Math.abs(o.long - track.long) > 1e-6)!
       expect(track.locate(...other.point(other.long / 2)).across).toBeLessThan(
         0,
       )
@@ -171,7 +174,7 @@ test('only the regional train stops, with its middle at the platform', () => {
   for (let s = 0; s < PERIOD; s += 0.5) {
     t.update(START + s, nobody)
     for (const { key, track, head, train, pace } of t.running) {
-      if (pace > 0.001) continue
+      if (pace > 0.001 || track.round) continue
       stood.set(key.split(',')[0], (stood.get(key.split(',')[0]) ?? 0) + 0.5)
       expect(train.wagons).toBe(PASSENGER)
       const [x0, , x1] = real.platforms![track.point(0)[0] > 0 ? 0 : 1]
@@ -186,27 +189,114 @@ test('only the regional train stops, with its middle at the platform', () => {
     expect(Math.abs(long - STAND)).toBeLessThan(1.1)
 })
 
-test('the gates are down before a train is at the crossing', () => {
+test('the gates of every crossing are down before a train is there', () => {
   const t = trains(real),
     gates = new Gates({ world: real, season: 'sommer' }),
-    [{ busy }] = t.closings().filter(({ x }) => Math.abs(x / M - 1150) < 5),
-    [a, b] = gates.list
-  let open = 0
+    closings = t.closings(),
+    pairs = gates.list.flatMap((a, i) =>
+      i % 2
+        ? []
+        : {
+            pair: [a, gates.list[i + 1]],
+            x: a.middle[0],
+            y: a.middle[1],
+            // What the post and the winter service plan with
+            busy: closings.find(
+              (c) => Math.hypot(c.x - a.middle[0], c.y - a.middle[1]) < 5 * M,
+            )!.busy,
+            open: 0,
+            passed: 0,
+          },
+    )
+  expect(pairs).toHaveLength(5)
   for (let s = -20; s < PERIOD; s += 0.1) {
     t.update(START + s, nobody)
     gates.update(START + s, (x, y) => t.closed(x, y))
-    const down = gates.list.every((g) => g.down === 1),
-      there = t.running.some(({ track, head, train }) => {
-        const { at } = track.locate((a.x + b.x) / 2, (a.y + b.y) / 2)
-        return at < head + 4 * M && at > head - train.long
+    for (const p of pairs) {
+      const there = t.running.some(({ track, head, train }) => {
+        const { at, far } = track.locate(p.x, p.y),
+          on = track.seen(at, head)
+        return far < 5 * M && on < head + 4 * M && on > head - train.long
       })
-    if (there) expect(down).toBe(true)
-    if (s >= 0 && a.down === 0) open += 0.1
-    // What the post and the winter service plan with is true.
-    const planned = busy.some(([from, to]) =>
-      [0, PERIOD].some((p) => s + p > from && s + p < to),
-    )
-    if (s >= 0 && there) expect(planned).toBe(true)
+      if (there) expect(p.pair.every((g) => g.down === 1)).toBe(true)
+      if (s < 0) continue
+      if (p.pair[0].down === 0) p.open += 0.1
+      if (!there) continue
+      p.passed++
+      expect(
+        p.busy.some(([from, to]) =>
+          [-PERIOD, 0, PERIOD].some((q) => s + q > from && s + q < to),
+        ),
+      ).toBe(true)
+    }
   }
-  expect(open).toBeGreaterThan(PERIOD / 2)
+  for (const { open, passed } of pairs) {
+    expect(passed).toBeGreaterThan(0)
+    expect(open).toBeGreaterThan(PERIOD / 2)
+  }
+})
+
+test('one train goes round the village and stops at both stations', () => {
+  const t = trains(real),
+    stops = new Set<number>(),
+    places: [number, number][] = []
+  for (let s = 0; s <= PERIOD; s += 0.5) {
+    t.update(START + s, nobody)
+    const { track, head, train, pace } = t.running.find((r) => r.track.round)!
+    places.push(track.point(head))
+    if (pace > 0.001) continue
+    const [x, y] = track.point(head - train.long / 2).map((v) => v / M)
+    stops.add(
+      real.platforms!.findIndex(
+        ([a, b, c, d]) => Math.hypot((a + c) / 2 - x, (b + d) / 2 - y) < 0.1,
+      ),
+    )
+  }
+  expect(stops).toEqual(new Set([0, 2]))
+  // After one period it is where it was, without a jump on the way.
+  const [first, last] = [places[0], places.at(-1)!]
+  expect(Math.hypot(first[0] - last[0], first[1] - last[1])).toBeLessThan(1)
+  for (let i = 1; i < places.length; i++)
+    expect(
+      Math.hypot(
+        places[i][0] - places[i - 1][0],
+        places[i][1] - places[i - 1][1],
+      ),
+    ).toBeLessThan(100)
+})
+
+test('trains on the same track keep far apart', () => {
+  const t = trains(real),
+    [line] = real.rails.map((l) => new Track(l))
+  for (let s = 0; s < PERIOD; s += 1) {
+    t.update(START + s, nobody)
+    // Where each train is on the northern track, which the loop shares
+    const on = t.running.flatMap(({ track, head, train }) => {
+      const at = [0, 0.25, 0.5, 0.75, 1]
+        .map((k) => head - train.long * k)
+        .filter((k) => track.round || (k >= 0 && k <= track.long))
+        .map((k) => line.locate(...track.point(k)))
+        .filter(({ far }) => far < M)
+        .map((p) => p.at)
+      return at.length ? [at] : []
+    })
+    for (const [i, a] of on.entries())
+      for (const b of on.slice(i + 1))
+        expect(
+          Math.min(...a.flatMap((x) => b.map((y) => Math.abs(x - y)))),
+        ).toBeGreaterThan(200 * M)
+  }
+})
+
+test('places near a track are found without looking at all of it', () => {
+  const track = new Track(real.loop!, true)
+  let far = 0
+  for (let x = 0; x < real.width * M; x += 170)
+    for (let y = 0; y < real.height * M; y += 170)
+      if (!track.nearby(x, y)) {
+        far++
+        expect(track.locate(x, y).far).toBeGreaterThan(200)
+      }
+  // Most of the map has nothing to do with it.
+  expect(far * 170 ** 2).toBeGreaterThan(0.7 * real.width * real.height * M * M)
 })

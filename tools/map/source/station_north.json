@@ -1,0 +1,19 @@
+{
+  "note": "The second station, on the loop in the north, east of the Heerener Straße, drawn by hand in metres on the map. It does not exist in reality.",
+  "platforms": [{"track": 2, "from": 688, "to": 745, "depth": 3.5}],
+  "building": {"x": 709, "y": 121, "w": 22, "h": 8, "form": "halle", "wall": "rot", "roof": "rot", "floors": 2, "shape": "gabled", "ridge": "front", "look": "station"},
+  "square": [676.4, 120.5, 733, 140],
+  "bus_bays": [],
+  "road": [676, 113.5, 702, 120],
+  "gates": [],
+  "place": {"name": "Bahnhof Mühlhausen Nord", "x": 720, "y": 131},
+  "things": [
+    ["station_canopy", 720, 130.6, "Mühlhausen Nord"],
+    ["station_sign", 698, 131.4, "Mühlhausen Nord"], ["station_sign", 739, 131.4, "Mühlhausen Nord"],
+    ["station_lamp", 692, 131.6], ["station_lamp", 705.5, 131.6], ["station_lamp", 734, 131.6], ["station_clock", 701.5, 130.8], ["luggage_cart", 734, 129.6],
+    ["bench", 712.4, 130.2], ["bench", 727.6, 130.2], ["planter", 715.6, 130], ["planter", 724.4, 130],
+    ["bicycle_parking", 704, 123.2], ["bench", 696, 122.6], ["waste_basket", 698.4, 122.6], ["street_lamp", 690, 122.8], ["parking_sign", 684, 112.6],
+    ["car", 692, 118.4], ["car", 697, 118.4],
+    ["tree", 706, 114], ["tree", 736, 122], ["bush", 733.5, 126], ["bush", 740, 126]
+  ]
+}

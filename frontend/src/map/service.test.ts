@@ -89,16 +89,20 @@ test('the vehicles drive slowly, and come by at whole rounds of the trains', () 
 })
 
 test('no vehicle is on the level crossing with a train', () => {
-  expect(closings).toHaveLength(1)
-  expect(closings[0].busy).toHaveLength(4)
-  const [c] = closings
-  let crossed = 0
-  for (const i of indices)
-    if (Math.hypot(round.x[i] - c.x, round.y[i] - c.y) < CLEAR - 10) {
-      crossed++
-      expect(open(c, round.time[i], 0)).toBe(true)
-    }
-  expect(crossed).toBeGreaterThan(0)
+  // One on the main line, where all trains pass, and those of the loop
+  expect(closings.map(({ busy }) => busy.length)).toEqual(
+    expect.arrayContaining([5, 1, 1, 1, 1, 1]),
+  )
+  expect(closings).toHaveLength(6)
+  for (const c of closings) {
+    let crossed = 0
+    for (const i of indices)
+      if (Math.hypot(round.x[i] - c.x, round.y[i] - c.y) < CLEAR - 10) {
+        crossed++
+        expect(open(c, round.time[i], 0)).toBe(true)
+      }
+    if (c.busy.length > 1) expect(crossed).toBeGreaterThan(0)
+  }
 })
 
 /** A service at a moment when its first vehicle is on an open street. */

@@ -88,6 +88,7 @@ import {
   STATION,
   STATION_WINDOWS,
   stationHouse,
+  stationSign,
 } from './station'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 // Draws the map from land.png, edges.png and world.json with the art of the drafts.
@@ -195,7 +196,10 @@ export interface World {
   works?: Thing[]
   /** Who stands there. */
   guards?: [Role, number, number][]
+  /** The two through tracks, the new part of the loop, then sidings. */
   rails: Point[][]
+  /** The whole way round the village, clockwise; its end leads to its start. */
+  loop?: Point[]
   railBridges: Point[]
   /** The middle of its track from end to end, its side of it and its depth. */
   platforms?: [
@@ -207,7 +211,7 @@ export interface World {
     depth: number,
   ][]
   /**
-   * Gates of level crossings: the post, the way to the east or west, the length
+   * Gates of level crossings: the post, the way (1 east, -1 west, 2 south), the length
    * and the middle of the crossing.
    */
   gates?: [
@@ -406,6 +410,8 @@ export class GameMap {
   private stages: ReadonlyMap<string, Stage> = new Map()
   private until = Infinity
   private deck: Item[] | null = null
+  /** Only the through tracks run over a street on a bridge. */
+  private readonly through: Point[][]
   private readonly windows = new Map<Building, [number, number][]>()
   /** Of the bushes with lights, those that no house hides. */
   private readonly seen = new Map<Placed, boolean>()
@@ -418,6 +424,7 @@ export class GameMap {
     advent = false,
   ) {
     this.world = world
+    this.through = world.rails.slice(0, 2)
     this.images = images
     this.W = world.width
     this.H = world.height
@@ -1161,10 +1168,13 @@ export class GameMap {
             )
               k = rampAt(X - a * 2, Y - b * 2, wide * 2, -w, win)
         for (const deck of platforms) k = platformAt(deck, x, y, win) ?? k
-        if (!k && rd < 10) {
+        if (!k && rd < (w < 3 ? 13 : 10)) {
           const [d, t] = GameMap.along(rails, x, y),
             c = GameMap.rail(d, t)
           if (c) k = rgb(c)
+          // A small bridge of steel carries the track over a stream.
+          else if (w < 3 && rd < 13)
+            k = d < 10 ? rgb(h < 0.2 ? '#4a4038' : '#5b5048') : rgb('#76806a')
         }
         if (!k && r < 0) {
           const [md, mt] = main.length ? GameMap.along(main, x, y) : [99, 0],
@@ -1816,6 +1826,7 @@ export class GameMap {
             ...SMALL,
             ...Object.keys(SIGNS),
             ...Object.keys(STATION),
+            'station_sign',
           ].includes(o.t[0])
         if (!['reeds', 'iris', 'butterbur', 'fern'].includes(o.t[0]))
           disc(
@@ -2003,7 +2014,7 @@ export class GameMap {
     for (const [a, b] of this.world.railBridges) {
       const x0 = a * M,
         w = (b - a) * M,
-        ys = this.near(this.world.rails, x0, -1e6, w, 2e6, 0).flatMap(
+        ys = this.near(this.through, x0, -1e6, w, 2e6, 0).flatMap(
           ([px, py, u, v, len]) => {
             const f = (x: number) => py + (v * (x - px)) / u
             return [
@@ -2015,7 +2026,7 @@ export class GameMap {
       const y0 = (Math.min(...ys) - 34) | 0,
         h = (Math.max(...ys) + 40 - y0) | 0,
         [c, g] = mk(w, h),
-        segs = this.near(this.world.rails, x0, y0, w, h, 60)
+        segs = this.near(this.through, x0, y0, w, h, 60)
       // Between the outer edges of both tracks lies the deck.
       for (let i = 0; i < w; i += 0.5) {
         let top = 1e9,
@@ -2309,7 +2320,7 @@ export class GameMap {
       this.coarse = coarse
     }
   }
-  thing(kind: string, x: number, y: number, more?: string[] | number) {
+  thing(kind: string, x: number, y: number, more?: string[] | string | number) {
     const v = ((x * 7 + y) | 0) % 6,
       sn = this.season === 'winter',
       names: Record<string, string> = {
@@ -2394,7 +2405,17 @@ export class GameMap {
     if (kind === 'pillar')
       return this.sprite(kind, () => ({ c: pillar(sn), dx: 13 }))
     if (kind === 'station_canopy')
-      return this.sprite(kind, () => canopy(sn, this.advent))
+      return this.sprite(kind + (more ?? ''), () =>
+        canopy(sn, this.advent, more as string | undefined),
+      )
+    if (kind === 'station_sign')
+      return this.sprite(kind + (more ?? ''), () => {
+        const [c, g] = mk(120, 40),
+          [w, h] = stationSign(g, sn, more as string | undefined),
+          [d, q] = mk(w, h)
+        put(q, c, 0, 0)
+        return { c: outline(d, '#2f2a20'), dx: (w >> 1) + 1 }
+      })
     if (kind === 'summit')
       return this.sprite(kind + more, () => summit(more as string[], sn))
     if (kind === 'street_sign')
@@ -2649,7 +2670,15 @@ export class GameMap {
             const c = regrown(stage, () => this.whole(k, x, y))
             return { c, dx: c.w / 2 }
           })
-        : this.thing(k, x, y, typeof names === 'string' ? undefined : names)
+        : this.thing(
+            k,
+            x,
+            y,
+            // The name of a bus stop is not written on it, that of a station is.
+            typeof names === 'string' && !k.startsWith('station')
+              ? undefined
+              : names,
+          )
     return at(s, half(x * M - s.dx), half(o.base - s.c.h + 1))
   }
   /** What has become of a tree of the map that was felled; the place is in metres. */

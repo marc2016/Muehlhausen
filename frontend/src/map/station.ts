@@ -235,12 +235,17 @@ export function stationHouse(
   return { c: outline(c, INK), ov: OVER }
 }
 
-function board(g: Ctx, x: number, y: number, w: number) {
+const NAME = 'Mühlhausen'
+/** How wide the board with this name is. */
+const wideOf = (name: string) => Math.max(60, name.length * 5 + 10)
+
+function board(g: Ctx, x: number, y: number, name: string) {
+  const w = wideOf(name)
   R(g, x, y, w, 12, INK)
   R(g, x + 0.5, y + 0.5, w - 1, 11, '#fffbea')
   R(g, x + 1.5, y + 1.5, w - 3, 0.5, '#2b2e38')
   R(g, x + 1.5, y + 10, w - 3, 0.5, '#2b2e38')
-  label(g, 'Mühlhausen', x + w / 2, y + 6.5, 7, '#2b2e38')
+  label(g, name, x + w / 2, y + 6.5, 7, '#2b2e38')
 }
 
 /** How wide the canopy is, and how high its edge hangs. */
@@ -251,7 +256,7 @@ const EDGE = 43
 export const CANOPY_LIGHTS = Array.from({ length: 11 }, (_, i) => i * 16 - 80)
 
 /** The roof before the building on green iron posts, with the name on it. */
-export function canopy(sn: boolean, advent: boolean) {
+export function canopy(sn: boolean, advent: boolean, name = NAME) {
   const [c, g] = mk(CANOPY, 60)
   for (let i = 0; i < CANOPY; i += 0.5)
     for (let j = 0; j < 12; j += 0.5) {
@@ -293,11 +298,24 @@ export function canopy(sn: boolean, advent: boolean) {
     for (const s of [-1, 1])
       line(g, x + 1, 25, x + 1 + s * 6, 18.5, 1, GREEN[1])
   }
-  board(g, CANOPY / 2 - 30, 10, 60)
+  const half = wideOf(name) / 2
+  board(g, CANOPY / 2 - half, 10, name)
   if (advent)
     for (let x = 4; x < CANOPY - 2; x += 5)
-      if (Math.abs(x - CANOPY / 2) > 32) bulb(g, x, 60 - EDGE, x % 10 < 5)
+      if (Math.abs(x - CANOPY / 2) > half + 2) bulb(g, x, 60 - EDGE, x % 10 < 5)
   return { c: outline(c, INK), dx: CANOPY / 2 + 1 }
+}
+
+/** The board with the name of the station, and its size. */
+export function stationSign(g: Ctx, sn: boolean, name = NAME) {
+  const w = wideOf(name)
+  for (const x of [7, w - 10]) {
+    R(g, x, 11, 2, 23, GREEN[1])
+    R(g, x, 11, 0.5, 23, GREEN[2])
+  }
+  board(g, 0, 1, name)
+  if (sn) R(g, 0, 0, w, 1.5, '#fff')
+  return [w, 34]
 }
 
 /** What stands on the platforms; each draws itself and returns its size. */
@@ -312,15 +330,6 @@ export const STATION: Record<string, Draw> = {
     R(g, 5, 0, 4, 1, sn ? '#fff' : GREEN[1])
     R(g, 4, 8, 6, 1, GREEN[1])
     return [14, 46]
-  },
-  station_sign(g, _, sn) {
-    for (const x of [7, 50]) {
-      R(g, x, 11, 2, 23, GREEN[1])
-      R(g, x, 11, 0.5, 23, GREEN[2])
-    }
-    board(g, 0, 1, 60)
-    if (sn) R(g, 0, 0, 60, 1.5, '#fff')
-    return [60, 34]
   },
   station_clock(g, _, sn) {
     R(g, 7, 14, 2, 34, '#5f656e')
