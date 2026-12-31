@@ -7,8 +7,8 @@ type Via = [number, number]
 
 /**
  * The line through the village: from the block at Zum Osterfeld past the
- * Denkmal, the Bruchgärten and the Heerener Straße, over the railway, along
- * Hohlweg and Hellweg and back. The other buses drive it the other way round.
+ * Denkmal, the Bruchgärten and the Heerener Straße to the station, over the
+ * railway, along Hohlweg and Hellweg and back. The other buses drive it the other way round.
  */
 export const LINE: Via[] = [
   [190, 860],
@@ -16,7 +16,7 @@ export const LINE: Via[] = [
   [543, 700],
   [860, 645],
   [980, 850],
-  [772, 1100],
+  [1146, 1050],
   [978, 1210],
   [955, 1400],
   [555, 1335],

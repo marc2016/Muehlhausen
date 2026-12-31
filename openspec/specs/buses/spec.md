@@ -38,3 +38,10 @@ The player SHALL be able to ask for a bus as for any other car. While the player
 #### Scenario: Leave the bus
 - **WHEN** the player has left a bus and gone away
 - **THEN** after a while it drives its line again
+
+### Requirement: Buses stop at the station
+The line SHALL lead past the station in both directions, and buses SHALL stop there without standing on the railway.
+
+#### Scenario: Wait at the station
+- **WHEN** the player waits at the stop "Bahnhof"
+- **THEN** a bus comes and opens its doors there

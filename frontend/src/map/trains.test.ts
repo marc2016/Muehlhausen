@@ -5,7 +5,8 @@ import { expect, test } from 'vitest'
 import type { Drive } from '../vehicles/drive'
 import { FREIGHT, PASSENGER } from '../vehicles/train'
 import { type GameMap, M, type World } from './map'
-import { PERIOD, Track, Trains } from './trains'
+import { Gates } from './gates'
+import { PERIOD, Run, STAND, Track, Trains } from './trains'
 
 const real = JSON.parse(readFileSync('public/map/world.json', 'utf8')) as World
 
@@ -145,4 +146,67 @@ test('has its headlights in front', () => {
   const [front] = t.lamps().filter((l) => l.angle !== undefined)
   expect(front.x / M).toBeCloseTo(299.5)
   expect(front.angle).toBeCloseTo(0)
+})
+
+test('a stop is reached smoothly, and its inverse tells the times', () => {
+  const run = new Run(240, [5000, 9000])
+  let last = run.head(0),
+    speed = 240
+  for (let t = 0.1; t < 90; t += 0.1) {
+    const head = run.head(t),
+      now = (head - last) / 0.1
+    expect(now).toBeGreaterThanOrEqual(-1e-6)
+    expect(Math.abs(now - speed)).toBeLessThan(5)
+    if (now > 1 && head % 1000) expect(run.time(head)).toBeCloseTo(t, 3)
+    last = head
+    speed = now
+  }
+  // It loses the time that it stands, and as much as it brakes once, at each stop.
+  expect(run.time(12000) - 12000 / 240).toBeCloseTo(2 * (STAND + 6))
+})
+
+test('only the regional train stops, with its middle at the platform', () => {
+  const t = trains(real),
+    stood = new Map<string, number>()
+  for (let s = 0; s < PERIOD; s += 0.5) {
+    t.update(START + s, nobody)
+    for (const { key, track, head, train, pace } of t.running) {
+      if (pace > 0.001) continue
+      stood.set(key.split(',')[0], (stood.get(key.split(',')[0]) ?? 0) + 0.5)
+      expect(train.wagons).toBe(PASSENGER)
+      const [x0, , x1] = real.platforms![track.point(0)[0] > 0 ? 0 : 1]
+      expect(track.point(head - train.long / 2)[0] / M).toBeCloseTo(
+        (x0 + x1) / 2,
+        1,
+      )
+    }
+  }
+  expect([...stood.values()]).toHaveLength(2)
+  for (const long of stood.values())
+    expect(Math.abs(long - STAND)).toBeLessThan(1.1)
+})
+
+test('the gates are down before a train is at the crossing', () => {
+  const t = trains(real),
+    gates = new Gates({ world: real, season: 'sommer' }),
+    [{ busy }] = t.closings().filter(({ x }) => Math.abs(x / M - 1150) < 5),
+    [a, b] = gates.list
+  let open = 0
+  for (let s = -20; s < PERIOD; s += 0.1) {
+    t.update(START + s, nobody)
+    gates.update(START + s, (x, y) => t.closed(x, y))
+    const down = gates.list.every((g) => g.down === 1),
+      there = t.running.some(({ track, head, train }) => {
+        const { at } = track.locate((a.x + b.x) / 2, (a.y + b.y) / 2)
+        return at < head + 4 * M && at > head - train.long
+      })
+    if (there) expect(down).toBe(true)
+    if (s >= 0 && a.down === 0) open += 0.1
+    // What the post and the winter service plan with is true.
+    const planned = busy.some(([from, to]) =>
+      [0, PERIOD].some((p) => s + p > from && s + p < to),
+    )
+    if (s >= 0 && there) expect(planned).toBe(true)
+  }
+  expect(open).toBeGreaterThan(PERIOD / 2)
 })
