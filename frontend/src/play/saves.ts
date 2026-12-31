@@ -73,10 +73,13 @@ const versionOf = (response: Response) =>
 
 const isRefused = ({ status }: Response) => status === 401 || status === 403
 
+/** Another tab may have signed in with another account since: then the server refuses. */
+const of = ({ id }: Account) => ({ 'Save-Account': `${id}` })
+
 /** Asks the server for a game. Throws an error if it is away. */
-async function fetchGame(code?: string): Promise<Stored> {
+async function fetchGame(account: Account, code?: string): Promise<Stored> {
   const response = await fetch('/api/save', {
-    headers: code ? { 'Save-Code': code } : {},
+    headers: code ? { 'Save-Code': code } : of(account),
     signal: AbortSignal.timeout(5000),
   })
   if (isRefused(response)) void signInAgain()
@@ -126,10 +129,11 @@ export class Saves {
    * anything. At the start, the player also goes to where they were last.
    */
   async refresh(atStart = false): Promise<boolean> {
-    if (!this.account || this.ended) return false
+    const { account } = this
+    if (!account || this.ended) return false
     return this.alone(async () => {
       try {
-        const stored = await fetchGame()
+        const stored = await fetchGame(account)
         if (this.ended) return false
         return this.take(stored, atStart) || (!stored.game && this.adopt())
       } catch {
@@ -155,11 +159,12 @@ export class Saves {
 
   /** Goes on with a game from before there were accounts. */
   async open(text: string): Promise<'ok' | 'unknown' | 'offline'> {
-    const code = readCode(text)
-    if (!code) return 'unknown'
+    const code = readCode(text),
+      { account } = this
+    if (!code || !account) return 'unknown'
     return this.alone(async () => {
       try {
-        const { game } = await fetchGame(code)
+        const { game } = await fetchGame(account, code)
         if (!game) return 'unknown'
         const revision = Math.max(this.game.revision, game.revision) + 1
         this.game = { ...game, revision }
@@ -188,10 +193,11 @@ export class Saves {
 
   /** Sends what is new to the server, at once or when it is time again. */
   async send(now: number, atOnce = false): Promise<void> {
-    if (!this.account || this.ended) return
+    const { account } = this
+    if (!account || this.ended) return
     if (!atOnce && (this.busy || this.isSent || now < this.next)) return
     this.next = now + PAUSE
-    await this.alone(() => this.put())
+    await this.alone(() => this.put(account))
   }
 
   /** Forgets the game in this browser, and keeps nothing any more. */
@@ -217,7 +223,7 @@ export class Saves {
     }
   }
 
-  private async put() {
+  private async put(account: Account) {
     for (let tries = 0; tries < TRIES && !this.isSent && !this.ended; tries++) {
       const { sync } = this,
         others = Object.entries(this.game.devices ?? {}).filter(
@@ -240,6 +246,7 @@ export class Saves {
           headers: {
             'Content-Type': 'application/json',
             'Save-Version': `${sync.version}`,
+            ...of(account),
           },
           body: JSON.stringify(game),
           // Still arrives when the page is being closed.

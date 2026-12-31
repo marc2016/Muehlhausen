@@ -31,6 +31,8 @@ class SaveController {
 
     /** The version of the saved game, from 1; whoever knows of none sends 0. */
     static final String VERSION = "Save-Version";
+    /** Whose game the page shows. All tabs of a browser share one session, which may have changed. */
+    static final String ACCOUNT = "Save-Account";
     private static final int MAX_BYTES = 16 * 1024;
     private static final Pattern CODE = Pattern.compile("[2-9A-HJ-NP-Z]{16}");
 
@@ -48,8 +50,9 @@ class SaveController {
     }
 
     @GetMapping("/api/save")
-    ResponseEntity<String> load(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token) {
-        Account account = accounts.require(token, Role.PLAYER);
+    ResponseEntity<String> load(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @RequestHeader(name = ACCOUNT, required = false) Long expected) {
+        Account account = require(token, expected);
         return find(account)
             .map(saved -> answer(HttpStatus.OK, saved))
             .orElseGet(() -> answer(HttpStatus.NOT_FOUND, new Saved(null, 0)));
@@ -71,8 +74,9 @@ class SaveController {
 
     @PutMapping("/api/save")
     ResponseEntity<String> save(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
-        @RequestHeader(name = VERSION, required = false) Long known, InputStream body) throws IOException {
-        Account account = accounts.require(token, Role.PLAYER);
+        @RequestHeader(name = VERSION, required = false) Long known,
+        @RequestHeader(name = ACCOUNT, required = false) Long expected, InputStream body) throws IOException {
+        Account account = require(token, expected);
         if (known == null) {
             // A page from before there were versions: it would replace what it has not seen.
             return ResponseEntity.status(HttpStatus.PRECONDITION_REQUIRED).build();
@@ -101,6 +105,15 @@ class SaveController {
             return answer(HttpStatus.CONFLICT, find(account).orElse(new Saved(null, 0)));
         }
         return answer(HttpStatus.NO_CONTENT, new Saved(null, known + 1));
+    }
+
+    /** Refuses whoever is not signed in, or shows the game of another account. */
+    private Account require(String token, Long expected) {
+        Account account = accounts.require(token, Role.PLAYER);
+        if (expected != null && expected != account.id()) {
+            throw new Refusal(HttpStatus.FORBIDDEN, "signed-out");
+        }
+        return account;
     }
 
     private Optional<Saved> find(Account account) {
