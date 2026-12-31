@@ -51,3 +51,43 @@ In the dark a train SHALL have headlights in front, and the coaches of the passe
 #### Scenario: Night train
 - **WHEN** a train comes by at night
 - **THEN** its headlights light the track ahead
+
+### Requirement: The regional train stops at the station
+The regional train SHALL stop beside the platform of its track in both directions, wait there for some seconds and go on. Freight trains SHALL pass through without stopping. All players SHALL see a train at the same place also while it stops.
+
+#### Scenario: Wait on the platform
+- **WHEN** a player waits on a platform for four minutes
+- **THEN** a regional train has slowed down, stood beside the platform and left again
+
+#### Scenario: Freight train
+- **WHEN** a freight train reaches the station
+- **THEN** it passes through at its even speed
+
+### Requirement: Gates close the level crossing
+The level crossing at the Mühlhausener Hellweg SHALL have a gate on each side, which closes before a train comes and opens once it has passed.
+
+#### Scenario: A train comes
+- **WHEN** a train is about to reach the level crossing
+- **THEN** both gates are down before it is there
+
+#### Scenario: A train waits at the station
+- **WHEN** the regional train to the east has just stopped before the level crossing
+- **THEN** the gates are open until it is about to go on
+
+### Requirement: A train runs round the village
+A regional train SHALL always be on its way on the loop around the village, SHALL stop at both stations and SHALL be back at the same place after one period of the timetable. On the part that the loop shares with the main line it SHALL keep far away from the other trains.
+
+#### Scenario: Wait at the station in the north
+- **WHEN** a player waits on the platform of the station Mühlhausen Nord for four minutes
+- **THEN** the train has come from the west, stood beside the platform and gone on to the east
+
+#### Scenario: Shared track
+- **WHEN** the train of the loop runs on the main line
+- **THEN** no other train on the same track is within 200 metres
+
+### Requirement: Gates close the crossings of the loop
+Where the loop crosses an asphalt street there SHALL be gates, which close before the train comes and open once it has passed.
+
+#### Scenario: Drive on the Heerener Straße
+- **WHEN** the train is about to cross the street
+- **THEN** both gates are down before it is there
