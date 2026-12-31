@@ -31,18 +31,42 @@ location / {
 
 ## Admin
 
-Players make an account and sign in before they play. To become the first admin, open the
-game with `#admin` at the end of its address, sign in or make an account, and enter
-`MUEHLHAUSEN_ADMIN_CODE` from `.env`. This also helps if no admin knows their password.
+The admin area is at `/admin/` behind the address of the game, such as
+`https://spiel.example.com/admin/`. It needs no game running and works on a phone.
 
-Admins leave notes and teleport in the village. Under _Tasche_, _Konto_, _Spieler
-verwalten_ they make others moderators or admins, block or delete accounts, set a new
-password for somebody who forgot theirs, and stop or allow new accounts. Moderators can
-only block players.
+Players make an account and sign in before they play. To become the first admin, make an
+account in the game, sign in at `/admin/` and enter `MUEHLHAUSEN_ADMIN_CODE` from `.env`.
+This also helps if no admin knows their password. Opening the game with `#admin` at the end
+of its address does the same.
 
-The game stores names, hashes of passwords, saved games and the day of the last visit, and
-sets a cookie that keeps players signed in. If your server is public, add the legal pages
-that your country asks for, such as an imprint and a privacy notice.
+In the admin area, admins see who plays, make others moderators or admins, rename, block or
+delete accounts, help with forgotten passwords, write mails to players, set the season and
+the time, read the notes from the game, and stop or allow new accounts. A log shows who
+changed what. Moderators see the players and can only block them.
+
+## Mail
+
+The game runs without mails, but players then cannot confirm their address. With them, they
+can set a new password when they forgot theirs, and admins can write to players. You need a mailbox whose
+provider lets programs send through it (SMTP); its help pages name the server and the port,
+and some providers want a password made only for this. Run `sh update.sh` in a terminal,
+which asks for the settings, or put them into `.env` yourself and run `docker compose up -d`:
+
+```bash
+MUEHLHAUSEN_PUBLIC_URL=https://spiel.example.com
+MUEHLHAUSEN_MAIL_HOST=smtp.example.com
+MUEHLHAUSEN_MAIL_PORT=587
+MUEHLHAUSEN_MAIL_USER=spiel@example.com
+MUEHLHAUSEN_MAIL_PASSWORD='the password'
+```
+
+Under _Einstellungen_ the admin area sends a test mail and shows what the mail server
+answered. If mails end up as spam, the domain of the sender needs the SPF and DKIM records
+that the provider describes.
+
+The game stores nicknames, mail addresses, hashes of passwords, saved games and the day of
+the last visit, and sets a cookie that keeps players signed in. If your server is public,
+add the legal pages that your country asks for, such as an imprint and a privacy notice.
 
 ## Update, back up, restore
 

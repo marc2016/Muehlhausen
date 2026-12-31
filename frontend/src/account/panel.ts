@@ -1,15 +1,13 @@
 import { sheet } from '../sheet'
+import { addressForm } from './address'
 import {
   type Account,
   becomeAdmin,
   changePassword,
   deleteAccount,
-  type Role,
   ROLES,
   session,
   signOut,
-  type User,
-  users,
 } from './account'
 
 const ACCOUNT = `
@@ -22,11 +20,14 @@ const ACCOUNT = `
     <div class="notes-row"><button>Admin werden</button></div>
   </form>
   <div class="notes-row">
-    <button type="button" class="account-users" hidden>Spieler verwalten</button>
+    <button type="button" class="account-users" hidden>Admin-Bereich</button>
     <button type="button" class="account-leave">Abmelden</button>
     <button type="button" class="notes-close">Schließen</button>
   </div>
   <p class="notes-state" role="status"></p>
+  <details class="account-mail">
+    <summary>E-Mail-Adresse</summary>
+  </details>
   <details>
     <summary>Passwort ändern</summary>
     <form class="account-password">
@@ -50,21 +51,6 @@ const ACCOUNT = `
       <div class="notes-row"><button>Endgültig löschen</button></div>
     </form>
   </details>`
-
-const USERS = `
-  <h2>Spieler</h2>
-  <form>
-    <label>Name suchen
-      <input type="search" autocomplete="off" spellcheck="false">
-    </label>
-  </form>
-  <label class="users-open" hidden><input type="checkbox"> Neue Konten erlauben</label>
-  <p class="notes-state" role="status"></p>
-  <ol></ol>
-  <div class="notes-row">
-    <button type="button" class="users-more" hidden>Mehr zeigen</button>
-    <button type="button" class="notes-close">Schließen</button>
-  </div>`
 
 /** What the running game does before the player goes. */
 export interface Farewell {
@@ -117,7 +103,10 @@ export function openAccount(account: Account, farewell: Farewell) {
 
   const manage = find('.account-users')
   manage.hidden = account.role === 'player'
-  manage.onclick = () => openUsers(account)
+  // The game goes on in its own tab.
+  manage.onclick = () => window.open('/admin/', 'muehlhausen-admin')
+
+  find('.account-mail').append(addressForm())
 
   const leave = find<HTMLButtonElement>('.account-leave')
   leave.onclick = () =>
@@ -158,144 +147,4 @@ async function attempt(
     say((error as Error).message)
   }
   button.disabled = false
-}
-
-const day = (date: string) => new Date(date).toLocaleDateString('de-DE')
-
-function openUsers(self: Account) {
-  const { panel, say, find } = sheet('Spieler verwalten', USERS, closeAccount),
-    search = find<HTMLInputElement>('input[type=search]'),
-    list = find('ol'),
-    more = find<HTMLButtonElement>('.users-more'),
-    box = find<HTMLInputElement>('.users-open input')
-  let request = 0
-
-  const load = async (from: number) => {
-    const mine = ++request
-    try {
-      const found = await users.list(search.value, from)
-      // Meanwhile something else was searched.
-      if (mine !== request) return
-      if (!from) list.replaceChildren()
-      list.append(...found.users.map(entry))
-      more.hidden = list.childElementCount >= found.total
-      say(`${found.total} ${found.total === 1 ? 'Konto' : 'Konten'}`)
-    } catch (error) {
-      say((error as Error).message)
-    }
-  }
-
-  const entry = (user: User) => {
-    const item = document.createElement('li'),
-      title = document.createElement('strong'),
-      facts = document.createElement('small'),
-      row = document.createElement('div')
-    row.className = 'notes-row'
-    title.textContent = user.name
-    const tell = () =>
-      (facts.textContent = [
-        ROLES[user.role],
-        ...(user.blocked ? ['gesperrt'] : []),
-        `dabei seit ${day(user.createdAt)}`,
-        `zuletzt da ${day(user.seenAt)}`,
-      ].join(' · '))
-    const button = (text: string, work: (it: HTMLButtonElement) => unknown) => {
-      const it = document.createElement('button')
-      it.type = 'button'
-      it.textContent = text
-      it.onclick = () => work(it)
-      row.append(it)
-      return it
-    }
-    tell()
-    item.append(title, facts)
-    if (user.id === self.id) return item
-    item.append(row)
-
-    if (self.role === 'admin' || user.role === 'player') {
-      const verb = () => (user.blocked ? 'Entsperren' : 'Sperren')
-      button(verb(), (it) =>
-        attempt(it, say, async () => {
-          await users.block(user.id, !user.blocked)
-          user.blocked = !user.blocked
-          it.textContent = verb()
-          tell()
-        }),
-      )
-    }
-    if (self.role !== 'admin') return item
-
-    const roles = document.createElement('select')
-    roles.setAttribute('aria-label', `Rolle von ${user.name}`)
-    for (const role of Object.keys(ROLES) as Role[])
-      roles.add(new Option(ROLES[role], role))
-    roles.value = user.role
-    roles.onchange = async () => {
-      try {
-        await users.setRole(user.id, roles.value as Role)
-        user.role = roles.value as Role
-        say(`${user.name} ist jetzt ${ROLES[user.role]}.`)
-      } catch (error) {
-        roles.value = user.role
-        say((error as Error).message)
-      }
-      tell()
-    }
-    row.append(roles)
-
-    /** Runs only when it is pressed twice. */
-    const twice = (text: string, work: () => Promise<void>) => {
-      let sure = false
-      button(text, (it) => {
-        if (sure) return attempt(it, say, work)
-        sure = true
-        it.textContent = 'Wirklich?'
-        setTimeout(() => {
-          sure = false
-          it.textContent = text
-        }, 4000)
-      })
-    }
-    twice('Neues Passwort', async () => {
-      const password = await users.newPassword(user.id),
-        shown = document.createElement('p')
-      shown.textContent = `Neues Passwort für ${user.name}: ${password}\nGib es weiter. Es wird nur dieses Mal gezeigt.`
-      item.querySelector('p')?.remove()
-      item.append(shown)
-    })
-    twice('Löschen', async () => {
-      await users.remove(user.id)
-      item.remove()
-      say(`${user.name} ist gelöscht.`)
-    })
-    return item
-  }
-
-  find('.users-open').hidden = self.role !== 'admin'
-  box.checked = session.registration
-  box.onchange = async () => {
-    try {
-      await users.openRegistration(box.checked)
-      say(
-        box.checked
-          ? 'Neue Konten sind erlaubt.'
-          : 'Neue Konten sind nicht mehr möglich.',
-      )
-    } catch (error) {
-      box.checked = !box.checked
-      say((error as Error).message)
-    }
-  }
-  let typing: ReturnType<typeof setTimeout>
-  search.oninput = () => {
-    clearTimeout(typing)
-    typing = setTimeout(() => void load(0), 300)
-  }
-  find<HTMLFormElement>('form').onsubmit = (event) => {
-    event.preventDefault()
-    void load(0)
-  }
-  more.onclick = () => load(list.childElementCount)
-  show(panel)
-  void load(0)
 }

@@ -698,11 +698,28 @@ canvas {
   margin-top: 12px;
 }
 
-/* Signing in and managing accounts. */
+/* Signing in and the own account. */
 .gate {
+  /* The title sets the place from above, below its sign. */
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
+  transition: top 0.45s ease-out;
+  animation: gate 0.45s ease-out;
+}
+
+@keyframes gate {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 60px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gate {
+    transition: none;
+    animation: none;
+  }
 }
 
 .notes form > h2,
@@ -720,22 +737,33 @@ canvas {
   margin-top: 6px;
 }
 
+.notes a {
+  color: inherit;
+}
+
 .notes summary {
   padding: 10px 0;
   cursor: pointer;
 }
 
-.notes .users-open {
+.notes .check {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.notes .users-open[hidden] {
+.notes .check {
+  font:
+    15px/1.4 system-ui,
+    sans-serif;
+}
+
+.notes .check[hidden] {
   display: none;
 }
 
-.users-open input {
+.notes .check input {
+  flex: none;
   width: 24px;
   height: 24px;
   margin: 0;

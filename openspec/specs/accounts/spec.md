@@ -7,14 +7,22 @@ Defines how players register and sign in, which roles there are and what each ma
 ## Requirements
 
 ### Requirement: Sign in before the game
-On a server the game SHALL let players in only after they registered or signed in with a name and a password, and SHALL keep them signed in for 90 days after their last visit.
+On a server the game SHALL let players in only after they registered with a mail address, a nickname and a password, or signed in with the address or the nickname and the password, and SHALL keep them signed in for 90 days after their last visit. Whoever has an account without an address SHALL enter one before the game starts.
 
 #### Scenario: New player
-- **WHEN** somebody registers with a free name and a password of at least 8 characters
+- **WHEN** somebody registers with a mail address, a free nickname and a password of at least 8 characters
 - **THEN** the game starts, and on the next visit they need not sign in again
 
+#### Scenario: No address
+- **WHEN** somebody registers without a mail address
+- **THEN** no account is made
+
+#### Scenario: Account from before
+- **WHEN** a player whose account has no address opens the game
+- **THEN** the game asks for one, and then starts with the saved game
+
 #### Scenario: Name taken
-- **WHEN** somebody registers with a name that exists, also in other capitals
+- **WHEN** somebody registers with a nickname that exists, also in other capitals
 - **THEN** the game says so and no account is made
 
 #### Scenario: Wrong password
@@ -37,7 +45,7 @@ The game SHALL let players sign out, change their password and delete their acco
 - **THEN** the account and its saved game are gone, from the server and from this browser
 
 ### Requirement: Roles
-Every account SHALL have the role player, moderator or admin, and the server SHALL check it for each request. New accounts are players. Moderators SHALL be able to list accounts and block players; admins SHALL also be able to block moderators and other admins, give roles, set a new random password, delete accounts and stop or allow registering. Nobody SHALL be able to do this to their own account.
+Every account SHALL have the role player, moderator or admin, and the server SHALL check it for each request. New accounts are players. Moderators SHALL be able to list accounts, find them by name, role and state, and block players; admins SHALL also be able to block moderators and other admins, give roles, change names, sign players out, send a link for a new password, set a new random password, delete accounts and stop or allow registering. Nobody SHALL be able to do this to their own account.
 
 #### Scenario: Block a player
 - **WHEN** a moderator blocks a player who is in the village
@@ -54,6 +62,10 @@ Every account SHALL have the role player, moderator or admin, and the server SHA
 #### Scenario: Registering stopped
 - **WHEN** an admin stops new accounts
 - **THEN** nobody can register, and existing players can still sign in
+
+#### Scenario: Improper name
+- **WHEN** an admin gives a player another free name
+- **THEN** the player signs in with the new name and keeps the game
 
 ### Requirement: The first admin
 Whoever is signed in and enters the server's admin code SHALL become an admin.
@@ -72,3 +84,18 @@ The server SHALL store passwords and sessions only as hashes, and pages of other
 #### Scenario: Look into the database
 - **WHEN** somebody reads the database
 - **THEN** they find no password and nothing with which they could sign in
+
+### Requirement: The title makes room for signing in
+When a player starts the game and has to sign in, the logo SHALL slide up and the window for signing in or registering SHALL appear below it. If the screen has no room for both, the logo SHALL leave it while the window is open.
+
+#### Scenario: Start without being signed in
+- **WHEN** a player who is not signed in starts the game from the title
+- **THEN** the logo slides up and the window for signing in appears below it
+
+#### Scenario: Turn back
+- **WHEN** the player closes the window without signing in
+- **THEN** the logo slides back to its place and the game can be started again
+
+#### Scenario: Phone held sideways
+- **WHEN** the window opens on a screen that is too low for the logo and the window
+- **THEN** the logo slides out of view and the window can be used in full
