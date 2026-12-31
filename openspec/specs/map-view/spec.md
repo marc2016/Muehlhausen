@@ -95,7 +95,7 @@ The game SHALL begin to fetch the files of the map when the page opens, not only
 - **THEN** the map opens without fetching its files again
 
 ### Requirement: The pictures of the map are unpacked beside the game
-The pictures that come with the map SHALL be fetched and turned into numbers outside the page's own thread while the title is shown, and SHALL NOT be sent to the graphics chip. Where that is not possible, the game SHALL unpack them itself.
+The pictures that come with the map SHALL be fetched and turned into numbers outside the page's own thread while the title is shown, and SHALL NOT be sent to the graphics chip. Where that is not possible, the game SHALL unpack them itself. The numbers SHALL be exactly those in the files in every browser, so they SHALL NOT be read from a canvas.
 
 #### Scenario: The player taps on the title
 - **WHEN** the map's pictures were unpacked while the title was shown
@@ -104,6 +104,10 @@ The pictures that come with the map SHALL be fetched and turned into numbers out
 #### Scenario: A browser without the means
 - **WHEN** the helper cannot unpack the pictures
 - **THEN** the map fetches and unpacks them itself and looks the same
+
+#### Scenario: A browser that changes what is read from a canvas
+- **WHEN** the browser alters the pixels that a page reads from a canvas
+- **THEN** the map opens and is the same as in any other browser
 
 ### Requirement: Things in front of what moves are looked up once per frame
 Where the game works out which things of the map stand in front of cars, people and animals, it SHALL look up the picture of each thing at most once per frame.

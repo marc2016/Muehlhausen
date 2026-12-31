@@ -6,14 +6,15 @@ import { AUTO, Game, Scale } from 'phaser'
 
 import { listenForErrors } from './debug/errors'
 import { HouseScene } from './HouseScene'
-import { fetchAhead } from './map/files'
+import { fetchMap } from './map/files'
 import { MapScene } from './MapScene'
 import { gameSize, pixelRatio } from './screen'
 import { sound } from './sound/sound'
 import { FONT, TitleScene } from './TitleScene'
 
 listenForErrors()
-void fetchAhead()
+// If it fails, the map tries again.
+fetchMap().catch(() => {})
 
 // Phaser draws text once, so the font has to be there before the first scene.
 // If it cannot be loaded, the game starts with the browser's own font.

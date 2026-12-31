@@ -150,7 +150,7 @@ import {
   weatherAt,
 } from './map/weather'
 import { PX, type Zoom, zooms } from './map/zoom'
-import { fetchedAhead, GREY, IMAGES } from './map/files'
+import { fetchedMap, fetchMap } from './map/files'
 import { pixelRatio } from './screen'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
@@ -481,7 +481,6 @@ export class MapScene extends Scene {
   private bar!: GameObjects.Graphics
   private overview!: Shown
   private keys!: Keys
-  private failed = false
   /** The part of the map in view, in units. */
   private view = { x: 0, y: 0, w: 0, h: 0 }
   /** Where the things were last put into the scene, and when to do it again. */
@@ -550,40 +549,23 @@ export class MapScene extends Scene {
     super('map')
   }
 
-  preload() {
-    this.failed = false
-    this.message('Karte wird geladen ...')
-    this.load.on('loaderror', () => (this.failed = true))
-    // Usually it was fetched while the title was shown.
-    const ahead = fetchedAhead()
-    if (ahead) {
-      if (!this.cache.json.exists('world'))
-        this.cache.json.add('world', ahead.world)
-      return
-    }
-    this.load.json('world', 'map/world.json')
-    for (const name of IMAGES) this.load.image(name, `map/${name}.png`)
-  }
-
   create() {
     this.children.removeAll(true)
-    if (this.failed) {
-      this.message('Karte nicht geladen.\n\nZum Wiederholen\ntippen')
-      const again = () => this.scene.restart()
-      this.input.once('pointerdown', again)
-      this.input.keyboard?.once('keydown', again)
+    // Usually it was fetched while the title was shown.
+    const files = fetchedMap()
+    if (!files) {
+      this.message('Karte wird geladen ...')
+      fetchMap().then(
+        () => this.scene.restart(),
+        () => this.offerAgain(),
+      )
       return
     }
-    // Usually a helper has unpacked the pictures while the title was shown.
-    const ahead = fetchedAhead()?.pixels,
-      [land, edges, walks, heights] = IMAGES.map(
-        (name) =>
-          ahead?.[name] ?? this.pixels(name, GREY.includes(name) ? 1 : 4),
-      )
+    const { land, edges, walks, height: heights } = files.pixels
     this.moment = this.clock.moment()
     this.meant = this.forecast()
     this.weather = { ...this.meant }
-    const world = this.cache.json.get('world') as World
+    const world = files.world as World
     // Parked cars can be driven, so they are not part of the map.
     const still = {
         ...world,
@@ -3717,32 +3699,13 @@ export class MapScene extends Scene {
     this.cameras.main.fadeIn(200)
   }
 
-  /**
-   * Reads the colours of a loaded picture, which is then no longer needed: all
-   * four `bytes` of each pixel or, of a picture in shades of grey, only one.
-   */
-  private pixels(name: string, bytes: 1 | 4) {
-    const image = this.textures.get(name).getSourceImage() as HTMLImageElement,
-      { width, height } = image,
-      all = new Uint8ClampedArray(width * height * bytes),
-      canvas = document.createElement('canvas'),
-      // In strips, because all at once would take a lot of memory for a moment.
-      strip = 256
-    canvas.width = width
-    canvas.height = strip
-    const g = canvas.getContext('2d', { willReadFrequently: true })!
-    for (let y = 0; y < height; y += strip) {
-      const h = Math.min(strip, height - y)
-      g.clearRect(0, 0, width, strip)
-      g.drawImage(image, 0, -y)
-      const { data } = g.getImageData(0, 0, width, h)
-      if (bytes === 4) all.set(data, y * width * 4)
-      else
-        for (let i = 0, o = y * width; i < width * h; i++)
-          all[o + i] = data[i * 4]
-    }
-    this.textures.remove(name)
-    return all
+  /** The map could not be fetched. */
+  private offerAgain() {
+    this.children.removeAll(true)
+    this.message('Karte nicht geladen.\n\nZum Wiederholen\ntippen')
+    const again = () => this.scene.restart()
+    this.input.once('pointerdown', again)
+    this.input.keyboard?.once('keydown', again)
   }
 
   private message(text: string) {
