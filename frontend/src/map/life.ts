@@ -69,6 +69,8 @@ export class Life {
   private opened = false
   /** Looking for a way takes long, so only one of them does it in each picture. */
   private readonly looks = { left: 0 }
+  /** How many in a row found no way to where help is needed. */
+  private lost = 0
 
   /** `obstacles` stop everyone; the game adds parked cars to those of the map. */
   constructor(
@@ -122,7 +124,8 @@ export class Life {
         this.awake.set(home, home.make(this.random))
     }
     this.passers = this.passers.filter((p) => outside(view, p) < FAR * 1.5)
-    this.looks.left = 1
+    // Whoever was sent somewhere since the last picture has looked already.
+    this.looks.left = Math.max(0, Math.min(1, this.looks.left + 1))
     this.invite(view)
     const cars = car ? [car, ...this.traffic] : this.traffic
     for (const c of this.creatures) {
@@ -170,19 +173,25 @@ export class Life {
    */
   help(to: { x: number; y: number }, view: View, words: string): Passer | null {
     const near = this.passers
-      .filter((p) => p.idle && p.distance(to) < HELP)
-      .sort((a, b) => a.distance(to) - b.distance(to))
-    for (const p of near.slice(0, 2)) if (p.send(to, words)) return p
+        .filter((p) => p.idle && p.distance(to) < HELP)
+        .sort((a, b) => a.distance(to) - b.distance(to))
+        .slice(0, 2),
+      // Only one looks for the way at a time; the next call asks another one.
+      who = near[this.lost++ % (near.length + 1)] ?? this.comer(to, view)
+    if (!who?.send(to, words)) return null
+    this.lost = 0
+    if (!this.passers.includes(who)) this.passers.push(who)
+    return who
+  }
+
+  /** Somebody who sets out at a corner out of view. */
+  private comer(to: { x: number; y: number }, view: View): Passer | null {
     const from = this.corners
       .filter((c) => outside(view, c) > NEAR && far(c, to) < 2 * HELP)
       .sort((a, b) => far(a, to) - far(b, to))[0]
     if (!from) return null
-    const next = from.next.find((c) => c.lively) ?? from.next[0],
-      person = Math.floor(this.random() * PEOPLE.length),
-      passer = new Passer(this.map, this.random, from, next, person, this.air)
-    if (!passer.send(to, words)) return null
-    this.passers.push(passer)
-    return passer
+    const next = from.next.find((c) => c.lively) ?? from.next[0]
+    return this.passer(from, next, Math.floor(this.random() * PEOPLE.length))
   }
 
   /** Somebody is no longer on foot. */
@@ -215,7 +224,8 @@ export class Life {
       // Off the corner the start may be in view or blocked; the next picture tries again.
       if (
         !fits(this.map, passer.x, passer.y) ||
-        (this.opened && (outside(view, passer) < NEAR || !this.looks.left)) ||
+        (this.opened &&
+          (outside(view, passer) < NEAR || this.looks.left <= 0)) ||
         !passer.free()
       )
         break
@@ -223,7 +233,7 @@ export class Life {
     }
     this.opened = true
   }
-  private passer(from: Corner, to: Corner, person: number) {
+  private passer(from: Corner, to: Corner, person: number | Look) {
     const { map, random, air, looks } = this
     return new Passer(map, random, from, to, person, air, looks)
   }

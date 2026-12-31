@@ -155,7 +155,9 @@ export function footway(
   goals: Spot[],
   tries = TRIES,
 ): Spot[] | null {
-  const around = map.around?.(from.x, from.y, SIGHT) ?? map
+  // Whoever looks harder gets further, and past more vehicles.
+  const sight = tries > TRIES ? 3 * SIGHT : SIGHT,
+    around = map.around?.(from.x, from.y, sight) ?? map
   const wide = Math.ceil((map.W * M) / GRID) + 1,
     cell = (p: Spot) => [Math.round(p.x / GRID), Math.round(p.y / GRID)],
     spot = (key: number): Spot => ({

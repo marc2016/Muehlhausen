@@ -250,6 +250,7 @@ export class Passer extends Creature {
 
   /** Goes to a place, with a word about it. False if there is no way. */
   send(to: Spot, words: string): boolean {
+    this.looks.left--
     const way = footway(this.map, this, [to], SEARCH)
     if (!way) return false
     this.errand = to
