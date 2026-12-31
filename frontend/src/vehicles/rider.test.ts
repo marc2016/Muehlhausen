@@ -19,12 +19,12 @@ function eyes(kind: KindName, model: Model, heading: number) {
 }
 
 const quarter = HEADINGS / 4,
-  riders = (['bicycle', 'skateboard', 'skates', 'postBike'] as const).flatMap(
-    (kind) => {
-      const { driven, jump = [] }: Kind = KINDS[kind]
-      return [...driven, ...jump].map((model, i) => [kind, i, model] as const)
-    },
-  )
+  riders = (
+    ['bicycle', 'skateboard', 'skates', 'iceskates', 'postBike'] as const
+  ).flatMap((kind) => {
+    const { driven, jump = [] }: Kind = KINDS[kind]
+    return [...driven, ...jump].map((model, i) => [kind, i, model] as const)
+  })
 
 test.each(riders)('the face on a %s fits its direction (%i)', (kind, _, m) => {
   expect(eyes(kind, m, quarter)).toBe(24)

@@ -1,4 +1,5 @@
 import { held } from '../controls'
+import { actionIcon } from '../map/action-icons'
 import type { Action } from '../map/hud'
 
 /** The buttons of the controller. */
@@ -16,7 +17,7 @@ export interface Pad {
 }
 
 const button = (name: Button) =>
-  `<button type="button" class="pad-${name.toLowerCase()}" data-button="${name}" aria-disabled="true"><b>${name}</b><span></span></button>`
+  `<button type="button" class="pad-${name.toLowerCase()}" data-button="${name}" aria-disabled="true"><i></i><b>${name}</b><span></span></button>`
 
 /** The floating controller. The style sheet shows it on touch screens only. */
 export function createPad(parent: HTMLElement): Pad {
@@ -132,6 +133,7 @@ export function createPad(parent: HTMLElement): Pad {
           text = b.querySelector('span')!
         if (text.textContent === label) continue
         text.textContent = label
+        b.querySelector('i')!.dataset.icon = actionIcon(label)
         b.setAttribute('aria-disabled', String(!label))
       }
     },

@@ -1,12 +1,12 @@
 import { recall, remember } from '../storage'
 
-/** What players can hide on small screens. The style sheet does it by the class `no-…`. */
+/** What players can hide on small screens, each with its icon. The style sheet does it by the class `no-…`. */
 export const DISPLAYS = {
-  map: 'Minikarte',
-  place: 'Ort und Uhrzeit',
-  way: 'Wegweiser',
-  help: 'Hilfetexte',
-  chat: 'Neue Nachrichten',
+  map: ['map', 'Minikarte'],
+  place: ['clock', 'Ort und Uhrzeit'],
+  way: ['pin', 'Wegweiser'],
+  help: ['info', 'Hilfetexte'],
+  chat: ['chat', 'Neue Nachrichten'],
 } as const
 export type Display = keyof typeof DISPLAYS
 

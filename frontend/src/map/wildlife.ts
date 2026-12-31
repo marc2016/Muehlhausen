@@ -30,6 +30,7 @@ export class Duck extends Wild {
     return (
       [-3, 3].every((d) => map.water(x + d, y) < -4) &&
       map.water(x, y - 5) < -1 &&
+      !map.ice(x, y) &&
       map.edge(1, x, y) > 8 &&
       map.edge(2, x, y) > 6 &&
       map.walk(x, y) > 6 &&
@@ -488,6 +489,7 @@ export function wildlife(map: GameMap): Home[] {
         : null,
     ),
     ducks = scatter(map, 5, 0.4, 141, (home) =>
+      !map.deep(home.x, home.y) &&
       new Duck(map, zero, home, 0).allowed(home.x, home.y)
         ? {
             ...home,

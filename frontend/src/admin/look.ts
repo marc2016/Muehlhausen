@@ -38,6 +38,7 @@ export class LookAround {
     const { button } = this
     button.type = 'button'
     button.className = 'hud-back'
+    button.dataset.icon = 'person'
     button.textContent = 'Zurück zur Figur'
     button.onclick = end
     hud.append(button)
@@ -107,7 +108,7 @@ export const lookPart =
     part.innerHTML = `
       <h2>Umblick</h2>
       <p>Die ganze Karte ansehen, ohne zu laufen. Deine Figur bleibt stehen.</p>
-      <button type="button">Umsehen</button>`
+      <button type="button" data-icon="eye">Umsehen</button>`
     part.querySelector('button')!.onclick = () => {
       part
         .closest('.notes')

@@ -34,7 +34,7 @@ export const showNotes: Page = (place) => {
                 'div',
                 { className: 'row between' },
                 h('p', {}, count(notes.length, 'Notiz', 'Notizen')),
-                button('Alle kopieren', () => copy(notes), 'plain'),
+                button('copy', 'Alle kopieren', () => copy(notes), 'plain'),
               ),
               ...notes.map(entry),
             ]
@@ -60,6 +60,7 @@ export const showNotes: Page = (place) => {
           `${placeText(note)}. ${moment(note.at)}, Version ${note.version}`,
         ),
         button(
+          'trash',
           'Löschen',
           async (it) => {
             if (

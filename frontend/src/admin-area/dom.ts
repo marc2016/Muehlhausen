@@ -54,11 +54,12 @@ export async function attempt(
 }
 
 export function button(
+  icon: string,
   text: string,
   work: (it: HTMLButtonElement) => unknown,
   className = '',
 ) {
-  const it = h('button', { type: 'button', className }, text)
+  const it = h('button', { type: 'button', className, 'data-icon': icon }, text)
   it.onclick = () => work(it)
   return it
 }
@@ -80,7 +81,12 @@ export function dialog(label: string, className: string, ...content: Child[]) {
 }
 
 /** Asks before something that cannot be undone or reaches many. */
-export function confirmed(title: string, text: string, verb: string) {
+export function confirmed(
+  title: string,
+  text: string,
+  verb: string,
+  icon = 'trash',
+) {
   return new Promise<boolean>((resolve) => {
     let yes = false
     const it = dialog(
@@ -93,9 +99,10 @@ export function confirmed(title: string, text: string, verb: string) {
         h('p', {}, text),
         h(
           'div',
-          { className: 'row end' },
-          button('Abbrechen', () => it.close(), 'plain'),
+          { className: 'row' },
+          button('cross', 'Abbrechen', () => it.close(), 'plain'),
           button(
+            icon,
             verb,
             () => {
               yes = true
@@ -147,7 +154,7 @@ export async function fill<T>(
   } catch (error) {
     place.replaceChildren(
       h('p', { className: 'empty' }, (error as Error).message),
-      button('Noch einmal', () => fill(place, ask, show), 'plain'),
+      button('again', 'Noch einmal', () => fill(place, ask, show), 'plain'),
     )
   }
 }

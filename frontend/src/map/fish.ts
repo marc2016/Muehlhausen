@@ -33,6 +33,7 @@ const SHADE = 0x0e2c40
 /** Every square of this many metres may hold a few fish. */
 const CELL = 5
 const POND = 0.42
+const LAKE = 0.06
 const STREAM = 0.5
 /** Fish live in the squares up to this many around the view. */
 const MARGIN = 2
@@ -45,6 +46,7 @@ const RING = 1.6
 /** Is the water deep and open enough for a fish? */
 export const swims = (map: GameMap, x: number, y: number) =>
   map.water(x, y) < -4 &&
+  !map.ice(x, y) &&
   // Not where the northern bank hides the water.
   map.water(x, y - 8) < -1 &&
   map.edge(1, x, y) > 6 &&
@@ -437,7 +439,12 @@ export class Shoals {
         y: (v + hash(u, v, 311 + i)) * size,
       }
       if (!swims(map, at.x, at.y)) continue
-      const share = still(map, at.x, at.y) ? POND : STREAM
+      // Far out on a lake there are fewer; nobody could tell them apart there.
+      const share = map.deep(at.x, at.y)
+        ? LAKE
+        : still(map, at.x, at.y)
+          ? POND
+          : STREAM
       if (hash(u, v, 321) > share) return
       const what = kindAt(map, at, () => hash(u, v, 322)),
         // Only small ones swim together.

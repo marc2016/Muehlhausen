@@ -18,6 +18,7 @@ import {
 } from './creatures'
 import { calf } from './farm'
 import { Guard } from './guards'
+import { skaters } from './skaters'
 import { type GameMap, M } from './map'
 import type { Walker } from './player'
 
@@ -743,6 +744,7 @@ export function homes(map: GameMap): Home[] {
   const cows = herds(map),
     all = [
       ...guards(map),
+      ...skaters(map),
       ...residents(map),
       ...cows,
       ...families(map, cows),
