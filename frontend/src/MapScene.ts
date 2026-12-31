@@ -48,6 +48,7 @@ import {
 import { heldOf, numberOf } from './gear/held'
 import {
   frameOf,
+  fuseAt,
   GearEffects,
   Fuses,
   type Holder,
@@ -109,6 +110,7 @@ import { soft } from './marks/soft'
 import { Tools } from './marks/tools'
 import { pile } from './marks/look'
 import { Resident, Residents } from './map/residents'
+import { Reveller, Revellers } from './map/revellers'
 import { type Heap, lying, ROLLED, type Stroke, strokesOf } from './map/slabs'
 import { SlabsView } from './map/slabsview'
 import { Treasures } from './marks/treasures'
@@ -221,6 +223,8 @@ const CHEERS = 40
 const LIVED_IN = '. F: nach hinten ins Wohnmobil gehen. H: hupen'
 /** From so many units away the saw of somebody else is heard. */
 const FAR_SAW = 400
+/** What somebody in a group on New Year's Day has in hand. */
+const SPARKLER: GearSeen = { held: numberOf('sparkler'), on: true }
 /** What the button for the device says when empty hands reach into the snow. */
 const FORM_ONE = 'Schnee'
 /** How the button for a jump on foot looks; the space bar does the same. */
@@ -361,6 +365,8 @@ export class MapScene extends Scene {
   /** What is cleared of snow on foot, and who does it in front of their houses. */
   private slabsView?: SlabsView
   private residents!: Residents
+  /** The groups that light rockets on New Year's Day. */
+  private revellers!: Revellers
   private strokes: Stroke[] = []
   private heaps: Heap[] = []
   private readonly piles = new Map<object, Shown>()
@@ -856,6 +862,14 @@ export class MapScene extends Scene {
       (look, side, step, tool, on) =>
         carrying(pose(look, side, step), look, side, step, tool, on),
     )
+    this.revellers = new Revellers(
+      this.map,
+      this.life.net,
+      this.play.doors,
+      this.fleet.parkedAtFirst(),
+      (look, side, step, what) =>
+        carrying(pose(look, side, step), look, side, step, what, true),
+    )
     this.sweepers = new Service(this.map, this.trains.closings(), SWEEPING)
     let warned = -Infinity
     this.gullies = new Gullies(this.map, this.sweepers, this.fleet.vehicles, {
@@ -1147,6 +1161,7 @@ export class MapScene extends Scene {
         ...this.gates.view(this.view),
         ...service,
         ...this.clearing.view(this.fleet.snowy),
+        ...this.revellers.items(),
         ...this.post.view(this.view),
         ...this.loans.view(this.man),
         ...this.shadows(),
@@ -1314,6 +1329,7 @@ export class MapScene extends Scene {
       ...this.post.couriers,
       ...this.buses.waiting,
       ...this.neighbours(),
+      ...this.celebrants(seconds),
     ]
     traffic.update(
       seconds,
@@ -1660,6 +1676,22 @@ export class MapScene extends Scene {
     )
   }
 
+  /** Who stands together and lights rockets now. */
+  private celebrants(seconds: number) {
+    const { revellers, moment, fleet } = this
+    revellers.update(
+      seconds,
+      { share: moment.groups, rate: moment.lit, dark: moment.night > 0.5 },
+      this.view,
+      this.man,
+      (x, y) => fleet.taken(x, y),
+      (x, y) => {
+        if (this.inSight(x, y)) this.fireworks.light(x, y)
+      },
+    )
+    return revellers.out
+  }
+
   /** Who clears the pavement now; the player hears those close by. */
   private neighbours() {
     const { residents, man } = this
@@ -1749,7 +1781,8 @@ export class MapScene extends Scene {
       if (
         (who instanceof Passer ||
           who instanceof Courier ||
-          who instanceof Resident) &&
+          who instanceof Resident ||
+          who instanceof Reveller) &&
         !who.gone &&
         near(who)
       )
@@ -1993,6 +2026,12 @@ export class MapScene extends Scene {
         lamps.push(...sparklerLight(walker, gear, performance.now() / 1000))
     }
     lamps.push(...this.fireworks.lamps(), ...this.eve.lamps(view))
+    lamps.push(...this.revellers.lamps())
+    // From far away the lanterns beside them are enough.
+    if (this.coarse <= 2)
+      for (const who of this.revellers.out)
+        if (who.held === 'sparkler')
+          lamps.push(...sparklerLight(who, SPARKLER, performance.now() / 1000))
     if (gloom > 0.5) lamps.push(...this.toysView.lamps())
     lamps.push(...this.lanterns.lamps())
     return lamps.map((lamp) => ({
@@ -2831,7 +2870,8 @@ export class MapScene extends Scene {
         !who.gone &&
         (who instanceof Passer ||
           who instanceof Courier ||
-          who instanceof Resident)
+          who instanceof Resident ||
+          who instanceof Reveller)
       )
         list.push({
           body: who,
@@ -3136,17 +3176,21 @@ export class MapScene extends Scene {
 
   /** Sends a rocket up from somebody's hand, if it can be seen from here. */
   private launch(man: Walker) {
-    const { view } = this,
-      [dx, dy] = TIPS.fuse[man.side],
+    const [dx, dy] = TIPS.fuse[man.side],
       x = man.x + dx,
       y = man.y + dy - height(man)
-    if (
+    if (this.inSight(x, y)) this.fireworks.launch(x, y, this.view)
+  }
+
+  /** Can a rocket that starts here be seen? */
+  private inSight(x: number, y: number) {
+    const { view } = this
+    return (
       x > view.x - 60 &&
       x < view.x + view.w + 60 &&
       y > view.y - 60 &&
       y < view.y + view.h + 160
     )
-      this.fireworks.launch(x, y, view)
   }
 
   /** Kites, lines, rings and sparks, and what the player looks through. */
@@ -3182,6 +3226,13 @@ export class MapScene extends Scene {
             heldOf(guest.gear.held) === 'rod' ? castAt(water, guest) : null,
           cutting: this.cutting(guest.gear, guest),
         })
+    if (this.coarse <= 2)
+      this.revellers.out.forEach((who, i) => {
+        if (who.held === 'sparkler')
+          holders.set(`reveller${i}`, { man: who, gear: SPARKLER })
+      })
+    for (const { x, y } of this.revellers.burning())
+      fuseAt(x, y, time, brush(sparks))
     this.drawMoving(
       this.gearEffects.draw(
         holders,

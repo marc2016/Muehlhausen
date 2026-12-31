@@ -283,21 +283,26 @@ function spray({ x, y, side }: Walker, time: number, paint: Paint) {
 
 /** A few sparks that fall from the fuse of a rocket. */
 function fuse({ x, y, side }: Walker, time: number, paint: Paint) {
-  const [dx, dy] = TIPS.fuse[side],
-    now = Math.floor(time * 16)
+  const [dx, dy] = TIPS.fuse[side]
+  fuseAt(x + dx, y + dy, time, paint)
+}
+
+/** The same at any place, such as in a crate. */
+export function fuseAt(x: number, y: number, time: number, paint: Paint) {
+  const now = Math.floor(time * 16)
   for (let i = 0; i < 12; i++) {
     const part = hash(i, now, 1),
       aside = (hash(i, now, 2) - 0.5) * 9 * part
     paint(
-      x + dx + aside,
-      y + dy + part * 9,
+      x + aside,
+      y + part * 9,
       1,
       1,
       part > 0.5 ? 0xffb03a : 0xfff6c8,
       1 - part * 0.5,
     )
   }
-  paint(x + dx - 0.75, y + dy - 0.5, 2, 2, 0xffffff, 1)
+  paint(x - 0.75, y - 0.5, 2, 2, 0xffffff, 1)
 }
 
 const DUST = CHIPS.map((colour) => parseInt(colour.slice(1), 16))
