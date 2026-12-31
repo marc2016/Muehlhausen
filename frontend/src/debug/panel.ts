@@ -31,7 +31,7 @@ const HTML = `
   <details>
     <summary>Alle Werte</summary>
     <dl></dl>
-    <button type="button">Kopieren</button>
+    <button type="button" data-icon="copy">Kopieren</button>
   </details>`
 
 export interface Debug {
@@ -145,8 +145,10 @@ export function createDebug(
       button = document.createElement('button')
     heading.textContent = 'Debug-Informationen'
     button.type = 'button'
-    const label = () =>
-      (button.textContent = panel.isConnected ? 'Ausblenden' : 'Anzeigen')
+    const label = () => {
+      button.dataset.icon = panel.isConnected ? 'hidden' : 'eye'
+      button.textContent = panel.isConnected ? 'Ausblenden' : 'Anzeigen'
+    }
     label()
     button.onclick = () => {
       const isOpen = panel.isConnected

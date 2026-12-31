@@ -11,7 +11,7 @@ const FORM = `
     <input name="password" type="password" autocomplete="current-password" required>
   </label>
   <div class="notes-row">
-    <button>Adresse ändern</button>
+    <button data-icon="mail">Adresse ändern</button>
   </div>
   <p class="address-state" role="status"></p>`
 

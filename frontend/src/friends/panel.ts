@@ -61,9 +61,10 @@ const make = <K extends keyof HTMLElementTagNameMap>(
   return it
 }
 
-const button = (text: string, label: string, run: () => void) => {
+const button = (text: string, label: string, run: () => void, icon = '') => {
   const b = make('button', '', text)
   b.type = 'button'
+  if (icon) b.dataset.icon = icon
   b.setAttribute('aria-label', label)
   b.onclick = run
   return b
@@ -136,26 +137,36 @@ export function createFriends(guide: Guide): FriendsPanel {
       words,
     )
     if (!friend) {
-      const b = button('Dazu', `${name} zu deinen Kontakten`, () => {
-        b.disabled = true
-        void change(
-          friends.add(account),
-          `${name} ist jetzt in deinen Kontakten.`,
-        )
-          // If it did not work, it can be tried again.
-          .finally(() => (b.disabled = false))
-      })
+      const b = button(
+        'Dazu',
+        `${name} zu deinen Kontakten`,
+        () => {
+          b.disabled = true
+          void change(
+            friends.add(account),
+            `${name} ist jetzt in deinen Kontakten.`,
+          )
+            // If it did not work, it can be tried again.
+            .finally(() => (b.disabled = false))
+        },
+        'plus',
+      )
       b.className = 'friends-add'
       it.append(b)
     } else if (chosen === account)
       it.append(
-        button('Entfernen', `${name} aus den Kontakten nehmen`, () => {
-          chosen = null
-          void change(
-            friends.remove(account),
-            `${name} ist nicht mehr in deinen Kontakten.`,
-          )
-        }),
+        button(
+          'Entfernen',
+          `${name} aus den Kontakten nehmen`,
+          () => {
+            chosen = null
+            void change(
+              friends.remove(account),
+              `${name} ist nicht mehr in deinen Kontakten.`,
+            )
+          },
+          'trash',
+        ),
       )
     else if (here) {
       const go = (how: (to: Present) => void) => () => {
@@ -167,8 +178,13 @@ export function createFriends(guide: Guide): FriendsPanel {
         },
         ways = make('div', 'friends-ways')
       ways.append(
-        button('Hinführen', `Zu ${name} hinführen`, go(guide.lead)),
-        button('Teleportieren', `Zu ${name} teleportieren`, go(guide.join)),
+        button('Hinführen', `Zu ${name} hinführen`, go(guide.lead), 'pin'),
+        button(
+          'Teleportieren',
+          `Zu ${name} teleportieren`,
+          go(guide.join),
+          'star',
+        ),
       )
       it.append(ways)
     }
