@@ -86,7 +86,12 @@ export function roomy(map: Obstacles, x: number, y: number) {
 }
 
 /** What the straight way between two places costs, or infinity if it is blocked. */
-export function straight(map: GameMap, a: Spot, b: Spot, around: Obstacles = map) {
+export function straight(
+  map: GameMap,
+  a: Spot,
+  b: Spot,
+  around: Obstacles = map,
+) {
   const long = Math.hypot(b.x - a.x, b.y - a.y),
     n = Math.max(1, Math.ceil(long / 3))
   let sum = 0
