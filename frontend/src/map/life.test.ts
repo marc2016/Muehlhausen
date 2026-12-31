@@ -565,3 +565,18 @@ test('mice live at barns, scurry away and come to someone who stands still', () 
   pass(mouse, 6, man)
   expect(mouse.canBePetted(man)).toBe(true)
 })
+
+test('people cross at a corner and otherwise keep off the street', () => {
+  const { map } = passer([['street_lamp', 40, 26]]),
+    net = corners(map)
+  let street = 0,
+    all = 0
+  for (let i = 0; i < 6; i++) {
+    const one = new Passer(map, numbers((i + 1) * 7919), net[0], net[1], 0)
+    pass(one, 40, nobody, () => {
+      all++
+      if (map.edge(1, one.x, one.y) < 0) street++
+    })
+  }
+  expect(street / all).toBeLessThan(0.05)
+})
