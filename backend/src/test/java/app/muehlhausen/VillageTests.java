@@ -192,6 +192,9 @@ class VillageTests {
         anna.send(move(15, 25, 2).replace("}", "," + camp));
         ben.await(m -> m.contains(camp));
 
+        anna.send(move(16, 26, 2).replace("}", ",\"aboard\":" + benId + "}"));
+        ben.await(m -> m.contains("\"y\":26.0,\"side\":2,\"aboard\":" + benId + "}"));
+
         ben.session.close();
         anna.await(m -> !m.contains("\"id\":" + benId + ","));
     }
@@ -343,6 +346,8 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"trailer\":2}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"pushed\":[{\"vehicle\":2}]}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"load\":{\"vehicle\":2,\"part\":2}}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"aboard\":0}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0},\"aboard\":2}",
         "{\"type\":\"mark\"}",
         "{\"type\":\"mark\",\"kind\":\"house\",\"sort\":0,\"x\":1,\"y\":1}",
         "{\"type\":\"mark\",\"kind\":\"tree\",\"sort\":-1,\"x\":1,\"y\":1}",

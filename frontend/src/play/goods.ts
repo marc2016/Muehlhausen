@@ -417,7 +417,7 @@ export const PAY = {
   /** For each blocked gully, with a job or without. */
   gully: 5,
   /** For each other job done with a vehicle. */
-  jobs: { fire: 10, police: 10 } as Partial<Record<string, number>>,
+  jobs: { fire: 10, police: 10, parcel: 10 } as Partial<Record<string, number>>,
 }
 
 /** What the player keeps of shopping. */

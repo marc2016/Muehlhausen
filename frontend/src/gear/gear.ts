@@ -20,6 +20,7 @@ export const DEVICES = [
   'rocket',
   'skateboard',
   'skates',
+  'umbrella',
 ] as const
 export type Device = (typeof DEVICES)[number]
 
@@ -38,6 +39,7 @@ export const NAMES: Record<Device, string> = {
   rocket: 'Rakete',
   skateboard: 'Skateboard',
   skates: 'Inliner',
+  umbrella: 'Regenschirm',
 }
 
 /** What others see of a player's devices. */
@@ -214,6 +216,8 @@ export class Gear {
         return 'Aufsteigen'
       case 'skates':
         return 'Anziehen'
+      case 'umbrella':
+        return on ? 'Zuklappen' : 'Aufspannen'
       default:
         return null
     }
@@ -277,6 +281,10 @@ export class Gear {
       case 'skateboard':
       case 'skates':
         around.ride(held)
+        break
+      case 'umbrella':
+        this.on = !this.on
+        around.sound('swish')
         break
       case 'binoculars':
       case 'kite':

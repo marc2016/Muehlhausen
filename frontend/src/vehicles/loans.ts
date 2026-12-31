@@ -7,14 +7,18 @@ import { distance, type Drive } from './drive'
 import type { Fleet } from './fleet'
 import { AWAY, type Vehicle } from './parked'
 import type { Spot } from './roads'
+import type { Helper } from './traffic'
 import { ANSWER, ASK, FULL, HANDOVER, YES } from './talk'
 
 /** From so far away somebody can ask, and beyond this they have walked away. */
 const REACH = 20
 const GONE = 60
-/** What nobody uses any more is fetched after so many seconds, out of view. */
+/** What nobody uses any more is fetched after so many seconds. */
 const REST = 300
 const HIDDEN = 100
+/** After so many seconds the driver tries again to get there. */
+const AGAIN = 20
+const BACK = ['So, weiter geht’s!', 'Na, da steht er ja!']
 
 /** Something that drives by timetable and can be lent, such as the parcel van. */
 export interface Regular {
@@ -52,6 +56,14 @@ type Alight = (
   words: string,
 ) => void
 
+/** How the drivers get their vehicles back. */
+export interface Returning {
+  /** The driver sets out from out of view. */
+  fetch(look: Look, to: Spot, view: View, words: string): Helper | null
+  /** Has got in and drives on through the streets. False if there is none. */
+  drive(helper: Helper, v: Vehicle, look: Look): boolean
+}
+
 /** Lends the player what drives by timetable, and brings it back later. */
 export class Loans {
   private request: Request | null = null
@@ -65,17 +77,25 @@ export class Loans {
   private readonly net: Corner[]
   private readonly alight: Alight
   private readonly random: () => number
+  private readonly returning?: Returning
+  /** The drivers on their way back, and seconds until the next one tries. */
+  private readonly coming = new Map<
+    Vehicle,
+    { helper: Helper | null; wait: number }
+  >()
 
   constructor(
     fleet: Fleet,
     net: Corner[],
     alight: Alight,
     random: () => number = Math.random,
+    returning?: Returning,
   ) {
     this.fleet = fleet
     this.net = net
     this.alight = alight
     this.random = random
+    this.returning = returning
   }
 
   /** What the player can ask for from here, if nothing else is nearer. */
@@ -124,10 +144,44 @@ export class Loans {
         const waits = this.request?.what === r && !!r,
           left = fleet.moved(v) || waits ? 0 : (this.idle.get(v) ?? 0) + seconds
         this.idle.set(v, left)
-        // Neither its end here nor its return to the round is seen.
-        if (left > REST && hidden(v) && (!r || hidden(r))) fleet.dismiss(v)
+        if (left <= REST) this.stay(v)
+        else if (hidden(v)) {
+          this.stay(v)
+          fleet.dismiss(v)
+        } else if (r) this.fetch(r, v, seconds, view)
       }
-      if (r) r.away = v.x > AWAY / 2
+      // Its return to the round is not seen either.
+      if (r) r.away = v.x > AWAY / 2 || (r.away && !hidden(r))
+    }
+  }
+
+  /** Somebody uses it again, or it is gone. */
+  private stay(v: Vehicle) {
+    this.coming.get(v)?.helper?.release()
+    this.coming.delete(v)
+  }
+
+  /** The driver walks to the vehicle and drives on with it. */
+  private fetch(r: Regular, v: Vehicle, seconds: number, view: View) {
+    let one = this.coming.get(v)
+    if (!one) this.coming.set(v, (one = { helper: null, wait: 0 }))
+    one.wait -= seconds
+    const { helper } = one
+    if (helper?.state === 'there') {
+      this.coming.delete(v)
+      if (this.returning!.drive(helper, v, r.look)) return
+      helper.release()
+      this.coming.set(v, { helper: null, wait: AGAIN })
+    } else if (helper?.state === 'lost' || (helper && one.wait < -AGAIN)) {
+      helper.release()
+      one.helper = null
+      one.wait = AGAIN
+    } else if (!helper && one.wait <= 0) {
+      const door = this.fleet.beside(v)
+      one.helper =
+        (door && this.returning?.fetch(r.look, door, view, this.pick(BACK))) ??
+        null
+      one.wait = AGAIN
     }
   }
 
