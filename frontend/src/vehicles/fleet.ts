@@ -72,6 +72,8 @@ const FLASH = 0.28
 
 /** The eye of a trailer has to be this close to the hitch. */
 const COUPLING = 28
+/** From this far away the player gets through the door of a motorhome. */
+const DOORSTEP = 11
 
 const workOf = (v: Vehicle) => (KINDS[v.kind] as Kind).work
 /** Lets a machine down for work or lifts it; some unfold and need more room. */
@@ -1220,6 +1222,46 @@ export class Fleet implements Ground {
     // No room at all: the player stays inside.
     this.driven = v
     return false
+  }
+
+  /** Is this a motorhome with nobody in it whose door the player stands at? */
+  home({ x, y }: { x: number; y: number }): Vehicle | undefined {
+    if (this.ridden) return undefined
+    return this.vehicles.find((v) => {
+      if (!(KINDS[v.kind] as Kind).living || !this.waits(v)) return false
+      const [a, b] = this.door(v)
+      return !this.slid.has(v) && Math.hypot(a - x, b - y) < DOORSTEP
+    })
+  }
+
+  /** Can the player go from the wheel to the back of a motorhome now? */
+  get walkable() {
+    const v = this.driven
+    return (
+      !!v &&
+      !!(KINDS[v.kind] as Kind).living &&
+      !this.leaving &&
+      Math.abs(v.speed) <= SLOW
+    )
+  }
+
+  /** Where somebody stands in front of the door of a motorhome. */
+  private door(v: Vehicle) {
+    const { living }: Kind = KINDS[v.kind]
+    return place(v, living!.door, v.size.width / 2 + 8)
+  }
+
+  /** The player steps out of the door of the motorhome they are in, or beside it. */
+  stepOut(man: Walker) {
+    const v = this.driven
+    if (!v) return
+    const [x, y] = this.door(v)
+    v.speed = 0
+    this.driven = null
+    const at = fits(this, x, y) ? { x, y } : this.beside(v)
+    // Without any room they sit at the wheel again.
+    if (at) Object.assign(man, at)
+    else this.driven = v
   }
 
   /** Where somebody can get out, on their own side if there is room. */
