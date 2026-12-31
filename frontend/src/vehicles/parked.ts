@@ -10,6 +10,7 @@ import {
   type Motion,
   rim,
 } from './drive'
+import type { Load } from './haul'
 import { type Kind, type KindName, KINDS } from './kinds'
 
 const DOWN = Math.PI / 2
@@ -31,6 +32,8 @@ export interface Vehicle extends Motion {
   high?: number
   /** ... or on its way up, else down. */
   aloft?: boolean
+  /** The car on its bed, for a tow truck. */
+  load?: Load
 }
 
 /**
@@ -183,5 +186,14 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     const v = add(kind, x * M, y * M, angle, 0)
     if (v && (KINDS[kind] as Kind).flies) v.home = { x: v.x, y: v.y, angle }
   }
+  // A tow truck stands near the start, another between the cars of the car park
+  // on the Hellweg. Go-karts wait near the start and at the sports ground, where
+  // the large car park is empty.
+  add('tow', 865.6 * M, 806 * M, DOWN - 0.17, 0)
+  add('tow', 338.8 * M, 1513.5 * M, -DOWN, 0)
+  add('kart', 835 * M, 780.4 * M, 0, 0)
+  add('kart', 830 * M, 780 * M, 0, 2)
+  for (const [i, colour] of [0, 1, 2].entries())
+    add('kart', (270 + i * 4) * M, 668 * M, -DOWN, colour)
   return all
 }

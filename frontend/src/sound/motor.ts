@@ -115,6 +115,25 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     roll: 0.07,
     rollAt: 560,
   },
+  tow: {
+    idle: 24,
+    full: 80,
+    beat: 0.45,
+    volume: 0.16,
+    dull: 540,
+    roll: 0.06,
+    rollAt: 540,
+  },
+  // Its small engine runs fast and is loud.
+  kart: {
+    idle: 58,
+    full: 210,
+    beat: 0.3,
+    volume: 0.11,
+    dull: 1100,
+    roll: 0.04,
+    rollAt: 900,
+  },
   skateboard: {
     idle: 1,
     full: 1,

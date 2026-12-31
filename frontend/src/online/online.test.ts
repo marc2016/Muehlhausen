@@ -181,3 +181,15 @@ test('others turn the short way round in their vehicle', () => {
   others.receive([{ id: 2, ...at(8) }], 1, 1200)
   expect(others.at(1400).get(2)!.ride).toBeUndefined()
 })
+
+test('a car on a tow truck of others goes up evenly', () => {
+  const others = new Others(),
+    ride = (part: number) => ({
+      vehicle: 3,
+      angle: 0,
+      load: { vehicle: 4, part },
+    })
+  others.receive([{ id: 2, ...at(0), ride: ride(0.2) }], 1, 1000)
+  others.receive([{ id: 2, ...at(0), ride: ride(0.4) }], 1, 1100)
+  expect(others.at(1200).get(2)!.ride!.load!.part).toBeCloseTo(0.3)
+})

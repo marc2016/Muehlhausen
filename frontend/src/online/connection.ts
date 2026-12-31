@@ -14,6 +14,14 @@ export interface Ride {
   /** The trailer behind it, and the direction of that. */
   trailer?: number
   trailerAngle?: number
+  /** The car on a tow truck. */
+  load?: {
+    vehicle: number
+    /** 0 is on the ground, 1 on the bed. */
+    part: number
+    /** Does it point to the back of the truck? */
+    turned?: true
+  }
 }
 
 /** Where a player is, in the units of the map. */
