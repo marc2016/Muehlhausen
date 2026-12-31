@@ -60,7 +60,7 @@ const RISE = 3
 const BARE = new Set(['yard', 'gravel', 'sand', 'pitch'])
 
 /** An x and a y in metres. */
-type Point = [number, number]
+export type Point = [number, number]
 /**
  * A thing on the map: kind and position, for street signs the names, and for
  * traffic lights a number: lights with different numbers take turns.

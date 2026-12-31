@@ -104,6 +104,11 @@ export class VillageClock {
       : new Date(start + ((at - since!) * REAL_DAY) / dayMinutes)
   }
 
+  /** The real time in milliseconds, the same for all players of a server. */
+  real(): number {
+    return Date.now() + this.behind
+  }
+
   moment(): Moment {
     return momentOf(this.now(), this.setting.season)
   }

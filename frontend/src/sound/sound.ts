@@ -22,6 +22,7 @@ interface Running {
   noise: AudioBuffer
   motor: Motor
   stream: GainNode
+  train: GainNode
   music: Music
 }
 
@@ -46,6 +47,7 @@ export class Sound {
     pace: 0,
   }
   private water = 0
+  private rails = 0
 
   /** Waits for the first tap or key, before which browsers allow no sound. */
   listen() {
@@ -102,6 +104,14 @@ export class Sound {
     r?.stream.gain.setTargetAtTime(volume * 0.3, r.ctx.currentTime, 0.3)
   }
 
+  /** The rolling of a train, from 0 to 1. */
+  train(volume: number) {
+    if (!volume && !this.rails) return
+    this.rails = volume
+    const r = this.heard
+    r?.train.gain.setTargetAtTime(volume, r.ctx.currentTime, 0.1)
+  }
+
   /** Nothing is made while nobody could hear it, or it would all come at once. */
   private get heard() {
     const { running, mode } = this
@@ -136,6 +146,8 @@ export class Sound {
   private catchUp() {
     this.heard?.motor.run(this.engine.kind, this.engine.pace)
     this.stream(this.water)
+    const r = this.heard
+    r?.train.gain.setTargetAtTime(this.rails, r.ctx.currentTime, 0.1)
   }
 
   private playMusic() {
@@ -151,7 +163,8 @@ export class Sound {
       limit = ctx.createDynamicsCompressor(),
       effects = ctx.createGain(),
       loud = ctx.createGain(),
-      stream = ctx.createGain()
+      stream = ctx.createGain(),
+      train = ctx.createGain()
     limit.threshold.value = -12
     limit.connect(ctx.destination)
     effects.gain.value = EFFECT
@@ -161,12 +174,16 @@ export class Sound {
     stream.gain.value = 0
     stream.connect(effects)
     murmur(ctx, stream, noise)
+    train.gain.value = 0
+    train.connect(effects)
+    rolling(ctx, train, noise)
     return {
       ctx,
       effects,
       loud,
       noise,
       stream,
+      train,
       motor: new Motor(ctx, effects, noise),
       music: new Music(ctx, loud),
     }
@@ -201,6 +218,37 @@ export function murmur(
     // The two bands must not start at the same place of the noise.
     source.start(0, pace)
     wave.start()
+  }
+}
+
+/** Steel wheels: a low rumble and a hiss that beat as they pass the joints. */
+export function rolling(
+  ctx: BaseAudioContext,
+  to: AudioNode,
+  noise: AudioBuffer,
+) {
+  for (const [hertz, sharp, share, beat] of [
+    [110, 0.8, 0.9, 0.35],
+    [900, 0.9, 0.12, 0.08],
+  ]) {
+    const source = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      gain = ctx.createGain(),
+      joints = ctx.createOscillator(),
+      depth = ctx.createGain()
+    source.buffer = noise
+    source.loop = true
+    filter.type = 'bandpass'
+    filter.frequency.value = hertz
+    filter.Q.value = sharp
+    gain.gain.value = share
+    joints.type = 'triangle'
+    joints.frequency.value = 3.4
+    depth.gain.value = beat
+    joints.connect(depth).connect(gain.gain)
+    source.connect(filter).connect(gain).connect(to)
+    source.start()
+    joints.start()
   }
 }
 
