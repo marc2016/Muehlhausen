@@ -1904,6 +1904,12 @@ export class GameMap {
       rails.length > 0 && GameMap.along(rails, px, py)[0] < 26
   }
 
+  /** How far the nearest track of the railway is; beyond about 30 units just far. */
+  railsFrom(x: number, y: number) {
+    const rails = this.near(this.world.rails, x, y, 1, 1, 30)
+    return rails.length ? GameMap.along(rails, x, y)[0] : Infinity
+  }
+
   /** Is there a house nearby? Only there someone puts lights on a fir. */
   private inGarden(x: number, y: number) {
     return this.world.buildings.some(
