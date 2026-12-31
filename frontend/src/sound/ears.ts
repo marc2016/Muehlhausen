@@ -158,7 +158,12 @@ export class Ears {
   /** Trains that roll by or whistle. */
   rail(trains: Pick<Trains, 'near' | 'whistles'>, man: Walker) {
     const near = trains.near(man)
-    this.sound.train(near ? Math.max(0, 1 - near.far / TRAIN) ** 2 : 0)
+    // A train that stands only hums.
+    this.sound.train(
+      near
+        ? Math.max(0, 1 - near.far / TRAIN) ** 2 * (0.12 + 0.88 * near.pace)
+        : 0,
+    )
     for (const { x, y } of trains.whistles) {
       const far = Math.hypot(x - man.x, y - man.y)
       if (far < WHISTLE)

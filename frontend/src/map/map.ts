@@ -81,6 +81,14 @@ import {
 import type { Role } from './guards'
 import { iceAt, plankAt, posts, rampAt, SHORE } from './lake'
 import { earthAt, REACH, SITE } from './site'
+import {
+  canopy,
+  CANOPY_LIGHTS,
+  platformAt,
+  STATION,
+  STATION_WINDOWS,
+  stationHouse,
+} from './station'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 // Draws the map from land.png, edges.png and world.json with the art of the drafts.
 // One metre is eight units of two pixels. The ground is drawn in chunks when they come into view.
@@ -144,7 +152,7 @@ export interface Building {
    */
   rear?: boolean
   /** What it is on the farm, if it does not look like others of its form. */
-  look?: FarmLook
+  look?: FarmLook | 'station'
 }
 
 /** Homes, the shop, the stable of the cows and the brewery have a room. */
@@ -175,6 +183,27 @@ export interface World {
   guards?: [Role, number, number][]
   rails: Point[][]
   railBridges: Point[]
+  /** The middle of its track from end to end, its side of it and its depth. */
+  platforms?: [
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    side: number,
+    depth: number,
+  ][]
+  /**
+   * Gates of level crossings: the post, the way to the east or west, the length
+   * and the middle of the crossing.
+   */
+  gates?: [
+    x: number,
+    y: number,
+    way: number,
+    long: number,
+    cx: number,
+    cy: number,
+  ][]
   /** The carriageways of the motorway on the ground, with half of their width. */
   motorway?: [number, Point[]][]
   /** The northern and the southern carriageway of each viaduct, from west to east. */
@@ -485,6 +514,8 @@ export class GameMap {
         lake_board: [3.2, 0.5],
         slip_sign: [2.8, 0.5],
         beach_chair: [1.2, 1],
+        station_sign: [3.2, 0.4],
+        luggage_cart: [1.6, 0.8],
         fallen_tree: [5, 1.6],
         fallen_tree_down: [0.9, 9],
       }[t[0]] || [0.3, 0.6]
@@ -505,6 +536,7 @@ export class GameMap {
           'lantern',
           'rose_arch',
           'hammock',
+          'station_canopy',
         ].includes(t[0])
       )
         block(t[1] - a, t[2] - b, a * 2, b)
@@ -1040,6 +1072,13 @@ export class GameMap {
           ),
       jetties = boxes(this.world.jetties),
       slipways = boxes(this.world.slipways),
+      platforms = (this.world.platforms ?? []).filter(
+        ([x0, y0, x1, y1]) =>
+          x0 * M < ox + span &&
+          x1 * M > ox &&
+          Math.min(y0, y1) * M - 60 < oy + span &&
+          Math.max(y0, y1) * M + 60 > oy,
+      ),
       frozen =
         win && this.lakes.some((l) => meets(l, ox, oy, ox + span, oy + span))
     const W2 = this.W * 2,
@@ -1103,6 +1142,7 @@ export class GameMap {
               !(win && w < -6)
             )
               k = rampAt(X - a * 2, Y - b * 2, wide * 2, -w, win)
+        for (const deck of platforms) k = platformAt(deck, x, y, win) ?? k
         if (!k && rd < 10) {
           const [d, t] = GameMap.along(rails, x, y),
             c = GameMap.rail(d, t)
@@ -1745,7 +1785,10 @@ export class GameMap {
         g.lineTo(x1 + t, o.base + 3 - t * 0.1)
         g.lineTo(x1, o.base + 3)
         g.fill()
-      } else if (['flowerbed', 'vegetables', 'pond'].includes(o.t[0])) continue
+      } else if (
+        ['flowerbed', 'vegetables', 'pond', 'station_canopy'].includes(o.t[0])
+      )
+        continue
       else if (Math.abs(o.t[1] * M - ox - span / 2) < span / 2 + 64) {
         const big =
           !this.stage(o.t[1], o.t[2]) &&
@@ -1767,6 +1810,7 @@ export class GameMap {
             'fire_bowl',
             ...SMALL,
             ...Object.keys(SIGNS),
+            ...Object.keys(STATION),
           ].includes(o.t[0])
         if (!['reeds', 'iris', 'butterbur', 'fern'].includes(o.t[0]))
           disc(
@@ -1860,6 +1904,14 @@ export class GameMap {
     for (const line of (this.world.viaducts ?? []).flat()) {
       g.beginPath()
       for (const [x, y] of line) g.lineTo(x / 2, y / 2)
+      g.stroke()
+    }
+    g.strokeStyle = '#c9b8a8'
+    g.lineWidth = 2
+    for (const [x0, y0, x1, y1, side] of this.world.platforms ?? []) {
+      g.beginPath()
+      g.moveTo(x0 / 2, y0 / 2 + side * 2)
+      g.lineTo(x1 / 2, y1 / 2 + side * 2)
       g.stroke()
     }
     c.w = this.W * M
@@ -2067,6 +2119,16 @@ export class GameMap {
           out.push({ x: at, y: o.base - 4, size: 92, strength: 0.85 })
           if (this.advent)
             out.push({ x: at + 7, y: o.base - 23, size: 26, strength: 0.9 })
+        } else if (kind === 'station_lamp') {
+          out.push({ x: at, y: o.base - 40, size: 24 })
+          out.push({ x: at, y: o.base - 4, size: 100, strength: 0.85 })
+        } else if (kind === 'station_canopy') {
+          // Lamps below the roof, and bulbs along it at Christmas
+          for (const aside of [-66, 0, 66])
+            out.push({ x: at + aside, y: o.base - 14, size: 80, strength: 0.8 })
+          if (this.advent)
+            for (const aside of CANOPY_LIGHTS)
+              out.push({ x: at + aside, y: o.base - 43, size: 16 })
         } else if (kind === 'beacon')
           out.push({ x: at, y: o.base - 23, size: 18, strength: 0.7 })
         else if (FLASHING.has(kind))
@@ -2147,6 +2209,7 @@ export class GameMap {
     let all = this.windows.get(b)
     const base = (b.y + b.h) * M
     if (!all) {
+      if (b.look === 'station') return STATION_WINDOWS
       all = isHouse(b)
         ? windowsOf(b, id)
             .filter(({ lit }) => lit)
@@ -2200,6 +2263,8 @@ export class GameMap {
   }
   building(b: Building, i: number) {
     return this.sprite('b' + i, () => {
+      if (b.look === 'station')
+        return stationHouse(b, this.season === 'winter', this.litHouses)
       if (b.look) return farmBuilding(b, this.season === 'winter')
       const w = b.w * M,
         h = b.h * M,
@@ -2323,6 +2388,8 @@ export class GameMap {
     }
     if (kind === 'pillar')
       return this.sprite(kind, () => ({ c: pillar(sn), dx: 13 }))
+    if (kind === 'station_canopy')
+      return this.sprite(kind, () => canopy(sn, this.advent))
     if (kind === 'summit')
       return this.sprite(kind + more, () => summit(more as string[], sn))
     if (kind === 'street_sign')
@@ -2343,7 +2410,8 @@ export class GameMap {
         put(q, c, 0, 0)
         return { c: outline(d), dx: w / 2 + 1 }
       })
-    const draw = PROPS[kind] || SIGNS[kind] || FARM[kind] || DECOR[kind]
+    const draw =
+      PROPS[kind] || SIGNS[kind] || FARM[kind] || DECOR[kind] || STATION[kind]
     if (draw)
       return this.sprite(kind, () => {
         const [c, g] = mk(60, 72),
