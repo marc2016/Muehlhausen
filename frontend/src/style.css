@@ -1233,6 +1233,70 @@ body:has(.play-ask:not([hidden])) .notice {
   border-radius: 0;
 }
 
+/* The admin area over the game. */
+.area {
+  position: fixed;
+  z-index: 6;
+  inset: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: #3a2114;
+}
+
+.area-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 4px 8px;
+  font:
+    8px/1.8 'Press Start 2P',
+    monospace;
+  color: #fff6dc;
+}
+
+.area-bar strong {
+  flex: 1;
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.area-bar button {
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  color: inherit;
+  background: #b8372a;
+  border: 2px solid #8a4b20;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.area-bar button:focus-visible {
+  outline: 2px solid #ffd24a;
+}
+
+.area iframe {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  background: #f5f1ea;
+  border: 0;
+}
+
+@media (width < 560px) {
+  .area-bar {
+    justify-content: space-between;
+  }
+
+  .area-bar strong {
+    display: none;
+  }
+}
+
 /* The player's passkeys. */
 .notes .passkeys li {
   display: flex;

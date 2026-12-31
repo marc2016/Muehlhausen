@@ -2,6 +2,7 @@ import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
 import { session } from './account/account'
 import { closeAccount, wantsAdmin } from './account/panel'
+import { areaPart, closeArea } from './admin/area'
 import { LookAround, lookPart, RISE } from './admin/look'
 import { createAdminMenu } from './admin/menu'
 import { timePart } from './admin/time'
@@ -1317,6 +1318,8 @@ export class MapScene extends Scene {
       () => this.hidden !== undefined,
     )
     this.removeMenu = createAdminMenu(document.querySelector('.hud-place')!, [
+      // Without an account there is no server to manage.
+      ...(session.account ? [areaPart] : []),
       lookPart(() => this.beginLook()),
       weatherPart(this.clock, () => {
         this.nextLook = 0
@@ -3699,6 +3702,7 @@ export class MapScene extends Scene {
     this.look = undefined
     this.dark.remove()
     closeAccount()
+    closeArea()
     closeBuilder()
     this.input.keyboard?.off('keydown', this.zoomKey, this)
     this.input.off('wheel', this.zoomWheel, this)

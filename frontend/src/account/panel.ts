@@ -1,5 +1,6 @@
 import { allApps } from '../phone/apps'
 import { onPhone } from '../phone/case'
+import { openArea } from '../admin/area'
 import { sheet } from '../sheet'
 import { addressForm } from './address'
 import {
@@ -120,8 +121,7 @@ export function openAccount(account: Account, farewell: Farewell) {
 
   const manage = find('.account-users')
   manage.hidden = account.role === 'player'
-  // The game goes on in its own tab.
-  manage.onclick = () => window.open('/admin/', 'muehlhausen-admin')
+  manage.onclick = openArea
 
   find('.account-mail').append(addressForm())
   find('.account-passkeys').append(passkeyForm())
