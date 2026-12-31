@@ -86,6 +86,16 @@ const REASONS: Record<string, string> = {
   'address-taken': 'Diese Adresse gehört schon zu einem anderen Konto.',
   'no-address': 'Zu diesem Konto gibt es keine bestätigte E-Mail-Adresse.',
   'no-mail': 'Der Server kann gerade keine E-Mails verschicken.',
+  'mail-url':
+    'Die Adresse des Spiels muss mit https:// oder http:// beginnen und darf weder ? noch # enthalten.',
+  'mail-host':
+    'Das ist kein Mailserver. Er heißt zum Beispiel smtp.example.com.',
+  'mail-port': 'Der Port ist eine Zahl von 1 bis 65535.',
+  'mail-user': 'Der Benutzer ist zu lang oder enthält ungültige Zeichen.',
+  'mail-password': 'Das Passwort ist zu lang oder enthält ungültige Zeichen.',
+  'mail-password-again': 'Gib bitte auch das Passwort des Postfachs ein.',
+  'mail-from':
+    'Der Absender muss eine E-Mail-Adresse sein. Ohne Absender muss der Benutzer eine sein.',
   link: 'Dieser Link gilt nicht mehr. Er wurde schon benutzt oder ist zu alt.',
   coins: `Möglich sind 1 bis ${MOST_COINS.toLocaleString('de-DE')} ganze Taler auf einmal.`,
   letter: 'Betreff oder Text fehlt oder ist zu lang.',

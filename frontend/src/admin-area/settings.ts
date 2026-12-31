@@ -1,17 +1,15 @@
 import { changePassword, session, users } from '../account/account'
 import { addressForm } from '../account/address'
 import { passkeyForm } from '../account/passkey-form'
-import { api, type MailState } from './api'
-import { attempt, card, field, fill, h, moment, toast } from './dom'
-import { missing } from './mails'
+import { api } from './api'
+import { attempt, card, field, fill, h, toast } from './dom'
+import { mailServer } from './mail-server'
 import type { Page } from './main'
 
 export const showSettings: Page = (place) => {
   const mail = h('div', {})
   place.append(registration(), mail, account())
-  void fill(mail, api.mail, (state) => [
-    state.ready ? mailCard(state) : missing(state),
-  ])
+  void fill(mail, api.mail, (state) => [mailServer(state)])
 }
 
 function registration() {
@@ -41,54 +39,6 @@ function registration() {
           'Ohne Haken kann sich niemand neu registrieren. Wer schon ein Konto hat, spielt weiter.',
         ),
       ),
-    ),
-  )
-}
-
-function mailCard(state: MailState) {
-  const address = h('input', { type: 'email', required: true }),
-    send = h('button', { 'data-icon': 'send' }, 'Testmail senden'),
-    result = h('p', { className: 'result', role: 'status' }),
-    fact = (label: string, value: string) =>
-      h('div', {}, h('dt', {}, label), h('dd', {}, value))
-  return card(
-    'E-Mail-Versand',
-    h(
-      'dl',
-      {},
-      fact('Server', state.host!),
-      fact('Absender', state.from!),
-      fact('Links führen zu', state.publicUrl),
-      state.lastFailure &&
-        fact(
-          'Letzter Fehler',
-          `${moment(state.lastFailure.at)}: ${state.lastFailure.error}`,
-        ),
-    ),
-    h(
-      'form',
-      {
-        className: 'inline',
-        onsubmit: (event: Event) => {
-          event.preventDefault()
-          result.textContent = 'Der Server versucht es gerade ...'
-          void attempt(send, async () => {
-            result.textContent = ''
-            const { error } = await api.testMail(address.value)
-            result.textContent = error
-              ? `Das ging schief: ${error}`
-              : `Der Mailserver hat die E-Mail an ${address.value} angenommen.`
-          })
-        },
-      },
-      field('Testen mit der Adresse', address),
-      send,
-    ),
-    result,
-    h(
-      'p',
-      { className: 'empty' },
-      'Diese Einstellungen stehen in der Datei .env auf deinem Server.',
     ),
   )
 }
