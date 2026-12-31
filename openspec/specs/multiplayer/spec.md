@@ -93,3 +93,10 @@ The game SHALL show a car that another player loads, carries or puts down with a
 #### Scenario: Another player loads a car
 - **WHEN** another player pulls a car onto a tow truck and drives away
 - **THEN** the car goes up and away for everybody
+
+### Requirement: Players see the devices of others
+The game SHALL show which device another player on foot holds, and the light, kite, line or sparks of it.
+
+#### Scenario: Another player flies a kite
+- **WHEN** a player lets the kite fly
+- **THEN** the others see it on its line above that player

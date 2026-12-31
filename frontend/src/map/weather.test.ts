@@ -63,7 +63,7 @@ test('in winter it only snows by itself', () => {
 test('what an admin chose lasts until its end', () => {
   const clock = new Date('2027-07-01T12:00Z'),
     at = (until: number | null, real: number) =>
-      weatherAt(clock, 'sommer', { kind: 'schnee', until }, real)
+      weatherAt(clock, 'sommer', { kind: 'schnee', since: 0, until }, real)
   expect(nameOf(at(null, 1e15))).toBe('schnee')
   expect(nameOf(at(1000, 999))).toBe('schnee')
   expect(at(1000, 1000)).toEqual(ownWeather(clock, 'sommer'))

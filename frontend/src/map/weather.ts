@@ -13,9 +13,10 @@ export const WEATHERS = {
 } as const
 export type WeatherName = keyof typeof WEATHERS
 
-/** What an admin chose, and until when in real time; null: until it is changed. */
+/** What an admin chose, and from when until when in real time; null: until it is changed. */
 export interface Chosen {
   kind: WeatherName
+  since: number
   until: number | null
 }
 

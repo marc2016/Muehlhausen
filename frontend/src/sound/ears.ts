@@ -162,7 +162,7 @@ export class Ears {
     if (landed || (foot !== this.foot && foot))
       this.sound.effect(
         wet.puddle(man.x, man.y)
-          ? 'splash'
+          ? 'puddle'
           : ground(this.map, man.x, man.y, snow),
         landed ? 0.9 : 0.45,
       )
