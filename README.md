@@ -9,6 +9,8 @@ Unna-Mühlhausen in Germany. The map is built from OpenStreetMap, so the streets
 fields and the Mühlbach are where they are in reality. You explore the village on foot or
 in many vehicles, alone or together with others online. The game itself is in German.
 
+The [website](https://marc2016.github.io/Muehlhausen/) presents it, in German.
+
 ![A villager on the path along the Mühlbach in summer](docs/images/muehlbach-summer.webp)
 
 |                                                                                |                                                                                       |
@@ -88,6 +90,7 @@ docker compose up --build
 | `frontend/` | The game: Phaser, TypeScript and Vite, served by nginx          |
 | `backend/`  | The server: Java 25 and Spring Boot, with a PostgreSQL database |
 | `deploy/`   | Scripts that [install the game on a server](deploy/README.md)   |
+| `website/`  | The [website](https://marc2016.github.io/Muehlhausen/)          |
 | `tools/`    | Scripts that build the [map](tools/map/README.md)               |
 | `openspec/` | Plans and specifications                                        |
 

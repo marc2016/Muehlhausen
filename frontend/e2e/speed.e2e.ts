@@ -8,6 +8,14 @@ import { listen, start } from './game'
  */
 const LIMITS = { start: 6000, standing: 15, walking: 25, furthest: 60 }
 
+/** Fails above the limit, or only warns on main, where the pull request has passed already. */
+function check(value: number, what: string, limit: number) {
+  if (process.env.SPEED_WARN_ONLY !== 'true')
+    expect.soft(value, what).toBeLessThan(limit)
+  else if (!(value < limit))
+    console.log(`::warning::${what}: ${value} ms, limit ${limit} ms`)
+}
+
 /** Longer than the debug display looks back, so that it only knows this. */
 const PERIOD = 6000
 
@@ -41,12 +49,14 @@ test('the game starts and runs fast enough', async ({ page }) => {
   })
   const took = await start(page)
   console.log(`start: ${Math.round(took)} ms`)
-  expect.soft(took, 'from the tap to the map').toBeLessThan(LIMITS.start)
+  check(took, 'from the tap to the map', LIMITS.start)
   await page.locator('.debug summary').click()
 
-  expect
-    .soft(await work(page, 'standing'), 'work per frame, standing')
-    .toBeLessThan(LIMITS.standing)
+  check(
+    await work(page, 'standing'),
+    'work per frame, standing',
+    LIMITS.standing,
+  )
 
   const place = () => page.locator('.debug dt:text-is("Ort") + dd').innerText()
   const before = await place()
@@ -59,15 +69,19 @@ test('the game starts and runs fast enough', async ({ page }) => {
     await page.keyboard.down('ArrowRight')
     await page.waitForTimeout(PERIOD / 2)
   }
-  expect
-    .soft(await work(page, 'walking', walk), 'work per frame, walking')
-    .toBeLessThan(LIMITS.walking)
+  check(
+    await work(page, 'walking', walk),
+    'work per frame, walking',
+    LIMITS.walking,
+  )
   await page.keyboard.up('ArrowRight')
 
   const further = page.getByLabel('Weiter weg')
   while (await further.isEnabled()) await page.keyboard.press('-')
-  expect
-    .soft(await work(page, 'furthest'), 'work per frame, furthest zoom')
-    .toBeLessThan(LIMITS.furthest)
+  check(
+    await work(page, 'furthest'),
+    'work per frame, furthest zoom',
+    LIMITS.furthest,
+  )
   expect(errors).toEqual([])
 })
