@@ -6,8 +6,11 @@ export type Keys = Types.Input.Keyboard.CursorKeys &
 /** What is held on the controller of touch screens. */
 export const held = { x: 0, y: 0, gas: false, brake: false }
 
+/** Less than this is no walking, as in `walk`. */
+export const moves = (x: number, y: number) => Math.hypot(x, y) >= 0.15
+
 export const walkKeys = (input: Input.InputPlugin) =>
-  input.keyboard!.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D') as Keys
+  input.keyboard!.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SHIFT') as Keys
 
 /** The direction of the pressed keys, each way -1, 0 or 1. */
 export function pressed(keys: Keys): [number, number] {

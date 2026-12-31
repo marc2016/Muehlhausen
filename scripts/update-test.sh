@@ -63,7 +63,7 @@ source="$work/source"
 mkdir -p "$source"
 cp "$repository/deploy/compose.yaml" "$repository/deploy/update.sh" \
   "$repository/deploy/backup.sh" "$repository/deploy/restore.sh" "$source/"
-# The real template has no optional settings, so the test adds some.
+# Its optional settings do not change when the real ones do.
 extended="$work/extended"
 cp "$repository/deploy/.env.example" "$extended"
 cat >>"$extended" <<'TEMPLATE'
@@ -79,7 +79,7 @@ cat >>"$extended" <<'TEMPLATE'
 #MUEHLHAUSEN_SMTP_PASSWORD=
 # starttls (default), tls or none.
 #MUEHLHAUSEN_SMTP_SECURITY=starttls
-#MUEHLHAUSEN_MAIL_FROM=Mill <mill@example.com>
+#MUEHLHAUSEN_SMTP_FROM=Mill <mill@example.com>
 
 # Optional: a folder.
 #MUEHLHAUSEN_FILES_DIR=/var/lib/files
@@ -175,7 +175,7 @@ expect_no_line "$folder/.env" "^#MUEHLHAUSEN_NAME="
 expect_line "$folder/.env" "MUEHLHAUSEN_SMTP_HOST=smtp.test"
 expect_line "$folder/.env" "#MUEHLHAUSEN_SMTP_PORT=587"
 expect_line "$folder/.env" "MUEHLHAUSEN_SMTP_PASSWORD='s3cret pw'"
-expect_line "$folder/.env" "#MUEHLHAUSEN_MAIL_FROM=Mill <mill@example.com>"
+expect_line "$folder/.env" "#MUEHLHAUSEN_SMTP_FROM=Mill <mill@example.com>"
 expect_line "$folder/.env" "#MUEHLHAUSEN_FILES_DIR=/var/lib/files"
 expect_line "$folder/.env" "#MUEHLHAUSEN_S3_BUCKET=images"
 expect_line "$folder/.env" "#MUEHLHAUSEN_S3_SECRET_KEY="
