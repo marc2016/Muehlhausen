@@ -1281,23 +1281,6 @@ export const PROPS: Record<string, Draw> = {
     if (sn) R(g, 0, 0, 3, 1, '#fff')
     return [3, 15]
   },
-  bins(g: Ctx, _: Season, sn: boolean) {
-    ;[
-      ['#4a4e55', '#33363c'],
-      ['#2f63a8', '#33363c'],
-      ['#4a4e55', '#e8c020'],
-      ['#4a4e55', '#7a4f2c'],
-    ].forEach(([c, l], i) => {
-      const x = i * 8
-      R(g, x, 4, 7, 12, c)
-      R(g, x + 5.5, 4, 1.5, 12, mix(c, '#000000', 0.3))
-      R(g, x - 0.5, 2, 8, 2.5, sn ? '#ffffff' : l)
-      R(g, x - 0.5, 2, 8, 0.5, mix(l, '#ffffff', 0.4))
-      R(g, x + 1, 7, 3, 0.5, '#0004')
-      R(g, x + 0.5, 15.5, 2, 1.5, '#1c1c22')
-    })
-    return [32, 17]
-  },
   hydrangea(g: Ctx, S: Season, sn: boolean) {
     put(
       g,
