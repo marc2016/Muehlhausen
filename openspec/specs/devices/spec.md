@@ -57,17 +57,26 @@ While it is on, the detector SHALL beep faster the closer the nearest thing is t
 - **THEN** the detector is silent and the game says so
 
 ### Requirement: Fishing
-At a stream the player SHALL be able to cast the line, and SHALL catch a fish by pulling when it bites. The bag SHALL count each kind.
+
+At a stream or pond the player SHALL be able to cast the line. A fish near the float SHALL swim to it, and the player SHALL catch that fish by pulling when it bites. Where fish are near, they SHALL bite sooner. The bag SHALL count each kind.
 
 #### Scenario: A fish bites
+
 - **WHEN** the float goes under and the player presses the button in time
 - **THEN** the game names the fish and the bag counts it
 
+#### Scenario: Cast next to a carp
+
+- **WHEN** the float lands next to a carp and the player pulls when it bites
+- **THEN** the carp is caught and no longer in the pond
+
 #### Scenario: Too late
+
 - **WHEN** the player does not pull in time
-- **THEN** the fish is gone and the line stays out
+- **THEN** the fish swims away and the line stays out
 
 #### Scenario: No water
+
 - **WHEN** the player casts far from water
 - **THEN** the game says that this needs water
 
@@ -179,3 +188,17 @@ The bag SHALL always hold a skateboard and inline skates. With one of them in ha
 #### Scenario: Two players
 - **WHEN** two players ride on their own inline skates
 - **THEN** each sees the other on them, and nobody can take them away
+
+### Requirement: Umbrella
+
+The bag SHALL offer an umbrella that the player opens and closes in any weather. It SHALL stay open while the player walks, and other players SHALL see it.
+
+#### Scenario: Walk in the rain
+
+- **WHEN** the player opens the umbrella and walks on
+- **THEN** the figure walks under the open umbrella, and other players see it too
+
+#### Scenario: Get into a car
+
+- **WHEN** a player with an open umbrella gets into a car
+- **THEN** the umbrella is closed when they get out again

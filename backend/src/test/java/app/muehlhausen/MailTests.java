@@ -10,6 +10,8 @@ import jakarta.mail.Multipart;
 import jakarta.mail.Part;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.servlet.http.Cookie;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
@@ -55,10 +57,17 @@ class MailTests {
     Addresses addresses;
 
     @Autowired
+    Mailer mailer;
+
+    @Autowired
     MockMvc server;
 
     @BeforeEach
-    void empty() {
+    void empty() throws Exception {
+        // A mail of the test before that is still on its way would be taken for one of this test.
+        CompletableFuture<Void> sent = new CompletableFuture<>();
+        mailer.soon(() -> sent.complete(null));
+        sent.get(10, TimeUnit.SECONDS);
         database.sql("delete from account").update();
         database.sql("delete from letter").update();
         accounts.setRegistrationOpen(true);
