@@ -8,7 +8,7 @@ const STRETCH = 20 * MINUTE
 const RAMP = MINUTE
 
 /** Always the same number from 0 to 1 for the same two numbers. */
-function chance(seed: number, which: number): number {
+export function chance(seed: number, which: number): number {
   let h = Math.imul(seed ^ (which * 0x9e3779b1), 0x85ebca6b)
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
   h = Math.imul(h ^ (h >>> 16), 0x27d4eb2f)
