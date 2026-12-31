@@ -1,3 +1,4 @@
+import type { GearSeen } from '../gear/gear'
 import type { Look } from '../map/art'
 import type { Walker } from '../map/player'
 import { wrap } from '../vehicles/drive'
@@ -11,6 +12,7 @@ const JUMP = 200
 /** Another player as they are to be shown. */
 export interface Guest extends Walker {
   ride?: Ride
+  gear?: GearSeen
 }
 
 interface Track {
@@ -45,16 +47,16 @@ export class Others {
   /** Takes the list of all players; `self` is the id of this one. */
   receive(players: Player[], self: number | null, time: number) {
     const gone = new Set(this.tracks.keys())
-    for (const { id, x, y, side, ride } of players) {
+    for (const { id, x, y, side, ride, gear } of players) {
       if (id === self) continue
       gone.delete(id)
       const track = this.tracks.get(id)
       if (!track)
         this.tracks.set(id, {
-          heard: [{ x, y, side, ride, time }],
-          walker: { x, y, side, ride, step: 0 },
+          heard: [{ x, y, side, ride, gear, time }],
+          walker: { x, y, side, ride, gear, step: 0 },
         })
-      else track.heard.push({ x, y, side, ride, time })
+      else track.heard.push({ x, y, side, ride, gear, time })
     }
     for (const id of gone) this.tracks.delete(id)
   }
@@ -87,6 +89,7 @@ export class Others {
       walker.y = y
       walker.side = part > 0 ? to.side : from.side
       walker.ride = riding(from, to, part)
+      walker.gear = (part > 0 ? to : from).gear
       walkers.set(id, walker)
     }
     return walkers

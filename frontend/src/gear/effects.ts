@@ -1,0 +1,211 @@
+import { hash } from '../map/art'
+import type { Lamp } from '../map/darkness'
+import type { Item } from '../map/map'
+import type { Walker } from '../map/player'
+import type { View } from '../map/life'
+import { AHEAD, DEVICES, type GearSeen, type Place } from './gear'
+import { float, flyingKite, TIPS } from './look'
+
+/** Someone on foot and what they hold. */
+export interface Holder {
+  man: Walker
+  gear: GearSeen
+  /** Where their line goes into the water, and whether a fish pulls. */
+  float?: Place | null
+  biting?: boolean
+}
+
+export type Paint = (
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  colour: number,
+  alpha: number,
+) => void
+
+/** Above houses and people, but below the night; the sparks are above it too. */
+const IN_THE_AIR = 1.55e6
+
+/** The part of the village that a picture shows: what is in front, but always in view. */
+export function frameOf({ x, y, side }: Walker, view: View): View {
+  const [u, v] = AHEAD[side],
+    w = 88,
+    h = 64,
+    keep = (at: number, from: number, all: number, size: number) =>
+      Math.max(from + 3, Math.min(from + all - size - 3, at))
+  return {
+    x: Math.round(keep(x + u * 58 - w / 2, view.x, view.w, w)),
+    y: Math.round(keep(y - 12 + v * 52 - h / 2, view.y, view.h, h)),
+    w,
+    h,
+  }
+}
+
+/** The light of what somebody holds. */
+export function sparklerLight(
+  { x, y, side }: Walker,
+  { held, on }: GearSeen,
+  time: number,
+): Lamp[] {
+  if (!on || DEVICES[held!] !== 'sparkler') return []
+  const [dx, dy] = TIPS.sparkler[side]
+  return [
+    {
+      x: x + dx,
+      y: y + dy,
+      size: 74 + hash(Math.floor(time * 14), 1) * 10,
+      strength: 0.95,
+    },
+  ]
+}
+
+/** What the devices do outside the hand: the kite, lines, rings and sparks. */
+export class GearEffects {
+  /** Where the kites are; they follow their players on a loose line. */
+  private readonly kites = new Map<string, Place & { id: object }>()
+  private readonly floats = new Map<string, object>()
+
+  /** Returns the pictures to show and paints the rest: `sparks` is above the night. */
+  draw(
+    holders: Map<string, Holder>,
+    time: number,
+    seconds: number,
+    paint: Paint,
+    sparks: Paint,
+  ): Item[] {
+    const items: Item[] = []
+    for (const [key, holder] of holders) {
+      const { man, gear } = holder,
+        device = gear.on ? DEVICES[gear.held!] : undefined
+      if (device === 'kite') items.push(this.kite(key, man, time, seconds, paint))
+      else this.kites.delete(key)
+      if (device === 'rod' && holder.float)
+        items.push(this.line(key, holder, holder.float, time, paint))
+      else this.floats.delete(key)
+      if (device === 'detector') rings(man, time, paint)
+      if (device === 'sparkler') spray(man, time, sparks)
+    }
+    for (const kept of [this.kites, this.floats])
+      for (const key of kept.keys()) if (!holders.has(key)) kept.delete(key)
+    return items
+  }
+
+  private kite(
+    key: string,
+    man: Walker,
+    time: number,
+    seconds: number,
+    paint: Paint,
+  ): Item {
+    const [dx, dy] = TIPS.kite[man.side],
+      hand = { x: man.x + dx, y: man.y + dy },
+      // The wind comes from the west, as it mostly does here.
+      goal = {
+        x: man.x + 52 + Math.sin(time * 0.8) * 10 + Math.sin(time * 2.1) * 3,
+        y: man.y - 84 + Math.cos(time * 0.9) * 7,
+      }
+    let at = this.kites.get(key)
+    if (!at || Math.hypot(at.x - goal.x, at.y - goal.y) > 400)
+      this.kites.set(key, (at = { ...hand, id: {} }))
+    const part = Math.min(1, seconds * 1.6)
+    at.x += (goal.x - at.x) * part
+    at.y += (goal.y - at.y) * part
+    string(hand, at, 10, paint)
+    paint(at.x + 8, man.y + 4, 14, 3, 0x1e1432, 0.2)
+    const c = flyingKite(Math.floor(time * 2.5))
+    return {
+      id: at.id,
+      c,
+      x: at.x - 19,
+      y: at.y - 13,
+      base: IN_THE_AIR + 1,
+    }
+  }
+
+  private line(
+    key: string,
+    { man, biting }: Holder,
+    at: Place,
+    time: number,
+    paint: Paint,
+  ): Item {
+    let id = this.floats.get(key)
+    if (!id) this.floats.set(key, (id = {}))
+    const [dx, dy] = TIPS.rod[man.side],
+      dip = biting ? 2.5 + Math.sin(time * 25) : Math.sin(time * 2) * 0.4,
+      c = float()
+    string({ x: man.x + dx, y: man.y + dy }, { x: at.x, y: at.y - 3 }, 3, paint)
+    const wide = biting ? 4 + ((time * 14) % 7) : 4 + ((time * 2) % 5)
+    ring(at.x, at.y + 1, wide, 0xffffff, biting ? 0.8 : 0.4, paint)
+    return {
+      id,
+      c,
+      x: at.x - c.w / 2,
+      y: at.y - 4 + dip,
+      base: IN_THE_AIR + 1,
+    }
+  }
+}
+
+/** A line that hangs through a little. */
+function string(a: Place, b: Place, sag: number, paint: Paint) {
+  const n = Math.ceil(Math.max(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) * 2)
+  for (let i = 0; i <= n; i++) {
+    const t = i / n
+    paint(
+      a.x + (b.x - a.x) * t,
+      a.y + (b.y - a.y) * t + Math.sin(t * Math.PI) * sag,
+      0.5,
+      0.5,
+      0xfff8ea,
+      0.85,
+    )
+  }
+}
+
+function ring(
+  x: number,
+  y: number,
+  r: number,
+  colour: number,
+  alpha: number,
+  paint: Paint,
+) {
+  const n = Math.ceil(r * 7)
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2
+    paint(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.45, 1, 0.5, colour, alpha)
+  }
+}
+
+function rings({ x, y, side }: Walker, time: number, paint: Paint) {
+  const [u, v] = AHEAD[side],
+    at = { x: x + (u ? u * 28 : 10), y: y - 2 + (v < 0 ? -22 : 0) }
+  for (const later of [0, 0.5]) {
+    const part = (time * 1.1 + later) % 1
+    ring(at.x, at.y, 8 + part * 20, 0xfff096, 0.8 * (1 - part), paint)
+  }
+}
+
+function spray({ x, y, side }: Walker, time: number, paint: Paint) {
+  const [dx, dy] = TIPS.sparkler[side],
+    at = { x: x + dx, y: y + dy },
+    now = Math.floor(time * 16)
+  for (let i = 0; i < 24; i++) {
+    const a = hash(i, now, 1) * Math.PI * 2,
+      far = 4 + hash(i, now, 2) * 10,
+      n = Math.ceil(far)
+    for (let k = i % 3; k < n; k++)
+      paint(
+        at.x + (Math.cos(a) * far * k) / n,
+        at.y + (Math.sin(a) * far * k) / n,
+        0.5,
+        0.5,
+        k > n * 0.6 ? 0xffb03a : 0xffe88a,
+        0.9,
+      )
+    paint(at.x + Math.cos(a) * far, at.y + Math.sin(a) * far, 1, 1, 0xfff6c8, 1)
+  }
+  paint(at.x - 1, at.y - 1, 2.5, 2.5, 0xffffff, 1)
+}

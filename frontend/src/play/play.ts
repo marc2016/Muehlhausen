@@ -1,6 +1,9 @@
 import { session } from '../account/account'
 import { openAccount } from '../account/panel'
 import { seatAt } from '../map/bench'
+import { Album, type Photo } from '../gear/album'
+import { type Catch, CATCHES } from '../gear/catches'
+import type { Device } from '../gear/gear'
 import { type GameMap, type Item, M } from '../map/map'
 import { fits, type Walker } from '../map/player'
 import { sound } from '../sound/sound'
@@ -39,9 +42,17 @@ export class Play {
   private declined: number | null = null
   private asked: number | null = null
   private saved = { x: 0, y: 0, next: 0 }
+  private readonly album = new Album(session.account?.id ?? null)
+  /** Hears which device is in hand. */
+  private readonly take: (device: Device | null) => void
 
-  constructor(map: GameMap, man: Walker) {
+  constructor(
+    map: GameMap,
+    man: Walker,
+    take: (device: Device | null) => void = () => {},
+  ) {
     this.map = map
+    this.take = take
     this.man = man
     this.start = { x: map.world.start.x * M, y: map.world.start.y * M }
     this.spots = findSpots(map)
@@ -51,6 +62,11 @@ export class Play {
       giveBack: () => this.giveBack(),
       open: (code) => this.open(code),
       account: () => this.account(),
+      take: (device) => {
+        this.saves.game.device = device
+        this.keep()
+        this.take(device)
+      },
     })
     this.resume()
     void this.saves.refresh().then((newer) => {
@@ -122,6 +138,38 @@ export class Play {
     return (active !== null && this.offers[active]?.to) || null
   }
 
+  /** How far it is to the nearest thing not found yet. */
+  nearestFind(): number {
+    let nearest = Infinity
+    this.spots.forEach((spot, n) => {
+      if (!this.found.has(n))
+        nearest = Math.min(nearest, far(this.man, spot))
+    })
+    return nearest
+  }
+
+  /** Counts what was caught. */
+  caught(what: Catch) {
+    const catches = (this.saves.game.catches ??= {})
+    catches[what] = (catches[what] ?? 0) + 1
+    this.keep()
+    this.panel.refresh()
+  }
+
+  photographed(photo: Photo) {
+    const kept = this.album.add(photo)
+    this.panel.say(
+      kept
+        ? `Foto im Album: ${photo.text}`
+        : 'Das Foto bleibt nur bis zum Neuladen, der Browser hat keinen Platz.',
+    )
+    this.panel.refresh()
+  }
+
+  say(text: string, what?: Catch) {
+    this.panel.say(text, what && CATCHES[what])
+  }
+
   close() {
     this.leave()
     document.removeEventListener('visibilitychange', this.leave)
@@ -151,6 +199,7 @@ export class Play {
     this.asked = this.declined = null
     this.panel.unask()
     this.panel.refresh()
+    this.take(game.device === undefined ? 'torch' : game.device)
   }
 
   private keep() {
@@ -264,6 +313,9 @@ export class Play {
       finds,
       errands: done.reduce((a, b) => a + b, 0),
       player: session.account?.name ?? null,
+      device: game.device === undefined ? 'torch' : game.device,
+      catches: game.catches ?? {},
+      album: this.album,
     }
   }
 
