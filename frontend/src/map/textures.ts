@@ -1,4 +1,4 @@
-import { Renderer, type Textures } from 'phaser'
+import { Renderer, Textures } from 'phaser'
 
 import type { Canvas } from './art'
 import { PAGE, type Slot, Slots } from './slots'
@@ -34,6 +34,7 @@ export class TextureStore {
   /** A picture with the empty border that belongs to it, by the size of its slot. */
   private readonly stages = new Map<string, CanvasRenderingContext2D>()
   private swept = 0
+  private smoothed = false
   /** Counts for all stores, since they share the names of Phaser's textures. */
   private static last = 0
 
@@ -87,6 +88,38 @@ export class TextureStore {
     return [key, name]
   }
 
+  /** Smooths the edges of the pixels, for sizes at which they are not whole. */
+  smooth(on: boolean) {
+    if (on === this.smoothed) return
+    this.smoothed = on
+    for (const { key } of this.used.values()) this.filter(key)
+    for (const key of this.spare.values()) this.filter(key)
+    for (const { key } of this.pages.values()) this.filter(key)
+  }
+
+  private filter(key: string) {
+    const { LINEAR, NEAREST } = Textures.FilterMode,
+      mode = this.smoothed ? LINEAR : NEAREST,
+      texture = this.textures.get(key),
+      [source] = texture.source,
+      { renderer } = this
+    if (!renderer || !source.glTexture) {
+      texture.setSmoothPixelArt(this.smoothed)
+      texture.setFilter(mode)
+      return
+    }
+    // Not by its methods: they send all pixels again, and would empty the pages.
+    texture.smoothPixelArt = this.smoothed
+    const { gl, glTextureUnits } = renderer,
+      scaling = this.smoothed ? gl.LINEAR : gl.NEAREST
+    glTextureUnits.bind(source.glTexture, 0)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, scaling)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, scaling)
+    source.glTexture.minFilter = scaling
+    source.glTexture.magFilter = scaling
+    source.scaleMode = mode
+  }
+
   release(canvas: Canvas) {
     this.sweep()
     if (this.slots.release(canvas)) return
@@ -133,6 +166,7 @@ export class TextureStore {
     this.textures
       .create(key, canvas, canvas.width, canvas.height)!
       .add('__BASE', 0, 0, 0, canvas.width, canvas.height)
+    if (this.smoothed) this.filter(key)
     return key
   }
 
@@ -162,6 +196,7 @@ export class TextureStore {
       PAGE,
     )
     this.pages.set(page, { key, gl: texture })
+    if (this.smoothed) this.filter(key)
   }
 
   /** Copies a picture to its place on the graphics chip. */

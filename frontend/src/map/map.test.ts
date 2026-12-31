@@ -1,7 +1,16 @@
 import { beforeEach, expect, test } from 'vitest'
 
 import { freeSeat, seatAt, standUp } from './bench'
-import { type Building, GameMap, M, type MapImages, type World } from './map'
+import {
+  type Building,
+  CHUNK,
+  GameMap,
+  M,
+  type MapImages,
+  type World,
+} from './map'
+import type { Piece } from './paint'
+import { Painter } from './painter'
 import { type Walker, fits, walk } from './player'
 import { findSpots } from '../play/spots'
 
@@ -339,4 +348,40 @@ test('whoever gets up stands in front of the bench, or where there is room', () 
     aside = standUp(narrow, seat)
   expect(fits(narrow, aside.x, aside.y)).toBe(true)
   expect(freeSeat(narrow.seats, aside, [])).toBeDefined()
+})
+
+test('covers what stands behind a house only with the part in front of it', () => {
+  const map = meadow({ buildings: [house] }),
+    at = (y: number) =>
+      map.covers(
+        [{ x: 12 * M, y: y * M - 20, w: 12, h: 20, base: y * M }],
+        4,
+        Infinity,
+      ),
+    [front] = at(house.y + 2)
+
+  expect(front.base).toBeGreaterThan((house.y + 2) * M)
+  expect(front.over!.w).toBeLessThan(house.w * M)
+  // In front of the house nothing hides them.
+  expect(at(house.y + house.h + 2)).toHaveLength(0)
+})
+
+test('without workers the pieces are drawn one by one', () => {
+  const map = meadow({ buildings: [house] }),
+    painter = new Painter(map, map.world, {} as MapImages, false),
+    pieces: Piece[] = [
+      { layer: 'ground', u: 0, v: 0, coarse: 1 },
+      { layer: 'standing', u: 0, v: 0, coarse: 4 },
+    ]
+  painter.want(pieces)
+  expect(pieces.map((p) => !!painter.get(p))).toEqual([true, false])
+  painter.want(pieces.slice(1))
+  const [ground, standing] = pieces.map((p) => painter.get(p)!)
+  expect(ground.w).toBe(CHUNK)
+  expect(standing.w).toBe(CHUNK * 2)
+  expect(painter.bytes).toBeGreaterThan(0)
+
+  // At night the windows are lit, so the houses are drawn again, the ground is not.
+  painter.wear({ season: map.season, advent: map.advent, lit: true })
+  expect(pieces.map((p) => !!painter.get(p))).toEqual([true, false])
 })

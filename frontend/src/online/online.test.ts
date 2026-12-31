@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import { session } from '../account/account'
 import { P } from '../map/art'
 import { height, jumping } from '../map/player'
 import { Connection } from './connection'
+import { notice } from './notice'
 import { lookOf, Others } from './others'
+
+vi.mock('./notice', () => ({ notice: vi.fn() }))
 
 class FakeSocket {
   static readonly OPEN = 1
@@ -130,6 +134,59 @@ test('whoever is sent away does not come back on their own', () => {
   expect(FakeSocket.all).toHaveLength(1)
   expect(signedOut).toHaveBeenCalledOnce()
 })
+
+test('a connection that falls silent is lost, and comes back', () => {
+  const listen = vi.fn()
+  new Connection(listen, vi.fn())
+  const [socket] = FakeSocket.all
+  socket.hear({ type: 'welcome', id: 7 })
+  socket.hear({ type: 'players', players: [{ id: 7, ...at(1) }] })
+  for (let i = 0; i < 5; i++) {
+    vi.advanceTimersByTime(20_000)
+    socket.hear({ type: 'time' })
+  }
+  vi.advanceTimersByTime(44_000)
+  expect(listen).toHaveBeenCalledOnce()
+  vi.advanceTimersByTime(1000)
+  expect(listen).toHaveBeenCalledTimes(2)
+  expect(listen).toHaveBeenLastCalledWith(null, null)
+  expect(socket.readyState).toBe(3)
+  vi.advanceTimersByTime(1000)
+  expect(FakeSocket.all).toHaveLength(2)
+  // A late word from the old one changes nothing.
+  socket.hear({ type: 'players', players: [] })
+  expect(listen).toHaveBeenCalledTimes(2)
+})
+
+test('says that the village is full, and tries again', () => {
+  new Connection(vi.fn(), vi.fn())
+  FakeSocket.all[0].close(4000)
+  expect(notice).toHaveBeenLastCalledWith(expect.stringContaining('voll'))
+  vi.advanceTimersByTime(1000)
+  FakeSocket.all[1].hear({ type: 'welcome', id: 7 })
+  expect(notice).toHaveBeenLastCalledWith(null)
+})
+
+test.each([
+  [null, 1],
+  [{ id: 7 }, 0],
+])(
+  'refused at the door: is the player signed in? %j',
+  async (account, times) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ account, registration: true })),
+    )
+    session.account = { id: 7, name: 'Anna', role: 'player', hasAddress: true }
+    const signedOut = vi.fn()
+    new Connection(vi.fn(), signedOut)
+    FakeSocket.all[0].close()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(signedOut).toHaveBeenCalledTimes(times)
+    expect(FakeSocket.all).toHaveLength(2 - times)
+    session.account = null
+  },
+)
 
 test('others walk evenly between two positions and then stand', () => {
   const others = new Others()

@@ -17,19 +17,65 @@ The game SHALL let the player zoom in steps with the mouse wheel, by key, with t
 - **WHEN** the nearest or the furthest step is reached
 - **THEN** the button that leads further is disabled
 
+### Requirement: View widens with the speed
+While the player drives, the view SHALL widen gradually as the vehicle gets faster and SHALL narrow again, more slowly, as it gets slower. It SHALL start from the step the player chose and SHALL NOT go beyond the furthest step.
+
+#### Scenario: Drive off
+- **WHEN** the player speeds up in a car
+- **THEN** the view glides out and shows more of the way ahead
+
+#### Scenario: Slow down
+- **WHEN** the vehicle stops or the player gets out
+- **THEN** the view glides back to the step the player chose
+
+#### Scenario: On foot
+- **WHEN** the player walks or sprints
+- **THEN** the view keeps its width
+
 ### Requirement: Pixels stay sharp
-At every step one pixel of the picture SHALL cover a whole number of pixels of the screen, and all pixels SHALL have the same size.
+At every step one pixel of the picture SHALL cover a whole number of pixels of the screen, and all pixels SHALL have the same size. While the view is widened by the speed, the edges of the pixels SHALL be smoothed instead, so that they do not flicker.
 
 #### Scenario: Zoom out on a phone
 - **WHEN** a player with a high-resolution screen zooms out
 - **THEN** no part of the map is blurred
 
+#### Scenario: Stop after a fast drive
+- **WHEN** the view is back at the step the player chose
+- **THEN** the pixels are as sharp as before the drive
+
 ### Requirement: Wide views do not stop the game
-The game SHALL keep reacting while a wide view is drawn, and SHALL never show empty space inside the map.
+The game SHALL keep reacting while a wide view is drawn, and SHALL never show empty space inside the map. In the furthest view, houses, trees and fences SHALL be part of large pictures, so that fewer than 500 objects are in the scene.
 
 #### Scenario: Zoom out for the first time
 - **WHEN** pieces of the view are not drawn yet
 - **THEN** a simpler picture of the map is visible there and the player can go on moving
+
+#### Scenario: Look over the village
+- **WHEN** the player zooms out as far as possible on a computer
+- **THEN** the view is complete after about three seconds
+- **AND** cars and people still pass behind houses and trees
+
+### Requirement: New ground does not stop the game
+The game SHALL draw the ground in the background and ahead of the player, so that no frame waits for it. Where the browser offers no background work, it SHALL draw at most one piece per frame.
+
+#### Scenario: Walk, sprint and drive
+- **WHEN** the player moves through parts of the village that were not in view before
+- **THEN** no frame takes longer than 34 ms because of the ground
+
+#### Scenario: Jump to another place
+- **WHEN** an admin teleports
+- **THEN** the view appears when the ground is there, after two seconds at the latest
+
+### Requirement: Pictures take a limited amount of memory
+The game SHALL reuse the textures of figures and SHALL drop pictures that were not seen for longest. The pictures of vehicles SHALL NOT take more than 16 MB beyond those in view.
+
+#### Scenario: Stand still
+- **WHEN** the player stands for ten seconds while animals and passers-by walk around
+- **THEN** their steps do not make new textures again and again, at any step of the zoom
+
+#### Scenario: Many vehicles turn
+- **WHEN** ten vehicles are seen from all directions one after another
+- **THEN** their pictures take at most 16 MB
 
 ### Requirement: Many vehicles do not slow the start
 

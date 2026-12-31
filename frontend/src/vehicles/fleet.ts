@@ -96,6 +96,9 @@ interface Lent {
   way: number
 }
 
+/** Milliseconds of each picture for vehicles that come into view. */
+const BUDGET = 6
+
 /** All vehicles on the map, and the one that the player drives. */
 export class Fleet implements Ground {
   readonly vehicles: Vehicle[]
@@ -810,12 +813,19 @@ export class Fleet implements Ground {
           : [],
         coarse,
       )
-    for (const v of this.vehicles)
-      this.show(
-        v,
-        seen(v.x, v.y, 95 + (v.high ?? 0)) ? this.parts(v) : [],
-        coarse,
+    const until = performance.now() + BUDGET
+    for (const v of this.vehicles) {
+      const near = seen(v.x, v.y, 95 + (v.high ?? 0))
+      // A wide view can bring dozens at once; then some appear a moment later.
+      if (
+        near &&
+        v !== this.driven &&
+        !this.shown.has(v) &&
+        performance.now() > until
       )
+        continue
+      this.show(v, near ? this.parts(v) : [], coarse)
+    }
   }
 
   private show(what: object, parts: Part[], coarse: number) {

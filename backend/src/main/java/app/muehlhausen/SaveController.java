@@ -21,14 +21,21 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Keeps one saved game for each account. Its content is the game's own business.
+ * Keeps one saved game for each account. Its content is the game's own business. Whoever
+ * saves names the version that their game is based on. If another device has saved since,
+ * the server refuses and answers with what it has, so that the game can put both together.
  * Games from the time before accounts can still be read with their secret code.
  */
 @RestController
 class SaveController {
 
+    /** The version of the saved game, from 1; whoever knows of none sends 0. */
+    static final String VERSION = "Save-Version";
     private static final int MAX_BYTES = 16 * 1024;
     private static final Pattern CODE = Pattern.compile("[2-9A-HJ-NP-Z]{16}");
+
+    private record Saved(String game, long version) {
+    }
 
     private final JsonMapper json;
     private final JdbcClient database;
@@ -43,8 +50,9 @@ class SaveController {
     @GetMapping("/api/save")
     ResponseEntity<String> load(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token) {
         Account account = accounts.require(token, Role.PLAYER);
-        return answer(database.sql("select game from account_game where account_id = ?").param(account.id())
-            .query(String.class).optional());
+        return find(account)
+            .map(saved -> answer(HttpStatus.OK, saved))
+            .orElseGet(() -> answer(HttpStatus.NOT_FOUND, new Saved(null, 0)));
     }
 
     @GetMapping(path = "/api/save", headers = "Save-Code")
@@ -54,14 +62,21 @@ class SaveController {
         if (!CODE.matcher(code).matches()) {
             return ResponseEntity.badRequest().build();
         }
-        return answer(database.sql("select game from saved_game where code_hash = ?").param(Secrets.hash(code))
-            .query(String.class).optional());
+        return database.sql("select game from saved_game where code_hash = ?").param(Secrets.hash(code))
+            .query(String.class).optional()
+            .map(game -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .contentType(MediaType.APPLICATION_JSON).body(game))
+            .orElseGet(() -> ResponseEntity.notFound().cacheControl(CacheControl.noStore()).build());
     }
 
     @PutMapping("/api/save")
-    ResponseEntity<Void> save(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
-        InputStream body) throws IOException {
+    ResponseEntity<String> save(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @RequestHeader(name = VERSION, required = false) Long known, InputStream body) throws IOException {
         Account account = accounts.require(token, Role.PLAYER);
+        if (known == null) {
+            // A page from before there were versions: it would replace what it has not seen.
+            return ResponseEntity.status(HttpStatus.PRECONDITION_REQUIRED).build();
+        }
         byte[] game = body.readNBytes(MAX_BYTES + 1);
         if (game.length > MAX_BYTES) {
             return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).build();
@@ -69,23 +84,35 @@ class SaveController {
         if (!isObject(game)) {
             return ResponseEntity.badRequest().build();
         }
-        // The account may have been deleted a moment ago; then there is nothing to keep.
-        database.sql("""
+        // One statement each, so that of two devices saving at once only one gets through.
+        int changed = database.sql(known == 0 ? """
             insert into account_game (account_id, game)
             select id, cast(:game as json) from account where id = :id
-            on conflict (account_id) do update set game = excluded.game, saved_at = now()
+            on conflict (account_id) do nothing
+            """ : """
+            update account_game set game = cast(:game as json), version = version + 1, saved_at = now()
+            where account_id = :id and version = :known
             """)
             .param("id", account.id())
+            .param("known", known)
             .param("game", new String(game, StandardCharsets.UTF_8))
             .update();
-        return ResponseEntity.noContent().build();
+        if (changed == 0) {
+            return answer(HttpStatus.CONFLICT, find(account).orElse(new Saved(null, 0)));
+        }
+        return answer(HttpStatus.NO_CONTENT, new Saved(null, known + 1));
     }
 
-    private static ResponseEntity<String> answer(Optional<String> game) {
-        return game
-            .map(found -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .contentType(MediaType.APPLICATION_JSON).body(found))
-            .orElseGet(() -> ResponseEntity.notFound().cacheControl(CacheControl.noStore()).build());
+    private Optional<Saved> find(Account account) {
+        return database.sql("select game, version from account_game where account_id = ?").param(account.id())
+            .query((row, number) -> new Saved(row.getString("game"), row.getLong("version"))).optional();
+    }
+
+    private static ResponseEntity<String> answer(HttpStatus status, Saved saved) {
+        ResponseEntity.BodyBuilder answer = ResponseEntity.status(status).cacheControl(CacheControl.noStore())
+            .header(VERSION, Long.toString(saved.version()));
+        return saved.game() == null ? answer.build()
+            : answer.contentType(MediaType.APPLICATION_JSON).body(saved.game());
     }
 
     private boolean isObject(byte[] game) {

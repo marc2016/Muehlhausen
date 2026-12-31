@@ -51,7 +51,7 @@ The display SHALL say in plain German what may be a problem and, where the game 
 
 ### Requirement: The figures can be looked at and passed on
 
-The display SHALL show on demand the time each part of a frame takes, the streets with stutters since it was opened, the number of things in the scene, the graphics memory, the graphics, the connection, the last error, the place and the version, and SHALL let the admin copy them as text.
+The display SHALL show on demand the time each part of a frame takes, the streets with stutters since it was opened, the number of things in the scene, the graphics memory, the memory of kept pictures, the graphics, the connection, the last error, the place and the version, and SHALL let the admin copy them as text.
 
 #### Scenario: Find the slow place
 
