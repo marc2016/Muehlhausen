@@ -207,6 +207,18 @@ function kite(g: Ctx, x: number, y: number, r: number) {
   }
 }
 
+/** A white boot on a blade. */
+function iceSkate(g: Ctx, x: number, y: number) {
+  R(g, x, y, 5, 7, WHITE)
+  R(g, x + 5, y + 4, 4, 3, WHITE)
+  R(g, x, y, 5, 1.5, BLUE)
+  for (const i of [2.5, 4.5]) R(g, x + 3, y + i, 2, 0.5, BLUE)
+  R(g, x, y + 7, 9, 0.5, INK)
+  for (const i of [1.5, 6.5]) R(g, x + i, y + 7.5, 1, 1.5, STEEL)
+  R(g, x - 0.5, y + 9, 10.5, 1, STEEL)
+  R(g, x + 9.5, y + 8, 1, 1, STEEL)
+}
+
 const ICONS: Record<Exclude<Device, 'bouquet' | 'duck' | 'boat'>, Draw> = {
   torch: (g) => {
     R(g, 1, 6, 9, 4, RED)
@@ -271,6 +283,10 @@ const ICONS: Record<Exclude<Device, 'bouquet' | 'duck' | 'boat'>, Draw> = {
   skates: (g) => {
     skate(g, 0.5, 0)
     skate(g, 5, 4)
+  },
+  iceskates: (g) => {
+    iceSkate(g, 0.5, 0)
+    iceSkate(g, 5, 4.5)
   },
   saw: (g) => {
     R(g, 0, 7, 3, 1, INK)
@@ -499,9 +515,10 @@ function hold(
       }
       break
     case 'skates':
+    case 'iceskates':
       if (aside) arm(1, -16, 6, -13)
       else arm(5, -17, 8, -13)
-      skate(g, aside ? 6 : 7, -11)
+      ;(device === 'skates' ? skate : iceSkate)(g, aside ? 6 : 7, -11)
       break
     case 'saw':
       if (aside) {
