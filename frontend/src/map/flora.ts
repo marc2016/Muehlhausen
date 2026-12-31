@@ -15,15 +15,49 @@ export interface Plant {
   y: number
 }
 
-export type Habitat = 'lawn' | 'meadow' | 'verge' | 'margin' | 'bank' | 'wood'
+export type Habitat =
+  'bed' | 'lawn' | 'meadow' | 'verge' | 'margin' | 'bank' | 'wood'
 
 type Mix = [PlantName, number][]
 
 /** How much of the ground is covered, and with what in which season. */
 const GROWS: Record<Habitat, { cover: number } & Record<SeasonName, Mix>> = {
+  // Beds of the gardens
+  bed: {
+    cover: 1,
+    fruehling: [
+      ['tulip', 5],
+      ['daffodil', 3],
+      ['hyacinth', 3],
+      ['forgetmenot', 2.5],
+      ['hosta', 2],
+    ],
+    sommer: [
+      ['lavender', 3],
+      ['phlox', 3],
+      ['delphinium', 2],
+      ['marguerite', 3],
+      ['coneflower', 2.5],
+      ['hosta', 2],
+      ['sunflower', 0.7],
+    ],
+    herbst: [
+      ['aster', 3],
+      ['dahlia', 3],
+      ['stonecrop', 3],
+      ['plume', 2],
+      ['coneflower', 1],
+      ['hosta', 1],
+    ],
+    winter: [
+      ['stalks', 4],
+      ['plume', 3],
+      ['grass', 1],
+    ],
+  },
   // Lawns of the gardens are mown.
   lawn: {
-    cover: 0.16,
+    cover: 0.2,
     fruehling: [
       ['daisy', 5],
       ['dandelion', 3],
@@ -198,8 +232,44 @@ const GROWS: Record<Habitat, { cover: number } & Record<SeasonName, Mix>> = {
   },
 }
 
+/** What grows below the windows, where the taller plants would hide them. */
+const LOW: Record<SeasonName, Mix> = {
+  fruehling: [
+    ['tulip', 4],
+    ['hyacinth', 3],
+    ['forgetmenot', 3],
+    ['hosta', 2],
+  ],
+  sommer: [
+    ['lavender', 4],
+    ['marguerite', 3],
+    ['hosta', 3],
+  ],
+  herbst: [
+    ['stonecrop', 4],
+    ['aster', 3],
+    ['hosta', 2],
+  ],
+  winter: [
+    ['grass', 2],
+    ['stalks', 1],
+  ],
+}
+const LOW_SHRUBS: Mix = [
+  ['boxball', 3],
+  ['rose', 3],
+]
+
 /** Shrubs keep their place in every season, so they are chosen before all else. */
 const SHRUBS: Partial<Record<Habitat, Mix>> = {
+  bed: [
+    ['rhododendron', 3],
+    ['rose', 3],
+    ['boxball', 2.5],
+    ['forsythia', 2],
+    ['lilac', 1.5],
+    ['currant', 2],
+  ],
   meadow: [
     ['hawthorn', 3],
     ['dogrose', 3],
@@ -223,13 +293,19 @@ const SHRUBS: Partial<Record<Habitat, Mix>> = {
   ],
 }
 const SHRUBBY: Partial<Record<Habitat, number>> = {
+  bed: 0.17,
   meadow: 0.007,
   margin: 0.035,
   wood: 0.03,
   bank: 0.012,
 }
 
-const SHRUBBIEST = Math.max(...Object.values(SHRUBBY))
+/** Outside of the beds */
+const SHRUBBIEST = Math.max(
+  ...Object.entries(SHRUBBY).map(([place, share]) =>
+    place === 'bed' ? 0 : share,
+  ),
+)
 
 /** Units between two places where something may grow. */
 const STEP = 11
@@ -257,7 +333,7 @@ export function habitat(map: GameMap, x: number, y: number): Habitat | null {
   if (water < 3 || street < 4 || way < 4) return null
   if (water < 22) return 'bank'
   if (cover === 'forest') return 'wood'
-  if (map.homely(x / M, y / M)) return 'lawn'
+  if (map.homely(x / M, y / M)) return map.beds.bed(x, y) ? 'bed' : 'lawn'
   for (const [dx, dy] of [
     [14, 0],
     [-14, 0],
@@ -270,6 +346,12 @@ export function habitat(map: GameMap, x: number, y: number): Habitat | null {
     : cover === 'meadow'
       ? 'meadow'
       : 'verge'
+}
+
+/** The plant for a place in a bed; several of one kind stand together. */
+function inBed(map: GameMap, x: number, y: number) {
+  const mixes = map.beds.bed(x, y) === 'wall' ? LOW : GROWS.bed
+  return choose(mixes[map.season], drift(x, y, 26, 114, 0.12))
 }
 
 /** What grows on one piece of ground, from north to south, or only the `shrubs`. */
@@ -288,9 +370,31 @@ export function plantsOn(
       const x = u * STEP + Math.floor(hash(u, v, 101) * STEP),
         y = v * STEP + Math.floor(hash(u, v, 102) * STEP),
         luck = hash(u, v, 103)
-      if (shrubs && luck >= SHRUBBIEST) continue
+      if (!shrubs && map.beds.near(x, y)) {
+        // Beds are planted more densely than anything grows by itself.
+        const a = u * STEP + Math.floor(hash(u, v, 115) * STEP),
+          b = v * STEP + Math.floor(hash(u, v, 116) * STEP)
+        if (
+          Math.abs(a - x) + Math.abs(b - y) > 4 &&
+          habitat(map, a, b) === 'bed' &&
+          !map.blocked(a, b)
+        )
+          out.push({
+            name: inBed(map, a, b),
+            v: Math.floor(hash(u, v, 117) * VARIANTS),
+            x: a,
+            y: b,
+          })
+      }
+      if (shrubs && luck >= (map.beds.near(x, y) ? SHRUBBY.bed! : SHRUBBIEST))
+        continue
       const place = habitat(map, x, y)
-      if (!place || onRails(x, y) || map.blocked(x, y) || map.blocked(x, y - 5))
+      if (
+        !place ||
+        onRails(x, y) ||
+        map.blocked(x, y) ||
+        (place !== 'bed' && map.blocked(x, y - 5))
+      )
         continue
       const grows = GROWS[place],
         shrub = SHRUBBY[place]
@@ -298,25 +402,36 @@ export function plantsOn(
       if (shrub && luck < shrub) {
         // A shrub needs room and must not hide what lies beside a way.
         if (
-          [-14, 0, 14].some(
+          place !== 'bed' &&
+          ([-14, 0, 14].some(
             (d) => map.blocked(x + d, y) || map.blocked(x + d, y - 12),
           ) ||
-          map.paved(x, y) < 24 ||
-          map.dirt(x, y) < 18
+            map.paved(x, y) < 24 ||
+            map.dirt(x, y) < 18)
         )
           continue
-        name = choose(SHRUBS[place]!, hash(u, v, 104))
+        name = choose(
+          map.beds.bed(x, y) === 'wall' ? LOW_SHRUBS : SHRUBS[place]!,
+          hash(u, v, 104),
+        )
       } else if (shrubs) continue
       else {
         // Dense in some places and open in others
         const open = noise(x, y, 70, 105) + (noise(x, y, 22, 106) - 0.5) * 0.7
         if (
+          place !== 'bed' &&
           hash(u, v, 107) >
-          grows.cover *
-            Math.max(place === 'lawn' ? 0.6 : 0.1, Math.min(2, open * 3 - 0.5))
+            grows.cover *
+              Math.max(
+                place === 'lawn' ? 0.6 : 0.1,
+                Math.min(2, open * 3 - 0.5),
+              )
         )
           continue
-        name = choose(grows[map.season], drift(x, y, 60, 108, 0.45))
+        name =
+          place === 'bed'
+            ? inBed(map, x, y)
+            : choose(grows[map.season], drift(x, y, 60, 108, 0.45))
       }
       if (WOODY.has(name) && luck >= (shrub ?? 0) && map.dirt(x, y) < 14)
         continue

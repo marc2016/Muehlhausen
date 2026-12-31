@@ -82,7 +82,7 @@ function tuft(
 }
 
 /** Paints a flower whose middle is at x, y. */
-type Bloom = (g: Ctx, x: number, y: number, i: number) => void
+type Bloom = (g: Ctx, x: number, y: number, i: number, v: number) => void
 
 const flat =
   (petals: string, heart: string): Bloom =>
@@ -135,8 +135,8 @@ const FLOWERS = {
     tall: 3.5,
     bloom: (g, x, y, i) =>
       i % 3 === 2
-        ? flat('#eef2ee', '#c9cfc6')(g, x, y, i)
-        : flat('#ffd21f', '#f0a818')(g, x, y, i),
+        ? flat('#eef2ee', '#c9cfc6')(g, x, y, i, 0)
+        : flat('#ffd21f', '#f0a818')(g, x, y, i, 0),
   },
   buttercup: { stems: 6, tall: 6, bloom: small('#ffe03a', '#e0a818') },
   clover: { stems: 5, tall: 3, bloom: small('#e59ac4', '#c56a9e') },
@@ -178,6 +178,90 @@ const FLOWERS = {
     leafy: true,
   },
   aster: { stems: 6, tall: 6, bloom: flat('#a583dc', '#ffd23c') },
+  // Those of the gardens
+  tulip: {
+    stems: 6,
+    tall: 6,
+    bloom: (g, x, y, i, v) => {
+      const [dark, light] = [
+        ['#d3263a', '#f2566a'],
+        ['#f0a81c', '#ffd84a'],
+        ['#e0669c', '#f9a5c6'],
+        ['#7c3a9c', '#a868c8'],
+      ][v % 4]
+      R(g, x - 0.5, y - 1, 2, 2, i % 2 ? dark : light)
+      R(g, x - 0.5, y - 1.5, 0.5, 0.5, light)
+      R(g, x + 1, y - 1.5, 0.5, 0.5, light)
+      R(g, x + 1, y, 0.5, 1, dark)
+    },
+  },
+  hyacinth: { stems: 6, tall: 4.5, bloom: spike('#4c5cd0', '#8c9cf4') },
+  forgetmenot: { stems: 9, tall: 3.5, bloom: small('#7fb4ff', '#ffe36a') },
+  lavender: { stems: 9, tall: 8, bloom: spike('#7a52c0', '#ab8ae8') },
+  phlox: {
+    stems: 7,
+    tall: 9,
+    bloom: (g, x, y, i, v) => {
+      const [dark, light] = [
+        ['#d0489a', '#f58cc8'],
+        ['#e8dff0', '#ffffff'],
+      ][v % 2]
+      disc(g, x, y, 1.5, 1, dark)
+      R(g, x - 1 + (i % 2), y - 1, 1.5, 1, light)
+    },
+    leafy: true,
+  },
+  delphinium: {
+    stems: 5,
+    tall: 14,
+    bloom: spike('#3450c8', '#7b9cff'),
+    leafy: true,
+  },
+  marguerite: {
+    stems: 8,
+    tall: 7,
+    bloom: flat('#ffffff', '#ffc21c'),
+    leafy: true,
+  },
+  coneflower: {
+    stems: 7,
+    tall: 8,
+    bloom: flat('#ffc020', '#4a2a18'),
+    leafy: true,
+  },
+  sunflower: {
+    stems: 3,
+    tall: 17,
+    bloom: (g, x, y) => {
+      disc(g, x, y, 2.5, 2.5, '#f5a81a')
+      disc(g, x, y, 2, 2, '#ffd02e')
+      disc(g, x, y, 1, 1, '#5a3318')
+    },
+    leafy: true,
+  },
+  dahlia: {
+    stems: 6,
+    tall: 9,
+    bloom: (g, x, y, _, v) => {
+      const [dark, light] = [
+        ['#b8203c', '#ea4a5a'],
+        ['#e0701c', '#ffa848'],
+        ['#a83a8c', '#e070c0'],
+      ][v % 3]
+      disc(g, x, y, 1.5, 1.5, dark)
+      disc(g, x - 0.5, y - 0.5, 0.5, 0.5, light)
+    },
+    leafy: true,
+  },
+  stonecrop: {
+    stems: 8,
+    tall: 5,
+    bloom: (g, x, y, i) => {
+      disc(g, x, y, 1.5, 0.5, '#a83c5c')
+      R(g, x - 1, y - 0.5, 2, 0.5, i % 2 ? '#dc7490' : '#c85a78')
+    },
+    leafy: true,
+  },
 } satisfies Record<string, Flower>
 
 type FlowerName = keyof typeof FLOWERS
@@ -222,6 +306,7 @@ function flower(
       Math.round((x + lean) * 2) / 2,
       Math.round((from - h) * 2) / 2,
       i,
+      v,
     )
   }
 }
@@ -296,6 +381,73 @@ function mushrooms(g: Ctx, v: number, w: number, foot: number) {
   }
 }
 
+/** Broad leaves that arch over each other. */
+function hosta(g: Ctx, s: SeasonName, v: number, w: number, foot: number) {
+  const p = {
+    fruehling: ['#3f8a45', '#66b45a', '#a6dc84'],
+    sommer: ['#2c6e4a', '#4a9560', '#a9d79a'],
+    herbst: ['#8f7424', '#bd9c34', '#e6cc62'],
+    winter: ['#6d5236', '#8c6d4a', '#f4f9ff'],
+  }[s]
+  for (let i = 0; i < 9; i++) {
+    const a = -Math.PI * (0.06 + (0.88 * ((i * 4) % 9)) / 8),
+      l = 4.5 + hash(i, v, 85) * 2,
+      x = w / 2 + Math.cos(a) * l,
+      y = foot - 1 + Math.sin(a) * l * 0.8
+    disc(g, x, y + 0.5, 2, 1.5, p[0])
+    disc(g, x, y, 1.5, 1, p[1])
+    R(g, x - 1.5, y - 1, 2.5, 0.5, p[2])
+  }
+}
+
+/** Tall grass with feathery plumes; it stays until spring. */
+function plume(g: Ctx, s: SeasonName, v: number, foot: number) {
+  tuft(g, s, v, 20, foot, 9, 17)
+  for (let i = 0; i < 5; i++) {
+    const h = 9 + hash(i, v, 86) * 4,
+      x = 10 + (i - 2) * 2.5
+    blade(g, x, foot, h, (i - 2) * 0.8, GREEN[s])
+    for (let k = 0; k < 5; k += 0.5)
+      R(
+        g,
+        x + (i - 2) * 0.8 - (k > 1 && k < 4 ? 0.5 : 0),
+        foot - h - 4 + k,
+        k > 1 && k < 4 ? 1.5 : 0.5,
+        0.5,
+        (k * 2 + i) % 3 ? '#e8d8b4' : '#cbb486',
+      )
+  }
+}
+
+/** Box, cut to a ball */
+function boxball(s: SeasonName, v: number): Canvas {
+  const [c, g] = mk(15, 14),
+    r = 5.5 + (v % 3) * 0.7
+  put(
+    g,
+    blob(
+      15,
+      14,
+      [[7.5, 13 - r, r]],
+      ['#1f5230', '#2f6c36', '#478a40', '#74ad52'],
+      v,
+    ),
+    0,
+    0,
+  )
+  if (s === 'winter')
+    for (let i = 0; i < 11; i++)
+      R(
+        g,
+        7.5 + (hash(i, v, 87) - 0.5) * r * 1.4,
+        14 - r * 2 + hash(v, i, 88) * 3,
+        2,
+        1,
+        '#f4f9ff',
+      )
+  return outline(c, '#17331c')
+}
+
 /** A shrub: a round picture of leaves, flowers or berries, and bare twigs in winter. */
 function shrub(
   s: SeasonName,
@@ -306,6 +458,7 @@ function shrub(
   berries: string | null,
   tall: number,
   blooms: SeasonName = 'fruehling',
+  evergreen = false,
 ): Canvas {
   const w = 30,
     [c, g] = mk(w, tall)
@@ -335,7 +488,7 @@ function shrub(
       )
     }
   }
-  if (s === 'winter') {
+  if (s === 'winter' && !evergreen) {
     spread(26, (x, y, i) => {
       line(g, x, y, x + (i % 2 ? 2 : -2), y - 2, 0.5, '#6f5642')
       R(g, x - 0.5, y - 0.5, 3, 1, '#f4f9ff')
@@ -358,6 +511,8 @@ function shrub(
       0,
       0,
     )
+  if (s === 'winter' && evergreen)
+    spread(24, (x, y) => R(g, x - 1, y - tall * 0.12, 3, 1, '#f4f9ff'))
   if (flowers && s === blooms)
     spread(60, (x, y, i) =>
       R(g, x, y, i % 3 ? 1 : 1.5, 1, i % 4 ? flowers : '#fff'),
@@ -411,6 +566,70 @@ const SHRUBS: Record<string, (s: SeasonName, v: number) => Canvas> = {
       '#f7b7cc',
       '#e23a1c',
       19,
+      'sommer',
+    ),
+  rhododendron: (s, v) =>
+    shrub(
+      s,
+      v,
+      ['#1f5434', '#2f6e3c', '#4a8c48', '#7bb060'],
+      ['#1f5434', '#2f6e3c', '#4a8c48', '#7bb060'],
+      ['#d650a0', '#e87a5a', '#b45ad0', '#f07ab0'][v % 4],
+      null,
+      23,
+      'fruehling',
+      true,
+    ),
+  forsythia: (s, v) =>
+    s === 'fruehling'
+      ? shrub(
+          s,
+          v,
+          ['#b88a10', '#dcae18', '#f6cf2c', '#ffe866'],
+          [],
+          '#ffe23a',
+          null,
+          24,
+        )
+      : shrub(
+          s,
+          v,
+          ['#3a7a30', '#549438', '#7cb448', '#b0d668'],
+          ['#8c6a24', '#b08c30', '#cfae40', '#e8cf66'],
+          null,
+          null,
+          24,
+        ),
+  lilac: (s, v) =>
+    shrub(
+      s,
+      v,
+      ['#2f6a3c', '#458846', '#6ca850', '#a0cd6c'],
+      ['#7a7430', '#9c963c', '#bcb44e', '#d8d078'],
+      v % 2 ? '#a878d8' : '#d8a8e8',
+      null,
+      28,
+    ),
+  currant: (s, v) =>
+    shrub(
+      s,
+      v,
+      ['#357a34', '#4e943c', '#76b24a', '#a8d36a'],
+      ['#8a5a20', '#ac7a2c', '#c89a3c', '#e2bc5c'],
+      '#d81f2c',
+      null,
+      16,
+      'sommer',
+    ),
+  rose: (s, v) =>
+    shrub(
+      s,
+      v,
+      ['#2a6034', '#3f7c3c', '#609c48', '#90c062'],
+      ['#5c6a2c', '#7c8436', '#9c9c48', '#bcb864'],
+      ['#e02c44', '#f88cb0', '#ffd0a0', '#fff0e4'][v % 4],
+      '#d8401c',
+      16,
       'sommer',
     ),
 }
@@ -517,6 +736,14 @@ export type PlantName =
   | keyof typeof GRASSES
   | 'stalks'
   | 'fern'
+  | 'hosta'
+  | 'plume'
+  | 'boxball'
+  | 'rhododendron'
+  | 'forsythia'
+  | 'lilac'
+  | 'currant'
+  | 'rose'
   | 'nettle'
   | 'mushrooms'
   | 'hawthorn'
@@ -534,6 +761,12 @@ export const WOODY: ReadonlySet<PlantName> = new Set<PlantName>([
   'elder',
   'hazel',
   'dogrose',
+  'boxball',
+  'rhododendron',
+  'forsythia',
+  'lilac',
+  'currant',
+  'rose',
   'bush',
   'bramble',
   'stump',
@@ -542,7 +775,8 @@ export const WOODY: ReadonlySet<PlantName> = new Set<PlantName>([
 
 /** Insects come to these. */
 export const inBloom = (name: PlantName, season: SeasonName) =>
-  name in FLOWERS || (name === 'bramble' && season === 'sommer')
+  name in FLOWERS ||
+  ((name === 'bramble' || name === 'rose') && season === 'sommer')
 
 /** How many pictures there are of each plant. */
 export const VARIANTS = 4
@@ -550,18 +784,23 @@ export const VARIANTS = 4
 export function plant(season: SeasonName, name: PlantName, v: number): Canvas {
   if (name === 'bush') return bush(season, v)
   if (name === 'bramble') return bramble(season, v)
+  if (name === 'boxball') return boxball(season, v)
   if (name === 'stump') return stump(season)
   if (name === 'log') return log(season, v)
   if (SHRUBS[name]) return SHRUBS[name](season, v)
   const w = 24,
-    h = 18,
+    h = name === 'sunflower' || name === 'delphinium' ? 22 : 18,
     [c, g] = mk(w, h)
   if (name in GRASSES) {
     const { tall, n, w: wide } = GRASSES[name as keyof typeof GRASSES]
     g.translate((w - wide) / 2, 0)
     tuft(g, season, v, wide, h - 0.5, tall, n)
   } else if (name === 'fern') fern(g, season, v, w, h - 1)
-  else if (name === 'nettle') nettle(g, season, v, w, h - 0.5)
+  else if (name === 'hosta') hosta(g, season, v, w, h - 0.5)
+  else if (name === 'plume') {
+    g.translate(2, 0)
+    plume(g, season, v, h - 0.5)
+  } else if (name === 'nettle') nettle(g, season, v, w, h - 0.5)
   else if (name === 'mushrooms') mushrooms(g, v, w, h)
   else if (name === 'stalks') stalks(g, v, w, h - 0.5)
   else flower(g, season, name as FlowerName, v, w, h - 0.5)
