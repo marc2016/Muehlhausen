@@ -97,3 +97,27 @@ export function street(
   }
   return out
 }
+
+/** Between the sign and the window below it, and to the edge of the screen. */
+const GAP = 14
+const EDGE = 12
+
+/**
+ * Where the sign and the window for signing in stand together. The sign slides up from
+ * its place at `rest`, at least half of the way. If both do not fit, it leaves the screen for as long.
+ */
+export function placeGate(
+  height: number,
+  rest: number,
+  sign: number,
+  panel: number,
+): { sign: number; panel: number } {
+  const room = height - sign - GAP - panel
+  if (room < EDGE)
+    return {
+      sign: -sign - EDGE,
+      panel: Math.max(EDGE, Math.round((height - panel) / 2)),
+    }
+  const top = Math.round(Math.min(rest, room) / 2)
+  return { sign: top, panel: top + sign + GAP }
+}
