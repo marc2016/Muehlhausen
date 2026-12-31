@@ -102,6 +102,10 @@ import { firstOf, reachOf, type ToyKind, Toys } from './toys/toys'
 import { ToysView } from './toys/view'
 import { soft } from './marks/soft'
 import { Tools } from './marks/tools'
+import { pile } from './marks/look'
+import { Resident, Residents } from './map/residents'
+import { type Heap, lying, ROLLED, type Stroke, strokesOf } from './map/slabs'
+import { SlabsView } from './map/slabsview'
 import { Treasures } from './marks/treasures'
 import { MarksView } from './marks/view'
 import { Passer } from './map/passers'
@@ -332,6 +336,12 @@ export class MapScene extends Scene {
   /** What wheels and feet leave in the snow; only in winter. */
   private prints?: Prints
   private printsView?: PrintsView
+  /** What is cleared of snow on foot, and who does it in front of their houses. */
+  private slabsView?: SlabsView
+  private residents!: Residents
+  private strokes: Stroke[] = []
+  private heaps: Heap[] = []
+  private readonly piles = new Map<object, Shown>()
   private fallen!: Fallen
   private ears!: Ears
   private hud?: Hud
@@ -557,6 +567,7 @@ export class MapScene extends Scene {
         Math.min(this.play.nearestFind(), this.treasures.nearest(this.man).far),
       buried: () => this.treasures.nearest(this.man).far < 14,
       work: (tool) => this.tools.work(tool),
+      push: (tool, first) => this.tools.push(tool, first),
       saw: {
         label: () => this.tools.saw.label(),
         cut: (seconds) => this.tools.saw.cut(seconds),
@@ -641,6 +652,12 @@ export class MapScene extends Scene {
       soft: (x, y) => this.campable(x, y),
       winter: () => this.moment.season === 'winter',
       doors: () => this.play.doors,
+      thank: (door, words) => this.residents.thank(door, words),
+      worked: (trade) => this.play.worked(trade),
+      heaps: () =>
+        this.heaps.filter(
+          ({ x, y }) => Math.hypot(x - this.man.x, y - this.man.y) < ROLLED,
+        ),
       choose: (plant) => {
         this.closePlants?.()
         this.closePlants = choosePlant(this.moment.season, plant)
@@ -783,6 +800,13 @@ export class MapScene extends Scene {
     this.fleet.others = this.post
     this.life.visitors = this.post.couriers
     this.fallen = new Fallen(this.clock)
+    this.residents = new Residents(
+      this.map,
+      this.play.doors,
+      this.clock,
+      (look, side, step, tool, on) =>
+        carrying(pose(look, side, step), look, side, step, tool, on),
+    )
     this.sweepers = new Service(this.map, this.trains.closings(), SWEEPING)
     let warned = -Infinity
     this.gullies = new Gullies(this.map, this.sweepers, this.fleet.vehicles, {
@@ -948,9 +972,12 @@ export class MapScene extends Scene {
       this.keys.SHIFT.isDown,
       held.gas,
     )
+    // Snow is heavy, however fast one wants to go.
+    const { drag } = this.gear,
+      limit = drag < 1 ? drag : Infinity
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
-      this.move(x, y, Math.min(left, 1 / 60), pace)
+      this.move(x, y, Math.min(left, 1 / 60), Math.min(pace * drag, limit))
     meter.mark('Bewegung')
     this.runTraffic(Math.min(0.1, delta / 1000))
     this.runTrains(Math.min(0.1, delta / 1000))
@@ -1067,6 +1094,7 @@ export class MapScene extends Scene {
     this.drawGround(delta)
     this.streets?.draw(this.view, this.coarse, this.fallen, time)
     this.drawPrints(time, Math.min(0.1, delta / 1000))
+    this.drawCleared(time)
     meter.mark('Boden')
     this.drawCurrent(time, Math.min(0.1, delta / 1000))
     this.drawTrail(time)
@@ -1206,7 +1234,11 @@ export class MapScene extends Scene {
       if (gear?.on && heldOf(gear.held) === 'whistle') this.halt({ x, y })
     }
     this.buses.update(seconds, this.view)
-    life.visitors = [...this.post.couriers, ...this.buses.waiting]
+    life.visitors = [
+      ...this.post.couriers,
+      ...this.buses.waiting,
+      ...this.neighbours(),
+    ]
     traffic.update(
       seconds,
       fleet.ridden ? null : man,
@@ -1397,7 +1429,10 @@ export class MapScene extends Scene {
     this.streets = this.service = undefined
     this.printsView?.clear()
     this.printsView = this.prints = undefined
+    this.slabsView?.clear()
+    this.slabsView = undefined
     if (!winter) return
+    this.slabsView = new SlabsView(this, this.store, this.map)
     this.prints = new Prints(this.map)
     this.printsView = new PrintsView(this, this.store, this.prints)
     this.service = new Service(
@@ -1412,6 +1447,61 @@ export class MapScene extends Scene {
       this.map,
       this.service,
       this.clearing,
+    )
+  }
+
+  /** Who clears the pavement now; the player hears those close by. */
+  private neighbours() {
+    const { residents, man } = this
+    residents.update(
+      this.clock.real() / 1000,
+      this.moment.season === 'winter',
+      this.view,
+    )
+    const { out } = residents
+    for (const who of out) {
+      const far = who.distance(man)
+      if (who.heard && far < 160)
+        sound.effect(who.strews ? 'strew' : 'scrape', 0.6 * (1 - far / 160))
+    }
+    return out
+  }
+
+  /** The slabs that show where somebody has cleared the snow, and the heaps beside them. */
+  private drawCleared(time: number) {
+    const { slabsView, view, marks } = this
+    if (!slabsView) {
+      this.strokes = this.heaps = []
+    } else if (slabsView.due(time)) {
+      const near = ({ x, y }: { x: number; y: number }) =>
+          x > view.x - AROUND &&
+          y > view.y - AROUND &&
+          x < view.x + view.w + AROUND &&
+          y < view.y + view.h + AROUND,
+        own = strokesOf(marks, near),
+        others = this.residents.cleared(this.clock.real() / 1000, (age) =>
+          this.fallen.cover(age),
+        )
+      this.strokes = [...others.strokes, ...own.strokes]
+      this.heaps = lying(
+        [...others.heaps, ...own.heaps],
+        this.strokes,
+        marks.all().filter(({ kind }) => kind === 'snowman'),
+      )
+      slabsView.draw(this.strokes, view, this.coarse, time)
+    }
+    this.drawMoving(
+      this.heaps.map((heap) => {
+        const c = pile(heap.sort)
+        return {
+          id: heap,
+          c,
+          x: Math.floor(heap.x - c.w / 2),
+          y: Math.floor(heap.y - 12),
+          base: heap.y,
+        }
+      }),
+      this.piles,
     )
   }
 
@@ -1447,7 +1537,9 @@ export class MapScene extends Scene {
         prints.walk(guest, guest.x, guest.y, jumping(guest))
     for (const who of this.life.creatures)
       if (
-        (who instanceof Passer || who instanceof Courier) &&
+        (who instanceof Passer ||
+          who instanceof Courier ||
+          who instanceof Resident) &&
         !who.gone &&
         near(who)
       )
@@ -2193,6 +2285,18 @@ export class MapScene extends Scene {
         label: 'Hinstellen',
         button: free(),
         run: () => this.gathering.putDown(),
+      })
+    if (
+      free() !== 'B' &&
+      this.handsFree &&
+      this.gear.held === 'scoop' &&
+      !this.gear.on &&
+      this.tools.snowman
+    )
+      list.push({
+        label: 'Schneemann',
+        button: free(),
+        run: () => this.tools.build(),
       })
     const device = this.handsFree && this.gear.label(this.moment.night > 0.1)
     if (device)

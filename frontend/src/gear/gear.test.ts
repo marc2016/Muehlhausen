@@ -60,6 +60,7 @@ const village = (more: Partial<Surroundings> = {}) => ({
   toy: (kind: 'duck' | 'boat') => (kind === 'duck' ? 3 : 10),
   float: vi.fn(),
   football: vi.fn(),
+  push: vi.fn(),
   ...more,
 })
 const run = (gear: Gear, seconds: number, at = man, free = true) => {
@@ -435,4 +436,23 @@ test('a paper boat goes on the water, and others see which one is in hand', () =
   expect(around.float).toHaveBeenCalledWith('boat', man)
   gear.take('duck')
   expect(gear.seen!.toy).toBe(3)
+})
+
+test('the snow shovel works as long as its button is held', () => {
+  let holding = true
+  const push = vi.fn(),
+    gear = new Gear(village({ push, holding: () => holding }))
+  gear.take('scoop')
+  expect(gear.label(false)).toBe('Schippen')
+  expect(gear.drag).toBe(1)
+  gear.use(man)
+  expect(push).toHaveBeenLastCalledWith('scoop', true)
+  run(gear, 3)
+  expect(gear.on).toBe(true)
+  expect(gear.drag).toBeLessThan(1)
+  expect(push).toHaveBeenLastCalledWith('scoop', false)
+  holding = false
+  run(gear, 0.5)
+  expect(gear.on).toBe(false)
+  expect(gear.seen).toEqual({ held: 21 })
 })

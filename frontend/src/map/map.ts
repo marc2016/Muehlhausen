@@ -95,6 +95,20 @@ import { FENCES, FLASHING, LARGE, WORKS } from './works'
 // One metre is eight units of two pixels. The ground is drawn in chunks when they come into view.
 /** Units per metre. */
 export const M = 8
+/** Asphalt and the slabs of pavements without snow. */
+export const ASPHALT = ['#67656d', '#6f6d75', '#eeeae0', '#5a5861', '#7b7982']
+export const SLABS = ['#b7b2a8', '#c5c0b6', '#98938a']
+/** Which tone of the slabs a pixel of the art has: laid in rows, with dark joints. */
+export function slabAt(X: number, Y: number) {
+  const row = Math.floor(Y / 9),
+    u = X + (row & 1) * 5
+  return Y % 9 === 0 || u % 10 === 0 || hash(X, Y, 4) < 0.04
+    ? 2
+    : hash((u / 10) | 0, row, 8) < 0.4
+      ? 1
+      : 0
+}
+
 /** The width and height of one piece of ground in units. */
 export const CHUNK = 128
 /** Metres of height between two banks. */
@@ -983,15 +997,9 @@ export class GameMap {
         : ['#aea286', '#c8bd9f', '#92866b', '#675c48'],
     )
     const as = list(
-        win
-          ? ['#7f8a9e', '#8a95a9', '#f4f7fb', '#a9b6c8', '#707b90']
-          : ['#67656d', '#6f6d75', '#eeeae0', '#5a5861', '#7b7982'],
+        win ? ['#7f8a9e', '#8a95a9', '#f4f7fb', '#a9b6c8', '#707b90'] : ASPHALT,
       ),
-      sl = list(
-        win
-          ? ['#d6e0ec', '#e6eef7', '#b3c0d2']
-          : ['#b7b2a8', '#c5c0b6', '#98938a'],
-      ),
+      sl = list(win ? ['#d6e0ec', '#e6eef7', '#b3c0d2'] : SLABS),
       kerb = list(win ? ['#eef4fb', '#9fb0c6'] : ['#d5d1c7', '#8b877f'])
     const co = list(
       win
@@ -1265,20 +1273,7 @@ export class GameMap {
                     ? sl[0]
                     : kerb[0]
         }
-        if (!k && e < 0) {
-          const row = Math.floor(Y / 9),
-            u = X + (row & 1) * 5
-          k =
-            e > -0.8
-              ? sl[2]
-              : Y % 9 === 0 || u % 10 === 0
-                ? sl[2]
-                : h < 0.04
-                  ? sl[2]
-                  : hash((u / 10) | 0, row, 8) < 0.4
-                    ? sl[1]
-                    : sl[0]
-        }
+        if (!k && e < 0) k = sl[e > -0.8 ? 2 : slabAt(X, Y)]
         if (!k && s < 0) {
           if (w < 0)
             // The deck of a footbridge, with moss and earth in its joints

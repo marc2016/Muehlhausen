@@ -9,7 +9,9 @@ const RULES = {
   trunk: { life: 10 * MINUTE, most: 10 },
   sawdust: { life: 10 * MINUTE, most: 10 },
   hole: { life: 10 * MINUTE, most: 5 },
-  cleared: { life: 2 * HOUR, most: 40 },
+  cleared: { life: 2 * HOUR, most: 120 },
+  grit: { life: 2 * HOUR, most: 80 },
+  snowman: { life: 24 * HOUR, most: 3 },
   flower: { life: 7 * 24 * HOUR, most: 20 },
   tree: { life: 365 * 24 * HOUR, most: 20 },
   /** A beer that is there for everybody, and that somebody took it. */

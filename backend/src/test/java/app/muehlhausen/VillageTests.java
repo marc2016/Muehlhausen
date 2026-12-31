@@ -329,6 +329,17 @@ class VillageTests {
     }
 
     @Test
+    void aFourthSnowmanTakesTheFirstAway() {
+        Marks marks = new Marks(database);
+        long first = marks.add(account.id(), "snowman", 0, 5000, 5000).marks().getFirst().id();
+        for (int i = 1; i < 3; i++) {
+            assertThat(marks.add(account.id(), "snowman", i, 5000 + 100 * i, 5000).gone()).isEmpty();
+        }
+        assertThat(marks.add(account.id(), "snowman", 1, 5300, 5000).gone()).containsExactly(first);
+        assertThat(marks.add(account.id(), "grit", 0, 5300, 5000).marks()).hasSize(1);
+    }
+
+    @Test
     void sawdustTakesTheTrunkAway() {
         Marks marks = new Marks(database);
         marks.add(account.id(), "felled", 0, 6000, 6000);
