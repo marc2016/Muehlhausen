@@ -1,5 +1,7 @@
 import { type Catch, isCatch } from '../gear/catches'
+import { type CampSaved, readCamp } from '../camp/camp'
 import { type Device, DEVICES } from '../gear/gear'
+import { isFood, type Pantry } from './pantry'
 
 /** What is kept of a player's game between visits. */
 export interface Game {
@@ -19,6 +21,9 @@ export interface Game {
   device?: Device | null
   /** How many of each kind were caught. */
   catches?: Partial<Record<Catch, number>>
+  /** How much food of each kind there is. */
+  pantry?: Pantry
+  camp?: CampSaved
 }
 
 /** How many errands are offered at the same time. */
@@ -58,7 +63,7 @@ export function readGame(value: unknown): Game | null {
     ...(place && { place: { x: place.x, y: place.y } }),
     finds: [...new Set(game.finds)],
     errands: { done: [...errands.done], active: errands.active },
-    // Neither is worth losing a game for, so what is not understood is left out.
+    // None of these is worth losing a game for, so what is not understood is left out.
     ...((game.device === null || DEVICES.includes(game.device!)) && {
       device: game.device,
     }),
@@ -69,5 +74,13 @@ export function readGame(value: unknown): Game | null {
         ),
       ),
     }),
+    ...(game.pantry && {
+      pantry: Object.fromEntries(
+        Object.entries(game.pantry).filter(
+          ([name, count]) => isFood(name) && isCount(count),
+        ),
+      ),
+    }),
+    ...(game.camp && { camp: readCamp(game.camp) }),
   }
 }

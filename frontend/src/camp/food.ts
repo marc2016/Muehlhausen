@@ -1,0 +1,374 @@
+import {
+  type Canvas,
+  type Ctx,
+  disc,
+  line,
+  mix,
+  mk,
+  outline,
+  R,
+} from '../map/art'
+import type { Dish } from './dishes'
+import type { Food } from '../play/pantry'
+
+// Pixel art of the food and of what is made of it. Every picture is 16 by 16 units.
+
+type Draw = (g: Ctx) => void
+
+const RED = '#d9483a'
+const YELLOW = '#ffd24a'
+const WHITE = '#fff8ea'
+const BLUE = '#5a9be0'
+const GREEN = '#5fae45'
+const STEEL = '#c3c9d2'
+const INK = '#3b3f52'
+const WOOD = '#8a5230'
+
+type Pt = [number, number]
+export function poly(
+  g: Ctx,
+  pts: Pt[],
+  col: string | ((x: number, y: number) => string),
+) {
+  const ys = pts.map((p) => p[1])
+  for (
+    let y = Math.floor(Math.min(...ys) * 2) / 2;
+    y < Math.max(...ys);
+    y += 0.5
+  ) {
+    const c = y + 0.25,
+      xs: number[] = []
+    pts.forEach((a, i) => {
+      const b = pts[(i + 1) % pts.length]
+      if (a[1] <= c !== b[1] <= c)
+        xs.push(a[0] + ((c - a[1]) * (b[0] - a[0])) / (b[1] - a[1]))
+    })
+    xs.sort((a, b) => a - b)
+    for (let i = 0; i + 1 < xs.length; i += 2) {
+      const l = Math.round(xs[i] * 2) / 2,
+        r = Math.round(xs[i + 1] * 2) / 2
+      if (typeof col === 'string') R(g, l, y, r - l, 0.5, col)
+      else for (let x = l; x < r; x += 0.5) R(g, x, y, 0.5, 0.5, col(x, y))
+    }
+  }
+}
+
+export function mallow(g: Ctx, x: number, y: number, c = WHITE) {
+  R(g, x, y, 4, 4.5, c)
+  R(g, x, y, 4, 1, mix(c, '#ffffff', 0.6))
+  R(g, x + 3, y + 1, 1, 3.5, mix(c, '#8a5230', 0.25))
+}
+const plate = (g: Ctx) => {
+  disc(g, 7.5, 11, 7, 3, '#dfe6ee')
+  disc(g, 7.5, 10.5, 5.5, 2, WHITE)
+}
+const sausage = (g: Ctx, x: number, y: number, w = 10) => {
+  R(g, x, y, w, 3, '#b5562e')
+  R(g, x + 0.5, y - 0.5, w - 1, 4, '#b5562e')
+  R(g, x + 1, y, w - 2, 1, '#e08a54')
+  for (let i = 2; i < w - 1; i += 2.5) R(g, x + i, y + 1, 0.5, 2, '#6a2a18')
+}
+
+const FOOD: Record<Food, Draw> = {
+  marshmallows: (g) => {
+    R(g, 2, 3, 12, 12, '#f4a9c4')
+    R(g, 2, 3, 12, 2, '#d9789c')
+    R(g, 3, 1, 10, 2, '#f8c8da')
+    R(g, 4, 7, 8, 6, WHITE)
+    mallow(g, 4.5, 8, '#ffe0ea')
+    mallow(g, 8, 8)
+  },
+  flour: (g) => {
+    R(g, 3, 2, 10, 13, '#f3ead6')
+    R(g, 3, 2, 10, 2, '#d8c7a4')
+    R(g, 11.5, 4, 1.5, 11, '#d8c7a4')
+    line(g, 7.5, 7, 7.5, 13, 0.5, '#b88a30')
+    for (const y of [7, 9, 11]) {
+      R(g, 5.5, y, 1.5, 1.5, YELLOW)
+      R(g, 8.5, y, 1.5, 1.5, YELLOW)
+    }
+  },
+  milk: (g) => {
+    R(g, 4, 5, 8, 10, WHITE)
+    poly(
+      g,
+      [
+        [4, 5],
+        [6, 1],
+        [10, 1],
+        [12, 5],
+      ],
+      '#dfe6ee',
+    )
+    R(g, 4, 9, 8, 4, BLUE)
+    R(g, 10.5, 5, 1.5, 10, 'rgba(40,60,110,.2)')
+  },
+  sausages: (g) => {
+    sausage(g, 1, 4, 11)
+    sausage(g, 4, 9, 11)
+  },
+  buns: (g) => {
+    disc(g, 7.5, 9, 6.5, 4.5, '#d99a4e')
+    disc(g, 7, 7.5, 5, 2.5, '#efbd74')
+    line(g, 4, 9, 11, 7, 1, '#fff0cc')
+  },
+  potatoes: (g) => {
+    disc(g, 5, 10, 4, 3.5, '#c79a56')
+    disc(g, 10.5, 9, 4, 4, '#d8ae68')
+    for (const [x, y] of [
+      [4, 9],
+      [9, 7],
+      [12, 10],
+      [6, 12],
+    ])
+      R(g, x, y, 1, 0.5, '#8f6530')
+  },
+  biscuits: (g) => {
+    for (const [x, y] of [
+      [1, 5],
+      [5, 2],
+    ]) {
+      R(g, x, y, 9, 9, '#e6b866')
+      for (let i = 0; i < 9; i += 2) {
+        R(g, x + i, y - 0.5, 1, 1, '#e6b866')
+        R(g, x + i, y + 8.5, 1, 1, '#c08a3c')
+      }
+      R(g, x + 1, y + 1, 7, 7, '#f2cf88')
+      for (const i of [2.5, 4.5, 6.5])
+        for (const j of [2.5, 4.5, 6.5])
+          R(g, x + i - 0.5, y + j - 0.5, 0.5, 0.5, '#a06c2c')
+      R(g, x + 8.5, y + 1, 0.5, 8, '#c08a3c')
+    }
+  },
+  chocolate: (g) => {
+    R(g, 3, 1, 10, 9, '#6a3a22')
+    for (const x of [3.5, 7, 10.5])
+      for (const y of [1.5, 4.5, 7.5]) {
+        R(g, x, y, 2.5, 2.5, '#8a5030')
+        R(g, x, y, 2.5, 0.5, '#b07448')
+      }
+    R(g, 2, 9, 12, 6, '#7a4aa0')
+    R(g, 2, 9, 12, 1, STEEL)
+    R(g, 5, 11.5, 6, 1.5, YELLOW)
+  },
+  ravioli: (g) => {
+    R(g, 3, 2, 10, 13, STEEL)
+    R(g, 3, 4, 10, 9, RED)
+    R(g, 3, 2, 10, 1, '#eef1f5')
+    R(g, 5, 6, 6, 5, YELLOW)
+    R(g, 6, 7, 4, 3, '#f7e2a0')
+    R(g, 11.5, 4, 1.5, 9, '#a02e24')
+  },
+  pasta: (g) => {
+    R(g, 4, 5, 8, 10, '#3f7fc4')
+    for (let i = 0; i < 7; i++)
+      R(g, 4.5 + i, 1 + (i % 3) * 0.5, 0.5, 5, i % 2 ? '#f0cf70' : '#d8ae48')
+    R(g, 5.5, 8, 5, 4, '#f7e2a0')
+    R(g, 4, 5, 8, 1, WHITE)
+  },
+  tomatoes: (g) => {
+    disc(g, 7.5, 9, 6, 5, RED)
+    disc(g, 5.5, 7, 1.5, 1, '#ff9a84')
+    R(g, 5, 3.5, 6, 1, GREEN)
+    R(g, 7, 2, 1.5, 4, '#3c7a34')
+  },
+  eggs: (g) => {
+    disc(g, 5, 9, 3.5, 4.5, '#f3dcc0')
+    disc(g, 10.5, 10, 3.5, 4.5, WHITE)
+    R(g, 3.5, 6.5, 1.5, 1.5, '#ffffff')
+  },
+  cocoa: (g) => {
+    R(g, 3, 3, 10, 12, '#8a5030')
+    R(g, 2.5, 1.5, 11, 2.5, YELLOW)
+    R(g, 4.5, 6, 7, 6, WHITE)
+    R(g, 6, 7.5, 4, 3, '#6a3a22')
+    R(g, 11.5, 4, 1.5, 11, '#5f3520')
+  },
+  apples: (g) => {
+    disc(g, 7.5, 9, 5.5, 5, '#d9483a')
+    disc(g, 9.5, 9.5, 3, 4, '#e8b040')
+    R(g, 7.5, 1.5, 1, 4, WOOD)
+    R(g, 8.5, 2, 4, 1.5, GREEN)
+    R(g, 4, 6, 1.5, 2, '#ffb0a0')
+  },
+  fish: (g) => {
+    disc(g, 6.5, 8, 5.5, 3, '#7fa3b8')
+    disc(g, 6.5, 9.5, 4.5, 1.5, '#dfe8ea')
+    poly(
+      g,
+      [
+        [11, 8],
+        [15, 4],
+        [15, 13],
+      ],
+      '#5f8298',
+    )
+    R(g, 3, 7, 1, 1, INK)
+    for (const x of [6, 8, 10]) R(g, x, 6.5, 0.5, 1, '#5f8298')
+  },
+  bread: (g) => {
+    disc(g, 7.5, 9, 6.5, 4.5, '#a8662e')
+    disc(g, 7.5, 8, 6, 4, '#d99a4e')
+    for (const x of [3.5, 7, 10.5]) line(g, x, 9, x + 1.5, 5.5, 1, '#f6dcaa')
+  },
+  cheese: (g) => {
+    poly(
+      g,
+      [
+        [1, 8],
+        [10, 3],
+        [14.5, 8],
+      ],
+      '#ffe07a',
+    )
+    R(g, 1, 8, 13.5, 5.5, YELLOW)
+    R(g, 1, 12.5, 13.5, 1, '#d8a02c')
+    for (const [x, y] of [
+      [3, 9.5],
+      [8, 10.5],
+      [11.5, 9],
+    ])
+      disc(g, x, y, 1, 1, '#d8a02c')
+  },
+  lemonade: (g) => {
+    R(g, 5.5, 0.5, 4, 1.5, RED)
+    R(g, 6, 2, 3, 3, '#f6b05a')
+    R(g, 4, 5, 7, 10, '#f08a3c')
+    R(g, 4, 5, 1.5, 10, '#f9c07c')
+    R(g, 4, 8, 7, 4, WHITE)
+    disc(g, 7, 9.5, 1, 1, YELLOW)
+  },
+}
+const DISH: Record<Dish, Draw> = {
+  marshmallow: (g) => {
+    line(g, 1, 14, 7, 8, 1, WOOD)
+    g.save()
+    g.translate(5.5, 2)
+    g.scale(1.6, 1.6)
+    mallow(g, 0, 0, '#eec07c')
+    R(g, 0, 3, 4, 1.5, '#a8662e')
+    R(g, 2.5, 1, 1, 1, '#b8773a')
+    g.restore()
+  },
+  stickBread: (g) => {
+    line(g, 1, 14, 14, 1, 1, WOOD)
+    for (let i = 0; i < 5; i++) {
+      disc(
+        g,
+        5 + i * 1.8,
+        9.5 - i * 1.8,
+        2.4,
+        1.6,
+        i % 2 ? '#d99a4e' : '#efbd74',
+      )
+      R(g, 4 + i * 1.8, 10.5 - i * 1.8, 2.5, 0.5, '#a8662e')
+    }
+  },
+  hotDog: (g) => {
+    disc(g, 7.5, 10, 7, 3.5, '#d99a4e')
+    sausage(g, 0.5, 6, 14)
+    for (let i = 1; i < 14; i += 0.5)
+      R(g, i, 6.5 + Math.sin(i * 2) * 0.8, 0.5, 1, YELLOW)
+    R(g, 1.5, 9.5, 12, 1, '#efbd74')
+  },
+  bakedPotato: (g) => {
+    disc(g, 7.5, 10, 7, 4, STEEL)
+    for (const [x, y] of [
+      [2, 9],
+      [5, 12],
+      [10, 12],
+      [12, 9],
+    ])
+      R(g, x, y, 2, 0.5, '#ffffff')
+    disc(g, 7.5, 7.5, 4.5, 2.5, '#c79a56')
+    disc(g, 7.5, 7, 3.5, 1.5, '#fbe7a8')
+    disc(g, 7.5, 6, 2, 1.2, WHITE)
+    R(g, 7, 5, 0.5, 1, GREEN)
+    R(g, 8.5, 6, 0.5, 1, GREEN)
+  },
+  smore: (g) => {
+    R(g, 1.5, 3, 12, 3, '#e6b866')
+    R(g, 1.5, 3, 12, 1, '#f6dc9c')
+    R(g, 2, 6, 11, 3.5, WHITE)
+    R(g, 3, 9, 2, 1.5, WHITE)
+    R(g, 1.5, 9.5, 12, 2, '#6a3a22')
+    R(g, 9, 11, 1.5, 1.5, '#6a3a22')
+    R(g, 1.5, 11.5, 12, 2.5, '#e6b866')
+    R(g, 3, 9, 2, 1.5, WHITE)
+  },
+  bakedApple: (g) => {
+    plate(g)
+    disc(g, 7.5, 7.5, 4.5, 3.8, '#c2482e')
+    disc(g, 6, 6.5, 1.5, 1, '#ef9a70')
+    disc(g, 7.5, 4.5, 2, 1, '#6a3a22')
+    R(g, 6, 11, 5, 1, '#f7e2a0')
+  },
+  hotRavioli: (g) => {
+    plate(g)
+    disc(g, 7.5, 9, 5, 2, '#c8402a')
+    for (const [x, y] of [
+      [3.5, 7],
+      [7, 6],
+      [9, 8],
+      [5.5, 9],
+    ]) {
+      R(g, x, y, 3.5, 2.5, '#f2cf88')
+      R(g, x + 1, y + 0.5, 1.5, 1, '#fbe7b8')
+    }
+  },
+  tomatoPasta: (g) => {
+    plate(g)
+    disc(g, 7.5, 8.5, 5.5, 2.8, '#f0cf70')
+    for (let i = 0; i < 9; i++)
+      R(g, 3 + i, 7.5 + ((i * 3) % 4), 2, 0.5, '#c99a3a')
+    disc(g, 7.5, 6.5, 3.5, 1.8, RED)
+    R(g, 7, 4, 2, 1.5, GREEN)
+  },
+  friedEgg: (g) => {
+    disc(g, 6.5, 9.5, 6, 4, INK)
+    R(g, 12, 7, 4, 1.5, WOOD)
+    disc(g, 6.5, 9, 4.5, 2.5, WHITE)
+    disc(g, 6.5, 8.5, 1.8, 1.3, YELLOW)
+    R(g, 6, 8, 1, 0.5, '#fff3b0')
+  },
+  hotCocoa: (g) => {
+    R(g, 2, 5, 9, 9, RED)
+    R(g, 9.5, 5, 1.5, 9, '#a02e24')
+    R(g, 11, 7, 3, 1.5, RED)
+    R(g, 12.5, 7, 1.5, 5, RED)
+    R(g, 11, 11, 3, 1.5, RED)
+    R(g, 2.5, 5, 8, 1.5, '#8a5030')
+    mallow(g, 3.5, 2.5)
+    mallow(g, 6.5, 3)
+    for (const x of [4, 6.5]) R(g, x, 9, 1, 1, WHITE)
+  },
+  friedFish: (g) => {
+    plate(g)
+    disc(g, 6.5, 8.5, 5, 2.3, '#c98a44')
+    poly(
+      g,
+      [
+        [10.5, 8.5],
+        [14, 6],
+        [14, 11],
+      ],
+      '#a8662e',
+    )
+    for (const x of [4.5, 6.5, 8.5]) R(g, x, 7, 0.5, 3, '#6a3a1d')
+    R(g, 3, 8, 0.5, 0.5, INK)
+    disc(g, 11, 11, 1.8, 1, YELLOW)
+  },
+}
+
+const drawn = new Map<Draw, Canvas>()
+function icon(draw: Draw): Canvas {
+  let c = drawn.get(draw)
+  if (!c) {
+    const [d, g] = mk(16, 16)
+    draw(g)
+    drawn.set(draw, (c = outline(d)))
+  }
+  return c
+}
+export const foodIcon = (food: Food) => icon(FOOD[food])
+export const dishIcon = (dish: Dish) => icon(DISH[dish])
