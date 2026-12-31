@@ -58,7 +58,7 @@ import { pose } from './map/poses'
 import { drawStrike, Puddles, Rain, Splashes } from './map/rain'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
-import { Service, SPACING } from './map/service'
+import { Service } from './map/service'
 import { type Brush as Pen, Snow } from './map/snow'
 import { Stamina } from './map/stamina'
 import { Fallen, StreetSnow } from './map/streetsnow'
@@ -634,7 +634,10 @@ export class MapScene extends Scene {
     // The pictures of the cars are drawn here when a train first comes into view.
     const trains = this.trains.view(this.view),
       service =
-        this.service?.view(this.view, this.fallen.cover(SPACING) > 0.15) ?? []
+        this.service?.view(
+          this.view,
+          this.fallen.cover(this.service.spacing) > 0.15,
+        ) ?? []
     meter.mark('Fahrzeuge')
     this.drawMoving(
       [

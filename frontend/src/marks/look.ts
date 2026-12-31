@@ -4,10 +4,13 @@ import {
   disc,
   hash,
   mk,
+  noise,
   outline,
+  pixels,
   put,
   R,
   type SeasonName,
+  snowHeap,
   tree,
 } from '../map/art'
 import { species } from '../map/foliage'
@@ -20,8 +23,7 @@ import type { Stage } from './marks'
 const SOIL = '#7a5230',
   DARK = '#543518',
   STEM = '#3f8a35',
-  LEAF = '#5fae45',
-  SNOW = ['#eef5fc', '#ffffff', '#c9d8ea']
+  LEAF = '#5fae45'
 
 const kept = new Map<string, Canvas>()
 const once = (key: string, make: () => Canvas): Canvas => {
@@ -64,30 +66,47 @@ export const hole = () =>
     return c
   })
 
-/** Ground without snow, and what was shovelled to its sides. */
+/** Ground without snow, and the heaps that were shovelled to its sides. */
 export const cleared = (seed: number) =>
   once('cleared' + seed, () => {
-    const [c, g] = mk(40, 26)
-    for (let v = 0; v < 18; v += 0.5) {
-      const t = (v - 8.75) / 9.5,
-        w = 13 * Math.sqrt(1 - t * t * t * t) + hash(v * 2, seed, 5)
-      R(g, 20 - w, 4 + v, w * 2, 0.5, '#8d8a92')
-    }
-    for (let i = 0; i < 46; i++)
-      R(
-        g,
-        9 + hash(i, seed) * 21,
-        6 + hash(seed, i, 3) * 14,
-        1.5,
-        0.5,
-        i % 3 ? '#7b7882' : i % 2 ? '#b3b1b8' : '#e8f0f9',
-      )
-    for (const [x, y, w] of [
-      [6, 9, 5],
-      [35, 17, 4.5],
-      [6, 21, 4],
-    ])
-      heap(g, x, y + hash(x, seed) * 2, w, w * 0.7, SNOW)
+    const [c, g] = mk(52, 32),
+      side = seed % 2 ? 1 : -1
+    // The edge of the snow around it: a dark step at the top, a bright rim below.
+    pixels(g, 0, 0, 52, 32, (X, Y) => {
+      const dx = (X / 2 - 26) / 14,
+        d = (y: number) =>
+          dx ** 4 +
+          ((y / 2 - 17) / 9) ** 4 +
+          (noise(X, y, 5, seed) - 0.5) * 0.7 +
+          (noise(X, y, 2, seed + 3) - 0.5) * 0.25
+      if (d(Y) > 1) return d(Y - 2) < 1 ? '#f8fbff' : null
+      if (d(Y - 3) > 1) return d(Y - 1) > 1 ? '#8ba3c4' : '#5d6680'
+      const h = hash(X, Y, seed)
+      // Wet ground with grit, and a little snow that the shovel left
+      return noise(X, Y * 3, 7, seed + 5) > 0.76
+        ? h < 0.5
+          ? '#cfdcec'
+          : '#b4c5da'
+        : h > 0.95
+          ? '#a3a1ab'
+          : h < 0.1
+            ? '#686673'
+            : noise(X, Y, 9, seed + 6) > 0.5
+              ? '#7c7a86'
+              : '#85838e'
+    })
+    const at = (x: number) => 26 + side * x
+    snowHeap(
+      g,
+      52,
+      32,
+      [
+        [at(-16), 13, 7, 7],
+        [at(17), 21, 8, 9.5],
+        [at(-17), 25, 6, 5.5],
+      ],
+      seed,
+    )
     return c
   })
 
