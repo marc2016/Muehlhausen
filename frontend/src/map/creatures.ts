@@ -22,6 +22,16 @@ export const CATS: Coat[] = [
   ['#3a3640', '#25222a', '#f4f0e6'],
   ['#9a9aa4', '#74747f', '#e6e6ea'],
 ]
+export const HORSES: Coat[] = [
+  ['#8a4f2a', '#6a3a1d', '#2b1d1a'],
+  ['#e9e4da', '#c4bdb0', '#a9a298'],
+  ['#c98d4e', '#a06c36', '#f3e3c0'],
+  ['#4a3a38', '#33282a', '#1f1819'],
+]
+export const MICE: Coat[] = [
+  ['#a89a92', '#83766f', '#efe6de'],
+  ['#c39a6c', '#9c774e', '#f7ead6'],
+]
 const EYE = '#2b1a24'
 const PINK = '#eba79a'
 
@@ -201,6 +211,117 @@ export function cat([m, d, p]: Coat, side: Side, f: number, sitting: boolean) {
     R(g, x + 1.5, y + 3.5, 1, 1.5, EYE)
     R(g, x + 6.5, y + 3.5, 1, 1.5, EYE)
   }
+}
+
+/** The third colour of a horse is that of its mane and tail. */
+export function horse(
+  [m, d, p]: Coat,
+  side: Side,
+  f: number,
+  grazing: boolean,
+) {
+  const s = swing(f) * 1.5,
+    hoof = '#3a2c28'
+  if (side === 1 || side === 2)
+    return sided(50, 45, side, (g) => {
+      R(g, 13 - s, 27, 3, 14, d)
+      R(g, 29 + s, 27, 3, 14, d)
+      R(g, 9 + s, 27, 3.5, 16, m)
+      R(g, 32 - s, 27, 3.5, 16, m)
+      for (const x of [9 + s, 32 - s]) R(g, x, 41, 3.5, 2.5, hoof)
+      R(g, 8, 15, 28, 12, m)
+      R(g, 9, 14, 9, 1, m)
+      R(g, 12, 26, 20, 2, d)
+      R(g, 5, 15, 3.5, 5, p)
+      R(g, 4, 18, 3, 14, p)
+      if (grazing) {
+        R(g, 34, 18, 6, 8, m)
+        R(g, 37, 24, 5, 9, m)
+        R(g, 34, 16, 4, 4, p)
+        R(g, 39, 20, 2, 9, p)
+        R(g, 38, 32, 6, 5, m)
+        R(g, 41, 36, 5, 6, m)
+        R(g, 42, 40, 5, 3, d)
+        R(g, 42, 34, 1, 1.5, EYE)
+        return
+      }
+      R(g, 31, 9, 7, 10, m)
+      R(g, 33, 4, 7, 9, m)
+      R(g, 31, 3, 2.5, 12, p)
+      R(g, 29, 9, 2.5, 8, p)
+      R(g, 34, 2, 7, 6, m)
+      R(g, 39, 4, 6, 5, m)
+      R(g, 43, 5, 3.5, 5, d)
+      R(g, 45, 6, 1, 1, EYE)
+      R(g, 38, 4, 1, 1.5, EYE)
+      R(g, 34, 0, 2, 3, m)
+      R(g, 36, 1.5, 3, 1.5, p)
+    })
+  return sided(22, 46, side, (g) => {
+    R(g, 5, 28, 4, 16 - (s > 0 ? 1 : 0), m)
+    R(g, 13, 28, 4, 16 - (s < 0 ? 1 : 0), m)
+    R(g, 5, 42 - (s > 0 ? 1 : 0), 4, 2, hoof)
+    R(g, 13, 42 - (s < 0 ? 1 : 0), 4, 2, hoof)
+    R(g, 4, 16, 14, 14, m)
+    if (side === 3) {
+      R(g, 7, 4, 8, 13, m)
+      R(g, 9.5, 3, 3, 14, p)
+      R(g, 7, 1, 2, 4, m)
+      R(g, 13, 1, 2, 4, m)
+      R(g, 9, 18, 4, 17, p)
+      return
+    }
+    const y = grazing ? 20 : 3
+    R(g, 6, 28, 10, 1, d)
+    R(g, 7, y + 5, 8, 12, m)
+    R(g, 7.5, y, 7, 12, m)
+    R(g, 7.5, y + 11, 7, 5, d)
+    R(g, 7, y - 2, 2, 3, m)
+    R(g, 13, y - 2, 2, 3, m)
+    R(g, 9.5, y - 1, 3, 5, p)
+    R(g, 8, y + 5, 1, 1.5, EYE)
+    R(g, 13, y + 5, 1, 1.5, EYE)
+    R(g, 9, y + 13, 1, 1, EYE)
+    R(g, 12, y + 13, 1, 1, EYE)
+  })
+}
+
+export function mouse([m, d, p]: Coat, side: Side, f: number) {
+  const s = swing(f) / 2
+  if (side === 1 || side === 2)
+    return sided(16, 9, side, (g) => {
+      // The tail, then the body and a large round ear
+      R(g, 0.5, 4 + s, 3, 0.5, PINK)
+      R(g, 3, 4.5, 2, 0.5, PINK)
+      R(g, 4.5, 3, 6.5, 4, m)
+      R(g, 5.5, 2.5, 4.5, 0.5, m)
+      R(g, 5.5, 6.5, 5, 0.5, p)
+      R(g, 10, 3, 3, 3.5, m)
+      R(g, 13, 4.5, 1, 1.5, p)
+      R(g, 14, 4.5, 0.5, 0.5, PINK)
+      R(g, 8.5, 0.5, 3, 3, d)
+      R(g, 9, 1, 2, 2, PINK)
+      R(g, 11.5, 3.5, 1, 1, EYE)
+      R(g, 5.5 + s, 7, 1.5, 0.5, PINK)
+      R(g, 9.5 - s, 7, 1.5, 0.5, PINK)
+    })
+  return sided(11, 11, side, (g) => {
+    R(g, 2.5, 3.5, 6, 5.5, m)
+    R(g, 1, 1, 3, 3, d)
+    R(g, 7, 1, 3, 3, d)
+    if (side === 3) {
+      R(g, 5 + s, 8, 0.5, 2.5, PINK)
+      return
+    }
+    R(g, 1.5, 1.5, 2, 2, PINK)
+    R(g, 7.5, 1.5, 2, 2, PINK)
+    R(g, 4, 6, 3, 3, p)
+    R(g, 5, 6, 1, 0.5, PINK)
+    R(g, 3.5, 4.5, 1, 1, EYE)
+    R(g, 6.5, 4.5, 1, 1, EYE)
+    R(g, 3, 9, 1.5, 0.5, PINK)
+    R(g, 6.5, 9, 1.5, 0.5, PINK)
+  })
 }
 
 export type DeerKind = 'stag' | 'doe' | 'fawn'

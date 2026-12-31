@@ -11,6 +11,10 @@ import {
   dog,
   frog,
   HEART,
+  horse,
+  HORSES,
+  MICE,
+  mouse,
 } from './creatures'
 import { type GameMap, M } from './map'
 import type { Walker } from './player'
@@ -138,12 +142,13 @@ export abstract class Animal extends Creature {
   }
 }
 
-export class Cow extends Animal {
+/** Keeps to its meadow and grazes there. */
+abstract class Grazer extends Animal {
   protected readonly wide = 20
   protected readonly range = 15 * M
   override girth = 13
   protected override readonly reach = 36
-  private grazing = true
+  protected grazing = true
 
   override allowed(x: number, y: number) {
     return (
@@ -152,15 +157,22 @@ export class Cow extends Animal {
       this.map.edge(0, x, y) > 8
     )
   }
+  protected override enjoy(seconds: number, man: Walker) {
+    super.enjoy(seconds, man)
+    this.grazing = false
+  }
+  protected graze(speed: number, seconds: number) {
+    this.wander(speed, seconds)
+    this.grazing = !this.goal && Math.floor(this.rest / 3) % 2 === 0
+  }
+}
+
+export class Cow extends Grazer {
   look() {
     return `cow${this.coat}${this.side}${this.frame}${this.grazing}`
   }
   draw() {
     return cow(COWS[this.coat], this.side, this.frame, this.grazing)
-  }
-  protected override enjoy(seconds: number, man: Walker) {
-    super.enjoy(seconds, man)
-    this.grazing = false
   }
   protected roam(seconds: number, man: Walker) {
     // It looks up when someone is near.
@@ -169,8 +181,27 @@ export class Cow extends Animal {
       this.grazing = false
       return
     }
-    this.wander(10, seconds)
-    this.grazing = !this.goal && Math.floor(this.rest / 3) % 2 === 0
+    this.graze(10, seconds)
+  }
+}
+
+export class Horse extends Grazer {
+  look() {
+    return `horse${this.coat}${this.side}${this.frame}${this.grazing}`
+  }
+  draw() {
+    return horse(HORSES[this.coat], this.side, this.frame, this.grazing)
+  }
+  protected roam(seconds: number, man: Walker) {
+    const far = this.distance(man)
+    if (far > 10 * M) return this.graze(14, seconds)
+    // It comes to see who is there.
+    this.grazing = false
+    this.goal = null
+    this.rest = 1
+    if (far > 28 && this.go(man, 34, seconds)) return
+    this.step = 0
+    this.turn(man.x - this.x, man.y - this.y)
   }
 }
 
@@ -258,13 +289,33 @@ abstract class Shy extends Animal {
   }
 }
 
-export class Cat extends Shy {
-  protected readonly wide = 4
+/** A small one that comes to someone who stands still. */
+abstract class Curious extends Shy {
   protected readonly range = 14 * M
+  /** It runs from someone who comes closer than this, so fast. */
+  protected readonly fear: number = 4 * M
+  protected readonly run: number = 95
 
   override allowed(x: number, y: number) {
     return super.allowed(x, y) && this.map.edge(1, x, y) > 2
   }
+  protected roam(seconds: number, man: Walker) {
+    const far = this.distance(man),
+      still = this.watch(seconds, man)
+    if (this.flight <= 0 && still > 1.5 && far < 9 * M) {
+      // Someone who stands still makes it curious.
+      this.goal = null
+      if (far < 17 || !this.go(man, 34, seconds)) this.stop(2)
+      return
+    }
+    if (far < this.fear && this.flight <= 0 && this.trust <= 0) this.flee(man)
+    this.wander(this.flight > 0 ? this.run : 20, seconds)
+  }
+}
+
+export class Cat extends Curious {
+  protected readonly wide = 4
+
   private get sitting() {
     return !this.goal && this.step === 0
   }
@@ -276,17 +327,19 @@ export class Cat extends Shy {
   draw() {
     return cat(CATS[this.coat], this.side, this.frame, this.sitting)
   }
-  protected roam(seconds: number, man: Walker) {
-    const far = this.distance(man),
-      still = this.watch(seconds, man)
-    if (this.flight <= 0 && still > 1.5 && far < 9 * M) {
-      // Someone who stands still makes it curious.
-      this.goal = null
-      if (far < 17 || !this.go(man, 34, seconds)) this.stop(2)
-      return
-    }
-    if (far < 4 * M && this.flight <= 0 && this.trust <= 0) this.flee(man)
-    this.wander(this.flight > 0 ? 95 : 20, seconds)
+}
+
+export class Mouse extends Curious {
+  protected readonly wide = 2
+  protected override readonly range = 7 * M
+  protected override readonly fear = 3 * M
+  protected override readonly run = 110
+
+  look() {
+    return `mouse${this.coat}${this.side}${this.frame}`
+  }
+  draw() {
+    return mouse(MICE[this.coat], this.side, this.frame)
   }
 }
 
@@ -440,9 +493,9 @@ export class Frog extends Animal {
   }
 }
 
-/** Herds beside the pasture fences that have a meadow next to them. */
+/** Herds beside the pasture fences that have a meadow next to them: cows, on some of them horses. */
 function herds(map: GameMap): Home[] {
-  const homes: Home[] = [],
+  const homes: Point[] = [],
     grass = (x: number, y: number) =>
       map.cover(x * M, y * M) === 'meadow' && !map.blocked(x * M, y * M)
   for (const [kind, line] of map.world.barriers) {
@@ -461,39 +514,49 @@ function herds(map: GameMap): Home[] {
       const home = { x: x * M, y: y * M }
       if (homes.some((h) => Math.hypot(h.x - home.x, h.y - home.y) < 100 * M))
         continue
-      homes.push({
-        ...home,
-        make: (random) => {
-          const herd: Cow[] = [],
-            coat = Math.floor(hash(x, y, 91) * COWS.length)
-          for (let n = 0; n < 40 && herd.length < 5; n++) {
-            const spot = {
-                x: home.x + (random() - 0.5) * 24 * M,
-                y: home.y + (random() - 0.5) * 20 * M,
-              },
-              one = new Cow(map, random, home, coat, spot)
-            if (
-              one.allowed(spot.x, spot.y) &&
-              herd.every((other) => other.distance(spot) > 5 * M)
-            )
-              herd.push(one)
-          }
-          return herd
-        },
-      })
+      homes.push(home)
     }
   }
+  // Every fourth herd is one of horses, and the nearest one of cows.
   return homes
+    .sort((a, b) => fromStart(map, a) - fromStart(map, b))
+    .map((home, i) => ({ ...home, make: herd(map, home, i % 4 === 1) }))
 }
 
-/** A dog or a cat in front of some houses. */
+const herd =
+  (map: GameMap, home: Point, horses: boolean) => (random: () => number) => {
+    const herd: Grazer[] = [],
+      breed = Math.floor(hash(home.x / M, home.y / M, 91) * COWS.length)
+    for (let n = 0; n < 40 && herd.length < (horses ? 4 : 5); n++) {
+      const spot = {
+          x: home.x + (random() - 0.5) * 24 * M,
+          y: home.y + (random() - 0.5) * 20 * M,
+        },
+        one = horses
+          ? new Horse(map, random, home, herd.length % HORSES.length, spot)
+          : new Cow(map, random, home, breed, spot)
+      if (
+        one.allowed(spot.x, spot.y) &&
+        herd.every((other) => other.distance(spot) > 5 * M)
+      )
+        herd.push(one)
+    }
+    return herd
+  }
+
+const fromStart = ({ world: { start } }: GameMap, p: Point) =>
+  Math.hypot(p.x - start.x * M, p.y - start.y * M)
+
+/** A dog, a cat or a mouse in front of some houses, and several mice at each barn. */
 function pets(map: GameMap): Home[] {
   const homes: Home[] = []
   map.world.buildings.forEach((b, i) => {
     const k = hash(i, 7, 92)
-    if (b.form !== 'haus' || k > 0.28) return
-    const Kind = k < 0.12 ? Dog : Cat,
-      coat = Math.floor(hash(i, 8, 93) * 3)
+    const barn = b.form === 'scheune'
+    if (!barn && (b.form !== 'haus' || k > 0.36)) return
+    const Kind = barn || k > 0.28 ? Mouse : k < 0.12 ? Dog : Cat,
+      coats = Kind === Mouse ? MICE.length : 3,
+      coat = Math.floor(hash(i, 8, 93) * coats)
     // The first free place in front of the house or beside it
     for (const [x, y] of [
       [b.x + b.w / 2, b.y + b.h + 3],
@@ -505,7 +568,11 @@ function pets(map: GameMap): Home[] {
       if (!new Kind(map, () => 0, home, coat).allowed(home.x, home.y)) continue
       homes.push({
         ...home,
-        make: (random) => [new Kind(map, random, home, coat)],
+        make: (random) =>
+          Array.from(
+            { length: barn ? 3 : 1 },
+            (_, n) => new Kind(map, random, home, (coat + n) % coats),
+          ),
       })
       return
     }
@@ -538,7 +605,7 @@ const APART = 300 * M
 
 /** Families of deer in the open beside woods, those nearest to the start first. */
 function families(map: GameMap, herds: Home[]): Home[] {
-  const { start, buildings } = map.world,
+  const { buildings } = map.world,
     places: Point[] = [],
     ring = (x: number, y: number, far: number) =>
       Array.from({ length: 8 }, (_, i) => ({
@@ -573,9 +640,9 @@ function families(map: GameMap, herds: Home[]): Home[] {
       )
         places.push({ x, y })
     }
-  const away = (p: Point) => Math.hypot(p.x - start.x * M, p.y - start.y * M),
-    homes: Home[] = []
-  for (const place of places.sort((a, b) => away(a) - away(b))) {
+  const homes: Home[] = []
+  places.sort((a, b) => fromStart(map, a) - fromStart(map, b))
+  for (const place of places) {
     if (homes.length === FAMILIES) break
     if (homes.some((h) => Math.hypot(h.x - place.x, h.y - place.y) < APART))
       continue

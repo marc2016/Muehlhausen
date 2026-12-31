@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { Cat, Cow, Deer, Dog, Frog, homes } from './animals'
+import { Cat, Cow, Deer, Dog, Frog, homes, Horse, Mouse } from './animals'
 import { type Car, HEART } from './creatures'
 import { Life } from './life'
 import { corners, Passer } from './passers'
@@ -341,7 +341,7 @@ test('a passer-by leaps out of the way of a car and complains', () => {
 
 test('a cow, a dog and a cat get out of the way of a car', () => {
   const map = village()
-  for (const Kind of [Cow, Dog, Cat]) {
+  for (const Kind of [Cow, Dog, Cat, Horse, Mouse]) {
     const one = new Kind(map, numbers(), at(40, 55), 0)
     expect(driveAt(one, one)).toEqual([])
   }
@@ -375,7 +375,7 @@ test('a car stops in front of a cow that cannot get away', () => {
 
 test('a dog, a cat and a cow stay and show a heart when they are petted', () => {
   const map = village()
-  for (const Kind of [Dog, Cat, Cow]) {
+  for (const Kind of [Dog, Cat, Cow, Horse, Mouse]) {
     const one = new Kind(map, numbers(), at(40, 55), 0),
       man = at(42, 55),
       { x, y } = one
@@ -487,4 +487,30 @@ test('deer get out of the way of a car', () => {
   const { deer } = family()
 
   expect(driveAt(deer[0], deer[0])).toEqual([])
+})
+
+test('a horse stays on its meadow and comes to the player', () => {
+  const map = village({ barriers: [['pasture', fence]] }),
+    horse = new Horse(map, numbers(), at(40, 58), 0),
+    man = at(48, 58)
+  pass(horse, 60, nobody, () => expect(horse.y).toBeGreaterThan(40 * M))
+  Object.assign(man, { x: horse.x + 7 * M, y: horse.y })
+  pass(horse, 6, man)
+
+  expect(horse.canBePetted(man)).toBe(true)
+})
+
+test('mice live at barns, scurry away and come to someone who stands still', () => {
+  const map = village({ buildings: [{ ...house, form: 'scheune' }] }),
+    mice = homes(map)
+      .flatMap((home) => home.make(numbers()))
+      .filter((c) => c instanceof Mouse),
+    [mouse] = mice
+  expect(mice.length).toBe(3)
+
+  const man = at(mouse.x / M - 2, mouse.y / M)
+  pass(mouse, 1, man)
+  expect(mouse.distance(man)).toBeGreaterThan(3 * M)
+  pass(mouse, 6, man)
+  expect(mouse.canBePetted(man)).toBe(true)
 })
