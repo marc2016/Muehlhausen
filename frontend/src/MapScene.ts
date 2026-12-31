@@ -32,6 +32,7 @@ import { createJobButton } from './jobs/button'
 import { fireBrigade } from './jobs/fire'
 import { Jobs } from './jobs/jobs'
 import type { Village } from './jobs/places'
+import { parcels } from './jobs/parcels'
 import { police } from './jobs/police'
 import { type Canvas, type Look, SEASONS, shadow } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
@@ -525,8 +526,20 @@ export class MapScene extends Scene {
         },
       },
     )
-    this.loans = new Loans(this.fleet, this.life.net, (...who) =>
-      this.life.alight(...who),
+    this.loans = new Loans(
+      this.fleet,
+      this.life.net,
+      (...who) => this.life.alight(...who),
+      Math.random,
+      {
+        fetch: (...where) => this.life.fetch(...where),
+        drive: (helper, v, look) => {
+          if (!this.traffic.takeOver(v, look)) return false
+          this.life.board(helper as Passer)
+          sound.effect('carDoor', 0.5)
+          return true
+        },
+      },
     )
     this.clearing = new Clearing(this.clock.real() / 1000)
     this.places = null
@@ -808,6 +821,7 @@ export class MapScene extends Scene {
     })
     this.jobs.add(fireBrigade(village))
     this.jobs.add(police(village))
+    this.jobs.add(parcels(village, fleet, () => this.post.deliveries))
     this.jobButton?.remove()
     this.jobButton = createJobButton(this.jobs)
   }
