@@ -63,3 +63,10 @@ While the player is led, the signpost SHALL show the direction of the way, its r
 #### Scenario: Walk with an errand
 - **WHEN** a player with an errand is led to another place
 - **THEN** the signpost shows that place, and the errand again after the arrival
+
+### Requirement: The way follows a moving goal
+When the player is led to a vehicle that drives on, the way SHALL lead to where the vehicle is now. If the vehicle is no longer there, the game SHALL say so and end the navigation.
+
+#### Scenario: Follow a bus
+- **WHEN** a player is led to a bus and the bus drives to another street
+- **THEN** the way changes and leads to the bus

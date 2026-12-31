@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 
 import { GameMap, M, type World } from './map'
+import { png } from './png'
 import { VillageClock } from './calendar'
 import { png } from './png.fixture'
 import { CLEAR, GAP, open } from './rounds'
