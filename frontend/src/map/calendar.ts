@@ -1,6 +1,13 @@
 import type { SeasonName } from './art'
 import { type Light, lightOf, sunHeight } from './sun'
-import { type Chosen, lasts, WEATHERS, type WeatherName } from './weather'
+import {
+  type Chosen,
+  lasts,
+  type Weather,
+  weatherAt,
+  WEATHERS,
+  type WeatherName,
+} from './weather'
 
 /** What the date means for the village. */
 export interface Moment {
@@ -108,8 +115,12 @@ export class VillageClock {
 
   /** The local time in the UTC fields, see wallClock. */
   now(): Date {
-    const { start, since, dayMinutes } = this.setting,
-      at = Date.now() + this.behind
+    return this.at(this.real())
+  }
+
+  /** The same at another moment, given as in `real`. */
+  at(at: number): Date {
+    const { start, since, dayMinutes } = this.setting
     return start === null
       ? wallClock(new Date(at))
       : new Date(start + ((at - since!) * REAL_DAY) / dayMinutes)
@@ -119,11 +130,27 @@ export class VillageClock {
    * Like `now`, but it goes on as fast as the real time also when days are shorter.
    * Otherwise a shower would last only seconds then.
    */
-  steady(): Date {
+  steady(at = this.real()): Date {
     const { start, since } = this.setting
-    return start === null
-      ? this.now()
-      : new Date(start + Date.now() + this.behind - since!)
+    return start === null ? this.at(at) : new Date(start + at - since!)
+  }
+
+  /** The weather that was meant at a moment, given as in `real`. */
+  weatherOf(at: number): Weather {
+    const clock = this.steady(at),
+      season = this.setting.season ?? momentOf(clock).season,
+      { weather } = this
+    return weatherAt(
+      clock,
+      season,
+      weather && at >= weather.since ? weather : null,
+      at,
+    )
+  }
+
+  /** Changes whenever somebody sets the time or the weather. */
+  get version(): string {
+    return JSON.stringify([this.setting, this.weather])
   }
 
   /** The weather that an admin chose, as long as it lasts. */
