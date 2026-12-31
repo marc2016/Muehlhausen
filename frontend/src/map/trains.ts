@@ -1,5 +1,5 @@
 import type { Drive } from '../vehicles/drive'
-import { HEADINGS, paint, type Picture } from '../vehicles/model'
+import { HEADINGS, paint, type Picture, prepare } from '../vehicles/model'
 import { FREIGHT, PASSENGER, type Wagon } from '../vehicles/train'
 import { mk } from './art'
 import type { Lamp } from './darkness'
@@ -469,7 +469,10 @@ export class Trains {
           heading = (Math.round(turn * all) + all) % all
         // Those that only come later are drawn one by one.
         if (far > 0 && !ready) continue
-        if (!this.pictures.has(this.name(wagon, heading))) ready = false
+        if (!this.pictures.has(this.name(wagon, heading))) {
+          ready = false
+          if (far > 0 && !prepare(wagon.model, performance.now() + 4)) continue
+        }
         const p = this.picture(wagon, heading)
         if (far > 0) continue
         const name = `${key},${i}`

@@ -292,6 +292,8 @@ export interface Stowed {
   /** 0 is on the ground, 1 on the deck. */
   part: number
   up: boolean
+  /** Where the trailer was in the last picture. */
+  at?: [number, number]
   /** Where it stood or will stand, as seen from the trailer. */
   ground: Spot
 }

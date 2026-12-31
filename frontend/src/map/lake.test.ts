@@ -119,17 +119,19 @@ const [[jx, jy, , jl]] = world.jetties!,
 
 test('one swims from the jetty into the lake and back ashore', () => {
   const { afoot } = fleetOf(summer),
-    man = { ...jetty, side: 0 as const, step: 0 },
+    // Boats lie beside the jetty, so the way out is at its end, between two of them.
+    man = { ...jetty, y: (jy + jl - 1) * M, side: 0 as const, step: 0 },
     go = (dx: number, dy: number, seconds: number) => {
       for (let i = 0; i < seconds * 60; i++)
         walk(afoot, man, dx, dy, 1 / 60, SLOW)
     }
   expect(depthAt(summer, man.x, man.y)).toBe(0)
-  go(-1, 0, 4)
+  go(0, 1, 4)
   expect(depthAt(summer, man.x, man.y)).toBe(3)
-  go(1, 0, 4)
+  go(0, -1, 4)
   expect(depthAt(summer, man.x, man.y)).toBe(0)
   // North of the jetty is the beach.
+  go(0, 1, 4)
   go(-1, 0, 4)
   go(0, -1, 25)
   expect(summer.blocked(man.x, man.y)).toBe(false)

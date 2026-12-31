@@ -6,12 +6,17 @@ import { BICYCLE } from './bicycle'
 import {
   covers,
   distance,
+  type Drive,
   drive,
+  folded,
   type Ground,
   hasRoom,
   type Motion,
+  type Towed,
 } from './drive'
 import { parked } from './parked'
+import { TRACTOR } from './tractor'
+import { TRAILER } from './trailer'
 
 const open: Ground = { blocked: () => false, road: () => true }
 const start = (): Motion => ({ x: 0, y: 0, angle: 0, speed: 0 })
@@ -148,6 +153,81 @@ test('a bicycle gets away from a wall', () => {
   for (let i = 0; i < 180; i++) drive(wall, bicycle, BICYCLE, 0, -1, 1 / 60)
 
   expect(bicycle.y).toBeLessThan(-100)
+})
+
+const wheel = (
+  ground: Ground,
+  at: Motion,
+  size: Drive,
+  gas: number,
+  turn: number,
+  seconds: number,
+  towed?: Towed,
+) => {
+  for (let i = 0; i < seconds * 60; i++)
+    drive(ground, at, size, 0, 0, 1 / 60, towed, { gas, turn })
+}
+
+test('with the wheel gas goes to the front, wherever that is', () => {
+  const car = { ...start(), angle: Math.PI / 2 }
+
+  wheel(open, car, CAR, 1, 0, 4)
+  expect(car.speed).toBeCloseTo(CAR.speed)
+  expect(car.x).toBeCloseTo(0)
+  expect(car.y).toBeGreaterThan(300)
+
+  wheel(open, car, CAR, -1, 0, 3)
+  expect(car.speed).toBeLessThan(0)
+  expect(car.angle).toBeCloseTo(Math.PI / 2)
+})
+
+test('the wheel turns to its side, also while rolling, but not at a stand', () => {
+  const car = start()
+  wheel(open, car, CAR, 0, 1, 1)
+  expect(car).toEqual(start())
+
+  wheel(open, car, CAR, 1, 1, 0.5)
+  const { angle } = car
+  expect(angle).toBeGreaterThan(0.05)
+  wheel(open, car, CAR, 0, 1, 0.3)
+  expect(car.angle).toBeGreaterThan(angle)
+})
+
+test('backwards the rear goes to the side of the wheel', () => {
+  const car = start()
+
+  wheel(open, car, CAR, -1, 1, 0.8)
+
+  expect(car.x).toBeLessThan(0)
+  expect(car.y).toBeGreaterThan(0)
+})
+
+test('backwards a trailer goes to the side of the wheel and does not fold up', () => {
+  const tractor = start(),
+    trailer: Towed = { at: { ...start(), x: -100 }, size: TRAILER }
+  wheel(open, tractor, TRACTOR, 1, 0, 1, trailer)
+  const { x, y } = trailer.at
+
+  wheel(open, tractor, TRACTOR, -1, 1, 4, trailer)
+
+  expect(trailer.at.x).toBeLessThan(x)
+  expect(trailer.at.y).toBeGreaterThan(y + 5)
+  expect(folded(tractor, trailer.at)).toBe(false)
+})
+
+test('with the wheel a bicycle gets away from a wall', () => {
+  const wall: Ground = { ...open, blocked: (x) => x > 200 },
+    turned = { ...start(), x: 180 },
+    pushed = { ...start(), x: 180 }
+
+  wheel(wall, turned, BICYCLE, 1, 0, 1)
+  wheel(wall, turned, BICYCLE, 1, -1, 1)
+  wheel(wall, turned, BICYCLE, 1, 0, 2)
+  expect(turned.y).toBeLessThan(-100)
+
+  wheel(wall, pushed, BICYCLE, -1, 0, 2)
+  expect(pushed.x).toBeLessThan(170)
+  expect(pushed.angle).toBe(0)
 })
 
 test('cars park on the side of the garage where the street is', () => {

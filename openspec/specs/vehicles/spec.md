@@ -38,6 +38,25 @@ A car SHALL turn only while it moves, in a curve, SHALL be faster than walking a
 - **WHEN** the player chooses the direction behind the moving car
 - **THEN** it brakes and then goes backwards
 
+### Requirement: Keys can steer from the driver's view
+On a computer the player SHALL be able to choose in the options of the phone that the keys drive vehicles as seen from the driver: W and S or up and down SHALL drive forwards and backwards, A and D or left and right SHALL steer. The browser SHALL remember the choice. Without it the keys SHALL choose the direction on the screen. Walking and the controller of touch screens SHALL stay the same.
+
+#### Scenario: Drive a car that points down
+- **WHEN** the player has chosen it, sits in a car that points down on the screen and holds W
+- **THEN** the car drives down, and with A it turns to its own left
+
+#### Scenario: Go backwards
+- **WHEN** the player holds S and A
+- **THEN** the vehicle brakes and then goes backwards, with its rear or its trailer going to the left as seen by the driver
+
+#### Scenario: In a helicopter
+- **WHEN** the player holds only D in the air
+- **THEN** the helicopter turns to its right on the spot
+
+#### Scenario: On a touch screen
+- **WHEN** the player opens the options on a touch screen
+- **THEN** there is no such choice
+
 ### Requirement: Obstacles stop cars
 Buildings, fences, trees, water and the edge of the map SHALL stop a car, and so SHALL vehicles that cannot be pushed aside. The player SHALL always be able to drive away again.
 
@@ -317,6 +336,17 @@ The player SHALL be able to load a go-kart, or up to two bicycles or skateboards
 - **WHEN** a go-kart or two bicycles are on the trailer
 - **THEN** loading another vehicle is not offered
 
+### Requirement: Boat trailers carry boats
+The game SHALL have small and large boat trailers, at the lake and near the start of the game. A small one SHALL carry a pedal boat, a rowing boat or a rubber dinghy, a large one every boat. Cars that pull open trailers SHALL pull the small one. Only off-roaders, pickups and tractors SHALL pull the large one. The boat on a trailer SHALL be seen from all sides.
+
+#### Scenario: Bring a boat to the lake
+- **WHEN** the player drives off with a boat trailer that has a boat on it
+- **THEN** the boat stays on the trailer until it is launched
+
+#### Scenario: Too large
+- **WHEN** a motorboat floats behind a small trailer
+- **THEN** pulling it up is not offered
+
 ### Requirement: Riders look like the figure on foot
 On bicycles, skateboards, inline skates and in go-karts the character SHALL turn with the vehicle and SHALL have the proportions, the face and the flat colours of the figure on foot. This SHALL also go for other players and for the postman.
 
@@ -342,3 +372,14 @@ The player SHALL be able to put on ice skates from the bag while standing on the
 #### Scenario: Try ice skates elsewhere
 - **WHEN** the player chooses the ice skates away from the ice
 - **THEN** the game says that they are for the frozen lake
+
+### Requirement: New vehicles do not stop the game
+The game SHALL compute the pictures of vehicles in small steps, beginning before they come into view. While a new picture is not ready, a vehicle SHALL keep its last one, and one that has none yet SHALL appear a moment later.
+
+#### Scenario: A model is seen for the first time
+- **WHEN** the player rides through the village and a model of vehicle comes near that was not in view before
+- **THEN** the game goes on meanwhile
+
+#### Scenario: Somebody drives away
+- **WHEN** a villager drives away with a parked car and the picture with a driver is not ready yet
+- **THEN** the car moves with its last picture until the new one is there

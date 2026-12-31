@@ -131,8 +131,9 @@ class Passkeys implements CredentialRepository {
         }
     }
 
-    void remove(Account account, long id) {
-        database.sql("delete from passkey where id = ? and account_id = ?").param(id).param(account.id()).update();
+    /** Returns whether there was such a passkey. */
+    boolean remove(Account account, long id) {
+        return database.sql("delete from passkey where id = ? and account_id = ?").param(id).param(account.id()).update() > 0;
     }
 
     Question askWho(String host) {

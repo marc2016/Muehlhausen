@@ -115,6 +115,8 @@ interface Grid {
   nz: number
   cells: Uint8Array
   names: string[]
+  /** So many rows are filled. */
+  rows: number
 }
 
 /** After so many steps a way from `at` comes into the range up to `end` ... */
@@ -125,32 +127,57 @@ const leave = (at: number, step: number, end: number) =>
   step ? Math.ceil((step > 0 ? end - at : -at) / step) + 1 : Infinity
 
 /** Half-unit cells, because the art has two pixels per unit. */
-function bake(model: Model): Grid {
+function empty(model: Model): Grid {
   const nx = model.length * 2 + 2,
     ny = model.width * 2 + 2,
     nz = model.height * 2,
-    cells = new Uint8Array(nx * ny * nz),
-    names = ['']
-  for (let k = 0, i = 0; k < nz; k++)
-    for (let v = 0; v < ny; v++)
-      for (let u = 0; u < nx; u++, i++) {
-        const name = model.at(
-          (u + 0.5 - nx / 2) / 2,
-          (v + 0.5 - ny / 2) / 2,
-          (k + 0.5) / 2,
-        )
-        if (!name) continue
-        let n = names.indexOf(name)
-        if (n < 0) n = names.push(name) - 1
-        cells[i] = n
-      }
-  return { model, nx, ny, nz, cells, names }
+    cells = new Uint8Array(nx * ny * Math.ceil(nz))
+  return { model, nx, ny, nz, cells, names: [''], rows: 0 }
+}
+
+/** Fills the cells row by row and stops at `until`. Tells whether all are filled. */
+function bake(grid: Grid, until: number) {
+  const { model, nx, ny, nz, cells, names } = grid,
+    all = ny * Math.ceil(nz)
+  while (grid.rows < all) {
+    if (performance.now() >= until) return false
+    const v = grid.rows % ny,
+      k = (grid.rows - v) / ny
+    for (let u = 0, i = grid.rows * nx; u < nx; u++, i++) {
+      const name = model.at(
+        (u + 0.5 - nx / 2) / 2,
+        (v + 0.5 - ny / 2) / 2,
+        (k + 0.5) / 2,
+      )
+      if (!name) continue
+      let n = names.indexOf(name)
+      if (n < 0) n = names.push(name) - 1
+      cells[i] = n
+    }
+    grid.rows++
+  }
+  return true
 }
 
 const grids = new WeakMap<Model, Grid>()
 function gridOf(model: Model) {
   let grid = grids.get(model)
-  if (!grid) grids.set(model, (grid = bake(model)))
+  if (!grid) grids.set(model, (grid = empty(model)))
+  return grid
+}
+
+/**
+ * Gets a model ready for `paint`, which takes up to 200 ms for a large one and
+ * would stop the game. So call it in each frame, until it says that all is done.
+ */
+export const prepare = (model: Model, until: number) =>
+  bake(gridOf(model), until) &&
+  (!model.figure || bake(gridOf(model.figure.model), until))
+
+/** The cells of a model, all of them filled. */
+function filled(model: Model) {
+  const grid = gridOf(model)
+  bake(grid, Infinity)
   return grid
 }
 
@@ -204,9 +231,9 @@ export function paint(
   colours: Record<string, Tones>,
   only?: 'body' | 'shadow',
 ): Picture {
-  const { nx, ny, nz, cells, names } = gridOf(model),
+  const { nx, ny, nz, cells, names } = filled(model),
     { figure } = model,
-    man = figure && gridOf(figure.model),
+    man = figure && filled(figure.model),
     angle = (heading / HEADINGS) * Math.PI * 2,
     c = Math.cos(angle),
     s = Math.sin(angle),
