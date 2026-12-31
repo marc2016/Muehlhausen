@@ -29,6 +29,18 @@ export interface MailState {
   lastFailure: { at: string; error: string } | null
   news: number
   all: number
+  /** Were the settings made here, and not in the file on the machine? */
+  stored: boolean
+  settings: MailSettings & { hasPassword: boolean }
+}
+
+export interface MailSettings {
+  publicUrl: string
+  host: string
+  port: number
+  tls: boolean
+  user: string
+  from: string
 }
 
 export type Audience = 'one' | 'news' | 'all'
@@ -71,6 +83,9 @@ export const api = {
   overview: () => ask<Overview>('GET', 'admin/overview'),
   time: () => ask<TimeNews>('GET', 'time'),
   mail: () => ask<MailState>('GET', 'admin/mail'),
+  setMail: (settings: MailSettings & { password: string }) =>
+    ask<MailState>('PUT', 'admin/mail', settings),
+  resetMail: () => ask<MailState>('DELETE', 'admin/mail'),
   testMail: (address: string) =>
     ask<{ error: string | null }>(
       'POST',

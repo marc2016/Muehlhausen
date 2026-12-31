@@ -29,11 +29,15 @@ The overview SHALL show how many accounts there are, how many are new, how many 
 - **THEN** the overview says 2
 
 ### Requirement: Manage the village, the notes and the settings
-Admins SHALL be able to set the season and the time, to read, copy and delete the notes made in the game, and to stop or allow new accounts.
+Admins SHALL be able to set the season and the time, to read, copy and delete the notes made in the game, to stop or allow new accounts, and to set up the mail server and try it with a test mail.
 
 #### Scenario: Set the time
 - **WHEN** an admin sets the season to winter in the admin area
 - **THEN** all games show winter at once
+
+#### Scenario: Try the mail server
+- **WHEN** an admin saves the mail server and sends a test mail
+- **THEN** the page shows whether the mail server took it, or what it answered
 
 ### Requirement: Log
 The server SHALL keep for 180 days which admin or moderator changed what and when it started, and for 30 days what players did with their accounts and when and how long they were in the village. It SHALL show this to admins only, who can filter it by kind and search it for a nickname. It SHALL NOT contain chat messages or mail addresses. After an account is deleted, the log SHALL no longer name it, and what its player did SHALL be gone.

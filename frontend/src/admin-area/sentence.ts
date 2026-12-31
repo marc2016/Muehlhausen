@@ -95,6 +95,10 @@ export function sentence({ actor, action, target, detail }: Entry): string {
       return detail
         ? `${who} hat die E-Mail „${detail}“ noch einmal an alle geschickt, bei denen sie nicht ankam.`
         : `${who} hat eine E-Mail noch einmal verschickt.`
+    case 'mail-server':
+      return detail
+        ? `${who} hat den Mailserver ${detail} eingestellt.`
+        : `${who} hat die Einstellungen für den Mailserver entfernt.`
     case 'test-mail':
       return detail
         ? `${who} wollte eine Testmail verschicken, das ging schief.`

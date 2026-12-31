@@ -70,6 +70,7 @@ class MailTests {
         sent.get(10, TimeUnit.SECONDS);
         database.sql("delete from account").update();
         database.sql("delete from letter").update();
+        mailer.reset();
         accounts.setRegistrationOpen(true);
         MAILS.empty();
     }
@@ -338,5 +339,96 @@ class MailTests {
         token(MAILS.next(), "passwort");
         send(HttpMethod.POST, "/api/users/" + id("Ohne") + "/password-link", chef, "").andExpect(status().isConflict())
             .andExpect(jsonPath("$.error").value("no-address"));
+    }
+
+    /** What an admin sends for the mail server of the tests, with other values for some of it. */
+    private static String settings(int port, String host, String user, String password, String from) {
+        return """
+            {'publicUrl':'https://neu.example/','host':'%s','port':%d,'tls':false,'user':'%s','password':'%s','from':'%s'}
+            """.formatted(host, port, user, password, from);
+    }
+
+    @Test
+    void adminsSetTheMailServer() throws Exception {
+        Cookie chef = admin();
+        MailServer other = new MailServer();
+        send(HttpMethod.PUT, "/api/admin/mail", chef,
+            settings(other.port(), "127.0.0.1", "", "", "Das Dorf <dorf@neu.example>")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.ready").value(true)).andExpect(jsonPath("$.stored").value(true))
+            .andExpect(jsonPath("$.host").value("127.0.0.1:" + other.port()));
+        send(HttpMethod.POST, "/api/admin/mail/test", chef, "{'address':'chef@example.org'}")
+            .andExpect(jsonPath("$.error").isEmpty());
+        assertThat(other.next().getFrom()[0]).hasToString("Das Dorf <dorf@neu.example>");
+        assertThat(MAILS.isSilent()).isTrue();
+        assertThat(mailer.link("adresse", "x")).startsWith("https://neu.example/konto/");
+        // The settings are there again after a restart.
+        assertThat(new Mailer(new Mailer.Settings("", "", 587, true, "", "", ""), database).host())
+            .isEqualTo("127.0.0.1:" + other.port());
+
+        send(HttpMethod.DELETE, "/api/admin/mail", chef, "").andExpect(jsonPath("$.stored").value(false))
+            .andExpect(jsonPath("$.host").value("127.0.0.1:" + MAILS.port()));
+        send(HttpMethod.POST, "/api/admin/mail/test", chef, "{'address':'chef@example.org'}")
+            .andExpect(jsonPath("$.error").isEmpty());
+        assertThat(MAILS.next()).isNotNull();
+        get("/api/admin/log", chef).andExpect(jsonPath("$[1].action").value("mail-server"))
+            .andExpect(jsonPath("$[1].detail").isEmpty())
+            .andExpect(jsonPath("$[3].detail").value("127.0.0.1:" + other.port()));
+    }
+
+    @Test
+    void thePasswordOfTheMailboxStaysOnTheServer() throws Exception {
+        Cookie chef = admin();
+        String path = "/api/admin/mail";
+        send(HttpMethod.PUT, path, chef, settings(587, "smtp.example.org", "a@example.org", "", ""))
+            .andExpect(status().isBadRequest()).andExpect(jsonPath(GONE).value("mail-password-again"));
+        String answer = send(HttpMethod.PUT, path, chef,
+            settings(587, "smtp.example.org", "a@example.org", "streng geheim", "")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.settings.hasPassword").value(true)).andReturn().getResponse().getContentAsString();
+        assertThat(answer).doesNotContain("streng");
+
+        send(HttpMethod.PUT, path, chef, settings(465, "SMTP.example.org", "a@example.org", "", "b@example.org"))
+            .andExpect(status().isOk());
+        assertThat(mailer.settings().password()).isEqualTo("streng geheim");
+        for (String moved : new String[] { settings(587, "smtp.dieb.example", "a@example.org", "", ""),
+            settings(587, "smtp.example.org", "c@example.org", "", "") }) {
+            send(HttpMethod.PUT, path, chef, moved).andExpect(status().isBadRequest())
+                .andExpect(jsonPath(GONE).value("mail-password-again"));
+        }
+        assertThat(mailer.host()).isEqualTo("SMTP.example.org:465");
+        String secure = settings(587, "smtp.example.org", "a@example.org", "neu", "").replace("false", "true");
+        send(HttpMethod.PUT, path, chef, secure).andExpect(status().isOk());
+        send(HttpMethod.PUT, path, chef, secure.replace("'neu'", "''").replace("true", "false"))
+            .andExpect(status().isBadRequest());
+        // Without a user there is no password to keep.
+        send(HttpMethod.PUT, path, chef, settings(25, "localhost", "", "", "b@example.org"))
+            .andExpect(jsonPath("$.settings.hasPassword").value(false));
+        assertThat(database.sql("select password from mail_setting").query(String.class).single()).isEmpty();
+    }
+
+    @Test
+    void unusableMailSettingsAreRefused() throws Exception {
+        Cookie chef = admin();
+        String good = settings(587, "smtp.example.org", "", "", "a@example.org");
+        String[][] bad = { { good.replace("https:", "ftp:"), "mail-url" }, { good.replace("smtp.example.org", ""), "mail-host" },
+            { good.replace("smtp.example.org", "a b"), "mail-host" }, { good.replace("587", "0"), "mail-port" },
+            { good.replace("587", "70000"), "mail-port" }, { good.replace("a@example.org", ""), "mail-from" },
+            { good.replace("a@example.org", "a@example.org\\nBcc: b@example.org"), "mail-from" } };
+        for (String[] each : bad) {
+            send(HttpMethod.PUT, "/api/admin/mail", chef, each[0]).andExpect(status().isBadRequest())
+                .andExpect(jsonPath(GONE).value(each[1]));
+        }
+        assertThat(mailer.isStored()).isFalse();
+    }
+
+    @Test
+    void onlyAdminsSetTheMailServer() throws Exception {
+        Cookie anna = register("Anna");
+        assertThat(MAILS.next()).isNotNull();
+        accounts.setRole(id("Anna"), Role.MODERATOR);
+        String body = settings(587, "smtp.example.org", "", "", "a@example.org");
+        send(HttpMethod.PUT, "/api/admin/mail", anna, body).andExpect(status().isForbidden());
+        send(HttpMethod.DELETE, "/api/admin/mail", anna, "").andExpect(status().isForbidden());
+        send(HttpMethod.PUT, "/api/admin/mail", NOBODY, body).andExpect(status().isUnauthorized());
+        assertThat(mailer.isStored()).isFalse();
     }
 }

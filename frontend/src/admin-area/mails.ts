@@ -12,6 +12,7 @@ import {
   moment,
   toast,
 } from './dom'
+import { setUpFirst } from './mail-server'
 import type { Page } from './main'
 
 /** Whom the player's page wants to write to. */
@@ -69,7 +70,7 @@ export const showMails: Page = (place) => {
       more.hidden = letters.length < 50
     })
   void fill(top, api.mail, (state) =>
-    state.ready ? [compose(state, load)] : [missing(state)],
+    state.ready ? [compose(state, load)] : [setUpFirst(state)],
   )
   void load()
   return () => {
@@ -77,23 +78,6 @@ export const showMails: Page = (place) => {
     clearTimeout(timer)
   }
 }
-
-/** What to do so that the server can send mails. */
-export const missing = (state: MailState) =>
-  card(
-    'E-Mails sind noch nicht eingerichtet',
-    h(
-      'p',
-      {},
-      'Der Server braucht ein Postfach, über das er verschickt. Trage die Zugangsdaten in die Datei .env auf deinem Server ein und starte dort sh update.sh.',
-    ),
-    h('p', {}, 'Das fehlt noch oder stimmt nicht:'),
-    h(
-      'ul',
-      { className: 'settings' },
-      ...state.missing.map((name) => h('li', {}, h('code', {}, name))),
-    ),
-  )
 
 function compose(state: MailState, sent: () => void) {
   const radio = (value: Audience, title: string, hint: string) =>

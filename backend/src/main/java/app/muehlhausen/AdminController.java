@@ -13,9 +13,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mail.MailException;
 import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -34,7 +36,12 @@ class AdminController {
     }
 
     record MailState(boolean ready, List<String> missing, String host, String from, String publicUrl,
-        Mailer.Failure lastFailure, int news, int all) {
+        Mailer.Failure lastFailure, int news, int all, boolean stored, MailSettings settings) {
+    }
+
+    /** What the form shows. The password itself never leaves the server. */
+    record MailSettings(String publicUrl, String host, int port, boolean tls, String user, boolean hasPassword,
+        String from) {
     }
 
     record Draft(String subject, String text, String audience, Long account) {
@@ -95,8 +102,33 @@ class AdminController {
     @GetMapping("/api/admin/mail")
     ResponseEntity<MailState> mail(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token) {
         accounts.require(token, Role.ADMIN);
-        return answer(new MailState(mailer.isReady(), mailer.missing(), mailer.host(), mailer.from(),
-            mailer.publicUrl(), mailer.lastFailure(), letters.count("news"), letters.count("all")));
+        return answer(mailState());
+    }
+
+    @PutMapping("/api/admin/mail")
+    ResponseEntity<MailState> setMail(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @RequestBody Mailer.Settings given) {
+        Account self = accounts.require(token, Role.ADMIN);
+        mailer.change(given);
+        log.add(self, "mail-server", null, mailer.host());
+        return answer(mailState());
+    }
+
+    /** Goes back to what is set on the machine. */
+    @DeleteMapping("/api/admin/mail")
+    ResponseEntity<MailState> resetMail(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token) {
+        Account self = accounts.require(token, Role.ADMIN);
+        mailer.reset();
+        log.add(self, "mail-server", null, null);
+        return answer(mailState());
+    }
+
+    private MailState mailState() {
+        Mailer.Settings now = mailer.settings();
+        return new MailState(mailer.isReady(), mailer.missing(), mailer.host(), mailer.from(), mailer.publicUrl(),
+            mailer.lastFailure(), letters.count("news"), letters.count("all"), mailer.isStored(),
+            new MailSettings(now.publicUrl(), now.host(), now.port(), now.tls(), now.user(),
+                !now.password().isEmpty(), now.from()));
     }
 
     /** Sends a mail at once and says what the mail server answered. */

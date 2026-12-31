@@ -63,9 +63,7 @@ class Letters {
 
     @PostConstruct
     void start() {
-        if (mailer.isReady()) {
-            postman.scheduleWithFixedDelay(this::sendOpen, 10, 30, TimeUnit.SECONDS);
-        }
+        postman.scheduleWithFixedDelay(this::sendOpen, 10, 30, TimeUnit.SECONDS);
     }
 
     @PreDestroy
@@ -146,11 +144,11 @@ class Letters {
         postman.execute(this::sendOpen);
     }
 
-    /** Sends all that is due. Only the postman does this, so nothing goes out twice. */
+    /** Sends all that is due, once there is a mail server. Only the postman does this, so nothing goes out twice. */
     private void sendOpen() {
         try {
             Optional<Delivery> next;
-            while (!Thread.currentThread().isInterrupted() && (next = next()).isPresent()) {
+            while (!Thread.currentThread().isInterrupted() && mailer.isReady() && (next = next()).isPresent()) {
                 send(next.get());
                 Thread.sleep(PAUSE_MILLIS);
             }

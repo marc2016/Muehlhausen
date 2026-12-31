@@ -33,6 +33,14 @@ test('the log speaks in sentences', () => {
   expect(
     sentence({ ...entry, action: 'letter', target: null, detail: 'Fest' }),
   ).toBe('Marc hat die E-Mail „Fest“ verschickt.')
+  expect(
+    sentence({
+      ...entry,
+      action: 'mail-server',
+      target: null,
+      detail: 'smtp.example.org:587',
+    }),
+  ).toBe('Marc hat den Mailserver smtp.example.org:587 eingestellt.')
 })
 
 test('it names nobody whose account is gone', () => {

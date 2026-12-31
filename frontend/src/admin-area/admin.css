@@ -847,6 +847,23 @@ dialog > div:first-child {
   overflow-wrap: anywhere;
 }
 
+.mail-server {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 0 24px;
+}
+
+.mail-server + .choice {
+  font-weight: 400;
+  margin-bottom: 16px;
+}
+
+.mail-test {
+  margin: 20px 0 16px;
+  padding-top: 20px;
+  border-top: 2px solid var(--line);
+}
+
 /* --- Village, address, notes, log: the forms come from the game --- */
 
 .village input,
