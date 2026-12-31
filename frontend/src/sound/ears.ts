@@ -58,6 +58,7 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   parcelVan: 'horn',
   gritter: 'deepHorn',
   smallGritter: 'deepHorn',
+  sweeper: 'horn',
 }
 
 /** What the ears need of the weather. */

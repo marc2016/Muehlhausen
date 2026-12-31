@@ -184,7 +184,7 @@ class VillageTests {
         anna.send(move(13, 23, 2));
         ben.await(shows(annaId, 13, 23, 2));
 
-        String gear = "\"gear\":{\"held\":7,\"on\":true,\"lamp\":true}}";
+        String gear = "\"gear\":{\"held\":7,\"on\":true,\"lamp\":true,\"flowers\":[6,7,6]}}";
         anna.send(move(14, 24, 2).replace("}", "," + gear));
         ben.await(m -> m.contains(gear));
 
@@ -341,6 +341,7 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"pose\":-1}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"camp\":{\"x\":1,\"y\":1}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"gear\":{\"held\":-1}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"gear\":{\"held\":1,\"flowers\":[-1]}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":-1,\"angle\":0}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":\"NaN\"}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"trailer\":2}}",

@@ -1,6 +1,8 @@
 import { stores } from '../camp/camping'
 import { foodIcon, supplyIcon } from '../camp/food'
 import type { Album } from '../gear/album'
+import { flowerIcon } from '../flowers/bouquet'
+import { canBind, FLOWERS, loose, missing } from '../flowers/flowers'
 import type { Catch } from '../gear/catches'
 import type { Held } from '../gear/held'
 import {
@@ -11,6 +13,7 @@ import {
   holdButton,
 } from '../gear/panel'
 import type { Canvas } from '../map/art'
+import type { FlowerName } from '../map/plants'
 import { addTile } from '../menu/tiles'
 import { COIN } from './goods'
 import type { Game } from './game'
@@ -46,6 +49,8 @@ interface Actions {
   account(): void
   /** Shows the tents. */
   camp(): void
+  /** Binds a bouquet and takes it in hand. */
+  bind(): void
   /** Lets the player change their figure. */
   avatar(): void
   /** Takes something in hand, or nothing. */
@@ -109,6 +114,10 @@ export function createPanel(actions: Actions): Panel {
         <summary class="play-pantry"></summary>
         <ul class="play-foods"></ul>
       </details>
+      <strong>Blumen</strong>
+      <p class="play-picked"></p>
+      <ul class="play-flowers"></ul>
+      <button type="button" class="play-bind">Strauß binden</button>
       <strong>Fundstücke</strong>
       <ul class="play-finds"></ul>
       <details>
@@ -199,8 +208,25 @@ export function createPanel(actions: Actions): Panel {
       show(false)
     }
     get('.play-devices').replaceChildren(
-      ...deviceButtons(device, take, rocketsOf(game)),
+      ...deviceButtons(device, take, rocketsOf(game), game.bouquet),
     )
+    const picked = Object.entries(game.flowers ?? {}).filter(([, n]) => n),
+      few = missing(game)
+    get('.play-picked').textContent = loose(game)
+      ? few
+        ? `Für einen Strauß ${few === 1 ? 'fehlt noch 1 Blume' : `fehlen noch ${few} Blumen`}.`
+        : 'Daraus wird ein schöner Strauß.'
+      : 'Geh draußen zu einer Blume und pflück sie.'
+    get('.play-flowers').replaceChildren(
+      ...picked.map(([name, count]) => {
+        const row = document.createElement('li'),
+          text = document.createElement('span')
+        text.textContent = `${FLOWERS[name as FlowerName]} ${count}`
+        row.append(copy(flowerIcon(name as FlowerName), 1.5), text)
+        return row
+      }),
+    )
+    get('.play-bind').hidden = !canBind(game)
     const { presents = 0, pumpkins = 0 } = game.supplies ?? {},
       items = (Object.keys(SNACKS) as Food[])
         .filter((food) => game.pantry?.[food])
@@ -362,6 +388,10 @@ export function createPanel(actions: Actions): Panel {
   get('.play-camp').onclick = () => {
     show(false)
     actions.camp()
+  }
+  get('.play-bind').onclick = () => {
+    show(false)
+    actions.bind()
   }
   get('.play-avatar').onclick = () => {
     show(false)

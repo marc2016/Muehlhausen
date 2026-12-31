@@ -54,6 +54,7 @@ const village = (more: Partial<Surroundings> = {}) => ({
   rockets: () => 3,
   launch: vi.fn(),
   ride: vi.fn(),
+  bouquet: () => [],
   ...more,
 })
 const run = (gear: Gear, seconds: number, at = man, free = true) => {
