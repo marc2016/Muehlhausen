@@ -118,3 +118,33 @@ test('sets the time in this game only', () => {
   clock.set('herbst', null, 1440)
   expect(clock.moment()).toMatchObject({ season: 'herbst', time: '11:00' })
 })
+
+test('the weather that was chosen comes from the server and ends', () => {
+  vi.useFakeTimers({ now: new Date('2027-07-10T10:00Z') })
+  const clock = new VillageClock(),
+    news = {
+      now: Date.now(),
+      clock: { season: null, start: null, since: null, dayMinutes: 1440 },
+    }
+  clock.hear({ ...news, weather: { kind: 'regen', until: Date.now() + 5000 } })
+  expect(clock.chosen?.kind).toBe('regen')
+  vi.advanceTimersByTime(5000)
+  expect(clock.chosen).toBeNull()
+  clock.choose('gewitter', null)
+  expect(clock.chosen?.kind).toBe('gewitter')
+  clock.hear(news)
+  expect(clock.chosen).toBeNull()
+
+  const trial = new VillageClock('?wetter=schnee')
+  trial.hear({ ...news, weather: { kind: 'regen', until: null } })
+  expect(trial.chosen?.kind).toBe('schnee')
+})
+
+test('showers last as long as ever when days are short', () => {
+  vi.useFakeTimers({ now: new Date('2027-07-10T10:00Z') })
+  const clock = new VillageClock()
+  clock.set(null, Date.parse('2027-07-10T12:00Z'), 60)
+  vi.advanceTimersByTime(60_000)
+  expect(clock.now().toISOString()).toBe('2027-07-10T12:24:00.000Z')
+  expect(clock.steady().toISOString()).toBe('2027-07-10T12:01:00.000Z')
+})

@@ -1,5 +1,6 @@
 import type { SeasonName } from './art'
 import { type Light, lightOf, sunHeight } from './sun'
+import { type Chosen, lasts, WEATHERS, type WeatherName } from './weather'
 
 /** What the date means for the village. */
 export interface Moment {
@@ -60,10 +61,12 @@ export interface Setting {
   dayMinutes: number
 }
 
-/** What the server says about the time; `now` is its own clock. */
+/** What the server says about the time and the weather; `now` is its own clock. */
 export interface TimeNews {
   now: number
   clock: Setting
+  /** What an admin chose; null: it changes by itself. */
+  weather?: Chosen | null
 }
 
 const REAL: Setting = {
@@ -75,15 +78,23 @@ const REAL: Setting = {
 
 /**
  * The clock of the village. For trying things out, `?datum=2026-12-31T23:59` in
- * the address starts it at another time, whatever the server says.
+ * the address starts it at another time, whatever the server says, and
+ * `?wetter=gewitter` sets the weather.
  */
 export class VillageClock {
   setting: Setting = REAL
   /** How far the clock of this device is behind that of the server. */
   private behind = 0
   private ownTime = false
+  private weather: Chosen | null = null
+  private ownWeather = false
 
   constructor(search = '') {
+    const kind = new URLSearchParams(search).get('wetter') ?? ''
+    if (Object.hasOwn(WEATHERS, kind)) {
+      this.choose(kind as WeatherName, null)
+      this.ownWeather = true
+    }
     const wanted = Date.parse(
       (new URLSearchParams(search).get('datum') ?? '').replace(
         /^(\d{4}-\d\d-\d\d)(T\d\d:\d\d)?$/,
@@ -104,6 +115,31 @@ export class VillageClock {
       : new Date(start + ((at - since!) * REAL_DAY) / dayMinutes)
   }
 
+  /**
+   * Like `now`, but it goes on as fast as the real time also when days are shorter.
+   * Otherwise a shower would last only seconds then.
+   */
+  steady(): Date {
+    const { start, since } = this.setting
+    return start === null
+      ? this.now()
+      : new Date(start + Date.now() + this.behind - since!)
+  }
+
+  /** The weather that an admin chose, as long as it lasts. */
+  get chosen(): Chosen | null {
+    return lasts(this.weather, this.real()) ? this.weather : null
+  }
+
+  /** Sets the weather in this game only; null: it changes by itself. */
+  choose(kind: WeatherName | null, minutes: number | null) {
+    this.ownWeather = false
+    this.weather = kind && {
+      kind,
+      until: minutes === null ? null : this.real() + minutes * 60_000,
+    }
+  }
+
   /** The real time in milliseconds, the same for all players of a server. */
   real(): number {
     return Date.now() + this.behind
@@ -113,8 +149,9 @@ export class VillageClock {
     return momentOf(this.now(), this.setting.season)
   }
 
-  /** The server told the time. */
-  hear({ now, clock }: TimeNews) {
+  /** The server told the time and the weather. */
+  hear({ now, clock, weather }: TimeNews) {
+    if (!this.ownWeather) this.weather = weather ?? null
     if (this.ownTime) return
     this.behind = now - Date.now()
     this.setting = clock

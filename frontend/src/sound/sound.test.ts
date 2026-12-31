@@ -40,6 +40,7 @@ function listen() {
       effect: (name: string) => heard.push(name),
       motor: (kind: string | null) => engine.push(kind),
       stream: () => {},
+      rain: () => {},
     } as unknown as Sound
   return { heard, engine, ears: new Ears(sound, map, () => 0.5) }
 }

@@ -43,6 +43,15 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   bicycle: 'bell',
 }
 
+/** What the ears need of the weather. */
+export interface Wet {
+  /** How hard it rains, from 0 to 1. */
+  rain: number
+  /** Is there a puddle at this place? */
+  puddle(x: number, y: number): boolean
+}
+const DRY: Wet = { rain: 0, puddle: () => false }
+
 /** On what the player walks. */
 export function ground(
   map: Pick<GameMap, 'paved' | 'walk' | 'dirt'>,
@@ -91,20 +100,23 @@ export class Ears {
     fleet: Driven,
     creatures: Creature[],
     { season, night }: Moment,
+    wet: Wet = DRY,
   ) {
     if (fleet.driven || this.driven) this.ride(seconds, fleet)
-    else this.walk(man, season === 'winter')
+    else this.walk(man, season === 'winter', wet)
     for (const c of creatures) this.creature(c, man, seconds)
     this.look -= seconds
     if (this.look < 0) {
       this.look = 0.25
       this.sound.stream(streamAt(this.map, man.x, man.y))
+      this.sound.rain(wet.rain)
     }
     this.bird -= seconds
     if (this.bird < 0) {
       const pause = { fruehling: 3, sommer: 5, herbst: 9, winter: 22 }[season]
       this.bird = pause * (0.5 + this.random())
-      if (night < 0.5)
+      // In the rain birds are silent.
+      if (night < 0.5 && wet.rain < 0.2)
         this.sound.effect(
           'bird',
           0.25 + this.random() * 0.6,
@@ -138,17 +150,20 @@ export class Ears {
   leave() {
     this.sound.motor(null)
     this.sound.stream(0)
+    this.sound.rain(0)
     this.sound.train(0)
     this.driven = null
     this.look = 0
   }
 
-  private walk(man: Walker, snow: boolean) {
+  private walk(man: Walker, snow: boolean, wet: Wet) {
     const foot = footOf(man),
       landed = this.up && !jumping(man)
     if (landed || (foot !== this.foot && foot))
       this.sound.effect(
-        ground(this.map, man.x, man.y, snow),
+        wet.puddle(man.x, man.y)
+          ? 'splash'
+          : ground(this.map, man.x, man.y, snow),
         landed ? 0.9 : 0.45,
       )
     this.foot = foot

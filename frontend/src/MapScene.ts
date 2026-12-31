@@ -4,6 +4,7 @@ import { session } from './account/account'
 import { closeAccount, wantsAdmin } from './account/panel'
 import { createAdminMenu } from './admin/menu'
 import { timePart } from './admin/time'
+import { weatherPart } from './admin/weather'
 import { direction, held, type Keys, walkKeys } from './controls'
 import { meter } from './debug/meter'
 import { createDebug, type Debug } from './debug/panel'
@@ -27,12 +28,23 @@ import {
   type Walker,
   walk,
 } from './map/player'
+import { drawStrike, Puddles, Rain, Splashes } from './map/rain'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
-import { Snow, snowfall } from './map/snow'
+import { type Brush as Pen, Snow } from './map/snow'
 import { TextureStore } from './map/textures'
 import { Trains } from './map/trains'
 import { Undergrowth } from './map/undergrowth'
+import {
+  clouded,
+  drift,
+  flashOf,
+  type Strike,
+  strikeAt,
+  thunderAfter,
+  type Weather,
+  weatherAt,
+} from './map/weather'
 import { PX, type Zoom, zooms } from './map/zoom'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
@@ -40,7 +52,7 @@ import { Connection } from './online/connection'
 import { type Guest, lookOf, Others } from './online/others'
 import { pedals } from './pad/pedals'
 import { Play } from './play/play'
-import { Ears, HORNS } from './sound/ears'
+import { Ears, footOf, HORNS } from './sound/ears'
 import type { Effect } from './sound/effects'
 import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
@@ -162,7 +174,18 @@ export class MapScene extends Scene {
   private readonly flying = new Map<object, Shown>()
   private readonly said = new Map<string, Canvas>()
   private readonly snow = new Snow()
-  private snowing = 0
+  private readonly rain = new Rain()
+  private readonly splashes = new Splashes()
+  private puddles!: Puddles
+  private readonly filled = new Map<object, Shown>()
+  /** What the player sees; it follows what the weather is meant to be. */
+  private weather!: Weather
+  private meant!: Weather
+  /** The last stroke of lightning, and whether its thunder was heard. */
+  private strike: (Strike & { heard: boolean }) | null = null
+  /** How the player trod last, to spray water from puddles. */
+  private tread = { foot: 0, up: false }
+  private wetGround!: GameObjects.Graphics
   private flakes!: GameObjects.Graphics
   private dark!: Darkness
   private glow!: GameObjects.Graphics
@@ -203,6 +226,8 @@ export class MapScene extends Scene {
       this.pixels(name),
     )
     this.moment = this.clock.moment()
+    this.meant = this.forecast()
+    this.weather = { ...this.meant }
     const world = this.cache.json.get('world') as World
     this.map = new GameMap(
       // Parked cars can be driven, so they are not part of the map.
@@ -218,6 +243,8 @@ export class MapScene extends Scene {
     this.figure = this.show(this.picture(P.du, this.man), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
     this.current = this.add.graphics().setDepth(-0.5)
+    this.wetGround = this.add.graphics().setDepth(-0.4)
+    this.puddles = new Puddles(this.map)
     this.showOverview()
     this.undergrowth = new Undergrowth(
       this,
@@ -313,6 +340,10 @@ export class MapScene extends Scene {
       this.fleet,
       this.life.creatures,
       this.moment,
+      {
+        rain: this.weather.rain,
+        puddle: (x, y) => this.inPuddle(x, y),
+      },
     )
     this.ears.rail(this.trains, this.man)
     this.online?.send({
@@ -350,7 +381,7 @@ export class MapScene extends Scene {
       this.man,
     )
     meter.mark('Häuser und Dinge')
-    this.drawSnow(delta)
+    this.drawWeather(delta)
     this.drawLights(delta)
     meter.mark('Licht, Wasser, Schnee')
     this.hud.around(this.map, this.man.x, this.man.y, this.signs())
@@ -385,6 +416,10 @@ export class MapScene extends Scene {
       this.running(),
     )
     this.removeMenu = createAdminMenu(document.querySelector('.hud-place')!, [
+      weatherPart(this.clock, () => {
+        this.nextLook = 0
+        return this.forecast()
+      }),
       timePart(this.clock, () => (this.nextLook = 0)),
       this.debug.part,
     ])
@@ -397,7 +432,7 @@ export class MapScene extends Scene {
     const before = this.moment
     this.moment = this.clock.moment()
     const { season, advent, greeting, time } = this.moment
-    this.snowing = snowfall(this.clock.now(), season)
+    this.meant = this.forecast()
     this.hud!.day(`${SEASONS[season].n} · ${time}`, greeting)
     sound.play(season)
     if (season === before.season && advent === before.advent) return
@@ -450,8 +485,9 @@ export class MapScene extends Scene {
 
   /** All that shines in the dark. */
   private lamps(): Lamp[] {
-    const { view, moment, fleet, man } = this
-    if (!moment.night) return []
+    const { view, fleet, man } = this,
+      { gloom } = this
+    if (!gloom) return []
     const lamps = [
       // Under a street lamp, but above what is in view.
       ...this.map.lamps(
@@ -470,20 +506,108 @@ export class MapScene extends Scene {
     }
     return lamps.map((lamp) => ({
       ...lamp,
-      strength: (lamp.strength ?? 1) * moment.night,
+      strength: (lamp.strength ?? 1) * gloom,
     }))
   }
 
-  /** Falling snow, and the duller light that comes with it. */
-  private drawSnow(delta: number) {
-    const { view, flakes, snowing, moment } = this
+  /** What the weather is meant to be now. */
+  private forecast(): Weather {
+    const { clock, moment } = this
+    return weatherAt(clock.steady(), moment.season, clock.chosen, clock.real())
+  }
+
+  /** How dark it is, from 0 to 1: at night, and by day in a thunderstorm. */
+  private get gloom() {
+    return Math.max(this.moment.night, 0.6 * this.weather.storm)
+  }
+
+  private inPuddle(x: number, y: number) {
+    return this.weather.wet > 0.3 && this.puddles.at(x, y)
+  }
+
+  private drawWeather(delta: number) {
+    const { weather, flakes, splashes, view, wetGround } = this,
+      seconds = Math.min(0.1, delta / 1000),
+      grain = this.steps[0].size / this.cameras.main.zoom,
+      pixel = 1 / PX,
+      pen =
+        (on: GameObjects.Graphics, strength = 1): Pen =>
+        (x, y, w, h, colour, alpha) =>
+          on
+            .fillStyle(colour, alpha * strength)
+            .fillRect(this.snap(x), this.snap(y), w * PX, h * PX)
+    drift(weather, this.meant, delta / 1000)
     flakes.clear()
+    wetGround.clear()
+    this.drawSnow(seconds, grain)
+    this.drawPuddles()
+    this.lighten()
+    // At night the drops only catch a little light.
+    const falling = pen(flakes, 1 - 0.45 * this.moment.night)
+    splashes.update(seconds, view)
+    splashes.drawSpray(pixel, falling)
+    if (!weather.rain) return
+    if (this.coarse <= 2) splashes.draw(weather.rain, pixel, pen(wetGround))
+    const wind = 0.12 + 0.16 * weather.rain + 0.27 * weather.storm
+    this.rain.update(seconds, view, grain, wind)
+    this.rain.draw(view, grain, weather.rain, wind, pixel, falling)
+  }
+
+  /** Water on the streets, and what sprays from it under the feet of the player. */
+  private drawPuddles() {
+    const { weather, filled, man, tread } = this,
+      seen = weather.wet > 0 && this.coarse <= 4
+    this.drawMoving(seen ? this.puddles.view(this.view, -0.6) : [], filled)
+    for (const { image } of filled.values())
+      image.setAlpha(0.85 * Math.min(1, weather.wet * 1.5))
+    const foot = footOf(man),
+      up = jumping(man),
+      landed = tread.up && !up
+    if (
+      !this.fleet.driven &&
+      (landed || (foot && foot !== tread.foot && !up)) &&
+      this.inPuddle(man.x, man.y)
+    )
+      this.splashes.burst(man.x, man.y, landed ? 1 : 0.1)
+    this.tread = { foot, up }
+  }
+
+  /** Lightning, and the thunder that follows it. */
+  private lighten() {
+    if (this.weather.storm < 0.4) {
+      this.strike = null
+      return
+    }
+    const now = this.clock.real(),
+      strike = strikeAt(now)
+    // Whoever comes later does not hear the thunder of a stroke long ago.
+    if (strike && strike.id !== this.strike?.id && now - strike.at < 1000)
+      this.strike = { ...strike, heard: false }
+    const last = this.strike
+    if (!last || last.heard || now < last.at + thunderAfter(last)) return
+    last.heard = true
+    const pan = last.u * 1.2 - 0.6
+    if (last.far < 0.35) sound.effect('crack', 0.9 - last.far, pan)
+    sound.effect('thunder', 1 - 0.6 * last.far, pan)
+  }
+
+  /** How bright the lightning is now, from 0 to 1. */
+  private get flare() {
+    const { strike } = this
+    return strike
+      ? flashOf(this.clock.real() - strike.at) * (1 - 0.6 * strike.far)
+      : 0
+  }
+
+  /** Falling snow, and the duller light that comes with it. */
+  private drawSnow(seconds: number, grain: number) {
+    const { view, flakes, moment } = this,
+      snowing = this.weather.snow
     if (!snowing) return
-    const grain = this.steps[0].size / this.cameras.main.zoom
     flakes
       .fillStyle(0x4d6285, 0.2 * snowing * (1 - moment.night))
       .fillRect(view.x * PX, view.y * PX, view.w * PX, view.h * PX)
-    this.snow.update(Math.min(0.1, delta / 1000), view, grain)
+    this.snow.update(seconds, view, grain)
     this.snow.draw(view, grain, snowing, 1 / PX, (x, y, w, h, colour, alpha) =>
       flakes
         .fillStyle(colour, alpha * (1 - 0.4 * moment.night))
@@ -494,9 +618,14 @@ export class MapScene extends Scene {
   /** Night, street lamps and fireworks. */
   private drawLights(delta: number) {
     const { view, glow, moment } = this,
-      { night } = moment
-    this.dark.draw(view, moment.light, this.lamps())
-    this.map.setNight(night > 0.5)
+      { night } = moment,
+      { flare } = this
+    this.dark.draw(
+      view,
+      clouded(moment.light, this.weather, flare * 0.6),
+      this.lamps(),
+    )
+    this.map.setNight(this.gloom > 0.5)
     glow.clear()
     // By day the sparks would vanish in the bright snow if they only added light.
     glow.setBlendMode(night > 0.5 ? BlendModes.ADD : BlendModes.NORMAL)
@@ -518,6 +647,18 @@ export class MapScene extends Scene {
         )
     this.fireworks.draw(brush)
     this.santa.draw(brush)
+    if (!flare || this.strike!.far > 0.75) return
+    drawStrike(
+      view,
+      this.steps[0].size / this.cameras.main.zoom,
+      this.strike!.u,
+      this.strike!.id,
+      Math.min(1, flare * 1.5),
+      (x, y, w, h, colour, alpha) =>
+        glow
+          .fillStyle(colour, alpha)
+          .fillRect(this.snap(x), this.snap(y), w * PX, h * PX),
+    )
   }
 
   /** A loaded game or an admin may have put the player elsewhere, also inside a vehicle. */
@@ -1213,6 +1354,7 @@ export class MapScene extends Scene {
     this.things.clear()
     this.living.clear()
     this.flying.clear()
+    this.filled.clear()
     this.store.clear()
   }
 }
