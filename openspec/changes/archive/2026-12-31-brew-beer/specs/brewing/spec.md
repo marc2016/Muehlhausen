@@ -1,5 +1,3 @@
-# brewing Specification
-
 ## Purpose
 
 Defines how players brew beer, from the ingredients to what is done with it.
@@ -7,6 +5,7 @@ Defines how players brew beer, from the ingredients to what is done with it.
 ## ADDED Requirements
 
 ### Requirement: Ingredients
+
 Players SHALL get barley and wheat from ripe corn in summer, hops from the poles beside the brewery in summer and autumn, and water from the springs. A place that was just harvested SHALL need some minutes before it gives something again. Everything SHALL also be for sale in the village shop all year.
 
 #### Scenario: Harvest grain
@@ -18,6 +17,7 @@ Players SHALL get barley and wheat from ripe corn in summer, hops from the poles
 - **THEN** there is nothing to pick
 
 ### Requirement: Places to brew
+
 Players SHALL be able to brew in the brewery, and with a kettle at their own burning campfire. The brewery SHALL give more beer for twice the ingredients. For a beer that cannot be brewed now the list SHALL say what is missing.
 
 #### Scenario: Without a kettle
@@ -29,6 +29,7 @@ Players SHALL be able to brew in the brewery, and with a kettle at their own bur
 - **THEN** lager cannot be chosen and says that hops are missing
 
 ### Requirement: Brew by hand
+
 While the player holds the button the kettle SHALL become hotter, and else cooler. After that the hops SHALL be added at the right moment, except for malt beer. The better both go, the more beer there SHALL be. The ingredients SHALL be used up when the beer is in the cask and not when brewing is cancelled.
 
 #### Scenario: Well brewed
@@ -40,6 +41,7 @@ While the player holds the button the kettle SHALL become hotter, and else coole
 - **THEN** brewing ends and no ingredient is used up
 
 ### Requirement: Ferment
+
 Beer SHALL ferment for three hours, also while nobody plays, and then be ready to be tapped. A player SHALL be able to have one cask at the camp and three in the brewery.
 
 #### Scenario: Come back later
@@ -51,6 +53,7 @@ Beer SHALL ferment for three hours, also while nobody plays, and then be ready t
 - **THEN** the game says that one has to be tapped first
 
 ### Requirement: Give beer away
+
 A player SHALL be able to put a beer down, outdoors and on the counter of the brewery. All SHALL see it, and whoever takes it first SHALL have it.
 
 #### Scenario: A friend takes it
@@ -58,6 +61,7 @@ A player SHALL be able to put a beer down, outdoors and on the counter of the br
 - **THEN** it is gone for all and in the bag of the other
 
 ### Requirement: Say cheers
+
 Whoever drinks a beer beside another player who also holds one SHALL be greeted with cheers.
 
 #### Scenario: Two with beer

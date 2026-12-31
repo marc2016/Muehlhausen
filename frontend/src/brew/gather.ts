@@ -74,8 +74,7 @@ export class Gathering {
       deeds: Deed[] = []
     this.used = this.used.filter(({ again }) => again > this.now())
     const beer = this.beer(man, GLASS)
-    if (beer)
-      deeds.push({ label: 'Bier nehmen', run: () => this.take(beer.id) })
+    if (beer) deeds.push({ label: 'Nehmen', run: () => this.take(beer.id) })
     const pole = this.poles.find((one) => far(one, man) < POLE)
     if (
       pole &&

@@ -255,6 +255,27 @@ test('others have the names that the server tells', () => {
   expect(others.name(2)).toBe('Anna')
 })
 
+test('everybody else is present once, wherever they went last', () => {
+  const others = new Others()
+  others.dress([
+    { id: 1, account: 10, name: 'Anna' },
+    { id: 2, account: 20, name: 'Ben' },
+    { id: 3, account: 20, name: 'Ben' },
+    { id: 4, account: 10, name: 'Anna' },
+    { id: 5 },
+  ])
+  const all = (x: number) => [1, 2, 3, 4, 5].map((id) => ({ id, ...at(x) }))
+  others.receive(all(0), 1, 0)
+  others.receive(all(8), 1, 100)
+  others.receive([{ id: 2, ...at(8), aboard: 1 }], 1, 200)
+  expect(others.present(10)[0].driver).toBe('Anna')
+  others.receive(all(8), 1, 300)
+  // Neither the player's other device nor whoever has no account.
+  expect(others.present(10)).toEqual([
+    expect.objectContaining({ account: 20, name: 'Ben', x: 8 }),
+  ])
+})
+
 test('nobody wears the clothes of the own figure', () => {
   for (let id = 0; id < 60; id++) {
     expect(lookOf(id)).toEqual(lookOf(id))
@@ -325,4 +346,18 @@ test('tells with whom somebody rides along, and hears it', () => {
   expect(others.at(200).get(7)!.aboard).toBe(2)
   others.receive([{ id: 7, ...at(1) }], 2, 300)
   expect(others.at(600).get(7)!.aboard).toBeUndefined()
+})
+
+test('others move in a room while their place on the map stays', () => {
+  const others = new Others(),
+    inside = (x: number) => ({ id: 2, ...at(5), inside: { x, y: 60 } })
+  others.receive([inside(50)], 1, 1000)
+  others.receive([inside(60)], 1, 1100)
+  others.at(1190)
+  const { x, step, inside: room } = others.at(1200).get(2)!
+  expect(x).toBe(5)
+  expect(room).toEqual({ x: 55, y: 60 })
+  expect(step).toBeGreaterThan(0)
+  others.receive([{ id: 2, ...at(5) }], 1, 1200)
+  expect(others.at(1400).get(2)!.inside).toBeUndefined()
 })

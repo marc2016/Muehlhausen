@@ -1,8 +1,10 @@
-import { type GameObjects, Scale, Scene, Scenes } from 'phaser'
+import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
 import { direction, held, moves, type Keys, walkKeys } from './controls'
 import { own } from './avatar/own'
 import { type Cellar, Taproom } from './brew/taproom'
+import { sleepPart } from './camp/art'
+import type { Camping } from './camp/camping'
 import { type Canvas, shadow } from './map/art'
 import { Brewery } from './map/brewery'
 import { breweryShell } from './map/breweryArt'
@@ -14,6 +16,16 @@ import { SHELVES, type Shelf } from './play/goods'
 import { bubble, HEART } from './map/creatures'
 import type { Action } from './map/hud'
 import type { Building } from './map/map'
+import { Motorhome, type Spot } from './map/motorhome'
+import {
+  bed,
+  dusk,
+  fitting,
+  kitchen,
+  ladder,
+  motorhomeShell,
+  NOSE,
+} from './map/motorhomeArt'
 import { fall, height, jump, jumping, type Walker, walk } from './map/player'
 import { pose } from './map/poses'
 import { RAILS, Stable, type StableCow } from './map/stable'
@@ -32,17 +44,36 @@ import type { Stamina } from './map/stamina'
 import { TextureStore } from './map/textures'
 import { footOf } from './sound/ears'
 import { sound } from './sound/sound'
+import type { MotorhomeKind } from './vehicles/motorhomes'
 
 /** As on the map: two pixels per unit. */
 const PX = 2
 
 /** The house the player goes into. */
-export interface Visit {
+export interface House {
   building: Building
   /** The number of the building on the map. */
   id: number
   /** Which of its doors. */
   door: number
+  home?: undefined
+}
+
+/** The motorhome the player is in. */
+export interface Home {
+  kind: MotorhomeKind
+  /** Cooks and sleeps as at a camp. */
+  camping: Pick<
+    Camping,
+    'update' | 'stop' | 'busy' | 'asleep' | 'lieDown' | 'cook'
+  >
+  /** Starts at the bed instead of at the door. */
+  inside: boolean
+  /** The player wants to drive. Returns whether they may; then the map comes back. */
+  drive(): boolean
+}
+
+export type Visit = (House | { home: Home }) & {
   /** Is it dark outside? */
   night: boolean
   /** It goes on inside. */
@@ -63,11 +94,39 @@ export interface Shopping {
   browse(shelf: Shelf | null): void
 }
 
+/** What the button does at each place in a motorhome. */
+const USES: Record<Spot, string> = {
+  bed: 'Schlafen',
+  kitchen: 'Kochen',
+  table: 'Hinsetzen',
+  wheel: 'Losfahren',
+}
+
+function layout(visit: Visit) {
+  if (visit.home) return new Motorhome(visit.home.kind)
+  const { building, id, door, shop } = visit
+  if (building.brewery) return new Brewery()
+  if (building.shop) return new Shop(shop.clock())
+  if (building.look === 'cows') return new Stable()
+  return new Interior(building, id, door)
+}
+
 /** The inside of a house. The map sleeps until the player goes out again. */
 export class HouseScene extends Scene {
-  private house!: Interior | Shop | Stable | Brewery
+  private house!: Interior | Shop | Stable | Brewery | Motorhome
   private cellar!: Cellar
   private taproom?: Taproom
+  private home?: Home
+  private spot?: Spot
+  /** What the button for it says. */
+  private told?: string
+  /** Did the player sit down at the table? */
+  private sitting = false
+  /** The direction was held when the player lay or sat down. */
+  private settling = false
+  private bed?: GameObjects.Image
+  private stove?: GameObjects.Image
+  private dream?: GameObjects.Image
   private shopping!: Shopping
   private shelf: Shelf | null = null
   private offer!: Visit['offer']
@@ -90,7 +149,11 @@ export class HouseScene extends Scene {
     super('house')
   }
 
-  create({ building, id, door, night, stamina, offer, shop, cellar }: Visit) {
+  create(visit: Visit) {
+    const { night, stamina, offer, shop, cellar } = visit
+    this.home = visit.home
+    this.spot = this.told = undefined
+    this.sitting = this.settling = false
     this.stamina = stamina
     this.offer = offer
     this.shopping = shop
@@ -100,20 +163,17 @@ export class HouseScene extends Scene {
     this.since = 0
     this.herd.clear()
     this.brush = this.heart = undefined
-    this.house = building.brewery
-      ? new Brewery()
-      : building.shop
-        ? new Shop(shop.clock())
-        : building.look === 'cows'
-          ? new Stable()
-          : new Interior(building, id, door)
+    this.house = layout(visit)
     this.man = { x: this.house.door, y: this.house.h - 1, side: 3, step: 0 }
+    // Whoever comes from the wheel stands behind the seats.
+    if (visit.home?.inside) Object.assign(this.man, { x: 192, y: 40, side: 1 })
     this.store = new TextureStore(this.textures)
     this.steps.clear()
     const { house } = this
     if (house instanceof Shop) this.fillShop(house, night)
     else if (house instanceof Stable) this.fillStable(house, night)
-    else if (house instanceof Brewery) this.fillBrewery(house, building, night)
+    else if (house instanceof Brewery) this.fillBrewery(house, visit, night)
+    else if (house instanceof Motorhome) this.fillMotorhome(house, night)
     else this.fillHome(house, night)
     this.shadow = this.show(shadow(), 0, 0, 0).setVisible(false)
     this.figure = this.show(this.picture(), 0, 0, 0)
@@ -125,6 +185,7 @@ export class HouseScene extends Scene {
     this.input.keyboard!.on('keydown-E', this.pet, this)
     this.input.keyboard!.on('keydown-E', this.useTaproom, this)
     this.input.keyboard!.on('keydown-T', this.drink, this)
+    this.input.keyboard!.on('keydown-E', this.use)
     this.resize()
     this.cameras.main.fadeIn(200)
     this.scale.on(Scale.Events.RESIZE, this.resize, this)
@@ -136,6 +197,7 @@ export class HouseScene extends Scene {
       this.input.keyboard?.off('keydown-E', this.useTaproom, this)
       this.input.keyboard?.off('keydown-T', this.drink, this)
       this.taproom?.close()
+      this.input.keyboard?.off('keydown-E', this.use)
       this.scale.off(Scale.Events.RESIZE, this.resize, this)
       this.store.clear()
       this.taken.clear()
@@ -150,21 +212,27 @@ export class HouseScene extends Scene {
     }
   }
 
-  private fillBrewery(house: Brewery, building: Building, night: boolean) {
+  private fillBrewery(house: Brewery, visit: Visit, night: boolean) {
     this.show(breweryShell(house, night), -EDGE, -EDGE - WALL, -1)
     for (const stand of house.stands) {
       const c = stand.draw()
       this.show(c, stand.x, stand.y - c.h + 1, stand.y)
     }
-    this.taproom = new Taproom(house, this.cellar, building, this.man, {
-      show: (...what) => this.show(...what),
-      change: (image, c, x, y, depth) =>
-        image
-          .setTexture(this.key(c))
-          .setPosition(Math.floor(x * PX), Math.floor(y * PX))
-          .setDepth(depth),
-      once: (key, draw) => this.once(key, draw),
-    })
+    this.taproom = new Taproom(
+      house,
+      this.cellar,
+      (visit as House).building,
+      this.man,
+      {
+        show: (...what) => this.show(...what),
+        change: (image, c, x, y, depth) =>
+          image
+            .setTexture(this.key(c))
+            .setPosition(Math.floor(x * PX), Math.floor(y * PX))
+            .setDepth(depth),
+        once: (key, draw) => this.once(key, draw),
+      },
+    )
   }
 
   /** Does the first thing that can be done here in the brewery. */
@@ -200,6 +268,99 @@ export class HouseScene extends Scene {
     for (const p of house.pieces)
       // The outline adds one unit on every side.
       this.show(furniture(p), p.x - 1, p.y - p.h - 1, p.y)
+  }
+
+  private fillMotorhome(house: Motorhome, night: boolean) {
+    this.show(motorhomeShell(house, night), -EDGE, -EDGE - WALL, -1)
+    for (const f of house.fittings) {
+      const c = fitting(f, house.kind),
+        // The wheel stands out to the left of the dashboard.
+        left = f.kind === 'dash' ? 5 : 1,
+        image = this.show(c, f.x - left, f.y - c.h + 1, f.y)
+      if (f.kind === 'bed') this.bed = image
+      if (f.kind === 'kitchen') this.stove = image
+    }
+    if (house.kind === 'alcove') this.show(ladder(), 191, -30, 24.5)
+    this.dream = this.show(sleepPart(0).c, 0, 0, 1e5).setVisible(false)
+    if (night)
+      this.show(dusk(house), 0, -WALL, 1e4).setBlendMode(BlendModes.MULTIPLY)
+  }
+
+  /** Tells what the player can do in the motorhome, by button and with the key E. */
+  private tellSpot() {
+    const { sitting, spot } = this,
+      { asleep, busy } = this.home!.camping,
+      label =
+        asleep || sitting
+          ? 'Aufstehen'
+          : busy
+            ? 'Abbrechen'
+            : spot && USES[spot]
+    if (label === this.told) return
+    this.told = label
+    this.offer(label ? [{ label, button: 'A', run: this.use }] : [])
+  }
+
+  private readonly use = () => {
+    const { home, house, man, spot } = this
+    if (!(house instanceof Motorhome) || !home) return
+    if (home.camping.busy) home.camping.stop()
+    else if (this.sitting) this.standUp(house)
+    else if (spot === 'kitchen') home.camping.cook()
+    else if (spot === 'wheel') {
+      if (home.drive()) this.goOut()
+      return
+    } else if (spot === 'bed') {
+      this.settling = true
+      home.camping.lieDown()
+    } else if (spot === 'table') {
+      this.settling = this.sitting = true
+      Object.assign(man, { ...house.seat(man.x), side: 0, step: 0, air: 0 })
+    }
+  }
+
+  private standUp(house: Motorhome) {
+    this.sitting = false
+    this.man.y = house.seats[0].y + 5
+  }
+
+  /** Is the player in bed, at the stove or at the table, and so does not walk? */
+  private stays(house: Motorhome, x: number, y: number, seconds: number) {
+    const { camping } = this.home!
+    camping.update(seconds)
+    const still = Math.hypot(x, y) < 0.15
+    if (still) this.settling = false
+    else if (!this.settling) {
+      if (camping.busy) camping.stop()
+      if (this.sitting) this.standUp(house)
+    }
+    this.spot = house.near(this.man)
+    this.tellSpot()
+    const { asleep, busy } = camping
+    // Whoever cooks looks at the stove.
+    if (busy) this.man.side = 3
+    this.bed!.setTexture(
+      this.key(
+        asleep
+          ? this.once('asleep', () => bed(house.kind, own.look))
+          : this.once('bed', () => bed(house.kind)),
+      ),
+    )
+    const flame = busy && !asleep ? 1 + (Math.floor(this.since * 8) % 2) : 0
+    this.stove!.setTexture(
+      this.key(this.once(`stove${flame}`, () => kitchen(flame))),
+    )
+    const part = (this.since / 2.4) % 1
+    this.dream!.setVisible(asleep)
+      .setTexture(this.key(sleepPart(Math.floor(part * 3)).c))
+      .setPosition((14 + part * 6) * PX, (8 - part * 16) * PX)
+    return busy || this.sitting
+  }
+
+  private goOut() {
+    sound.effect('door')
+    this.scene.stop()
+    this.scene.wake('map')
   }
 
   /** Opens the shelf in front of the player, or closes it. */
@@ -285,7 +446,7 @@ export class HouseScene extends Scene {
   }
 
   jump() {
-    if (this.man) jump(this.man)
+    if (this.man && !this.sitting && !this.home?.camping.busy) jump(this.man)
   }
 
   update(_time: number, delta: number) {
@@ -297,7 +458,11 @@ export class HouseScene extends Scene {
       if (Math.random() < delta / 14000)
         sound.effect('moo', 0.35, Math.random() * 1.6 - 0.8)
     }
-    const [x, y] = direction(this.input, this.keys),
+    const push = direction(this.input, this.keys),
+      resting =
+        house instanceof Motorhome &&
+        this.stays(house, ...push, Math.min(0.1, delta / 1000)),
+      [x, y] = resting ? [0, 0] : push,
       foot = footOf(man),
       up = jumping(man),
       pace = this.stamina.update(
@@ -311,12 +476,7 @@ export class HouseScene extends Scene {
     fall(man, Math.min(0.1, delta / 1000))
     if (up && !jumping(man)) sound.effect('wood', 0.9)
     else if (footOf(man) && footOf(man) !== foot) sound.effect('wood', 0.5)
-    if (man.y > house.h + 6) {
-      sound.effect('door')
-      this.scene.stop()
-      this.scene.wake('map')
-      return
-    }
+    if (man.y > house.h + 6) return this.goOut()
     if (house instanceof Shop) this.reach(house)
     const { taproom } = this
     taproom?.update(Math.min(0.1, delta / 1000), this.since)
@@ -324,6 +484,7 @@ export class HouseScene extends Scene {
     if (news) this.offer(news)
     const c = this.picture()
     this.figure
+      .setVisible(!this.home?.camping.asleep)
       .setTexture(this.key(c))
       .setPosition(
         Math.floor((man.x - c.w / 2) * PX),
@@ -362,7 +523,7 @@ export class HouseScene extends Scene {
     if (this.taproom)
       return this.cellar.figure(own.look, this.man, this.cellar.gear())
     const f = jumping(this.man) ? 1 : Math.floor(this.man.step) % 4
-    return pose(own.look, this.man.side, f)
+    return pose(own.look, this.man.side, f, this.sitting)
   }
 
   /** A picture that is drawn only the first time. */
@@ -386,6 +547,7 @@ export class HouseScene extends Scene {
   private follow() {
     const { house, man } = this,
       camera = this.cameras.main,
+      right = house instanceof Motorhome ? NOSE + 8 : 16,
       at = (middle: number, seen: number, from: number, to: number) =>
         Math.floor(
           (to - from <= seen
@@ -393,7 +555,7 @@ export class HouseScene extends Scene {
             : Math.max(from, Math.min(to - seen, middle - seen / 2))) * PX,
         )
     camera.setScroll(
-      at(man.x, this.scale.width / camera.zoom / PX, -16, house.w + 16),
+      at(man.x, this.scale.width / camera.zoom / PX, -16, house.w + right),
       at(
         man.y - 12,
         this.scale.height / camera.zoom / PX,

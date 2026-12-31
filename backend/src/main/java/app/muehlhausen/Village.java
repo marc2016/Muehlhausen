@@ -155,9 +155,9 @@ class Village extends TextWebSocketHandler {
     record Players(String type, List<Position> players) {
     }
 
-    /** A player, their nickname and their avatar; whoever has not built one has none. */
+    /** A player, their account, which stays the same, their nickname and their avatar; whoever has not built one has none. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Look(int id, String name, Map<String, Integer> avatar) {
+    record Look(int id, long account, String name, Map<String, Integer> avatar) {
     }
 
     record Looks(String type, List<Look> looks) {
@@ -331,7 +331,7 @@ class Village extends TextWebSocketHandler {
         }
         player.lastHeard = System.nanoTime();
         player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride(), move.gear(),
-            move.camp(), move.pose(), move.jump(), move.aboard(), move.horses());
+            move.camp(), move.pose(), move.jump(), move.aboard(), move.horses(), move.inside());
     }
 
     /** Tells everybody at once. What is too far away or too fast is left out. */
@@ -446,7 +446,7 @@ class Village extends TextWebSocketHandler {
     /** Tells everybody the names of all and what they look like, if that has changed or somebody came. */
     private void sendLooks() {
         List<Look> now = players.values().stream()
-            .map(player -> new Look(player.id, player.name, player.avatar))
+            .map(player -> new Look(player.id, accountOf(player), player.name, player.avatar))
             .sorted((a, b) -> Integer.compare(a.id(), b.id()))
             .toList();
         if (now.equals(sentLooks)) {

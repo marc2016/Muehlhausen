@@ -139,7 +139,7 @@ export class Taproom {
         })
       if (this.place(true) !== undefined)
         list.push({
-          label: 'Bier nehmen',
+          label: 'Nehmen',
           button: list.length ? 'R1' : 'A',
           run: () => cellar.take(cellar.beer(this.at(this.place(true)!))!.id),
         })

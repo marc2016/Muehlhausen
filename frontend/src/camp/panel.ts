@@ -87,11 +87,9 @@ export function chooseDish(
   fire: boolean,
   pantry: Pantry,
   make: (dish: Dish) => void,
+  title = fire ? 'Lagerfeuer' : 'Campingkocher',
 ): () => void {
-  const { find, close } = dialog(
-    fire ? 'Lagerfeuer' : 'Campingkocher',
-    '<div class="camp-dishes"></div>',
-  )
+  const { find, close } = dialog(title, '<div class="camp-dishes"></div>')
   find('.camp-dishes').append(
     ...dishesOf(fire).map((dish) => {
       const b = document.createElement('button'),

@@ -86,9 +86,10 @@ export function createShopPanel({
         label = document.createElement('span'),
         price = document.createElement('span'),
         write = () =>
-          (label.textContent = `${FOODS[beer]} verkaufen (${game().pantry?.[beer] ?? 0})`)
+          (label.textContent = `${FOODS[beer]} (${game().pantry?.[beer] ?? 0})`)
       button.type = 'button'
       button.className = 'shop-sell'
+      button.title = `${FOODS[beer]} verkaufen`
       write()
       price.className = 'shop-price'
       price.replaceChildren(`+${PAY.beer}`, copy(picture(COIN), 1.5))

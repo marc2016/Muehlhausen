@@ -194,3 +194,11 @@ The game SHALL show the horse that another player leads, and the horses in a tra
 #### Scenario: Another player loads a horse
 - **WHEN** another player leads a horse into a trailer and drives away with it
 - **THEN** the player sees the horse walk behind them and then stand in the trailer, and it is missing from the pasture
+
+### Requirement: Together in the brewery
+
+Players who are in the brewery at the same time SHALL see each other there, also while they brew. On the map a player who is in the brewery SHALL not be shown.
+
+#### Scenario: Meet in the brewery
+- **WHEN** two players are in the brewery
+- **THEN** each sees the other walk around
