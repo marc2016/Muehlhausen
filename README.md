@@ -44,6 +44,7 @@ It runs on computers and phones. On touch screens a joystick and buttons appear.
 | ------------------------ | ------------------------------------------------ |
 | Arrow keys or W, A, S, D | walk and drive                                   |
 | Shift, Space             | sprint, jump                                     |
+| Q                        | open or close the bag                            |
 | E                        | get in or out, sit down, pet an animal           |
 | F                        | hitch or unhitch a trailer, load or unload a car |
 | G                        | start or stop the work of a farm machine         |

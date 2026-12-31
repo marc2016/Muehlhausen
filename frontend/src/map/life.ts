@@ -17,7 +17,7 @@ export interface View {
 /** So far outside the view animals wake up, and twice as far they are dropped. */
 const AWAKE = 20 * M
 /** How many passers-by there are, and how far outside the view they start and end. */
-const PASSERS = 14
+const PASSERS = 10
 const NEAR = 5 * M
 const FAR = 50 * M
 
@@ -62,6 +62,8 @@ export class Life {
   /** The identity of each bubble, as long as its speaker lives. */
   private readonly bubbles = new WeakMap<Creature, object>()
   private opened = false
+  /** Looking for a way takes long, so only one of them does it in each picture. */
+  private readonly looks = { left: 0 }
 
   /** `obstacles` stop everyone; the game adds parked cars to those of the map. */
   constructor(
@@ -72,6 +74,7 @@ export class Life {
     // The same map, only that more is in the way.
     this.map = Object.create(map, {
       blocked: { value: (x: number, y: number) => obstacles.blocked(x, y) },
+      around: { value: obstacles.around?.bind(obstacles) },
     }) as GameMap
     this.random = random
     this.net = corners(map)
@@ -114,6 +117,7 @@ export class Life {
         this.awake.set(home, home.make(this.random))
     }
     this.passers = this.passers.filter((p) => outside(view, p) < FAR * 1.5)
+    this.looks.left = 1
     this.invite(view)
     const cars = car ? [car, ...this.traffic] : this.traffic
     for (const c of this.creatures)
@@ -147,7 +151,7 @@ export class Life {
     [from, to]: [Corner, Corner],
     words: string,
   ) {
-    const passer = new Passer(this.map, this.random, from, to, person, this.air)
+    const passer = this.passer(from, to, person)
     passer.start(at, words)
     this.passers.push(passer)
   }
@@ -162,7 +166,7 @@ export class Life {
     // most at home.
     const { rain, storm } = this.air,
       wanted = Math.ceil(
-        Math.min(PASSERS, start.length / 2) * (1 - 0.3 * rain - 0.4 * storm),
+        Math.min(PASSERS, start.length / 3) * (1 - 0.3 * rain - 0.4 * storm),
       )
     if (this.passers.length > wanted) {
       // Who is out of view is home already, one after the other.
@@ -173,16 +177,21 @@ export class Life {
       const from = this.pick(start),
         to = this.pick(from.next.filter((c) => c.lively)),
         person = Math.floor(this.random() * PEOPLE.length),
-        passer = new Passer(this.map, this.random, from, to, person, this.air)
+        passer = this.passer(from, to, person)
       // Off the corner the start may be in view or blocked; the next picture tries again.
       if (
         !fits(this.map, passer.x, passer.y) ||
-        (this.opened && outside(view, passer) < NEAR)
+        (this.opened && (outside(view, passer) < NEAR || !this.looks.left)) ||
+        !passer.free()
       )
         break
       this.passers.push(passer)
     }
     this.opened = true
+  }
+  private passer(from: Corner, to: Corner, person: number) {
+    const { map, random, air, looks } = this
+    return new Passer(map, random, from, to, person, air, looks)
   }
   private pick<T>(list: T[]): T {
     return list[Math.floor(this.random() * list.length)]

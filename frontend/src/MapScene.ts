@@ -36,6 +36,7 @@ import { type Action, createHud, type Hud } from './map/hud'
 import { Life, SAID } from './map/life'
 import { GameMap, type Item, M, type World } from './map/map'
 import type { Shows, Sign } from './map/minimap'
+import { landing } from './map/village'
 import { type Layer, spanOf, type Piece, WIDE } from './map/paint'
 import { Painter } from './map/painter'
 import {
@@ -95,6 +96,13 @@ import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
 import { type Kind, KINDS } from './vehicles/kinds'
 import { along, Navigation, type Traveller } from './navigation/navigation'
+import {
+  type MapLayer,
+  layers,
+  type Ride,
+  rideKind,
+  setLayer,
+} from './navigation/filter'
 import { type Place, placesOf } from './navigation/places'
 import { marks } from './navigation/trail'
 import { type Being, HALT, HEARD, Traffic } from './vehicles/traffic'
@@ -194,6 +202,8 @@ export class MapScene extends Scene {
   private post!: Post
   private navigation!: Navigation
   private trail!: GameObjects.Graphics
+  /** What the player wants to see on the maps. */
+  private layers: Set<MapLayer> = layers()
   /** The points of interest, and whether the Christmas tree is one of them. */
   private places: { advent: boolean; list: Place[] } | null = null
   /** Who clears the streets, and the snow on them; only in winter. */
@@ -516,8 +526,18 @@ export class MapScene extends Scene {
     this.input.on('wheel', this.zoomWheel, this)
     this.hud = createHud(this.help(), (by) => this.zoom(by), {
       to: () => this.navigation.goal?.name ?? null,
-      start: (name, spot) => this.navigation.start(name, spot),
+      start: (name, spot, id) =>
+        this.navigation.start(
+          name,
+          spot,
+          id === undefined
+            ? undefined
+            : () => this.rides().find((ride) => ride.id === id) ?? null,
+        ),
       stop: () => this.navigation.stop(),
+      places: () => this.allPlaces(),
+      layers: () => this.layers,
+      setLayer: (name, shown) => (this.layers = setLayer(name, shown)),
     })
     this.nextLook = 0
     this.hud.online(null)
@@ -1611,7 +1631,8 @@ export class MapScene extends Scene {
     if (gear.looking && !lens) {
       this.lens = document.createElement('div')
       this.lens.className = 'lens'
-      document.body.prepend(this.lens)
+      // Above the picture and below everything that is written on it.
+      document.getElementById('game')!.after(this.lens)
     } else if (!gear.looking && lens) {
       lens.remove()
       this.lens = undefined
@@ -1736,7 +1757,7 @@ export class MapScene extends Scene {
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -1989,14 +2010,12 @@ export class MapScene extends Scene {
   /** What the maps show. */
   private shows(): Shows {
     const { route, at, goal } = this.navigation,
-      { advent } = this.map,
       signs = this.signs()
-    if (this.places?.advent !== advent)
-      this.places = { advent, list: placesOf(this.map) }
     if (goal) signs.push({ kind: 'aim', x: goal.x, y: goal.y })
     return {
       signs,
-      places: this.places.list,
+      places: this.layers.has('places') ? this.allPlaces() : [],
+      rides: this.rides().filter(({ kind }) => this.layers.has(kind)),
       way: route
         ? [
             along(route, at),
@@ -2004,6 +2023,32 @@ export class MapScene extends Scene {
           ]
         : [],
     }
+  }
+
+  /** The points of interest; the Christmas tree is one in its season. */
+  private allPlaces() {
+    const { advent } = this.map
+    if (this.places?.advent !== advent)
+      this.places = { advent, list: placesOf(this.map) }
+    return this.places.list
+  }
+
+  /** All vehicles in the village but the player's own. */
+  private rides(): Ride[] {
+    const { fleet, map, post, service } = this,
+      rides: Ride[] = []
+    for (const v of fleet.vehicles) {
+      const kind = rideKind(v.kind)
+      // Cars that nobody needs now wait outside the map.
+      if (kind && v !== fleet.driven && v.x > 0 && v.x < map.W * M)
+        rides.push({ id: v, kind, x: v.x, y: v.y })
+    }
+    for (const d of post.out)
+      rides.push({ id: d, kind: 'post', x: d.x, y: d.y })
+    service?.out.forEach(({ x, y }, i) =>
+      rides.push({ id: `service${i}`, kind: 'service', x, y }),
+    )
+    return rides
   }
 
   /** The other players and the goal of the errand, for the mini map. */
@@ -2014,7 +2059,6 @@ export class MapScene extends Scene {
         x,
         y,
       }))
-    for (const { x, y } of this.post.out) signs.push({ kind: 'post', x, y })
     const { own } = this.camping
     if (own) signs.push({ kind: 'camp', x: own.x, y: own.y })
     if (goal) signs.push({ kind: 'goal', x: goal.x, y: goal.y })
@@ -2350,8 +2394,12 @@ export class MapScene extends Scene {
   /** Takes an admin to another place, out of a vehicle or a house, or only their view. */
   private teleport(x: number, y: number) {
     this.leaveHouse()
-    if (this.look) Object.assign(this.look, { x, y })
-    else Object.assign(this.man, { x, y, side: 0, step: 0 })
+    // Beside a vehicle, not in it.
+    const free = landing(this.fleet, { x, y }) ?? { x, y }
+    if (this.look) Object.assign(this.look, free)
+    else {
+      Object.assign(this.man, { ...free, side: 0, step: 0 })
+    }
     this.hideUntilDrawn()
   }
 

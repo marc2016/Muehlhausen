@@ -254,6 +254,118 @@ export const SEASONS: Record<SeasonName, Season> = {
 }
 
 /* Bäume */
+
+/** Which tuft of leaves is in front at each pixel, and the light within it. */
+export interface Tufts {
+  /** The number of the tuft, or -1 where there is none. */
+  of: Int32Array
+  shade: Float32Array
+  /** The light on each tuft, as `lit` said. */
+  light: number[]
+}
+
+/** A tuft around its middle: the light at each pixel, from -reach on, or NaN beside it. */
+interface Tuft {
+  reach: number
+  wide: number
+  shade: Float32Array
+}
+const SHAPES = 24
+const shapes = new Map<number, Tuft[]>()
+
+function shapesOf(size: number): Tuft[] {
+  let list = shapes.get(size)
+  if (list) return list
+  list = Array.from({ length: SHAPES }, (_, i) => {
+    const r = size * (0.72 + hash(i, 1, 33) * 0.3),
+      turn = hash(i, 2, 34) * 6.28,
+      reach = Math.ceil(r * 1.2),
+      wide = reach * 2,
+      shade = new Float32Array(wide * wide).fill(NaN)
+    for (let y = 0; y < wide; y++)
+      for (let x = 0; x < wide; x++) {
+        const dx = (x + 0.5 - reach) / r,
+          dy = (y + 0.5 - reach) / (r * 0.85),
+          d = Math.hypot(dx, dy),
+          // The tips of single leaves stick out.
+          leaf = Math.cos(Math.atan2(dy, dx) * 5 + turn),
+          edge = 0.92 + leaf * 0.2
+        if (d > edge) continue
+        // Light falls from the top left; between the leaves it is a little darker.
+        shade[y * wide + x] =
+          -dy * 0.3 -
+          dx * 0.12 +
+          (d > edge - 0.3 ? (dy > 0.1 ? -0.16 : 0.1) : 0) +
+          (d > 0.35 && leaf < -0.55 ? -0.13 : 0)
+      }
+    return { reach, wide, shade }
+  })
+  shapes.set(size, list)
+  return list
+}
+
+/**
+ * Lays tufts of leaves over a box, all measures in pixels. The lower ones hang over
+ * those above them. They depend only on the place, so boxes side by side fit together.
+ * `lit` tells how much light a tuft gets, or null where none grows.
+ */
+export function tufts(
+  x0: number,
+  y0: number,
+  w: number,
+  h: number,
+  size: number,
+  seed: number,
+  lit: (x: number, y: number) => number | null = () => 0,
+): Tufts {
+  const of = new Int32Array(w * h).fill(-1),
+    shade = new Float32Array(w * h),
+    light: number[] = [],
+    list = shapesOf(size),
+    down = size * 0.62,
+    rim = Math.ceil(size * 1.4) + 1
+  for (
+    let row = Math.floor((y0 - rim) / down) - 1;
+    row * down < y0 + h + rim;
+    row++
+  )
+    for (
+      let col = Math.floor((x0 - rim) / size) - 1;
+      col * size < x0 + w + rim;
+      col++
+    ) {
+      const cx = Math.round(
+          (col + (row & 1) / 2 + (hash(col, row, seed + 31) - 0.5) * 0.7) *
+            size,
+        ),
+        cy = Math.round((row + (hash(row, col, seed + 32) - 0.5) * 0.8) * down),
+        l = lit(cx, cy)
+      if (l === null) continue
+      const tuft = list[Math.floor(hash(col, row, seed + 33) * SHAPES)],
+        left = cx - tuft.reach,
+        top = cy - tuft.reach,
+        n = light.push(l) - 1
+      for (
+        let y = Math.max(y0, top);
+        y < Math.min(y0 + h, top + tuft.wide);
+        y++
+      )
+        for (
+          let x = Math.max(x0, left);
+          x < Math.min(x0 + w, left + tuft.wide);
+          x++
+        ) {
+          const value = tuft.shade[(y - top) * tuft.wide + x - left]
+          if (Number.isNaN(value)) continue
+          const o = (y - y0) * w + x - x0
+          of[o] = n
+          shade[o] = value
+        }
+    }
+  return { of, shade, light }
+}
+
+/** A crown or a bush: balls of leaves, each given by its middle and its radius. */
 export function blob(
   w: number,
   h: number,
@@ -263,106 +375,225 @@ export function blob(
 ) {
   const [c, g] = mk(w, h),
     sh = [
-      mix(p[0], '#102018', 0.28),
-      p[0],
-      mix(p[0], p[1], 0.5),
+      mix(p[0], '#102018', 0.38),
+      mix(p[0], '#102018', 0.12),
+      mix(p[0], p[1], 0.45),
       p[1],
       mix(p[1], p[2], 0.5),
       p[2],
+      mix(p[2], p[3], 0.55),
       p[3],
-    ]
-  pixels(g, 0, 0, w, h, (X: number, Y: number) => {
-    const x = X / 2,
-      y = Y / 2
-    let best = 0,
-      l = -9
-    const rag =
-      (hash(X >> 1, Y >> 1, seed) - 0.5) * 0.2 +
-      (noise(X, Y, 7, seed) - 0.5) * 0.34
-    for (const [cx, cy, r] of cs) {
-      const dx = (x - cx) / r,
-        dy = (y - cy) / r,
-        q = 1 - dx * dx - dy * dy + rag
-      if (q > 0) {
-        const li =
-          (-dx * 0.5 - dy * 0.85) * 0.62 +
-          q * 0.25 +
-          (cy < h / 2 ? 0.06 : -0.06)
-        if (!best || li > l) {
-          l = li
-          best = q
-        }
+    ],
+    top = Math.min(...cs.map(([, y, r]) => y - r)),
+    tall = Math.max(...cs.map(([, y, r]) => y + r)) - top,
+    // Small bushes have smaller tufts than large trees.
+    size = Math.round(
+      Math.max(4, Math.min(9, 3 + Math.max(...cs.map((b) => b[2])) * 0.36)),
+    ),
+    W = c.width,
+    lightAt = (X: number, Y: number) => {
+      let light: number | null = null
+      for (const [cx, cy, r] of cs) {
+        // Tufts reach out from where they grow, so that they end further in.
+        const inner = r - size * 0.3,
+          dx = (X / 2 - cx) / inner,
+          dy = (Y / 2 - cy) / inner,
+          q = 1 - dx * dx - dy * dy
+        if (q <= 0) continue
+        const l = (-dx * 0.45 - dy * 0.85) * 0.5 + q * 0.12
+        if (light === null || l > light) light = l
       }
-    }
-    if (!best) return null
-    // Clumps of leaves, each with a light top and a dark foot.
-    const r = (Y / 5) | 0,
-      u = ((X + (r & 1) * 3) / 6) | 0,
-      a = (X + (r & 1) * 3) % 6,
-      b = Y % 5,
-      k = hash(u, r, seed + 5)
-    l +=
-      (noise(X, Y, 11, seed + 9) - 0.5) * 0.5 +
-      (k - 0.5) * 0.3 +
-      (b === 0 && a > 0 && a < 4 ? 0.2 : b === 4 || a === 5 ? -0.2 : 0) +
-      (hash(X, Y, seed + 3) - 0.5) * 0.12
-    return sh[Math.max(0, Math.min(6, Math.round((l + 0.5) * 5.2)))]
+      return light === null
+        ? null
+        : light +
+            (0.42 - (Y / 2 - top) / tall) * 0.42 +
+            (noise(X, Y, 15, seed + 9) - 0.5) * 0.4
+    },
+    { of, shade, light } = tufts(0, 0, W, c.height, size, seed, lightAt)
+  pixels(g, 0, 0, w, h, (X, Y) => {
+    const o = Y * W + X,
+      n = of[o]
+    if (n < 0) return null
+    const l = light[n] + shade[o] + (hash(X, Y, seed + 3) - 0.5) * 0.1
+    return sh[Math.max(0, Math.min(7, Math.round((l + 0.52) * 6.2)))]
   })
   return c
 }
+
+/** How a trunk is coloured: the bark, its lit side and its dark side. */
+export type Bark = readonly [main: string, light: string, dark: string]
+
+/** A trunk with furrows in its bark, roots at its foot and the shade of the crown at its top. */
+export function trunk(
+  g: Ctx,
+  mid: number,
+  top: number,
+  foot: number,
+  wide: number,
+  [main, light, dark]: Bark,
+  seed: number,
+  { smooth = false, shaded = true } = {},
+) {
+  const x = mid - wide / 2 - 5,
+    deep = mix(dark, '#181018', 0.35),
+    tones = [deep, dark, main, mix(main, light, 0.5), light]
+  pixels(g, x, top, wide + 10, foot - top, (X, Y) => {
+    const fromFoot = foot - top - Y / 2,
+      near = Math.max(0, 6 - fromFoot),
+      side = (X / 2 + 0.25 - 5 - wide / 2) / (wide / 2),
+      // Roots run out into the grass, never the same on both sides.
+      root = near * near * (0.012 + hash(seed, side < 0 ? 1 : 2, 40) * 0.018),
+      wave = (noise(3, Y, 13, seed + 41) - 0.5) * 0.16,
+      s = (side + wave) / (1 + root * (6 / wide) * 1.6)
+    if (Math.abs(s) > 1) return null
+    // Furrows wind upwards and part again.
+    const lane = X + (noise(X, Y, 9, seed + 42) - 0.5) * 6,
+      furrow = smooth ? 0 : noise(lane * 2.6, Y, 5, seed + 43),
+      l =
+        2.5 -
+        s * 1.5 -
+        Math.max(0, s - 0.5) * 1.2 +
+        (smooth
+          ? (noise(X, Y, 6, seed + 44) - 0.5) * 1.3
+          : furrow < 0.34
+            ? -1.3
+            : furrow > 0.68
+              ? 0.8
+              : 0) -
+        (shaded && Y < 14 ? (14 - Y) / 6 : 0)
+    return tones[Math.max(0, Math.min(4, Math.round(l)))]
+  })
+}
+
+/** Bare branches with snow on them. The trunk ends at `top`; `rise` goes from 0 for wide to 1 for upright. */
+export function branches(
+  g: Ctx,
+  w: number,
+  [wide, top]: readonly [width: number, top: number],
+  bark: Bark,
+  rise: number,
+  seed: number,
+) {
+  const twig = mix(bark[0], '#9a7a68', 0.35)
+  const grow = (x: number, y: number, a: number, l: number, w: number) => {
+    const X = x + Math.cos(a) * l,
+      Y = y + Math.sin(a) * l
+    line(g, x, y, X, Y, w, w > 1.5 ? bark[0] : twig)
+    if (w > 2) line(g, x, y, X, Y, 0.5, bark[1])
+    if (Math.abs(Math.cos(a)) > 0.35)
+      for (let i = 0; i < l; i += 1.5)
+        R(
+          g,
+          x + Math.cos(a) * i,
+          y + Math.sin(a) * i - 0.5,
+          1.5,
+          0.5,
+          '#f4f9ff',
+        )
+    if (l < 4) return
+    const spread = 0.62 - rise * 0.3,
+      next = w > 1 ? w * 0.68 : 0.5
+    grow(X, Y, a - spread * (0.7 + hash(l * 9, x, seed) * 0.6), l * 0.74, next)
+    grow(X, Y, a + spread * (0.7 + hash(x, l * 9, seed) * 0.6), l * 0.72, next)
+  }
+  const mid = w / 2,
+    tall = top - 4,
+    up = -Math.PI / 2
+  // The branches of a crown get shorter by about a quarter each time.
+  line(
+    g,
+    mid - wide / 4,
+    top + 4,
+    mid - wide / 4,
+    top * 0.55,
+    wide / 2,
+    bark[0],
+  )
+  grow(mid, top * 0.6, up, tall * 0.18, wide * 0.36)
+  const levels = rise === 1 ? 6 : 3
+  for (let i = 0; i < levels; i++)
+    for (const side of [-1, 1]) {
+      const lean = 1.15 - rise * 0.72 - i * 0.12,
+        y = top + 1 - (i * top * 0.42) / levels - (side > 0 ? 2 : 0)
+      grow(
+        mid,
+        y,
+        up + side * Math.max(0.2, lean),
+        Math.min(tall * 0.27, w * 0.23) * (1 - i * 0.08),
+        wide * 0.3,
+      )
+    }
+}
+
+/** A spruce: tiers of boughs that hang over each other. */
+function spruce(season: SeasonName, seed: number): Canvas {
+  const [c, g] = mk(58, 74),
+    snow = season === 'winter',
+    p = snow
+      ? ['#163a34', '#20493f', '#2f6052', '#467a66', '#6b9a84']
+      : ['#123c34', '#1b4f3e', '#286748', '#3c8552', '#66ab61'],
+    tiers = 7
+  trunk(g, 29, 60, 73, 5, ['#6b4a34', '#8b6549', '#46301f'], seed)
+  // From the bottom up, so that each tier hangs over the one below it.
+  for (let i = tiers - 1; i >= 0; i--) {
+    const y0 = 1.5 + i * 7.9,
+      wide = 9 + i * 6.6 + (hash(i, seed, 47) - 0.5) * 3
+    pixels(g, 0, y0, 58, 17, (X, Y) => {
+      const d = X + 0.5 - 58,
+        t = Math.abs(d) / wide,
+        // Each bough ends in a tip and droops a little.
+        bough = 7 + (i % 2),
+        k = Math.floor((d + i * 4 + 200) / bough),
+        u = (d + i * 4 + 200) / bough - k - 0.5,
+        high = t * (13 + i * 0.6),
+        low =
+          20 +
+          i * 0.7 -
+          t * t * 4 +
+          (hash(k, i, seed + 48) - Math.abs(u) * 2) * 4
+      if (t > 1 || Y < high || Y > low) return null
+      const depth = (Y - high) / (low - high + 1)
+      if (snow) {
+        const lies = 0.42 + (noise(X, i * 9, 6, seed + 49) - 0.5) * 0.7
+        if (depth < lies) return depth > lies - 0.16 ? '#cbdcec' : '#ffffff'
+      }
+      const l =
+        3.6 -
+        depth * 3.1 -
+        (d / wide) * 0.8 -
+        Math.abs(u) * 1.1 +
+        // Needles point down and out.
+        ((X * (d < 0 ? 1 : -1) + Y * 2 + 400) % 5 < 2 ? 0.45 : -0.2) +
+        (hash(X, Y, seed) - 0.5) * 0.5
+      return p[Math.max(0, Math.min(4, Math.round(l)))]
+    })
+  }
+  return outline(c, '#122b26')
+}
+
 export function tree(season: SeasonName, kind: string, seed: number): Canvas {
   const S = SEASONS[season],
     [c, g] = mk(58, 74)
+  if (kind === 'tanne') return spruce(season, seed)
   const birch = kind === 'birke',
-    bark = birch
+    bark: Bark = birch
       ? ['#d9d6cc', '#f4f2ea', '#a9a59a']
-      : ['#7a4a2a', '#a06a3c', '#573019']
-  const tr = (x: number, w: number, y0: number) => {
-    const o = x
-    R(g, x, y0, w, 72 - y0, bark[0])
-    R(g, x, y0, 2, 72 - y0, bark[1])
-    R(g, x + w - 2, y0, 2, 72 - y0, bark[2])
-    R(g, x - 2, 69, w + 4, 3, bark[0])
-    R(g, x - 2, 71, 3, 2, bark[2])
-    R(g, x + w, 71, 3, 2, bark[2])
-    for (let i = 0; i < w * 5; i++)
+      : ['#76503a', '#987055', '#523626']
+  const tr = (w: number, top: number, shaded = true) => {
+    trunk(g, 29, top, 73, w, bark, seed, { smooth: birch, shaded })
+    if (!birch) return
+    for (let i = 0; i < 13; i++) {
+      const y = top + 2 + i * 3.1 + hash(seed, i, 49)
+      if (y > 70) break
       R(
         g,
-        o + hash(i, seed) * (w - 1),
-        y0 + hash(seed, i) * (66 - y0),
-        birch ? 2 : 0.5,
-        birch ? 0.5 : 2.5,
-        birch ? '#4a4640' : hash(i, 3) < 0.5 ? bark[2] : bark[1],
+        half(27 + hash(i, seed, 50) * 2.5),
+        half(y),
+        1 + hash(i, 7, seed),
+        i % 4 ? 0.5 : 1,
+        '#4a4640',
       )
-  }
-  if (kind === 'tanne') {
-    R(g, 26, 62, 6, 10, '#6b3f22')
-    const p =
-      season === 'winter'
-        ? ['#274f45', '#35675a', '#e8f1fa', '#fff']
-        : ['#1d5240', '#2a6b4a', '#3b8652', '#5aa65c']
-    for (let i = 0; i < 5; i++) {
-      const y0 = 2 + i * 11,
-        hw = 9 + i * 4
-      pixels(g, 0, y0, 58, 18.5, (X: number, Y: number) => {
-        const w = (hw * 2 * (Y + 3)) / 38,
-          d = X - 58,
-          n = hash(X >> 1, Y >> 2, i + seed * 7),
-          fr = ((Math.abs(d) + Y * 2) % 7 < 3 ? 3 : 0) + n * 2
-        if (
-          Math.abs(d) > w ||
-          Y > 32 + n * 4 - (Math.abs(d) % 8 < 2 ? 4 : 0) - Math.abs(d) * 0.06
-        )
-          return null
-        const l =
-          (Y < 6 ? 2.6 : Y < 14 ? 1.9 : Y < 25 ? 1.1 : 0.3) +
-          (d < 0 ? 0.4 : -0.5) +
-          (fr > 4 ? 0.7 : 0) +
-          (hash(X, Y, seed) - 0.5) * 0.7
-        return p[Math.max(0, Math.min(3, Math.round(l)))]
-      })
     }
-    return outline(c, '#17332c')
   }
   if (kind === 'kopfweide') {
     // A pollard willow: a thick trunk with a knotty head, from which the shoots rise
@@ -451,30 +682,18 @@ export function tree(season: SeasonName, kind: string, seed: number): Canvas {
     return t
   }
   if (season === 'winter') {
-    tr(26, 7, 34)
-    const br = (x: number, y: number, a: number, l: number, w: number) => {
-      const X = x + Math.cos(a) * l,
-        Y = y + Math.sin(a) * l
-      line(g, x, y, X, Y, w, w > 1 ? '#7a4a2a' : '#8d5b38')
-      if (l > 7) R(g, X - 1, Y - 1, 3, 1, '#fff')
-      for (let i = 0; i < l; i += 2)
-        if (Math.abs(Math.cos(a)) > 0.35)
-          R(g, x + Math.cos(a) * i, y + Math.sin(a) * i - 1, 2, 1, '#f4f9ff')
-      if (l > 5) {
-        br(X, Y, a - 0.5 - hash(l, x, seed) * 0.25, l * 0.7, w > 2 ? w - 1 : 1)
-        br(
-          X,
-          Y,
-          a + 0.45 + hash(x, l, seed) * 0.25,
-          l * 0.68,
-          w > 2 ? w - 1 : 1,
-        )
-      }
-    }
-    br(29, 38, -1.57, 13, 4)
-    br(28, 44, -2.5, 13, 3)
-    br(30, 43, -0.65, 13, 3)
-    return outline(c, '#3f2a26')
+    const thick = birch ? 4.5 : kind === 'weide' ? 10 : 7,
+      top = kind === 'weide' ? 40 : 44
+    tr(thick, top, false)
+    branches(
+      g,
+      58,
+      [thick, top],
+      birch ? ['#8f7f76', '#d9d6cc', '#5d504a'] : bark,
+      birch ? 0.75 : 0.3,
+      seed,
+    )
+    return outline(c, birch ? '#4a3d38' : '#3f2a26')
   }
   const p =
     kind === 'birke' && season !== 'herbst'
@@ -482,7 +701,7 @@ export function tree(season: SeasonName, kind: string, seed: number): Canvas {
       : // Winter has no leaves; its trees were drawn above.
         S.leaf![kind === 'bluete' ? 1 : kind === 'gelb' ? 1 : 0]
   if (birch) {
-    tr(27, 4, 30)
+    tr(4.5, 30)
     put(
       g,
       blob(
@@ -505,9 +724,7 @@ export function tree(season: SeasonName, kind: string, seed: number): Canvas {
     return outline(c, '#2c4a26')
   }
   if (kind === 'weide') {
-    tr(23, 12, 36)
-    R(g, 21, 34, 16, 6, '#7a4a2a')
-    R(g, 21, 34, 16, 2, '#a06a3c')
+    tr(12, 34)
     put(
       g,
       blob(
@@ -528,7 +745,7 @@ export function tree(season: SeasonName, kind: string, seed: number): Canvas {
     )
     return outline(c, '#22331c')
   }
-  tr(25, 8, 42)
+  tr(8, 46)
   put(
     g,
     blob(
