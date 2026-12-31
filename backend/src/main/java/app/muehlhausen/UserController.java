@@ -2,9 +2,13 @@ package app.muehlhausen;
 
 import app.muehlhausen.Accounts.Account;
 import app.muehlhausen.Accounts.Role;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -13,6 +17,7 @@ import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -27,10 +32,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class UserController {
 
-    record User(long id, String name, String role, boolean blocked, Instant createdAt, Instant seenAt) {
+    /** Moderators do not see the address. */
+    record User(long id, String name, String role, boolean blocked, Instant createdAt, Instant seenAt,
+        String address, boolean news, boolean present, int devices, Instant savedAt) {
     }
 
     record Users(long total, List<User> users) {
+    }
+
+    record Name(String name) {
     }
 
     record NewRole(String role) {
@@ -46,33 +56,59 @@ class UserController {
     }
 
     private static final int PAGE = 50;
+    private static final Map<String, String> ORDERS = Map.of(
+        "name", "name_key", "new", "created_at desc, id desc", "seen", "seen_at desc, id desc");
+    private static final Map<String, String> STATES = Map.of(
+        "", "true", "blocked", "blocked", "present", "id = any(:present)", "address", "mail is not null",
+        "no-address", "mail is null");
 
     private final Accounts accounts;
     private final JdbcClient database;
     private final Village village;
+    private final Addresses addresses;
+    private final AdminLog log;
 
-    UserController(Accounts accounts, JdbcClient database, Village village) {
+    UserController(Accounts accounts, JdbcClient database, Village village, Addresses addresses,
+        AdminLog log) {
         this.accounts = accounts;
         this.database = database;
         this.village = village;
+        this.addresses = addresses;
+        this.log = log;
     }
 
     @GetMapping("/api/users")
     ResponseEntity<Users> list(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
-        @RequestParam(defaultValue = "") String search, @RequestParam(defaultValue = "0") int from) {
-        accounts.require(token, Role.MODERATOR);
-        String part = Accounts.key(search.replace("\0", ""));
-        long total = database.sql("select count(*) from account where position(? in name_key) > 0").param(part)
-            .query(Long.class).single();
+        @RequestParam(defaultValue = "") String search, @RequestParam(defaultValue = "") String role,
+        @RequestParam(defaultValue = "") String state, @RequestParam(defaultValue = "name") String order,
+        @RequestParam(defaultValue = "0") int from) {
+        boolean isAdmin = accounts.require(token, Role.MODERATOR).role() == Role.ADMIN;
+        if (!STATES.containsKey(state) || !ORDERS.containsKey(order) || !isAdmin && state.endsWith("address")) {
+            throw new Refusal(HttpStatus.BAD_REQUEST, "filter");
+        }
+        Set<Long> present = village.present();
+        String where = " from account a where (position(:part in name_key) > 0"
+            + (isAdmin ? " or position(:part in lower(mail)) > 0" : "") + ") and (:role = '' or role = :role) and "
+            + STATES.get(state);
+        Map<String, Object> values = Map.of("part", Accounts.key(search.replace("\0", "")), "role",
+            role.replace("\0", ""), "present", present.toArray(Long[]::new));
+        long total = database.sql("select count(*)" + where).params(values).query(Long.class).single();
         List<User> users = database.sql("""
-            select * from account where position(? in name_key) > 0 order by name_key limit ? offset ?
-            """)
-            .param(part).param(PAGE).param(Math.max(0, from))
+            select *, (select count(*) from session where account_id = a.id and expires_at > now()) as devices,
+                (select saved_at from account_game where account_id = a.id) as saved_at
+            """ + where + " order by " + ORDERS.get(order) + " limit :count offset :from")
+            .params(values).param("count", PAGE).param("from", Math.max(0, from))
             .query((row, number) -> new User(row.getLong("id"), row.getString("name"), row.getString("role"),
-                row.getBoolean("blocked"), row.getObject("created_at", OffsetDateTime.class).toInstant(),
-                row.getObject("seen_at", OffsetDateTime.class).toInstant()))
+                row.getBoolean("blocked"), instant(row, "created_at"), instant(row, "seen_at"),
+                isAdmin ? row.getString("mail") : null, isAdmin && row.getBoolean("news"),
+                present.contains(row.getLong("id")), row.getInt("devices"), instant(row, "saved_at")))
             .list();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Users(total, users));
+    }
+
+    private static Instant instant(ResultSet row, String column) throws SQLException {
+        OffsetDateTime at = row.getObject(column, OffsetDateTime.class);
+        return at == null ? null : at.toInstant();
     }
 
     @PutMapping("/api/users/{id}/blocked")
@@ -85,6 +121,7 @@ class UserController {
             throw new Refusal(HttpStatus.FORBIDDEN, "role");
         }
         accounts.setBlocked(id, given.blocked());
+        log.add(self, given.blocked() ? "block" : "unblock", id, null);
         if (given.blocked()) {
             village.disconnect(id);
         }
@@ -94,7 +131,8 @@ class UserController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void setRole(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
         @PathVariable long id, @RequestBody NewRole given) {
-        other(accounts.require(token, Role.ADMIN), id);
+        Account self = accounts.require(token, Role.ADMIN);
+        other(self, id);
         Role role;
         try {
             role = Role.of(given.role() == null ? "" : given.role());
@@ -102,6 +140,39 @@ class UserController {
             throw new Refusal(HttpStatus.BAD_REQUEST, "role");
         }
         accounts.setRole(id, role);
+        log.add(self, "role", id, role.text());
+    }
+
+    @PutMapping("/api/users/{id}/name")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void rename(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @PathVariable long id, @RequestBody Name given) {
+        Account self = accounts.require(token, Role.ADMIN);
+        other(self, id);
+        accounts.rename(id, given.name());
+        log.add(self, "name", id, null);
+    }
+
+    /** Signs the player out on all devices. */
+    @DeleteMapping("/api/users/{id}/sessions")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void signOut(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @PathVariable long id) {
+        Account self = accounts.require(token, Role.ADMIN);
+        other(self, id);
+        accounts.closeAll(id);
+        village.disconnect(id);
+        log.add(self, "sign-out", id, null);
+    }
+
+    /** Sends the player a link for a new password. */
+    @PostMapping("/api/users/{id}/password-link")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void sendLink(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @PathVariable long id) {
+        Account self = accounts.require(token, Role.ADMIN);
+        addresses.sendPasswordLink(other(self, id));
+        log.add(self, "password-link", id, null);
     }
 
     /** Gives the account a random password, for somebody who forgot theirs. */
@@ -109,10 +180,12 @@ class UserController {
     ResponseEntity<Password> setPassword(
         @CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
         @PathVariable long id) {
-        other(accounts.require(token, Role.ADMIN), id);
+        Account self = accounts.require(token, Role.ADMIN);
+        other(self, id);
         String password = Secrets.random(12);
         accounts.setPassword(id, password);
         village.disconnect(id);
+        log.add(self, "password", id, null);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Password(password));
     }
 
@@ -120,17 +193,20 @@ class UserController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
         @PathVariable long id) {
-        other(accounts.require(token, Role.ADMIN), id);
+        Account self = accounts.require(token, Role.ADMIN);
+        other(self, id);
         accounts.delete(id);
         village.disconnect(id);
+        log.add(self, "delete", null, null);
     }
 
     @PutMapping("/api/registration")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void setRegistration(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
         @RequestBody Open given) {
-        accounts.require(token, Role.ADMIN);
+        Account self = accounts.require(token, Role.ADMIN);
         accounts.setRegistrationOpen(given.open());
+        log.add(self, given.open() ? "open" : "close", null, null);
     }
 
     private Account other(Account self, long id) {
