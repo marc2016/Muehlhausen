@@ -68,4 +68,7 @@ test('a game that starts in winter has the same vehicles', () => {
     summer = kinds()
   map.setSeason('winter', false)
   expect(kinds()).toEqual(summer)
+  // Also while the Christmas tree stands in the village.
+  map.setSeason('winter', true)
+  expect(kinds()).toEqual(summer)
 })

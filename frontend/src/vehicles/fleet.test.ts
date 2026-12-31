@@ -909,8 +909,8 @@ function campsite(wall?: (x: number, y: number) => boolean) {
 test('the player gets in through the door of a motorhome and out again', () => {
   const { fleet, home, door } = campsite()
   expect(fleet.home(door)).toBe(home)
-  // Not from the other side, and not into a car.
-  expect(fleet.home(walker(400, 381))).toBeUndefined()
+  // Not from far away, and not into a car.
+  expect(fleet.home(walker(400, 365))).toBeUndefined()
   expect(fleet.home(walker(108, 120))).toBeUndefined()
 
   fleet.enter(home)
@@ -919,6 +919,21 @@ test('the player gets in through the door of a motorhome and out again', () => {
   fleet.stepOut(man)
   expect(fleet.driven).toBeNull()
   expect(man).toMatchObject({ x: door.x, y: door.y })
+})
+
+test('a motorhome can be entered from every side, on foot at the door and at the back', () => {
+  const { fleet, home, door } = campsite(),
+    behind = walker(400 - home.size.length / 2 - 6, 402)
+  for (const man of [door, behind, walker(400, 381), walker(437, 400)])
+    expect(fleet.home(man)).toBe(home)
+
+  expect(fleet.opens(home, door, 0, -1)).toBe(true)
+  expect(fleet.opens(home, behind, 1, 0)).toBe(true)
+  // Whoever only walks past stays outside.
+  expect(fleet.opens(home, door, 1, 0)).toBe(false)
+  expect(fleet.opens(home, behind, 0, 1)).toBe(false)
+  expect(fleet.opens(home, walker(400, 381), 0, 1)).toBe(false)
+  expect(fleet.opens(home, walker(437, 400), -1, 0)).toBe(false)
 })
 
 test('the back of a motorhome can be reached only while it stands', () => {

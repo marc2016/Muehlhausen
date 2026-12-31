@@ -82,7 +82,12 @@ function onSide(s: Box, x: number, y: number, z: number) {
   return 'white'
 }
 
-function onBack({ wide }: Box, b: number, z: number) {
+/** The door at the back with its window, the lamps and the number plate. */
+function onBack({ wide }: Box, y: number, z: number) {
+  const b = abs(y)
+  if (z > 5 && z < 21 && ((b > 6 && b < 6.8) || (b < 6.8 && z > 20.2)))
+    return 'shade'
+  if (y > 3 && y < 5 && z > 11.6 && z < 12.8) return 'black'
   if (b < 5.6 && z > 14 && z < 19.4)
     return b > 5 || z < 14.6 || z > 18.8 ? 'black' : 'glass'
   if (b > wide - 3 && z > 6.4 && z < 10.4) return 'rear'
@@ -108,7 +113,7 @@ function living(s: Box, x: number, y: number, z: number): string | undefined {
       : undefined
   if (b > s.wide) return undefined
   if (z < 5) return 'black'
-  if (x < s.from + 0.8) return onBack(s, b, z)
+  if (x < s.from + 0.8) return onBack(s, y, z)
   return b > s.wide - 0.7 ? onSide(s, x, y, z) : 'white'
 }
 
