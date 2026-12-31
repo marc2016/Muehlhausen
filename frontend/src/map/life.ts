@@ -205,14 +205,31 @@ export class Life {
     return who
   }
 
+  /** Somebody in work clothes comes from out of view, or null if there is no way. */
+  fetch(
+    look: Look,
+    to: { x: number; y: number },
+    view: View,
+    words: string,
+  ): Passer | null {
+    const who = this.comer(to, view, look)
+    if (!who?.send(to, words)) return null
+    this.passers.push(who)
+    return who
+  }
+
   /** Somebody who sets out at a corner out of view. */
-  private comer(to: { x: number; y: number }, view: View): Passer | null {
+  private comer(
+    to: { x: number; y: number },
+    view: View,
+    person: number | Look = Math.floor(this.random() * PEOPLE.length),
+  ): Passer | null {
     const from = this.corners
       .filter((c) => outside(view, c) > NEAR && far(c, to) < 2 * HELP)
       .sort((a, b) => far(a, to) - far(b, to))[0]
     if (!from) return null
     const next = from.next.find((c) => c.lively) ?? from.next[0]
-    return this.passer(from, next, Math.floor(this.random() * PEOPLE.length))
+    return this.passer(from, next, person)
   }
 
   /** Somebody is no longer on foot. */

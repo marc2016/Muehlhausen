@@ -18,6 +18,8 @@ export interface Guest extends Walker {
   gear?: GearSeen
   camp?: Camp
   pose?: Pose
+  /** The id of the driver with whom they ride along. */
+  aboard?: number
 }
 
 interface Track {
@@ -60,6 +62,8 @@ function riding(from: Position, to: Position, part: number) {
 export class Others {
   private readonly tracks = new Map<number, Track>()
   private last = 0
+  /** The id of this player, or null without a connection. */
+  self: number | null = null
   /** What each player looks like, and which avatar that is. */
   private looks = new Map<number, { look: Look; from: string }>()
 
@@ -89,17 +93,20 @@ export class Others {
 
   /** Takes the list of all players; `self` is the id of this one. */
   receive(players: Player[], self: number | null, time: number) {
+    this.self = self
     const gone = new Set(this.tracks.keys())
-    for (const { id, x, y, side, ride, gear, camp, pose, jump } of players) {
+    for (const { id, ...at } of players) {
       if (id === self) continue
       gone.delete(id)
       const track = this.tracks.get(id)
-      if (!track)
+      if (track) track.heard.push({ ...at, time })
+      else {
+        const { x, y, side, ride, gear, camp, pose, aboard } = at
         this.tracks.set(id, {
-          heard: [{ x, y, side, ride, gear, camp, pose, jump, time }],
-          walker: { x, y, side, ride, gear, camp, pose, step: 0 },
+          heard: [{ ...at, time }],
+          walker: { x, y, side, ride, gear, camp, pose, aboard, step: 0 },
         })
-      else track.heard.push({ x, y, side, ride, gear, camp, pose, jump, time })
+      }
     }
     for (const id of gone) this.tracks.delete(id)
   }
@@ -145,6 +152,7 @@ export class Others {
         gear: walker.gear,
         camp: walker.camp,
         pose: walker.pose,
+        aboard: walker.aboard,
       } = part > 0 ? to : from)
       walkers.set(id, walker)
     }

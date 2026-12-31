@@ -148,7 +148,7 @@ export const helicopter = (driven: boolean, text: string): Model =>
       if (b > 6 && (abs(x - 13.4) < 0.7 || abs(x - 3) < 0.7)) return 'paint'
       if (x > 14 && b < 0.6) return 'black'
       if (driven && y < -1 && x > 13 && x < 22 && z < 17)
-        return z < 12 ? 'shirt' : z > 15 ? 'black' : 'skin'
+        return z < 12 ? 'shirt' : z > 15 ? 'helmet' : 'skin'
       return z > 15.5 ? 'glint' : 'glass'
     }
     if (x > 24 && z < 9 && b < 2) return 'lamp'

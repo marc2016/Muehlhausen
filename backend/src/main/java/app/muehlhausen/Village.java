@@ -33,13 +33,15 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 class Village extends TextWebSocketHandler {
 
-    /** What a client sends when its player moved. */
-    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump) {
+    /** What a client sends when its player moved. `aboard` is the id of the player in whose vehicle they ride along. */
+    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard) {
 
         boolean valid() {
             return "move".equals(type) && inRange(x) && inRange(y) && side != null && side >= 0 && side <= 3
                 && (ride == null || ride.valid()) && (gear == null || gear.valid())
-                && (camp == null || camp.valid()) && (pose == null || pose >= 0 && pose < 100);
+                && (camp == null || camp.valid()) && (pose == null || pose >= 0 && pose < 100)
+                // Nobody drives and rides along at once.
+                && (aboard == null || aboard > 0 && ride == null);
         }
 
         /** The server knows no map, only that no map is larger than this. */
@@ -125,7 +127,7 @@ class Village extends TextWebSocketHandler {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump) {
+    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard) {
     }
 
     record Players(String type, List<Position> players) {
@@ -291,7 +293,7 @@ class Village extends TextWebSocketHandler {
         }
         player.lastHeard = System.nanoTime();
         player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride(), move.gear(),
-            move.camp(), move.pose(), move.jump());
+            move.camp(), move.pose(), move.jump(), move.aboard());
     }
 
     /** Tells everybody at once. What is too far away or too fast is left out. */

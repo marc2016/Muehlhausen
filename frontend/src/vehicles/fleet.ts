@@ -44,6 +44,7 @@ import {
 import { canLand, climb, fly, pad, ROTOR, rotor } from './helicopter'
 import { type Kind, KINDS } from './kinds'
 import { type Clothes, clothes } from './rider'
+import { secondTones, withCompanion } from './companion'
 import { HEADINGS, type Model, paint, type Picture, SHADOW } from './model'
 import {
   AWAY,
@@ -106,7 +107,22 @@ interface Lent {
   clothes: Clothes
   /** How far it has come. */
   way: number
+  /** How fast it goes, in units per second. */
+  pace: number
+  /** The id of the driver; a trailer has none. */
+  driver?: number
 }
+
+/** The player beside another one who drives. */
+interface Seat {
+  driver: number
+  vehicle: Vehicle
+  /** Seconds until they get out even if the vehicle does not stop. */
+  wait?: number
+}
+
+/** Whoever wants to get out does not wait longer for the driver to stop. */
+const PATIENCE = 3
 
 /** Milliseconds of each picture for vehicles that come into view. */
 const BUDGET = 6
@@ -130,6 +146,12 @@ const MOST = 8
 export class Fleet implements Ground {
   readonly vehicles: Vehicle[]
   driven: Vehicle | null = null
+  /** The seat beside another player, if the player rides along with them. */
+  private seat: Seat | null = null
+  /** The id of this player, by which others say that they ride along. */
+  self: number | null = null
+  /** What those wear who ride along, in whatever vehicle. */
+  private readonly companions = new Map<Vehicle, Clothes>()
   /** Those that other players drive or pull. */
   private lent = new Map<Vehicle, Lent>()
   /** What else is in the way of everyone: the vehicles of the post. */
@@ -265,6 +287,35 @@ export class Fleet implements Ground {
     return this.map.edge(1, x, y) < 4 || this.map.edge(2, x, y) < 4
   }
 
+  /** What the player sits in, as the driver or beside another player. */
+  get ridden(): Vehicle | null {
+    return this.driven ?? this.seat?.vehicle ?? null
+  }
+
+  /** The id of the player with whom this one rides along. */
+  get aboard(): number | undefined {
+    return this.seat?.driver
+  }
+
+  /** Does somebody ride along with the player? */
+  get accompanied() {
+    return !!this.driven && this.companions.has(this.driven)
+  }
+
+  /** Another player drives it, and the seat beside them can be had now. */
+  joinable(v: Vehicle) {
+    const lent = this.lent.get(v),
+      { open, single }: Kind = KINDS[v.kind]
+    return (
+      lent?.driver !== undefined &&
+      !open &&
+      !single &&
+      !this.companions.has(v) &&
+      lent.pace < SLOW &&
+      !v.high
+    )
+  }
+
   /** Does somebody drive it or pull it at the moment? */
   moved(v: Vehicle) {
     return (
@@ -329,6 +380,11 @@ export class Fleet implements Ground {
     }
   }
 
+  /** Does it stand somewhere without anybody in it? */
+  waits(v: Vehicle) {
+    return v.x > AWAY && !this.moved(v)
+  }
+
   /** Could a villager drive it away? Not with a trailer, a load or wings. */
   loose(v: Vehicle) {
     return (
@@ -388,7 +444,11 @@ export class Fleet implements Ground {
    * where it is. Returns who sits in one: a player whose vehicle is not to be
    * had, because this one drives it too, is shown on foot.
    */
-  lend(guests: Map<number, Guest>, look: (id: number) => Look): Set<number> {
+  lend(
+    guests: Map<number, Guest>,
+    look: (id: number) => Look,
+    seconds = 1 / 60,
+  ): Set<number> {
     const before = this.lent,
       seated = new Set<number>(),
       mine = [this.driven, this.driven?.tows, this.driven?.load?.car]
@@ -402,8 +462,14 @@ export class Fleet implements Ground {
       this.unload(v)
       // Before the truck drives on, so that the car stays where it was put.
       if (v.load && !ride!.load) this.putDown(v)
-      const way = (before.get(v)?.way ?? 0) + Math.hypot(x - v.x, y - v.y),
-        wears = this.dressed(look(id))
+      const old = before.get(v),
+        gone = Math.hypot(x - v.x, y - v.y),
+        way = (old?.way ?? 0) + gone,
+        wears = this.dressed(look(id)),
+        // Smooth, since the others are heard of only now and then.
+        now = old ? Math.min(v.size.speed, gone / (seconds || 1)) : 0,
+        pace =
+          (old?.pace ?? 0) + (now - (old?.pace ?? 0)) * Math.min(1, 6 * seconds)
       Object.assign(v, {
         x,
         y,
@@ -413,7 +479,7 @@ export class Fleet implements Ground {
       })
       if (flies(v)) v.aloft = !!ride!.air
       this.hired.delete(v)
-      this.lent.set(v, { way, clothes: wears })
+      this.lent.set(v, { way, clothes: wears, pace, driver: id })
       if (workOf(v)) lower(v, !!ride!.work)
       seated.add(id)
       this.lendLoad(v, ride!.load, free)
@@ -436,7 +502,7 @@ export class Fleet implements Ground {
         y: b - Math.sin(angle) * trailer.size.eye,
       })
       if (workOf(trailer)) lower(trailer, !!ride!.work)
-      this.lent.set(trailer, { way, clothes: wears })
+      this.lent.set(trailer, { way, clothes: wears, pace })
     }
     this.slid = new Set()
     for (const { ride } of guests.values())
@@ -462,7 +528,66 @@ export class Fleet implements Ground {
       // A truck left in the middle of it finishes on its own.
       if (v.load) v.load.up = v.load.part > 0.5
     }
+    this.seatCompanions(guests, look, seated)
     return seated
+  }
+
+  /** Puts those beside their drivers who ride along with somebody. */
+  private seatCompanions(
+    guests: Map<number, Guest>,
+    look: (id: number) => Look,
+    seated: Set<number>,
+  ) {
+    const { companions, self, seat } = this,
+      cars = new Map<number, Vehicle>()
+    companions.clear()
+    for (const [v, { driver }] of this.lent)
+      if (driver !== undefined) cars.set(driver, v)
+    if (self !== null && this.driven) cars.set(self, this.driven)
+    const riders = [...guests].flatMap(([id, { aboard }]) =>
+      aboard === undefined ? [] : [{ id, aboard, look: () => look(id) }],
+    )
+    // Whoever has been in the village longer keeps the seat if two take it at once.
+    riders.sort((a, b) => a.id - b.id)
+    for (const { id, aboard, look } of riders) {
+      const v = cars.get(aboard)
+      if (!v || companions.has(v)) continue
+      // Then this player gets it, and the other game finds that out too.
+      if (aboard === seat?.driver && self !== null && self < id) continue
+      const { open, single }: Kind = KINDS[v.kind]
+      if (open || single) continue
+      companions.set(v, this.dressed(look()))
+      seated.add(id)
+    }
+  }
+
+  /**
+   * Takes the player along who sits beside another one. Returns true once they
+   * have got out, because they wanted to or because the driver is gone.
+   */
+  accompany(man: Walker, seconds: number): boolean {
+    const { seat } = this
+    if (!seat) return false
+    const { vehicle: v } = seat,
+      lent = this.lent.get(v),
+      stays = lent?.driver === seat.driver && !this.companions.has(v)
+    if (seat.wait !== undefined) seat.wait -= seconds
+    const out =
+        seat.wait !== undefined &&
+        !v.high &&
+        (!lent || lent.pace < SLOW || seat.wait <= 0),
+      at = !stays || out ? this.beside(v, true) : null
+    if (stays && !at) {
+      if (this.worn) this.companions.set(v, this.worn)
+      v.speed = lent!.pace
+      ;({ x: man.x, y: man.y } = v)
+      return false
+    }
+    this.seat = null
+    v.speed = 0
+    // Without room beside it the player is put where there is some.
+    Object.assign(man, at ?? { x: v.x, y: v.y }, { step: 0 })
+    return true
   }
 
   /** What another player rides that was in their bag, if that is so. */
@@ -485,7 +610,7 @@ export class Fleet implements Ground {
       y,
       angle: [Math.PI / 2, Math.PI, 0, -Math.PI / 2][side],
     }
-    if (this.driven || !hasRoom(this, v, v.size)) return false
+    if (this.ridden || !hasRoom(this, v, v.size)) return false
     this.own = v
     this.enter(v)
     return true
@@ -577,9 +702,12 @@ export class Fleet implements Ground {
       least = REACH
     for (const v of this.vehicles) {
       // Nobody can ride in a trailer.
-      if (v.size.eye || this.lent.has(v) || this.cargo.has(v)) continue
-      const d = distance(v, v.size, x, y)
-      if (d < least) {
+      if (v.size.eye || this.cargo.has(v)) continue
+      const lent = this.lent.has(v)
+      if (lent && !this.joinable(v)) continue
+      // To ride along comes first, however close the next car stands.
+      const d = distance(v, v.size, x, y) - (lent ? REACH : 0)
+      if (d < least && (!lent || d < 0)) {
         least = d
         best = v
       }
@@ -605,6 +733,11 @@ export class Fleet implements Ground {
   }
 
   enter(vehicle: Vehicle) {
+    const lent = this.lent.get(vehicle)
+    if (lent) {
+      if (this.joinable(vehicle)) this.seat = { driver: lent.driver!, vehicle }
+      return
+    }
     this.hired.delete(vehicle)
     this.driven = vehicle
     this.leaving = false
@@ -674,6 +807,7 @@ export class Fleet implements Ground {
 
   /** The player is suddenly somewhere else. */
   abandon() {
+    this.seat = null
     const v = this.driven
     if (!v) return
     v.speed = 0
@@ -683,9 +817,9 @@ export class Fleet implements Ground {
     if (flies(v)) this.rest(v)
   }
 
-  /** Is the driven vehicle above the ground? */
+  /** Is the vehicle in which the player sits above the ground? */
   get flying() {
-    return !!this.driven?.high
+    return !!this.ridden?.high
   }
 
   get flight(): FlightStep | null {
@@ -770,9 +904,13 @@ export class Fleet implements Ground {
     return out
   }
 
-  /** The vehicle brakes, and the player gets out as soon as it stands. */
+  /**
+   * The vehicle brakes, and the player gets out as soon as it stands. Whoever only
+   * rides along waits a little for the driver to stop.
+   */
   stop() {
-    this.leaving = true
+    if (this.seat) this.seat.wait ??= PATIENCE
+    else this.leaving = true
   }
 
   drive(x: number, y: number, seconds: number) {
@@ -1044,9 +1182,9 @@ export class Fleet implements Ground {
     return false
   }
 
-  /** Where somebody can get out, on the driver's side if there is room. */
-  beside(v: Vehicle): { x: number; y: number } | null {
-    const side = v.size.width / 2 + 8,
+  /** Where somebody can get out, on their own side if there is room. */
+  beside(v: Vehicle, right = false): { x: number; y: number } | null {
+    const side = (v.size.width / 2 + 8) * (right ? -1 : 1),
       end = v.size.length / 2 + 8
     for (const [along, across] of [
       [2, -side],
@@ -1249,12 +1387,14 @@ export class Fleet implements Ground {
           HEADINGS) %
         HEADINGS,
       kind: Kind = KINDS[v.kind],
-      [name, model] = this.pose(v, kind),
+      [name, posed] = this.pose(v, kind),
+      companion = this.companions.get(v),
+      model = companion ? withCompanion(posed) : posed,
       worn =
         this.lent.get(v)?.clothes ??
         (v === this.driven ? this.worn : this.hired.get(v)),
       light = kind.blue && (v.blue ? this.phase : kind.blue.length - 1),
-      key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''},${light},${only},${v.load?.car.colour ?? ''},${v.load?.car.blue ? this.phase : ''}`
+      key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''},${light},${only},${v.load?.car.colour ?? ''},${v.load?.car.blue ? this.phase : ''},${companion?.key ?? ''}`
     return this.keep(key, () =>
       paint(
         model,
@@ -1263,6 +1403,7 @@ export class Fleet implements Ground {
           ...kind.colours[v.colour],
           ...(v.load && loadTones(this.tones(v.load.car))),
           ...worn?.tones,
+          ...(companion && secondTones(companion.tones)),
           ...(light !== undefined && kind.blue![light]),
         },
         only,

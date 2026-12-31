@@ -1,3 +1,4 @@
+import type { Look } from '../map/art'
 import { bubble, type Car } from '../map/creatures'
 import { SAID, type View } from '../map/life'
 import { type GameMap, type Item, lightOf, M } from '../map/map'
@@ -114,8 +115,8 @@ interface Trip {
   /** Out of sight it goes on without a look around, at least for so long. */
   glides: number
   way: Way
-  /** Who drives: a number in `PEOPLE`. */
-  person: number
+  /** Who drives: a number in `PEOPLE`, or what somebody wears at work. */
+  person: number | Look
   /** How far aside from the lane the car is, and wants to be. */
   aside: number
   wanted: number
@@ -144,7 +145,7 @@ interface Trip {
 
 /** Lets somebody get out; the life of the village takes over from there. */
 export type Alight = (
-  person: number,
+  person: number | Look,
   at: Spot,
   street: [Corner, Corner],
   words: string,
@@ -333,7 +334,7 @@ export class Traffic {
   }
 
   /** Somebody drives on with a car that stands somewhere, if there is a street. */
-  private takeOver(car: Vehicle, person: number): boolean {
+  takeOver(car: Vehicle, person: number | Look): boolean {
     const { roads } = this
     let best: { a: Corner; b: Corner; along: number } | undefined,
       least = 12 * M
@@ -363,10 +364,14 @@ export class Traffic {
     return true
   }
 
-  private setOut(car: Vehicle, way: Way, person: number): Trip {
+  private setOut(car: Vehicle, way: Way, person: number | Look): Trip {
     this.fleet.hired.set(
       car,
-      clothes(dressed(PEOPLE[person], person, this.map.season)),
+      clothes(
+        typeof person === 'number'
+          ? dressed(PEOPLE[person], person, this.map.season)
+          : person,
+      ),
     )
     const trip: Trip = {
       car,
