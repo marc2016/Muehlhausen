@@ -51,7 +51,8 @@ class TimeController {
         }
         time.set(wish.season(), wish.start(), wish.dayMinutes());
         village.sendTime();
-        log.add(self, "time", null, null);
+        log.add(self, "time", null, "%s %s %d".formatted(wish.season() == null ? "-" : wish.season(),
+            wish.start() == null ? "-" : wish.start(), wish.dayMinutes()));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(time.news());
     }
 
@@ -64,7 +65,7 @@ class TimeController {
         }
         time.setWeather(wish.kind(), wish.minutes());
         village.sendTime();
-        log.add(self, "weather", null, wish.kind());
+        log.add(self, "weather", null, wish.minutes() == null ? wish.kind() : wish.kind() + " " + wish.minutes());
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(time.news());
     }
 }

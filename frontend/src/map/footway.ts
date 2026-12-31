@@ -21,9 +21,12 @@ const VERGE = 3
 const GRASS = 5
 const ROAD = 8
 const ZEBRA = 2
+/** Only for those who swim; the way around the lake is nearly always better. */
+const WATER = 12
 
 /** How little people like to walk here; a pavement costs 1 per metre. */
 export function dislike(map: GameMap, x: number, y: number): number {
+  if (map.swimmable(x, y)) return WATER
   const road = map.edge(1, x, y)
   if (road < 0) {
     for (const [a, b, u, v, wide] of map.world.zebras) {

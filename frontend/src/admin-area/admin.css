@@ -922,6 +922,10 @@ form > label > input:not([type='checkbox']),
   gap: 16px;
 }
 
+.log-filters {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
 .log {
   margin: 0 0 16px;
   padding: 0;

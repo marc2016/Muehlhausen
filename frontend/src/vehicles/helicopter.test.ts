@@ -139,3 +139,23 @@ test('the helicopter of another player climbs and comes down again', () => {
   fleet.lend(new Map(), lookOf)
   expect(copter).toMatchObject({ x: 400, y: 400 })
 })
+
+test('with the wheel it turns on the spot and goes backwards', () => {
+  const { fleet, copter } = airfield()
+  fleet.enter(copter)
+  fleet.lift()
+  const fly = (gas: number, turn: number, seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++)
+      fleet.drive(turn, -gas, 1 / 60, { gas, turn })
+  }
+  fly(0, 0, 2)
+  const { x, y, angle } = copter
+  fly(0, 1, 0.5)
+  expect(copter).toMatchObject({ x, y })
+  expect(copter.angle).toBeGreaterThan(angle + 0.5)
+
+  copter.angle = 0
+  fly(-1, 0, 1)
+  expect(copter.x).toBeLessThan(x)
+  expect(copter.angle).toBe(0)
+})

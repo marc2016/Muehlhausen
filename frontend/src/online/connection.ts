@@ -2,6 +2,7 @@ import { isSignedIn, remindToSignIn } from '../account/account'
 import type { Camp, Pose } from '../camp/camp'
 import type { ChatNews } from '../chat/chat'
 import type { TimeNews } from '../map/calendar'
+import type { BallNews, Kick } from '../football/football'
 import type { MarkNews } from '../marks/marks'
 import type { GearSeen } from '../gear/gear'
 import type { Side } from '../map/player'
@@ -125,6 +126,8 @@ export class Connection {
   private readonly dress?: (all: Dressed[]) => void
   /** Hears what players change in the village, or null when the connection is lost. */
   onMarks?: (news: MarkNews | null) => void
+  /** Hears who has kicked which ball. */
+  onBalls?: (news: BallNews, self: number | null) => void
   /** Hears the chat. */
   onChat?: (news: ChatNews) => void
   private socket?: WebSocket
@@ -212,6 +215,12 @@ export class Connection {
   mark(kind: string, sort: number, x: number, y: number) {
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
     this.socket.send(JSON.stringify({ type: 'mark', kind, sort, x, y }))
+  }
+
+  /** Tells the server that the player has kicked a ball. */
+  kick(kick: Kick) {
+    if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
+    this.socket.send(JSON.stringify({ type: 'kick', ...kick }))
   }
 
   /** Writes to everybody. Returns whether there is a connection. */
@@ -307,11 +316,13 @@ export class Connection {
     message:
       | { type: string; id?: number; players?: Player[]; looks?: Dressed[] }
       | (MarkNews & { type: 'marks' })
+      | (BallNews & { type: 'balls' })
       | ChatNews
       | News,
   ) {
     if (isTime(message)) this.time?.(message)
     else if (isChat(message)) this.onChat?.(message)
+    else if ('balls' in message) this.onBalls?.(message, this.self)
     else if ('marks' in message) this.onMarks?.(message)
     else if (message.type === 'welcome') {
       this.self = message.id!

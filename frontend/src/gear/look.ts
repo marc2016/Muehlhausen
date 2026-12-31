@@ -9,6 +9,7 @@ import {
   put,
   R,
 } from '../map/art'
+import { drawBall } from '../football/look'
 import { bouquet, bouquetIcon } from '../flowers/bouquet'
 import type { FlowerName } from '../map/plants'
 import type { Side } from '../map/player'
@@ -335,6 +336,24 @@ const ICONS: Record<Exclude<Device, 'bouquet' | 'duck' | 'boat'>, Draw> = {
     line(g, 7.5, 13, 10, 13, 1, WOOD)
     R(g, 10, 12, 1, 1, WOOD)
   },
+  football: (g) => {
+    disc(g, 7.5, 7.75, 6, 6, '#cfd3dc')
+    disc(g, 6.5, 6.75, 5, 5, '#fdfaf0')
+    for (const [x, y, w, h] of [
+      [6, 5.5, 4, 4],
+      [7, 1.5, 3, 1.5],
+      [1.5, 5, 1.5, 3],
+      [12.5, 5.5, 1.5, 3],
+      [3.5, 11.5, 3, 1.5],
+      [10, 11, 3, 1.5],
+    ])
+      R(g, x, y, w, h, INK)
+    line(g, 7.5, 3, 7.5, 5.5, 0.5, INK)
+    line(g, 3, 6.5, 6, 7, 0.5, INK)
+    line(g, 10, 7, 12.5, 6.5, 0.5, INK)
+    line(g, 6.5, 9.5, 5, 11.5, 0.5, INK)
+    line(g, 9.5, 9.5, 11, 11, 0.5, INK)
+  },
   whistle: (g) => {
     R(g, 7, 5, 8, 3, STEEL)
     R(g, 7, 5, 8, 1, WHITE)
@@ -566,6 +585,12 @@ function hold(
       if (aside) arm(1, -16, 7, -13)
       else arm(5, -17, 8, -13)
       inHand(g, toy ?? firstOf(device), aside ? 13 : 12, -12)
+      break
+    case 'football':
+      // Under the arm.
+      if (aside) arm(1, -16, 6, -12)
+      else arm(5, -17, 9, -13)
+      drawBall(g, aside ? 4 : 7, aside ? -15.5 : -16.5)
       break
     case 'bouquet':
       up()

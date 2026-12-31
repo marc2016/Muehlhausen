@@ -19,6 +19,10 @@ export class Album {
     this.frame++
   }
 
+  has(key: string) {
+    return this.pictures.has(key)
+  }
+
   get(key: string, draw: () => Picture): Picture {
     let entry = this.pictures.get(key)
     if (entry) this.pictures.delete(key)

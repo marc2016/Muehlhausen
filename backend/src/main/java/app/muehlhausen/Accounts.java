@@ -62,6 +62,7 @@ class Accounts {
     private final JdbcClient database;
     private final AdminCode adminCode;
     private final int maxAccounts;
+    private final AdminLog log;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
     /** Compared for unknown names, so that they take as long as known ones. */
     private final String nobody = encoder.encode(Secrets.random(20));
@@ -75,7 +76,9 @@ class Accounts {
     private final Throttle wrongCodes = new Throttle(10, Duration.ofMinutes(15));
     private final Throttle registrations = new Throttle(100, Duration.ofHours(1));
 
-    Accounts(JdbcClient database, AdminCode adminCode, @Value("${muehlhausen.max-accounts}") int maxAccounts) {
+    Accounts(JdbcClient database, AdminCode adminCode, AdminLog log,
+        @Value("${muehlhausen.max-accounts}") int maxAccounts) {
+        this.log = log;
         this.database = database;
         this.adminCode = adminCode;
         this.maxAccounts = maxAccounts;
@@ -232,6 +235,7 @@ class Accounts {
         wrongCodes.check(account.id());
         if (!adminCode.matches(code)) {
             wrongCodes.count(account.id());
+            log.player(account, "wrong-code", null);
             throw new Refusal(HttpStatus.FORBIDDEN, "wrong");
         }
         setRole(account.id(), Role.ADMIN);
@@ -256,8 +260,9 @@ class Accounts {
             .param("id", id).param("minutes", minutes).update();
     }
 
-    /** Deletes the account with its game and its sessions. */
+    /** Deletes the account with its game, its sessions and what the log knows of the player. */
     void delete(long id) {
+        log.forget(id);
         database.sql("delete from account where id = ?").param(id).update();
     }
 
@@ -292,7 +297,9 @@ class Accounts {
         Attempts attempts = new Attempts(login.account().id(), from);
         wrongPasswords.check(attempts);
         if (!matches(password, login.hash())) {
-            wrongPasswords.count(attempts);
+            if (wrongPasswords.count(attempts)) {
+                log.somebody("locked", login.account());
+            }
             throw new Refusal(HttpStatus.UNAUTHORIZED, "wrong");
         }
         wrongPasswords.forget(attempts);

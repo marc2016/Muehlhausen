@@ -5,6 +5,7 @@ import { sentence } from './sentence'
 const entry = {
   id: 1,
   at: '2026-12-31T10:00:00Z',
+  area: 'admin' as const,
   actor: 'Marc',
   target: 'Anna',
   detail: null,
@@ -31,5 +32,36 @@ test('the log speaks in sentences', () => {
 test('it names nobody whose account is gone', () => {
   expect(sentence({ ...entry, action: 'sign-out', target: null })).toBe(
     'Marc hat ein gelöschtes Konto überall abgemeldet.',
+  )
+})
+
+test('it tells details, also of entries from before that have none', () => {
+  const say = (action: string, detail: string | null) =>
+    sentence({ ...entry, action, detail })
+  expect(say('time', null)).toBe(
+    'Marc hat Zeit oder Jahreszeit im Dorf eingestellt.',
+  )
+  expect(say('time', '- - 1440')).toBe(
+    'Marc hat Zeit oder Jahreszeit im Dorf eingestellt: Jahreszeit nach dem Datum, echte Uhrzeit.',
+  )
+  expect(say('time', `winter ${Date.UTC(2026, 11, 24, 18)} 60`)).toBe(
+    'Marc hat Zeit oder Jahreszeit im Dorf eingestellt: Jahreszeit Winter, 24.12.2026, 18:00 Uhr, ein Tag dauert 1 Stunde.',
+  )
+  expect(say('weather', 'schnee 90')).toBe(
+    'Marc hat das Wetter im Dorf für 1 Stunde und 30 Minuten auf „Schnee“ gestellt.',
+  )
+  expect(say('note', 'Hellweg')).toBe('Marc hat eine Notiz angelegt (Hellweg).')
+  expect(say('visit', null)).toBe('Marc ist ins Dorf gekommen.')
+  expect(say('visit', '25')).toBe(
+    'Marc ist ins Dorf gekommen und 25 Minuten geblieben.',
+  )
+})
+
+test('it does not blame an account for what a stranger did', () => {
+  expect(sentence({ ...entry, actor: null, action: 'locked' })).toBe(
+    'Für Anna wurde zu oft ein falsches Passwort eingegeben.',
+  )
+  expect(sentence({ ...entry, actor: null, action: 'note-deleted' })).toBe(
+    'Jemand hat eine Notiz gelöscht.',
   )
 })

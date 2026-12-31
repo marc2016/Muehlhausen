@@ -130,6 +130,12 @@ class Letters {
             .query((row, number) -> new Trouble(row.getString(1), row.getString(2), row.getString(3))).list();
     }
 
+    /** Null if there is no such letter. */
+    String subject(long letter) {
+        return database.sql("select subject from letter where id = ?").param(letter).query(String.class).optional()
+            .orElse(null);
+    }
+
     /** Tries everything again that failed. */
     void retry(long letter) {
         mailer.requireReady();

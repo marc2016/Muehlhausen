@@ -26,6 +26,7 @@ EU-DEM, SRTM.</sub>
 
 - **Explore the village.** Walk, sprint and jump, sit down on benches and walk into the
   homes through their front doors. The rooms are made up.
+- **Go to the lake.** Swim in it from spring to autumn, and skate on its ice in winter.
 - **Drive nearly everything.** Cars, buses, bicycles, skateboards, go-karts, fire engines,
   police cars, ambulances, a tow truck that takes other cars away, and helicopters.
 - **Work in the fields.** Tractors pull trailers, ploughs, seed drills, balers and more,
@@ -66,6 +67,9 @@ It runs on computers and phones. On touch screens a joystick and buttons appear.
 | Mouse wheel, + and -     | zoom                                                                     |
 
 On computers each button shows its key.
+
+In the options of the phone, players on a computer can choose tank controls for vehicles:
+then W and S drive forwards and backwards, and A and D steer as seen from the driver.
 
 ## Install it on your own server
 
