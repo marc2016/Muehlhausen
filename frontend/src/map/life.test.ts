@@ -49,6 +49,8 @@ function village(changes: Partial<World> = {}, cover = 'meadow') {
       lights: [],
       drains: [],
       pitches: [],
+      goals: [],
+      places: [],
       ...changes,
     },
     {
@@ -256,7 +258,7 @@ test('a passer-by greets once and walks on', () => {
 
 /** Lets everything live around a player who stands still, on a small screen. */
 function live(map: GameMap, seconds: number, x: number, y: number) {
-  const life = new Life(map, numbers()),
+  const life = new Life(map, map, numbers()),
     man = at(x, y),
     view = { x: (x - 10) * M, y: (y - 10) * M, w: 20 * M, h: 20 * M },
     seen = new Set<object>(),

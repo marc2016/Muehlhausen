@@ -1,0 +1,150 @@
+import { type Canvas, mk, outline, put, raw, rgb } from '../map/art'
+
+/** A material has three tones: what faces up, the sides, and sides in shade. */
+export type Tones = [string, string, string]
+
+/**
+ * The shape of a vehicle: which material is at a point, if any. x runs to the
+ * front, y to the right and z up, in units from the middle on the ground.
+ */
+export interface Model {
+  length: number
+  width: number
+  height: number
+  at(x: number, y: number, z: number): string | undefined
+}
+
+/** So many directions are drawn; more are not told apart. */
+export const HEADINGS = 32
+
+export const MATERIALS: Record<string, Tones> = {
+  glass: ['#c8ecf5', '#8fd0e6', '#6db3d0'],
+  glint: ['#c8ecf5', '#c8ecf5', '#8fd0e6'],
+  tyre: ['#45434e', '#2a2831', '#1f1d26'],
+  chrome: ['#e4e7ec', '#c4c8d0', '#9a9fa9'],
+  black: ['#4a4854', '#34323c', '#26242c'],
+  lamp: ['#fff6cf', '#ffe695', '#e8c566'],
+  rear: ['#ee6a4a', '#d2342c', '#9c221f'],
+  plate: ['#ffffff', '#f4f4ee', '#d5d5cc'],
+  skin: ['#f8caa2', '#f2b88c', '#d99a70'],
+  hair: ['#b86d35', '#8a4a24', '#6c3719'],
+}
+
+interface Grid {
+  model: Model
+  nx: number
+  ny: number
+  nz: number
+  cells: Uint8Array
+  names: string[]
+}
+
+/** Half-unit cells, because the art has two pixels per unit. */
+function bake(model: Model): Grid {
+  const nx = model.length * 2 + 2,
+    ny = model.width * 2 + 2,
+    nz = model.height * 2,
+    cells = new Uint8Array(nx * ny * nz),
+    names = ['']
+  for (let k = 0, i = 0; k < nz; k++)
+    for (let v = 0; v < ny; v++)
+      for (let u = 0; u < nx; u++, i++) {
+        const name = model.at(
+          (u + 0.5 - nx / 2) / 2,
+          (v + 0.5 - ny / 2) / 2,
+          (k + 0.5) / 2,
+        )
+        if (!name) continue
+        let n = names.indexOf(name)
+        if (n < 0) n = names.push(name) - 1
+        cells[i] = n
+      }
+  return { model, nx, ny, nz, cells, names }
+}
+
+const grids = new WeakMap<Model, Grid>()
+
+/** A picture of a vehicle and where the middle of its ground is in it. */
+export interface Picture {
+  canvas: Canvas
+  dx: number
+  dy: number
+}
+
+/**
+ * Draws a vehicle that points to one of the headings. As everywhere on the map
+ * the ground is seen from above and heights point up the screen.
+ */
+export function paint(
+  model: Model,
+  heading: number,
+  colours: Record<string, Tones>,
+): Picture {
+  let grid = grids.get(model)
+  if (!grid) grids.set(model, (grid = bake(model)))
+  const { nx, ny, nz, cells, names } = grid,
+    angle = (heading / HEADINGS) * Math.PI * 2,
+    c = Math.cos(angle),
+    s = Math.sin(angle),
+    reach = Math.ceil(Math.hypot(nx, ny) / 2) + 6,
+    w = reach * 2,
+    h = reach * 2 + nz,
+    tones = names.map((n) => n && (colours[n] ?? MATERIALS[n]).map(rgb)),
+    [body, g] = mk(w / 2, h / 2),
+    id = g.createImageData(w, h),
+    [shade, q] = raw(w, h),
+    dark = q.createImageData(w, h)
+  const cell = (u: number, v: number, k: number) =>
+    u >= 0 && v >= 0 && k >= 0 && u < nx && v < ny && k < nz
+      ? cells[(k * ny + v) * nx + u]
+      : 0
+  // The sides of the vehicle: the step out of it and how much it faces the
+  // viewer in the south and the shade in the east.
+  const sides = [
+    [1, 0, s, c],
+    [-1, 0, -s, -c],
+    [0, 1, c, -s],
+    [0, -1, -c, s],
+  ].sort((a, b) => b[2] - a[2])
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      const X = i + 0.5 - reach,
+        o = (j * w + i) * 4
+      for (let k = nz - 1; k >= 0; k--) {
+        const Y = j + 0.5 - nz - reach + k,
+          u = Math.floor(X * c + Y * s + nx / 2),
+          v = Math.floor(Y * c - X * s + ny / 2),
+          n = cell(u, v, k)
+        if (!n) continue
+        const side = sides.find(([a, b]) => !cell(u + a, v + b, k))
+        let tone = side && side[3] < 0.5 ? 1 : 2
+        // Slanted glass would get stripes from its steps.
+        if (!cell(u, v, k + 1) && !(side && names[n] === 'glass')) tone = 0
+        id.data.set(tones[n][tone] as unknown as number[], o)
+        id.data[o + 3] = 255
+        break
+      }
+      // The shadow falls to the south-east, as those of the houses.
+      for (let k = 0; k < nz; k += 2) {
+        const x = X - k * 0.35,
+          y = j + 0.5 - nz - reach - k * 0.2
+        if (
+          cell(
+            Math.floor(x * c + y * s + nx / 2),
+            Math.floor(y * c - x * s + ny / 2),
+            k,
+          )
+        ) {
+          dark.data.set([26, 32, 64, 62], o)
+          break
+        }
+      }
+    }
+  g.putImageData(id, 0, 0)
+  q.putImageData(dark, 0, 0)
+  const drawn = outline(body, '#241a24'),
+    [canvas, p] = mk(drawn.w, drawn.h)
+  p.drawImage(shade, 1, 1, w / 2, h / 2)
+  put(p, drawn, 0, 0)
+  return { canvas, dx: reach / 2 + 1, dy: (reach + nz) / 2 + 1 }
+}

@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from 'vitest'
 
 import { GameMap, M, type MapImages, type World } from './map'
 import { type Walker, fits, walk } from './player'
+import { findSpots } from '../play/spots'
 
 const SIZE = 32
 
@@ -38,6 +39,7 @@ function meadow(changes: Partial<World> = {}): GameMap {
       height: SIZE,
       lowest: 50,
       start: { x: 5, y: 5 },
+      places: [],
       land: ['grass'],
       buildings: [],
       things: [],
@@ -50,6 +52,7 @@ function meadow(changes: Partial<World> = {}): GameMap {
       zebras: [],
       lights: [],
       drains: [],
+      goals: [],
       pitches: [],
       ...changes,
     },
@@ -137,6 +140,33 @@ test('stops at the water, but crosses it on the street', () => {
   expect(man.x).toBeGreaterThan(24 * M)
 })
 
+test('walks into a goal and is stopped by its net', () => {
+  // The goal line is at x = 12, the net goes to x = 14.
+  const map = meadow({ goals: [[12, 5, 1, 0]] })
+
+  go(map, 1, 0, 3)
+  expect(man.x).toBeGreaterThan(12 * M)
+  expect(man.x).toBeLessThan(14 * M)
+
+  go(map, 0, 1, 3)
+  expect(man.y).toBeLessThan(9 * M)
+})
+
+test('has a Christmas tree in its season only', () => {
+  const map = meadow({ tree: [6, 12] }),
+    lights = () => map.lamps(0, 0, SIZE * M, SIZE * M)
+  expect(map.blocked(6 * M, 12 * M - 2)).toBe(false)
+  expect(lights()).toHaveLength(0)
+
+  map.setSeason('winter', true)
+  expect(map.blocked(6 * M, 12 * M - 2)).toBe(true)
+  expect(lights()).toHaveLength(1)
+
+  // Another season keeps what is not mentioned.
+  map.setSeason('sommer', false)
+  expect(map.blocked(6 * M, 12 * M - 2)).toBe(false)
+})
+
 test('does not leave the map', () => {
   go(meadow(), -1, -1, 5)
 
@@ -160,4 +190,25 @@ test('names the nearest street and the height of the place', () => {
   expect(map.street(5 * M, 12 * M)).toBe('Mühlenweg')
   expect(map.street(5 * M, 25 * M)).toBe('')
   expect(map.height(5 * M, 10 * M)).toBeCloseTo(52.5)
+})
+
+test('things lie beside the street, where the player can go', () => {
+  const map = meadow({
+    streets: {
+      Dorfstraße: [
+        [
+          [0, 10],
+          [32, 10],
+        ],
+      ],
+    },
+  })
+  const spots = findSpots(map)
+
+  expect(spots.length).toBeGreaterThan(0)
+  expect(findSpots(map)).toEqual(spots)
+  for (const { x, y } of spots) {
+    expect(fits(map, x, y)).toBe(true)
+    expect(map.edge(1, x, y)).toBeGreaterThan(0)
+  }
 })

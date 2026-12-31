@@ -1,0 +1,54 @@
+# Spec Delta
+
+## Purpose
+
+Defines how players are connected with each other and what they see of each other on the map.
+
+## ADDED Requirements
+
+### Requirement: Players see each other
+While the map is open and the server is reachable, the game SHALL show every other connected player at their position and facing the same way, and SHALL show them moving smoothly.
+
+#### Scenario: Another player walks
+- **WHEN** two players are on the map and one of them walks
+- **THEN** the other sees that figure walk to the same place in less than a second
+
+#### Scenario: A player joins
+- **WHEN** a player opens the map while others are there
+- **THEN** the player sees the others where they stand, and they see the new player
+
+#### Scenario: A player leaves
+- **WHEN** a player closes the game
+- **THEN** their figure disappears for the others
+
+### Requirement: Players can be told apart
+All players SHALL see the same clothes on the same other player, and nobody else SHALL wear the clothes of a player's own figure.
+
+#### Scenario: Three players meet
+- **WHEN** two players look at a third
+- **THEN** both see the third in the same clothes
+
+### Requirement: The game says who is online
+The game SHALL show the number of players online, the player included, or that it is offline.
+
+#### Scenario: Second player joins
+- **WHEN** a second player opens the map
+- **THEN** both see that two players are online
+
+### Requirement: Playing without a server
+The game SHALL stay playable when the server is not reachable, and SHALL reconnect on its own.
+
+#### Scenario: Server restarts
+- **WHEN** the server stops while a player walks and starts again later
+- **THEN** the player can walk on the whole time, the others disappear, and they come back after the restart without reloading
+
+### Requirement: The server protects itself
+The server SHALL limit the number of players, SHALL close connections that send invalid messages or no longer answer, and SHALL NOT let one slow connection delay the others.
+
+#### Scenario: Server is full
+- **WHEN** a player connects while the highest number of players is reached
+- **THEN** the server closes this connection, and the game goes on offline
+
+#### Scenario: Invalid message
+- **WHEN** a client sends something that is not a valid message
+- **THEN** the server closes that connection and the other players notice nothing

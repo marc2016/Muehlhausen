@@ -1,0 +1,81 @@
+import type { Side } from '../map/player'
+
+/** Where a player is, in the units of the map. */
+export interface Position {
+  x: number
+  y: number
+  side: Side
+}
+
+/** Another player, or this one, as the server knows them. */
+export interface Player extends Position {
+  id: number
+}
+
+/** Hears where everybody is; `players` is null without a connection. */
+type Listener = (players: Player[] | null, self: number | null) => void
+
+/** Milliseconds between two messages. */
+const PAUSE = 100
+const LONGEST_WAIT = 30_000
+
+/** The connection to the village on the server. It comes back on its own. */
+export class Connection {
+  private readonly listen: Listener
+  private socket?: WebSocket
+  private self: number | null = null
+  private sent = { text: '', time: -Infinity }
+  private wait = 1000
+  private timer?: ReturnType<typeof setTimeout>
+
+  constructor(listen: Listener) {
+    this.listen = listen
+    this.open()
+  }
+
+  /** Tells the server where the player is. May be called for every frame. */
+  send({ x, y, side }: Position) {
+    if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
+    const now = performance.now()
+    if (now - this.sent.time < PAUSE) return
+    const tenth = (value: number) => Math.round(value * 10) / 10,
+      text = JSON.stringify({ type: 'move', x: tenth(x), y: tenth(y), side })
+    if (text === this.sent.text) return
+    this.socket.send(text)
+    this.sent = { text, time: now }
+  }
+
+  close() {
+    clearTimeout(this.timer)
+    const { socket } = this
+    this.socket = undefined
+    socket?.close()
+  }
+
+  private open() {
+    const url = new URL('/api/play', location.href)
+    url.protocol = url.protocol.replace('http', 'ws')
+    const socket = new WebSocket(url)
+    this.socket = socket
+    socket.onmessage = ({ data }) => {
+      if (socket === this.socket) this.receive(JSON.parse(data as string))
+    }
+    // Also called when the connection could not be opened.
+    socket.onclose = () => {
+      if (socket !== this.socket) return
+      this.self = null
+      this.sent = { text: '', time: -Infinity }
+      this.listen(null, null)
+      this.timer = setTimeout(() => this.open(), this.wait)
+      this.wait = Math.min(LONGEST_WAIT, this.wait * 2)
+    }
+  }
+
+  private receive(message: { type: string; id?: number; players?: Player[] }) {
+    if (message.type === 'welcome') {
+      this.self = message.id!
+      this.wait = 1000
+    } else if (message.type === 'players')
+      this.listen(message.players!, this.self)
+  }
+}

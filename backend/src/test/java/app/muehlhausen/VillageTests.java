@@ -1,0 +1,140 @@
+package app.muehlhausen;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.client.standard.StandardWebSocketClient;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = "muehlhausen.max-players=3")
+class VillageTests {
+
+    @LocalServerPort
+    int port;
+
+    private final List<Client> clients = new ArrayList<>();
+
+    /** A player's browser, reduced to its connection. */
+    static class Client extends TextWebSocketHandler {
+        final BlockingQueue<String> messages = new LinkedBlockingQueue<>();
+        final BlockingQueue<CloseStatus> closed = new LinkedBlockingQueue<>();
+        WebSocketSession session;
+
+        @Override
+        protected void handleTextMessage(WebSocketSession session, TextMessage message) {
+            messages.add(message.getPayload());
+        }
+
+        @Override
+        public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+            closed.add(status);
+        }
+
+        void send(String message) throws Exception {
+            session.sendMessage(new TextMessage(message));
+        }
+
+        String await(Predicate<String> wanted) throws Exception {
+            long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+            while (true) {
+                String message = messages.poll(end - System.nanoTime(), TimeUnit.NANOSECONDS);
+                assertThat(message).as("the awaited message").isNotNull();
+                if (wanted.test(message)) {
+                    return message;
+                }
+            }
+        }
+
+        int id() throws Exception {
+            return Integer.parseInt(await(m -> m.contains("\"welcome\"")).replaceAll("\\D", ""));
+        }
+    }
+
+    private Client connect() throws Exception {
+        Client client = new Client();
+        client.session = new StandardWebSocketClient()
+            .execute(client, null, URI.create("ws://localhost:" + port + "/api/play"))
+            .get(5, TimeUnit.SECONDS);
+        clients.add(client);
+        return client;
+    }
+
+    @AfterEach
+    void leave() throws Exception {
+        for (Client client : clients) {
+            client.session.close();
+        }
+        // The places are free again only when the server has noticed.
+        Thread.sleep(300);
+    }
+
+    private static String move(int x, int y, int side) {
+        return "{\"type\":\"move\",\"x\":%d,\"y\":%d,\"side\":%d}".formatted(x, y, side);
+    }
+
+    private static Predicate<String> shows(int id, int x, int y, int side) {
+        return m -> m.contains("{\"id\":%d,\"x\":%d.0,\"y\":%d.0,\"side\":%d}".formatted(id, x, y, side));
+    }
+
+    @Test
+    void playersSeeEachOtherComeMoveAndLeave() throws Exception {
+        Client anna = connect();
+        int annaId = anna.id();
+        anna.send(move(10, 20, 0));
+        anna.await(shows(annaId, 10, 20, 0));
+
+        Client ben = connect();
+        int benId = ben.id();
+        ben.send(move(30, 40, 1));
+        assertThat(ben.await(shows(benId, 30, 40, 1))).matches(shows(annaId, 10, 20, 0));
+        anna.await(shows(benId, 30, 40, 1));
+
+        anna.send(move(11, 21, 2));
+        ben.await(shows(annaId, 11, 21, 2));
+
+        ben.session.close();
+        anna.await(m -> !m.contains("\"id\":" + benId + ","));
+    }
+
+    @Test
+    void aFullVillageTurnsPlayersAway() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            connect().id();
+        }
+        assertThat(connect().closed.poll(5, TimeUnit.SECONDS)).isEqualTo(Village.FULL);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "hello", "null", "[]", "{}", "{\"type\":\"move\"}",
+        "{\"type\":\"move\",\"x\":-1,\"y\":0,\"side\":0}",
+        "{\"type\":\"move\",\"x\":\"NaN\",\"y\":0,\"side\":0}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":4}",
+        "{\"type\":\"fly\",\"x\":1,\"y\":1,\"side\":0}",
+    })
+    void invalidMessagesCloseOnlyTheirOwnConnection(String message) throws Exception {
+        Client good = connect();
+        int id = good.id();
+        Client bad = connect();
+        bad.send(message);
+        assertThat(bad.closed.poll(5, TimeUnit.SECONDS)).isEqualTo(CloseStatus.BAD_DATA);
+        good.send(move(1, 2, 3));
+        good.await(shows(id, 1, 2, 3));
+    }
+}

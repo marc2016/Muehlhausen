@@ -1,8 +1,9 @@
 # Mühlhausen
 
 A 2D pixel game for the browser with the look of Stardew Valley, set in the village of
-Unna-Mühlhausen. It will be playable online. So far players can walk
-through the village, whose map is built from OpenStreetMap, and meet animals and passers-by.
+Unna-Mühlhausen. Players walk and drive cars through the village, whose map is built
+from OpenStreetMap, and see each other online. They run errands, find things,
+meet animals and passers-by, and their game is saved.
 
 | Folder      | What it is                                             |
 | ----------- | ------------------------------------------------------ |
@@ -42,6 +43,9 @@ npm run dev
 npm run lint && npm run format:check && npm run typecheck && npm test && npm run build
 ```
 
+The village follows the date in Germany. To see another day, add it to the address, such as
+`?datum=2027-04-10` or `?datum=2026-12-31T23:59`.
+
 `scripts/smoke-test.sh` builds both images, starts them together and checks them from the
 outside. CI runs the same test.
 
@@ -61,6 +65,14 @@ same tags, for `amd64` and `arm64`:
 
 Browsers only talk to the frontend container, on port 8080. It forwards the API to the
 address in `MUEHLHAUSEN_BACKEND_URL`, for example `http://backend:8080`.
+
+Players see each other over a WebSocket connection at `/api/play`, so a proxy in front of
+the frontend container must let WebSocket connections through. The backend accepts 50
+players at once; `MUEHLHAUSEN_MAX_PLAYERS` changes that.
+
+Saved games are files in `/data` of the backend container. Mount a volume there, as
+`compose.yaml` does, or they are lost when the container is replaced. The server keeps
+10,000 games at most; `MUEHLHAUSEN_MAX_SAVES` changes that.
 
 A new package can start as private. To make it public, open it under
 <https://github.com/marc2016?tab=packages>, then _Package settings_ and _Change

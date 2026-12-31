@@ -51,9 +51,43 @@ canvas {
   font-size: 8px;
 }
 
+.hud-place em {
+  margin-top: 4px;
+  font-size: 8px;
+  font-style: normal;
+  color: #a52a1c;
+}
+
+.hud-place em:not([hidden]) {
+  display: block;
+}
+
 .hud-help {
   bottom: 40px;
   font-size: 8px;
+}
+
+.hud-action {
+  position: absolute;
+  right: 12px;
+  bottom: 40px;
+  min-height: 48px;
+  padding: 8px 14px;
+  font: inherit;
+  color: #fff6dc;
+  background: #b8372a;
+  border: 4px solid #8a4b20;
+  outline: 2px solid #4a2410;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.hud-action:focus-visible {
+  outline-color: #fff;
+}
+
+.hud-action[hidden] {
+  display: none;
 }
 
 .hud-credit {
@@ -74,7 +108,190 @@ canvas {
 }
 
 @media (max-width: 600px) {
+  .hud-help {
+    max-width: calc(100vw - 190px);
+  }
+
+  .hud-action {
+    font-size: 10px;
+  }
+
   .hud-credit {
     font-size: 10px;
+  }
+}
+
+/* The bag, errands and messages. */
+.play {
+  position: fixed;
+  /* Above the display of the place, which the open bag covers on phones. */
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+  font:
+    8px/1.8 'Press Start 2P',
+    monospace;
+  color: #4a2410;
+}
+
+.play [hidden] {
+  display: none;
+}
+
+.play strong {
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.play p {
+  margin: 8px 0;
+}
+
+.play-way,
+.play-ask,
+.play-say,
+.play-bag {
+  box-sizing: border-box;
+  padding: 8px 12px;
+  background: #f7d592;
+  border: 4px solid #8a4b20;
+  outline: 2px solid #4a2410;
+}
+
+.play button {
+  min-height: 40px;
+  padding: 8px 12px;
+  font: inherit;
+  color: #fff6dc;
+  background: #b8372a;
+  border: 4px solid #8a4b20;
+  outline: 2px solid #4a2410;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.play button:focus-visible {
+  outline-color: #fff;
+}
+
+.play-side {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.play-way {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 280px;
+}
+
+.play-arrow {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: #b8372a;
+  clip-path: polygon(0 35%, 50% 35%, 50% 5%, 100% 50%, 50% 95%, 50% 65%, 0 65%);
+}
+
+.play-ask,
+.play-say {
+  position: absolute;
+  left: 50%;
+  bottom: 96px;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 24px));
+  transform: translateX(-50%);
+}
+
+.play-ask {
+  pointer-events: auto;
+}
+
+.play-say {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.play-bag {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+
+.play-bag ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.play-bag li,
+.play-carried {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.play-carried {
+  margin-bottom: 12px;
+}
+
+.play-icon {
+  flex: none;
+  image-rendering: pixelated;
+}
+
+.play-unknown .play-icon {
+  filter: brightness(0) opacity(0.35);
+}
+
+.play-code {
+  padding: 8px;
+  font-size: 12px;
+  background: #fff6dc;
+  user-select: all;
+}
+
+.play-bag form {
+  margin-bottom: 12px;
+}
+
+.play-bag input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 6px 0 10px;
+  padding: 10px;
+  /* Smaller text makes phones zoom in. */
+  font:
+    16px system-ui,
+    sans-serif;
+  text-transform: uppercase;
+  color: inherit;
+  background: #fff6dc;
+  border: 2px solid #8a4b20;
+}
+
+@media (max-width: 600px) {
+  .play-side {
+    top: 100px;
+  }
+
+  .play-way {
+    max-width: 210px;
   }
 }

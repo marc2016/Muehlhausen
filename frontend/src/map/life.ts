@@ -3,7 +3,7 @@ import type { Canvas } from './art'
 import { bubble, Creature } from './creatures'
 import { type GameMap, type Item, M } from './map'
 import { type Corner, corners, Passer, PEOPLE } from './passers'
-import { fits, type Walker } from './player'
+import { fits, type Obstacles, type Walker } from './player'
 
 /** A part of the map in units. */
 export interface View {
@@ -35,10 +35,18 @@ export class Life {
   private readonly bubbles = new WeakMap<Creature, object>()
   private opened = false
 
-  constructor(map: GameMap, random: () => number = Math.random) {
-    this.map = map
+  /** `obstacles` stop everyone; the game adds parked cars to those of the map. */
+  constructor(
+    map: GameMap,
+    obstacles: Obstacles = map,
+    random: () => number = Math.random,
+  ) {
+    // The same map, only that more is in the way.
+    this.map = Object.create(map, {
+      blocked: { value: (x: number, y: number) => obstacles.blocked(x, y) },
+    }) as GameMap
     this.random = random
-    this.homes = homes(map)
+    this.homes = homes(this.map)
     this.corners = corners(map).filter(
       (c) => c.lively && c.next.some((n) => n.lively),
     )
@@ -48,8 +56,8 @@ export class Life {
     return [...[...this.awake.values()].flat(), ...this.passers]
   }
 
-  /** Moves everything on by `seconds`. */
-  update(seconds: number, man: Walker, view: View) {
+  /** Moves everything on by `seconds`. The player may sit in a car. */
+  update(seconds: number, man: Walker, view: View, driving = false) {
     for (const home of this.homes) {
       const far = outside(view, home)
       if (far > AWAKE * 2) this.awake.delete(home)
@@ -59,7 +67,7 @@ export class Life {
     this.passers = this.passers.filter((p) => outside(view, p) < FAR * 1.5)
     this.invite(view)
     for (const c of this.creatures) c.update(seconds, man)
-    this.pushAside(man)
+    if (!driving) this.pushAside(man)
   }
 
   /** The pictures of all who are awake, and of what they say. */
