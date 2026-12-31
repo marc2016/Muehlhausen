@@ -31,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 class Village extends TextWebSocketHandler {
 
     /** What a client sends when its player moved. */
-    record Move(String type, Double x, Double y, Integer side, Ride ride) {
+    record Move(String type, Double x, Double y, Integer side, Ride ride, Boolean jump) {
 
         boolean valid() {
             return "move".equals(type) && inRange(x) && inRange(y) && side != null && side >= 0 && side <= 3
@@ -77,7 +77,7 @@ class Village extends TextWebSocketHandler {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Position(int id, double x, double y, int side, Ride ride) {
+    record Position(int id, double x, double y, int side, Ride ride, Boolean jump) {
     }
 
     record Players(String type, List<Position> players) {
@@ -157,7 +157,7 @@ class Village extends TextWebSocketHandler {
             return;
         }
         player.lastHeard = System.nanoTime();
-        player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride());
+        player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride(), move.jump());
     }
 
     @Override

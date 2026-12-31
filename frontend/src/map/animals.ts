@@ -625,8 +625,6 @@ function families(map: GameMap, herds: Home[]): Home[] {
         y = v * M
       if (
         ['meadow', 'grass'].includes(map.cover(x, y)) &&
-        open({ x, y }) &&
-        [4, 9].every((far) => ring(x, y, far).every(open)) &&
         ring(x, y, 20).some((p) => map.cover(p.x, p.y) === 'forest') &&
         herds.every((h) => Math.hypot(h.x - x, h.y - y) > 60 * M) &&
         buildings.every(
@@ -635,7 +633,10 @@ function families(map: GameMap, herds: Home[]): Home[] {
               Math.max(b.x - u, u - b.x - b.w, 0),
               Math.max(b.y - v, v - b.y - b.h, 0),
             ) > 40,
-        )
+        ) &&
+        // Last, because looking for obstacles takes the longest
+        open({ x, y }) &&
+        [4, 9].every((far) => ring(x, y, far).every(open))
       )
         places.push({ x, y })
     }
