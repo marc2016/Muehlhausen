@@ -1365,7 +1365,88 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
             put("reeds", x + 0.5, y + 0.9)
         elif luck < 0.128:
             put("willow", x + 0.5, y + 0.9)
+    decorate(things, ground, blocked, hidden, fenced, taken, buildings, gardens)
     return sorted(things, key=lambda t: (t[2], t[1]))
+
+
+# Decoration of the gardens: how often, and how many metres wide and deep.
+DECORATION = {
+    "gnome": (15, 1, 1), "bird_house": (14, 1, 1), "bird_bath": (11, 2, 1), "windmill": (10, 1, 1), "lantern": (10, 1, 1), "pond": (8, 5, 3),
+    "garden_bench": (9, 3, 1), "rose_arch": (6, 4, 1), "sundial": (5, 1, 1), "canopy_swing": (6, 4, 2), "fire_bowl": (6, 2, 1), "hammock": (5, 5, 1),
+}
+
+
+def decorate(things, ground, blocked, hidden, fenced, taken, buildings, gardens):
+    """Bins at the houses and small things in their gardens; which house has what is invented.
+
+    It comes last and each house has its own luck, so that nothing else moves.
+    """
+    blocked = blocked.copy()
+    streets = np.isin(ground, list(ROAD | {G["sidewalk"], G["path"], G["water"]}))
+    near = {}
+    for t in things:
+        near.setdefault((int(t[1]) // 8, int(t[2]) // 8), []).append(t)
+
+    def alone(x, y, w):
+        """Is nothing else here? Things are drawn upwards from their foot, trees far more so."""
+        for v in range(int(y) // 8 - 1, int(y) // 8 + 3):
+            for u in range(int(x) // 8 - 1, int(x) // 8 + 2):
+                for kind, a, b, *_ in near.get((u, v), ()):
+                    low = kind in ("bush", "hydrangea", "box", "thuja", "flowerbed")
+                    if abs(a - x) < w / 2 + (1.2 if low else 2.4) and -(1.5 if low else 3) < b - y < (2.2 if low else 5):
+                        return False
+        return True
+
+    def fits(x, y, w, h):
+        room = np.s_[math.floor(y - h):math.ceil(y), math.floor(x - w / 2):math.ceil(x + w / 2)]
+        x0, x1 = math.floor(x - w / 2), math.ceil(x + w / 2)
+        return 3 < x0 and x1 < WIDTH - 3 and 5 < y < HEIGHT - 8 and not blocked[room].any() and not hidden[int(y):int(y) + 5, x0:x1].any() \
+            and np.isin(ground[room], (G["lawn"], G["yard"])).all() and alone(x, y, w)
+
+    def add(kind, x, y, w, h):
+        t = [kind, round(float(x), 2), round(float(y), 2)]
+        things.append(t)
+        near.setdefault((int(x) // 8, int(y) // 8), []).append(t)
+        blocked[math.floor(y - h):math.ceil(y), math.floor(x - w / 2):math.ceil(x + w / 2)] = True
+
+    for b in buildings:
+        if b["form"] != "haus" or b.get("wing"):
+            continue
+        rng = seeded("decoration", b["x"], b["y"])
+        left, right, foot = b["x"], b["x"] + b["w"], b["y"] + b["h"]
+        if not any(t[0] == "bins" and left - 6 < t[1] < right + 6 and b["y"] < t[2] < foot + 3
+                   for v in range(b["y"] // 8 - 1, foot // 8 + 2) for u in range(left // 8 - 2, right // 8 + 2) for t in near.get((u, v), ())):
+            # Beside the house, on the side of the door if there is room, else at the corner of the front.
+            kinds = (("bins", 4), ("bin_shed", 4), ("bins_three", 3), ("bins_two", 2))
+            first = rng.choices(kinds, (30, 20, 35, 15))[0]
+            door = (doors_of(b) or [b["w"] / 2])[0]
+            sides = sorted((-1, 1), key=lambda s: abs((0 if s < 0 else b["w"]) - door))
+            spots = [(kind, w, left - w / 2 - 0.3 if s < 0 else right + w / 2 + 0.3, foot - back)
+                     for kind, w in (first, *kinds[2:]) for s in sides for back in (0.3, 1.5, 3, 5, 7) if back < b["h"] or back == 0.3]
+            spots += [(kind, w, left + w / 2 + 0.2 if s < 0 else right - w / 2 - 0.2, foot + 1) for kind, w in kinds[2:] for s in sides
+                      if abs((w / 2 if s < 0 else b["w"] - w / 2) - door) > w / 2 + 1.6]
+            for kind, w, x, y in spots:
+                if fits(x, y, w, 1):
+                    add(kind, x, y, w, 1)
+                    break
+        if rng.random() < 0.4:
+            for x in rng.sample((left - 0.9, right + 0.9), 2):  # Below the downpipe
+                if fits(x, foot - 0.2, 1, 1):
+                    add("water_butt", x, foot - 0.2, 1, 1)
+                    break
+        if not b.get("back") and rng.random() < 0.5:
+            for door in doors_of(b)[:1]:
+                for x in (left + door - 2, left + door + 2):
+                    if left < x < right and not (taken | hidden | fenced | streets)[foot, math.floor(x - 0.4):math.ceil(x + 0.4)].any() and alone(x, foot + 0.7, 0.4):
+                        add("planter", x, foot + 0.7, 0.8, 0.7)
+        deep = next((a["y1"] - foot - 1 for a in gardens if a["y0"] == foot and a["x0"] < left + 1 < a["x1"]), 9)
+        for kind in rng.choices(list(DECORATION), [often for often, _, _ in DECORATION.values()], k=rng.choice((2, 3, 3, 4))):
+            _, w, h = DECORATION[kind]
+            for _ in range(14):
+                x, y = rng.uniform(left - 6, right + 6), rng.uniform(b["y"] + 1, foot + max(5, deep))
+                if fits(x, y, w, h):
+                    add(kind, x, y, w, h)
+                    break
 
 
 def reachable(ground, taken, roads):

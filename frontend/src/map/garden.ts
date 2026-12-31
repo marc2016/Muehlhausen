@@ -1,4 +1,5 @@
 import { hash, noise } from './art'
+import { SMALL } from './decor'
 import { doorsOf } from './houses'
 import { type GameMap, M } from './map'
 
@@ -31,6 +32,8 @@ const WILD = new Set(['tree', 'spruce', 'bush', 'blossom', 'hydrangea', 'box'])
 export class Gardens {
   private readonly cells = new Map<number, Bed[]>()
   private readonly things = new Map<number, [x: number, y: number][]>()
+  /** Things that stand between the flowers */
+  private readonly small = new Map<number, [x: number, y: number][]>()
   private readonly map: GameMap
 
   constructor(map: GameMap) {
@@ -38,7 +41,10 @@ export class Gardens {
     const { world } = map
     for (const [kind, x, y] of world.things)
       if (!WILD.has(kind) && map.homely(x, y))
-        push(this.things, key(x * M, y * M), [x * M, y * M])
+        push(SMALL.has(kind) ? this.small : this.things, key(x * M, y * M), [
+          x * M,
+          y * M,
+        ])
     world.barriers.forEach(([kind, line], n) => {
       if (!BORDERED.has(kind) || hash(n, 1, 131) > 0.8) return
       const r = 5.5 + hash(n, 2, 131) * 3
@@ -170,6 +176,19 @@ export class Gardens {
         u++
       )
         push(this.cells, v * 1000 + u, bed)
+  }
+
+  /** Would a plant here hide a small thing behind it? */
+  hides(x: number, y: number) {
+    for (const [dx, dy] of [
+      [-9, 0],
+      [9, 0],
+      [-9, -15],
+      [9, -15],
+    ])
+      for (const [a, b] of this.small.get(key(x + dx, y + dy)) ?? [])
+        if (Math.abs(a - x) < 9 && y > b - 3 && y < b + 15) return true
+    return false
   }
 
   /** Is there a bed anywhere around? Quicker than the others. */
