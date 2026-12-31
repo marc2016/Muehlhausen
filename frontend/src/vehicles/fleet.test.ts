@@ -163,3 +163,10 @@ test('vehicles of other players move, are taken, and stay where they are left', 
   // Numbers from another version of the game do no harm.
   expect(lend([5, { ...guest, ride: { vehicle: 99, angle: 0 } }]).size).toBe(0)
 })
+
+test('a combine harvester is slower than a tractor and keeps its pace on fields', () => {
+  const { combine, tractor } = KINDS
+
+  expect(combine.size.speed).toBeLessThan(tractor.size.speed)
+  expect(combine.size.offroad / combine.size.speed).toBeGreaterThan(0.8)
+})
