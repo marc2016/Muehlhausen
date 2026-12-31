@@ -1,11 +1,11 @@
 import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
-import { direction, type Keys, walkKeys } from './controls'
+import { direction, held, type Keys, walkKeys } from './controls'
 import type { Visit } from './HouseScene'
 import { type Canvas, type Look, P, person, SEASONS } from './map/art'
 import { createClock, type Moment, momentOf } from './map/calendar'
 import { Fireworks } from './map/fireworks'
-import { createHud, type Hud } from './map/hud'
+import { type Action, createHud, type Hud } from './map/hud'
 import { Life, SAID } from './map/life'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import type { Sign } from './map/minimap'
@@ -17,6 +17,7 @@ import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
 import { Connection } from './online/connection'
 import { type Guest, lookOf, Others } from './online/others'
+import { pedals } from './pad/pedals'
 import { Play } from './play/play'
 import { Ears, HORNS } from './sound/ears'
 import { sound } from './sound/sound'
@@ -175,7 +176,7 @@ export class MapScene extends Scene {
     this.until = performance.now() + BUDGET
     this.zoomFingers()
     const [x, y] = direction(this.input, this.keys)
-    if (x || y) this.hud.hideHelp()
+    if (x || y || (this.fleet.driven && held.gas)) this.hud.hideHelp()
     this.settle()
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
@@ -319,34 +320,48 @@ export class MapScene extends Scene {
   private move(x: number, y: number, seconds: number) {
     const { fleet, man } = this
     if (!fleet.driven) return walk(fleet, man, x, y, seconds)
-    fleet.drive(x, y, seconds)
+    const { driven } = fleet,
+      light = !!(driven.size as Drive).light
+    fleet.drive(...pedals(driven, light, x, y, held.gas, held.brake), seconds)
     if (fleet.leave(man)) this.hud!.help(this.help())
     else ({ x: man.x, y: man.y } = fleet.driven)
   }
 
-  /** The buttons do the same as the keys E and F. */
+  /** The buttons do the same as the keys. */
   private offer() {
     const { fleet, man } = this,
-      list = [],
+      list: Action[] = [],
       { coupling } = fleet
     if (coupling)
       list.push({
         label: coupling === 'hitch' ? 'Anhängen' : 'Abhängen',
+        button: 'L1',
         run: () => this.couple(),
       })
     const horn = fleet.driven && HORNS[fleet.driven.kind]
     if (horn)
       list.push({
         label: horn === 'bell' ? 'Klingeln' : 'Hupen',
+        button: 'R1',
         run: () => this.horn(),
       })
-    if (fleet.canJump) list.push({ label: 'Springen', run: () => fleet.jump() })
-    if (fleet.driven || fleet.near(man))
+    if (fleet.canJump)
+      list.push({ label: 'Springen', button: 'A', run: () => fleet.jump() })
+    if (!fleet.driven && this.play.asking)
+      for (const yes of [true, false])
+        list.push({
+          label: yes ? 'Mache ich' : 'Nicht jetzt',
+          button: yes ? 'A' : 'B',
+          elsewhere: true,
+          run: () => this.play.answer(yes),
+        })
+    else if (fleet.driven || fleet.near(man))
       list.push({
         label: this.verb(),
+        button: fleet.driven ? 'B' : 'A',
         run: () => this.act(),
       })
-    this.hud!.actions(list)
+    this.hud!.actions(list, !!fleet.driven)
   }
 
   private verb() {
@@ -401,13 +416,13 @@ export class MapScene extends Scene {
           }
       return (
         (touch
-          ? `Finger ziehen zum Fahren${light ? '' : ', entgegen der Fahrt: bremsen und zurück'}.`
+          ? `Joystick zum Lenken, R2: Gas, L2: bremsen${light ? '' : ' und zurück'}.`
           : `Fahren: Pfeiltasten oder WASD.${light ? '' : ' Gegenrichtung: bremsen und zurück.'} E: ${this.verb().toLowerCase()}`) +
         ((more as Record<string, string>)[driven.kind] ?? '')
       )
     }
     return touch
-      ? 'Finger ziehen zum Laufen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
+      ? 'Joystick zum Laufen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
       : 'Laufen: Pfeiltasten oder WASD. E: einsteigen. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
