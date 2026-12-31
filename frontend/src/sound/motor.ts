@@ -11,9 +11,16 @@ interface Sort {
   /** The noise of the wheels, or of the combine's drum. */
   roll: number
   rollAt: number
+  /** The engine falls back with each of so many gears; without, it only follows the speed. */
+  gears?: number
+  /** Its brakes work with air, which hisses when it has stopped. */
+  air?: true
+  /** It beeps when it goes backwards. */
+  beeps?: true
 }
 
 const CAR: Sort = {
+  gears: 5,
   idle: 42,
   full: 125,
   beat: 0.15,
@@ -23,6 +30,7 @@ const CAR: Sort = {
   rollAt: 700,
 }
 const VAN: Sort = { ...CAR, idle: 32, full: 100, beat: 0.3, volume: 0.15 }
+const TRUCK = { gears: 6, air: true, beeps: true } as const
 /** The blades beat the air, a dozen times a second. */
 const ROTOR: Sort = {
   idle: 9,
@@ -60,7 +68,8 @@ const SORTS: Partial<Record<KindName, Sort>> = {
   camper: { ...VAN, beat: 0.4 },
   alcove: { ...VAN, beat: 0.4 },
   sleek: VAN,
-  liner: { ...VAN, idle: 26, full: 82 },
+  parcelVan: { ...VAN, beeps: true },
+  liner: { ...VAN, ...TRUCK, idle: 26, full: 82 },
   police: CAR,
   doctor: CAR,
   policeVan: VAN,
@@ -68,6 +77,7 @@ const SORTS: Partial<Record<KindName, Sort>> = {
   policeHelicopter: ROTOR,
   rescueHelicopter: ROTOR,
   tractor: {
+    gears: 4,
     idle: 15,
     full: 34,
     beat: 0.8,
@@ -77,6 +87,7 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     rollAt: 420,
   },
   combine: {
+    beeps: true,
     idle: 19,
     full: 36,
     beat: 0.6,
@@ -86,6 +97,8 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     rollAt: 900,
   },
   giant: {
+    gears: 4,
+    air: true,
     idle: 13,
     full: 30,
     beat: 0.8,
@@ -95,6 +108,7 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     rollAt: 360,
   },
   chopper: {
+    beeps: true,
     idle: 20,
     full: 38,
     beat: 0.55,
@@ -104,6 +118,7 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     rollAt: 1300,
   },
   beet: {
+    beeps: true,
     idle: 17,
     full: 32,
     beat: 0.65,
@@ -113,6 +128,7 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     rollAt: 600,
   },
   telehandler: {
+    beeps: true,
     idle: 20,
     full: 44,
     beat: 0.7,
@@ -122,6 +138,7 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     rollAt: 480,
   },
   bus: {
+    ...TRUCK,
     idle: 24,
     full: 70,
     beat: 0.4,
@@ -131,6 +148,7 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     rollAt: 520,
   },
   fire: {
+    ...TRUCK,
     idle: 26,
     full: 88,
     beat: 0.4,
@@ -140,6 +158,7 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     rollAt: 560,
   },
   gritter: {
+    ...TRUCK,
     idle: 24,
     full: 76,
     beat: 0.45,
@@ -149,6 +168,8 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     rollAt: 700,
   },
   smallGritter: {
+    gears: 4,
+    beeps: true,
     idle: 19,
     full: 46,
     beat: 0.6,
@@ -159,6 +180,7 @@ const SORTS: Partial<Record<KindName, Sort>> = {
   },
   // The brushes are louder than the engine.
   sweeper: {
+    beeps: true,
     idle: 22,
     full: 54,
     beat: 0.45,
@@ -178,6 +200,7 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     rollAt: 1100,
   },
   tow: {
+    ...TRUCK,
     idle: 24,
     full: 80,
     beat: 0.45,
@@ -248,8 +271,52 @@ const SORTS: Partial<Record<KindName, Sort>> = {
   },
 }
 
-/** The engine and wheels of the vehicle that the player drives. */
+const sortOf = (kind: KindName): Sort | undefined => SORTS[kind]
+/** Does it have an engine that has to be started? Rotors only turn faster. */
+export const starts = (kind: KindName) =>
+  !!sortOf(kind)?.volume && sortOf(kind) !== ROTOR
+/** Can it be heard when it stands or drives by? */
+export const audible = (kind: KindName) => !!sortOf(kind)
+export const flying = (kind: KindName) => sortOf(kind) === ROTOR
+/** A large engine starts slowly and deeply. */
+export const large = (kind: KindName) => (sortOf(kind)?.idle ?? 99) < 30
+export const airy = (kind: KindName) => !!sortOf(kind)?.air
+export const beeps = (kind: KindName) => !!sortOf(kind)?.beeps
+
+/** How a vehicle goes. */
+export interface Going {
+  /** How hard the engine works, from 0 while it only rolls to 1. */
+  load?: number
+  /** How loud the wheels are on this ground, and how bright; 1 is a dry street. */
+  rough?: number
+  bright?: number
+}
+
+/** A gear is left again only when the speed has clearly fallen. */
+const SLACK = 0.05
+/** The engine starts so far up in the next gear. */
+const FALL = 0.5
+
+/** Which gear it is in, and how fast the engine turns in it, from 0 to 1. */
+export function shift(gears: number, gear: number, pace: number) {
+  let now = Math.min(gears - 1, Math.max(0, gear))
+  while (now < gears - 1 && pace * gears >= now + 1) now++
+  while (now > 0 && pace < now / gears - SLACK) now--
+  const up = pace * gears - now
+  return {
+    gear: now,
+    turns: Math.max(0, now ? FALL + (1 - FALL) * up : up),
+  }
+}
+
+/** For so many seconds the driver takes the foot off to change the gear. */
+const CLUTCH = 0.13
+
+/** The engine and wheels of one vehicle. */
 export class Motor {
+  private kind: KindName | null = null
+  private gear = 0
+  private clutch = 0
   private readonly ctx: BaseAudioContext
   private readonly low: OscillatorNode
   private readonly high: OscillatorNode
@@ -297,26 +364,38 @@ export class Motor {
   }
 
   /** `pace` is the share of the top speed; null switches it off. */
-  run(kind: KindName | null, pace: number) {
-    const sort = kind && SORTS[kind],
+  run(
+    kind: KindName | null,
+    pace: number,
+    { load = 0.5, rough = 1, bright = 1 }: Going = {},
+  ) {
+    const sort = kind && sortOf(kind),
       now = this.ctx.currentTime,
       glide = (param: AudioParam, value: number) =>
         param.setTargetAtTime(value, now, 0.07)
+    if (kind !== this.kind) this.gear = 0
+    this.kind = kind
     if (!sort) {
       glide(this.volume.gain, 0)
       glide(this.rolling.gain, 0)
       return
     }
-    const strokes = sort.idle + (sort.full - sort.idle) * pace,
+    const { gear, turns } = sort.gears
+      ? shift(sort.gears, this.gear, pace)
+      : { gear: 0, turns: pace }
+    if (gear > this.gear) this.clutch = now + CLUTCH
+    this.gear = gear
+    const work = now < this.clutch ? 0 : load,
+      strokes = sort.idle + (sort.full - sort.idle) * turns,
       // Strokes that slow are heard one by one; the tone lies above them.
       pitch = strokes < 40 ? strokes * 3 : strokes
     glide(this.low.frequency, pitch)
     glide(this.high.frequency, pitch * 1.5)
     glide(this.stroke.frequency, strokes < 40 ? strokes : strokes / 2)
-    glide(this.shake.gain, sort.beat * (1 - pace * 0.4))
-    glide(this.dull.frequency, sort.dull * (1 + pace))
-    glide(this.volume.gain, sort.volume * (0.7 + pace * 0.3))
-    glide(this.wheels.frequency, sort.rollAt * (0.7 + pace * 0.5))
-    glide(this.rolling.gain, sort.roll * pace)
+    glide(this.shake.gain, sort.beat * (1 - turns * 0.4))
+    glide(this.dull.frequency, sort.dull * (1 + turns) * (0.75 + work * 0.5))
+    glide(this.volume.gain, sort.volume * (0.6 + turns * 0.2 + work * 0.3))
+    glide(this.wheels.frequency, sort.rollAt * bright * (0.7 + pace * 0.5))
+    glide(this.rolling.gain, sort.roll * rough * pace)
   }
 }

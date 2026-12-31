@@ -7,9 +7,11 @@ import { type Creature, HEART } from '../map/creatures'
 import { GameMap, M } from '../map/map'
 import { Hen } from '../map/wildlife'
 import { fall, jump, jumping, type Walker } from '../map/player'
+import { type KindName, KINDS } from '../vehicles/kinds'
 import type { Vehicle } from '../vehicles/parked'
 import { Ears, footOf, ground, streamAt } from './ears'
-import type { Sound } from './sound'
+import { shift } from './motor'
+import { type Passing, type Sound, VOICES } from './sound'
 import { melodyOf, notesOf, TUNES } from './tunes'
 
 const summer = momentOf(new Date('2027-07-01T12:00Z'))
@@ -37,14 +39,21 @@ const map = {
 
 function listen(luck = 0.5) {
   const heard: string[] = [],
-    engine: (string | null)[] = [],
-    sound = {
-      effect: (name: string) => heard.push(name),
-      motor: (kind: string | null) => engine.push(kind),
-      stream: () => {},
-      rain: () => {},
-    } as unknown as Sound
-  return { heard, engine, ears: new Ears(sound, map, () => luck) }
+    engine: (string | null)[] = []
+  let passing: Passing[] = []
+  const sound = {
+    effect: (name: string) => heard.push(name),
+    motor: (kind: string | null) => engine.push(kind),
+    passing: (list: Passing[]) => (passing = list),
+    stream: () => {},
+    rain: () => {},
+  } as unknown as Sound
+  return {
+    heard,
+    engine,
+    passing: () => passing,
+    ears: new Ears(sound, map, () => luck),
+  }
 }
 const man = { x: 200, y: 200, side: 0 as const, step: 0 }
 
@@ -124,11 +133,15 @@ test('an engine runs until the player gets out, and a crash is heard', () => {
   drive(car)
   drive(car, 200)
   drive(car, 195)
-  expect(heard).toEqual(['carDoor'])
+  expect(heard).toEqual(['carDoor', 'start'])
+  expect(engine).toEqual([])
+  // The engine runs once the starter has turned.
+  for (let i = 0; i < 40; i++) drive(car, 195)
+  expect(engine.at(-1)).toBe('car')
   drive(car, -48)
-  expect(heard).toEqual(['carDoor', 'crash'])
+  expect(heard).toEqual(['carDoor', 'start', 'crash'])
   drive(null)
-  expect(heard.at(-1)).toBe('carDoor')
+  expect(heard.slice(-2)).toEqual(['carDoor', 'stop'])
   expect(engine.at(-1)).toBeNull()
   ears.horn(car)
   expect(heard.at(-1)).toBe('horn')
@@ -229,4 +242,134 @@ test('a jump is heard when it ends, not in the air', () => {
     ears.update(1 / 60, walker, { driven: null, jumping: false }, [], summer)
   }
   expect(heard.filter((name) => name !== 'bird')).toEqual(['grass'])
+})
+
+/** Drives with these speeds and directions, one for each picture. */
+function ride(
+  kind: KindName,
+  way: { speed: number; angle?: number }[],
+  { x = 0, along = false, rain = 0 } = {},
+) {
+  const { heard, engine, ears } = listen(),
+    v = { kind, size: KINDS[kind].size, x, y: 0, angle: 0, speed: 0 }
+  for (const { speed, angle = 0 } of way) {
+    Object.assign(v, { speed, angle })
+    ears.update(
+      1 / 60,
+      man,
+      { driven: v as Vehicle, jumping: false, along },
+      [],
+      summer,
+      { rain, puddle: () => false },
+    )
+  }
+  return { heard: heard.filter((name) => name !== 'bird'), engine }
+}
+const times = (
+  n: number,
+  of: (i: number) => { speed: number; angle?: number },
+) => Array.from({ length: n }, (_, i) => of(i))
+
+test('the engine falls back with every gear and does not hunt between two', () => {
+  let gear = 0,
+    before = 0
+  const falls: number[] = []
+  for (let pace = 0; pace <= 1; pace += 0.01) {
+    const now = shift(5, gear, pace)
+    if (now.gear > gear) falls.push(before - now.turns)
+    else expect(now.turns).toBeGreaterThanOrEqual(before)
+    ;({ gear } = now)
+    before = now.turns
+  }
+  expect(falls).toHaveLength(4)
+  for (const fall of falls) expect(fall).toBeGreaterThan(0.2)
+  expect(shift(5, 2, 0.39).gear).toBe(2)
+  expect(shift(5, 2, 0.3).gear).toBe(1)
+  expect(shift(5, 4, 0)).toEqual({ gear: 0, turns: 0 })
+})
+
+test('a large engine has another starter, and a bicycle has none', () => {
+  const start = (kind: KindName, along = false) =>
+    ride(kind, [{ speed: 0 }], { along }).heard
+  expect(start('bus')).toEqual(['carDoor', 'bigStart'])
+  expect(start('parcelVan')).toEqual(['carDoor', 'start'])
+  expect(start('bicycle')).toEqual(['mount'])
+  expect(start('policeHelicopter')).toEqual(['carDoor'])
+  // Beside somebody else the engine runs already.
+  expect(start('car', true)).toEqual(['carDoor'])
+})
+
+test('tyres squeal in a fast bend on the street, not on grass or when slow', () => {
+  const bend = (speed: number, x = 0) =>
+    ride(
+      'car',
+      [
+        ...times(1, () => ({ speed })),
+        ...times(20, (i) => ({ speed, angle: i * 0.05 })),
+      ],
+      { x },
+    ).heard.includes('squeal')
+  expect(bend(180)).toBe(true)
+  expect(bend(60)).toBe(false)
+  expect(bend(180, 90)).toBe(false)
+})
+
+test('boats have no tyres and no doors', () => {
+  const bend = (kind: KindName) =>
+    ride(kind, [
+      ...times(1, () => ({ speed: 170 })),
+      ...times(20, (i) => ({ speed: 170, angle: i * 0.05 })),
+    ]).heard
+  expect(bend('motorboat')).toEqual(['mount', 'bigStart'])
+  expect(bend('sailboat')).toEqual(['mount'])
+})
+
+test('a bus lets off air when it stops and warns when it goes backwards', () => {
+  expect(
+    ride(
+      'bus',
+      times(30, (i) => ({ speed: Math.max(0, 100 - i * 5) })),
+    ).heard,
+  ).toEqual(['carDoor', 'bigStart', 'air'])
+  const back = ride(
+    'bus',
+    times(60, () => ({ speed: -20 })),
+  ).heard
+  expect(back.filter((name) => name === 'reverse')).toHaveLength(2)
+  expect(
+    ride(
+      'car',
+      times(60, () => ({ speed: -20 })),
+    ).heard,
+  ).not.toContain('reverse')
+})
+
+test('the nearest vehicles of others are heard from their side', () => {
+  const { ears, heard, passing } = listen(),
+    at = (metres: number, kind: KindName = 'car') => ({
+      who: {},
+      kind,
+      x: man.x + metres * M,
+      y: man.y,
+      speed: 80,
+    }),
+    cars = [at(-20), at(5), at(10), at(-8), at(15), at(60)],
+    rotor = at(60, 'policeHelicopter')
+  ears.traffic([...cars, rotor, at(1, 'bicycle')], [], man)
+  expect(passing()).toHaveLength(VOICES)
+  expect(passing().map(({ who }) => who)).toEqual(
+    [cars[1], cars[3], cars[2], cars[4]].map(({ who }) => who),
+  )
+  expect(passing()[0].pan).toBeGreaterThan(0)
+  expect(passing()[1].pan).toBeLessThan(0)
+  ears.traffic([rotor], [at(5), at(60)], man)
+  expect(passing()).toHaveLength(1)
+  expect(heard).toEqual(['horn'])
+})
+
+test('a bus nearby lets off air at its stop', () => {
+  const { ears, heard } = listen(),
+    bus = { who: {}, kind: 'bus' as const, x: man.x, y: man.y }
+  for (const speed of [80, 20, 0, 0]) ears.traffic([{ ...bus, speed }], [], man)
+  expect(heard).toEqual(['air'])
 })

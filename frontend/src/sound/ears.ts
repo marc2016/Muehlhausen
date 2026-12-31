@@ -7,10 +7,20 @@ import { jumping, type Walker } from '../map/player'
 import type { Delivery } from '../map/post'
 import type { Trains } from '../map/trains'
 import { Hen } from '../map/wildlife'
+import { wrap } from '../vehicles/drive'
 import { type Kind, type KindName, KINDS } from '../vehicles/kinds'
 import type { Vehicle } from '../vehicles/parked'
 import type { Effect } from './effects'
-import type { Sound } from './sound'
+import {
+  airy,
+  audible,
+  beeps,
+  flying,
+  type Going,
+  large,
+  starts,
+} from './motor'
+import { type Sound, VOICES } from './sound'
 
 /** From this far away a stream and an animal can be heard, in units. */
 const STREAM = 16 * M
@@ -18,6 +28,26 @@ const VOICE = 18 * M
 /** Trains are heard from further off, and their whistle further still. */
 const TRAIN = 55 * M
 const WHISTLE = 110 * M
+/** Engines are heard from so far away, and helicopters from further off. */
+const ENGINE = 26 * M
+const ROTOR = 80 * M
+/** So loud are the vehicles of others at most. */
+const OTHERS = 0.75
+/** The starter turns for so many seconds before the engine runs. */
+const STARTER = 0.45
+/** The warning of a truck that goes backwards comes once in so many seconds. */
+const WARNING = 0.75
+/** Tyres squeal above this share of the top speed, once in so many seconds, ... */
+const FAST = 0.5
+const SQUEAL = 0.3
+/** ... in a bend of so many radians per second, or if so much speed is lost. */
+const BEND = 1.9
+const HARD = 300
+/** What loses speed even faster has hit something. */
+const HIT = 600
+/** Below this speed it stands, and above this one its brakes were needed. */
+const STANDS = 3
+const ROLLS = 30
 /** A bicycle ticks once per so many units. */
 const TICK = 9
 
@@ -25,9 +55,29 @@ const TICK = 9
 export interface Driven {
   driven: Vehicle | null
   jumping: boolean
+  /** Somebody else drives, so the engine runs already. */
+  along?: boolean
 }
 
 const isBoat = (kind: KindName) => !!(KINDS[kind] as Kind).boat
+/** A vehicle that somebody else drives. */
+export interface Runner {
+  /** Always the same for the same vehicle. */
+  who: object
+  kind: KindName
+  x: number
+  y: number
+  speed: number
+}
+
+/** How the wheels sound on each ground. */
+const UNDER: Partial<Record<Effect, Going>> = {
+  gravel: { rough: 2.6, bright: 1.7 },
+  grass: { rough: 1.8, bright: 0.6 },
+  snow: { rough: 1.6, bright: 0.45 },
+}
+/** Water sprays from the tyres. */
+const SPRAY: Going = { rough: 2.4, bright: 2.6 }
 
 export const HORNS: Partial<Record<KindName, Effect>> = {
   car: 'horn',
@@ -119,6 +169,16 @@ export class Ears {
   private way = 0
   private look = 0
   private bird = 3
+  /** For how long the player has been in the vehicle, and what is under it. */
+  private sits = 0
+  private under: Effect = 'hard'
+  private wet = 0
+  private angle = 0
+  private bend = 0
+  private warning = 0
+  private squeal = 0
+  /** The trucks and buses that will let air off when they stop. */
+  private readonly rolling = new WeakSet<object>()
   private readonly said = new WeakMap<Creature, string>()
 
   constructor(sound: Sound, map: GameMap, random: () => number = Math.random) {
@@ -135,6 +195,11 @@ export class Ears {
     { season, night }: Moment,
     wet: Wet = DRY,
   ) {
+    this.wet = wet.rain
+    if (fleet.driven && this.look < seconds) {
+      const { x, y } = fleet.driven
+      this.under = ground(this.map, x, y, season === 'winter')
+    }
     if (fleet.driven || this.driven) this.ride(seconds, fleet)
     else this.walk(man, season === 'winter', wet)
     for (const c of creatures) this.creature(c, man, seconds)
@@ -182,6 +247,57 @@ export class Ears {
     }
   }
 
+  /** The vehicles that others drive, and those of them that honk just now. */
+  traffic(
+    runners: Iterable<Runner>,
+    honks: Iterable<{ x: number; y: number; kind: KindName }>,
+    man: { x: number; y: number },
+  ) {
+    const near = []
+    for (const { who, kind, x, y, speed } of runners) {
+      const range = flying(kind) ? ROTOR : ENGINE,
+        far = Math.hypot(x - man.x, y - man.y)
+      if (far >= range || !audible(kind)) continue
+      const volume = OTHERS * (1 - far / range) ** 1.5,
+        pan = (x - man.x) / range
+      near.push({
+        who,
+        kind,
+        pace: Math.abs(speed) / KINDS[kind].size.speed,
+        volume,
+        pan,
+      })
+      this.brake(who, kind, speed, volume, pan)
+    }
+    near.sort((a, b) => b.volume - a.volume)
+    this.sound.passing(near.slice(0, VOICES))
+    for (const { x, y, kind } of honks) {
+      const far = Math.hypot(x - man.x, y - man.y),
+        horn = HORNS[kind]
+      if (horn && far < ENGINE)
+        this.sound.effect(
+          horn,
+          0.7 * (1 - far / ENGINE) ** 1.5,
+          (x - man.x) / ENGINE,
+        )
+    }
+  }
+
+  /** Buses and trucks let air off once they have come to a stop. */
+  private brake(
+    who: object,
+    kind: KindName,
+    speed: number,
+    volume: number,
+    pan = 0,
+  ) {
+    if (!airy(kind)) return
+    const pace = Math.abs(speed)
+    if (pace > ROLLS) this.rolling.add(who)
+    else if (pace < STANDS && this.rolling.delete(who))
+      this.sound.effect('air', volume, pan)
+  }
+
   /** The horn or the bell of what the player drives. */
   horn(driven: Vehicle | null) {
     const horn = driven && HORNS[driven.kind]
@@ -191,6 +307,7 @@ export class Ears {
   /** The player goes inside: nothing of the outside is heard. */
   leave() {
     this.sound.motor(null)
+    this.sound.passing([])
     this.sound.stream(0)
     this.sound.rain(0)
     this.sound.train(0)
@@ -212,12 +329,21 @@ export class Ears {
     this.up = jumping(man)
   }
 
-  private ride(seconds: number, { driven, jumping }: Driven) {
+  private ride(seconds: number, { driven, jumping, along }: Driven) {
     const { sound } = this
     if (driven !== this.driven) {
       const { size, kind } = (driven ?? this.driven)!
       sound.effect(size.light || isBoat(kind) ? 'mount' : 'carDoor', 0.8)
-      if (!driven) sound.motor(null)
+      if (!driven) {
+        sound.motor(null)
+        if (starts(this.driven!.kind) && !along) sound.effect('stop', 0.8)
+      } else {
+        const own = starts(driven.kind) && !along
+        if (own) sound.effect(large(driven.kind) ? 'bigStart' : 'start', 0.8)
+        this.sits = own ? 0 : STARTER
+        this.angle = driven.angle
+        this.speed = driven.speed
+      }
     } else if (driven) {
       // Brakes are slower than this: something was in the way.
       const lost = Math.abs(this.speed) - driven.speed * Math.sign(this.speed)
@@ -226,22 +352,63 @@ export class Ears {
         else sound.effect('crash', Math.min(1, lost / 260))
       if (jumping !== this.jumping) sound.effect(jumping ? 'pop' : 'land', 0.7)
     }
+    const gained =
+      driven && driven === this.driven
+        ? (Math.abs(driven.speed) - Math.abs(this.speed)) / (seconds || 1)
+        : 0
     this.driven = driven
     this.jumping = jumping
     this.speed = driven?.speed ?? 0
     if (!driven) return
     const pace = Math.abs(driven.speed)
+    this.sits += seconds
+    if (!driven.high && !jumping && !isBoat(driven.kind))
+      this.tyres(seconds, driven, gained)
     // In the air the wheels do not roll.
     // A rotor works hardest while it lifts and flies.
     const work = driven.high
       ? 0.4 + (0.6 * pace) / driven.size.speed
       : pace / driven.size.speed
-    sound.motor(driven.kind, jumping ? 0 : work)
+    if (this.sits > STARTER)
+      sound.motor(driven.kind, jumping ? 0 : work, {
+        // Without gas it only rolls; at an even speed the engine works a little.
+        load: gained > 5 ? 1 : gained < -5 ? 0 : 0.5,
+        ...this.wheels(driven.kind),
+      })
     if (driven.kind !== 'bicycle' && driven.kind !== 'postBike') return
     this.way += pace * seconds
     if (this.way < TICK) return
     this.way %= TICK
     sound.effect('tick', 0.6)
+  }
+
+  /** What the ground does to the sound of the wheels. */
+  private wheels(kind: KindName): Going | undefined {
+    if (!starts(kind) || isBoat(kind)) return undefined
+    return this.under === 'hard' && this.wet > 0.25 ? SPRAY : UNDER[this.under]
+  }
+
+  /** Squeals in fast bends and when braking hard, and warns when going backwards. */
+  private tyres(seconds: number, driven: Vehicle, gained: number) {
+    const { kind, angle, speed, size } = driven,
+      turned = Math.abs(wrap(angle - this.angle)) / (seconds || 1)
+    this.angle = angle
+    this.brake(driven, kind, speed, 0.8)
+    this.warning -= seconds
+    this.squeal -= seconds
+    if (speed < -STANDS && beeps(kind) && this.warning <= 0) {
+      this.warning = WARNING
+      this.sound.effect('reverse', 0.8)
+    }
+    if (!starts(kind)) return
+    const fast = Math.abs(speed) > FAST * size.speed
+    // A short turn of the wheel is not enough.
+    this.bend = fast && turned > BEND ? this.bend + seconds : 0
+    if (this.under !== 'hard' || this.squeal > 0) return
+    if (this.bend < 0.12 && !(fast && gained < -HARD && gained > -HIT)) return
+    this.squeal = SQUEAL
+    // On a wet street they slide more quietly.
+    this.sound.effect('squeal', this.wet > 0.25 ? 0.3 : 0.7)
   }
 
   private creature(c: Creature, man: Walker, seconds: number) {
