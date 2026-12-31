@@ -6,6 +6,7 @@ import { type Canvas, type Look, P, person, SEASONS } from './map/art'
 import { createClock, type Moment, momentOf } from './map/calendar'
 import { Fireworks } from './map/fireworks'
 import { createHud, type Hud } from './map/hud'
+import { Life } from './map/life'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import { fits, type Walker, walk } from './map/player'
 import { TextureStore } from './map/textures'
@@ -30,6 +31,7 @@ interface Shown {
 export class MapScene extends Scene {
   private map!: GameMap
   private man!: Walker
+  private life!: Life
   private store!: TextureStore
   private fleet!: Fleet
   private hud?: Hud
@@ -39,6 +41,8 @@ export class MapScene extends Scene {
   private readonly guests = new Map<number, Shown>()
   private readonly ground = new Map<string, Shown>()
   private readonly things = new Map<object, Shown>()
+  /** Animals, passers-by and what they say. */
+  private readonly living = new Map<object, Shown>()
   private readonly steps = new Map<string, Canvas>()
   private figure!: Shown
   private keys!: Keys
@@ -96,6 +100,7 @@ export class MapScene extends Scene {
     this.figure = this.show(this.picture(P.du, this.man), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
     this.fleet = new Fleet(this, this.store, this.map, world)
+    this.life = new Life(this.map, this.fleet)
     // Above everything on the ground: the night and the lights in it.
     this.dark = this.add
       .rectangle(0, 0, 1, 1, 0x0b1338)
@@ -119,6 +124,7 @@ export class MapScene extends Scene {
     })
     this.placed.x = Infinity
     this.resize()
+    this.follow()
     this.scale.on(Scale.Events.RESIZE, this.resize, this)
     this.events.on(Scenes.Events.WAKE, this.comeOut, this)
     this.events.once(Scenes.Events.SHUTDOWN, this.close, this)
@@ -134,6 +140,12 @@ export class MapScene extends Scene {
       this.move(x, y, Math.min(left, 1 / 60))
     if (y < -Math.abs(x) && this.goIn()) return
     this.offer()
+    this.life.update(
+      Math.min(0.1, delta / 1000),
+      this.man,
+      this.view,
+      !!this.fleet.driven,
+    )
     this.lookAtClock(time)
     this.play.update()
     this.online!.send(this.man)
@@ -142,6 +154,7 @@ export class MapScene extends Scene {
     this.drawGuests()
     this.follow()
     this.fleet.draw(this.view)
+    this.drawLiving(this.life.view())
     this.drawGround()
     this.drawThings(time)
     this.drawLights(delta)
@@ -331,19 +344,13 @@ export class MapScene extends Scene {
   }
 
   private drawFigure(figure: Shown, look: Look, man: Walker) {
-    const c = this.picture(look, man),
-      { image } = figure
-    if (c !== figure.canvas) {
-      image.setTexture(this.store.take(c))
-      this.store.release(figure.canvas)
-      figure.canvas = c
-    }
-    image
-      .setPosition(
-        Math.floor((man.x - c.w / 2) * PX),
-        Math.floor((man.y + 1 - c.h) * PX),
-      )
-      .setDepth(man.y)
+    const c = this.picture(look, man)
+    this.put(figure, {
+      c,
+      x: man.x - c.w / 2,
+      y: man.y + 1 - c.h,
+      base: man.y,
+    })
   }
 
   /** Draws the other players and takes those who left out of the scene. */
@@ -363,6 +370,32 @@ export class MapScene extends Scene {
         this.hide(guest)
         this.guests.delete(id)
       }
+  }
+
+  private drawLiving(items: Item[]) {
+    const gone = new Map(this.living)
+    for (const item of items) {
+      let shown = this.living.get(item.id)
+      if (!shown) this.living.set(item.id, (shown = this.showItem(item)))
+      this.put(shown, item)
+      gone.delete(item.id)
+    }
+    for (const [id, shown] of gone) {
+      this.hide(shown)
+      this.living.delete(id)
+    }
+  }
+
+  /** Gives something that moves its new place and picture. */
+  private put(shown: Shown, { c, x, y, base }: Omit<Item, 'id'>) {
+    if (c !== shown.canvas) {
+      shown.image.setTexture(this.store.take(c))
+      this.store.release(shown.canvas)
+      shown.canvas = c
+    }
+    shown.image
+      .setPosition(Math.floor(x * PX), Math.floor(y * PX))
+      .setDepth(base)
   }
 
   private drawGround() {
@@ -474,6 +507,7 @@ export class MapScene extends Scene {
     this.hud = undefined
     this.ground.clear()
     this.things.clear()
+    this.living.clear()
     this.store.clear()
   }
 }
