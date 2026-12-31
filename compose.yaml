@@ -9,6 +9,8 @@ services:
     environment:
       # How many players can be in the village at once.
       MUEHLHAUSEN_MAX_PLAYERS: ${MUEHLHAUSEN_MAX_PLAYERS:-50}
+      # Whoever knows this code may leave notes in the village. Empty: nobody.
+      MUEHLHAUSEN_ADMIN_CODE: ${MUEHLHAUSEN_ADMIN_CODE:-}
     volumes:
       - saves:/data
 

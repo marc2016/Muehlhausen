@@ -5,26 +5,40 @@ import { fetchServerInfo, serverStatusText } from './server'
 /** The pixel font. Its grid is 8 pixels, so sizes are multiples of 8. */
 export const FONT = '"Press Start 2P"'
 
-/** The first scene: the name of the game, its version and the server's state. */
+/** The height of the meadow at the bottom, in pixels of the picture. */
+const MEADOW = 70
+/** Where the two chains start in the picture of the logo. */
+const CHAINS = [48, 222]
+
+/** The first scene: the logo of the game, its version and the server's state. */
 export class TitleScene extends Scene {
   private lines: { text: GameObjects.Text; top: (height: number) => number }[] =
     []
   private meadow!: GameObjects.Rectangle
   private edge!: GameObjects.Rectangle
+  private logo?: GameObjects.Image
+  private chains: GameObjects.TileSprite[] = []
 
   constructor() {
     super('title')
   }
 
+  preload() {
+    this.load.image('logo', 'title/logo.png')
+  }
+
   create() {
     this.cameras.main.setBackgroundColor(0x8fd3e8)
-    this.meadow = this.add.rectangle(0, 0, 1, 70, 0x6aa84f).setOrigin(0)
+    this.meadow = this.add.rectangle(0, 0, 1, MEADOW, 0x6aa84f).setOrigin(0)
     this.edge = this.add.rectangle(0, 0, 1, 4, 0x4e8a3a).setOrigin(0)
 
     this.lines = []
-    this.write((height) => height * 0.3, 'Mühlhausen', 32)
+    this.chains = []
+    this.logo = undefined
+    if (this.textures.exists('logo')) this.hangLogo()
+    else this.write((height) => this.signTop(height) + 50, 'Mühlhausen', 24)
     this.write(
-      (height) => height * 0.3 + 64,
+      (height) => this.signTop(height) + 132,
       matchMedia('(pointer: coarse)').matches
         ? 'Zum Spielen tippen'
         : 'Zum Spielen Enter drücken',
@@ -52,6 +66,22 @@ export class TitleScene extends Scene {
     this.input.keyboard?.once('keydown-SPACE', play)
   }
 
+  /** Hangs up the sign. Its chains go on to the top of the screen. */
+  private hangLogo() {
+    const logo = this.textures.get('logo')
+    this.chains = CHAINS.map((x, i) => {
+      // The pattern of the chain repeats every four pixels.
+      if (!logo.has(`chain${i}`)) logo.add(`chain${i}`, 0, x, 4, 6, 4)
+      return this.add.tileSprite(0, 0, 6, 4, 'logo', `chain${i}`).setOrigin(0)
+    })
+    this.logo = this.add.image(0, 0, 'logo', '__BASE').setOrigin(0)
+  }
+
+  /** The top of the sign, so that it and the line below it are centred in the sky. */
+  private signTop(height: number) {
+    return Math.max(0, Math.floor((height - MEADOW - 140) / 2))
+  }
+
   /** Adds a centred line; `top` gives its place for the height of the screen. */
   private write(top: (height: number) => number, text: string, size: number) {
     const line = this.add
@@ -69,13 +99,26 @@ export class TitleScene extends Scene {
   private layout() {
     const zoom = Math.max(
         1,
-        Math.floor(Math.min(this.scale.width / 340, this.scale.height / 240)),
+        Math.floor(Math.min(this.scale.width / 300, this.scale.height / 240)),
       ),
       width = this.scale.width / zoom,
       height = this.scale.height / zoom
     this.cameras.main.setOrigin(0, 0).setZoom(zoom)
-    this.meadow.setPosition(0, height - 70).setSize(width, 70)
-    this.edge.setPosition(0, height - 70).setSize(width, 4)
+    this.meadow.setPosition(0, height - MEADOW).setSize(width, MEADOW)
+    this.edge.setPosition(0, height - MEADOW).setSize(width, 4)
+    if (this.logo) {
+      const left = Math.floor((width - this.logo.width) / 2),
+        top = this.signTop(height),
+        // Whole links, so that they meet the ones in the picture.
+        links = Math.ceil(top / 4) * 4
+      this.logo.setPosition(left, top)
+      this.chains.forEach((chain, i) =>
+        chain
+          .setPosition(left + CHAINS[i], top - links)
+          .setSize(6, links)
+          .setVisible(links > 0),
+      )
+    }
     for (const { text, top } of this.lines)
       text.setPosition(Math.floor(width / 2), Math.floor(top(height)))
   }

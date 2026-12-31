@@ -1,0 +1,74 @@
+# admin-notes Specification
+
+## Purpose
+
+Defines how admins leave notes at a place in the village, who may do it, where the notes are kept and how Claude reads them.
+
+## Requirements
+
+### Requirement: Write a note at a place
+The game SHALL let an admin write a note while walking through the village, and SHALL keep with it the position on the map in metres, the street, the direction the player faces, the time and the version of the game.
+
+#### Scenario: Something is missing
+- **WHEN** an admin presses "Notiz", writes "Hier fehlt eine Bank" and saves
+- **THEN** the note is kept with the place where the player stood when the panel was opened
+
+#### Scenario: Typing letters that also steer
+- **WHEN** an admin types "was" into the note or touches the panel
+- **THEN** the letters appear in the note and the player does not move
+
+#### Scenario: Saving fails
+- **WHEN** a note cannot be saved
+- **THEN** the game says so and the text stays in the field
+
+#### Scenario: Reload with an unsaved note
+- **WHEN** the page is reloaded before a note was saved
+- **THEN** the text is in the field again when the panel is opened
+
+### Requirement: See, copy and delete notes
+The game SHALL list the open notes, and SHALL let an admin delete a note and copy all notes with their places as text.
+
+#### Scenario: Copy all notes
+- **WHEN** an admin presses "Alle kopieren"
+- **THEN** the clipboard holds every note with street, position, direction and time, or the text is shown for copying by hand if the browser refuses
+
+#### Scenario: Delete a note
+- **WHEN** an admin presses "Löschen" at a note and confirms
+- **THEN** the note is gone from the list
+
+### Requirement: Only admins
+The game SHALL offer notes only to admins, and the server SHALL refuse to list, save or delete notes without the admin code.
+
+#### Scenario: Ordinary player
+- **WHEN** a player opens the game from the server
+- **THEN** there is no button for notes
+
+#### Scenario: Admin signs in
+- **WHEN** an admin opens the game with `#admin` at the end of its address and enters the right code
+- **THEN** notes can be written, and the browser remembers the code
+
+#### Scenario: Wrong code
+- **WHEN** a request for notes carries no code or a wrong one
+- **THEN** the server answers 403
+
+#### Scenario: No code configured
+- **WHEN** the server runs without an admin code
+- **THEN** it answers every request for notes with 403
+
+### Requirement: Notes in the preview without a server
+In the published preview the game SHALL keep notes in the database of the artifact, and SHALL keep them on the device when that database is not available.
+
+#### Scenario: Preview with its database
+- **WHEN** the owner saves a note in the preview
+- **THEN** Claude can read it without the owner sending it
+
+#### Scenario: Preview without its database
+- **WHEN** the database does not answer
+- **THEN** the note is kept on the device and the panel asks to copy the notes into the chat
+
+### Requirement: Notes survive a restart
+The server SHALL keep notes in a folder that can be put on a volume.
+
+#### Scenario: Restart
+- **WHEN** the server restarts with the same folder
+- **THEN** all notes are still there
