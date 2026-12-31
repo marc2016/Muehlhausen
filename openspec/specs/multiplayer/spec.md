@@ -123,3 +123,10 @@ The game SHALL treat a connection as lost when nothing arrives for longer than t
 #### Scenario: No longer signed in
 - **WHEN** the server refuses the connection because the player is no longer signed in
 - **THEN** the sign-in appears and says why, and the game does not go on trying
+
+### Requirement: Players see what others push
+All players on the map SHALL see a vehicle that somebody pushes aside at its new place. This does not hold for cars of villagers, which are different in each game.
+
+#### Scenario: Another player pushes a parked car
+- **WHEN** a player pushes a parked car down the street
+- **THEN** the others see it slide and stand where it was left

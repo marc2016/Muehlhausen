@@ -28,6 +28,8 @@ export interface Ride {
     /** Does it point to the back of the truck? */
     turned?: true
   }
+  /** What it has just pushed aside, and where that is now. */
+  pushed?: { vehicle: number; x: number; y: number; angle: number }[]
 }
 
 /** Where a player is, in the units of the map. */
@@ -128,6 +130,12 @@ export class Connection {
           ...ride,
           angle: fine(ride.angle),
           trailerAngle: ride.trailerAngle && fine(ride.trailerAngle),
+          pushed: ride.pushed?.map(({ vehicle, x, y, angle }) => ({
+            vehicle,
+            x: Math.max(0, tenth(x)),
+            y: Math.max(0, tenth(y)),
+            angle: fine(angle),
+          })),
         },
         gear,
         camp,

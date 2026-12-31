@@ -695,7 +695,7 @@ export class MapScene extends Scene {
         ),
       },
     )
-    life.traffic = [...post.out, ...this.traffic.pushing]
+    life.traffic = [...post.out, ...this.traffic.pushing, ...fleet.sliding]
   }
 
   /** The winter service is there in winter only. */
@@ -1025,7 +1025,9 @@ export class MapScene extends Scene {
       this.hud!.help(this.help())
     }
     if (fleet.driven || this.sitting || fits(fleet, man.x, man.y)) return
-    if (!fleet.hired.has(fleet.near(man)!)) this.enter()
+    const near = fleet.near(man)
+    // Nobody gets into a car because it was pushed against them.
+    if (!near || !(fleet.hired.has(near) || fleet.slides(near))) this.enter()
     // In something that nobody drives, such as a trailer: out beside it.
     for (let far = 8; !fleet.driven && far < 200; far += 8)
       for (let turn = 0; turn < 8; turn++) {

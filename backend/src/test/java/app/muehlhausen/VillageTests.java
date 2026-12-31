@@ -175,7 +175,8 @@ class VillageTests {
         ben.await(shows(annaId, 11, 21, 2));
 
         String ride = "\"ride\":{\"vehicle\":7,\"angle\":-1.5,\"blue\":true,\"air\":true,\"work\":true,\"trailer\":8,\"trailerAngle\":0.25,"
-            + "\"load\":{\"vehicle\":9,\"part\":0.5,\"turned\":true}}}";
+            + "\"load\":{\"vehicle\":9,\"part\":0.5,\"turned\":true},"
+            + "\"pushed\":[{\"vehicle\":10,\"x\":5.5,\"y\":6.5,\"angle\":1.5}]}}";
         anna.send(move(12, 22, 2).replace("}", "," + ride));
         ben.await(m -> m.contains(ride));
         anna.send(move(13, 23, 2));
@@ -338,6 +339,7 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":-1,\"angle\":0}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":\"NaN\"}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"trailer\":2}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"pushed\":[{\"vehicle\":2}]}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"load\":{\"vehicle\":2,\"part\":2}}}",
         "{\"type\":\"mark\"}",
         "{\"type\":\"mark\",\"kind\":\"house\",\"sort\":0,\"x\":1,\"y\":1}",
