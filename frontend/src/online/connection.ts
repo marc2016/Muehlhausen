@@ -1,5 +1,6 @@
 import { isSignedIn, remindToSignIn } from '../account/account'
 import type { Camp, Pose } from '../camp/camp'
+import type { ChatNews } from '../chat/chat'
 import type { TimeNews } from '../map/calendar'
 import type { MarkNews } from '../marks/marks'
 import type { GearSeen } from '../gear/gear'
@@ -65,6 +66,9 @@ type News = TimeNews & { type: 'time' }
 const isTime = (message: { type: string }): message is News =>
   message.type === 'time'
 
+const isChat = (message: { type: string }): message is ChatNews =>
+  ['said', 'unsaid', 'hush'].includes(message.type)
+
 /** Milliseconds between two messages. */
 const PAUSE = 100
 /** An angle in half a degree or less. */
@@ -89,6 +93,8 @@ export class Connection {
   private readonly dress?: (all: Dressed[]) => void
   /** Hears what players change in the village, or null when the connection is lost. */
   onMarks?: (news: MarkNews | null) => void
+  /** Hears the chat. */
+  onChat?: (news: ChatNews) => void
   private socket?: WebSocket
   private self: number | null = null
   private sent = { text: '', time: -Infinity }
@@ -151,6 +157,14 @@ export class Connection {
   mark(kind: string, sort: number, x: number, y: number) {
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
     this.socket.send(JSON.stringify({ type: 'mark', kind, sort, x, y }))
+  }
+
+  /** Writes to everybody. Returns whether there is a connection. */
+  say(text: string): boolean {
+    if (this.self === null || this.socket?.readyState !== WebSocket.OPEN)
+      return false
+    this.socket.send(JSON.stringify({ type: 'say', text }))
+    return true
   }
 
   close() {
@@ -228,9 +242,11 @@ export class Connection {
     message:
       | { type: string; id?: number; players?: Player[]; looks?: Dressed[] }
       | (MarkNews & { type: 'marks' })
+      | ChatNews
       | News,
   ) {
     if (isTime(message)) this.time?.(message)
+    else if (isChat(message)) this.onChat?.(message)
     else if ('marks' in message) this.onMarks?.(message)
     else if (message.type === 'welcome') {
       this.self = message.id!
