@@ -68,6 +68,8 @@ const LOOKS = 25 * M
 const GLIDES = 40 * M
 /** For how long it goes on without a look around when it was stuck. */
 const PAST = 4
+/** After so many seconds in a jam a bus does not wait for other cars. */
+const SQUEEZE = 40
 /** It is at its stop when so little is left. */
 const THERE = 4
 
@@ -435,6 +437,8 @@ export class Traffic {
     else {
       trip.stood += seconds
       if (trip.stood > HONK) trip.pass = 6
+      // Others may leave it no way for ever; then it squeezes past.
+      if (trip.line && trip.stood > SQUEEZE) trip.push = PUSH
       if (trip.line?.holds) trip.stood = 0
       else if (trip.left < THERE) trip.line?.arrived()
     }

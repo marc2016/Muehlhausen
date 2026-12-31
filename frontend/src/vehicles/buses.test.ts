@@ -45,8 +45,8 @@ function village() {
       streets: { Ring: [RING] },
       buildings: [],
       things: [
-        ['bus_stop', 110, 44, 'Nord'],
-        ['bus_stop', 90, 144, 'Süd'],
+        ['bus_stop', 110, 45.2, 'Nord'],
+        ['bus_stop', 90, 145.2, 'Süd'],
       ],
       lights: [],
       barriers: [],
@@ -161,7 +161,7 @@ test('people get on when the player drives a bus to a stop', () => {
   fleet.enter(bus)
   Object.assign(bus, { x: 114 * M, y: 47.8 * M, angle: Math.PI, speed: 0 })
   run(1.2)
-  const [first] = nord.waiting
+  const first = nord.waiting.at(-1)!
   expect(buses.view()).toHaveLength(1)
   // Whoever is still on the way goes back when the bus leaves too early.
   bus.speed = 60

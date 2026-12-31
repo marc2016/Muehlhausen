@@ -244,7 +244,10 @@ export class Buses {
     }
     if (!shelter.awake && far < FAR / 1.5) {
       shelter.awake = true
-      const n = Math.floor(this.random() * (spots.length + 1))
+      const n = Math.min(
+        spots.length,
+        1 + Math.floor(this.random() * spots.length),
+      )
       for (let i = 0; i < n; i++) {
         const p = this.life.stranger(street, waiting)
         Object.assign(p, spots[i])
