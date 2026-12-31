@@ -17,13 +17,17 @@ import {
   type Towed,
 } from './drive'
 import { type Kind, KINDS } from './kinds'
-import { HEADINGS, paint, type Picture } from './model'
+import { HEADINGS, type Model, paint, type Picture } from './model'
 import { parked, type Vehicle } from './parked'
 
 /** From this far away the player can get in, in units. */
 const REACH = 20
 /** Slower than this the player can get out. */
 const SLOW = 25
+/** The pictures of a pedal or a step change after so many units. */
+const STEP = 7
+/** How long a jump takes, in seconds. */
+const JUMP = 0.5
 
 /** The eye of a trailer has to be this close to the hitch. */
 const COUPLING = 28
@@ -33,6 +37,9 @@ export class Fleet implements Ground {
   readonly vehicles: Vehicle[]
   driven: Vehicle | null = null
   private leaving = false
+  /** How far the driven vehicle has come, and how long it is still in the air. */
+  private way = 0
+  private air = 0
   private readonly pictures = new Map<string, Picture>()
   private readonly shown = new Map<
     Vehicle,
@@ -86,6 +93,16 @@ export class Fleet implements Ground {
   enter(vehicle: Vehicle) {
     this.driven = vehicle
     this.leaving = false
+    this.air = 0
+  }
+
+  get canJump() {
+    const v = this.driven
+    return !!v && !!(KINDS[v.kind] as Kind).jump
+  }
+
+  jump() {
+    if (this.canJump && !this.air) this.air = JUMP
   }
 
   /** The vehicle brakes, and the player gets out as soon as it stands. */
@@ -95,6 +112,8 @@ export class Fleet implements Ground {
 
   drive(x: number, y: number, seconds: number) {
     const v = this.driven!
+    this.air = Math.max(0, this.air - seconds)
+    this.way += Math.abs(v.speed) * seconds
     if (this.leaving) {
       const brake = 400 * seconds
       v.speed =
@@ -147,7 +166,8 @@ export class Fleet implements Ground {
   /** Puts the player beside the vehicle, on the driver's side if there is room. */
   leave(man: Walker): boolean {
     const v = this.driven
-    if (!v || !this.leaving || Math.abs(v.speed) > SLOW) return false
+    if (!v || !this.leaving || Math.abs(v.speed) > SLOW || this.air)
+      return false
     v.speed = 0
     this.leaving = false
     this.driven = null
@@ -214,14 +234,24 @@ export class Fleet implements Ground {
           HEADINGS) %
         HEADINGS,
       kind: Kind = KINDS[v.kind],
-      model = v === this.driven ? 'driven' : 'empty',
-      key = `${v.kind},${model},${v.colour},${heading}`
+      [name, model] = this.pose(v, kind),
+      key = `${v.kind},${name},${v.colour},${heading}`
     let p = this.pictures.get(key)
     if (!p)
       this.pictures.set(
         key,
-        (p = paint(kind[model], heading, kind.colours[v.colour])),
+        (p = paint(model, heading, kind.colours[v.colour])),
       )
     return p
+  }
+
+  private pose(v: Vehicle, { empty, driven, jump }: Kind): [string, Model] {
+    if (v !== this.driven) return ['empty', empty]
+    if (jump && this.air) {
+      const i = Math.floor((1 - this.air / JUMP) * jump.length)
+      return [`jump${i}`, jump[i]]
+    }
+    const i = Math.floor(this.way / STEP) % driven.length
+    return [`driven${i}`, driven[i]]
   }
 }

@@ -1,5 +1,5 @@
 /** Units per second; eight units are one metre. */
-const SPEED = 78
+export const SPEED = 78
 
 /** What stops the character: the map, and more if the game adds it. */
 export interface Obstacles {

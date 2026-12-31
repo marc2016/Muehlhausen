@@ -18,6 +18,8 @@ export interface Drive {
   power: number
   /** The radius of its tightest circle. */
   radius: number
+  /** So light that it turns around on the spot instead of going backwards. */
+  light?: true
   /** Where a trailer is hitched, along the middle; negative is at the rear. */
   hitch?: number
   /** For a trailer: how far its drawbar reaches in front of the axle. */
@@ -135,7 +137,7 @@ export function drive(
   if (push >= 0.15) {
     off = wrap(Math.atan2(dy, dx) - at.angle)
     // Once backwards, a vehicle stays so until the direction is clearly in front.
-    const back = Math.abs(off) > (at.speed < -1 ? 1.4 : 2.3)
+    const back = !size.light && Math.abs(off) > (at.speed < -1 ? 1.4 : 2.3)
     if (back) {
       off = wrap(off + Math.PI)
       if (towed) {
@@ -144,7 +146,7 @@ export function drive(
         off = wrap(towed.at.angle - bend - at.angle)
       }
       goal = -0.35 * top * push
-    } else goal = top * push * Math.max(0.4, Math.cos(off))
+    } else goal = top * push * Math.max(size.light ? 0.15 : 0.4, Math.cos(off))
     // While it still rolls the other way, it only brakes.
     if (goal * at.speed < -1) off = 0
   }
@@ -160,7 +162,9 @@ export function drive(
     Math.sign(goal - at.speed) *
     Math.min(change * seconds, Math.abs(goal - at.speed))
   if (!at.speed) return
-  const most = Math.min(SPIN, Math.abs(at.speed) / size.radius) * seconds,
+  const slow = size.light && Math.abs(at.speed) < 50,
+    most =
+      (slow ? 7 : Math.min(SPIN, Math.abs(at.speed) / size.radius)) * seconds,
     angle = wrap(at.angle + Math.max(-most, Math.min(most, off))),
     way = at.speed * seconds,
     ahead: Motion = {
@@ -181,6 +185,11 @@ export function drive(
     return true
   }
   if (go(ahead)) return
+  // What is light is pulled back a little while it turns away.
+  if (size.light && Math.abs(off) > 0.5) {
+    const [x, y] = place(at, -1, 0)
+    if (go({ ...at, x, y, angle, speed: 5 })) return
+  }
   // Slides along what is in the way: a little to one side or turned away.
   const step = Math.abs(way)
   for (const [turn, side] of [

@@ -2,7 +2,7 @@ import type { Scene } from 'phaser'
 import { expect, test } from 'vitest'
 
 import type { GameMap, World } from '../map/map'
-import type { Walker } from '../map/player'
+import { SPEED, type Walker } from '../map/player'
 import type { TextureStore } from '../map/textures'
 import { KINDS } from './kinds'
 import { TRACTOR } from './tractor'
@@ -92,4 +92,38 @@ test('hitches a trailer behind the tractor, pulls it and leaves it', () => {
   for (let i = 0; i < 90; i++) fleet.drive(1, 0, 1 / 60)
   expect(trailer.x).toBe(left)
   expect(fleet.coupling).toBeNull()
+})
+
+test('a skateboard jumps, a car does not', () => {
+  const fleet = meadow(),
+    board = {
+      kind: 'skateboard' as const,
+      size: KINDS.skateboard.size,
+      colour: 0,
+      angle: 0,
+      speed: 0,
+      x: 500,
+      y: 500,
+    },
+    man = walker(0, 0)
+  fleet.enter(fleet.vehicles[0])
+  expect(fleet.canJump).toBe(false)
+
+  fleet.enter(board)
+  expect(fleet.canJump).toBe(true)
+  fleet.jump()
+  fleet.stop()
+  // Nobody gets off in the air.
+  expect(fleet.leave(man)).toBe(false)
+  for (let i = 0; i < 60; i++) fleet.drive(0, 0, 1 / 60)
+  expect(fleet.leave(man)).toBe(true)
+})
+
+test('a bicycle is faster than walking and slower than a car', () => {
+  const speeds = [KINDS.skateboard, KINDS.bicycle, KINDS.car].map(
+    ({ size }) => size.speed,
+  )
+
+  expect(speeds[0]).toBeGreaterThan(SPEED)
+  expect(speeds).toEqual([...speeds].sort((a, b) => a - b))
 })
