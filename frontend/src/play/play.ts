@@ -304,6 +304,19 @@ export class Play {
     this.panel.refresh()
   }
 
+  /** Counts a job that was done with a vehicle and returns what it pays. */
+  worked(trade: string): number {
+    const coins = PAY.jobs[trade] ?? 0
+    if (coins) {
+      const jobs = (this.game.jobs ??= {})
+      jobs[trade] = (jobs[trade] ?? 0) + 1
+      this.keep()
+      sound.effect('thanks')
+      this.panel.refresh()
+    }
+    return coins
+  }
+
   /** Puts a flower into the bag. */
   picked(name: FlowerName) {
     const flowers = (this.game.flowers ??= {})

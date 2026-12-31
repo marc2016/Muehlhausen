@@ -41,6 +41,8 @@ export interface Game {
   /** Rockets to fire; missing before the first one is fired or bought. */
   rockets?: number
   shop?: ShopSaved
+  /** How many jobs were done with each kind of vehicle. */
+  jobs?: Partial<Record<string, number>>
   /** The flowers that were picked and are not in the bouquet. */
   flowers?: Picked
   bouquet?: FlowerName[]
@@ -140,5 +142,10 @@ export function readGame(value: unknown): Game | null {
       bouquet: game.bouquet.filter(isFlower).slice(0, MOST),
     }),
     ...(game.shop && { shop: readShop(game.shop) }),
+    ...(game.jobs && {
+      jobs: Object.fromEntries(
+        Object.entries(game.jobs).filter(([, count]) => isCount(count)),
+      ),
+    }),
   }
 }

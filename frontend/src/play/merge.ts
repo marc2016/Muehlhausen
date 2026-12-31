@@ -217,6 +217,7 @@ const RULES: Rules = {
   treasures: mergeTreasures,
   worms: mergeWorms,
   rockets: mergeRockets,
+  jobs: counts,
   flowers: counts,
   bouquet: pick,
 }
