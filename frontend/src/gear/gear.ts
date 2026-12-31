@@ -1,7 +1,7 @@
 import type { Side } from '../map/player'
 import type { Effect } from '../sound/effects'
 import { DRINKS, type Food, isFood } from '../play/pantry'
-import { type Catch, CATCHES, FISH } from './catches'
+import { type Catch, CATCHES } from './catches'
 import { type Held, numberOf } from './held'
 
 /** The devices in the bag. Messages name them by their place here. */
@@ -18,6 +18,8 @@ export const DEVICES = [
   'shovel',
   'axe',
   'rocket',
+  'skateboard',
+  'skates',
   'umbrella',
 ] as const
 export type Device = (typeof DEVICES)[number]
@@ -35,6 +37,8 @@ export const NAMES: Record<Device, string> = {
   shovel: 'Schaufel',
   axe: 'Axt',
   rocket: 'Rakete',
+  skateboard: 'Skateboard',
+  skates: 'Inliner',
   umbrella: 'Regenschirm',
 }
 
@@ -76,6 +80,10 @@ export interface Surroundings {
   work(tool: 'shovel' | 'axe'): { label: string; run(): void }
   /** Is there a treasure right below the player? */
   buried(): boolean
+  /** Calls a fish to the float; `near` if it swam close by. */
+  lure(at: Place): { what: Catch; near: boolean }
+  /** The fish at the hook is caught, or free again. */
+  release(caught: boolean): void
   /** Eats what is in hand. */
   eat(food: Food): void
   /** Puts a worm on the hook, if there is one. */
@@ -84,6 +92,8 @@ export interface Surroundings {
   rockets(): number
   /** Sends one up from the player's hand. */
   launch(): void
+  /** Rides off on what is in the bag. */
+  ride(what: 'skateboard' | 'skates'): void
 }
 
 /** The detector notices things from so many units away: 60 metres. */
@@ -104,6 +114,10 @@ const MEAL = 1.6
 const FUSE = 0.8
 /** With a worm on the hook, only this part of the time passes. */
 const BAIT = 0.4
+/** The same where a fish swims next to the float. */
+const NEARBY = 0.6
+/** How often there is a boot on the hook instead of the fish. */
+const BOOTS = 1 / 12
 
 /** The direction in which a side looks. */
 export const AHEAD: Record<Side, readonly [number, number]> = {
@@ -113,13 +127,16 @@ export const AHEAD: Record<Side, readonly [number, number]> = {
   3: [0, -1],
 }
 
-/** Where the float lands: the nearest open water in front, up to nine metres away. */
+/** How far one casts, in the order in which it is tried: beside the figure's head, not behind it. */
+const CASTS = [56, 52, 48, 44, 40, 36, 32, 28, 24, 20, 16, 60, 64, 68, 72]
+
+/** Where the float lands: open water in front, up to nine metres away. */
 export function castAt(
   water: (x: number, y: number) => boolean,
   { x, y, side }: Standing,
 ): Place | null {
   const [u, v] = AHEAD[side]
-  for (let far = 14; far <= 72; far += 4)
+  for (const far of CASTS)
     for (const turn of [0, 0.35, -0.35, 0.7, -0.7]) {
       const a = Math.atan2(v, u) + turn,
         at = { x: x + Math.cos(a) * far, y: y + Math.sin(a) * far }
@@ -151,6 +168,8 @@ export class Gear {
   /** Has the player been told of the treasure below them? */
   private told = false
   private baited = false
+  /** What is after the hook. */
+  private prey: Catch = 'boot'
 
   constructor(around: Surroundings, random: () => number = Math.random) {
     this.around = around
@@ -193,6 +212,10 @@ export class Gear {
         return this.around.work(held).label
       case 'rocket':
         return `Abfeuern (${this.around.rockets()})`
+      case 'skateboard':
+        return 'Aufsteigen'
+      case 'skates':
+        return 'Anziehen'
       case 'umbrella':
         return on ? 'Zuklappen' : 'Aufspannen'
       default:
@@ -255,6 +278,10 @@ export class Gear {
         this.wait = FUSE
         around.sound('fuse')
         break
+      case 'skateboard':
+      case 'skates':
+        around.ride(held)
+        break
       case 'umbrella':
         this.on = !this.on
         around.sound('swish')
@@ -276,6 +303,7 @@ export class Gear {
 
   /** Puts down what is in use; the torch stays as it is. */
   stop() {
+    if (this.float) this.around.release(false)
     this.on = this.biting = false
     this.float = null
     this.gaze.x = this.gaze.y = 0
@@ -357,18 +385,24 @@ export class Gear {
     const { around } = this
     this.float = castAt((x, y) => around.water(x, y), man)
     if (!this.float) {
-      around.say('Zum Angeln musst du am Bach stehen und zum Wasser schauen.')
+      around.say(
+        'Zum Angeln musst du an einem Teich oder Bach stehen und zum Wasser schauen.',
+      )
       return
     }
     this.on = true
     this.stood = { x: man.x, y: man.y }
     this.baited = around.bait()
-    this.wait = this.pause()
     around.sound('plop')
+    this.lure(this.float)
   }
 
-  private pause() {
-    return (3 + this.random() * 6) * (this.baited ? BAIT : 1)
+  /** Waits for the next fish, or for a boot. */
+  private lure(float: Place) {
+    const { what, near } = this.around.lure(float)
+    this.prey = what
+    this.wait =
+      (3 + this.random() * 6) * (this.baited ? BAIT : near ? NEARBY : 1)
   }
 
   private fish(man: Place) {
@@ -377,7 +411,8 @@ export class Gear {
     if (this.wait > 0) return
     if (this.biting) {
       this.around.say('Zu langsam, der Fisch ist weg.')
-      this.wait = this.pause()
+      this.around.release(false)
+      this.lure(this.float!)
     } else {
       this.around.sound('splash')
       this.wait = BITE
@@ -387,9 +422,11 @@ export class Gear {
 
   private pull() {
     const { around, biting } = this
+    if (!biting) return this.stop()
+    const boot = this.random() > 1 - BOOTS,
+      fish = boot ? 'boot' : this.prey
+    if (!boot) around.release(true)
     this.stop()
-    if (!biting) return
-    const fish = FISH[Math.floor(this.random() * FISH.length)]
     around.sound('find')
     around.keep(fish)
     around.say(

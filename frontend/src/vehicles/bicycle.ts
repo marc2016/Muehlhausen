@@ -5,7 +5,7 @@ import { near, rider } from './rider'
 export const BICYCLE: Drive = {
   length: 28,
   width: 8,
-  speed: 140,
+  speed: 165,
   offroad: 85,
   power: 90,
   radius: 14,

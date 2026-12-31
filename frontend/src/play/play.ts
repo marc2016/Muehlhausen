@@ -6,12 +6,13 @@ import { openBuilder } from '../avatar/builder'
 import { undress } from '../avatar/own'
 import { seatAt } from '../map/bench'
 import { Album, type Photo } from '../gear/album'
-import { type Catch, CATCHES, FISH } from '../gear/catches'
+import { type Catch, CATCHES, isFish } from '../gear/catches'
 import type { Held } from '../gear/held'
 import type { Canvas } from '../map/art'
 import { type GameMap, type Item, M } from '../map/map'
 import { fits, type Walker } from '../map/player'
 import { sound } from '../sound/sound'
+import type { Task } from '../todo/todo'
 import {
   balance,
   BOTTLE,
@@ -211,6 +212,41 @@ export class Play {
     return nearest
   }
 
+  /** How many of today's deposit bottles still lie around. */
+  get bottlesLeft() {
+    return this.bottles.length - bottlesTaken(this.saves.game, this.day).length
+  }
+
+  /** The errands for the to-do list. The one that the player is on comes first. */
+  errands(): Task[] {
+    const { active, done } = this.saves.game.errands,
+      tasks: Task[] = []
+    this.offers.forEach((offer, n) => {
+      if (!offer) return
+      const { giver, gift, receiver } = this.story(offer),
+        { from, to } = offer,
+        id = `errand-${n}-${done[n]}`
+      if (n === active)
+        tasks.unshift({
+          id,
+          title: `${gift.name} abgeben`,
+          text: `${receiver} wartet, ${to.street}.`,
+          at: to,
+        })
+      else
+        tasks.push({
+          id,
+          title: `${giver} braucht Hilfe`,
+          text:
+            active === null
+              ? `Botengang, ${from.street}.`
+              : `${from.street}. Bring erst weg, was du trägst.`,
+          at: from,
+        })
+    })
+    return tasks
+  }
+
   /** The saved game, for the camp. */
   get game() {
     return this.saves.game
@@ -259,7 +295,7 @@ export class Play {
   caught(what: Catch) {
     const catches = (this.saves.game.catches ??= {})
     catches[what] = (catches[what] ?? 0) + 1
-    if (FISH.includes(what) && what !== 'boot') addFood(this.game, 'fish')
+    if (isFish(what)) addFood(this.game, 'fish')
     this.keep()
     this.panel.refresh()
   }

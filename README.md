@@ -9,6 +9,8 @@ Unna-Mühlhausen in Germany. The map is built from OpenStreetMap, so the streets
 fields and the Mühlbach are where they are in reality. You explore the village on foot or
 in many vehicles, alone or together with others online. The game itself is in German.
 
+The [website](https://marc2016.github.io/Muehlhausen/) presents it, in German.
+
 ![A villager on the path along the Mühlbach in summer](docs/images/muehlbach-summer.webp)
 
 |                                                                                |                                                                                       |
@@ -31,6 +33,8 @@ EU-DEM, SRTM.</sub>
 - **Play together.** Players see each other, their vehicles and their work in the fields.
 - **Run errands and find things.** Villagers ask for help, and what you find goes into
   your bag. The game is saved with your account.
+- **See what there is to do.** A to-do list shows errands and chores that come and go with
+  the time, such as clearing snow or reaping corn, and leads you there.
 - **Watch the seasons.** Date, daylight and season follow the real time in Germany, with
   snow in winter, Father Christmas in December and fireworks on New Year's Eve.
 - **Meet the neighbours.** Passers-by, cows, horses, dogs and cats, shy deer, and trains
@@ -43,6 +47,7 @@ It runs on computers and phones. On touch screens a joystick and buttons appear.
 | Arrow keys or W, A, S, D | walk and drive                                   |
 | Shift, Space             | sprint, jump                                     |
 | Q                        | open or close the bag                            |
+| J                        | open the to-do list                              |
 | E                        | get in or out, sit down, pet an animal           |
 | F                        | hitch or unhitch a trailer, load or unload a car |
 | G                        | start or stop the work of a farm machine         |
@@ -88,6 +93,7 @@ docker compose up --build
 | `frontend/` | The game: Phaser, TypeScript and Vite, served by nginx          |
 | `backend/`  | The server: Java 25 and Spring Boot, with a PostgreSQL database |
 | `deploy/`   | Scripts that [install the game on a server](deploy/README.md)   |
+| `website/`  | The [website](https://marc2016.github.io/Muehlhausen/)          |
 | `tools/`    | Scripts that build the [map](tools/map/README.md)               |
 | `openspec/` | Plans and specifications                                        |
 

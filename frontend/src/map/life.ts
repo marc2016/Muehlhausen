@@ -1,5 +1,5 @@
 import { Animal, type Home, homes } from './animals'
-import type { Canvas } from './art'
+import type { Canvas, Look } from './art'
 import { fewer } from './crowd'
 import { bubble, type Car, Creature, seenFrom } from './creatures'
 import { type GameMap, type Item, M } from './map'
@@ -20,9 +20,14 @@ const AWAKE = 20 * M
 const PASSERS = 10
 const NEAR = 5 * M
 const FAR = 50 * M
+/** From so far away somebody comes to help. */
+const HELP = 45 * M
 
 const outside = (view: View, { x, y }: { x: number; y: number }) =>
   Math.max(view.x - x, x - view.x - view.w, view.y - y, y - view.y - view.h)
+
+const far = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+  Math.hypot(a.x - b.x, a.y - b.y)
 
 const nearest = (cars: Car[], { x, y }: Creature) => {
   let best: Car | undefined,
@@ -62,8 +67,13 @@ export class Life {
   /** The identity of each bubble, as long as its speaker lives. */
   private readonly bubbles = new WeakMap<Creature, object>()
   private opened = false
+  /** What is in the way, and the same as it is in this picture. */
+  private readonly all: Obstacles
+  private obstacles: Obstacles
   /** Looking for a way takes long, so only one of them does it in each picture. */
   private readonly looks = { left: 0 }
+  /** How many in a row found no way to where help is needed. */
+  private lost = 0
 
   /** `obstacles` stop everyone; the game adds parked cars to those of the map. */
   constructor(
@@ -71,10 +81,12 @@ export class Life {
     obstacles: Obstacles = map,
     random: () => number = Math.random,
   ) {
+    this.all = this.obstacles = obstacles
     // The same map, only that more is in the way.
     this.map = Object.create(map, {
-      blocked: { value: (x: number, y: number) => obstacles.blocked(x, y) },
-      around: { value: obstacles.around?.bind(obstacles) },
+      blocked: {
+        value: (x: number, y: number) => this.obstacles.blocked(x, y),
+      },
     }) as GameMap
     this.random = random
     this.net = corners(map)
@@ -95,6 +107,7 @@ export class Life {
 
   /** Moves everything on by `seconds`. The player may sit in `car`. */
   update(seconds: number, man: Walker, view: View, car: Car | null = null) {
+    this.obstacles = this.all.sorted?.() ?? this.all
     const time = `${this.map.season}${this.map.dark}`
     if (time !== this.time) {
       this.time = time
@@ -117,11 +130,15 @@ export class Life {
         this.awake.set(home, home.make(this.random))
     }
     this.passers = this.passers.filter((p) => outside(view, p) < FAR * 1.5)
-    this.looks.left = 1
+    // Whoever was sent somewhere since the last picture has looked already.
+    this.looks.left = Math.max(0, Math.min(1, this.looks.left + 1))
     this.invite(view)
     const cars = car ? [car, ...this.traffic] : this.traffic
-    for (const c of this.creatures)
-      c.update(seconds, man, nearest(cars, c) ?? null)
+    for (const c of this.creatures) {
+      // Whoever comes to help is not scared by those who wait and honk.
+      const all = c instanceof Passer && c.busy ? (car ? [car] : []) : cars
+      c.update(seconds, man, nearest(all, c) ?? null)
+    }
     if (car) this.halt(car)
     else this.pushAside(man)
   }
@@ -146,7 +163,7 @@ export class Life {
 
   /** Somebody gets out of a car and goes on along the street on foot. */
   alight(
-    person: number,
+    person: number | Look,
     at: { x: number; y: number },
     [from, to]: [Corner, Corner],
     words: string,
@@ -154,6 +171,38 @@ export class Life {
     const passer = this.passer(from, to, person)
     passer.start(at, words)
     this.passers.push(passer)
+  }
+
+  /**
+   * Finds somebody nearby who walks to a place, or who comes along out of view.
+   * Null if nobody can get there.
+   */
+  help(to: { x: number; y: number }, view: View, words: string): Passer | null {
+    const near = this.passers
+        .filter((p) => p.idle && p.distance(to) < HELP)
+        .sort((a, b) => a.distance(to) - b.distance(to))
+        .slice(0, 2),
+      // Only one looks for the way at a time; the next call asks another one.
+      who = near[this.lost++ % (near.length + 1)] ?? this.comer(to, view)
+    if (!who?.send(to, words)) return null
+    this.lost = 0
+    if (!this.passers.includes(who)) this.passers.push(who)
+    return who
+  }
+
+  /** Somebody who sets out at a corner out of view. */
+  private comer(to: { x: number; y: number }, view: View): Passer | null {
+    const from = this.corners
+      .filter((c) => outside(view, c) > NEAR && far(c, to) < 2 * HELP)
+      .sort((a, b) => far(a, to) - far(b, to))[0]
+    if (!from) return null
+    const next = from.next.find((c) => c.lively) ?? from.next[0]
+    return this.passer(from, next, Math.floor(this.random() * PEOPLE.length))
+  }
+
+  /** Somebody is no longer on foot. */
+  board(passer: Passer) {
+    this.passers = this.passers.filter((p) => p !== passer)
   }
 
   /** Lets new passers-by start at street corners, out of view once the map is open. */
@@ -181,7 +230,8 @@ export class Life {
       // Off the corner the start may be in view or blocked; the next picture tries again.
       if (
         !fits(this.map, passer.x, passer.y) ||
-        (this.opened && (outside(view, passer) < NEAR || !this.looks.left)) ||
+        (this.opened &&
+          (outside(view, passer) < NEAR || this.looks.left <= 0)) ||
         !passer.free()
       )
         break
@@ -189,7 +239,7 @@ export class Life {
     }
     this.opened = true
   }
-  private passer(from: Corner, to: Corner, person: number) {
+  private passer(from: Corner, to: Corner, person: number | Look) {
     const { map, random, air, looks } = this
     return new Passer(map, random, from, to, person, air, looks)
   }

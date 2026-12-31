@@ -133,6 +133,35 @@ export const spare = (): Vehicle[] =>
     }
   })
 
+/**
+ * What drives by timetable, for the time that a player has it. Vehicles are told
+ * to others by their number, so all are there in every game and season.
+ */
+export const regulars = (): Map<string, Vehicle> =>
+  new Map(
+    (
+      [
+        ...Array.from({ length: 8 }, (_, i) => [
+          `plough${i}`,
+          i % 2 ? 'smallGritter' : 'gritter',
+        ]),
+        ['van', 'parcelVan'],
+        ['bike', 'postBike'],
+      ] as [string, KindName][]
+    ).map(([id, kind], i) => [
+      id,
+      {
+        kind,
+        size: KINDS[kind].size,
+        x: AWAY * (i + 101),
+        y: AWAY,
+        angle: 0,
+        speed: 0,
+        colour: 0,
+      },
+    ]),
+  )
+
 /** Where the vehicles stand when the game starts, the same in every game. */
 export function parked(ground: Ground, world: World): Vehicle[] {
   const all: Vehicle[] = [],
@@ -173,7 +202,8 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   if (world.car)
     add('car', (world.car.x + 3.1) * M, (world.car.y + 1) * M, -DOWN, 0)
   // Close to the start stands a tractor that already has its trailer.
-  const first = add('tractor', 827 * M, 756 * M, DOWN, 0)
+  // At the end of the street, not on the lawn beside the garages.
+  const first = add('tractor', 828 * M, 746 * M, DOWN, 0)
   if (first) first.tows = add('tipper', first.x, first.y - 55, DOWN, 0)
   for (const [kind, x, y] of world.things)
     if (kind === 'car')

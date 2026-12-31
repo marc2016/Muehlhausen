@@ -11,11 +11,16 @@ const { abs, hypot, max } = Math
 /** What is written on the parcel van. */
 export const BRAND = 'DHL'
 
-export const PARCEL_VAN: Pick<Drive, 'length' | 'width'> = {
+export const PARCEL_VAN: Drive = {
   length: 56,
   width: 22,
+  speed: 170,
+  offroad: 75,
+  power: 95,
+  radius: 38,
 }
-export const POST_BIKE: Pick<Drive, 'length' | 'width'> = {
+export const POST_BIKE: Drive = {
+  ...BICYCLE,
   length: BICYCLE.length + 6,
   width: 11,
 }

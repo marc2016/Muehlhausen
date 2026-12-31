@@ -97,6 +97,31 @@ function rocket(g: Ctx, x: number, y: number) {
   R(g, x - 2, y + 4, 1, 7, '#8fc1f2')
 }
 
+/** Standing on its tail, seen from below; `w` is half its width. */
+function board(g: Ctx, x: number, y: number, long: number, w: number) {
+  for (let v = 0; v < long; v += 0.5) {
+    const end = Math.max(0, w - Math.min(v, long - v)),
+      half = w - (end * end) / (2 * w)
+    R(g, x - half, y + v, half * 2, 0.5, RED)
+    R(g, x - half, y + v, 1, 0.5, '#ef7a62')
+  }
+  for (const v of [long * 0.22, long * 0.72]) {
+    R(g, x - w, y + v, w * 2, 1, GREY)
+    R(g, x - w - 0.5, y + v - 1, 1.5, 3, WHITE)
+    R(g, x + w - 1, y + v - 1, 1.5, 3, WHITE)
+  }
+}
+
+/** A boot on wheels, 9 wide and 11 high, its toe on the right. */
+function skate(g: Ctx, x: number, y: number) {
+  R(g, x, y, 5, 7, RED)
+  R(g, x + 5, y + 4, 4, 3, RED)
+  R(g, x, y, 5, 1.5, WHITE)
+  R(g, x, y + 3, 5, 1, WHITE)
+  R(g, x, y + 7, 9, 1, INK)
+  for (const i of [0, 3.25, 6.5]) R(g, x + i, y + 8, 2.5, 2.5, YELLOW)
+}
+
 function kite(g: Ctx, x: number, y: number, r: number) {
   for (let v = -r; v < r * 1.4; v += 0.5) {
     const w = v < 0 ? r * (1 + v / r) : r * (1 - v / (r * 1.4))
@@ -164,6 +189,11 @@ const ICONS: Record<Device, Draw> = {
     line(g, 6, 9, 6.5, 8.5, 4, YELLOW)
     line(g, 9.5, 5.5, 12, 3, 3, RED)
     R(g, 13, 1.5, 1.5, 1.5, RED)
+  },
+  skateboard: (g) => board(g, 7.5, 0, 15, 3.5),
+  skates: (g) => {
+    skate(g, 0.5, 0)
+    skate(g, 5, 4)
   },
   sparkler: (g) => {
     line(g, 2, 14, 8, 6, 0.5, GREY)
@@ -352,6 +382,21 @@ function hold(
         else arm(5, -17, 8, -18)
         axe(g, aside ? 8 : 9, -8, aside ? 11 : 12, -27)
       }
+      break
+    case 'skateboard':
+      // Under the arm
+      if (aside) {
+        board(g, 3, -19, 16, 3)
+        arm(1, -16, 4, -11)
+      } else {
+        arm(5, -17, 8, -12)
+        board(g, 11, -20, 16, 3)
+      }
+      break
+    case 'skates':
+      if (aside) arm(1, -16, 6, -13)
+      else arm(5, -17, 8, -13)
+      skate(g, aside ? 6 : 7, -11)
       break
     case 'kite':
       up()

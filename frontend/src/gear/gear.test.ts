@@ -48,9 +48,12 @@ const village = (more: Partial<Surroundings> = {}) => ({
   work: () => ({ label: 'Graben', run: vi.fn() }),
   buried: () => false,
   bait: () => false,
+  lure: () => ({ what: 'minnow' as Catch, near: false }),
+  release: vi.fn(),
   eat: vi.fn(),
   rockets: () => 3,
   launch: vi.fn(),
+  ride: vi.fn(),
   ...more,
 })
 const run = (gear: Gear, seconds: number, at = man, free = true) => {
@@ -123,6 +126,8 @@ test('a fish is caught only while it bites', () => {
   expect(gear.label(false)).toBe('Anziehen!')
   gear.use(man)
   expect(around.keep).toHaveBeenCalledWith('minnow')
+  expect(around.release).toHaveBeenLastCalledWith(false)
+  expect(around.release).toHaveBeenCalledWith(true)
 
   gear.use(man)
   run(gear, 5)
@@ -373,4 +378,17 @@ test('the rocket of another player is seen when their fuse is out', () => {
   now({ held, on: true })
   expect(now()).toEqual([])
   expect(now({ held })).toEqual([])
+})
+
+test('skateboard and skates ride off, and nothing stays in use', () => {
+  const ride = vi.fn(),
+    gear = new Gear(village({ ride }))
+  gear.take('skateboard')
+  expect(gear.label(false)).toBe('Aufsteigen')
+  gear.use(man)
+  gear.take('skates')
+  expect(gear.label(false)).toBe('Anziehen')
+  gear.use(man)
+  expect(ride.mock.calls).toEqual([['skateboard'], ['skates']])
+  expect(gear.on).toBe(false)
 })

@@ -8,10 +8,11 @@ import type { Fleet } from './fleet'
 import type { Vehicle } from './parked'
 import { clothes } from './rider'
 import { Roads, type Spot, Way } from './roads'
+import { ANSWER, ASK, FULL, HANDOVER, YES } from './talk'
 
 /** So many cars are on their way near the player by day, and at night. */
-const DAY = 7
-const NIGHT = 3
+const DAY = 5
+const NIGHT = 2
 /** How far outside the view they start, and how far they may go. */
 const NEAR = 8 * M
 const FAR = 55 * M
@@ -50,9 +51,6 @@ const TOUCH = 9
 /** How far a whistle is heard, and how long drivers wait then, in seconds. */
 export const HEARD = 34 * M
 export const HALT = 9
-/** The driver answers, gets out, and then the player gets in. */
-const ANSWER = 1.3
-const HANDOVER = 0.8
 /** Whoever is held up so long honks, and drives around a player's vehicle. */
 const HONK = 3.5
 /** Of two that wait for each other one goes on for so many seconds. */
@@ -63,15 +61,17 @@ const MEET = 120
 const SOON = 0.6
 /** Out of sight, whoever is stuck for so long is gone. */
 const STUCK = 12
+/** What keeps others waiting for so many seconds is driven away by somebody. */
+const JAM = 12
+/** Nobody has come after so long: then somebody else is asked. */
+const COMING = 40
+/** What nobody can drive away is gone after so long, out of sight. */
+const TIDY = 25
+/** A car turns by one radian on a way of so many units, or on a longer one. */
+const TURN = 14
 
-const ASK = ['Darf ich mal fahren?', 'Leihst du mir dein Auto?']
-const YES = [
-  'Klar, gerne!',
-  'Na sicher, viel Spaß!',
-  'Mach, ich lauf ein Stück!',
-]
 const TOOT = 'Tuut!'
-const FULL = 'Hier kann ich nicht raus!'
+const HELP = ['Ich fahr den mal weg!', 'Wer parkt denn hier?']
 const WAITING = ['Na, willste mit?', 'Alles klar bei dir?', 'Lass dir Zeit!']
 
 /** Tells where a train is about to cross the street. */
@@ -121,6 +121,30 @@ export type Alight = (
   words: string,
 ) => void
 
+/** Somebody on foot who comes to drive away what is in the way. */
+export interface Helper {
+  readonly person: number
+  readonly state: 'walks' | 'there' | 'lost'
+  /** It is no longer needed. */
+  release(): void
+}
+
+/** Where helpers come from. */
+export interface Helpers {
+  find(to: Spot, view: View, words: string): Helper | null
+  /** Has got into the car. */
+  board(helper: Helper): void
+}
+
+/** What keeps others waiting: for how long, and who is on the way to it. */
+interface Jam {
+  since: number
+  /** Seconds since somebody was last held up by it; others may come. */
+  calm: number
+  helper: Helper | null
+  coming: number
+}
+
 /** Cars that villagers drive through the streets near the player. */
 export class Traffic {
   readonly roads: Roads
@@ -137,6 +161,8 @@ export class Traffic {
   private readonly fleet: Fleet
   private readonly alight: Alight
   private readonly random: () => number
+  private readonly helpers?: Helpers
+  private readonly jams = new Map<Vehicle, Jam>()
 
   constructor(
     map: GameMap,
@@ -144,11 +170,13 @@ export class Traffic {
     net: Corner[],
     alight: Alight,
     random: () => number = Math.random,
+    helpers?: Helpers,
   ) {
     this.map = map
     this.fleet = fleet
     this.alight = alight
     this.random = random
+    this.helpers = helpers
     this.roads = new Roads(map, net)
     this.corners = net.filter((c) => this.roads.next.get(c)!.length)
   }
@@ -193,11 +221,141 @@ export class Traffic {
       if (gone) fleet.dismiss(trip.car)
       return !gone
     })
+    fleet.settle((at) => outside(view, at) > NEAR)
     this.invite(view, Math.round(DAY + (NIGHT - DAY) * night), beings)
     for (const trip of this.trips) this.run(trip, seconds, beings, trains)
     // Those who handed over their car are no longer on the way.
     this.trips = this.trips.filter(({ car }) => fleet.hired.has(car))
     if (this.given) this.given.wait -= seconds
+    this.dissolve(seconds, man, view)
+  }
+
+  /** Has what stands in the way for long driven away. */
+  private dissolve(seconds: number, man: Spot | null, view: View) {
+    const { fleet, jams, helpers } = this
+    for (const trip of this.trips) {
+      if (trip.stood < 2 || trip.halt > 0 || trip.asked !== null) continue
+      // At a red light or in a queue nothing has to be moved.
+      const v = trip.free < 6 && this.obstacle(trip)
+      if (!v) continue
+      const jam = jams.get(v)
+      if (jam) jam.calm = 0
+      else jams.set(v, { since: 0, calm: 0, helper: null, coming: 0 })
+    }
+    for (const [v, jam] of jams) {
+      if (jam.calm < 3) jam.since += seconds
+      jam.calm += seconds
+      jam.coming += seconds
+      const { helper } = jam
+      // Others may have found a way around it, or somebody has it again.
+      if (fleet.moved(v) || jam.calm > COMING) {
+        helper?.release()
+        jams.delete(v)
+        continue
+      }
+      if (helper?.state === 'there') {
+        if (this.takeOver(v, helper.person)) helpers!.board(helper)
+        else helper.release()
+        jams.delete(v)
+        continue
+      }
+      if (helper && (helper.state === 'lost' || jam.coming > COMING)) {
+        helper.release()
+        jam.helper = null
+        jam.coming = 0
+      }
+      if (jam.since > TIDY && outside(view, v) > v.size.length) {
+        for (const one of [v, v.tows]) if (one) fleet.dismiss(one)
+        v.tows = undefined
+        jam.helper?.release()
+        jams.delete(v)
+        continue
+      }
+      // Nobody takes it from under the player's nose.
+      if (jam.helper || jam.since < JAM || !fleet.loose(v)) continue
+      if (jam.coming < 3 || (man && close(v, man, 4 * M))) continue
+      const door = fleet.beside(v)
+      jam.coming = 0
+      jam.helper = (door && helpers?.find(door, view, this.pick(HELP))) ?? null
+    }
+  }
+
+  /** What stands on the lane right in front of a car that cannot go on. */
+  private obstacle(trip: Trip): Vehicle | null {
+    const { car } = trip,
+      reach = car.size.width / 2 + 3,
+      near = this.fleet.vehicles.filter(
+        (v) =>
+          v !== car && close(car, v, 200) && !v.high && !this.fleet.moved(v),
+      )
+    if (!near.length) return null
+    for (let k = 0; k < SIGHT; k++) {
+      const at = this.spot(trip, k, 0)
+      if (!at) return null
+      const v = near.find((one) => distance(one, one.size, at.x, at.y) < reach)
+      // A trailer goes with what pulls it.
+      if (v) return this.fleet.vehicles.find(({ tows }) => tows === v) ?? v
+    }
+    return null
+  }
+
+  /** Somebody drives on with a car that stands somewhere, if there is a street. */
+  private takeOver(car: Vehicle, person: number): boolean {
+    const { roads } = this
+    let best: { a: Corner; b: Corner; along: number } | undefined,
+      least = 12 * M
+    for (const a of this.corners)
+      for (const b of roads.next.get(a)!) {
+        const long = Math.hypot(b.x - a.x, b.y - a.y) || 1,
+          u = (b.x - a.x) / long,
+          v = (b.y - a.y) / long,
+          along = (car.x - a.x) * u + (car.y - a.y) * v,
+          at = Math.max(0, Math.min(long, along)),
+          off = Math.hypot(a.x + u * at - car.x, a.y + v * at - car.y),
+          // Better a bit further off than to turn around on the spot.
+          turn = 1 - Math.cos(car.angle) * u - Math.sin(car.angle) * v,
+          far = off + turn * 30
+        if (far < least) [best, least] = [{ a, b, along: at }, far]
+      }
+    if (!best) return false
+    const { a, b, along } = best,
+      way = new Way(roads, a, b, along, this.random),
+      at = way.ahead(0)
+    if (!at) return false
+    const trip = this.setOut(car, way, person)
+    trip.aside = (car.y - at.y) * at.u - (car.x - at.x) * at.v
+    // The others let it out.
+    trip.push = 2 * PUSH
+    way.go(WHEEL)
+    return true
+  }
+
+  private setOut(car: Vehicle, way: Way, person: number): Trip {
+    this.fleet.hired.set(
+      car,
+      clothes(dressed(PEOPLE[person], person, this.map.season)),
+    )
+    const trip: Trip = {
+      car,
+      way,
+      person,
+      aside: 0,
+      wanted: 0,
+      free: 0,
+      behind: null,
+      meets: null,
+      look: 0,
+      halt: 0,
+      stood: 0,
+      push: 0,
+      pass: 0,
+      asked: null,
+      words: '',
+      speaking: 0,
+      id: {},
+    }
+    this.trips.push(trip)
+    return trip
   }
 
   /** Asks the driver to get out. */
@@ -281,30 +439,8 @@ export class Traffic {
         )
         if (!car) continue
         const person = Math.floor(this.random() * PEOPLE.length)
-        fleet.hired.set(
-          car,
-          clothes(dressed(PEOPLE[person], person, this.map.season)),
-        )
         way.go(WHEEL)
-        this.trips.push({
-          car,
-          way,
-          person,
-          aside: 0,
-          wanted: 0,
-          free: 0,
-          behind: null,
-          meets: null,
-          look: 0,
-          halt: 0,
-          stood: 0,
-          push: 0,
-          pass: 0,
-          asked: null,
-          words: '',
-          speaking: 0,
-          id: {},
-        })
+        this.setOut(car, way, person)
       }
     }
     this.opened = true
@@ -366,7 +502,10 @@ export class Traffic {
       to = goal()
     }
     if (!to) return false
-    const angle = Math.atan2(to.y - car.y, to.x - car.x),
+    const left = Math.atan2(to.y - car.y, to.x - car.x) - car.angle,
+      turn = Math.atan2(Math.sin(left), Math.cos(left)),
+      most = far / TURN,
+      angle = car.angle + Math.max(-most, Math.min(most, turn)),
       next = {
         ...car,
         angle,
@@ -408,7 +547,7 @@ export class Traffic {
   private plan(trip: Trip) {
     const { map, fleet, roads } = this,
       { car } = trip,
-      still: Car[] = [...fleet.vehicles, ...this.post].filter(
+      still: Car[] = [...fleet.all, ...this.post].filter(
         (v) => close(car, v, 260) && v !== car && !this.moves(trip, v),
       ),
       ground: Ground = {
@@ -496,7 +635,7 @@ export class Traffic {
   /** All others that are on their way near this one. */
   private moving(trip: Trip): Car[] {
     const { car } = trip
-    return [...this.fleet.vehicles, ...this.post].filter(
+    return [...this.fleet.all, ...this.post].filter(
       (v) =>
         v !== car &&
         close(car, v, 400) &&

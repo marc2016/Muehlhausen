@@ -125,6 +125,34 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     roll: 0.07,
     rollAt: 560,
   },
+  gritter: {
+    idle: 24,
+    full: 76,
+    beat: 0.45,
+    volume: 0.18,
+    dull: 520,
+    roll: 0.14,
+    rollAt: 700,
+  },
+  smallGritter: {
+    idle: 19,
+    full: 46,
+    beat: 0.6,
+    volume: 0.16,
+    dull: 560,
+    roll: 0.12,
+    rollAt: 700,
+  },
+  // Nothing of it is heard but the bell and the wheel.
+  postBike: {
+    idle: 1,
+    full: 1,
+    beat: 0,
+    volume: 0,
+    dull: 100,
+    roll: 0,
+    rollAt: 1100,
+  },
   tow: {
     idle: 24,
     full: 80,
@@ -152,6 +180,15 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     dull: 100,
     roll: 0.3,
     rollAt: 1100,
+  },
+  skates: {
+    idle: 1,
+    full: 1,
+    beat: 0,
+    volume: 0,
+    dull: 100,
+    roll: 0.2,
+    rollAt: 1500,
   },
 }
 

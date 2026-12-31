@@ -57,17 +57,26 @@ While it is on, the detector SHALL beep faster the closer the nearest thing is t
 - **THEN** the detector is silent and the game says so
 
 ### Requirement: Fishing
-At a stream the player SHALL be able to cast the line, and SHALL catch a fish by pulling when it bites. The bag SHALL count each kind.
+
+At a stream or pond the player SHALL be able to cast the line. A fish near the float SHALL swim to it, and the player SHALL catch that fish by pulling when it bites. Where fish are near, they SHALL bite sooner. The bag SHALL count each kind.
 
 #### Scenario: A fish bites
+
 - **WHEN** the float goes under and the player presses the button in time
 - **THEN** the game names the fish and the bag counts it
 
+#### Scenario: Cast next to a carp
+
+- **WHEN** the float lands next to a carp and the player pulls when it bites
+- **THEN** the carp is caught and no longer in the pond
+
 #### Scenario: Too late
+
 - **WHEN** the player does not pull in time
-- **THEN** the fish is gone and the line stays out
+- **THEN** the fish swims away and the line stays out
 
 #### Scenario: No water
+
 - **WHEN** the player casts far from water
 - **THEN** the game says that this needs water
 
@@ -164,6 +173,21 @@ The bag SHALL offer rockets and say how many there are. Using one SHALL light it
 
 - **WHEN** the player gets into a car while the fuse burns
 - **THEN** the rocket does not rise and stays in the bag
+
+### Requirement: Skateboard and inline skates
+The bag SHALL always hold a skateboard and inline skates. With one of them in hand, the button of the device SHALL let the player get on anywhere outside where there is room. After getting off, it SHALL be back in the bag and nothing SHALL stay on the map.
+
+#### Scenario: Ride off
+- **WHEN** a player with the skateboard in hand presses the button of the device
+- **THEN** the character stands on it and rides like on any other skateboard
+
+#### Scenario: Get off
+- **WHEN** the player gets off or presses the key of the device again
+- **THEN** the character brakes, stands on foot at that place and carries the skateboard under the arm
+
+#### Scenario: Two players
+- **WHEN** two players ride on their own inline skates
+- **THEN** each sees the other on them, and nobody can take them away
 
 ### Requirement: Umbrella
 

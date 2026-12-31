@@ -26,6 +26,7 @@ import {
   sparklerLight,
 } from './gear/effects'
 import { carrying, FEET, TIPS } from './gear/look'
+import { Shoals } from './map/fish'
 import type { HouseScene, Visit } from './HouseScene'
 import { type Canvas, type Look, SEASONS, shadow } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
@@ -34,6 +35,7 @@ import { bubble } from './map/creatures'
 import { Darkness, type Lamp } from './map/darkness'
 import { type Brush, Fireworks } from './map/fireworks'
 import { type Action, createHud, type Hud } from './map/hud'
+import { Clearing } from './map/clearing'
 import { Life, SAID } from './map/life'
 import { GameMap, type Item, M, type World } from './map/map'
 import type { Shows, Sign } from './map/minimap'
@@ -56,6 +58,7 @@ import { soft } from './marks/soft'
 import { Tools } from './marks/tools'
 import { Treasures } from './marks/treasures'
 import { MarksView } from './marks/view'
+import type { Passer } from './map/passers'
 import { Post } from './map/post'
 import { pose } from './map/poses'
 import { drawStrike, Puddles, Rain, Splashes } from './map/rain'
@@ -93,9 +96,14 @@ import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
 import { FieldsView } from './farm/view'
 import { FONT } from './TitleScene'
+import { createTodoPanel, type TodoPanel } from './todo/panel'
+import { bottleTasks, Chores, partyTasks } from './todo/chores'
+import { Todo } from './todo/todo'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
+import type { Pocket } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
+import { Loans, type Regular } from './vehicles/loans'
 import { along, Navigation, type Traveller } from './navigation/navigation'
 import {
   type MapLayer,
@@ -203,6 +211,9 @@ export class MapScene extends Scene {
   private trains!: Trains
   private traffic!: Traffic
   private post!: Post
+  private loans!: Loans
+  /** What players clear themselves. */
+  private clearing!: Clearing
   private navigation!: Navigation
   private trail!: GameObjects.Graphics
   /** What the player wants to see on the maps. */
@@ -268,10 +279,14 @@ export class MapScene extends Scene {
   /** The trees that can be felled, by their place in units. */
   private fellable = new Map<string, World['things'][number]>()
   private closePlants?: () => void
+  /** What there is to do now, and the list that shows it. */
+  private todo!: Todo
+  private todoPanel?: TodoPanel
   private felled = 0
   /** What was last looked at, and when to look again. */
   private trees = { version: -1, next: 0 }
   private gear!: Gear
+  private shoals!: Shoals
   private readonly gearEffects = new GearEffects()
   private readonly fuses = new Fuses()
   /** Pictures of kites and floats, and what is painted under and above the night. */
@@ -385,6 +400,7 @@ export class MapScene extends Scene {
     )
     const { start } = this.map.world
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
+    this.shoals = new Shoals(this.map)
     this.gear = new Gear({
       say: (text, what) => this.play.say(text, what),
       sound: (effect, volume) => sound.effect(effect, volume),
@@ -394,6 +410,8 @@ export class MapScene extends Scene {
       buried: () => this.treasures.nearest(this.man).far < 14,
       work: (tool) => this.tools.work(tool),
       bait: () => this.tools.bait(),
+      lure: (at) => this.shoals.lure(at),
+      release: (caught) => this.shoals.release(caught),
       eat: (food) => {
         if (this.play.eat(food)) this.stamina.rest(SNACK)
       },
@@ -408,6 +426,7 @@ export class MapScene extends Scene {
         this.play.keep()
         this.launch(this.man)
       },
+      ride: (what) => this.rideOff(what),
     })
     this.play = new Play(
       this.map,
@@ -487,7 +506,19 @@ export class MapScene extends Scene {
         this.life.alight(...who)
         sound.effect('carDoor', 0.8)
       },
+      Math.random,
+      {
+        find: (...where) => this.life.help(...where),
+        board: (helper) => {
+          this.life.board(helper as Passer)
+          sound.effect('carDoor', 0.5)
+        },
+      },
     )
+    this.loans = new Loans(this.fleet, this.life.net, (...who) =>
+      this.life.alight(...who),
+    )
+    this.clearing = new Clearing(this.clock.real() / 1000)
     this.places = null
     this.navigation = new Navigation(
       this.map,
@@ -546,6 +577,7 @@ export class MapScene extends Scene {
       layers: () => this.layers,
       setLayer: (name, shown) => (this.layers = setLayer(name, shown)),
     })
+    this.listTasks()
     this.nextLook = 0
     this.hud.online(null)
     // Without an account there is no server, or it would not let the player in.
@@ -632,6 +664,7 @@ export class MapScene extends Scene {
     this.lookAtClock(time)
     this.navigate(Math.min(0.1, delta / 1000))
     this.play.update()
+    if (this.todo.update(time / 1000)) this.todoPanel?.refresh()
     this.ears.update(
       Math.min(0.1, delta / 1000),
       this.man,
@@ -669,11 +702,7 @@ export class MapScene extends Scene {
     this.fleet.draw(this.view, this.coarse)
     // The pictures of the cars are drawn here when a train first comes into view.
     const trains = this.trains.view(this.view),
-      service =
-        this.service?.view(
-          this.view,
-          this.fallen.cover(this.service.spacing) > 0.15,
-        ) ?? []
+      service = this.service?.view(this.view, this.fleet.snowy) ?? []
     meter.mark('Fahrzeuge')
     this.drawMoving(
       [
@@ -681,7 +710,9 @@ export class MapScene extends Scene {
         ...this.traffic.view(this.man),
         ...trains,
         ...service,
+        ...this.clearing.view(this.fleet.snowy),
         ...this.post.view(this.view),
+        ...this.loans.view(this.man),
         ...this.shadows(),
       ],
       this.living,
@@ -693,7 +724,7 @@ export class MapScene extends Scene {
     this.drawGround(delta)
     this.streets?.draw(this.view, this.coarse, this.fallen, time)
     meter.mark('Boden')
-    this.drawCurrent(time)
+    this.drawCurrent(time, Math.min(0.1, delta / 1000))
     this.drawTrail(time)
     meter.mark('Licht, Wasser, Schnee')
     this.drawThings(time)
@@ -738,9 +769,53 @@ export class MapScene extends Scene {
       [...this.post.out, ...(this.service?.out ?? [])],
     )
     const car = traffic.handed()
+    this.lendRegulars(seconds)
     // Whoever has walked away meanwhile finds the car where it stands.
     if (car && !fleet.driven && !this.sitting && fleet.reaches(car, man))
       this.enter(car)
+  }
+
+  /** Every part of the village that has tasks tells the to-do list about them here. */
+  private listTasks() {
+    const { map, marks, treasures, fields, play, navigation } = this,
+      chores = new Chores({
+        map,
+        marks,
+        treasures,
+        fields,
+        doors: play.doors,
+        season: () => this.moment.season,
+        now: () => this.clock.real() / 1000,
+      })
+    this.todo = new Todo()
+    this.todo.add(() => play.errands())
+    this.todo.add(() => chores.tasks())
+    this.todo.add(() =>
+      partyTasks(this.moment.rockets, this.clock.now(), rocketsOf(play.game)),
+    )
+    this.todo.add(() => bottleTasks(this.clock.real(), play.bottlesLeft))
+    this.todoPanel = createTodoPanel(document.querySelector('.play-side')!, {
+      todo: this.todo,
+      far: ({ x, y }) => Math.hypot(x - this.man.x, y - this.man.y) / M,
+      lead: ({ title, at }) => navigation.start(title, at!),
+    })
+  }
+
+  /** All that drives by timetable and can be lent. */
+  private get regulars(): Regular[] {
+    return [...this.post.deliveries, ...(this.service?.vehicles ?? [])]
+  }
+
+  /** Lets the player have what drives by timetable, and clear the snow with it. */
+  private lendRegulars(seconds: number) {
+    const { loans, fleet, man } = this
+    loans.update(this.regulars, seconds, fleet.driven ? null : man, this.view)
+    const v = loans.handed()
+    if (v && !fleet.driven && !this.sitting && fleet.reaches(v, man))
+      this.enter(v)
+    this.clearing.update(fleet, this.clock.real() / 1000)
+    fleet.snowy =
+      !!this.service && this.fallen.cover(this.service.spacing) > 0.15
   }
 
   /** Whoever drives by and hears the whistle stops. */
@@ -817,7 +892,13 @@ export class MapScene extends Scene {
     this.streets = this.service = undefined
     if (!winter) return
     this.service = new Service(this.map, this.trains.closings())
-    this.streets = new StreetSnow(this, this.store, this.map, this.service)
+    this.streets = new StreetSnow(
+      this,
+      this.store,
+      this.map,
+      this.service,
+      this.clearing,
+    )
   }
 
   /** An admin plays, who can do more than others. */
@@ -906,7 +987,6 @@ export class MapScene extends Scene {
     this.fieldsView.draw(this.view, this.coarse, this.moment.season, time)
   }
 
-  /** The light that moves with the water of the streams. */
   /** Leads the player on, and says so on the signpost. */
   private navigate(seconds: number) {
     const { navigation, man, play } = this,
@@ -969,11 +1049,20 @@ export class MapScene extends Scene {
     }
   }
 
-  private drawCurrent(time: number) {
+  /** The fish, and the light that moves with the water of the streams. */
+  private drawCurrent(time: number, seconds: number) {
     const { view, current } = this
     current.clear()
     // From far away the strokes are too fine to see.
     if (this.coarse > 1) return
+    this.shoals.update(seconds, view, this.gear.biting)
+    this.shoals.draw(
+      (x, y, w, h, colour, alpha) =>
+        current
+          .fillStyle(colour, alpha)
+          .fillRect(Math.round(x * PX), Math.round(y * PX), w * PX, h * PX),
+      view,
+    )
     this.map.ripples(
       time / 1000,
       view.x,
@@ -1158,7 +1247,11 @@ export class MapScene extends Scene {
     this.fleet.tick(Math.min(0.1, delta / 1000))
     for (const [colour, strong, lights] of [
       [0x4f9cff, 1, this.fleet.beacons()],
-      [0xffa21c, 0.5, this.service?.beacons() ?? []],
+      [
+        0xffa21c,
+        0.5,
+        [...(this.service?.beacons() ?? []), ...this.clearing.beacons()],
+      ],
     ] as const)
       for (const [x, y] of lights)
         for (const part of [1, 0.7, 0.4])
@@ -1299,7 +1392,11 @@ export class MapScene extends Scene {
       (['A', 'R1', 'L1'] as const).find((name) =>
         list.every(({ button }) => button !== name),
       ) ?? 'B'
-    if (!this.sitting && !fleet.flying && (fleet.driven || fleet.near(man)))
+    if (
+      !this.sitting &&
+      !fleet.flying &&
+      (fleet.driven || fleet.near(man) || this.regular)
+    )
       list.push({
         label: this.verb(),
         button: fleet.driven ? 'B' : free(),
@@ -1481,7 +1578,10 @@ export class MapScene extends Scene {
   private verb() {
     const { fleet, man } = this,
       { driven } = fleet,
-      { kind } = (driven ?? fleet.near(man))!
+      { regular } = this,
+      { kind } = (driven ??
+        (regular ? fleet.regulars.get(regular.name) : fleet.near(man)))!
+    if (driven && kind === 'skates') return 'Ausziehen'
     if ((KINDS[kind] as Kind).open) return driven ? 'Absteigen' : 'Aufsteigen'
     return driven ? 'Aussteigen' : 'Einsteigen'
   }
@@ -1515,7 +1615,20 @@ export class MapScene extends Scene {
     return !seatAt(this.map.seats, x, y)
   }
 
+  /** Puts what is in the bag under the player's feet. */
+  private rideOff(what: Pocket) {
+    const { fleet, man } = this
+    if (!fleet.unpack(what, man)) {
+      this.play.say('Hier ist zu wenig Platz. Geh ein paar Schritte weiter.')
+      return
+    }
+    man.air = 0
+    this.hud!.help(this.help())
+  }
+
   private useGear() {
+    // The same key packs it up again.
+    if (this.fleet.unpacked) this.fleet.stop()
     if (this.handsFree) this.gear.use(this.man)
   }
 
@@ -1674,6 +1787,7 @@ export class MapScene extends Scene {
     else if (this.camping.asleep) this.camping.stop()
     else if (this.camping.busy) return
     else if (this.sitting) this.getUp()
+    else if (this.regular) this.loans.ask(this.regular)
     else if (this.fleet.near(this.man)) this.enter()
     else if (this.camping.deeds()[0]) this.deed(0)
     else if (this.seat) this.sit()
@@ -1705,6 +1819,11 @@ export class MapScene extends Scene {
 
   private pet() {
     this.life.pettable(this.man)?.pet(this.man)
+  }
+
+  /** What drives by timetable and stands or passes right here. */
+  private get regular() {
+    return this.loans.near(this.regulars, this.man)
   }
 
   private enter(near = this.fleet.near(this.man)) {
@@ -1742,6 +1861,7 @@ export class MapScene extends Scene {
             beet: '. G: Vorsatz heben und senken. H: hupen',
             telehandler: '. H: hupen',
             skateboard: '. Leertaste: springen',
+            skates: '. Leertaste: springen',
             bicycle: '. H: klingeln',
             car: '. H: hupen',
             combine: '. G: Vorsatz heben und senken. H: hupen',
@@ -1764,7 +1884,7 @@ export class MapScene extends Scene {
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. J: Aufgaben. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -2491,6 +2611,8 @@ export class MapScene extends Scene {
     this.lens = undefined
     this.aloft.clear()
     this.ears.leave()
+    this.todoPanel?.remove()
+    this.todoPanel = undefined
     this.play.close()
     this.online?.close()
     this.online = undefined
