@@ -87,6 +87,10 @@ class Village extends TextWebSocketHandler {
     private static final Logger log = LoggerFactory.getLogger(Village.class);
     /** Tells the game that there is no room. The standard code 1013 arrives as a protocol error. */
     static final CloseStatus FULL = new CloseStatus(4000, "full");
+    /** Tells the game that the player has to sign in again. */
+    static final CloseStatus SIGNED_OUT = new CloseStatus(4001, "signed out");
+    /** The attribute of a connection that holds the id of the player's account. */
+    static final String ACCOUNT = "account";
     private static final int SEND_TIMEOUT_MILLIS = 5_000;
     private static final int SEND_BUFFER_BYTES = 64 * 1024;
     private static final long SILENCE_NANOS = Duration.ofSeconds(60).toNanos();
@@ -158,6 +162,15 @@ class Village extends TextWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         players.remove(session.getId());
+    }
+
+    /** Sends a player away whose account was blocked or deleted, or has a new password. */
+    void disconnect(long account) {
+        for (Player player : players.values()) {
+            if (player.session.getAttributes().get(ACCOUNT).equals(account)) {
+                close(player, SIGNED_OUT);
+            }
+        }
     }
 
     /** Tells everybody where everybody is, if that has changed. */

@@ -1,12 +1,7 @@
+import { session } from '../account/account'
+import { sheet } from '../sheet'
 import { newId, type Note, notesText, type Place, placeText } from './note'
-import {
-  type Claude,
-  memory,
-  type NoteStore,
-  openStore,
-  Refused,
-  signIn,
-} from './stores'
+import { type Claude, memory, type NoteStore, openStore } from './stores'
 
 const DRAFT = 'muehlhausen-note-draft'
 
@@ -27,17 +22,6 @@ const FORM = `
   <button type="button" class="notes-copy">Alle kopieren</button>
   <textarea class="notes-all" rows="6" readonly aria-label="Alle Notizen" hidden></textarea>`
 
-const LOGIN = `
-  <form class="notes-login">
-    <label for="note-code">Admin-Code</label>
-    <input id="note-code" type="password" autocomplete="current-password" required />
-    <div class="notes-row">
-      <button>Anmelden</button>
-      <button type="button" class="notes-close">Schließen</button>
-    </div>
-    <p class="notes-state" role="status"></p>
-  </form>`
-
 /**
  * Lets admins leave notes in the village. Adds a button to `box`, but only for
  * them, and calls `admin` once it is known that an admin plays. Returns a
@@ -55,25 +39,17 @@ export function createNotes(
   button.textContent = 'Notiz'
 
   const { claude } = window as { claude?: Claude }
-  void openStore(claude, location.hash).then((found) => {
-    if (!found || removed) return
-    let store = found
+  void openStore(claude, session.account).then((store) => {
+    if (!store || removed) return
     const show = () => {
       panel?.remove()
       const close = () => {
         panel?.remove()
         panel = undefined
       }
-      panel =
-        store === 'locked'
-          ? login((opened) => {
-              store = opened
-              admin()
-              show()
-            }, close)
-          : writing(store, place(), close)
+      panel = writing(store, place(), close)
       document.body.append(panel)
-      panel.querySelector<HTMLElement>('input, textarea')!.focus()
+      panel.querySelector<HTMLElement>('textarea')!.focus()
     }
     button.onclick = () => {
       // Otherwise the space bar would press it again later.
@@ -81,7 +57,7 @@ export function createNotes(
       show()
     }
     box.append(button)
-    if (store !== 'locked') admin()
+    admin()
   })
   return () => {
     removed = true
@@ -90,49 +66,8 @@ export function createNotes(
   }
 }
 
-/** A panel that keeps keys and touches from the game below it. */
-function sheet(html: string, close: () => void) {
-  const panel = document.createElement('section')
-  panel.className = 'notes'
-  panel.setAttribute('role', 'dialog')
-  panel.setAttribute('aria-label', 'Notizen')
-  panel.innerHTML = html
-  for (const event of ['keydown', 'mousedown', 'pointerdown', 'touchstart'])
-    panel.addEventListener(event, (e) => {
-      e.stopPropagation()
-      if ((e as KeyboardEvent).key === 'Escape') close()
-    })
-  panel.querySelector<HTMLElement>('.notes-close')!.onclick = close
-  const state = panel.querySelector('.notes-state')!
-  return {
-    panel,
-    say: (text: string) => (state.textContent = text),
-    find: <T extends HTMLElement>(selector: string) =>
-      panel.querySelector<T>(selector)!,
-  }
-}
-
-function login(opened: (store: NoteStore) => void, close: () => void) {
-  const { panel, say, find } = sheet(LOGIN, close)
-  find<HTMLFormElement>('form').onsubmit = async (event) => {
-    event.preventDefault()
-    say('Wird geprüft ...')
-    try {
-      const store = await signIn(find<HTMLInputElement>('input').value.trim())
-      if (panel.isConnected) opened(store)
-    } catch (error) {
-      say(
-        error instanceof Refused
-          ? 'Der Code stimmt nicht.'
-          : 'Der Server antwortet nicht.',
-      )
-    }
-  }
-  return panel
-}
-
 function writing(store: NoteStore, place: Place, close: () => void) {
-  const { panel, say, find } = sheet(FORM, close),
+  const { panel, say, find } = sheet('Notizen', FORM, close),
     text = find<HTMLTextAreaElement>('#note-text'),
     save = find<HTMLButtonElement>('.notes-write button'),
     title = find('h2'),

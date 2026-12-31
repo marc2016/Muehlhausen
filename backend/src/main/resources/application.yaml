@@ -23,7 +23,8 @@ management:
 muehlhausen:
   # How many players can be in the village at once.
   max-players: ${MUEHLHAUSEN_MAX_PLAYERS:50}
-  # How many saved games are kept at most.
-  max-saves: ${MUEHLHAUSEN_MAX_SAVES:10000}
-  # Whoever knows this code may write, read and delete notes. Empty: no notes.
+  # How many accounts there can be at most.
+  max-accounts: ${MUEHLHAUSEN_MAX_ACCOUNTS:10000}
+  # Whoever is signed in and enters this code becomes an admin. Requests for notes may
+  # also carry it instead of a session. Empty: neither is possible.
   admin-code: ${MUEHLHAUSEN_ADMIN_CODE:}

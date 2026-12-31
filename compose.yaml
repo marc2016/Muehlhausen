@@ -3,7 +3,7 @@
 name: muehlhausen
 
 services:
-  # Saved games and notes. The port is for a backend that runs outside of Docker.
+  # Accounts, saved games and notes. The port is for a backend that runs outside of Docker.
   database:
     image: postgres:18-alpine
     environment:
@@ -27,7 +27,7 @@ services:
         condition: service_healthy
     environment:
       MUEHLHAUSEN_DB_HOST: database
-      # Whoever knows this code may leave notes in the village. Empty: nobody.
+      # Whoever is signed in and enters this code becomes an admin. Empty: nobody.
       MUEHLHAUSEN_ADMIN_CODE: ${MUEHLHAUSEN_ADMIN_CODE:-}
       # How many players can be in the village at once.
       MUEHLHAUSEN_MAX_PLAYERS: ${MUEHLHAUSEN_MAX_PLAYERS:-50}

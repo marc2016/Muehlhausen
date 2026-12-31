@@ -1,5 +1,7 @@
 import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
+import { session } from './account/account'
+import { closeAccount, wantsAdmin } from './account/panel'
 import { direction, type Keys, walkKeys } from './controls'
 import type { Visit } from './HouseScene'
 import { type Canvas, type Look, P, person, SEASONS } from './map/art'
@@ -164,10 +166,16 @@ export class MapScene extends Scene {
     this.hud = createHud(this.help(), (by) => this.zoom(by))
     this.nextLook = 0
     this.hud.online(null)
-    this.online = new Connection((players, self) => {
-      this.hud?.online(players && players.length)
-      this.others.receive(players ?? [], self, performance.now())
-    })
+    // Without an account there is no server, or it would not let the player in.
+    if (session.account)
+      this.online = new Connection(
+        (players, self) => {
+          this.hud?.online(players && players.length)
+          this.others.receive(players ?? [], self, performance.now())
+        },
+        () => location.reload(),
+      )
+    if (wantsAdmin()) this.play.account()
     this.removeNotes = createNotes(
       document.querySelector('.hud-place')!,
       () => this.here(),
@@ -209,7 +217,7 @@ export class MapScene extends Scene {
       this.life.creatures,
       this.moment,
     )
-    this.online!.send({ ...this.man, ride: this.fleet.ride })
+    this.online?.send({ ...this.man, ride: this.fleet.ride })
     this.drawFigure(this.figure, P.du, this.man)
     this.figure.image.setVisible(!this.fleet.driven)
     this.walkers = this.others.at(performance.now())
@@ -863,6 +871,7 @@ export class MapScene extends Scene {
     this.others.receive([], null, 0)
     this.guests.clear()
     this.removeNotes?.()
+    closeAccount()
     this.input.keyboard?.off('keydown', this.zoomKey, this)
     this.input.off('wheel', this.zoomWheel, this)
     this.hud?.remove()
