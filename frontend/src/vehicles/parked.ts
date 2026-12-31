@@ -60,14 +60,15 @@ export function parked(ground: Ground, world: World): Vehicle[] {
         ((x * 3 + y * 7) | 0) % 6,
       )
   const long = KINDS.car.size.length
-  for (const { form, x, y, w, h } of world.buildings) {
+  for (const { form, x, y, w, h, back } of world.buildings) {
     const luck = hash(x, y, 90),
       front = (y + h) * M
     if (form === 'garage' && luck < 0.6) {
       const left = (x + w / 2) * M,
-        top = front + long / 2 + 4
+        // Behind the building where the street is, clear of its roof.
+        top = back ? y * M - long / 2 - 14 : front + long / 2 + 4
       // A car in front of a garage does not stand on the street.
-      if (!ground.road(left, top + long / 2))
+      if (!ground.road(left, back ? top - long / 2 : top + long / 2))
         add('car', left, top, luck < 0.3 ? -DOWN : DOWN, ((luck * 60) % 6) | 0)
     }
     if (form === 'scheune' && w >= 13) {
