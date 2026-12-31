@@ -255,6 +255,27 @@ test('others have the names that the server tells', () => {
   expect(others.name(2)).toBe('Anna')
 })
 
+test('everybody else is present once, wherever they went last', () => {
+  const others = new Others()
+  others.dress([
+    { id: 1, account: 10, name: 'Anna' },
+    { id: 2, account: 20, name: 'Ben' },
+    { id: 3, account: 20, name: 'Ben' },
+    { id: 4, account: 10, name: 'Anna' },
+    { id: 5 },
+  ])
+  const all = (x: number) => [1, 2, 3, 4, 5].map((id) => ({ id, ...at(x) }))
+  others.receive(all(0), 1, 0)
+  others.receive(all(8), 1, 100)
+  others.receive([{ id: 2, ...at(8), aboard: 1 }], 1, 200)
+  expect(others.present(10)[0].driver).toBe('Anna')
+  others.receive(all(8), 1, 300)
+  // Neither the player's other device nor whoever has no account.
+  expect(others.present(10)).toEqual([
+    expect.objectContaining({ account: 20, name: 'Ben', x: 8 }),
+  ])
+})
+
 test('nobody wears the clothes of the own figure', () => {
   for (let id = 0; id < 60; id++) {
     expect(lookOf(id)).toEqual(lookOf(id))

@@ -44,6 +44,9 @@ const BACK = 45
 const ALONE = 60 * M
 /** What the player reads stays so long. */
 const READ = 3.5
+/** How fast a bus gets on in the long run, in units, and how long each stop takes. */
+const PACE = 62
+const HALT = 7
 
 const THANKS = ['Danke!', 'Tschüss!', 'Bis die Tage!', 'Schönen Tag noch!']
 const DRIVEN = ['Danke fürs Mitnehmen!', 'Gut gefahren!', 'Tschüss, danke!']
@@ -194,6 +197,42 @@ export class Buses {
     return this.mine
       .filter(({ car }) => this.fleet.hired.has(car))
       .map(({ car }) => car)
+  }
+
+  /**
+   * The stop that is nearest to a place, and in how many seconds the next bus is
+   * likely to be there; null if none is on its way.
+   */
+  next(at: Spot): { stop: BusStop; seconds: number | null } | null {
+    const far = ({ stop }: Shelter) => Math.hypot(stop.x - at.x, stop.y - at.y)
+    if (!this.shelters.length) return null
+    const { stop } = this.shelters.reduce((a, b) => (far(b) < far(a) ? b : a))
+    let seconds: number | null = null
+    for (const bus of this.mine) {
+      if (!bus.service || !bus.way || !this.traffic.serves(bus.car)) continue
+      const { way, calls: list } = bus.service,
+        i = list.findIndex(
+          (_, k) => list[(bus.call + k) % list.length].stop === stop,
+        )
+      if (i < 0) continue
+      const call = list[(bus.call + i) % list.length],
+        long = whole(way),
+        place = (edge: number, along: number) =>
+          way
+            .slice(0, edge)
+            .reduce(
+              (sum, c, k) =>
+                sum + Math.hypot(way[k + 1].x - c.x, way[k + 1].y - c.y),
+              along,
+            ),
+        here = place((bus.from + bus.corner) % way.length, bus.way.along),
+        there = place(call.edge, call.along),
+        // Its front wheels may be a little past the sign while it stands there.
+        left = Math.max(0, ((there - here + 8 * M + long) % long) - 8 * M),
+        time = left / PACE + i * HALT
+      if (seconds === null || time < seconds) seconds = time
+    }
+    return { stop, seconds }
   }
 
   /** How many passengers are in it? */
