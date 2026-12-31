@@ -26,10 +26,10 @@ Gardens at houses SHALL have beds of earth along many of their fences and hedges
 
 #### Scenario: Visit the same garden in winter
 - **WHEN** a player comes to the same garden in January
-- **THEN** no flower blooms, the shrubs stand in the same places, and evergreen ones carry snow
+- **THEN** only a few Christmas roses and snowdrops bloom, the shrubs stand in the same places, and evergreen ones carry snow
 
 ### Requirement: Plants follow the season
-Flowers SHALL bloom only in their season, and in winter only dry stalks, bare shrubs and berries SHALL remain. Shrubs SHALL keep their place in every season.
+Flowers SHALL bloom only in their season. In winter only Christmas roses in gardens and snowdrops in gardens and woods SHALL bloom, and elsewhere only dry stalks, bare shrubs and berries SHALL remain. Shrubs SHALL keep their place in every season.
 
 #### Scenario: Visit a meadow in January
 - **WHEN** a player stands on a meadow in January

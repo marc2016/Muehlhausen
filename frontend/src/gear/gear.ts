@@ -15,6 +15,7 @@ export const DEVICES = [
   'whistle',
   'shovel',
   'axe',
+  'bouquet',
 ] as const
 export type Device = (typeof DEVICES)[number]
 
@@ -30,6 +31,7 @@ export const NAMES: Record<Device, string> = {
   whistle: 'Trillerpfeife',
   shovel: 'Schaufel',
   axe: 'Axt',
+  bouquet: 'Blumenstrauß',
 }
 
 /** What others see of a player's devices. */
@@ -40,6 +42,8 @@ export interface GearSeen {
   on?: true
   /** Is the torch on? */
   lamp?: true
+  /** The numbers of the flowers in the bouquet in hand. */
+  flowers?: number[]
 }
 
 export interface Place {
@@ -72,6 +76,8 @@ export interface Surroundings {
   buried(): boolean
   /** Puts a worm on the hook, if there is one. */
   bait(): boolean
+  /** The numbers of the flowers in the player's bouquet. */
+  bouquet(): number[]
 }
 
 /** The detector notices things from so many units away: 60 metres. */
@@ -264,12 +270,15 @@ export class Gear {
 
   /** What the others are told, or nothing if there is nothing to see. */
   get seen(): GearSeen | undefined {
-    const { held, on, lamp } = this
+    const { on, lamp } = this,
+      flowers = this.held === 'bouquet' ? this.around.bouquet() : [],
+      held = this.held === 'bouquet' && !flowers.length ? null : this.held
     if (!held && !lamp) return undefined
     return {
       ...(held && { held: DEVICES.indexOf(held) }),
       ...(on && { on }),
       ...(lamp && { lamp }),
+      ...(flowers.length && { flowers }),
     }
   }
 

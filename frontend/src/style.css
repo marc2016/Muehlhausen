@@ -1692,6 +1692,11 @@ canvas {
   background: #b8372a;
 }
 
+.play .play-bind:not([hidden]) {
+  display: block;
+  margin-bottom: 12px;
+}
+
 .play-bag summary {
   padding: 8px 0;
   cursor: pointer;

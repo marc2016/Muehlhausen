@@ -15,6 +15,7 @@ import { type Camp, POSES } from './camp/camp'
 import { Camping } from './camp/camping'
 import { type Camper, CampView } from './camp/view'
 import { caption } from './gear/album'
+import { fromNumbers, Gaps, toNumbers } from './flowers/flowers'
 import { castAt, DEVICES, Gear, type GearSeen } from './gear/gear'
 import {
   frameOf,
@@ -96,6 +97,8 @@ import { type Being, HALT, HEARD, Traffic } from './vehicles/traffic'
 
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
+/** So far the player reaches to pick a flower. */
+const REACH = 16
 /** How the button for a jump on foot looks; the space bar does the same. */
 const JUMP = { label: 'Springen', button: 'B', elsewhere: true } as const
 /** On foot this button works while it is held, as the pedals do. */
@@ -182,6 +185,8 @@ export class MapScene extends Scene {
   private man!: Walker
   private life!: Life
   private undergrowth!: Undergrowth
+  /** Where the player has picked flowers. */
+  private readonly gaps = new Gaps()
   private store!: TextureStore
   private fleet!: Fleet
   private trains!: Trains
@@ -371,6 +376,7 @@ export class MapScene extends Scene {
       buried: () => this.treasures.nearest(this.man).far < 14,
       work: (tool) => this.tools.work(tool),
       bait: () => this.tools.bait(),
+      bouquet: () => toNumbers(this.play.game.bouquet ?? []),
       insect: (x, y, reach) => this.undergrowth.catch(x, y, reach),
       winter: () => this.moment.season === 'winter',
       keep: (what) => this.play.caught(what),
@@ -437,7 +443,7 @@ export class MapScene extends Scene {
       this,
       this.store,
       this.map,
-      (x, y) => this.fields.at(x, y).soil !== 'none',
+      (x, y) => this.gaps.has(x, y) || this.fields.at(x, y).soil !== 'none',
     )
     this.fleet = new Fleet(this, this.store, this.map, world)
     this.fields = new Fields(this.map)
@@ -1199,6 +1205,12 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.pet(),
       })
+    if (free() !== 'B' && this.flower)
+      list.push({
+        label: 'Pflücken',
+        button: free(),
+        run: () => this.pickFlower(),
+      })
     const device = this.handsFree && this.gear.label(this.moment.night > 0.1)
     if (device)
       list.push({ label: device, button: 'L2', run: () => this.useGear() })
@@ -1533,7 +1545,8 @@ export class MapScene extends Scene {
     else if (this.fleet.near(this.man)) this.enter()
     else if (this.camping.deeds()[0]) this.deed(0)
     else if (this.seat) this.sit()
-    else this.pet()
+    else if (this.life.pettable(this.man)) this.pet()
+    else this.pickFlower()
   }
 
   private get sitting() {
@@ -1561,6 +1574,18 @@ export class MapScene extends Scene {
 
   private pet() {
     this.life.pettable(this.man)?.pet(this.man)
+  }
+
+  /** The flower that the player can pick. */
+  private get flower() {
+    return this.handsFree ? this.undergrowth.flower(this.man, REACH) : undefined
+  }
+
+  private pickFlower() {
+    const { flower } = this
+    if (!flower) return
+    this.gaps.add(flower.x, flower.y)
+    this.play.picked(flower.name)
   }
 
   private enter(near = this.fleet.near(this.man)) {
@@ -1620,7 +1645,7 @@ export class MapScene extends Scene {
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln, Blumen pflücken. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -1825,11 +1850,13 @@ export class MapScene extends Scene {
     if (!device) return plain
     // The torch in hand is on when its light is.
     const on = !!(device === 'torch' ? gear!.lamp : gear?.on),
-      key = `${device}${on}`
+      flowers = device === 'bouquet' ? fromNumbers(gear!.flowers) : [],
+      key = `${device}${on}${flowers.join()}`
     let held = this.holding.get(plain)
     if (!held) this.holding.set(plain, (held = new Map()))
     let c = held.get(key)
-    if (!c) held.set(key, (c = carrying(plain, look, man.side, device, on)))
+    if (!c)
+      held.set(key, (c = carrying(plain, look, man.side, device, on, flowers)))
     return c
   }
 

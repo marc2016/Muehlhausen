@@ -1,4 +1,5 @@
 import type { Canvas } from '../map/art'
+import type { FlowerName } from '../map/plants'
 import { type Thing, picture } from '../play/things'
 import type { Album, Photo } from './album'
 import { CATCHES, type Catch } from './catches'
@@ -21,15 +22,19 @@ export function copy(from: Canvas, scale: number): HTMLCanvasElement {
 export function deviceButtons(
   held: Device | null,
   take: (device: Device | null) => void,
+  bouquet: readonly FlowerName[] = [],
 ): HTMLElement[] {
-  return DEVICES.map((device) => {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.setAttribute('aria-pressed', String(device === held))
-    button.append(copy(icon(device), 1), NAMES[device])
-    button.onclick = () => take(device === held ? null : device)
-    return button
-  })
+  // There is no bouquet before the player has bound one.
+  return DEVICES.filter((device) => device !== 'bouquet' || bouquet.length).map(
+    (device) => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.setAttribute('aria-pressed', String(device === held))
+      button.append(copy(icon(device, bouquet), 1), NAMES[device])
+      button.onclick = () => take(device === held ? null : device)
+      return button
+    },
+  )
 }
 
 /** What was caught, and what is still unknown. */

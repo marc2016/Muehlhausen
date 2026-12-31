@@ -9,6 +9,8 @@ import {
   put,
   R,
 } from '../map/art'
+import { bouquet, bouquetIcon } from '../flowers/bouquet'
+import type { FlowerName } from '../map/plants'
 import type { Side } from '../map/player'
 import type { Device } from './gear'
 
@@ -89,7 +91,7 @@ function kite(g: Ctx, x: number, y: number, r: number) {
   }
 }
 
-const ICONS: Record<Device, Draw> = {
+const ICONS: Record<Exclude<Device, 'bouquet'>, Draw> = {
   torch: (g) => {
     R(g, 1, 6, 9, 4, RED)
     R(g, 1, 6, 9, 1, '#ef7a62')
@@ -173,7 +175,11 @@ const ICONS: Record<Device, Draw> = {
 const icons = new Map<Device, Canvas>()
 
 /** The picture of a device in the bag. */
-export function icon(device: Device): Canvas {
+export function icon(
+  device: Device,
+  flowers: readonly FlowerName[] = [],
+): Canvas {
+  if (device === 'bouquet') return bouquetIcon(flowers)
   let c = icons.get(device)
   if (!c) {
     const [d, g] = mk(16, 16)
@@ -197,6 +203,7 @@ function hold(
   side: 0 | 2 | 3,
   on: boolean,
   { shirt, skin }: Look,
+  flowers: readonly FlowerName[],
 ) {
   const arm = (x0: number, y0: number, x1: number, y1: number) => {
       line(g, x0, y0, x1, y1, 2.5, shirt)
@@ -318,6 +325,10 @@ function hold(
       line(g, aside ? 9 : 10, -20, sx - 0.5, sy, 0.5, GREY)
       if (!on) R(g, sx - 0.5, sy, 1, 5, '#6b5a50')
       break
+    case 'bouquet':
+      up()
+      bouquet(g, aside ? 11 : 12, -19, flowers)
+      break
     case 'whistle': {
       // In the mouth, or on a ribbon in front of the chest.
       const x = aside ? (on ? 7 : 3) : -1.5,
@@ -341,12 +352,13 @@ export function carrying(
   side: Side,
   device: Device,
   on: boolean,
+  flowers: readonly FlowerName[] = [],
 ): Canvas {
   const [tool, t] = mk(W - 2, H - 2),
     [c, g] = mk(W, H)
   t.translate(W / 2 - 1, H - 6)
   if (side === 1) t.scale(-1, 1)
-  hold(t, device, side === 1 ? 2 : side, on, look)
+  hold(t, device, side === 1 ? 2 : side, on, look, flowers)
   const edged = outline(tool),
     figure = () => put(g, body, (W - body.w) / 2, FEET - body.h),
     /** Whoever turns their back hides what is in front of them. */

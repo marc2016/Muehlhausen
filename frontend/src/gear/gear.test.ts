@@ -38,6 +38,7 @@ const village = (more: Partial<Surroundings> = {}) => ({
   work: () => ({ label: 'Graben', run: vi.fn() }),
   buried: () => false,
   bait: () => false,
+  bouquet: () => [],
   ...more,
 })
 const run = (gear: Gear, seconds: number, at = man, free = true) => {

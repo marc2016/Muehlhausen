@@ -77,12 +77,13 @@ class Village extends TextWebSocketHandler {
         }
     }
 
-    /** The device a player holds, whether it is in use, and whether their torch is on. The games know what the number stands for. */
+    /** The device a player holds, whether it is in use, whether their torch is on, and the flowers in their bouquet. The games know what the numbers stand for. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Gear(Integer held, Boolean on, Boolean lamp) {
+    record Gear(Integer held, Boolean on, Boolean lamp, List<Integer> flowers) {
 
         boolean valid() {
-            return held == null || held >= 0 && held < 100;
+            return (held == null || held >= 0 && held < 100)
+                && (flowers == null || flowers.size() <= 12 && flowers.stream().allMatch(one -> one != null && one >= 0 && one < 1000));
         }
     }
 
