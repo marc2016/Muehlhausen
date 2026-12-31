@@ -14,6 +14,8 @@ export interface Hud {
   /** How many players are online, or null when there is no connection. */
   online(players: number | null): void
   hideHelp(): void
+  /** Lets an admin go to a place on the map of the village. */
+  teleport(go: (x: number, y: number) => void): void
   /** Shows a button for what the player can do here, or none. */
   action(label: string | null, run?: () => void): void
   remove(): void
@@ -85,6 +87,7 @@ export function createHud(help: string): Hud {
       if (label && button.textContent !== label) button.textContent = label
       button.hidden = !label
     },
+    teleport: (go) => (village.go = go),
     hideHelp: () => (tip.hidden = true),
     remove() {
       village.remove()

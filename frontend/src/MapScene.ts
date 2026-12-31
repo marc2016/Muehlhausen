@@ -125,8 +125,10 @@ export class MapScene extends Scene {
       this.hud?.online(players && players.length)
       this.others.receive(players ?? [], self, performance.now())
     })
-    this.removeNotes = createNotes(document.querySelector('.hud-place')!, () =>
-      this.here(),
+    this.removeNotes = createNotes(
+      document.querySelector('.hud-place')!,
+      () => this.here(),
+      () => this.hud?.teleport((x, y) => this.teleport(x, y)),
     )
     this.placed.x = Infinity
     this.resize()
@@ -220,7 +222,7 @@ export class MapScene extends Scene {
     )
   }
 
-  /** A loaded game may have put the player elsewhere, also inside a vehicle. */
+  /** A loaded game or an admin may have put the player elsewhere, also inside a vehicle. */
   private settle() {
     const { fleet, man } = this,
       { driven } = fleet
@@ -481,6 +483,16 @@ export class MapScene extends Scene {
       map.street(this.man.x, this.man.y) || 'Mühlhausen',
       map.height(this.man.x, this.man.y),
     )
+  }
+
+  /** Takes an admin to another place, out of a vehicle or a house. */
+  private teleport(x: number, y: number) {
+    if (this.scene.isActive('house')) {
+      this.scene.stop('house')
+      this.scene.wake()
+    }
+    Object.assign(this.man, { x, y, side: 0, step: 0 })
+    this.cameras.main.fadeIn(200)
   }
 
   /** Where the player stands, for a note. */
