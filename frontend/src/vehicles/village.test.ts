@@ -21,8 +21,15 @@ const world = JSON.parse(
   })
 
 test('everything that has a place of its own finds room on the real map', () => {
-  const { vehicles } = new Fleet({} as Scene, {} as TextureStore, map, world),
-    count = (kind: KindName) => vehicles.filter((v) => v.kind === kind).length,
+  const { vehicles, buses } = new Fleet(
+      {} as Scene,
+      {} as TextureStore,
+      map,
+      world,
+    ),
+    // The buses of the line are somewhere else every time.
+    count = (kind: KindName) =>
+      vehicles.filter((v) => v.kind === kind && !buses.includes(v)).length,
     // What stands in the way is left out without a word.
     twice: KindName[] = ['tow', 'bus', 'fire'],
     once: KindName[] = [

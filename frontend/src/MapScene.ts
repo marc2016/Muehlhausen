@@ -115,6 +115,7 @@ import { Fleet } from './vehicles/fleet'
 import type { Vehicle } from './vehicles/parked'
 import type { Pocket } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
+import { Buses } from './vehicles/buses'
 import { Loans, type Regular } from './vehicles/loans'
 import { along, Navigation, type Traveller } from './navigation/navigation'
 import {
@@ -238,6 +239,7 @@ export class MapScene extends Scene {
   private fleet!: Fleet
   private trains!: Trains
   private traffic!: Traffic
+  private buses!: Buses
   private post!: Post
   private loans!: Loans
   /** What players clear themselves. */
@@ -568,6 +570,8 @@ export class MapScene extends Scene {
         },
       },
     )
+    this.buses = new Buses(this.map, this.fleet, this.traffic, this.life)
+    this.buses.onOpen = () => sound.effect('carDoor', 0.6)
     this.loans = new Loans(
       this.fleet,
       this.life.net,
@@ -812,6 +816,7 @@ export class MapScene extends Scene {
       [
         ...this.life.view(),
         ...this.traffic.view(this.man),
+        ...this.buses.view(),
         ...trains,
         ...service,
         ...this.clearing.view(this.fleet.snowy),
@@ -897,7 +902,7 @@ export class MapScene extends Scene {
     this.jobButton = createJobButton(this.jobs)
   }
 
-  /** Moves the cars of the villagers on, and lets the player have one. */
+  /** Moves the horses that somebody leads, and draws their reins. */
   private leadHorses(seconds: number) {
     const { horses, view, man } = this
     horses.load(this.play.game.horses)
@@ -937,10 +942,12 @@ export class MapScene extends Scene {
     }
   }
 
+  /** Moves the cars of the villagers on, and lets the player have one. */
   private runTraffic(seconds: number) {
     const { traffic, fleet, man, life } = this,
+      waiting = new Set<object>(this.buses.waiting),
       others: Being[] = life.creatures.filter(
-        (c) => c.girth && !c.gone && c.height < 10,
+        (c) => c.girth && !c.gone && c.height < 10 && !waiting.has(c),
       )
     for (const [, { x, y }] of this.horses.reins(man, this.walkers))
       others.push({ x, y })
@@ -949,6 +956,8 @@ export class MapScene extends Scene {
       others.push({ x, y, player: true })
       if (gear?.on && heldOf(gear.held) === 'whistle') this.halt({ x, y })
     }
+    this.buses.update(seconds, this.view)
+    life.visitors = [...this.post.couriers, ...this.buses.waiting]
     traffic.update(
       seconds,
       fleet.ridden ? null : man,
@@ -1098,7 +1107,7 @@ export class MapScene extends Scene {
           ...guests.map(([, guest]) => guest),
         ],
         walkers: life.creatures.filter(
-          (c) => c.girth && !c.gone && !life.visitors.includes(c),
+          (c) => c.girth && !c.gone && !(post.couriers as object[]).includes(c),
         ),
       },
     )
@@ -2178,6 +2187,7 @@ export class MapScene extends Scene {
             tow: ' Autos aufladen: rückwärts heranfahren und halten',
             offroader: ' Pferdeanhänger: rückwärts heranfahren',
             pickup: ' Pferdeanhänger: rückwärts heranfahren',
+            bus: ' An einer Haltestelle halten: Leute steigen ein und aus',
             sweeper: ' Langsam über verstopfte Gullys fahren',
           }
         : {
@@ -2195,7 +2205,7 @@ export class MapScene extends Scene {
             offroader: HORSE_TRAILER,
             pickup: HORSE_TRAILER,
             combine: '. G: Vorsatz heben und senken. H: hupen',
-            bus: '. H: hupen',
+            bus: '. An einer Haltestelle halten: Leute steigen ein und aus. H: hupen',
             fire: SIREN,
             police: SIREN,
             policeVan: SIREN,

@@ -236,6 +236,21 @@ export class Life {
     this.passers.push(passer)
   }
 
+  /** A passer-by who is near enough to go to a place; then no more one of these. */
+  recruit(at: { x: number; y: number }, far: number): Passer | undefined {
+    const i = this.passers.findIndex((p) => p.idle && p.distance(at) < far)
+    return i < 0 ? undefined : this.passers.splice(i, 1)[0]
+  }
+
+  /** Somebody who is on this street, for a place that nobody has seen yet. */
+  stranger([from, to]: [Corner, Corner], unlike: Passer[] = []) {
+    let person = Math.floor(this.random() * PEOPLE.length)
+    for (let i = 0; i < PEOPLE.length; i++)
+      if (unlike.some((p) => p.person === person))
+        person = (person + 1) % PEOPLE.length
+    return new Passer(this.map, this.random, from, to, person, this.air)
+  }
+
   /**
    * Finds somebody nearby who walks to a place, or who comes along out of view.
    * Null if nobody can get there.

@@ -924,3 +924,24 @@ test('an off-roader pulls a small horse trailer, but nothing heavier', () => {
   puller.tows!.horses = [0]
   expect(topSpeed()).toBeLessThan(empty * 0.9)
 })
+
+test('a tractor pulls the large horse trailer', () => {
+  const fleet = meadow(),
+    [first] = fleet.vehicles,
+    { size } = KINDS.tractor,
+    tractor: Vehicle = { ...first, kind: 'tractor', size, tows: undefined },
+    own = KINDS.horseVan.size,
+    reach = size.hitch! - own.eye!,
+    van: Vehicle = {
+      ...first,
+      kind: 'horseVan',
+      size: own,
+      x: first.x + Math.cos(first.angle) * reach,
+      y: first.y + Math.sin(first.angle) * reach,
+    }
+  fleet.vehicles.splice(0, 1, tractor, van)
+  fleet.enter(tractor)
+  expect(fleet.coupling).toBe('hitch')
+  fleet.couple()
+  expect(tractor.tows).toBe(van)
+})
