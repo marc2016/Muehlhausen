@@ -322,6 +322,8 @@ export function roofOf(b: Building, id: number): Roof | null {
 /** Garages and halls: the depth of the roof and the height of the wall. */
 export function shedFrame(b: Building) {
   const hall = b.form === 'halle'
+  // Only the roof shows, down to the roof of the garage in front of it.
+  if (b.rear) return { wh: 12, D: b.h * 8 }
   return { wh: hall ? 40 : 24, D: Math.max(12, b.h * 8 - (hall ? 24 : 12)) }
 }
 export function house(
@@ -925,9 +927,18 @@ export const PROPS: Record<string, Draw> = {
     return [28, 6]
   },
   vegetables(g: Ctx, _: Season, sn: boolean) {
-    R(g, 0, 0, 36, 22, sn ? '#cddcec' : '#7b5133')
+    R(g, 0, 0, 36, 22, '#7b5133')
     for (let r = 0; r < 4; r++) {
-      R(g, 0, r * 6 + 4, 36, 1, sn ? '#b7cbe2' : '#5f3c26')
+      R(g, 0, r * 6 + 4, 36, 1, '#5f3c26')
+      // Snow lies on the rows, the earth shows between them, and some kale is left.
+      if (sn) {
+        R(g, 0, r * 6, 36, 4, '#f4f8fd')
+        R(g, 0, r * 6 + 3, 36, 1, '#cddcec')
+        for (let i = r % 2; i < 6; i += 2) {
+          R(g, 3 + i * 6, r * 6 + 1, 3, 3, '#4d8a4a')
+          R(g, 3 + i * 6, r * 6, 3, 1, '#fff')
+        }
+      }
       if (!sn)
         for (let i = 0; i < 6; i++) {
           R(g, 2 + i * 6, r * 6, 4, 4, r % 2 ? '#58a045' : '#7cc24c')

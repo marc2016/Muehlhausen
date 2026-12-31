@@ -56,3 +56,10 @@ The vehicles SHALL drive at no more than about 30 km/h, however large the map is
 #### Scenario: The map grows
 - **WHEN** streets are added to the map
 - **THEN** each lane has its turn less often, and the vehicles are neither faster nor more
+
+### Requirement: Players clear streets
+A snow plough that a player drives forwards SHALL clear the snow from the street under its blade and spread salt, for all who see it, and SHALL have its yellow lights on.
+
+#### Scenario: Drive a plough
+- **WHEN** a player drives a borrowed plough along a snowy street
+- **THEN** a cleared lane with salt is behind it, which slowly turns white again

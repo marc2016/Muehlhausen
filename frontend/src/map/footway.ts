@@ -153,8 +153,11 @@ export function footway(
   map: GameMap & Obstacles,
   from: Spot,
   goals: Spot[],
+  tries = TRIES,
 ): Spot[] | null {
-  const around = map.around?.(from.x, from.y, SIGHT) ?? map
+  // Whoever looks harder gets further, and past more vehicles.
+  const sight = tries > TRIES ? 3 * SIGHT : SIGHT,
+    around = map.around?.(from.x, from.y, sight) ?? map
   const wide = Math.ceil((map.W * M) / GRID) + 1,
     cell = (p: Spot) => [Math.round(p.x / GRID), Math.round(p.y / GRID)],
     spot = (key: number): Spot => ({
@@ -190,7 +193,7 @@ export function footway(
       cost.set(key, far * VERGE)
       open.push(far * VERGE + left(a, b) * HASTE, key)
     }
-  for (let n = 0; n < TRIES; n++) {
+  for (let n = 0; n < tries; n++) {
     const next = open.pop()
     if (!next) return null
     const key = next[1]
