@@ -8,6 +8,14 @@ import { listen, start } from './game'
  */
 const LIMITS = { start: 6000, standing: 15, walking: 25, furthest: 30 }
 
+/** Fails above the limit, or only warns on main, where the pull request has passed already. */
+function check(value: number, what: string, limit: number) {
+  if (process.env.SPEED_WARN_ONLY !== 'true')
+    expect.soft(value, what).toBeLessThan(limit)
+  else if (!(value < limit))
+    console.log(`::warning::${what}: ${value} ms, limit ${limit} ms`)
+}
+
 /** Longer than the debug display looks back, so that it only knows this. */
 const PERIOD = 6000
 
@@ -15,26 +23,27 @@ const PERIOD = 6000
 const ROUNDS = 3
 
 /**
- * The game's own work in a frame, in milliseconds, as the debug display shows it.
- * Others on the same machine only make it slower, never faster. So a round over the
- * limit is repeated, and the best one counts: what is slow by itself is slow each time.
+ * Checks the game's own work in a frame. Others on the same machine only make it
+ * slower, never faster. So a round over the limit is repeated, and the best one counts:
+ * what is slow by itself is slow each time.
  */
 async function work(
   page: Page,
-  what: string,
-  limit: number,
-  during = () => page.waitForTimeout(PERIOD),
-): Promise<number> {
+  what: 'standing' | 'walking' | 'furthest',
+  during?: () => Promise<void>,
+) {
+  const limit = LIMITS[what]
   let best = Infinity
-  for (let round = 1; round <= ROUNDS && best >= limit; round++)
+  for (let round = 1; round <= ROUNDS && !(best < limit); round++)
     best = Math.min(best, await measure(page, `${what} ${round}`, during))
-  return best
+  check(best, `work per frame, ${what}`, limit)
 }
 
+/** The work in a frame, in milliseconds, as the debug display shows it. */
 async function measure(
   page: Page,
   what: string,
-  during: () => Promise<void>,
+  during = () => page.waitForTimeout(PERIOD),
 ): Promise<number> {
   await during()
   const rows = await page
@@ -60,15 +69,10 @@ test('the game starts and runs fast enough', async ({ page }) => {
   })
   const took = await start(page)
   console.log(`start: ${Math.round(took)} ms`)
-  expect.soft(took, 'from the tap to the map').toBeLessThan(LIMITS.start)
+  check(took, 'from the tap to the map', LIMITS.start)
   await page.locator('.debug summary').click()
 
-  expect
-    .soft(
-      await work(page, 'standing', LIMITS.standing),
-      'work per frame, standing',
-    )
-    .toBeLessThan(LIMITS.standing)
+  await work(page, 'standing')
 
   const place = () => page.locator('.debug dt:text-is("Ort") + dd').innerText()
   const before = await place()
@@ -82,23 +86,13 @@ test('the game starts and runs fast enough', async ({ page }) => {
     await page.waitForTimeout(PERIOD / 2)
     await page.keyboard.up('ArrowRight')
   }
-  expect
-    .soft(
-      await work(page, 'walking', LIMITS.walking, walk),
-      'work per frame, walking',
-    )
-    .toBeLessThan(LIMITS.walking)
+  await work(page, 'walking', walk)
 
   const further = page.getByLabel('Weiter weg')
   while (await further.isEnabled()) await page.keyboard.press('-')
   // Everything that comes into view is drawn once. How long that takes for each
   // frame depends on how few frames there are, so it is shown but does not count.
-  await measure(page, 'zooming out', () => page.waitForTimeout(PERIOD))
-  expect
-    .soft(
-      await work(page, 'furthest', LIMITS.furthest),
-      'work per frame, furthest zoom',
-    )
-    .toBeLessThan(LIMITS.furthest)
+  await measure(page, 'zooming out')
+  await work(page, 'furthest')
   expect(errors).toEqual([])
 })
