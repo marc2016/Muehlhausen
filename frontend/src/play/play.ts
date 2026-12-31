@@ -4,12 +4,15 @@ import { session } from '../account/account'
 import { openAccount } from '../account/panel'
 import { openBuilder } from '../avatar/builder'
 import { undress } from '../avatar/own'
+import { bouquetIcon, flowerIcon } from '../flowers/bouquet'
+import { bind, FLOWERS, missing } from '../flowers/flowers'
 import { seatAt } from '../map/bench'
 import { Album, type Photo } from '../gear/album'
 import { type Catch, CATCHES, isFish } from '../gear/catches'
 import type { Held } from '../gear/held'
 import type { Canvas } from '../map/art'
 import { type GameMap, type Item, M } from '../map/map'
+import type { FlowerName } from '../map/plants'
 import { fits, type Walker } from '../map/player'
 import { sound } from '../sound/sound'
 import type { Task } from '../todo/todo'
@@ -113,6 +116,7 @@ export class Play {
       avatar: () => openBuilder('Abbrechen'),
       take: (held) => this.hold(held),
       unwrap: () => this.unwrap(),
+      bind: () => this.bind(),
     })
     this.shop = createShopPanel({
       game: () => this.saves.game,
@@ -313,6 +317,19 @@ export class Play {
     return coins
   }
 
+  /** Puts a flower into the bag. */
+  picked(name: FlowerName) {
+    const flowers = (this.game.flowers ??= {})
+    flowers[name] = (flowers[name] ?? 0) + 1
+    this.keep()
+    sound.effect('find')
+    const few = missing(this.game)
+    this.tell(
+      `${FLOWERS[name]} gepflückt. ${few ? `Noch ${few} bis zum Strauß.` : 'In der Tasche kannst du einen Strauß binden.'}`,
+      flowerIcon(name),
+    )
+  }
+
   photographed(photo: Photo) {
     const kept = this.album.add(photo)
     this.panel.say(
@@ -377,6 +394,14 @@ export class Play {
     this.saved = { x, y, next: 0 }
     this.shop.show(null)
     this.take(game.device === undefined ? 'torch' : game.device)
+  }
+
+  private bind() {
+    const { game } = this.saves
+    if (!bind(game)) return
+    this.hold('bouquet')
+    sound.effect('accept')
+    this.tell('Dein Blumenstrauß ist fertig.', bouquetIcon(game.bouquet!))
   }
 
   keep() {

@@ -1,5 +1,7 @@
 import { type Catch, isCatch } from '../gear/catches'
 import { type CampSaved, readCamp } from '../camp/camp'
+import { isFlower, MOST, type Picked } from '../flowers/flowers'
+import type { FlowerName } from '../map/plants'
 import { type Held, isHeld } from '../gear/held'
 import { readShop, type ShopSaved } from './goods'
 import { isKnown } from './merge'
@@ -41,6 +43,9 @@ export interface Game {
   shop?: ShopSaved
   /** How many jobs were done with each kind of vehicle. */
   jobs?: Partial<Record<string, number>>
+  /** The flowers that were picked and are not in the bouquet. */
+  flowers?: Picked
+  bouquet?: FlowerName[]
 }
 
 /** So many treasures are buried at the same time. */
@@ -126,6 +131,16 @@ export function readGame(value: unknown): Game | null {
       game.treasures.every(isCount) && { treasures: [...game.treasures] }),
     ...(isCount(game.worms) && { worms: Math.min(MOST_WORMS, game.worms) }),
     ...(isCount(game.rockets) && { rockets: game.rockets }),
+    ...(game.flowers && {
+      flowers: Object.fromEntries(
+        Object.entries(game.flowers).filter(
+          ([name, count]) => isFlower(name) && isCount(count),
+        ),
+      ),
+    }),
+    ...(Array.isArray(game.bouquet) && {
+      bouquet: game.bouquet.filter(isFlower).slice(0, MOST),
+    }),
     ...(game.shop && { shop: readShop(game.shop) }),
     ...(game.jobs && {
       jobs: Object.fromEntries(
