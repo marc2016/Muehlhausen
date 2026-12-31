@@ -10,6 +10,7 @@
     "lint": "oxlint --deny-warnings",
     "typecheck": "tsc",
     "test": "vitest run",
+    "test:browser": "npm run build && playwright test",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
@@ -18,6 +19,7 @@
     "phaser": "^4.3.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@types/node": "^26.6.12",
     "oxlint": "^1.100.0",
     "prettier": "^3.10.3",

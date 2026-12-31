@@ -41,7 +41,7 @@ export class Undergrowth {
     flowers: [] as Plant[],
     water: [] as { x: number; y: number }[],
   }
-  private last = { x: Infinity, y: 0, w: 0, coarse: 0 }
+  private last = { x: Infinity, y: 0, right: 0, bottom: 0, coarse: 0 }
   private frame = 0
 
   constructor(
@@ -72,11 +72,18 @@ export class Undergrowth {
     if (
       Math.abs(view.x - last.x) > EDGE / 2 ||
       Math.abs(view.y - last.y) > EDGE / 2 ||
-      view.w !== last.w ||
+      Math.abs(view.x + view.w - last.right) > EDGE / 2 ||
+      Math.abs(view.y + view.h - last.bottom) > EDGE / 2 ||
       coarse !== last.coarse
     ) {
       if (coarse !== last.coarse) this.hide()
-      this.last = { x: view.x, y: view.y, w: view.w, coarse }
+      this.last = {
+        x: view.x,
+        y: view.y,
+        right: view.x + view.w,
+        bottom: view.y + view.h,
+        coarse,
+      }
       this.collect(view, coarse)
     }
     this.air.clear()

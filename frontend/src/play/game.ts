@@ -2,12 +2,18 @@ import { type Catch, isCatch } from '../gear/catches'
 import { type CampSaved, readCamp } from '../camp/camp'
 import { type Device, DEVICES } from '../gear/gear'
 import { readShop, type ShopSaved } from './goods'
+import { isKnown } from './merge'
 import { isFood, type Pantry } from './pantry'
 
 /** What is kept of a player's game between visits. */
 export interface Game {
   /** Rises with every save, so that the newer of two copies is known. */
   revision: number
+  /**
+   * Which visits are part of this copy, each with the revision it sent last. A visit whose
+   * message arrived, but not the answer, finds out here.
+   */
+  devices?: Record<string, number>
   /** Where the player stands; missing before the first step. */
   place?: { x: number; y: number }
   /** The numbers of the things found. */
@@ -25,8 +31,16 @@ export interface Game {
   /** How much food of each kind there is. */
   pantry?: Pantry
   camp?: CampSaved
+  /** How often each of the buried treasures was dug up. */
+  treasures?: number[]
+  /** Bait for the fishing rod. */
+  worms?: number
   shop?: ShopSaved
 }
+
+/** So many treasures are buried at the same time. */
+export const SLOTS = 12
+export const MOST_WORMS = 20
 
 /** How many errands are offered at the same time. */
 export const OFFERS = 3
@@ -40,7 +54,10 @@ export const newGame = (): Game => ({
 const isCount = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) >= 0
 
-/** Reads a saved game. Returns null if it is none. */
+/**
+ * Reads a saved game. Returns null if it is none. Parts from a newer version of the game
+ * stay in it, so that an old page that is still open does not remove them.
+ */
 export function readGame(value: unknown): Game | null {
   const game = value as Game | null,
     errands = game?.errands,
@@ -61,7 +78,15 @@ export function readGame(value: unknown): Game | null {
   )
     return null
   return {
+    ...Object.fromEntries(
+      Object.entries(game).filter(([part]) => !isKnown(part)),
+    ),
     revision: game.revision,
+    ...(game.devices && {
+      devices: Object.fromEntries(
+        Object.entries(game.devices).filter(([, sent]) => isCount(sent)),
+      ),
+    }),
     ...(place && { place: { x: place.x, y: place.y } }),
     finds: [...new Set(game.finds)],
     errands: { done: [...errands.done], active: errands.active },
@@ -84,6 +109,10 @@ export function readGame(value: unknown): Game | null {
       ),
     }),
     ...(game.camp && { camp: readCamp(game.camp) }),
+    ...(Array.isArray(game.treasures) &&
+      game.treasures.length === SLOTS &&
+      game.treasures.every(isCount) && { treasures: [...game.treasures] }),
+    ...(isCount(game.worms) && { worms: Math.min(MOST_WORMS, game.worms) }),
     ...(game.shop && { shop: readShop(game.shop) }),
   }
 }

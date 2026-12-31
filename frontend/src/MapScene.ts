@@ -44,6 +44,13 @@ import {
   type Walker,
   walk,
 } from './map/player'
+import { FELLABLE } from './marks/kinds'
+import { Marks, stageAt, type Stage } from './marks/marks'
+import { choosePlant } from './marks/panel'
+import { soft } from './marks/soft'
+import { Tools } from './marks/tools'
+import { Treasures } from './marks/treasures'
+import { MarksView } from './marks/view'
 import { Post } from './map/post'
 import { pose } from './map/poses'
 import { drawStrike, Puddles, Rain, Splashes } from './map/rain'
@@ -56,6 +63,7 @@ import { Fallen, StreetSnow } from './map/streetsnow'
 import { TextureStore } from './map/textures'
 import { Trains } from './map/trains'
 import { Undergrowth } from './map/undergrowth'
+import { Glide } from './map/glide'
 import {
   clouded,
   drift,
@@ -95,8 +103,6 @@ const RUN: Action = {
   elsewhere: true,
   run: () => {},
 }
-/** Fields on which nobody camps. */
-const CROP = new Set(['wheat', 'maize', 'beet', 'furrow', 'pitch'])
 /** Milliseconds of each picture for drawing what a wide view still lacks. */
 const BUDGET = 11
 /** Two fingers have to move this much apart or together for the next step. */
@@ -200,6 +206,18 @@ export class MapScene extends Scene {
   private campsKnown = ''
   /** When the fires crackle and the guitars sound again, in seconds. */
   private heard = { fire: 0, guitar: 0 }
+  /** What the players have changed in the village. */
+  private marks!: Marks
+  private tools!: Tools
+  private treasures!: Treasures
+  private readonly marksView = new MarksView()
+  private readonly marked = new Map<object, Shown>()
+  /** The trees that can be felled, by their place in units. */
+  private fellable = new Map<string, World['things'][number]>()
+  private closePlants?: () => void
+  private felled = 0
+  /** What was last looked at, and when to look again. */
+  private trees = { version: -1, next: 0 }
   private gear!: Gear
   private readonly gearEffects = new GearEffects()
   /** Pictures of kites and floats, and what is painted under and above the night. */
@@ -219,7 +237,7 @@ export class MapScene extends Scene {
   /** The part of the map in view, in units. */
   private view = { x: 0, y: 0, w: 0, h: 0 }
   /** Where the things were last put into the scene, and when to do it again. */
-  private placed = { x: Infinity, y: 0, next: 0 }
+  private placed = { x: Infinity, y: 0, right: 0, bottom: 0, next: 0 }
   private frame = 0
   private readonly clock = new VillageClock(location.search)
   private moment!: Moment
@@ -259,6 +277,7 @@ export class MapScene extends Scene {
   private steps: Zoom[] = [{ coarse: 1, size: 1 }]
   /** Which of the steps is shown; 0 is the nearest. */
   private step = 0
+  private readonly glide = new Glide()
   private pinch = 0
   /** Sat down while walking: that key or finger has to be let go first. */
   private settling = false
@@ -306,7 +325,11 @@ export class MapScene extends Scene {
       say: (text, what) => this.play.say(text, what),
       sound: (effect, volume) => sound.effect(effect, volume),
       water: (x, y) => this.openWater(x, y),
-      find: () => this.play.nearestFind(),
+      find: () =>
+        Math.min(this.play.nearestFind(), this.treasures.nearest(this.man).far),
+      buried: () => this.treasures.nearest(this.man).far < 14,
+      work: (tool) => this.tools.work(tool),
+      bait: () => this.tools.bait(),
       insect: (x, y, reach) => this.undergrowth.catch(x, y, reach),
       winter: () => this.moment.season === 'winter',
       keep: (what) => this.play.caught(what),
@@ -319,6 +342,34 @@ export class MapScene extends Scene {
       (device) => this.gear.take(device),
       () => this.openCamp(),
       () => Math.floor(this.clock.real() / 864e5),
+    )
+    this.marks = new Marks(
+      session.account
+        ? (kind, sort, x, y) => this.online?.mark(kind, sort, x, y)
+        : undefined,
+    )
+    this.treasures = new Treasures(this.map, () => this.play.game)
+    this.tools = new Tools({
+      map: this.map,
+      man: this.man,
+      marks: this.marks,
+      treasures: this.treasures,
+      game: () => this.play.game,
+      keep: () => this.play.keep(),
+      say: (text, picture) => this.play.tell(text, picture),
+      sound: (effect, volume) => sound.effect(effect, volume),
+      soft: (x, y) => this.campable(x, y),
+      winter: () => this.moment.season === 'winter',
+      doors: () => this.play.doors,
+      choose: (plant) => {
+        this.closePlants?.()
+        this.closePlants = choosePlant(this.moment.season, plant)
+      },
+    })
+    this.fellable = new Map(
+      this.map.world.things
+        .filter(([kind]) => FELLABLE.has(kind))
+        .map((t) => [`${t[1] * M},${t[2] * M}`, t]),
     )
     this.camping = new Camping({
       map: this.map,
@@ -413,6 +464,9 @@ export class MapScene extends Scene {
         },
         (looks) => this.others.dress(looks),
       )
+    if (this.online)
+      this.online.onMarks = (news) =>
+        news ? this.marks.hear(news) : this.marks.disconnect()
     if (wantsAdmin()) this.play.account()
     this.removeNotes = createNotes(
       document.querySelector('.hud-place')!,
@@ -434,6 +488,7 @@ export class MapScene extends Scene {
     let [x, y] = this.lookAround(delta) ?? direction(this.input, this.keys)
     if (x || y || (this.fleet.driven && held.gas)) this.hud.hideHelp()
     this.knowCamps()
+    this.knowTrees()
     this.settle()
     this.camping.update(Math.min(0.1, delta / 1000))
     this.gear.update(Math.min(0.1, delta / 1000), this.man, this.handsFree)
@@ -506,6 +561,7 @@ export class MapScene extends Scene {
     )
     this.walkers = this.others.at(performance.now())
     this.drawGuests()
+    this.widen(Math.min(0.1, delta / 1000))
     this.follow()
     meter.mark('Übriges Spiel')
     this.workFields(time)
@@ -527,6 +583,7 @@ export class MapScene extends Scene {
       this.living,
     )
     this.drawCamps(time / 1000)
+    this.drawMarks()
     this.drawSanta(delta)
     meter.mark('Tiere und Passanten')
     this.drawGround()
@@ -644,7 +701,7 @@ export class MapScene extends Scene {
         ),
       },
     )
-    life.traffic = [...post.out, ...this.traffic.pushing]
+    life.traffic = [...post.out, ...this.traffic.pushing, ...fleet.sliding]
   }
 
   /** The winter service is there in winter only. */
@@ -974,7 +1031,9 @@ export class MapScene extends Scene {
       this.hud!.help(this.help())
     }
     if (fleet.driven || this.sitting || fits(fleet, man.x, man.y)) return
-    if (!fleet.hired.has(fleet.near(man)!)) this.enter()
+    const near = fleet.near(man)
+    // Nobody gets into a car because it was pushed against them.
+    if (!near || !(fleet.hired.has(near) || fleet.slides(near))) this.enter()
     // In something that nobody drives, such as a trailer: out beside it.
     for (let far = 8; !fleet.driven && far < 200; far += 8)
       for (let turn = 0; turn < 8; turn++) {
@@ -1130,15 +1189,7 @@ export class MapScene extends Scene {
   private campable(x: number, y: number) {
     const { map, fleet, fields } = this
     return (
-      !fleet.blocked(x, y) &&
-      map.water(x, y) > 4 &&
-      map.edge(1, x, y) > 4 &&
-      map.edge(2, x, y) > 3 &&
-      map.walk(x, y) > 3 &&
-      !map.door(x, y) &&
-      !CROP.has(map.cover(x, y)) &&
-      fields.at(x, y).soil === 'none' &&
-      !map.railsNear(x, y, 1, 1)(x, y)
+      !fleet.blocked(x, y) && fields.at(x, y).soil === 'none' && soft(map, x, y)
     )
   }
 
@@ -1178,6 +1229,54 @@ export class MapScene extends Scene {
           pose: guest.pose,
         })
     return campers
+  }
+
+  /** Trees fall and grow again; the map is only told when one has changed. */
+  private knowTrees() {
+    const { version } = this.marks,
+      now = performance.now()
+    if (version === this.trees.version && now < this.trees.next) return
+    this.trees = { version, next: now + 1000 }
+    const stages = new Map<string, Stage>()
+    let changed = false
+    for (const mark of this.marks.all()) {
+      if (mark.kind !== 'felled') continue
+      const tree = this.fellable.get(`${mark.x},${mark.y}`),
+        stage = stageAt(this.marks.age(mark))
+      if (!tree || stage === 'grown') continue
+      const [, x, y] = tree
+      stages.set(`${x},${y}`, stage)
+      changed ||= this.map.stage(x, y) !== stage
+    }
+    if (!changed && stages.size === this.felled) return
+    this.felled = stages.size
+    const pieces = this.map.setStages(stages)
+    for (const [key, shown] of this.ground)
+      if (pieces.has(key.slice(0, key.lastIndexOf(',')))) {
+        this.hide(shown)
+        this.ground.delete(key)
+      }
+    this.placed.next = 0
+  }
+
+  private drawMarks() {
+    const { view, map } = this
+    this.drawMoving(
+      this.marksView.items(
+        this.marks,
+        this.moment.season,
+        (x, y) =>
+          x > view.x - 90 &&
+          x < view.x + view.w + 90 &&
+          y > view.y - 30 &&
+          y < view.y + view.h + 90,
+        (x, y) => {
+          const tree = this.fellable.get(`${x},${y}`)
+          return tree ? map.whole(tree[0], tree[1], tree[2]) : null
+        },
+      ),
+      this.marked,
+    )
   }
 
   private drawCamps(time: number) {
@@ -1494,6 +1593,7 @@ export class MapScene extends Scene {
     if (!door) return false
     this.gear.stop()
     this.camping.close()
+    this.closePlants?.()
     this.lens?.remove()
     this.lens = undefined
     const offer = (more: Action[]) =>
@@ -1573,16 +1673,33 @@ export class MapScene extends Scene {
 
   /** Goes so many steps out, or in if negative. */
   private zoom(by: number) {
-    const { width, height } = this.scale,
-      last = this.steps.length - 1
+    const last = this.steps.length - 1
     this.step = Math.max(0, Math.min(last, this.step + by))
-    const { coarse, size } = this.steps[this.step],
-      zoom = size / coarse
-    this.cameras.main.setOrigin(0, 0).setZoom(zoom)
-    this.view.w = Math.ceil(width / zoom / PX)
-    this.view.h = Math.ceil(height / zoom / PX)
+    this.widen(0)
     this.placed.x = Infinity
     this.hud?.zoom(this.step > 0, this.step < last)
+  }
+
+  /** Shows more around a fast vehicle than the chosen step does. */
+  private widen(seconds: number) {
+    const { glide, steps, view } = this,
+      { width, height } = this.scale,
+      { coarse, size } = steps[this.step],
+      furthest = steps.at(-1)!,
+      most = (size / coarse) * (furthest.coarse / furthest.size)
+    glide.update(seconds, this.fleet.driven?.speed ?? 0, most)
+    const zoom = size / coarse / glide.wide,
+      // Rounded, the middle would jump to and fro while the view glides.
+      round = this.gliding ? (units: number) => units : Math.ceil
+    this.cameras.main.setOrigin(0, 0).setZoom(zoom)
+    view.w = round(width / zoom / PX)
+    view.h = round(height / zoom / PX)
+    this.store.smooth(this.gliding)
+  }
+
+  /** Between two steps, where pixels of the picture are not whole on the screen. */
+  private get gliding() {
+    return this.glide.wide > 1
   }
 
   private zoomKey({ key, ctrlKey, metaKey }: KeyboardEvent) {
@@ -1633,8 +1750,13 @@ export class MapScene extends Scene {
   private follow() {
     const { map, spot, view } = this,
       { gaze } = this.gear,
-      at = (middle: number, seen: number, all: number) =>
-        this.snap(Math.max(0, Math.min(all - seen, middle - seen / 2))) / PX
+      at = (middle: number, seen: number, all: number) => {
+        const inside = (from: number) => Math.max(0, Math.min(all - seen, from))
+        // The vehicle moves by whole pixels, and the view has to keep to it.
+        return this.gliding
+          ? inside(this.snap(middle) / PX - seen / 2)
+          : this.snap(inside(middle - seen / 2)) / PX
+      }
     view.x = at(spot.x + gaze.x, view.w, map.W * M)
     view.y = at(spot.y - RISE + gaze.y, view.h, map.H * M)
     this.cameras.main.setScroll(view.x * PX, view.y * PX)
@@ -1816,7 +1938,10 @@ export class MapScene extends Scene {
       drawn = false
     each(0, (u, v) => {
       // A wide view fills up over some pictures, by one piece each at the least.
-      whole = coarse === 1 || !drawn || performance.now() < this.until
+      whole =
+        (coarse === 1 && !this.gliding) ||
+        !drawn ||
+        performance.now() < this.until
       if (whole && add(u, v)) drawn = true
       return !whole
     })
@@ -1846,10 +1971,18 @@ export class MapScene extends Scene {
     if (
       time < placed.next &&
       Math.abs(view.x - placed.x) < margin / 2 &&
-      Math.abs(view.y - placed.y) < margin / 2
+      Math.abs(view.y - placed.y) < margin / 2 &&
+      Math.abs(view.x + view.w - placed.right) < margin / 2 &&
+      Math.abs(view.y + view.h - placed.bottom) < margin / 2
     )
       return
-    this.placed = { x: view.x, y: view.y, next: time + 250 }
+    this.placed = {
+      x: view.x,
+      y: view.y,
+      right: view.x + view.w,
+      bottom: view.y + view.h,
+      next: time + 250,
+    }
     const gone = new Map(this.things)
     const part = [
       view.x - margin,
@@ -1971,6 +2104,10 @@ export class MapScene extends Scene {
     this.input.keyboard?.off('keydown-Z', this.openCamp, this)
     this.camping.close()
     this.campShown.clear()
+    this.marked.clear()
+    this.felled = 0
+    this.trees = { version: -1, next: 0 }
+    this.closePlants?.()
     this.lens?.remove()
     this.lens = undefined
     this.aloft.clear()

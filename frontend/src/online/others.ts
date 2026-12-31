@@ -43,6 +43,16 @@ function riding(from: Position, to: Position, part: number) {
       ...b.load,
       part: a.load.part + (b.load.part - a.load.part) * part,
     }
+  ride.pushed = b.pushed?.map((one) => {
+    const old = a.pushed?.find(({ vehicle }) => vehicle === one.vehicle)
+    if (!old) return one
+    return {
+      ...one,
+      x: old.x + (one.x - old.x) * part,
+      y: old.y + (one.y - old.y) * part,
+      angle: between(old.angle, one.angle, part),
+    }
+  })
   return ride
 }
 

@@ -13,6 +13,8 @@ export const DEVICES = [
   'kite',
   'sparkler',
   'whistle',
+  'shovel',
+  'axe',
 ] as const
 export type Device = (typeof DEVICES)[number]
 
@@ -26,6 +28,8 @@ export const NAMES: Record<Device, string> = {
   kite: 'Drachen',
   sparkler: 'Wunderkerze',
   whistle: 'Trillerpfeife',
+  shovel: 'Schaufel',
+  axe: 'Axt',
 }
 
 /** What others see of a player's devices. */
@@ -62,6 +66,12 @@ export interface Surroundings {
   photograph(): void
   /** Stops the traffic around the player. */
   halt(): void
+  /** What the shovel or the axe does where the player stands. */
+  work(tool: 'shovel' | 'axe'): { label: string; run(): void }
+  /** Is there a treasure right below the player? */
+  buried(): boolean
+  /** Puts a worm on the hook, if there is one. */
+  bait(): boolean
 }
 
 /** The detector notices things from so many units away: 60 metres. */
@@ -72,9 +82,12 @@ const PAN = 260
 /** Seconds that a sparkler burns, a swing takes, and a fish stays on the hook. */
 const BURN = 30
 const SWING = 0.35
+const STROKE = 0.4
 const BITE = 1.6
 /** Seconds that one blows the whistle. */
 const BLOW = 0.8
+/** With a worm on the hook, only this part of the time passes. */
+const BAIT = 0.4
 
 /** The direction in which a side looks. */
 export const AHEAD: Record<Side, readonly [number, number]> = {
@@ -119,6 +132,9 @@ export class Gear {
   private wait = 0
   private stood: Place = { x: 0, y: 0 }
   private near = false
+  /** Has the player been told of the treasure below them? */
+  private told = false
+  private baited = false
 
   constructor(around: Surroundings, random: () => number = Math.random) {
     this.around = around
@@ -153,6 +169,9 @@ export class Gear {
         return on ? 'Löschen' : 'Anzünden'
       case 'whistle':
         return 'Pfeifen'
+      case 'shovel':
+      case 'axe':
+        return this.around.work(this.held).label
       default:
         return null
     }
@@ -182,6 +201,13 @@ export class Gear {
         this.wait = BLOW
         around.sound('trill')
         around.halt()
+        break
+      case 'shovel':
+      case 'axe':
+        if (this.on) break
+        this.on = true
+        this.wait = STROKE
+        around.work(this.held).run()
         break
       case 'binoculars':
       case 'kite':
@@ -227,7 +253,10 @@ export class Gear {
     if (!free) return this.stop()
     this.wait -= seconds
     if (this.held === 'sparkler' && this.wait <= 0) this.stop()
-    if ((this.held === 'net' || this.held === 'whistle') && this.wait <= 0)
+    if (
+      ['net', 'whistle', 'shovel', 'axe'].includes(this.held!) &&
+      this.wait <= 0
+    )
       this.on = false
     if (this.held === 'detector') this.search()
     if (this.held === 'rod') this.fish(man)
@@ -252,6 +281,10 @@ export class Gear {
       return
     }
     this.near = true
+    const buried = this.around.buried()
+    if (buried && !this.told)
+      this.around.say('Hier liegt etwas vergraben. Nimm die Schaufel!')
+    this.told = buried
     if (this.wait > 0) {
       this.wait = Math.min(this.wait, every)
       return
@@ -269,12 +302,13 @@ export class Gear {
     }
     this.on = true
     this.stood = { x: man.x, y: man.y }
+    this.baited = around.bait()
     this.wait = this.pause()
     around.sound('plop')
   }
 
   private pause() {
-    return 3 + this.random() * 6
+    return (3 + this.random() * 6) * (this.baited ? BAIT : 1)
   }
 
   private fish(man: Place) {

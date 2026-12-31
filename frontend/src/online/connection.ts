@@ -1,8 +1,11 @@
+import { isSignedIn, remindToSignIn } from '../account/account'
 import type { Camp, Pose } from '../camp/camp'
 import type { TimeNews } from '../map/calendar'
+import type { MarkNews } from '../marks/marks'
 import type { GearSeen } from '../gear/gear'
 import type { Side } from '../map/player'
 import { wrap } from '../vehicles/drive'
+import { notice } from './notice'
 
 /** What a player drives. All games number the vehicles in the same way. */
 export interface Ride {
@@ -25,6 +28,8 @@ export interface Ride {
     /** Does it point to the back of the truck? */
     turned?: true
   }
+  /** What it has just pushed aside, and where that is now. */
+  pushed?: { vehicle: number; x: number; y: number; angle: number }[]
 }
 
 /** Where a player is, in the units of the map. */
@@ -65,9 +70,16 @@ const PAUSE = 100
 /** An angle in half a degree or less. */
 const fine = (angle: number) => Math.round(wrap(angle) * 128) / 128
 const LONGEST_WAIT = 30_000
+/** The server tells the time every 20 seconds. Whoever hears nothing for so long is alone. */
+const SILENCE = 45_000
 
 /** The server closes with this code when the player has to sign in again. */
 const SIGNED_OUT = 4001
+/** Why there is no room for the player. The game goes on trying. */
+const REASONS: Partial<Record<number, string>> = {
+  4000: 'Das Dorf ist gerade voll. Du spielst allein weiter, bis ein Platz frei wird.',
+  4002: 'Dein Konto ist schon zu oft im Dorf. Schließe das Spiel in anderen Tabs oder auf anderen Geräten.',
+}
 
 /** The connection to the village on the server. It comes back on its own. */
 export class Connection {
@@ -75,11 +87,15 @@ export class Connection {
   private readonly signedOut: () => void
   private readonly time?: (news: TimeNews) => void
   private readonly dress?: (all: Dressed[]) => void
+  /** Hears what players change in the village, or null when the connection is lost. */
+  onMarks?: (news: MarkNews | null) => void
   private socket?: WebSocket
   private self: number | null = null
   private sent = { text: '', time: -Infinity }
   private wait = 1000
   private timer?: ReturnType<typeof setTimeout>
+  private silence?: ReturnType<typeof setTimeout>
+  private closed = false
 
   /**
    * `signedOut` is called when the player's account is blocked, deleted or needs a new
@@ -114,6 +130,12 @@ export class Connection {
           ...ride,
           angle: fine(ride.angle),
           trailerAngle: ride.trailerAngle && fine(ride.trailerAngle),
+          pushed: ride.pushed?.map(({ vehicle, x, y, angle }) => ({
+            vehicle,
+            x: Math.max(0, tenth(x)),
+            y: Math.max(0, tenth(y)),
+            angle: fine(angle),
+          })),
         },
         gear,
         camp,
@@ -125,8 +147,17 @@ export class Connection {
     this.sent = { text, time: now }
   }
 
+  /** Tells the server that the player has changed something in the village. */
+  mark(kind: string, sort: number, x: number, y: number) {
+    if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
+    this.socket.send(JSON.stringify({ type: 'mark', kind, sort, x, y }))
+  }
+
   close() {
+    this.closed = true
     clearTimeout(this.timer)
+    clearTimeout(this.silence)
+    notice(null)
     const { socket } = this
     this.socket = undefined
     socket?.close()
@@ -143,30 +174,68 @@ export class Connection {
       return
     }
     this.socket = socket
+    this.listenFor(socket)
     socket.onmessage = ({ data }) => {
-      if (socket === this.socket) this.receive(JSON.parse(data as string))
+      if (socket !== this.socket) return
+      this.listenFor(socket)
+      this.receive(JSON.parse(data as string))
     }
     // Also called when the connection could not be opened.
     socket.onclose = ({ code }) => {
-      if (socket !== this.socket) return
-      this.self = null
-      this.sent = { text: '', time: -Infinity }
-      this.listen(null, null)
-      if (code === SIGNED_OUT) return this.signedOut()
-      this.timer = setTimeout(() => this.open(), this.wait)
-      this.wait = Math.min(LONGEST_WAIT, this.wait * 2)
+      if (socket === this.socket) this.lose(code)
     }
+  }
+
+  /** A dead connection does not always close: on a phone it often just falls silent. */
+  private listenFor(socket: WebSocket) {
+    clearTimeout(this.silence)
+    this.silence = setTimeout(() => {
+      this.lose()
+      // After that, because it may take long to close.
+      socket.close()
+    }, SILENCE)
+  }
+
+  private lose(code?: number) {
+    const wasIn = this.self !== null
+    clearTimeout(this.silence)
+    this.socket = undefined
+    this.self = null
+    this.sent = { text: '', time: -Infinity }
+    this.listen(null, null)
+    this.onMarks?.(null)
+    if (code === SIGNED_OUT) return this.goAway()
+    const reason = code && REASONS[code]
+    if (reason) notice(reason)
+    // The browser does not say if the server refused the player or is away.
+    else if (!wasIn) void this.check()
+    this.timer = setTimeout(() => this.open(), this.wait)
+    this.wait = Math.min(LONGEST_WAIT, this.wait * 2)
+  }
+
+  private async check() {
+    if (await isSignedIn()) return
+    if (!this.closed) this.goAway()
+  }
+
+  private goAway() {
+    this.close()
+    remindToSignIn()
+    this.signedOut()
   }
 
   private receive(
     message:
       | { type: string; id?: number; players?: Player[]; looks?: Dressed[] }
+      | (MarkNews & { type: 'marks' })
       | News,
   ) {
     if (isTime(message)) this.time?.(message)
+    else if ('marks' in message) this.onMarks?.(message)
     else if (message.type === 'welcome') {
       this.self = message.id!
       this.wait = 1000
+      notice(null)
     } else if (message.type === 'players')
       this.listen(message.players!, this.self)
     else if (message.type === 'looks') this.dress?.(message.looks!)

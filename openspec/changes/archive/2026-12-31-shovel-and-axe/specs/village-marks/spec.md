@@ -1,0 +1,43 @@
+## ADDED Requirements
+
+### Requirement: Everybody sees the same changes
+
+Felled trees, holes, planted flowers and trees, and places cleared of snow SHALL look the same to all players, and SHALL still be there after the server was restarted.
+
+#### Scenario: Another player fells a tree
+
+- **WHEN** a player fells a tree while another one watches
+- **THEN** the other sees it tip over, and then the stump
+
+#### Scenario: Come later
+
+- **WHEN** a player joins after a tree was felled
+- **THEN** they see the stump or what has grown from it since
+
+#### Scenario: Without a server
+
+- **WHEN** the game runs without a server
+- **THEN** everything works for the player alone and is kept in the browser
+
+### Requirement: Trees grow again
+
+A felled tree SHALL grow again at the same place: first a stump, after an hour a sprout, after eight hours a young tree, and after a day the full tree.
+
+#### Scenario: The next day
+
+- **WHEN** a day has passed since a tree was felled
+- **THEN** the same tree stands there again and can be felled
+
+### Requirement: Limits
+
+The server SHALL only accept changes close to the player who makes them, and SHALL limit how many each account can have at a time. When there are more, the oldest SHALL give way.
+
+#### Scenario: Too many
+
+- **WHEN** a player fells one more tree than the limit
+- **THEN** the tree that they felled first stands again
+
+#### Scenario: Far away
+
+- **WHEN** a client sends a change far from its player
+- **THEN** the server ignores it

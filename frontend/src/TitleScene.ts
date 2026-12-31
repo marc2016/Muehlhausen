@@ -8,7 +8,7 @@ import {
 } from 'phaser'
 
 import { mustAsk, openGate } from './account/gate'
-import { session, whoPlays } from './account/account'
+import { isReminded, session, whoPlays } from './account/account'
 import { openBuilder } from './avatar/builder'
 import { dress } from './avatar/own'
 import { fetchServerInfo, serverStatusText } from './server'
@@ -145,6 +145,11 @@ export class TitleScene extends Scene {
       }
     }
     this.input.on('pointerup', play)
+    // Sent back from the game: the form says why.
+    if (isReminded())
+      void player.then((state) => {
+        if (state === 'out') void play()
+      })
     this.input.keyboard?.on('keydown-ENTER', play)
     this.input.keyboard?.on('keydown-SPACE', play)
   }

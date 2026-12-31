@@ -1,0 +1,70 @@
+import { type Canvas, hash, type SeasonName } from '../map/art'
+import type { Item } from '../map/map'
+import { cleared, flower, hole, plantedTree, tipping, treeOf } from './look'
+import { type Mark, type Marks, stageAt } from './marks'
+
+/** On the ground, below everything that stands. */
+const FLAT = -0.45
+/** Milliseconds that a tree needs to fall and then lies there. */
+const FALLS = 900
+const LIES = 700
+
+/** Shows everything of the marks but the felled trees of the map, which the map shows. */
+export class MarksView {
+  /** What stands for a tree that falls, by its mark. */
+  private readonly falling = new WeakMap<Mark, object>()
+
+  items(
+    marks: Marks,
+    season: SeasonName,
+    /** Is this place in or close to the view? */
+    seen: (x: number, y: number) => boolean,
+    /** The picture of the tree of the map at a place, if there is one. */
+    whole: (x: number, y: number) => Canvas | null,
+  ): Item[] {
+    const items: Item[] = [],
+      stand = (id: object, c: Canvas, { x, y }: Mark, base = y) =>
+        items.push({
+          id,
+          c,
+          x: Math.floor(x - c.w / 2),
+          y: Math.floor(y - c.h + 2),
+          base,
+        }),
+      lie = (id: object, c: Canvas, { x, y }: Mark, above: number) =>
+        items.push({
+          id,
+          c,
+          x: Math.floor(x - c.w / 2),
+          y: Math.floor(y - above),
+          base: FLAT,
+        })
+    for (const mark of marks.all()) {
+      if (!seen(mark.x, mark.y)) continue
+      const { kind, sort, x, y } = mark,
+        age = marks.age(mark),
+        seed = Math.floor(hash(x, y, 9) * 6)
+      if (kind === 'hole') lie(mark, hole(), mark, 11)
+      else if (kind === 'cleared') {
+        if (season === 'winter') lie(mark, cleared(seed), mark, 13)
+      } else if (kind === 'flower')
+        stand(mark, flower(sort, stageAt(age)), mark)
+      else if (kind === 'tree')
+        stand(mark, plantedTree(sort, stageAt(age), season, seed), mark)
+      if ((kind !== 'felled' && !mark.again) || age > FALLS + LIES) continue
+      const c = kind === 'tree' ? treeOf(sort, season, seed) : whole(x, y)
+      if (!c) continue
+      let id = this.falling.get(mark)
+      if (!id) this.falling.set(mark, (id = {}))
+      const fallen = tipping(c, age / FALLS)
+      items.push({
+        id,
+        c: fallen,
+        x: Math.floor(x - fallen.w / 2),
+        y: Math.floor(y - fallen.h + 9),
+        base: y + 1,
+      })
+    }
+    return items
+  }
+}

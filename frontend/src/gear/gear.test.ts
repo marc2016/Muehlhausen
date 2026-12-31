@@ -35,6 +35,9 @@ const village = (more: Partial<Surroundings> = {}) => ({
   keep: vi.fn(),
   photograph: vi.fn(),
   halt: vi.fn(),
+  work: () => ({ label: 'Graben', run: vi.fn() }),
+  buried: () => false,
+  bait: () => false,
   ...more,
 })
 const run = (gear: Gear, seconds: number, at = man, free = true) => {
@@ -225,4 +228,38 @@ test('the whistle stops the traffic each time it is blown', () => {
   expect(gear.on).toBe(false)
   gear.use(man)
   expect(around.halt).toHaveBeenCalledTimes(2)
+})
+
+test('the shovel works once per swing', () => {
+  const run = vi.fn(),
+    gear = new Gear(village({ work: () => ({ label: 'Graben', run }) }))
+  gear.take('shovel')
+  expect(gear.label(false)).toBe('Graben')
+  gear.use(man)
+  gear.use(man)
+  expect(run).toHaveBeenCalledTimes(1)
+  for (let t = 0; t < 0.5; t += 0.05) gear.update(0.05, man, true)
+  gear.use(man)
+  expect(run).toHaveBeenCalledTimes(2)
+})
+
+test('with a worm fish bite in less than half the time', () => {
+  const wait = (bait: boolean) => {
+    const gear = new Gear(village({ bait: () => bait }), () => 0.5)
+    gear.take('rod')
+    gear.use({ ...man, side: 2 })
+    let seconds = 0
+    for (; !gear.biting; seconds += 0.05) gear.update(0.05, man, true)
+    return seconds
+  }
+  expect(wait(true)).toBeLessThan(wait(false) / 2)
+})
+
+test('the detector tells once of what is buried', () => {
+  const around = village({ find: () => 5, buried: () => true }),
+    gear = new Gear(around)
+  gear.take('detector')
+  gear.use(man)
+  run(gear, 2)
+  expect(around.say).toHaveBeenCalledTimes(1)
 })

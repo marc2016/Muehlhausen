@@ -50,3 +50,36 @@ The server SHALL store saved games in a PostgreSQL database so that they survive
 #### Scenario: Not signed in
 - **WHEN** a request for a saved game carries no valid session
 - **THEN** the server answers 401
+
+### Requirement: Progress of several devices is put together
+Progress made on one device SHALL NOT be removed by another device or tab of the same account, also when both were open at the same time. The server SHALL refuse a game that is based on an older version than the stored one and answer with the stored one. While a player plays, news from elsewhere SHALL NOT move them.
+
+#### Scenario: Back at a page that was left open
+- **WHEN** the game is open on the computer, the player finds things on the phone and then goes on at the computer
+- **THEN** both the finds of the phone and those of the computer are in the bag on both devices
+
+#### Scenario: Same errand on two devices
+- **WHEN** an errand is carried on two devices and delivered on one
+- **THEN** it counts once, and the other device no longer carries it
+
+#### Scenario: The answer is lost
+- **WHEN** a game arrives at the server but the page is closed before the answer
+- **THEN** what it holds counts once when the page is opened again
+
+#### Scenario: Page from before the update
+- **WHEN** a page saves without naming a version
+- **THEN** the server answers 428 and stores nothing
+
+### Requirement: The server refuses to save
+When the server refuses a game because the player is no longer signed in, the game SHALL lead back to the sign-in and SHALL keep the game in the browser.
+
+#### Scenario: Session ended
+- **WHEN** the game is sent and the player is no longer signed in
+- **THEN** the sign-in appears and says why, and after signing in the game goes on with everything that was not sent
+
+### Requirement: A page saves only for its own account
+The server SHALL refuse to give or take a game when the page shows another account than the one signed in, and the page SHALL then go on with the account that is signed in.
+
+#### Scenario: Second account in another tab
+- **WHEN** a player signs in with a second account in another tab and goes back to the first one
+- **THEN** neither game changes, the first tab goes on with the second account, and the game of the first account is there again after signing in with it

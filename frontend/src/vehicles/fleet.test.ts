@@ -6,6 +6,7 @@ import { SPEED, type Walker } from '../map/player'
 import { lookOf } from '../online/others'
 import type { TextureStore } from '../map/textures'
 import { PERIOD, Trains } from '../map/trains'
+import { covers, rim } from './drive'
 import { KINDS } from './kinds'
 import { TRACTOR } from './tractor'
 import { TRAILER } from './trailer'
@@ -47,6 +48,88 @@ test('the player gets into the car beside them and out again', () => {
   expect(fleet.driven).toBeNull()
   expect(fleet.blocked(man.x, man.y)).toBe(false)
   expect(fleet.blocked(car.x, car.y)).toBe(true)
+})
+
+/** Another car of the usual size, at rest. */
+const other = (car: Vehicle, x: number, y: number, angle = 0): Vehicle => ({
+  ...car,
+  x,
+  y,
+  angle,
+  speed: 0,
+})
+
+/** Drives the first car east for some seconds. */
+const push = (fleet: Fleet, seconds: number) => {
+  for (let i = 0; i < seconds * 60; i++) fleet.drive(1, 0, 1 / 60)
+}
+
+test('a car pushes others in front of it, slowly, and drives through none', () => {
+  const fleet = meadow(),
+    [car] = fleet.vehicles
+  Object.assign(car, { x: 200, y: 200, angle: 0 })
+  const row = [other(car, 300, 200), other(car, 345, 203, 1.5)]
+  fleet.vehicles.push(...row)
+  fleet.enter(car)
+  push(fleet, 4)
+  expect(car.x).toBeGreaterThan(300)
+  expect(car.speed).toBeLessThan(61)
+  expect(row[0].x).toBeGreaterThan(320)
+  for (const v of row)
+    expect(rim(v, v.size).some(([x, y]) => covers(car, car.size, x, y))).toBe(
+      false,
+    )
+})
+
+test('a car that is hit at its corner turns away', () => {
+  const fleet = meadow(),
+    [car] = fleet.vehicles
+  Object.assign(car, { x: 200, y: 200, angle: 0 })
+  const hit = other(car, 260, 212, Math.PI / 2)
+  fleet.vehicles.push(hit)
+  fleet.enter(car)
+  push(fleet, 2)
+  expect(Math.abs(hit.angle - Math.PI / 2)).toBeGreaterThan(0.1)
+})
+
+test('nothing is pushed into a wall or by a bicycle', () => {
+  const fleet = meadow((x) => x > 330),
+    [car] = fleet.vehicles
+  Object.assign(car, { x: 200, y: 200, angle: 0 })
+  const hit = other(car, 270, 200)
+  fleet.vehicles.push(hit)
+  fleet.enter(car)
+  push(fleet, 5)
+  expect(hit.x + hit.size.length / 2).toBeLessThan(331)
+  expect(car.x).toBeLessThan(hit.x)
+
+  const open = meadow(),
+    bike = { ...open.vehicles[0], kind: 'bicycle' as const, x: 200, y: 200 }
+  Object.assign(bike, { size: KINDS.bicycle.size, angle: 0, speed: 0 })
+  const stays = other(open.vehicles[0], 270, 200)
+  open.vehicles.push(bike, stays)
+  open.enter(bike)
+  push(open, 3)
+  expect(stays.x).toBe(270)
+})
+
+test('others see where a pushed car is', () => {
+  const [mine, theirs] = [meadow(), meadow()]
+  for (const { vehicles } of [mine, theirs]) {
+    Object.assign(vehicles[0], { x: 200, y: 200, angle: 0 })
+    vehicles.push(other(vehicles[0], 270, 200))
+  }
+  mine.enter(mine.vehicles[0])
+  push(mine, 2)
+  const { ride } = mine
+  expect(ride!.pushed).toHaveLength(1)
+  const { x, y } = mine.vehicles[0]
+  theirs.lend(new Map([[2, { ...walker(x, y), ride }]]), lookOf)
+  expect(theirs.vehicles[1].x).toBeCloseTo(mine.vehicles[1].x)
+  expect(theirs.vehicles[1].x).toBeGreaterThan(280)
+  // After a while there is nothing more to tell.
+  mine.tick(3)
+  expect(mine.ride!.pushed).toBeUndefined()
 })
 
 test('gets out on the other side when a wall is in the way', () => {
