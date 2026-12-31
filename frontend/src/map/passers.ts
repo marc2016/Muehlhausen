@@ -1,7 +1,8 @@
 import type { Look, SeasonName } from './art'
 import { Creature } from './creatures'
+import { footway, sides, type Spot } from './footway'
 import { type GameMap, M } from './map'
-import { fits, type Walker, walk } from './player'
+import { SPEED, type Walker, walk } from './player'
 import { pose } from './poses'
 import { sheltered, type Umbrella, UMBRELLAS } from './umbrella'
 import { dressed } from './wardrobe'
@@ -148,29 +149,8 @@ export function corners(map: GameMap): Corner[] {
   return [...net.values()]
 }
 
-/**
- * Where to walk beside a point of the centre line, to the right of the direction
- * (u, v): in the middle of the pavement, or at the edge of a street without one.
- */
-export function beside(
-  map: GameMap,
-  x: number,
-  y: number,
-  u: number,
-  v: number,
-) {
-  let edge = 0
-  for (let far = 0; far < 9 * M; far += 2) {
-    const a = x - v * far,
-      b = y + u * far,
-      road = map.edge(1, a, b)
-    if (road < -7) edge = far
-    if (road > 6 && map.walk(a, b) < -2 && fits(map, a, b))
-      return { x: a, y: b }
-    if (road > 14) break
-  }
-  return { x: x - v * edge, y: y + u * edge }
-}
+/** How far ahead people look for their way; a street is crossed only if it pays. */
+const AHEAD = 20 * M
 
 /** Someone who walks along the streets and greets the player. */
 export class Passer extends Creature {
@@ -180,11 +160,9 @@ export class Passer extends Creature {
   private from: Corner
   private to: Corner
   private along = 0
-  private goal!: { x: number; y: number }
+  /** The next points of the way there; empty if it has to be looked for. */
+  private way: Spot[] = []
   private stuck = 0
-  /** Seconds left of going around something, and to which side. */
-  private dodge = 0
-  private hand = 1
   private pause = 0
   /** Seconds until this one greets again. */
   private shy = 0
@@ -219,9 +197,14 @@ export class Passer extends Creature {
         : null
     this.patience = 0.02 + 0.35 * random()
     this.unlucky = random() < 0.4
-    this.advance()
-    this.x = this.goal.x
-    this.y = this.goal.y
+    this.further(3 * M)
+    // Not behind the fence of a garden, from where nobody gets away.
+    const street = [this.middle()],
+      places = this.goals()
+    if (random() < 0.5) places.reverse()
+    const place = places.find((p) => footway(map, p, street)) ?? street[0]
+    this.x = place.x
+    this.y = place.y
   }
 
   /** Begins somewhere on the way, with a word to the player. */
@@ -231,7 +214,6 @@ export class Passer extends Creature {
       along =
         ((x - from.x) * (to.x - from.x) + (y - from.y) * (to.y - from.y)) / long
     this.along = Math.max(0, Math.min(long, along))
-    this.advance()
     Object.assign(this, { x, y })
     this.say(words, 3)
     this.pause = 1.6
@@ -285,7 +267,8 @@ export class Passer extends Creature {
     const far = this.distance(man)
     if (far < 3.5 * M && this.shy <= 0) {
       this.say(this.greeting(), 2.5)
-      this.pause = 2.5
+      // Nobody stops for a chat in the middle of the street.
+      if (this.map.edge(1, this.x, this.y) > 0) this.pause = 2.5
       this.shy = 25
     }
     if (this.pause > 0) {
@@ -293,52 +276,56 @@ export class Passer extends Creature {
       if (far > 1) this.turn(man.x - this.x, man.y - this.y)
       return
     }
-    const dx = this.goal.x - this.x,
-      dy = this.goal.y - this.y,
+    const [goal] = this.way
+    if (!goal) return this.advance()
+    const dx = goal.x - this.x,
+      dy = goal.y - this.y,
       left = Math.hypot(dx, dy)
-    if (left < 6) return this.advance()
+    if (left < 2) return void this.way.shift()
     const { x, y, step } = this,
       u = dx / left,
-      v = dy / left
-    // Around an obstacle: half ahead, half to one side.
-    this.dodge -= seconds
-    const aside = this.dodge > 0 ? this.hand : 0,
-      ahead = aside ? 0.6 : 1
-    // Less than half as fast as the player, with steps to match. In a storm they run.
-    const pace = 1 + 0.9 * this.sky.storm + 0.25 * this.sky.rain
-    walk(
-      this.map,
-      this,
-      (u * ahead - v * aside * 0.8) * 0.42 * pace,
-      (v * ahead + u * aside * 0.8) * 0.42 * pace,
-      seconds,
-    )
+      v = dy / left,
+      // Less than half as fast as the player, with steps to match. In a storm they run.
+      pace = 1 + 0.9 * this.sky.storm + 0.25 * this.sky.rain
+    // Not past the point, however long the picture took.
+    walk(this.map, this, u, v, Math.min(seconds, left / SPEED), 0.42 * pace)
     this.step = step + seconds * 5 * pace
     if ((this.x - x) * u + (this.y - y) * v > seconds * 12) {
       this.stuck = Math.max(0, this.stuck - seconds)
       return
     }
-    // A lamp or a parked car: try one side, then the other. Behind a hedge only the
-    // middle of the street helps, which is always free. In the end turn back.
+    // Something has been put in the way: look for another one, and in the end turn back.
+    const before = this.stuck
     this.stuck += seconds
     if (this.stuck > 5) this.back()
-    else if (this.dodge <= 0) {
-      if (this.stuck > 1) this.goal = this.middle()
-      this.hand = -this.hand
-      this.dodge = 0.5 + this.stuck / 2
-    }
+    else if (Math.floor(before) < Math.floor(this.stuck)) this.find()
   }
 
-  /** Sets the goal to the next free place along the way. */
+  /** Goes on along the streets, on whichever side is easier to reach. */
   private advance() {
-    for (let i = 0; i < 5; i++) {
-      this.further()
-      if (fits(this.map, this.goal.x, this.goal.y)) return
+    const { from, to, along } = this
+    for (const step of [AHEAD, AHEAD, AHEAD / 3]) {
+      this.further(step)
+      if (this.find()) return
+      Object.assign(this, { from, to, along })
     }
+    // Searching all the time would slow down the game.
+    this.pause = 1
+    this.back()
   }
 
-  private further() {
-    const step = 3 * M
+  /** Looks for the way to the goal, if need be to the middle of the street. */
+  private find() {
+    const { map } = this
+    this.way =
+      footway(map, this, this.goals()) ??
+      footway(map, this, [this.middle()]) ??
+      []
+    return this.way.length > 0
+  }
+
+  /** Moves the goal along the streets. */
+  private further(step: number) {
     let length = Math.hypot(this.to.x - this.from.x, this.to.y - this.from.y)
     this.along += step
     for (let i = 0; this.along > length && i < 20; i++) {
@@ -350,19 +337,10 @@ export class Passer extends Creature {
       length = Math.hypot(this.to.x - this.from.x, this.to.y - this.from.y)
     }
     this.along = Math.min(this.along, length)
-    const u = (this.to.x - this.from.x) / length,
-      v = (this.to.y - this.from.y) / length
-    this.goal = beside(
-      this.map,
-      this.from.x + u * this.along,
-      this.from.y + v * this.along,
-      u,
-      v,
-    )
   }
 
-  /** The place on the centre line from which the goal was set. */
-  private middle() {
+  /** The place on the centre line beside which the goal is. */
+  private middle(): Spot {
     const { from, to } = this,
       part = this.along / (Math.hypot(to.x - from.x, to.y - from.y) || 1)
     return {
@@ -371,11 +349,23 @@ export class Passer extends Creature {
     }
   }
 
+  /** The places to go to, on both sides of the street. */
+  private goals() {
+    const { from, to } = this,
+      length = Math.hypot(to.x - from.x, to.y - from.y) || 1
+    return sides(
+      this.map,
+      this.middle(),
+      (to.x - from.x) / length,
+      (to.y - from.y) / length,
+    )
+  }
+
   private back() {
     const length = Math.hypot(this.to.x - this.from.x, this.to.y - this.from.y)
     ;[this.from, this.to] = [this.to, this.from]
     this.along = Math.max(0, length - this.along)
     this.stuck = 0
-    this.advance()
+    this.way = []
   }
 }
