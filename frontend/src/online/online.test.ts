@@ -182,6 +182,33 @@ test('says that the village is full, and tries again', () => {
 })
 
 test.each([
+  ['answers', 1],
+  ['is away', 0],
+])('the connection fails twice and the server %s', async (state, times) => {
+  vi.mocked(notice).mockClear()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      state === 'answers'
+        ? Response.json({ name: 'Mühlhausen' })
+        : new Response(null, { status: 502 }),
+    ),
+  )
+  new Connection(vi.fn(), vi.fn())
+  FakeSocket.all[0].close()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(notice).not.toHaveBeenCalled()
+  FakeSocket.all[1].close()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(notice).toHaveBeenCalledTimes(times)
+  if (!times) return
+  expect(notice).toHaveBeenLastCalledWith(expect.stringContaining('allein'))
+  await vi.advanceTimersByTimeAsync(2000)
+  FakeSocket.all[2].hear({ type: 'welcome', id: 7 })
+  expect(notice).toHaveBeenLastCalledWith(null)
+})
+
+test.each([
   [null, 1],
   [{ id: 7 }, 0],
 ])(

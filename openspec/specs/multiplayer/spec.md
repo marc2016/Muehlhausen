@@ -114,7 +114,7 @@ The game SHALL show which device another player on foot holds, and the light, ki
 - **THEN** the others see it on its line above that player
 
 ### Requirement: The game notices why it is alone
-The game SHALL treat a connection as lost when nothing arrives for longer than two time messages of the server. It SHALL tell the player in words when the village is full and when they have to sign in again.
+The game SHALL treat a connection as lost when nothing arrives for longer than two time messages of the server. It SHALL tell the player in words when the village is full, when they have to sign in again, and when the server answers but the connection to the other players fails repeatedly.
 
 #### Scenario: Silent connection
 - **WHEN** nothing arrives for 45 seconds although the connection was not closed
@@ -127,6 +127,14 @@ The game SHALL treat a connection as lost when nothing arrives for longer than t
 #### Scenario: No longer signed in
 - **WHEN** the server refuses the connection because the player is no longer signed in
 - **THEN** the sign-in appears and says why, and the game does not go on trying
+
+#### Scenario: Proxy without WebSockets
+- **WHEN** the server answers, but the connection to the other players fails twice in a row
+- **THEN** a message says on every screen size that the player is alone and what the operator can check, and it disappears once the connection succeeds
+
+#### Scenario: Server is away
+- **WHEN** neither the connection nor the server answers
+- **THEN** no such message appears, and the game goes on trying
 
 ### Requirement: Players see what others push
 All players on the map SHALL see a vehicle that somebody pushes aside at its new place. This does not hold for cars of villagers, which are different in each game.
