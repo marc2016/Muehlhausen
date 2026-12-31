@@ -68,7 +68,10 @@ export function createPanel(actions: Actions): Panel {
   root.className = 'play'
   root.innerHTML = `
     <div class="play-side">
-      <button type="button" class="play-open" aria-expanded="false">Tasche</button>
+      <button type="button" class="play-open" aria-expanded="false" aria-label="Tasche" aria-keyshortcuts="Q I" title="Tasche (Taste Q)">
+        <span>Tasche</span>
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path fill-rule="evenodd" d="M4 1h4v1h1v2h2v7H1V4h2V2h1zM4 2v2h4V2zM4 6v1h4V6z"/></svg>
+      </button>
       <div class="play-way" hidden>
         <span class="play-arrow" aria-hidden="true"></span>
         <span><span class="play-goal"></span><br><span class="play-far"></span></span>
@@ -245,8 +248,10 @@ export function createPanel(actions: Actions): Panel {
     tell?.(yes)
   }
   const onKey = (event: KeyboardEvent) => {
-    if (event.repeat) return
-    if (event.key === 'i' || event.key === 'I') show(!!bag.hidden)
+    // With these the keys belong to the browser.
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+    // Q lies next to the keys for walking.
+    if (['q', 'i'].includes(event.key.toLowerCase())) show(!!bag.hidden)
     else if (event.key === 'Escape') {
       if (!bag.hidden) show(false)
       else if (answer) reply(false)
@@ -256,6 +261,17 @@ export function createPanel(actions: Actions): Panel {
       !(event.target instanceof HTMLButtonElement)
     )
       reply(true)
+  }
+  // A tap beside the bag closes it. The controller keeps its touches to itself,
+  // so this has to listen before it does.
+  const onTouch = ({ target }: Event) => {
+    if (
+      !bag.hidden &&
+      target instanceof Element &&
+      !bag.contains(target) &&
+      !target.closest('.play-open, dialog')
+    )
+      show(false)
   }
   // Phaser listens on the window and would take the letters W, A, S and D.
   for (const type of ['keydown', 'keyup'] as const)
@@ -272,20 +288,12 @@ export function createPanel(actions: Actions): Panel {
   way.onclick = () => way.classList.toggle('play-wide')
   const removeTiles = [
     addTile({
-      order: 2,
-      label: () => 'Tasche',
-      icon: () => 'M4 1h4v1h1v2h2v7H1V4h2V2h1zM4 2v2h4V2zM4 6v1h4V6z',
-      run: () => show(true),
-    }),
-  ]
-  removeTiles.push(
-    addTile({
       order: 3,
       label: () => 'Zelten',
       icon: () => 'M5 1h2l5 10H8L6 6l-2 5H0z',
       run: actions.camp,
     }),
-  )
+  ]
   if (actions.contents().player)
     removeTiles.push(
       addTile({
@@ -323,6 +331,7 @@ export function createPanel(actions: Actions): Panel {
     })
   }
   addEventListener('keydown', onKey)
+  addEventListener('pointerdown', onTouch, true)
   document.body.append(root)
 
   return {
@@ -359,6 +368,7 @@ export function createPanel(actions: Actions): Panel {
       clearTimeout(silence)
       for (const remove of removeTiles) remove()
       removeEventListener('keydown', onKey)
+      removeEventListener('pointerdown', onTouch, true)
       root.remove()
     },
   }
