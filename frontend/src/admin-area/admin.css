@@ -239,6 +239,10 @@ main:not(.door) {
   border: 2px solid var(--line);
 }
 
+/* Long mail addresses break instead of making the page wider. */
+.address-now {
+  overflow-wrap: anywhere;
+}
 .card > :last-child,
 form > :last-child {
   margin-bottom: 0;
