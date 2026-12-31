@@ -184,6 +184,13 @@ jobs:
           SMOKE_VERSION: ${{ env.VERSION }}
         run: scripts/smoke-test.sh --no-build
 
+      - name: Install, back up and restore with both images
+        run: |
+          for part in backend frontend; do
+            docker tag "muehlhausen-$part:ci" "ghcr.io/marc2016/muehlhausen-$part:install-test"
+          done
+          scripts/install-test.sh
+
       # ---- Build both images for all platforms before pushing either ----------
       - name: Build the backend image for all platforms
         uses: docker/build-push-action@v6
