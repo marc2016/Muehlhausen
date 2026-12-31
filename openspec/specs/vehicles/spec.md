@@ -88,3 +88,10 @@ The player SHALL be able to jump with a skateboard by key and by button, and SHA
 #### Scenario: Jump
 - **WHEN** the player presses the space bar on a skateboard
 - **THEN** the skateboard and the character leave the ground for a moment while the shadow stays on it
+
+### Requirement: Player drives combine harvesters
+The game SHALL have combine harvesters on the corn fields that the player gets into like a car. They SHALL be the slowest vehicles with an engine and SHALL keep most of their speed on fields.
+
+#### Scenario: Drive over a field
+- **WHEN** the player drives a combine harvester
+- **THEN** its reel turns, and it stands still again when the machine stops

@@ -1,6 +1,7 @@
 import { LACK } from '../map/art'
 import { BICYCLE, bicycle, riding } from './bicycle'
 import { CAR, CAR_MODELS } from './car'
+import { COMBINE, COMBINE_MODELS } from './combine'
 import type { Drive } from './drive'
 import type { Model, Tones } from './model'
 import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
@@ -67,6 +68,14 @@ export const KINDS = {
     empty: bales,
     driven: [bales],
     colours: [farm('#ee6a4a', '#b8372a', '#8f2a20', CREAM)],
+  },
+  combine: {
+    size: COMBINE,
+    ...COMBINE_MODELS,
+    colours: [
+      farm('#ee6a4a', '#c8402c', '#8f2a20', CREAM),
+      farm('#6fb04c', '#4a8f3a', '#2f652b', CREAM),
+    ],
   },
   bicycle: {
     size: BICYCLE,
