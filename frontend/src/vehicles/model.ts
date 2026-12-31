@@ -39,6 +39,7 @@ export const MATERIALS: Record<string, Tones> = {
   amber: ['#ffd27a', '#ffae2c', '#d8821a'],
   plate: ['#ffffff', '#f4f4ee', '#d5d5cc'],
   shirt: ['#ee7a60', '#e0563f', '#b03f2e'],
+  crown: ['#9c5529', '#8a4a24', '#6c3719'],
   locks: ['#9c5529', '#8a4a24', '#6c3719'],
   jeans: ['#5a78b8', '#3f5a94', '#2f4574'],
   shoe: ['#7a4a2a', '#5a3420', '#442616'],

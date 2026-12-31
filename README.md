@@ -92,6 +92,10 @@ Players register with a mail address, a nickname and a password and sign in
 before they play. A browser that finds no server, such as that of the preview, plays
 without an account.
 
+Whoever has no figure yet builds one before the map opens: hair, face, clothes, hat and
+scarf. The bag has a button to change it. The server keeps it with the account and shows it
+to everybody.
+
 | Role      | May also                                                                                  |
 | --------- | ----------------------------------------------------------------------------------------- |
 | Player    |                                                                                           |

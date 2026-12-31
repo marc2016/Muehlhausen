@@ -1046,3 +1046,187 @@ canvas {
     width: 44px;
   }
 }
+
+/* Building the own figure. Only the choices scroll; the figure stays in view. */
+.avatar {
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: min(680px, calc(100dvh - 24px));
+  overflow: hidden;
+  transform: translate(-50%, -50%);
+}
+
+.avatar h2,
+.avatar .notes-row {
+  margin: 0;
+}
+
+.avatar-stage {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px;
+  background: linear-gradient(#8fd3e8 62%, #4e8a3a 62% 64%, #7cc64c 64%);
+  border: 2px solid #8a4b20;
+}
+
+.avatar canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.avatar-stage canvas {
+  width: 80px;
+  height: 144px;
+  margin: 4px 0;
+  cursor: pointer;
+}
+
+.avatar-tabs {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.notes .avatar-tabs button {
+  flex: auto;
+  padding: 8px 0;
+  color: inherit;
+  background: #e9b970;
+  border-width: 2px;
+  outline: 0;
+}
+
+.notes .avatar-tabs button[aria-pressed='true'] {
+  color: #fff6dc;
+  background: #8a4b20;
+}
+
+.avatar-parts {
+  flex: 1;
+  min-height: 0;
+  padding: 0 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.avatar-parts strong {
+  display: block;
+  margin: 6px 0;
+  font:
+    8px/1.8 'Press Start 2P',
+    monospace;
+}
+
+.avatar-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px;
+}
+
+.notes .avatar-choices button {
+  padding: 0;
+  border: 2px solid #8a4b20;
+  outline: 0;
+}
+
+.notes .avatar-choices button[aria-pressed='true'] {
+  outline: 4px solid #b8372a;
+}
+
+.notes .avatar-colour {
+  width: 44px;
+  height: 44px;
+}
+
+.notes .avatar-choices .avatar-style {
+  background: #fff6dc;
+}
+
+.notes .avatar-choices .avatar-none {
+  background: linear-gradient(
+    to top right,
+    #fff6dc 47%,
+    #b8372a 47% 53%,
+    #fff6dc 53%
+  );
+}
+
+.avatar-style canvas {
+  width: 60px;
+  height: 60px;
+  object-fit: contain;
+}
+
+.avatar-end {
+  flex: none;
+}
+
+.avatar .avatar-end .notes-state {
+  margin: 0;
+  font-size: 13px;
+}
+
+.avatar .avatar-end .notes-row {
+  gap: 8px;
+}
+
+.avatar .avatar-end button {
+  padding: 8px;
+}
+
+.notes .avatar-tabs button:focus-visible,
+.notes .avatar-choices button:focus-visible {
+  outline: 4px solid #fff;
+}
+
+@media (min-width: 500px) and (min-height: 700px) {
+  .avatar-stage canvas {
+    width: 120px;
+    height: 216px;
+  }
+}
+
+/* Held sideways, the figure stands beside the choices. */
+@media (max-height: 480px) {
+  .avatar {
+    display: grid;
+    grid-template: auto auto 1fr auto / 192px 1fr;
+    gap: 8px 12px;
+    width: min(760px, calc(100vw - 24px));
+  }
+
+  .avatar-stage {
+    grid-row: 2 / 5;
+    align-self: stretch;
+  }
+
+  .avatar h2 {
+    grid-row: 1;
+  }
+
+  .avatar-tabs {
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .avatar-parts {
+    grid-row: 2 / 4;
+    grid-column: 2;
+  }
+
+  .avatar-end {
+    grid-row: 4;
+    grid-column: 2;
+  }
+}
+
+.play-bag .play-avatar {
+  display: block;
+  margin: 0 0 16px;
+}

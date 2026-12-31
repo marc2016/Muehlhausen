@@ -1,11 +1,13 @@
 import { type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
 import { direction, held, moves, type Keys, walkKeys } from './controls'
-import { type Canvas, P, person, shadow } from './map/art'
+import { own } from './avatar/own'
+import { type Canvas, shadow } from './map/art'
 import { EDGE, furniture, partition, shell } from './map/furniture'
 import { Interior, PARTITION, WALL } from './map/interior'
 import type { Building } from './map/map'
 import { fall, height, jump, jumping, type Walker, walk } from './map/player'
+import { pose } from './map/poses'
 import type { Stamina } from './map/stamina'
 import { TextureStore } from './map/textures'
 import { footOf } from './sound/ears'
@@ -38,7 +40,6 @@ export class HouseScene extends Scene {
   private figure!: GameObjects.Image
   private shadow!: GameObjects.Image
   private readonly taken = new Map<Canvas, string>()
-  private readonly steps = new Map<string, Canvas>()
 
   constructor() {
     super('house')
@@ -49,7 +50,6 @@ export class HouseScene extends Scene {
     this.house = new Interior(building, id, door)
     this.man = { x: this.house.door, y: this.house.h - 1, side: 3, step: 0 }
     this.store = new TextureStore(this.textures)
-    this.steps.clear()
     const { house } = this
     this.show(shell(house, night), -EDGE, -EDGE - WALL, -1)
     for (const room of house.rooms.slice(1))
@@ -136,11 +136,8 @@ export class HouseScene extends Scene {
   }
 
   private picture() {
-    const f = jumping(this.man) ? 1 : Math.floor(this.man.step) % 4,
-      key = `${this.man.side}${f}`
-    let c = this.steps.get(key)
-    if (!c) this.steps.set(key, (c = person(P.du, this.man.side, f)))
-    return c
+    const f = jumping(this.man) ? 1 : Math.floor(this.man.step) % 4
+    return pose(own.look, this.man.side, f)
   }
 
   private resize() {
