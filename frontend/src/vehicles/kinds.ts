@@ -1,0 +1,65 @@
+import { LACK } from '../map/art'
+import { CAR, CAR_MODELS } from './car'
+import type { Drive } from './drive'
+import type { Model, Tones } from './model'
+import { TRACTOR, tractor } from './tractor'
+import { bales, tipper, TRAILER } from './trailer'
+
+export interface Kind {
+  size: Drive
+  /** What the vehicle looks like alone and with the player in it. */
+  empty: Model
+  driven: Model
+  colours: Record<string, Tones>[]
+}
+
+const paint = ({ m, r, d }: { m: string; r: string; d: string }) => ({
+  paint: [r, m, d] as Tones,
+  seam: [d, d, d] as Tones,
+})
+const farm = (r: string, m: string, d: string, rim: Tones) => ({
+  ...paint({ r, m, d }),
+  rim,
+})
+const RED: Tones = ['#ee6a4a', '#c8402c', '#8f2a20'],
+  CREAM: Tones = ['#fff3dc', '#ead9b0', '#bfa97c']
+
+export const KINDS = {
+  car: {
+    size: CAR,
+    ...CAR_MODELS,
+    colours: [
+      ...LACK,
+      { m: '#e4e4e0', r: '#fbfbf8', d: '#a9aaa8' },
+      { m: '#9aa0a8', r: '#c0c5cc', d: '#666c76' },
+      { m: '#3c4250', r: '#5a6274', d: '#23272f' },
+    ].map(paint),
+  },
+  tractor: {
+    size: TRACTOR,
+    empty: tractor(false),
+    driven: tractor(true),
+    colours: [
+      farm('#6fb04c', '#4a8f3a', '#2f652b', RED),
+      farm('#ee6a4a', '#c8402c', '#8f2a20', CREAM),
+      farm('#66a8e0', '#3f7fc0', '#2a5690', CREAM),
+    ],
+  },
+  tipper: {
+    size: TRAILER,
+    empty: tipper,
+    driven: tipper,
+    colours: [
+      farm('#6fb04c', '#4a8f3a', '#2f652b', RED),
+      farm('#ee6a4a', '#c8402c', '#8f2a20', CREAM),
+    ],
+  },
+  bales: {
+    size: TRAILER,
+    empty: bales,
+    driven: bales,
+    colours: [farm('#ee6a4a', '#b8372a', '#8f2a20', CREAM)],
+  },
+} satisfies Record<string, Kind>
+
+export type KindName = keyof typeof KINDS
