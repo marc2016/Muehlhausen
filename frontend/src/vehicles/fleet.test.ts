@@ -757,6 +757,8 @@ test('a player rides along with another one and gets out with them', () => {
   expect(fleet.near(man)).toBe(car)
   fleet.enter(car)
   expect(fleet).toMatchObject({ driven: null, ridden: car, aboard: 2 })
+  expect(fleet.drivenBy(2)).toBe(car)
+  expect(fleet.drivenBy(3)).toBeNull()
   expect(fleet.ride).toBeUndefined()
   for (let i = 0; i < 20; i++) {
     at.x += 10

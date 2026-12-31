@@ -292,6 +292,13 @@ export class Fleet implements Ground {
     return this.driven ?? this.seat?.vehicle ?? null
   }
 
+  /** What the player with this id drives. */
+  drivenBy(id: number): Vehicle | null {
+    if (id === this.self) return this.driven
+    for (const [v, { driver }] of this.lent) if (driver === id) return v
+    return null
+  }
+
   /** The id of the player with whom this one rides along. */
   get aboard(): number | undefined {
     return this.seat?.driver
@@ -1248,6 +1255,14 @@ export class Fleet implements Ground {
         continue
       this.show(v, near ? this.parts(v) : [], coarse)
     }
+  }
+
+  /** How far a vehicle reaches above its place, in units. */
+  rise(v: Vehicle): number {
+    return Math.max(
+      0,
+      ...this.parts(v).map(({ picture, y }) => v.y - y + (picture.rise ?? 0)),
+    )
   }
 
   private show(what: object, parts: Part[], coarse: number) {
