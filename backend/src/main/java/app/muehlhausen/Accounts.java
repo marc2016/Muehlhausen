@@ -201,7 +201,8 @@ class Accounts {
         database.sql("delete from session where account_id = ?").param(id).update();
     }
 
-    void rename(long id, String givenName) {
+    /** Returns the name as it is kept. */
+    String rename(long id, String givenName) {
         String name = checkedName(givenName);
         try {
             database.sql("update account set name = ?, name_key = ? where id = ?").param(name).param(key(name)).param(id)
@@ -209,6 +210,7 @@ class Accounts {
         } catch (DuplicateKeyException e) {
             throw new Refusal(HttpStatus.CONFLICT, "taken");
         }
+        return name;
     }
 
     /** Sets a password and ends all sessions and all links that would set another. */

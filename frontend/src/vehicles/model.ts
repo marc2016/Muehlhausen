@@ -113,6 +113,8 @@ export interface Picture {
   canvas: Canvas
   dx: number
   dy: number
+  /** How far the vehicle itself reaches above its place, in units. */
+  rise?: number
 }
 
 /**
@@ -204,5 +206,12 @@ export function paint(
     [canvas, p] = mk(drawn.w, drawn.h)
   if (only !== 'body') p.drawImage(shade, 1, 1, w / 2, h / 2)
   if (only !== 'shadow') put(p, drawn, 0, 0)
-  return { canvas, dx: reach / 2 + 1, dy: (reach + nz) / 2 + 1 }
+  const first = id.data.findIndex((value, i) => i % 4 === 3 && value > 0),
+    row = Math.floor(first / 4 / w)
+  return {
+    canvas,
+    dx: reach / 2 + 1,
+    dy: (reach + nz) / 2 + 1,
+    rise: (reach + nz - row) / 2 + 1,
+  }
 }

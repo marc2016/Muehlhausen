@@ -37,6 +37,36 @@ canvas {
   touch-action: none;
 }
 
+/* The names above the players, inside the game: every display lies above them. */
+.names {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.names span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  /* The stack in names.ts counts on this height. */
+  height: 13px;
+  padding: 3px 2px 2px;
+  font:
+    8px/8px 'Press Start 2P',
+    monospace;
+  white-space: pre;
+  color: #fff3dc;
+  /* No box behind it, which would hide who stands there. */
+  text-shadow:
+    1px 1px #2a1712,
+    -1px 1px #2a1712,
+    1px -1px #2a1712,
+    -1px -1px #2a1712,
+    0 2px #2a1712;
+}
+
 .hud {
   position: fixed;
   inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
@@ -2092,6 +2122,11 @@ body:has(.play-ask:not([hidden])) .notice {
 .play .play-devices button[aria-pressed='true'] {
   color: #fff6dc;
   background: #b8372a;
+}
+
+.play .play-bind:not([hidden]) {
+  display: block;
+  margin-bottom: 12px;
 }
 
 .play-bag summary {

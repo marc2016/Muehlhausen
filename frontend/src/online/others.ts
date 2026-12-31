@@ -67,8 +67,11 @@ export class Others {
   /** What each player looks like, and which avatar that is. */
   private looks = new Map<number, { look: Look; from: string }>()
 
-  /** Takes the avatars of all players; without one the game chooses the clothes. */
+  private names = new Map<number, string | undefined>()
+
+  /** Takes the names and avatars of all players; without one the game chooses the clothes. */
   dress(all: Dressed[]) {
+    this.names = new Map(all.map(({ id, name }) => [id, name]))
     this.looks = new Map(
       all.map(({ id, avatar }) => {
         const from = JSON.stringify(avatar ?? null),
@@ -83,6 +86,11 @@ export class Others {
         ]
       }),
     )
+  }
+
+  /** The nickname of a player. */
+  name(id: number): string | undefined {
+    return this.names.get(id)
   }
 
   look(id: number): Look {
