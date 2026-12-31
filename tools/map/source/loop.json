@@ -1,0 +1,7 @@
+{
+  "note": "The railway loop around the village, drawn by hand in metres on the map. It does not exist in reality. It leaves the northern track in the west and comes back to it in the east. Each corner is x, y and the radius of the bend; at the ends, `on` is a place on the straight piece of the track that the loop runs into.",
+  "west": {"on": 500, "x": 284, "radius": 180},
+  "corners": [[284, 850, 260], [380, 676, 110], [364, 545, 200], [355, 498, 150], [312, 390, 300], [285, 320, 260],
+              [285, 136, 150], [1000, 136, 700], [1190, 112, 500], [1372, 150, 170], [1425, 560, 900]],
+  "east": {"on": 1250, "x": 1385, "radius": 150}
+}
