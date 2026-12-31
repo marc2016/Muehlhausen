@@ -1,8 +1,14 @@
 html,
-body,
-#game {
+body {
   height: 100%;
   margin: 0;
+}
+
+/* It gives the game its size, so the canvas must not stretch it or the page. */
+#game {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
 }
 
 body {

@@ -3,6 +3,7 @@ package app.muehlhausen;
 import app.muehlhausen.Accounts.Role;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -47,6 +48,8 @@ class NoteController {
     private static final Pattern ID = Pattern.compile("[0-9a-f]{32}");
     private static final int MAX_NOTES = 1000;
 
+    /** For all together, since nobody is signed in. Admins with a session do not need the code. */
+    private final Throttle wrongCodes = new Throttle(100, Duration.ofMinutes(15));
     private final JdbcClient database;
     private final AdminCode adminCode;
     private final Accounts accounts;
@@ -107,9 +110,16 @@ class NoteController {
     }
 
     private void check(String token, String code) {
-        if (!adminCode.matches(code)
-            && accounts.signedIn(token).filter(account -> account.role() == Role.ADMIN).isEmpty()) {
-            throw new Refusal(HttpStatus.FORBIDDEN, "role");
+        if (accounts.signedIn(token).filter(account -> account.role() == Role.ADMIN).isPresent()) {
+            return;
         }
+        if (!code.isEmpty()) {
+            wrongCodes.check("");
+            if (adminCode.matches(code)) {
+                return;
+            }
+            wrongCodes.count("");
+        }
+        throw new Refusal(HttpStatus.FORBIDDEN, "role");
     }
 }
