@@ -1269,10 +1269,13 @@ export interface Look {
     | 'coat'
     | 'puffer'
     | 'rain'
+    | 'vest'
   /** Without it, long trousers. */
   bottom?: 'shorts' | 'skirt'
   /** Without it, a hat with a brim is worn if there is a colour for it. */
-  headgear?: 'cap' | 'beanie' | 'straw' | 'hood'
+  headgear?: 'cap' | 'beanie' | 'straw' | 'hood' | 'helmet' | 'peaked'
+  /** The colour of a vest that everybody sees from afar, for `top: 'vest'`. */
+  vest?: string
   /** High boots in this colour, over the trousers. */
   boots?: string
   /** Gloves in this colour. */
@@ -1362,6 +1365,17 @@ function pattern(g: Ctx, p: Look, d: number, Y: number) {
       R(g, X + 10, Y + 13, 0.5, 8, INK)
     } else if (side) R(g, X + 11.5, Y + 13, 1.5, 8, '#fff6e6')
     R(g, x, Y + 19.5, w, 1.5, DIM)
+  }
+  if (p.top === 'vest') {
+    // Over the shirt, whose sleeves are still seen, with two bright bands
+    const vest = p.vest ?? '#f08a20'
+    R(g, x, Y + 13, w, 9, vest)
+    R(g, x, Y + 21.5, w, 0.5, DIM)
+    for (const y of [15.5, 18.5]) R(g, x, Y + y, w, 1.5, '#f0f2ee')
+    if (d === 0) {
+      R(g, X + 7, Y + 13, 3, 2, p.shirt)
+      R(g, X + 8, Y + 15, 0.5, 7, INK)
+    }
   }
   if (p.top === 'overall') {
     // Trousers and bib are one piece, so no hem of the shirt is seen.
@@ -1543,6 +1557,25 @@ function hat(g: Ctx, p: Look, d: number, Y: number) {
       R(g, X + 11, Y + 2.5, 6, 1.5, colour)
       R(g, X + 11, Y + 3.5, 6, 0.5, 'rgba(0,0,0,.3)')
     }
+  } else if (p.headgear === 'helmet') {
+    // Round, with a ridge on top and a narrow brim
+    R(g, X + 2.5, Y + 0.5, 12, 3, colour)
+    R(g, X + 3, Y - 1, 11, 2, colour)
+    R(g, X + 5, Y - 2, 7, 1.5, colour)
+    R(g, X + 7.5, Y - 2, 1.5, 5, 'rgba(255,255,255,.45)')
+    R(g, X + 2, Y + 3, 13, 1, colour)
+    R(g, X + 2, Y + 3.5, 13, 0.5, 'rgba(0,0,0,.25)')
+    if (d === 1 || d === 2) R(g, X + 14.5, Y + 3, 2, 1, colour)
+  } else if (p.headgear === 'peaked') {
+    // The cap of a uniform: a wide top, a dark band and a peak
+    R(g, X + 2, Y - 1.5, 13, 3, colour)
+    R(g, X + 3.5, Y - 2.5, 10, 1.5, colour)
+    R(g, X + 3, Y + 1.5, 11, 1.5, mix(colour, '#0c1020', 0.55))
+    if (d !== 3) {
+      const from = d ? X + 10 : X + 3.5
+      R(g, from, Y + 3, d ? 6.5 : 10, 1, '#14161f')
+    }
+    if (d === 0) R(g, X + 7.5, Y - 0.5, 2, 2, '#f2d98a')
   } else if (p.headgear === 'beanie') {
     R(g, X + 3, Y - 1.5, 11, 5, colour)
     R(g, X + 2, Y, 13, 3, colour)

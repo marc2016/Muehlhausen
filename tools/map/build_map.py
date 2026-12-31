@@ -29,6 +29,7 @@ from shapely.geometry import LineString, Point, shape
 from shapely.ops import substring, unary_union
 
 from area import HEIGHT, VILLAGE, WIDTH, to_tiles
+from closures import close
 
 HERE = Path(__file__).parent
 OUT = HERE.parent.parent / "frontend" / "public" / "map"
@@ -1858,12 +1859,15 @@ def build():
             if p["class"] == "tertiary":
                 through.append(points(line))
     tracks = [points(line) for g, _ in rails for line in getattr(g.intersection(frame), "geoms", [g.intersection(frame)])]
+    gullies, covers = drains(roads), manholes(roads, zebras, rails)
+    closures, works, guards = close(edges, slabs, roads, things, barriers, gullies, covers)
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
         "start": {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": sorted(tracks, key=lambda t: abs(t[0][0] - t[-1][0]) < WIDTH), "railBridges": bridges,
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
-        "mainRoads": main, "throughRoads": through, "zebras": zebras, "drains": drains(roads), "manholes": manholes(roads, zebras, rails), "lowest": LOW, "lights": lights, "pitches": pitches(), "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things, "animals": animals,
+        "mainRoads": main, "throughRoads": through, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things, "animals": animals,
+        "closures": closures, "works": works, "guards": guards,
     }
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()
