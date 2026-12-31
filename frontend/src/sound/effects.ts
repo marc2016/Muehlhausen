@@ -148,6 +148,26 @@ export const EFFECTS = {
         dull: 2200,
       })
   },
+  /** The whistle of a train: a high tone and then a low one. */
+  whistle: (kit) => {
+    for (const [after, long, hertz] of [
+      [0, 0.55, 660],
+      [0.6, 0.9, 370],
+    ])
+      for (const [times, volume] of [
+        [1, 0.26],
+        [1.26, 0.14],
+      ])
+        tone(kit, {
+          after,
+          long,
+          rise: 0.03,
+          volume,
+          type: 'sawtooth',
+          pitch: [hertz * times],
+          dull: 2400,
+        })
+  },
   bell: (kit) => {
     ring(kit, 0)
     ring(kit, 0.14)

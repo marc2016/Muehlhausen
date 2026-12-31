@@ -5,6 +5,7 @@ import type { GameMap, World } from '../map/map'
 import { SPEED, type Walker } from '../map/player'
 import { lookOf } from '../online/others'
 import type { TextureStore } from '../map/textures'
+import { PERIOD, Trains } from '../map/trains'
 import { KINDS } from './kinds'
 import { TRACTOR } from './tractor'
 import { TRAILER } from './trailer'
@@ -240,4 +241,26 @@ test('a bus needs more room to turn than a car', () => {
   expect(bus.size.radius).toBeGreaterThan(car.size.radius)
   expect(bus.size.speed).toBeLessThan(car.size.speed)
   expect(bus.size.speed).toBeGreaterThan(combine.size.speed)
+})
+
+test('a train pushes a car off the track, and it can still be driven', () => {
+  const fleet = meadow(),
+    [car] = fleet.vehicles,
+    line = [
+      [0, 14],
+      [200, 14],
+    ],
+    trains = new Trains({
+      world: { rails: [[], line], railBridges: [], streets: {} },
+    } as unknown as GameMap)
+  trains.update(PERIOD * 100 + 1, { x: 0, y: 0 })
+  fleet.enter(car)
+  const { y } = car
+  for (let i = 0; i < 30; i++) fleet.makeWay(trains, 1 / 60)
+
+  // The track is at 112; a wagon needs 13 on each side.
+  expect(car.y).toBeLessThan(y)
+  expect(trains.aside([car], 1, () => true)).toBeNull()
+  for (let i = 0; i < 60; i++) fleet.drive(0, -1, 1 / 60)
+  expect(car.y).toBeLessThan(y - 40)
 })

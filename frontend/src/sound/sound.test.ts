@@ -170,3 +170,23 @@ test('a cat answers when it is petted', () => {
 
   expect(heard).toEqual(['meow'])
 })
+
+test('a train gets louder as it comes near, and whistles', () => {
+  const loud: number[] = [],
+    heard: string[] = [],
+    ears = new Ears(
+      {
+        train: (volume: number) => loud.push(volume),
+        effect: (name: string) => heard.push(name),
+      } as unknown as Sound,
+      map,
+    ),
+    at = (far: number, whistles: { x: number; y: number }[] = []) =>
+      ears.rail({ near: () => ({ far, dx: far }), whistles }, man)
+  at(60 * M)
+  at(30 * M)
+  at(5 * M, [{ x: man.x + 5 * M, y: man.y }])
+  expect(loud[0]).toBe(0)
+  expect(loud[2]).toBeGreaterThan(loud[1])
+  expect(heard).toEqual(['whistle'])
+})

@@ -2,6 +2,7 @@ import type { GameObjects, Scene } from 'phaser'
 
 import type { Canvas, Look } from '../map/art'
 import type { GameMap, World } from '../map/map'
+import type { Trains } from '../map/trains'
 import { fits, type Walker } from '../map/player'
 import type { Ride } from '../online/connection'
 import type { Guest } from '../online/others'
@@ -239,6 +240,31 @@ export class Fleet implements Ground {
         Math.abs(v.speed) <= brake ? 0 : v.speed - Math.sign(v.speed) * brake
       drive(this, v, v.size, 0, 0, seconds, this.towed)
     } else drive(this, v, v.size, x, y, seconds, this.towed)
+  }
+
+  /** Pushes vehicles off the railway tracks; those of others move at theirs. */
+  makeWay(trains: Trains, seconds: number) {
+    const towed = new Set(this.vehicles.map((v) => v.tows))
+    for (const v of this.vehicles) {
+      if (this.lent.has(v) || towed.has(v)) continue
+      const all = v.tows ? [v, v.tows] : [v],
+        // Its own old place does not count as taken.
+        ground: Ground = {
+          blocked: (x, y) => this.map.blocked(x, y),
+          road: () => true,
+        },
+        way = trains.aside(all, seconds, (dx, dy) =>
+          all.every((one) =>
+            hasRoom(ground, { ...one, x: one.x + dx, y: one.y + dy }, one.size),
+          ),
+        )
+      if (!way) continue
+      v.speed = 0
+      for (const one of all) {
+        one.x += way[0]
+        one.y += way[1]
+      }
+    }
   }
 
   private get towed(): Towed | undefined {
