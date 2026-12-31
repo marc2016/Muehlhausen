@@ -28,7 +28,7 @@ const FORM = `
     <label class="check gate-news"><input name="news" type="checkbox"> Neuigkeiten aus dem
       Dorf per E-Mail</label>
     <p class="gate-privacy gate-stored" hidden>Gespeichert werden E-Mail-Adresse, Spitzname,
-      das Passwort in unlesbarer Form, dein Spielstand und wann du zuletzt da warst. Ein
+      das Passwort in unlesbarer Form, deine Figur, dein Spielstand und wann du zuletzt da warst. Ein
       Cookie hält dich angemeldet. Mit dem Konto löschst du alles.</p>
     <div class="notes-row">
       <button></button>

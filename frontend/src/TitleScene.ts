@@ -9,6 +9,8 @@ import {
 
 import { mustAsk, openGate } from './account/gate'
 import { session, whoPlays } from './account/account'
+import { openBuilder } from './avatar/builder'
+import { dress } from './avatar/own'
 import { fetchServerInfo, serverStatusText } from './server'
 import { artZoom, placeGate } from './title/plan'
 import { TitleVillage } from './title/village'
@@ -114,9 +116,18 @@ export class TitleScene extends Scene {
     const play = async () => {
       if (going) return
       going = true
-      const enter = () => this.scene.start('map')
+      const start = () => this.scene.start('map')
+      // Whoever has no figure yet builds it first.
+      const enter = async (online = true) => {
+        if (await dress(online)) {
+          // The sign goes back to its place behind the builder.
+          this.follow()
+          openBuilder('Später', start)
+        } else start()
+      }
       // Whoever is not signed in does that first. Without a server nobody has to.
-      if ((await player) === 'offline' || !mustAsk()) enter()
+      const state = await player
+      if (state === 'offline' || !mustAsk()) void enter(state !== 'offline')
       else {
         this.follow(
           openGate(enter, () => {

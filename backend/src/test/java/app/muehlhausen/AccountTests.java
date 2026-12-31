@@ -16,6 +16,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -245,5 +246,32 @@ class AccountTests {
         signIn("Player", PASSWORD).andExpect(status().isForbidden()).andExpect(jsonPath("$.error").value("blocked"));
         send(HttpMethod.PUT, user + "/blocked", mod, "{'blocked':false}").andExpect(status().isNoContent());
         signIn("Player", PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void anAvatarBelongsToItsAccount() throws Exception {
+        Cookie anna = register("Anna");
+        Cookie ben = register("Ben");
+        send(HttpMethod.GET, "/api/account/avatar", anna, "").andExpect(status().isNoContent());
+        send(HttpMethod.PUT, "/api/account/avatar", anna, "{'skin':1,'hatColour':3}").andExpect(status().isNoContent());
+        send(HttpMethod.PUT, "/api/account/avatar", anna, "{'skin':2,'hatColour':3}").andExpect(status().isNoContent());
+        send(HttpMethod.GET, "/api/account/avatar", anna, "").andExpect(status().isOk())
+            .andExpect(jsonPath("$.skin").value(2)).andExpect(jsonPath("$.hatColour").value(3));
+        send(HttpMethod.GET, "/api/account/avatar", ben, "").andExpect(status().isNoContent());
+        send(HttpMethod.GET, "/api/account/avatar", NOBODY, "").andExpect(status().isUnauthorized());
+        send(HttpMethod.PUT, "/api/account/avatar", NOBODY, "{'skin':1}").andExpect(status().isUnauthorized());
+
+        accounts.delete(id("Anna"));
+        assertThat(database.sql("select count(*) from avatar").query(Long.class).single()).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "{}", "[]", "{'skin':-1}", "{'skin':100}", "{'skin':null}", "{'skin':'<b>'}", "{'<b>':1}",
+        "{'averyveryverylongname':1}" })
+    void unusableAvatarsAreRefused(String avatar) throws Exception {
+        Cookie anna = register("Anna");
+        send(HttpMethod.PUT, "/api/account/avatar", anna, "{'skin':1}").andExpect(status().isNoContent());
+        send(HttpMethod.PUT, "/api/account/avatar", anna, avatar).andExpect(status().isBadRequest());
+        send(HttpMethod.GET, "/api/account/avatar", anna, "").andExpect(jsonPath("$.skin").value(1));
     }
 }
