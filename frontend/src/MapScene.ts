@@ -2,6 +2,7 @@ import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
 import { session } from './account/account'
 import { closeAccount, wantsAdmin } from './account/panel'
+import { areaPart, closeArea } from './admin/area'
 import { LookAround, lookPart, RISE } from './admin/look'
 import { createAdminMenu } from './admin/menu'
 import { timePart } from './admin/time'
@@ -84,8 +85,8 @@ import { soft } from './marks/soft'
 import { Tools } from './marks/tools'
 import { Treasures } from './marks/treasures'
 import { MarksView } from './marks/view'
-import type { Passer } from './map/passers'
-import { Post } from './map/post'
+import { Passer } from './map/passers'
+import { Courier, Post } from './map/post'
 import { pose } from './map/poses'
 import { drawStrike, Puddles, Rain, Splashes } from './map/rain'
 import { reduce } from './map/reduce'
@@ -93,6 +94,8 @@ import { Santa } from './map/santa'
 import { Service, SWEEPING } from './map/service'
 import { type Brush as Pen, Snow } from './map/snow'
 import { Stamina } from './map/stamina'
+import { Prints } from './map/prints'
+import { PrintsView } from './map/printsview'
 import { Fallen, StreetSnow } from './map/streetsnow'
 import { type Shared, TextureStore } from './map/textures'
 import { Trains } from './map/trains'
@@ -149,6 +152,7 @@ import {
 import { type Place, placesOf } from './navigation/places'
 import { marks } from './navigation/trail'
 import { type Being, HALT, HEARD, Traffic } from './vehicles/traffic'
+import { tyresOf } from './vehicles/tyres'
 
 /** From the feet of somebody to where their name begins, in units. */
 const overhead = (man: Guest) =>
@@ -184,6 +188,8 @@ const RUN: Action = {
 }
 /** Milliseconds of each picture for drawing what a wide view still lacks. */
 const BUDGET = 11
+/** So far around the view wheels and feet leave their traces, in units. */
+const AROUND = 100
 /** Two fingers have to move this much apart or together for the next step. */
 const PINCH = 1.4
 const IMAGES = ['land', 'edges', 'walks', 'height'] as const
@@ -291,6 +297,9 @@ export class MapScene extends Scene {
   /** Who clears the streets, and the snow on them; only in winter. */
   private service?: Service
   private streets?: StreetSnow
+  /** What wheels and feet leave in the snow; only in winter. */
+  private prints?: Prints
+  private printsView?: PrintsView
   private fallen!: Fallen
   private ears!: Ears
   private hud?: Hud
@@ -743,6 +752,7 @@ export class MapScene extends Scene {
       },
     })
     this.streets = this.service = undefined
+    this.printsView = this.prints = undefined
     this.serve()
     this.ears = new Ears(sound, this.map)
     sound.play(this.moment.season)
@@ -975,6 +985,7 @@ export class MapScene extends Scene {
     meter.mark('Tiere und Passanten')
     this.drawGround(delta)
     this.streets?.draw(this.view, this.coarse, this.fallen, time)
+    this.drawPrints(time, Math.min(0.1, delta / 1000))
     meter.mark('Boden')
     this.drawCurrent(time, Math.min(0.1, delta / 1000))
     this.drawTrail(time)
@@ -1291,7 +1302,11 @@ export class MapScene extends Scene {
     if (winter === !!this.service) return
     this.streets?.clear()
     this.streets = this.service = undefined
+    this.printsView?.clear()
+    this.printsView = this.prints = undefined
     if (!winter) return
+    this.prints = new Prints(this.map)
+    this.printsView = new PrintsView(this, this.store, this.prints)
     this.service = new Service(
       this.map,
       this.trains.closings(),
@@ -1307,6 +1322,48 @@ export class MapScene extends Scene {
     )
   }
 
+  /** Wheels and feet leave their traces in the snow around the view. */
+  private drawPrints(time: number, seconds: number) {
+    const { prints, streets, fleet, view, man } = this
+    if (!prints || !streets) return
+    prints.update(seconds, this.weather.snow)
+    const near = ({ x, y }: { x: number; y: number }) =>
+      x > view.x - AROUND &&
+      y > view.y - AROUND &&
+      x < view.x + view.w + AROUND &&
+      y < view.y + view.h + AROUND
+    for (const v of fleet.all) {
+      if (!near(v) || v.high || fleet.carried(v)) continue
+      if (v === fleet.driven && fleet.jumping) continue
+      const tyres = tyresOf(v.kind, KINDS[v.kind])
+      if (tyres) prints.roll(v, v, tyres)
+    }
+    for (const d of this.post.out)
+      if (near(d)) {
+        const kind = d.name === 'van' ? 'parcelVan' : 'postBike'
+        prints.roll(d, d, tyresOf(kind, KINDS[kind])!)
+      }
+    for (const { vehicles } of this.crews)
+      for (const { id, away, spot } of vehicles)
+        if (!away && near(spot))
+          prints.roll(id, spot, tyresOf('gritter', KINDS.gritter)!)
+    if (!fleet.ridden && !this.inside)
+      prints.walk(man, man.x, man.y, jumping(man))
+    for (const [id, guest] of this.walkers)
+      if (!this.seated.has(id) && !guest.inside && near(guest))
+        prints.walk(guest, guest.x, guest.y, jumping(guest))
+    for (const who of this.life.creatures)
+      if (
+        (who instanceof Passer || who instanceof Courier) &&
+        !who.gone &&
+        near(who)
+      )
+        prints.walk(who, who.x, who.y)
+    this.printsView!.draw(view, this.coarse, time, (x, y) =>
+      streets.bareAt(x, y, this.coarse),
+    )
+  }
+
   /** An admin plays, who can do more than others. */
   private admin() {
     if (!this.hud) return
@@ -1318,6 +1375,8 @@ export class MapScene extends Scene {
       () => this.hidden !== undefined,
     )
     this.removeMenu = createAdminMenu(document.querySelector('.hud-place')!, [
+      // Without an account there is no server to manage.
+      ...(session.account ? [areaPart] : []),
       lookPart(() => this.beginLook()),
       weatherPart(this.clock, () => {
         this.nextLook = 0
@@ -3696,6 +3755,7 @@ export class MapScene extends Scene {
     this.look = undefined
     this.dark.remove()
     closeAccount()
+    closeArea()
     closeBuilder()
     this.input.keyboard?.off('keydown', this.doKey, this)
     this.input.keyboard?.off('keydown', this.zoomKey, this)
