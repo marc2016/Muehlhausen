@@ -825,14 +825,19 @@ export class Traffic {
 
   /** All others that are on their way near this one. */
   private moving(trip: Trip): Car[] {
-    const { car } = trip
-    return [...this.fleet.all, ...this.post].filter(
-      (v) =>
-        !own(car, v) &&
-        close(car, v, 400) &&
-        !('high' in v && v.high) &&
-        this.moves(trip, v),
-    )
+    const { car } = trip,
+      out: Car[] = []
+    // Asked for every car in every picture, so nothing is copied on the way.
+    for (const list of [this.fleet.all, this.post])
+      for (const v of list)
+        if (
+          close(car, v, 400) &&
+          !own(car, v) &&
+          !('high' in v && v.high) &&
+          this.moves(trip, v)
+        )
+          out.push(v)
+    return out
   }
 
   /** How far the car may go before it has to stand, in units. */
