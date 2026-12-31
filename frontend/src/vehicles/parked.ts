@@ -59,6 +59,17 @@ export function parked(ground: Ground, world: World): Vehicle[] {
         (y * 10) & 1 ? DOWN : -DOWN,
         ((x * 3 + y * 7) | 0) % 6,
       )
+  add('bicycle', 858 * M, 770 * M, DOWN + 0.35, 1)
+  add('skateboard', 868.5 * M, 771 * M, DOWN + 0.5, 2)
+  // Skateboards lie beside the sports grounds.
+  for (const [, x, y, u, v, long, wide] of world.pitches ?? [])
+    add(
+      'skateboard',
+      (x + (u * long) / 2 - v * (wide / 2 + 2)) * M,
+      (y + (v * long) / 2 + u * (wide / 2 + 2)) * M,
+      hash(x, y, 91) * 6,
+      (hash(x, y, 92) * 3) | 0,
+    )
   const long = KINDS.car.size.length
   for (const { form, x, y, w, h } of world.buildings) {
     const luck = hash(x, y, 90),
@@ -70,6 +81,9 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       if (!ground.road(left, top + long / 2))
         add('car', left, top, luck < 0.3 ? -DOWN : DOWN, ((luck * 60) % 6) | 0)
     }
+    // Some people leave their bicycle in front of the house.
+    if (form === 'haus' && luck < 0.2)
+      add('bicycle', (x + w) * M - 16, front + 8, 0, (luck * 15) | 0)
     if (form === 'scheune' && w >= 13) {
       const kind = luck < 0.5 ? 'tipper' : 'bales',
         colour = luck < 0.25 ? 1 : 0,

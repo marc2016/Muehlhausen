@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 
 import { CAR } from './car'
+import { BICYCLE } from './bicycle'
 import { distance, drive, type Ground, hasRoom, type Motion } from './drive'
 
 const open: Ground = { blocked: () => false, road: () => true }
@@ -107,4 +108,26 @@ test('measures the distance from its edge', () => {
   expect(distance(car, CAR, 0, CAR.length / 2 + 5)).toBeCloseTo(5)
   expect(distance(car, CAR, CAR.width / 2 + 5, 0)).toBeCloseTo(5)
   expect(distance(car, CAR, 3, 3)).toBeLessThan(0)
+})
+
+test('a bicycle turns around instead of going backwards', () => {
+  const bicycle = start()
+  for (let i = 0; i < 60; i++) drive(open, bicycle, BICYCLE, 1, 0, 1 / 60)
+
+  for (let i = 0; i < 90; i++) {
+    drive(open, bicycle, BICYCLE, -1, 0, 1 / 60)
+    expect(bicycle.speed).toBeGreaterThanOrEqual(0)
+  }
+
+  expect(Math.abs(bicycle.angle)).toBeCloseTo(Math.PI)
+})
+
+test('a bicycle gets away from a wall', () => {
+  const bicycle = { ...start(), x: 180 },
+    wall: Ground = { ...open, blocked: (x) => x > 200 }
+  for (let i = 0; i < 60; i++) drive(wall, bicycle, BICYCLE, 1, 0, 1 / 60)
+
+  for (let i = 0; i < 180; i++) drive(wall, bicycle, BICYCLE, 0, -1, 1 / 60)
+
+  expect(bicycle.y).toBeLessThan(-100)
 })

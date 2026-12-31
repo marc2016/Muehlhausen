@@ -18,7 +18,9 @@ import { Connection } from './online/connection'
 import { lookOf, Others } from './online/others'
 import { Play } from './play/play'
 import { FONT } from './TitleScene'
+import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
+import { type Kind, KINDS } from './vehicles/kinds'
 
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
@@ -132,6 +134,7 @@ export class MapScene extends Scene {
     this.keys = walkKeys(this.input)
     this.input.keyboard!.on('keydown-E', this.act, this)
     this.input.keyboard!.on('keydown-F', this.couple, this)
+    this.input.keyboard!.on('keydown-SPACE', this.jump, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
     this.hud = createHud(this.help(), (by) => this.zoom(by))
@@ -281,12 +284,25 @@ export class MapScene extends Scene {
         label: coupling === 'hitch' ? 'Anhängen' : 'Abhängen',
         run: () => fleet.couple(),
       })
+    if (fleet.canJump) list.push({ label: 'Springen', run: () => fleet.jump() })
     if (fleet.driven || fleet.near(man))
       list.push({
-        label: fleet.driven ? 'Aussteigen' : 'Einsteigen',
+        label: this.verb(),
         run: () => this.act(),
       })
     this.hud!.actions(list)
+  }
+
+  private verb() {
+    const { fleet, man } = this,
+      { driven } = fleet,
+      { kind } = (driven ?? fleet.near(man))!
+    if ((KINDS[kind] as Kind).open) return driven ? 'Absteigen' : 'Aufsteigen'
+    return driven ? 'Aussteigen' : 'Einsteigen'
+  }
+
+  private jump() {
+    this.fleet.jump()
   }
 
   private couple() {
@@ -311,10 +327,19 @@ export class MapScene extends Scene {
     const touch = matchMedia('(pointer: coarse)').matches
     const { driven } = this.fleet
     if (driven) {
-      const trailer = driven.kind === 'tractor'
-      return touch
-        ? `Finger ziehen zum Fahren, entgegen der Fahrt: bremsen und zurück.${trailer ? ' Anhänger: rückwärts heranfahren' : ''}`
-        : `Fahren: Pfeiltasten oder WASD. Gegenrichtung: bremsen und zurück. E: aussteigen${trailer ? '. F: Anhänger an- und abhängen, rückwärts heranfahren' : ''}`
+      const { light } = KINDS[driven.kind].size as Drive
+      const more = touch
+        ? { tractor: ' Anhänger: rückwärts heranfahren' }
+        : {
+            tractor: '. F: Anhänger an- und abhängen, rückwärts heranfahren',
+            skateboard: '. Leertaste: springen',
+          }
+      return (
+        (touch
+          ? `Finger ziehen zum Fahren${light ? '' : ', entgegen der Fahrt: bremsen und zurück'}.`
+          : `Fahren: Pfeiltasten oder WASD.${light ? '' : ' Gegenrichtung: bremsen und zurück.'} E: ${this.verb().toLowerCase()}`) +
+        ((more as Record<string, string>)[driven.kind] ?? '')
+      )
     }
     return touch
       ? 'Finger ziehen zum Laufen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
@@ -662,6 +687,7 @@ export class MapScene extends Scene {
     this.scale.off(Scale.Events.RESIZE, this.resize, this)
     this.input.keyboard?.off('keydown-E', this.act, this)
     this.input.keyboard?.off('keydown-F', this.couple, this)
+    this.input.keyboard?.off('keydown-SPACE', this.jump, this)
     this.play.close()
     this.online?.close()
     this.online = undefined
