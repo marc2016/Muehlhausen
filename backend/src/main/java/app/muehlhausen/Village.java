@@ -6,8 +6,10 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -184,6 +186,16 @@ class Village extends TextWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         players.remove(session.getId());
+    }
+
+    /** The accounts of all who are in the village. */
+    Set<Long> present() {
+        return players.values().stream().map(player -> (Long) player.session.getAttributes().get(ACCOUNT))
+            .collect(Collectors.toSet());
+    }
+
+    int maxPlayers() {
+        return maxPlayers;
     }
 
     /** Sends a player away whose account was blocked or deleted, or has a new password. */

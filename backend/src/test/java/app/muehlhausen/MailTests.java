@@ -1,0 +1,333 @@
+package app.muehlhausen;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import app.muehlhausen.Accounts.Role;
+import jakarta.mail.Multipart;
+import jakarta.mail.Part;
+import jakarta.mail.internet.MimeMessage;
+import jakarta.servlet.http.Cookie;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+@SpringBootTest(properties = { "muehlhausen.mail.public-url=https://spiel.example/", "muehlhausen.mail.tls=false",
+    "muehlhausen.mail.host=127.0.0.1", "muehlhausen.mail.from=post@spiel.example" })
+@AutoConfigureMockMvc
+class MailTests {
+
+    private static final MailServer MAILS = new MailServer();
+    private static final String PASSWORD = "geheim und lang";
+    private static final Cookie NOBODY = new Cookie("other", "x");
+    private static final String GONE = "$.error";
+
+    @DynamicPropertySource
+    static void port(DynamicPropertyRegistry registry) {
+        registry.add("muehlhausen.mail.port", MAILS::port);
+    }
+
+    /** Each address gets only a few mails, so each account has another one. */
+    private static int registered;
+
+    @Autowired
+    JdbcClient database;
+
+    @Autowired
+    Accounts accounts;
+
+    @Autowired
+    Addresses addresses;
+
+    @Autowired
+    MockMvc server;
+
+    @BeforeEach
+    void empty() {
+        database.sql("delete from account").update();
+        database.sql("delete from letter").update();
+        accounts.setRegistrationOpen(true);
+        MAILS.empty();
+    }
+
+    private ResultActions send(HttpMethod method, String path, Cookie session, String body) throws Exception {
+        return server.perform(request(method, path).cookie(session)
+            .contentType(MediaType.APPLICATION_JSON).content(body.replace('\'', '"')));
+    }
+
+    private ResultActions post(String path, String body) throws Exception {
+        return send(HttpMethod.POST, path, NOBODY, body);
+    }
+
+    private ResultActions get(String path, Cookie session) throws Exception {
+        return server.perform(request(HttpMethod.GET, path).cookie(session));
+    }
+
+    private Cookie register(String name) throws Exception {
+        return post("/api/account", "{'name':'%s','password':'%s','address':'old%d@example.org'}".formatted(name, PASSWORD, ++registered)).andExpect(status().isOk())
+            .andReturn().getResponse().getCookie(AccountController.COOKIE);
+    }
+
+    private long id(String name) {
+        return database.sql("select id from account where name = ?").param(name).query(Long.class).single();
+    }
+
+    /** A player with a confirmed address. */
+    private Cookie registerWithAddress(String name, boolean news) throws Exception {
+        Cookie session = register(name);
+        assertThat(MAILS.next()).isNotNull();
+        database.sql("delete from link").update();
+        database.sql("update account set mail = ?, mail_confirmed = true, news = ? where name = ?").param(name + "@example.org").param(news)
+            .param(name).update();
+        return session;
+    }
+
+    private Cookie admin() throws Exception {
+        Cookie session = register("Chef");
+        assertThat(MAILS.next()).isNotNull();
+        accounts.setRole(id("Chef"), Role.ADMIN);
+        return session;
+    }
+
+    private static String text(Part part, String type) throws Exception {
+        if (part.isMimeType(type)) {
+            return (String) part.getContent();
+        }
+        if (part.getContent() instanceof Multipart parts) {
+            for (int i = 0; i < parts.getCount(); i++) {
+                String found = text(parts.getBodyPart(i), type);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static String token(MimeMessage mail, String purpose) throws Exception {
+        assertThat(mail).isNotNull();
+        String text = text(mail, "text/plain");
+        Matcher link = Pattern.compile("https://spiel\\.example/konto/#" + purpose + "=(\\w+)").matcher(text);
+        assertThat(link.find()).as(text).isTrue();
+        assertThat(text(mail, "text/html")).contains(link.group());
+        return link.group(1);
+    }
+
+    private ResultActions signIn(String name, String password) throws Exception {
+        return post("/api/session", "{'name':'%s','password':'%s'}".formatted(name, password));
+    }
+
+    @Test
+    void anAddressCountsOnceItsLinkWasOpened() throws Exception {
+        Cookie anna = post("/api/account", "{'name':'Anna','password':'" + PASSWORD
+            + "','address':'anna1@example.org','news':true}").andExpect(status().isOk())
+            .andReturn().getResponse().getCookie(AccountController.COOKIE);
+        get("/api/account/address", anna).andExpect(jsonPath("$.confirmed").value(false))
+            .andExpect(jsonPath("$.address").value("anna1@example.org")).andExpect(jsonPath("$.pending").isEmpty()).andExpect(jsonPath("$.news").value(true));
+        MimeMessage mail = MAILS.next();
+        String token = token(mail, "adresse");
+        assertThat(mail.getAllRecipients()[0]).hasToString("anna1@example.org");
+        assertThat(database.sql("select token_hash from link").query(String.class).single()).isNotEqualTo(token);
+
+        post("/api/account/forgotten", "{'who':'Anna'}").andExpect(status().isNoContent());
+        assertThat(MAILS.isSilent()).isTrue();
+
+        post("/api/account/address/confirm", "{'token':'" + token + "'}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.address").value("anna1@example.org"));
+        post("/api/account/address/confirm", "{'token':'" + token + "'}").andExpect(status().isGone());
+        get("/api/account/address", anna).andExpect(jsonPath("$.address").value("anna1@example.org"))
+            .andExpect(jsonPath("$.confirmed").value(true));
+    }
+
+    @Test
+    void anAddressBelongsToOneAccountOnly() throws Exception {
+        registerWithAddress("Anna", false);
+        post("/api/account", "{'name':'Dieb','password':'ein anderes Wort','address':'anna@EXAMPLE.org'}")
+            .andExpect(status().isOk());
+        String token = token(MAILS.next(), "adresse");
+        // The one who confirmed it signs in with it, not the one who claims it.
+        signIn("anna@example.org", "ein anderes Wort").andExpect(status().isUnauthorized());
+        signIn(" ANNA@example.org ", PASSWORD).andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Anna"));
+        post("/api/account/address/confirm", "{'token':'" + token + "'}").andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error").value("address-taken"));
+    }
+
+    @Test
+    void accountsFromBeforeAreAskedForAnAddress() throws Exception {
+        Cookie alt = register("Alt");
+        assertThat(MAILS.next()).isNotNull();
+        database.sql("update account set mail = null").update();
+        get("/api/account", alt).andExpect(jsonPath("$.account.hasAddress").value(false));
+        send(HttpMethod.PUT, "/api/account/address", alt, "{'address':'alt@example.org'}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.address").value("alt@example.org"));
+        get("/api/account", alt).andExpect(jsonPath("$.account.hasAddress").value(true));
+        send(HttpMethod.PUT, "/api/account/address", alt, "{'address':'fremd@example.org'}")
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void changingTheAddressNeedsThePassword() throws Exception {
+        Cookie anna = registerWithAddress("Anna", true);
+        send(HttpMethod.PUT, "/api/account/address", anna, "{'password':'falsch','address':'neu@example.org'}")
+            .andExpect(status().isUnauthorized());
+        send(HttpMethod.PUT, "/api/account/address", anna, "{'password':'" + PASSWORD + "','address':'neu@example.org'}")
+            .andExpect(jsonPath("$.address").value("Anna@example.org"))
+            .andExpect(jsonPath("$.pending").value("neu@example.org"));
+        send(HttpMethod.PUT, "/api/account/address", anna, "{'password':'" + PASSWORD + "','address':''}")
+            .andExpect(status().isBadRequest());
+        post("/api/account/address/confirm", "{'token':'" + token(MAILS.next(), "adresse") + "'}")
+            .andExpect(jsonPath("$.address").value("neu@example.org"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "", "anna", "anna@localhost", "a b@example.org", "a@example.org,b@example.org",
+        "a@example.org\\nBcc: b@example.org", "<a@example.org>", "@example.org", "a@@example.org" })
+    void unusableAddressesAreRefused(String address) throws Exception {
+        post("/api/account", "{'name':'Anna','password':'" + PASSWORD + "','address':'" + address + "'}")
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value("address"));
+        assertThat(database.sql("select count(*) from account").query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void aForgottenPasswordIsReplacedOnce() throws Exception {
+        Cookie anna = registerWithAddress("Anna", false);
+        post("/api/account/forgotten", "{'who':'ANNA@example.org'}").andExpect(status().isNoContent());
+        String first = token(MAILS.next(), "passwort");
+        post("/api/account/forgotten", "{'who':' anna '}").andExpect(status().isNoContent());
+        String second = token(MAILS.next(), "passwort");
+
+        post("/api/account/reset", "{'token':'" + second + "','password':'kurz'}").andExpect(status().isBadRequest());
+        post("/api/account/reset", "{'token':'" + second + "','password':'neu und lang'}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.name").value("Anna"));
+        for (String used : new String[] { first, second, "" }) {
+            post("/api/account/reset", "{'token':'" + used + "','password':'noch ein neues'}")
+                .andExpect(status().isGone()).andExpect(jsonPath(GONE).value("link"));
+        }
+        get("/api/account", anna).andExpect(jsonPath("$.account").isEmpty());
+        signIn("Anna", PASSWORD).andExpect(status().isUnauthorized());
+        signIn("Anna", "neu und lang").andExpect(status().isOk());
+    }
+
+    @Test
+    void anOldLinkDoesNothing() throws Exception {
+        registerWithAddress("Anna", false);
+        post("/api/account/forgotten", "{'who':'Anna'}");
+        String token = token(MAILS.next(), "passwort");
+        // A link of one kind is none of the other.
+        post("/api/account/address/confirm", "{'token':'" + token + "'}").andExpect(status().isGone());
+        database.sql("update link set expires_at = now() - interval '1 second'").update();
+        post("/api/account/reset", "{'token':'" + token + "','password':'neu und lang'}").andExpect(status().isGone());
+        addresses.forgetOldLinks();
+        assertThat(database.sql("select count(*) from link").query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void askingGivesNothingAwayAndEndsSoon() throws Exception {
+        register("Ohne");
+        assertThat(MAILS.next()).isNotNull();
+        registerWithAddress("Gesperrt", false);
+        accounts.setBlocked(id("Gesperrt"), true);
+        for (String who : new String[] { "Niemand", "Ohne", "Gesperrt", "niemand@example.org" }) {
+            post("/api/account/forgotten", "{'who':'" + who + "'}").andExpect(status().isNoContent());
+        }
+        assertThat(MAILS.isSilent()).isTrue();
+
+        registerWithAddress("Anna", false);
+        for (int i = 0; i < 5; i++) {
+            post("/api/account/forgotten", "{'who':'Anna'}").andExpect(status().isNoContent());
+        }
+        for (int i = 0; i < 3; i++) {
+            assertThat(MAILS.next()).isNotNull();
+        }
+        assertThat(MAILS.isSilent()).isTrue();
+    }
+
+    @Test
+    void newsGoToWhoeverWantsThemAndCanBeEnded() throws Exception {
+        Cookie chef = admin();
+        registerWithAddress("Anna", true);
+        registerWithAddress("Ben", false);
+        get("/api/admin/mail", chef).andExpect(jsonPath("$.ready").value(true))
+            .andExpect(jsonPath("$.news").value(1)).andExpect(jsonPath("$.all").value(2));
+        send(HttpMethod.POST, "/api/admin/letters", chef,
+            "{'subject':'Frühlingsfest','text':'Hallo {name}, <b>komm</b>!','audience':'news'}")
+            .andExpect(status().isNoContent());
+        MimeMessage mail = MAILS.next();
+        assertThat(mail.getSubject()).isEqualTo("Frühlingsfest");
+        assertThat(mail.getAllRecipients()).hasSize(1);
+        assertThat(text(mail, "text/plain")).contains("Hallo Anna, <b>komm</b>!");
+        assertThat(text(mail, "text/html")).contains("&lt;b&gt;komm");
+        String key = token(mail, "neuigkeiten");
+        assertThat(MAILS.isSilent()).isTrue();
+
+        post("/api/account/news/end", "{'token':'" + key + "'}").andExpect(status().isNoContent());
+        post("/api/account/news/end", "{'token':'falsch'}").andExpect(status().isGone());
+        send(HttpMethod.POST, "/api/admin/letters", chef, "{'subject':'Mehr','text':'Text','audience':'news'}")
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.error").value("nobody"));
+        get("/api/admin/letters", chef).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].sent").value(1)).andExpect(jsonPath("$[0].author").value("Chef"));
+        get("/api/admin/log", chef).andExpect(jsonPath("$[0].action").value("letter"))
+            .andExpect(jsonPath("$[0].detail").value("Frühlingsfest"));
+    }
+
+    @Test
+    void aRefusedLetterIsTriedAgain() throws Exception {
+        Cookie chef = admin();
+        registerWithAddress("Anna", false);
+        MAILS.refuses = true;
+        send(HttpMethod.POST, "/api/admin/letters", chef,
+            "{'subject':'Hallo','text':'Text','audience':'one','account':" + id("Anna") + "}")
+            .andExpect(status().isNoContent());
+        for (int i = 0; i < 50 && attempts() == 0; i++) {
+            Thread.sleep(100);
+        }
+        assertThat(attempts()).isEqualTo(1);
+        long letter = database.sql("select id from letter").query(Long.class).single();
+        get("/api/admin/letters/" + letter + "/troubles", chef).andExpect(jsonPath("$[0].name").value("Anna"))
+            .andExpect(jsonPath("$[0].state").value("open"))
+            .andExpect(jsonPath("$[0].error").value(org.hamcrest.Matchers.containsString("no such box")));
+
+        database.sql("update delivery set state = 'failed'").update();
+        MAILS.refuses = false;
+        send(HttpMethod.POST, "/api/admin/letters/" + letter + "/retry", chef, "").andExpect(status().isNoContent());
+        assertThat(MAILS.next().getSubject()).isEqualTo("Hallo");
+    }
+
+    private int attempts() {
+        return database.sql("select attempts from delivery").query(Integer.class).single();
+    }
+
+    @Test
+    void adminsTryTheMailServerAndSendLinks() throws Exception {
+        Cookie chef = admin();
+        registerWithAddress("Anna", false);
+        register("Ohne");
+        assertThat(MAILS.next()).isNotNull();
+        send(HttpMethod.POST, "/api/admin/mail/test", chef, "{'address':'chef@example.org'}")
+            .andExpect(jsonPath("$.error").isEmpty());
+        assertThat(MAILS.next().getSubject()).contains("Testmail");
+        MAILS.refuses = true;
+        send(HttpMethod.POST, "/api/admin/mail/test", chef, "{'address':'chef@example.org'}")
+            .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("no such box")));
+        MAILS.refuses = false;
+        send(HttpMethod.POST, "/api/users/" + id("Anna") + "/password-link", chef, "").andExpect(status().isNoContent());
+        token(MAILS.next(), "passwort");
+        send(HttpMethod.POST, "/api/users/" + id("Ohne") + "/password-link", chef, "").andExpect(status().isConflict())
+            .andExpect(jsonPath("$.error").value("no-address"));
+    }
+}
