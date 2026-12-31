@@ -348,7 +348,7 @@ The game SHALL have small and large boat trailers, at the lake and near the star
 - **THEN** pulling it up is not offered
 
 ### Requirement: Riders look like the figure on foot
-On bicycles, skateboards, inline skates and in go-karts the character SHALL turn with the vehicle and SHALL have the proportions, the face and the flat colours of the figure on foot. This SHALL also go for other players and for the postman.
+On bicycles, skateboards, inline skates and in go-karts the character SHALL turn with the vehicle and SHALL have the proportions, the face and the flat colours of the figure on foot. Beard, glasses and marks in the face SHALL be seen as far as the helmet leaves them in view. This SHALL also go for other players and for the postman.
 
 #### Scenario: Ride towards the viewer
 - **WHEN** a player rides a bicycle down the screen
@@ -361,6 +361,10 @@ On bicycles, skateboards, inline skates and in go-karts the character SHALL turn
 #### Scenario: Ride away
 - **WHEN** a player rides up the screen
 - **THEN** the character shows its back and no face
+
+#### Scenario: Ride with a beard
+- **WHEN** a player whose avatar has a long beard rides towards the viewer or to the side
+- **THEN** the beard is seen below the helmet, and from behind it is not
 
 ### Requirement: Ice skates for the frozen lake
 The player SHALL be able to put on ice skates from the bag while standing on the ice, and move faster with them than on foot. Ice skates SHALL NOT leave the ice.

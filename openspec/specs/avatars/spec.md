@@ -7,7 +7,7 @@ Defines how players build their own figure, where it is kept and who sees it.
 ## Requirements
 
 ### Requirement: Players build their own figure
-The game SHALL let a signed-in player without an avatar build one before the map opens: skin, beard, glasses, hair, clothes, hat and scarf. It SHALL show the figure from all sides with every choice at once.
+The game SHALL let a signed-in player without an avatar build one before the map opens: skin, eyes, beard and its colour, glasses, a mark in the face, hair, clothes, hat, earrings and scarf. It SHALL show the figure from all sides with every choice at once.
 
 #### Scenario: New account
 - **WHEN** somebody has registered
@@ -24,6 +24,10 @@ The game SHALL let a signed-in player without an avatar build one before the map
 #### Scenario: Small phone
 - **WHEN** the builder is open on a phone, upright or sideways
 - **THEN** the figure and the buttons to finish are in view without scrolling
+
+#### Scenario: Colour of the beard
+- **WHEN** a player has chosen a beard
+- **THEN** its colour can be chosen, and without a choice it is that of the hair
 
 ### Requirement: The figure stays
 The server SHALL keep one avatar for each account and SHALL delete it with the account. The game SHALL show it on every device, on foot, in houses and in vehicles. Without a server the browser SHALL keep it.
@@ -42,3 +46,10 @@ The game SHALL offer the builder on the phone.
 #### Scenario: Change in the game
 - **WHEN** a player changes the figure while others are online
 - **THEN** the player and all others see the new one at once, without reloading
+
+### Requirement: New choices leave built figures alone
+When the game gets new choices, figures that were built before SHALL look as they did.
+
+#### Scenario: Figure from before
+- **WHEN** a player with an older avatar opens the game
+- **THEN** the figure has none of the new things until the player chooses them
