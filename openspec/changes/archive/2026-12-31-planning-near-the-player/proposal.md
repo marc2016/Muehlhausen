@@ -26,8 +26,8 @@ None.
 ### Modified Capabilities
 
 - `trains`: what is far from every train is not checked against the track.
-- `wildlife`: only homes near the view are looked at.
 
 ## Impact
 
+- The homes of animals are looked at in the same order as before, so no requirement of `wildlife` changes.
 - **Code**: `frontend/src/map/trains.ts`, `frontend/src/map/life.ts`, `frontend/src/vehicles/fleet.ts`, `frontend/src/vehicles/traffic.ts`. Nothing looks or behaves differently.
