@@ -1,6 +1,7 @@
 import { HEADINGS, paint, type Picture } from '../vehicles/model'
+import type { Regular } from '../vehicles/loans'
 import { gritter, SERVICE, smallGritter } from '../vehicles/service'
-import { mk } from './art'
+import { type Look, mk } from './art'
 import type { Car } from './creatures'
 import type { Lamp } from './darkness'
 import type { View } from './life'
@@ -55,7 +56,18 @@ const SHAPES = [
   },
 ]
 
-interface Vehicle {
+/** Who drives them: a warm cap and a jacket that is seen in the snow. */
+const DRIVER: Look = {
+  skin: '#e8b08a',
+  hair: '#6e4630',
+  hl: '#8f6244',
+  shirt: '#e0dc3a',
+  pants: '#e8862c',
+  shoe: '#2a2420',
+  hat: '#ee7414',
+}
+
+interface Vehicle extends Regular {
   id: object
   /** The salt behind it, and the snow beside its blade. */
   salt: object
@@ -69,9 +81,16 @@ interface Vehicle {
   halt: number
   /** For how long it has been letting cars go first. */
   polite: number
+  /** From when to when somebody else had it, in seconds. */
+  gone: { from: number; to: number } | null
 }
 
 const mod = (a: number, b: number) => ((a % b) + b) % b
+const close = (
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+  far: number,
+) => Math.hypot(a.x - b.x, a.y - b.y) < far
 
 /**
  * The vehicles that clear the streets in winter. As with the trains their
@@ -99,18 +118,63 @@ export class Service {
     this.spacing = this.round.period / VEHICLES
     this.vehicles = Array.from(
       { length: this.round.length ? VEHICLES : 0 },
-      (_, i) => ({
+      (_, i) => this.make(i),
+    )
+  }
+
+  private make(i: number): Vehicle {
+    const shape = SHAPES[i % SHAPES.length],
+      size = { length: shape.front - shape.rear, width: 2 * HALF },
+      closings = () => this.closings,
+      now = () => this.time,
+      place = () => this.place(v, 0),
+      v: Vehicle = {
         id: {},
         salt: {},
         snow: {},
-        shape: SHAPES[i % SHAPES.length],
+        shape,
         spot: { x: 0, y: 0, angle: 0, speed: 0 },
         late: 0,
         waited: 0,
         halt: 0,
         polite: 0,
-      }),
-    )
+        gone: null,
+        name: `plough${i}`,
+        look: DRIVER,
+        size,
+        here: true,
+        walker: null,
+        get x() {
+          return place()[0]
+        },
+        get y() {
+          return place()[1]
+        },
+        get angle() {
+          return v.spot.angle
+        },
+        get speed() {
+          return v.spot.speed
+        },
+        get away() {
+          return v.gone?.to === Infinity
+        },
+        set away(is) {
+          if (is === v.away) return
+          if (is) v.gone = { from: now(), to: Infinity }
+          else v.gone!.to = now()
+        },
+        hold() {
+          if (!closings().some((c) => close(v.spot, c, CLEAR + 10)))
+            v.halt = Math.max(v.halt, 0.5)
+        },
+      }
+    return v
+  }
+
+  /** Those that nobody has taken. */
+  private get working() {
+    return this.vehicles.filter((v) => !v.away)
   }
 
   /** `time` is in seconds and the same for all players. */
@@ -135,6 +199,11 @@ export class Service {
     this.time = time
     this.vehicles.forEach((v, i) => {
       v.spot = this.round.at(this.phase(i))
+      // The round goes on as if it had never been away.
+      if (v.away) {
+        v.late = Math.max(0, v.late - seconds * HURRY)
+        return
+      }
       const room = player ? this.room(v, player) : 1,
         patient = v.waited <= PATIENCE && v.late < LATEST,
         way = Math.min(
@@ -164,7 +233,7 @@ export class Service {
 
   /** The vehicles as others on the street see them. */
   get out(): Car[] {
-    return this.vehicles.map((v) => {
+    return this.working.map((v) => {
       const { front, rear } = v.shape,
         [x, y] = this.place(v, (front + rear) / 2)
       return {
@@ -179,12 +248,10 @@ export class Service {
 
   /** Whoever is so near stands for some seconds, but never on the railway. */
   whistle(at: { x: number; y: number }, far: number, seconds: number) {
-    const near = (a: { x: number; y: number }, b: typeof a, d: number) =>
-      Math.hypot(a.x - b.x, a.y - b.y) < d
     for (const v of this.vehicles)
       if (
-        near(v.spot, at, far) &&
-        !this.closings.some((c) => near(v.spot, c, CLEAR + 10))
+        close(v.spot, at, far) &&
+        !this.closings.some((c) => close(v.spot, c, CLEAR + 10))
       )
         v.halt = seconds
   }
@@ -200,8 +267,13 @@ export class Service {
   /** How many seconds ago a place was cleared that is reached at `at`. */
   age(at: number) {
     let least = Infinity
-    for (let i = 0; i < this.vehicles.length; i++)
-      least = Math.min(least, mod(this.phase(i) - at, this.round.period))
+    this.vehicles.forEach(({ gone }, i) => {
+      let age = mod(this.phase(i) - at, this.round.period)
+      // It did not come by while somebody else had it.
+      if (gone && age > this.time - gone.to && age < this.time - gone.from)
+        age += this.round.period
+      least = Math.min(least, age)
+    })
     return least
   }
 
@@ -253,7 +325,7 @@ export class Service {
     seconds: number,
     free: (dx: number, dy: number) => boolean,
   ): [number, number] | null {
-    for (const vehicle of this.vehicles) {
+    for (const vehicle of this.working) {
       const { spot, waited, late } = vehicle
       if (Math.abs(parts[0].x - spot.x) + Math.abs(parts[0].y - spot.y) > 200)
         continue
@@ -286,7 +358,7 @@ export class Service {
   /** The yellow lights that shine at this moment, in units. */
   beacons(): [number, number][] {
     const side = Math.floor(this.time / FLASH) % 2 ? 5.5 : -5.5
-    return this.vehicles.map((v) => {
+    return this.working.map((v) => {
       const [along, high] = v.shape.beacon,
         [x, y] = this.place(v, along, side)
       return [x, y - high]
@@ -294,7 +366,7 @@ export class Service {
   }
 
   lamps(): Lamp[] {
-    return this.vehicles.flatMap((v) => {
+    return this.working.flatMap((v) => {
       const [x, y] = this.place(v, v.shape.front - 14),
         [a, b] = this.place(v, 0)
       return [
@@ -308,6 +380,7 @@ export class Service {
   view(view: View, busy: boolean): Item[] {
     const items: Item[] = []
     this.vehicles.forEach((v, i) => {
+      if (v.away) return
       const { spot, shape } = v,
         [x, y] = this.place(v, 0)
       if (
@@ -327,21 +400,15 @@ export class Service {
         )
       items.push({ id: v.id, c: p.canvas, x: x - p.dx, y: y - p.dy, base: y })
       if (spot.speed < 8) return
-      const frame = Math.floor(this.time * 12) % 4
-      const spray = (
-        id: object,
-        along: number,
-        across: number,
-        name: string,
-      ) => {
-        const [a, b] = this.place(v, along, across),
-          { canvas, dx, dy } = this.keep(`${name},${frame}`, () =>
-            grains(name === 'snow', frame),
-          )
-        items.push({ id, c: canvas, x: a - dx, y: b - dy, base: b + 1 })
-      }
-      spray(v.salt, shape.disc - 7, 0, 'salt')
-      if (busy) spray(v.snow, shape.front - 8, 16, 'snow')
+      items.push(
+        ...spray(
+          v,
+          (along, across) => this.place(v, along, across),
+          shape.disc,
+          busy ? shape.front : null,
+          this.time,
+        ),
+      )
     })
     return items
   }
@@ -351,6 +418,29 @@ export class Service {
     if (!p) this.pictures.set(name, (p = draw()))
     return p
   }
+}
+
+const flying = new Map<string, Picture>()
+
+/** The salt behind a vehicle, and the snow beside its blade if that is down. */
+export function spray(
+  ids: { salt: object; snow: object },
+  place: (along: number, across: number) => readonly [number, number],
+  disc: number,
+  blade: number | null,
+  time: number,
+): Item[] {
+  const frame = Math.floor(time * 12) % 4,
+    one = (id: object, along: number, across: number, snow: boolean): Item => {
+      const [x, y] = place(along, across),
+        key = `${snow},${frame}`
+      let p = flying.get(key)
+      if (!p) flying.set(key, (p = grains(snow, frame)))
+      return { id, c: p.canvas, x: x - p.dx, y: y - p.dy, base: y + 1 }
+    },
+    items = [one(ids.salt, disc - 7, 0, false)]
+  if (blade !== null) items.push(one(ids.snow, blade - 8, 16, true))
+  return items
 }
 
 /** Salt that flies around the disc, or snow that rolls off the blade. */

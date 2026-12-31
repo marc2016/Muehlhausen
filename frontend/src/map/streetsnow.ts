@@ -2,6 +2,7 @@ import type { GameObjects, Scene } from 'phaser'
 
 import { type Canvas, hash, noise, raw, rgb, SEASONS } from './art'
 import type { VillageClock } from './calendar'
+import type { Clearing } from './clearing'
 import type { View } from './life'
 import { CHUNK, GameMap, M } from './map'
 import { GAP } from './rounds'
@@ -117,17 +118,20 @@ export class StreetSnow {
   private readonly store: TextureStore
   private readonly map: GameMap
   private readonly service: Service
+  private readonly clearing: Clearing
 
   constructor(
     scene: Scene,
     store: TextureStore,
     map: GameMap,
     service: Service,
+    clearing: Clearing,
   ) {
     this.scene = scene
     this.store = store
     this.map = map
     this.service = service
+    this.clearing = clearing
     const { x, y, length } = service.round
     for (let i = 0; i < length; i++)
       for (let v = Math.floor((y[i] - 48) / CHUNK); v * CHUNK < y[i] + 48; v++)
@@ -198,12 +202,17 @@ export class StreetSnow {
   /** Is a vehicle on this piece, or close to it? */
   private visited({ x, y, coarse }: Tile) {
     const span = spanOf(coarse)
-    return this.service.vehicles.some(
-      ({ spot }) =>
-        spot.x > x - 60 &&
-        spot.y > y - 60 &&
-        spot.x < x + span + 60 &&
-        spot.y < y + span + 60,
+    return [
+      ...this.service.vehicles.flatMap(({ away, spot }) =>
+        away ? [] : [spot],
+      ),
+      ...this.clearing.ploughs,
+    ].some(
+      (at) =>
+        at.x > x - 60 &&
+        at.y > y - 60 &&
+        at.x < x + span + 60 &&
+        at.y < y + span + 60,
     )
   }
 
@@ -329,7 +338,9 @@ export class StreetSnow {
       g = canvas.getContext('2d')!,
       id = g.createImageData(n, n),
       D = id.data,
-      { service } = this
+      { service, clearing } = this,
+      span = spanOf(coarse),
+      unit = span / side
     tile.drawn = now
     tile.busy = this.visited(tile)
     for (let j = 0; j < side; j++)
@@ -342,6 +353,10 @@ export class StreetSnow {
           const at = times[cell * PASSES + k]
           if (at === at) age = Math.min(age, service.age(at))
         }
+        age = Math.min(
+          age,
+          clearing.age(tile.x + (i + 0.5) * unit, tile.y + (j + 0.5) * unit),
+        )
         const known = age < Infinity,
           cover = (known ? fallen.cover(age) : UNCLEARED) * 200,
           wet = known ? Math.max(0, 1 - age / 60) : 0

@@ -314,7 +314,7 @@ export class Buses {
     const { car } = bus,
       { fleet } = this,
       own = car === fleet.driven,
-      hired = !own && fleet.hired.has(car) && !!bus.service
+      hired = !own && fleet.hired.has(car) && this.traffic.serves(car)
     bus.read -= seconds
     if (!hired) bus.there = false
     if (hired) {

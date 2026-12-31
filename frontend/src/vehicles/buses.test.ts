@@ -5,7 +5,7 @@ import { Life } from '../map/life'
 import { type GameMap, M, type World } from '../map/map'
 import type { TextureStore } from '../map/textures'
 import { Buses } from './buses'
-import { distance } from './drive'
+import { distance, place } from './drive'
 import { Fleet } from './fleet'
 import { calls, route, stopsOf } from './line'
 import { Traffic } from './traffic'
@@ -197,4 +197,28 @@ test('a bus that was left alone is back on its line after a while', () => {
   run(200)
   expect(fleet.hired.has(bus)).toBe(true)
   expect(buses.out).toContain(bus)
+})
+
+test.each([
+  [0.6, 18],
+  [-0.6, -18],
+])('a bus askew by %d gets away from a bicycle at its tail', (turn, off) => {
+  const { fleet, run } = village(),
+    bike = fleet.vehicles.find((v) => v.kind === 'bicycle')!
+  let bus: (typeof fleet.buses)[number] | undefined
+  // On its way along the northern street, far from the stop.
+  run(200, () => {
+    bus = fleet.buses.find(
+      (b) => b.speed > 60 && b.x > 60 * M && b.x < 95 * M && b.y < 60 * M,
+    )
+    return !!bus
+  })
+  // Something has shoved it aside.
+  bus!.angle += turn
+  bus!.speed = 0
+  const [x, y] = place(bus!, -bus!.size.length / 2 + 15, off)
+  Object.assign(bike, { x, y, angle: bus!.angle, speed: 0 })
+  const from = { x: bus!.x, y: bus!.y }
+  run(30)
+  expect(Math.hypot(bus!.x - from.x, bus!.y - from.y)).toBeGreaterThan(10 * M)
 })
