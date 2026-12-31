@@ -3315,6 +3315,7 @@ export class MapScene extends Scene {
             alcove: LIVED_IN,
             sleek: LIVED_IN,
             liner: LIVED_IN,
+            camper: '. F: nach hinten in den Campingbus gehen. H: hupen',
           }
       return (
         (touch
@@ -3359,18 +3360,15 @@ export class MapScene extends Scene {
     return true
   }
 
-  /** Goes into a motorhome if the player walks against its open door. */
+  /** Goes into a motorhome if the player walks against its door or its back. */
   private walkInto(x: number, y: number) {
     const { home } = this
-    if (!home || Math.hypot(x, y) < 0.5) return false
-    // Its door is on its right-hand side.
-    const inwards = x * Math.sin(home.angle) - y * Math.cos(home.angle)
-    if (inwards < 0.7 * Math.hypot(x, y)) return false
+    if (!home || !this.fleet.opens(home, this.man, x, y)) return false
     this.moveInto(home)
     return true
   }
 
-  /** The motorhome at whose door the player stands. */
+  /** The motorhome beside which the player stands. */
   private get home() {
     // Whoever asks for help gets an answer first.
     if (this.play.asking || this.sitting || this.trip) return undefined
@@ -3406,7 +3404,7 @@ export class MapScene extends Scene {
     }
     this.visit({ home })
     this.hud!.help(
-      'Im Wohnmobil: Bett, Küche, Sitzecke und vorne das Steuer. Essen zum Kochen gibt es im Dorfladen.',
+      `${home.kind === 'camper' ? 'Im Campingbus: Bett, Küche' : 'Im Wohnmobil: Bett, Küche, Sitzecke'} und vorne das Steuer. Essen zum Kochen gibt es im Dorfladen.`,
     )
   }
 
