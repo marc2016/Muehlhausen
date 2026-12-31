@@ -1,4 +1,5 @@
 import { session } from '../account/account'
+import { addTile } from '../menu/tiles'
 import { sheet } from '../sheet'
 import { newId, type Note, notesText, type Place, placeText } from './note'
 import { type Claude, memory, type NoteStore, openStore } from './stores'
@@ -33,7 +34,8 @@ export function createNotes(
   admin: () => void,
 ): () => void {
   let removed = false,
-    panel: HTMLElement | undefined
+    panel: HTMLElement | undefined,
+    removeTile: (() => void) | undefined
   const button = document.createElement('button')
   button.className = 'notes-open'
   button.textContent = 'Notiz'
@@ -57,11 +59,18 @@ export function createNotes(
       show()
     }
     box.append(button)
+    removeTile = addTile({
+      order: 5,
+      label: () => 'Notiz',
+      icon: () => 'M2 1h8v10H2zM3 3v1h6V3zM3 5v1h6V5zM3 7v1h4V7z',
+      run: show,
+    })
     admin()
   })
   return () => {
     removed = true
     button.remove()
+    removeTile?.()
     panel?.remove()
   }
 }

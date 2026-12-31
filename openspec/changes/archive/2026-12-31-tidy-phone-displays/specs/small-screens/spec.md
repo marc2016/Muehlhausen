@@ -1,0 +1,57 @@
+## ADDED Requirements
+
+### Requirement: Small screens show only what is needed all the time
+
+On touch screens and in small windows the game SHALL show only the street with the time, the mini map, the direction and distance of the errand, the controller, the credit of the map and one menu button all the time. No display, question or message SHALL cover the player, upright or sideways.
+
+#### Scenario: Smallest iPhone
+
+- **WHEN** a player holds a phone with a page of 375 by 553 pixels upright
+- **THEN** the character is visible, on foot and in a vehicle
+
+#### Scenario: Read who waits
+
+- **WHEN** the player taps the distance of the errand
+- **THEN** the name and the street of the goal appear beside it until the next tap
+
+#### Scenario: Large window with a mouse
+
+- **WHEN** the game runs in a large window on a computer
+- **THEN** all displays and buttons are on the screen and there is no menu button
+
+### Requirement: One menu holds the rest
+
+The menu button SHALL open a menu that leads to the map of the village, the bag, the sound, the account of a player who is signed in and, for admins, the notes and the admin menu. It SHALL say the height, the season, the time and how many players are online.
+
+#### Scenario: Open the bag
+
+- **WHEN** a player taps "Tasche" in the menu
+- **THEN** the menu closes and the bag opens
+
+#### Scenario: Turn the music off
+
+- **WHEN** a player taps the sound in the menu
+- **THEN** the menu stays open and names the new choice
+
+#### Scenario: Ordinary player
+
+- **WHEN** a player who is no admin opens the menu
+- **THEN** it offers neither notes nor the admin menu
+
+### Requirement: Players show and hide displays
+
+The menu SHALL have a switch each for the mini map, the place and time, the way to the errand and the help. The game SHALL remember them in the browser.
+
+#### Scenario: Hide the mini map
+
+- **WHEN** a player turns the mini map off and loads the page again
+- **THEN** the mini map is still hidden, and the menu still leads to the map of the village
+
+### Requirement: Help goes away by itself
+
+A help text SHALL disappear when the player moves on or after some seconds.
+
+#### Scenario: Stand still
+
+- **WHEN** the player reads the help and does nothing for ten seconds
+- **THEN** the help is gone
