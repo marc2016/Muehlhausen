@@ -16,7 +16,6 @@ A check of all windows and displays in 14 sizes, from a first iPhone SE to an iP
 - On the title, the window for signing in no longer cuts the texts at the bottom in half, and the sign no longer looks out behind the avatar builder.
 - The clock stands in one line with the height and the season on computers.
 - Long mail addresses break in the settings of the admin area instead of making the page wider.
-- The list of places on the map of the village has room for its names on phones.
 - The controller on 320x454 screens was checked again and fits (#144).
 
 ## Capabilities

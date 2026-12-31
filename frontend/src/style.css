@@ -517,8 +517,6 @@ body:has(.play-ask:not([hidden])) .notice {
   align-items: center;
   gap: 8px;
   width: max-content;
-  /* The map is narrow, and the list of places beside the button needs room. */
-  min-width: min(340px, calc(var(--wide) - 24px));
   max-width: calc(var(--wide) - 24px);
   box-sizing: border-box;
   padding: 12px;
