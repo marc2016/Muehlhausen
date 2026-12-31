@@ -15,3 +15,7 @@ management:
     health:
       show-details: never
       show-components: never
+
+muehlhausen:
+  # How many players can be in the village at once.
+  max-players: ${MUEHLHAUSEN_MAX_PLAYERS:50}

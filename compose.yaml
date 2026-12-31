@@ -6,6 +6,9 @@ services:
   backend:
     build: backend
     image: ${MUEHLHAUSEN_BACKEND_IMAGE:-muehlhausen-backend:local}
+    environment:
+      # How many players can be in the village at once.
+      MUEHLHAUSEN_MAX_PLAYERS: ${MUEHLHAUSEN_MAX_PLAYERS:-50}
 
   # Browsers talk to this container only; it forwards the API to `backend`.
   frontend:
