@@ -42,7 +42,7 @@ const PATIENCE = 1.2
 const TOUCH = 9
 /** How far a whistle is heard, and how long drivers wait then, in seconds. */
 export const HEARD = 34 * M
-const HALT = 9
+export const HALT = 9
 /** The driver answers, gets out, and then the player gets in. */
 const ANSWER = 1.3
 const HANDOVER = 0.8

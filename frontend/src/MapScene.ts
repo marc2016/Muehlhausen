@@ -62,7 +62,7 @@ import { FONT } from './TitleScene'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
 import { type Kind, KINDS } from './vehicles/kinds'
-import { type Being, Traffic } from './vehicles/traffic'
+import { type Being, HALT, HEARD, Traffic } from './vehicles/traffic'
 
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
@@ -260,6 +260,7 @@ export class MapScene extends Scene {
       winter: () => this.moment.season === 'winter',
       keep: (what) => this.play.caught(what),
       photograph: () => this.photograph(),
+      halt: () => this.halt(this.man),
     })
     this.play = new Play(this.map, this.man, (device) => this.gear.take(device))
     this.store = new TextureStore(this.textures)
@@ -453,8 +454,11 @@ export class MapScene extends Scene {
       others: Being[] = life.creatures.filter(
         (c) => c.girth && !c.gone && c.height < 10,
       )
-    for (const [id, { x, y }] of this.walkers)
-      if (!this.seated.has(id)) others.push({ x, y, player: true })
+    for (const [id, { x, y, gear }] of this.walkers) {
+      if (this.seated.has(id)) continue
+      others.push({ x, y, player: true })
+      if (gear?.on && DEVICES[gear.held!] === 'whistle') this.halt({ x, y })
+    }
     traffic.update(
       seconds,
       fleet.driven ? null : man,
@@ -466,8 +470,15 @@ export class MapScene extends Scene {
     )
     const car = traffic.handed()
     // Whoever has walked away meanwhile finds the car where it stands.
-    if (car && !fleet.driven && !this.sitting && fleet.near(man) === car)
-      this.enter()
+    if (car && !fleet.driven && !this.sitting && fleet.reaches(car, man))
+      this.enter(car)
+  }
+
+  /** Whoever drives by and hears the whistle stops. */
+  private halt(at: { x: number; y: number }) {
+    this.traffic.whistle(at)
+    for (const d of this.post.deliveries)
+      if (Math.hypot(d.x - at.x, d.y - at.y) < HEARD) d.halt = HALT
   }
 
   /** Moves the trains on, and everyone else off their tracks. */
@@ -1021,9 +1032,8 @@ export class MapScene extends Scene {
     this.life.pettable(this.man)?.pet(this.man)
   }
 
-  private enter() {
-    const { fleet, man } = this,
-      near = fleet.near(man)
+  private enter(near = this.fleet.near(this.man)) {
+    const { fleet, man } = this
     if (!near) return
     // The driver is asked first.
     if (fleet.hired.has(near)) return this.traffic.ask(near)

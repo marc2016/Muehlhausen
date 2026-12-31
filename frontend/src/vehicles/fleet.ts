@@ -383,6 +383,11 @@ export class Fleet implements Ground {
     return best
   }
 
+  /** Is somebody still beside the vehicle that was made free for them? */
+  reaches(v: Vehicle, { x, y }: { x: number; y: number }) {
+    return !this.moved(v) && distance(v, v.size, x, y) < 2 * REACH
+  }
+
   enter(vehicle: Vehicle) {
     this.hired.delete(vehicle)
     this.driven = vehicle

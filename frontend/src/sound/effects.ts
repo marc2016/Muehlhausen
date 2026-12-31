@@ -168,6 +168,18 @@ export const EFFECTS = {
           dull: 2400,
         })
   },
+  /** A pea whistle: a high tone that trembles. */
+  trill: (kit) => {
+    for (let i = 0; i < 14; i++)
+      tone(kit, {
+        after: i * 0.05,
+        long: 0.055,
+        volume: 0.13,
+        type: 'triangle',
+        pitch: [i % 2 ? 2350 : 2750, i % 2 ? 2750 : 2350],
+      })
+    hiss(kit, { long: 0.7, volume: 0.05, filter: 'bandpass', hertz: [2600] })
+  },
   bell: (kit) => {
     ring(kit, 0)
     ring(kit, 0.14)

@@ -235,6 +235,8 @@ export class Delivery implements Car {
   private aside = 0
   private wish = 0
   private held = 0
+  /** Seconds that a whistle still keeps it where it is. */
+  halt = 0
   private readonly map: GameMap
   private readonly lane: Lane
   private readonly pictures = new Map<string, Picture>()
@@ -272,6 +274,7 @@ export class Delivery implements Car {
     const { period } = this.table,
       { courier } = this
     this.heard = null
+    this.halt -= seconds
     if (!period) return
     const due = time % period,
       passed = (due - this.due + period) % period,
@@ -341,6 +344,7 @@ export class Delivery implements Car {
       this.held = 0
       return courier.late < 12
     }
+    if (this.halt > 0) return false
     this.steer(seconds, around)
     if (!this.blocked(around)) {
       this.held = 0
