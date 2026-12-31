@@ -12,6 +12,7 @@ import { Fleet } from './fleet'
 import { Freighter } from './freight'
 import { type Kind, type KindName, KINDS } from './kinds'
 import type { Vehicle } from './parked'
+import { tyresOf } from './tyres'
 
 const make = (kind: KindName, x: number, y: number, angle = 0): Vehicle => ({
   kind,
@@ -292,4 +293,9 @@ test('nothing is launched onto the ice', () => {
   expect(freight.slip(man)?.label).toBe('Abladen')
   fleet.freeze(true)
   expect(freight.slip(man)).toBeNull()
+})
+
+test('trailers leave tracks in the snow, and boats do not', () => {
+  expect(tyresOf('motorboat', KINDS.motorboat)).toBeNull()
+  expect(tyresOf('largeBoatTrailer', KINDS.largeBoatTrailer)).not.toBeNull()
 })
