@@ -2172,7 +2172,7 @@ export class MapScene extends Scene {
     let held = this.holding.get(plain)
     if (!held) this.holding.set(plain, (held = new Map()))
     let c = held.get(key)
-    if (!c) held.set(key, (c = carrying(plain, look, man.side, device, on)))
+    if (!c) held.set(key, (c = carrying(plain, look, man.side, f, device, on)))
     return c
   }
 
@@ -2188,12 +2188,13 @@ export class MapScene extends Scene {
 
   /** Above the head, so that it takes no room from the displays on phones. */
   private drawStamina() {
-    const { bar, man, coarse } = this
+    const { bar, man, coarse, gear } = this,
+      roof = gear.on && gear.held === 'umbrella' ? 14 : 0
     bar.clear()
     if (this.fleet.driven) return
     this.stamina.bar(
       man.x,
-      man.y - 32 - 4 * coarse - height(man),
+      man.y - 32 - roof - 4 * coarse - height(man),
       coarse,
       (x, y, w, h, colour) =>
         bar
