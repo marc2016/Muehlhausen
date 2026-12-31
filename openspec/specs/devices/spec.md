@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change devices-in-the-bag. Update Purpose after archive.
+Defines the devices in the bag, such as the torch, and what they do.
 
 ## Requirements
 
