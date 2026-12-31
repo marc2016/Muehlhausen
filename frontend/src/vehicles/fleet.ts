@@ -394,7 +394,7 @@ export class Fleet implements Ground {
         car,
         told.part < 0.5 && reaches(ground, car.size)
           ? ground
-          : dropping(turned),
+          : dropping(turned, car.size),
       )
       this.cargo.set(car, v)
     }
@@ -403,7 +403,7 @@ export class Fleet implements Ground {
     load.turned = turned
     if (told.part < part && load.up) {
       load.up = false
-      load.ground = dropping(turned)
+      load.ground = dropping(turned, car.size)
     } else if (told.part > part) load.up = true
     load.part = Math.max(0, Math.min(1, told.part))
     carry(v, load)
@@ -412,7 +412,7 @@ export class Fleet implements Ground {
   /** Ends unloading, of which the last step may not have been told. */
   private putDown(truck: Vehicle) {
     const load = truck.load!
-    if (load.up) load.ground = dropping(load.turned)
+    if (load.up) load.ground = dropping(load.turned, load.car.size)
     load.up = false
     haul(truck, load, Infinity)
     this.unload(load.car)
@@ -809,8 +809,8 @@ export class Fleet implements Ground {
     if ((KINDS[v.kind] as Kind).bed) {
       if (this.hauling) return null
       if (!v.load) return this.towable() ? 'load' : null
-      const { turned } = v.load,
-        down = { ...v.load, ground: dropping(turned) }
+      const { turned, car } = v.load,
+        down = { ...v.load, ground: dropping(turned, car.size) }
       return this.clear(v, down) ? 'unload' : null
     }
     return v.tows ? 'unhitch' : this.trailer() ? 'hitch' : null
@@ -842,8 +842,11 @@ export class Fleet implements Ground {
     }
     if (what === 'unload') {
       v.speed = 0
-      const { turned } = v.load!
-      Object.assign(v.load!, { up: false, ground: dropping(turned) })
+      const { turned, car } = v.load!
+      Object.assign(v.load!, {
+        up: false,
+        ground: dropping(turned, car.size),
+      })
       return
     }
     if (v.tows) {

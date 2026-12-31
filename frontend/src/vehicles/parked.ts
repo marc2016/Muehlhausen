@@ -73,6 +73,9 @@ const SERVICES: [KindName, number, number, number][] = [
   ['rescueHelicopter', 911, 822.5, 0.6],
 ]
 
+/** A position in units and a direction. */
+type Place = [x: number, y: number, angle: number]
+
 const reach = ({ size }: Vehicle) => (size.length + size.width) / 2
 const apart = (a: Vehicle, b: Vehicle) =>
   // Most are far from each other, which is seen without measuring.
@@ -83,11 +86,41 @@ const apart = (a: Vehicle, b: Vehicle) =>
 /** Where cars of the villagers are while they are not on the map. */
 export const AWAY = -1e6
 
+/** The models of cars in the village; what is there more than once is common. */
+const MODELS: KindName[] = [
+  'car',
+  'estate',
+  'saloon',
+  'tiny',
+  'van',
+  'car',
+  'cabrio',
+  'estate',
+  'saloon',
+  'offroader',
+  'tiny',
+  'classic',
+  'pickup',
+  'car',
+  'estate',
+  'camper',
+  'saloon',
+  'van',
+  'tiny',
+  'sport',
+  'offroader',
+  'car',
+  'estate',
+  'saloon',
+  'pickup',
+]
+
 /** The cars that villagers drive around, also the same in every game. */
 export const spare = (): Vehicle[] =>
   Array.from({ length: 24 }, (_, i) => {
     // Now and then a farmer passes on a tractor.
-    const kind = i % 8 === 5 ? 'tractor' : 'car',
+    const kind =
+        i % 8 === 7 ? 'tractor' : MODELS[(i - (i >> 3)) % MODELS.length],
       { size, colours } = KINDS[kind]
     return {
       kind,
@@ -134,6 +167,19 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     all.push(v)
     return v
   }
+  /**
+   * Adds a car of the model that belongs to this place, or a small one if there
+   * is no room; `luck` is from 0 to 1. `at` tells where one of a size stands.
+   */
+  const car = (luck: number, at: (size: Drive) => Place | null) => {
+    const kind = MODELS[Math.floor(luck * MODELS.length)]
+    for (const one of new Set<KindName>([kind, 'car'])) {
+      const { size, colours } = KINDS[one],
+        place = at(size)
+      if (place && add(one, ...place, Math.floor(luck * 997) % colours.length))
+        return
+    }
+  }
   // Half on the pavement on the right-hand side, a few steps from the player, so
   // that others can pass.
   if (world.car)
@@ -143,13 +189,11 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   if (first) first.tows = add('tipper', first.x, first.y - 55, DOWN, 0)
   for (const [kind, x, y] of world.things)
     if (kind === 'car')
-      add(
-        'car',
+      car(hash(x, y, 93), () => [
         x * M,
         (y - 3) * M,
         (y * 10) & 1 ? DOWN : -DOWN,
-        ((x * 3 + y * 7) | 0) % 6,
-      )
+      ])
   add('bicycle', 858 * M, 770 * M, DOWN + 0.35, 1)
   add('skateboard', 868.5 * M, 771 * M, DOWN + 0.5, 2)
   // Combine harvesters wait at the edge of the corn; one is near the village.
@@ -169,18 +213,19 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       hash(x, y, 91) * 6,
       (hash(x, y, 92) * 3) | 0,
     )
-  const long = KINDS.car.size.length
   for (const { form, x, y, w, h, back } of world.buildings) {
     const luck = hash(x, y, 90),
       front = (y + h) * M
-    if (form === 'garage' && luck < 0.6) {
-      const left = (x + w / 2) * M,
-        // Behind the building where the street is, clear of its roof.
-        top = back ? y * M - long / 2 - 14 : front + long / 2 + 4
-      // A car in front of a garage does not stand on the street.
-      if (!ground.road(left, back ? top - long / 2 : top + long / 2))
-        add('car', left, top, luck < 0.3 ? -DOWN : DOWN, ((luck * 60) % 6) | 0)
-    }
+    if (form === 'garage' && luck < 0.6)
+      car(hash(x, y, 94), ({ length }) => {
+        const left = (x + w / 2) * M,
+          // Behind the building where the street is, clear of its roof.
+          top = back ? y * M - length / 2 - 14 : front + length / 2 + 4
+        // A car in front of a garage does not stand on the street.
+        return ground.road(left, back ? top - length / 2 : top + length / 2)
+          ? null
+          : [left, top, luck < 0.3 ? -DOWN : DOWN]
+      })
     // Some people leave their bicycle in front of the house, not in the garden.
     if (form === 'haus' && !back && luck < 0.2)
       add('bicycle', (x + w) * M - 16, front + 8, 0, (luck * 15) | 0)
