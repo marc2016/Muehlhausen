@@ -284,7 +284,7 @@ export interface Roof {
 }
 /** The roof of a building, or null where nobody gets a present. */
 export function roofOf(b: Building, id: number): Roof | null {
-  if (b.wing) return null
+  if (b.wing || b.look) return null
   const left = b.x * 8,
     foot = (b.y + b.h) * 8
   if (b.form === 'garage' || b.form === 'halle') {
@@ -730,7 +730,7 @@ export function goalFrame(u: number, v: number) {
 }
 /* Things in gardens and streets; the last row is the ground */
 /** Draws a thing into its upper left corner and returns its width and height. */
-type Draw = (g: Ctx, S: Season, sn: boolean) => number[]
+export type Draw = (g: Ctx, S: Season, sn: boolean) => number[]
 export const PROPS: Record<string, Draw> = {
   flowerbed(g: Ctx, S: Season, sn: boolean) {
     disc(g, 13, 10, 13, 5, sn ? '#cddcec' : '#6d4a30')
@@ -1330,7 +1330,7 @@ const letters = (
     )
   return w / 2
 }
-const label = (
+export const label = (
   g: Ctx,
   s: string,
   x: number,

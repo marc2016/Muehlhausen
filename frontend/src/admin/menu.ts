@@ -1,3 +1,4 @@
+import { addTile } from '../menu/tiles'
 import { sheet } from '../sheet'
 
 /** A part of the menu: a section with its own heading. */
@@ -18,9 +19,7 @@ export function createAdminMenu(box: Element, parts: Part[]): () => void {
   button.type = 'button'
   button.className = 'notes-open'
   button.textContent = 'Admin'
-  button.onclick = () => {
-    // Otherwise the space bar would press it again later.
-    button.blur()
+  const open = () => {
     close()
     const it = sheet(
       'Admin',
@@ -33,9 +32,22 @@ export function createAdminMenu(box: Element, parts: Part[]): () => void {
     document.body.append(panel)
     it.find('.notes-close').focus()
   }
+  button.onclick = () => {
+    // Otherwise the space bar would press it again later.
+    button.blur()
+    open()
+  }
   box.append(button)
+  const removeTile = addTile({
+    order: 6,
+    label: () => 'Admin',
+    icon: () =>
+      'M5 0h2v2h2v1h1v2h2v2h-2v2H9v1H7v2H5v-2H3V9H2V7H0V5h2V3h1V2h2zM5 5v2h2V5z',
+    run: open,
+  })
   return () => {
     close()
     button.remove()
+    removeTile()
   }
 }

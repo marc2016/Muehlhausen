@@ -8,8 +8,9 @@
 # through a pipe:
 #
 #   sh update.sh                 in a terminal: a menu to update, switch the version,
-#                                back up, restore, see the status and the logs, and
-#                                switch automatic updates on or off (Enter updates)
+#                                back up, restore, see the status and the logs, switch
+#                                automatic updates on or off, change settings, start
+#                                and stop (Enter updates)
 #   sh update.sh --update        update to the newest build of the version in .env
 #   sh update.sh 1.2.3           switch to another version (a release, latest or edge)
 #   sh update.sh --keep-compose  leave compose.yaml as it is, e.g. if you changed it
@@ -262,10 +263,11 @@ paragraph_description() {
   awk -F "$sep" -v p="$1" '$6 == p && $5 != "" { print $5; exit }' "$work/settings"
 }
 
-compare_settings() {
+# read_template: downloads the template and splits it into records.
+read_template() {
   if ! curl -fsSL -o "$work/template" "$source_url/.env.example" 2>/dev/null; then
-    echo "The settings template could not be downloaded; .env was not compared with it." >&2
-    return 0
+    echo "The settings template could not be downloaded; .env was left as it is." >&2
+    return 1
   fi
 
   awk '
@@ -291,6 +293,10 @@ compare_settings() {
     }
   ' "$work/template" >"$work/settings"
   cut -d "$sep" -f 1 "$work/settings" >"$work/names"
+}
+
+compare_settings() {
+  read_template || return 0
 
   : >"$work/edits"
   new_list=""
@@ -713,6 +719,174 @@ show_logs() {
   docker compose logs --tail 100
 }
 
+# setting_in_copy <name>: the value in the copy of .env that is being changed.
+setting_in_copy() {
+  sed -n "s/^$1=//p" "$work/env" | head -n 1 | sed "s/^'\(.*\)'\$/\1/"
+}
+
+# write_to_copy <name> <line>: puts the line in place of the setting, or of the
+# comment that stands for it, or at the end.
+write_to_copy() {
+  MH_NAME="$1" MH_LINE="$2" awk '
+    BEGIN { name = ENVIRON["MH_NAME"] "=" }
+    NR == FNR { if (index($0, name) == 1) active = 1; next }
+    index($0, name) == 1 || (!active && index($0, "#" name) == 1) {
+      if (!done) print ENVIRON["MH_LINE"]
+      done = 1
+      next
+    }
+    { print }
+    END { if (!done) print ENVIRON["MH_LINE"] }
+  ' "$work/env" "$work/env" >"$work/env.new"
+  mv "$work/env.new" "$work/env"
+}
+
+# is_whole_number <value> <largest>: from 1 to the largest.
+is_whole_number() {
+  case "$1" in
+    "" | 0* | *[!0-9]* | ???????*) return 1 ;;
+  esac
+  [ "$1" -le "$2" ]
+}
+
+# check_value <name> <value>: says why a value does not work.
+check_value() {
+  case "$2" in
+    *"'"*)
+      echo "The value must not contain a single quote (')." >&2
+      return 1
+      ;;
+  esac
+  case "$1" in
+    *_PORT)
+      is_whole_number "$2" 65535 && return 0
+      echo "A port is a number from 1 to 65535." >&2
+      return 1
+      ;;
+    MUEHLHAUSEN_MAX_PLAYERS)
+      is_whole_number "$2" 999999 && return 0
+      echo "Type a number, such as 50." >&2
+      return 1
+      ;;
+    MUEHLHAUSEN_ADMIN_CODE)
+      [ "${#2}" -ge 12 ] && return 0
+      echo "The admin code needs at least 12 characters." >&2
+      return 1
+      ;;
+  esac
+}
+
+# change_setting <name>: asks for the new value and writes it to the copy.
+change_setting() {
+  kind="$(awk -F "$sep" -v n="$1" '$1 == n { print $2 }' "$work/settings")"
+  echo
+  echo "$1:"
+  show_description "$(awk -F "$sep" -v n="$1" '$1 == n { print $5 }' "$work/settings")"
+  hint="Enter: leave it"
+  if [ "$kind" = optional ] || [ "$1" = MUEHLHAUSEN_ADMIN_CODE ]; then
+    removable=yes
+    hint="$hint, -: remove it"
+  else
+    removable=no
+  fi
+  while :; do
+    if is_secret "$1"; then
+      value="$(ask_secret "New value (typed without being shown; $hint)")"
+    else
+      printf 'New value (%s): ' "$hint" >&2
+      IFS= read -r value <"$input" || value=""
+    fi
+    if [ -z "$value" ]; then return 0; fi
+    if [ "$value" = - ] && [ "$removable" = yes ]; then
+      if [ "$kind" = optional ]; then
+        write_to_copy "$1" "#$1="
+      else
+        write_to_copy "$1" "$1="
+      fi
+      return 0
+    fi
+    if check_value "$1" "$value"; then break; fi
+  done
+  write_to_copy "$1" "$1=$(quote_value "$value")"
+}
+
+# change_settings: a list of the settings to change one by one. .env is written
+# once, at the end. The password of the database is left out, because changing it
+# here does not change it in the database, and the version has its own choice.
+change_settings() {
+  read_template || return 1
+  grep -vx -e MUEHLHAUSEN_DB_PASSWORD -e MUEHLHAUSEN_VERSION "$work/names" >"$work/choices"
+  cp -p .env "$work/env"
+  while :; do
+    echo "Settings:"
+    number=0
+    while IFS= read -r name <&3; do
+      number=$((number + 1))
+      shown="$(setting_in_copy "$name")"
+      if [ -z "$shown" ]; then
+        shown="(not set)"
+      elif is_secret "$name"; then
+        shown="(hidden)"
+      fi
+      printf '  %2d) %s: %s\n' "$number" "${name#MUEHLHAUSEN_}" "$shown"
+    done 3<"$work/choices"
+    echo "   0) Done"
+    choice="$(ask "Setting to change" "0")"
+    if [ "$choice" = 0 ]; then break; fi
+    name=""
+    if is_whole_number "$choice" "$number"; then name="$(sed -n "${choice}p" "$work/choices")"; fi
+    if [ -n "$name" ]; then
+      change_setting "$name"
+    else
+      echo "Choose a number from the list."
+    fi
+    echo
+  done
+  if cmp -s .env "$work/env"; then
+    echo "Nothing was changed."
+    return 0
+  fi
+  case "$(ask "Write the changes to .env and restart what they concern? (y/n)" "y")" in
+    y* | Y* | j* | J*) ;;
+    *)
+      echo "Nothing was changed."
+      return 0
+      ;;
+  esac
+  backup_env
+  cp "$work/env" .env.new
+  chmod 600 .env.new
+  mv .env.new .env
+  echo "Written to .env; the one before is kept as .env.previous"
+  if ! docker compose up -d --wait; then
+    echo "Mühlhausen did not start with the new settings; the message above says why." >&2
+    echo "Change them again, or go back with: mv .env.previous .env" >&2
+    return 1
+  fi
+  echo "Mühlhausen is running with the new settings."
+}
+
+start_or_restart() {
+  docker compose stop
+  docker compose up -d --wait
+  echo "Mühlhausen is running."
+}
+
+stop_game() {
+  case "$(ask "Stop Mühlhausen? Whoever is playing is thrown out. (y/n)" "n")" in
+    y* | Y* | j* | J*) ;;
+    *)
+      echo "It was left as it is."
+      return 0
+      ;;
+  esac
+  docker compose stop
+  echo "Mühlhausen is stopped, also after a restart of the machine. The data is kept."
+  if [ -n "$(auto_lines keep 2>/dev/null)" ]; then
+    echo "Automatic updates are on: the next one with something new starts it again."
+  fi
+}
+
 # run_choice <function>: runs it in a subshell, so that an exit in it ends only
 # that choice.
 run_choice() {
@@ -739,6 +913,9 @@ menu() {
     echo "  5) Show the status"
     echo "  6) Show the logs"
     echo "  7) Switch automatic updates $auto_choice (now: $(auto_state))"
+    echo "  8) Change settings (port, players, mail ...)"
+    echo "  9) Start or restart"
+    echo " 10) Stop"
     echo "  0) Quit"
     printf 'Choose [1]: ' >&2
     if ! IFS= read -r choice <"$input"; then
@@ -754,6 +931,9 @@ menu() {
       5) run_choice show_status ;;
       6) run_choice show_logs ;;
       7) run_choice switch_auto ;;
+      8) run_choice change_settings ;;
+      9) run_choice start_or_restart ;;
+      10) run_choice stop_game ;;
       0 | q | Q) return 0 ;;
       *) echo "Choose a number from the menu." ;;
     esac
