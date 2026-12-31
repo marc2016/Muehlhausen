@@ -4,7 +4,7 @@ Issue: #273
 
 ## Why
 
-The owner wants players to brew beer. From picture proposals he chose both places: a kettle over the campfire and a brewery in a barn.
+The owner wants players to brew beer. From picture proposals they chose both places: a kettle over the campfire and a brewery in a barn.
 
 ## What Changes
 
