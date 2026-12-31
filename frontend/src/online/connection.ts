@@ -135,13 +135,16 @@ export class Connection {
     this.open()
   }
 
-  /** Tells the server where the player is. May be called for every frame. */
-  send(position: Position) {
+  /**
+   * Tells the server where the player is. May be called for every frame; `now`
+   * is for the last time before a break, which must not be left out.
+   */
+  send(position: Position, now = false) {
     const { x, y, side, ride, gear, camp, pose, jump, aboard, horses } =
       position
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
-    const now = performance.now()
-    if (now - this.sent.time < PAUSE) return
+    const time = performance.now()
+    if (!now && time - this.sent.time < PAUSE) return
     const tenth = (value: number) => Math.round(value * 10) / 10,
       text = JSON.stringify({
         type: 'move',
@@ -168,7 +171,7 @@ export class Connection {
       })
     if (text === this.sent.text) return
     this.socket.send(text)
-    this.sent = { text, time: now }
+    this.sent = { text, time }
   }
 
   /** Tells the server that the player has changed something in the village. */
