@@ -78,6 +78,34 @@ canvas {
   shape-rendering: crispEdges;
 }
 
+.hud-sound {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 10px 4px 6px;
+  font: inherit;
+  font-size: 8px;
+  color: inherit;
+  background: #f7d592;
+  border: 4px solid #8a4b20;
+  outline: 2px solid #4a2410;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.hud-sound:focus-visible {
+  outline-color: #fff;
+}
+
+.hud-sound svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+  shape-rendering: crispEdges;
+}
+
 .hud-place strong,
 .hud-place span {
   display: block;
@@ -605,6 +633,16 @@ canvas {
 @media (max-height: 480px) {
   .hud-help {
     left: 142px;
-    max-width: calc(100vw - 340px);
+    max-width: max(160px, calc(100vw - 522px));
+  }
+
+  /* Side by side, because the errand is right above them. */
+  .hud-actions {
+    flex-direction: row;
+  }
+
+  .hud-action {
+    padding: 8px 10px;
+    font-size: 10px;
   }
 }

@@ -1,0 +1,208 @@
+import type { SeasonName } from '../map/art'
+import type { KindName } from '../vehicles/kinds'
+import { type Effect, EFFECTS } from './effects'
+import { Motor } from './motor'
+import { Music } from './music'
+import { makeNoise } from './synth'
+
+/** What the player wants to hear. */
+export type Mode = 'all' | 'effects' | 'off'
+export const MODES: readonly Mode[] = ['all', 'effects', 'off']
+
+const KEY = 'muehlhausen.sound'
+const MUSIC = 0.42
+const EFFECT = 0.8
+/** The same effect starts again only after so many seconds. */
+const AGAIN = 0.05
+
+interface Running {
+  ctx: AudioContext
+  effects: GainNode
+  loud: GainNode
+  noise: AudioBuffer
+  motor: Motor
+  stream: GainNode
+  music: Music
+}
+
+function recall(): Mode {
+  try {
+    const mode = localStorage.getItem(KEY) as Mode
+    return MODES.includes(mode) ? mode : 'all'
+  } catch {
+    return 'all'
+  }
+}
+
+/** Everything that can be heard. It is silent until the first tap or key. */
+export class Sound {
+  mode: Mode = 'all'
+  private season: SeasonName | null = null
+  private running: Running | null = null
+  private readonly last = new Map<Effect, number>()
+  /** What should be heard now, also while it is silent. */
+  private engine: { kind: KindName | null; pace: number } = {
+    kind: null,
+    pace: 0,
+  }
+  private water = 0
+
+  /** Waits for the first tap or key, before which browsers allow no sound. */
+  listen() {
+    this.mode = recall()
+    // iPhones also stop the sound during a call, so every tap may wake it.
+    for (const event of ['pointerup', 'touchend', 'keydown', 'click'])
+      addEventListener(event, () => this.wake(), { capture: true })
+    document.addEventListener('visibilitychange', () => this.wake())
+    setInterval(() => this.playMusic(), 150)
+  }
+
+  /** The next of the three modes. */
+  toggle(): Mode {
+    this.mode = MODES[(MODES.indexOf(this.mode) + 1) % MODES.length]
+    try {
+      localStorage.setItem(KEY, this.mode)
+    } catch {
+      // The choice then lasts until the page is closed.
+    }
+    this.wake()
+    return this.mode
+  }
+
+  /** The music belongs to the season. */
+  play(season: SeasonName) {
+    this.season = season
+  }
+
+  /** `pan` goes from -1 on the left to 1 on the right. */
+  effect(name: Effect, volume = 1, pan = 0) {
+    const r = this.heard
+    if (!r || volume <= 0.01) return
+    const at = r.ctx.currentTime
+    if (at - (this.last.get(name) ?? -1) < AGAIN) return
+    this.last.set(name, at)
+    const gain = r.ctx.createGain(),
+      side = r.ctx.createStereoPanner()
+    gain.gain.value = volume
+    side.pan.value = Math.max(-1, Math.min(1, pan))
+    gain.connect(side).connect(r.effects)
+    EFFECTS[name]({ ctx: r.ctx, to: gain, at: at + 0.005, noise: r.noise })
+  }
+
+  motor(kind: KindName | null, pace = 0) {
+    if (!kind && !this.engine.kind) return
+    this.engine = { kind, pace: Math.min(1, pace) }
+    this.heard?.motor.run(kind, this.engine.pace)
+  }
+
+  /** The murmur of water, from 0 to 1. */
+  stream(volume: number) {
+    this.water = volume
+    const r = this.heard
+    r?.stream.gain.setTargetAtTime(volume * 0.3, r.ctx.currentTime, 0.3)
+  }
+
+  /** Nothing is made while nobody could hear it, or it would all come at once. */
+  private get heard() {
+    const { running, mode } = this
+    return running && mode !== 'off' && running.ctx.state === 'running'
+      ? running
+      : null
+  }
+
+  private wake() {
+    const silent = this.mode === 'off' || document.hidden
+    if (!this.running) {
+      if (silent) return
+      try {
+        this.running = this.start()
+      } catch {
+        // This browser has no sound; the game goes on without.
+        return
+      }
+    }
+    const { ctx, loud } = this.running
+    loud.gain.setTargetAtTime(
+      this.mode === 'all' ? MUSIC : 0,
+      ctx.currentTime,
+      0.05,
+    )
+    void (silent ? ctx.suspend() : ctx.resume().then(() => this.catchUp()))
+      // Before the first tap the browser refuses; the next one tries again.
+      .catch(() => {})
+  }
+
+  /** What changed during the silence, such as getting out of a car. */
+  private catchUp() {
+    this.heard?.motor.run(this.engine.kind, this.engine.pace)
+    this.stream(this.water)
+  }
+
+  private playMusic() {
+    const { heard, season } = this
+    if (!heard) return
+    if (this.mode === 'all' && season) heard.music.update(season)
+    else heard.music.stop()
+  }
+
+  private start(): Running {
+    const ctx = new AudioContext(),
+      noise = makeNoise(ctx),
+      limit = ctx.createDynamicsCompressor(),
+      effects = ctx.createGain(),
+      loud = ctx.createGain(),
+      stream = ctx.createGain()
+    limit.threshold.value = -12
+    limit.connect(ctx.destination)
+    effects.gain.value = EFFECT
+    effects.connect(limit)
+    loud.gain.value = 0
+    loud.connect(limit)
+    stream.gain.value = 0
+    stream.connect(effects)
+    murmur(ctx, stream, noise)
+    return {
+      ctx,
+      effects,
+      loud,
+      noise,
+      stream,
+      motor: new Motor(ctx, effects, noise),
+      music: new Music(ctx, loud),
+    }
+  }
+}
+
+/** Water: two bands of noise that swell at their own pace. */
+export function murmur(
+  ctx: BaseAudioContext,
+  to: AudioNode,
+  noise: AudioBuffer,
+) {
+  for (const [hertz, sharp, share, pace] of [
+    [520, 1.2, 0.8, 0.43],
+    [1500, 2.5, 0.5, 0.71],
+  ]) {
+    const source = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      gain = ctx.createGain(),
+      wave = ctx.createOscillator(),
+      swell = ctx.createGain()
+    source.buffer = noise
+    source.loop = true
+    filter.type = 'bandpass'
+    filter.frequency.value = hertz
+    filter.Q.value = sharp
+    gain.gain.value = share
+    wave.frequency.value = pace
+    swell.gain.value = hertz * 0.25
+    wave.connect(swell).connect(filter.frequency)
+    source.connect(filter).connect(gain).connect(to)
+    // The two bands must not start at the same place of the noise.
+    source.start(0, pace)
+    wave.start()
+  }
+}
+
+/** The one sound of the game. */
+export const sound = new Sound()

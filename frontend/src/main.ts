@@ -5,6 +5,7 @@ import { AUTO, Game, Scale } from 'phaser'
 
 import { HouseScene } from './HouseScene'
 import { MapScene } from './MapScene'
+import { sound } from './sound/sound'
 import { FONT, TitleScene } from './TitleScene'
 
 // Phaser draws text once, so the font has to be there before the first scene.
@@ -22,9 +23,13 @@ const game = new Game({
   type: AUTO,
   parent: 'game',
   pixelArt: true,
+  // The game makes its sounds itself, see the folder sound.
+  audio: { noAudio: true },
   scale: { mode: Scale.NONE, ...size() },
   scene: [TitleScene, MapScene, HouseScene],
 })
+
+sound.listen()
 
 addEventListener('resize', () => {
   const { width, height, zoom } = size()

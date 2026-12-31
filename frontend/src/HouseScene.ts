@@ -7,6 +7,8 @@ import { Interior, PARTITION, WALL } from './map/interior'
 import type { Building } from './map/map'
 import { type Walker, walk } from './map/player'
 import { TextureStore } from './map/textures'
+import { footOf } from './sound/ears'
+import { sound } from './sound/sound'
 
 /** As on the map: two pixels per unit. */
 const PX = 2
@@ -63,10 +65,13 @@ export class HouseScene extends Scene {
 
   update(_time: number, delta: number) {
     const { house, man } = this,
-      [x, y] = direction(this.input, this.keys)
+      [x, y] = direction(this.input, this.keys),
+      foot = footOf(man)
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
       walk(house, man, x, y, Math.min(left, 1 / 60))
+    if (footOf(man) && footOf(man) !== foot) sound.effect('wood', 0.5)
     if (man.y > house.h + 6) {
+      sound.effect('door')
       this.scene.stop()
       this.scene.wake('map')
       return

@@ -40,14 +40,24 @@ export class Fireworks {
   private rockets: Rocket[] = []
   private due = 0
   private readonly random: () => number
+  private readonly heard: (what: 'rocket' | 'bang', x: number) => void
 
-  constructor(random: () => number = Math.random) {
+  /** `heard` is told where a rocket starts and where it bursts. */
+  constructor(
+    random: () => number = Math.random,
+    heard: (what: 'rocket' | 'bang', x: number) => void = () => {},
+  ) {
     this.random = random
+    this.heard = heard
   }
 
   /** Lets `seconds` pass and starts `rate` rockets per second over `view`. */
   update(seconds: number, view: Area, rate: number) {
-    for (const r of this.rockets) r.age += seconds
+    for (const r of this.rockets) {
+      const rising = r.age < RISE
+      r.age += seconds
+      if (rising && r.age >= RISE) this.heard('bang', r.x)
+    }
     this.rockets = this.rockets.filter((r) => r.age < RISE + GLOW)
     this.due += seconds * rate * 2 * this.random()
     for (; this.due >= 1; this.due--)
@@ -72,6 +82,7 @@ export class Fireworks {
       kind,
       turn: random() * 6.28,
     })
+    this.heard('rocket', this.rockets.at(-1)!.x)
   }
 
   draw(brush: Brush) {
