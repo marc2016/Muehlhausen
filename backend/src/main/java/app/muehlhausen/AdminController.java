@@ -1,0 +1,161 @@
+package app.muehlhausen;
+
+import app.muehlhausen.Accounts.Account;
+import app.muehlhausen.Accounts.Role;
+import app.muehlhausen.Mailer.Mail;
+import java.lang.management.ManagementFactory;
+import java.time.Instant;
+import java.util.List;
+import org.springframework.boot.info.BuildProperties;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mail.MailException;
+import org.springframework.web.bind.annotation.CookieValue;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** What the admin area shows beside the accounts: numbers, letters and the log. */
+@RestController
+class AdminController {
+
+    record Day(String day, int accounts) {
+    }
+
+    record Overview(int accounts, int maxAccounts, int blocked, int newThisWeek, int seenToday, int seenThisWeek,
+        int withAddress, int games, int present, int maxPlayers, boolean registration, boolean mail, int notes,
+        String version, Instant startedAt, List<Day> days) {
+    }
+
+    record MailState(boolean ready, List<String> missing, String host, String from, String publicUrl,
+        Mailer.Failure lastFailure, int news, int all) {
+    }
+
+    record Draft(String subject, String text, String audience, Long account) {
+    }
+
+    record Test(String address) {
+    }
+
+    record Result(String error) {
+    }
+
+    private static final int PAGE = 50;
+    private static final String TODAY = "date_trunc('day', now(), 'Europe/Berlin')";
+
+    private final Accounts accounts;
+    private final Mailer mailer;
+    private final Letters letters;
+    private final AdminLog log;
+    private final Village village;
+    private final JdbcClient database;
+    private final BuildProperties build;
+
+    AdminController(Accounts accounts, Mailer mailer, Letters letters, AdminLog log, Village village,
+        JdbcClient database, BuildProperties build) {
+        this.accounts = accounts;
+        this.mailer = mailer;
+        this.letters = letters;
+        this.log = log;
+        this.village = village;
+        this.database = database;
+        this.build = build;
+    }
+
+    @GetMapping("/api/admin/overview")
+    ResponseEntity<Overview> overview(
+        @CookieValue(name = AccountController.COOKIE, defaultValue = "") String token) {
+        accounts.require(token, Role.MODERATOR);
+        List<Day> days = database.sql("""
+            select to_char(day, 'YYYY-MM-DD'), count(a.id)
+            from generate_series((now() at time zone 'Europe/Berlin')::date - 29,
+                (now() at time zone 'Europe/Berlin')::date, interval '1 day') day
+            left join account a on (a.created_at at time zone 'Europe/Berlin')::date = day::date
+            group by day order by day
+            """).query((row, number) -> new Day(row.getString(1), row.getInt(2))).list();
+        return answer(database.sql("""
+            select count(*), count(*) filter (where blocked), count(*) filter (where created_at > now() - interval '7 days'),
+                count(*) filter (where seen_at >= %s), count(*) filter (where seen_at > now() - interval '7 days'),
+                count(*) filter (where mail_confirmed), (select count(*) from account_game), (select count(*) from note)
+            from account
+            """.formatted(TODAY))
+            .query((row, number) -> new Overview(row.getInt(1), accounts.maxAccounts(), row.getInt(2), row.getInt(3),
+                row.getInt(4), row.getInt(5), row.getInt(6), row.getInt(7), village.present().size(),
+                village.maxPlayers(), accounts.isRegistrationOpen(), mailer.isReady(), row.getInt(8),
+                build.getVersion(), Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime()), days))
+            .single());
+    }
+
+    @GetMapping("/api/admin/mail")
+    ResponseEntity<MailState> mail(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token) {
+        accounts.require(token, Role.ADMIN);
+        return answer(new MailState(mailer.isReady(), mailer.missing(), mailer.host(), mailer.from(),
+            mailer.publicUrl(), mailer.lastFailure(), letters.count("news"), letters.count("all")));
+    }
+
+    /** Sends a mail at once and says what the mail server answered. */
+    @PostMapping("/api/admin/mail/test")
+    ResponseEntity<Result> test(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @RequestBody Test given) {
+        accounts.require(token, Role.ADMIN);
+        String address = Addresses.checked(given.address());
+        mailer.requireReady();
+        try {
+            mailer.send(new Mail(address, "Testmail aus Mühlhausen",
+                "Hallo,\n\nwenn du das liest, kann dein Server Mails verschicken.", null,
+                "Diese Mail wurde im Admin-Bereich ausgelöst.", null));
+            return answer(new Result(null));
+        } catch (MailException e) {
+            return answer(new Result(Mailer.reason(e)));
+        }
+    }
+
+    @GetMapping("/api/admin/letters")
+    ResponseEntity<List<Letters.Letter>> letters(
+        @CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @RequestParam(defaultValue = "" + Long.MAX_VALUE) long before) {
+        accounts.require(token, Role.ADMIN);
+        return answer(letters.before(before, PAGE));
+    }
+
+    @PostMapping("/api/admin/letters")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void write(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @RequestBody Draft draft) {
+        Account self = accounts.require(token, Role.ADMIN);
+        letters.write(self, draft.subject(), draft.text(), draft.audience(), draft.account());
+        log.add(self, "letter", "one".equals(draft.audience()) ? draft.account() : null, draft.subject().strip());
+    }
+
+    @GetMapping("/api/admin/letters/{id}/troubles")
+    ResponseEntity<List<Letters.Trouble>> troubles(
+        @CookieValue(name = AccountController.COOKIE, defaultValue = "") String token, @PathVariable long id) {
+        accounts.require(token, Role.ADMIN);
+        return answer(letters.troubles(id));
+    }
+
+    @PostMapping("/api/admin/letters/{id}/retry")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void retry(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token, @PathVariable long id) {
+        accounts.require(token, Role.ADMIN);
+        letters.retry(id);
+    }
+
+    @GetMapping("/api/admin/log")
+    ResponseEntity<List<AdminLog.Entry>> log(
+        @CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @RequestParam(defaultValue = "" + Long.MAX_VALUE) long before) {
+        accounts.require(token, Role.ADMIN);
+        return answer(log.before(before, PAGE));
+    }
+
+    private static <T> ResponseEntity<T> answer(T body) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(body);
+    }
+}
