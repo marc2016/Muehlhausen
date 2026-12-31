@@ -26,6 +26,8 @@ import {
   house,
   panels,
   barrier,
+  goalCorners,
+  goalFrame,
   PROPS,
   SIGNS,
   streetSign,
@@ -47,6 +49,9 @@ type Point = [number, number]
  * traffic lights a number: lights with different numbers take turns.
  */
 export type Thing = [string, number, number, (string[] | number)?]
+
+/** A goal: the middle of its line in metres and the direction out of the pitch. */
+export type Goal = [x: number, y: number, u: number, v: number]
 
 export interface Building {
   x: number
@@ -84,6 +89,7 @@ export interface World {
   zebras: number[][]
   lights: number[][]
   drains: number[][]
+  goals: Goal[]
   pitches: [string, number, number, number, number, number, number][]
 }
 
@@ -105,6 +111,7 @@ type Placed =
   | { base: number; t: Thing }
   | { base: number; b: Building; i: number }
   | { base: number; f: [string, number, number, number, number] }
+  | { base: number; goal: Goal }
 
 /** A picture on the map. `base` is its foot, which decides what covers what. */
 export interface Item {
@@ -162,14 +169,32 @@ export class GameMap {
         pool_square: [2.1, 6],
         cabinet: [1.1, 0.6],
         bins: [2, 0.6],
+        culvert: [1.6, 0.8],
+        culvert_back: [1.6, 0.8],
       }[t[0]] || [0.3, 0.6]
       if (
-        !['reeds', 'bush', 'flowerbed', 'vegetables', 'hydrangea'].includes(
-          t[0],
-        )
+        ![
+          'reeds',
+          'bush',
+          'flowerbed',
+          'vegetables',
+          'hydrangea',
+          'spring',
+        ].includes(t[0])
       )
         block(t[1] - a, t[2] - b, a * 2, b)
       add({ t, base: t[2] * M }, t[2])
+    }
+    for (const goal of world.goals) {
+      // The posts and the net stop the player, the mouth is open.
+      const corners = goalCorners(goal)
+      corners.slice(1).forEach(([bx, by], i) => {
+        const [ax, ay] = corners[i]
+        for (let t = 0; t <= 1; t += 0.05)
+          block(ax + (bx - ax) * t, ay + (by - ay) * t, 0.01, 0.01)
+      })
+      const y = Math.max(...corners.map((c) => c[1]))
+      add({ goal, base: y * M }, y)
     }
     for (const [kind, l] of world.barriers)
       for (let i = 1; i < l.length; i++) {
@@ -870,7 +895,7 @@ export class GameMap {
     // Shadows of what stands here.
     g.globalAlpha = 0.22
     for (const o of this.between(oy - 20, oy + CHUNK + 20)) {
-      if ('f' in o) continue
+      if ('f' in o || 'goal' in o) continue
       if ('b' in o) {
         const b = o.b
         g.fillStyle = '#1a2040'
@@ -1253,6 +1278,18 @@ export class GameMap {
           barrier(k, dx, dy, this.season),
         )
         list.push({ id: o, c: s.c, x: x - s.x, y: y - s.y, base: o.base })
+      } else if ('goal' in o) {
+        const [x, y, u, v] = o.goal
+        if (Math.abs(x * M - cx - w / 2) > w / 2 + 60 || y * M > cy + h + 80)
+          continue
+        const s = this.sprite(`goal${u},${v}`, () => goalFrame(u, v))
+        list.push({
+          id: o,
+          c: s.c,
+          x: half(x * M - s.x),
+          y: half(y * M - s.y),
+          base: o.base,
+        })
       } else if ('b' in o) {
         const b = o.b
         if (

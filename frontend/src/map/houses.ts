@@ -1,4 +1,4 @@
-import type { Building } from './map'
+import type { Building, Goal } from './map'
 import {
   raw,
   mk,
@@ -517,6 +517,49 @@ export function barrier(
     y: Y(0) + 1,
   }
 }
+/* Football goals, 7.32 by 2.44 metres and two metres deep */
+/** The ground of a goal from post to post, around the net, in metres. */
+export function goalCorners([x, y, u, v]: Goal): [number, number][] {
+  const at = (side: number, deep: number): [number, number] => [
+    x - v * side + u * deep,
+    y + u * side + v * deep,
+  ]
+  return [at(-3.66, 0), at(-3.66, 2), at(3.66, 2), at(3.66, 0)]
+}
+/** A goal that looks in the direction (-u, -v); x and y are the middle of its line. */
+export function goalFrame(u: number, v: number) {
+  const [c, g] = mk(84, 92),
+    ox = 42,
+    oy = 56
+  // A place in the goal: along the line, behind it and above the ground.
+  const at = (side: number, deep: number, up: number): [number, number] => [
+    ox + (-v * side + u * deep) * 8,
+    oy + (u * side + v * deep - up) * 8,
+  ]
+  const bar = (
+    a: [number, number],
+    b: [number, number],
+    w: number,
+    col: string,
+  ) => line(g, a[0], a[1], b[0], b[1], w, col)
+  const net = 'rgba(235,240,245,.55)',
+    H = 2.44
+  // The net hangs from the bar to the back; its sides are triangles.
+  for (let s = -3.66; s <= 3.67; s += 0.366)
+    bar(at(s, 0, H), at(s, 2, 0), 0.5, net)
+  for (let t = 0.2; t < 1; t += 0.2)
+    bar(at(-3.66, 2 * t, H * (1 - t)), at(3.66, 2 * t, H * (1 - t)), 0.5, net)
+  for (const s of [-3.66, 3.66])
+    for (let t = 0.2; t < 1; t += 0.2) {
+      bar(at(s, 2 * t, 0), at(s, 2 * t, H * (1 - t)), 0.5, net)
+      bar(at(s, 0, H * t), at(s, 2 * (1 - t), H * t), 0.5, net)
+    }
+  bar(at(-3.66, 2, 0), at(3.66, 2, 0), 1, '#aab0b8')
+  for (const s of [-3.66, 3.66]) bar(at(s, 0, 0), at(s, 2, 0), 1, '#aab0b8')
+  for (const s of [-3.66, 3.66]) bar(at(s, 0, 0), at(s, 0, H), 1.5, '#ffffff')
+  bar(at(-3.66, 0, H), at(3.66, 0, H), 1.5, '#ffffff')
+  return { c: outline(c, 'rgba(40,50,40,.45)'), x: ox + 1, y: oy + 1 }
+}
 /* Things in gardens and streets; the last row is the ground */
 /** Draws a thing into its upper left corner and returns its width and height. */
 type Draw = (g: Ctx, S: Season, sn: boolean) => number[]
@@ -532,6 +575,49 @@ export const PROPS: Record<string, Draw> = {
         R(g, x, y - 1, 1, 1, '#ffe88a')
       }
     return [28, 16]
+  },
+  spring(g, _, sn) {
+    // Stones around the pool, which is part of the ground
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * Math.PI * 2,
+        r = 1 + hash(i, 5) * 0.14,
+        w = 3 + hash(i, 6) * 2,
+        x = 24 + Math.cos(a) * 19 * r,
+        y = 22 + Math.sin(a) * 18 * r
+      if (hash(i, 9) < 0.15) continue
+      disc(g, x, y, w, w * 0.75, '#6f7078')
+      disc(g, x, y - 1, w - 0.5, w * 0.6, i % 3 ? '#9a9ba2' : '#8b8478')
+      R(g, x - w / 2, y - w * 0.6 - 0.5, w * 0.8, 1, sn ? '#fff' : '#c6c7cc')
+    }
+    // The water wells up in rings.
+    for (const [x, y, w] of [
+      [19, 19, 8],
+      [21, 22, 5],
+      [27, 25, 7],
+    ])
+      R(g, x, y, w, 0.5, '#d9f1fa')
+    return [49, 43]
+  },
+  culvert(g, _, sn) {
+    R(g, 0, 2, 28, 15, '#96928b')
+    for (let y = 5; y < 17; y += 4)
+      for (let x = (y % 8) - 5; x < 28; x += 7) {
+        R(g, x, y, 0.5, 4, '#77736d')
+        R(g, 0, y, 28, 0.5, '#77736d')
+      }
+    R(g, 0, 0, 28, 3, sn ? '#fff' : '#c4c0b6')
+    disc(g, 14, 11, 7, 6, '#c4c0b6')
+    disc(g, 14, 11, 5.5, 5, '#17202a')
+    R(g, 9.5, 13, 9, 4, '#4fa3d2')
+    R(g, 10.5, 13.5, 4, 0.5, '#c4e2f0')
+    R(g, 14, 15.5, 4, 0.5, '#c4e2f0')
+    return [28, 17]
+  },
+  culvert_back(g, _, sn) {
+    R(g, 0, 2, 28, 4, '#96928b')
+    for (let x = 4; x < 28; x += 7) R(g, x, 3, 0.5, 3, '#77736d')
+    R(g, 0, 0, 28, 3, sn ? '#fff' : '#c4c0b6')
+    return [28, 6]
   },
   vegetables(g: Ctx, _: Season, sn: boolean) {
     R(g, 0, 0, 36, 22, sn ? '#cddcec' : '#7b5133')

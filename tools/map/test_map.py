@@ -1,6 +1,7 @@
 """Checks of the finished map: python3 -m unittest discover tools/map"""
 
 import hashlib
+import math
 import unittest
 
 import numpy as np
@@ -103,6 +104,24 @@ class MapTest(unittest.TestCase):
     def test_no_trees_on_sports_grounds(self):
         pitch = self.map["ground"] == build_map.G["pitch"]
         self.assertEqual([], [t for t in self.map["world"]["things"] if pitch[int(t[2]) - 1:int(t[2]) + 1, int(t[1])].all()])
+
+    def test_football_pitches_have_goals(self):
+        world = self.map["world"]
+        grounds = [p for p in world["pitches"] if p[0] == "soccer"]
+        self.assertEqual(2 * len(grounds), len(world["goals"]))
+        solid = [Point(t[1], t[2]) for t in world["things"]] + [LineString(line) for _, line in world["barriers"]]
+        for x, y, u, v in world["goals"]:
+            self.assertTrue(any(abs(math.dist((x, y), p[1:3]) - p[5] / 2 + 1.25) < 0.1 for p in grounds))
+            box = LineString([(x, y), (x + 2 * u, y + 2 * v)]).buffer(3.7, cap_style="flat")
+            self.assertEqual([], [o.wkt for o in solid if o.intersects(box)])
+            self.assertFalse(self.map["taken"][int(y), int(x)])
+
+    def test_streams_begin_somewhere(self):
+        ends = build_map.loose_ends()
+        self.assertGreater(len(ends), 3)
+        things = [t for t in self.map["world"]["things"] if t[0] in ("spring", "culvert", "culvert_back")]
+        for _, x, y, *_ in ends:
+            self.assertTrue(any(math.dist((x, y), t[1:3]) < 3 for t in things), (x, y))
 
     def test_nothing_stands_on_the_railway(self):
         rails = [LineString(r) for r in self.map["world"]["rails"]]
