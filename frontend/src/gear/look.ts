@@ -207,7 +207,6 @@ function kite(g: Ctx, x: number, y: number, r: number) {
   }
 }
 
-const ICONS: Record<Exclude<Device, 'bouquet' | 'duck' | 'boat'>, Draw> = {
 /** A white boot on a blade. */
 function iceSkate(g: Ctx, x: number, y: number) {
   R(g, x, y, 5, 7, WHITE)
@@ -220,7 +219,7 @@ function iceSkate(g: Ctx, x: number, y: number) {
   R(g, x + 9.5, y + 8, 1, 1, STEEL)
 }
 
-const ICONS: Record<Exclude<Device, 'bouquet'>, Draw> = {
+const ICONS: Record<Exclude<Device, 'bouquet' | 'duck' | 'boat'>, Draw> = {
   torch: (g) => {
     R(g, 1, 6, 9, 4, RED)
     R(g, 1, 6, 9, 1, '#ef7a62')

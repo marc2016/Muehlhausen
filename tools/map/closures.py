@@ -17,7 +17,7 @@ SHORT = 7  # A way that is at the rim for less than this only touches it.
 # there is invented. The Werler Straße leads to Unna.
 WAYS = {
     ("W", "Werler Straße"): "unna", ("E", "Werler Straße"): "police", ("N", "Heerener Straße"): "police",
-    ("W", "Uelzener Dorfstraße"): "works", ("W", "Twiete"): "police", ("W", "Dreishofstraße"): "works",
+    ("W", "Uelzener Dorfstraße"): "works", ("W", "Twiete"): "police", ("W", "Dreishofstraße"): "boards",
     ("W", "Stollenhofstraße"): "boards", ("W", "Marie-Curie-Straße"): "works", ("E", "Mühlhauser Berg"): "works",
     ("N", "Mühlhauser Berg"): "tree", ("E", "Siedlung"): "works",
 }
