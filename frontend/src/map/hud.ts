@@ -3,8 +3,8 @@ import { addTile } from '../menu/tiles'
 import { type Button, createPad } from '../pad/pad'
 import { createSwitch } from '../sound/switch'
 import type { GameMap } from './map'
-import { MiniMap, type Sign } from './minimap'
-import { VillageMap } from './village'
+import { MiniMap, type Shows } from './minimap'
+import { type Guide, VillageMap } from './village'
 
 /** What a button says and does. */
 export interface Action {
@@ -21,7 +21,7 @@ export interface Hud {
   /** Where the player is: the street and the height above the sea. */
   place(street: string, height: number): void
   /** Shows the surroundings of a place, in units, and what else is there on the mini map. */
-  around(map: GameMap, x: number, y: number, signs: readonly Sign[]): void
+  around(map: GameMap, x: number, y: number, shows: Shows): void
   help(text: string): void
   /** The season, what the clocks show and, on a special day, a greeting. */
   day(season: string, time: string, greeting: string): void
@@ -43,7 +43,11 @@ const OSM =
   '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>'
 const CREDIT = `${OSM}<span> · Geobasis NRW · EU-DEM, SRTM</span>`
 
-export function createHud(help: string, zoom: (by: number) => void): Hud {
+export function createHud(
+  help: string,
+  zoom: (by: number) => void,
+  guide: Guide,
+): Hud {
   const hud = document.createElement('div')
   hud.className = 'hud'
   hud.innerHTML = `
@@ -68,12 +72,13 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
     '.hud-help',
   ].map((selector) => hud.querySelector<HTMLElement>(selector)!)
   const mini = new MiniMap(hud.querySelector('canvas')!)
-  let around: [map: GameMap, x: number, y: number, signs: readonly Sign[]]
+  let around: [map: GameMap, x: number, y: number, shows: Shows]
   const village = new VillageMap(
     hud.querySelector('.hud-map')!,
     () => around[0],
     () => ({ x: around[1], y: around[2] }),
     () => around[3],
+    guide,
   )
   let read: ReturnType<typeof setTimeout>
   const tell = (text: string) => {
