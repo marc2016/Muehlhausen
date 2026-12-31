@@ -90,4 +90,14 @@ describe('the window for signing in', () => {
     expect(panel).toBeGreaterThanOrEqual(12)
     expect(panel + 340).toBeLessThanOrEqual(390)
   })
+  it('keeps clear of the notch and the home indicator', () => {
+    const safe = { top: 59, bottom: 34 },
+      both = placeGate(852, 230, 102, 480, safe),
+      alone = placeGate(852, 230, 102, 640, safe)
+    expect(both.sign).toBeGreaterThanOrEqual(59)
+    expect(both.panel + 480).toBeLessThanOrEqual(852 - 34)
+    expect(alone.sign).toBeLessThan(-102)
+    expect(alone.panel).toBeGreaterThanOrEqual(59 + 12)
+    expect(alone.panel + 640).toBeLessThanOrEqual(852 - 34)
+  })
 })
