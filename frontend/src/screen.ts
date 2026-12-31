@@ -1,3 +1,5 @@
+import { recall, remember } from './storage'
+
 /** The size of the game's box on the page, in pixels of the page. */
 export interface Box {
   clientWidth: number
@@ -23,3 +25,15 @@ export function safeArea() {
       parseFloat(style.getPropertyValue(`--safe-${side}`)) || 0
   return { top: read('top'), bottom: read('bottom') }
 }
+
+/** Does the game draw only every second pixel of the screen each way? A test for admins. */
+export const isHalved = () => recall('pixels') === 'half'
+
+/** Remembers it for this device; it counts from the next start of the page. */
+export const halve = (on: boolean) => remember('pixels', on ? 'half' : '')
+
+/**
+ * The pixels the game draws for one pixel of the page. Usually those of the
+ * screen; halved, the browser enlarges each to two by two of the screen's.
+ */
+export const pixelRatio = () => devicePixelRatio / (isHalved() ? 2 : 1)

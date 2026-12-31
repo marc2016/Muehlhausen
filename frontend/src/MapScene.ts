@@ -147,6 +147,7 @@ import {
 } from './map/weather'
 import { PX, type Zoom, zooms } from './map/zoom'
 import { fetchedAhead, GREY, IMAGES } from './map/files'
+import { pixelRatio } from './screen'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
 import { type ChatView, createChat } from './chat/panel'
@@ -3582,7 +3583,7 @@ export class MapScene extends Scene {
 
   private resize() {
     const { width, height } = this.scale
-    this.steps = zooms(width, height, devicePixelRatio)
+    this.steps = zooms(width, height, pixelRatio())
     this.zoom(0)
   }
 

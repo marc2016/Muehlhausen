@@ -1,5 +1,6 @@
 import type { Input, Types } from 'phaser'
 
+import { pixelRatio } from './screen'
 import { recall, remember } from './storage'
 import type { Wheel } from './vehicles/drive'
 
@@ -57,7 +58,7 @@ export function direction(
   const finger = [input.mousePointer, input.pointer1].find((p) => p?.isDown)
   if (!x && !y && finger) {
     // Fifty pixels of the page are full speed.
-    const reach = 50 * devicePixelRatio
+    const reach = 50 * pixelRatio()
     x = (finger.x - finger.downX) / reach
     y = (finger.y - finger.downY) / reach
   }
