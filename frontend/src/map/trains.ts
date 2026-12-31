@@ -118,6 +118,9 @@ interface Running {
   train: Train
   track: Track
   head: number
+  /** Where its head is on the map. */
+  x: number
+  y: number
   warned: boolean
 }
 
@@ -224,7 +227,8 @@ export class Trains {
       if (head - train.long > track.long) continue
       const key = `${i},${round}`,
         last = before.get(key),
-        run = { key, train, track, head, warned: last?.warned ?? false }
+        [x, y] = track.point(head),
+        run = { key, train, track, head, x, y, warned: last?.warned ?? false }
       this.running.push(run)
       // After a pause, as inside a house, nothing is made up for.
       if (!last || passed > 1) continue
@@ -237,10 +241,7 @@ export class Trains {
         if (far < SIDE + 4 && on > head && on < head + soon)
           whistle = run.warned = true
       }
-      if (whistle) {
-        const [x, y] = track.point(head)
-        this.whistles.push({ x, y })
-      }
+      if (whistle) this.whistles.push({ x, y })
     }
   }
 
@@ -305,7 +306,11 @@ export class Trains {
     free: (dx: number, dy: number) => boolean,
   ): [number, number] | null {
     if (this.below(parts[0])) return null
-    for (const { track, head, train } of this.running) {
+    for (const { track, head, train, x, y } of this.running) {
+      // Whatever a train reaches is at most so far from its head, also along a bend.
+      const range = train.long + JUMP * train.speed + 300
+      if (Math.abs(parts[0].x - x) > range || Math.abs(parts[0].y - y) > range)
+        continue
       const { u, v, far } = track.locate(parts[0].x, parts[0].y)
       if (far > 200) continue
       // The part nearest to each side of the track, and to the train's ends.
