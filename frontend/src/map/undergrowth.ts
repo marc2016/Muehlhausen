@@ -5,7 +5,14 @@ import { type Plant, plantsOn } from './flora'
 import { type Dot, Insects } from './insects'
 import type { View } from './life'
 import { CHUNK, type GameMap } from './map'
-import { bent, inBloom, plant, WOODY } from './plants'
+import {
+  bent,
+  type FlowerName,
+  inBloom,
+  isFlower,
+  plant,
+  WOODY,
+} from './plants'
 import { reduce } from './reduce'
 import { WIDE } from './paint'
 import type { Shared, TextureStore } from './textures'
@@ -26,7 +33,7 @@ export class Undergrowth {
   private readonly scene: Scene
   private readonly store: TextureStore
   private readonly map: GameMap
-  /** Has a machine mown or ploughed this place? */
+  /** Has a machine mown or ploughed this place, or has the player picked what grew here? */
   private readonly cut: (x: number, y: number) => boolean
   private chunks = new Map<string, Plant[]>()
   private readonly shown = new Map<Plant, Shown>()
@@ -112,6 +119,18 @@ export class Undergrowth {
   catch(x: number, y: number, reach: number) {
     // From further away none are shown.
     return this.last.coarse > NEAR ? null : this.insects.catch(x, y, reach)
+  }
+
+  /** The nearest flower that can be picked from here. */
+  flower({ x, y }: { x: number; y: number }, reach: number) {
+    let nearest: (Plant & { name: FlowerName }) | undefined
+    for (const p of this.shown.keys()) {
+      const far = Math.hypot(p.x - x, p.y - y)
+      if (far >= reach || !isFlower(p.name) || this.cut(p.x, p.y)) continue
+      nearest = p as Plant & { name: FlowerName }
+      reach = far
+    }
+    return nearest
   }
 
   /** The season has changed. */

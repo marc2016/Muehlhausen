@@ -37,6 +37,36 @@ canvas {
   touch-action: none;
 }
 
+/* The names above the players, inside the game: every display lies above them. */
+.names {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.names span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  /* The stack in names.ts counts on this height. */
+  height: 13px;
+  padding: 3px 2px 2px;
+  font:
+    8px/8px 'Press Start 2P',
+    monospace;
+  white-space: pre;
+  color: #fff3dc;
+  /* No box behind it, which would hide who stands there. */
+  text-shadow:
+    1px 1px #2a1712,
+    -1px 1px #2a1712,
+    1px -1px #2a1712,
+    -1px -1px #2a1712,
+    0 2px #2a1712;
+}
+
 .hud {
   position: fixed;
   inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
@@ -2094,6 +2124,11 @@ body:has(.play-ask:not([hidden])) .notice {
   background: #b8372a;
 }
 
+.play .play-bind:not([hidden]) {
+  display: block;
+  margin-bottom: 12px;
+}
+
 .play-bag summary {
   padding: 8px 0;
   cursor: pointer;
@@ -2523,6 +2558,253 @@ body:has(.play-ask:not([hidden])) .notice {
 
   .camp .notes-row {
     margin: 8px 0 0;
+  }
+}
+
+/* The chat. The messages scroll; the field for writing stays in view. */
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* What the keyboard of a phone leaves free. */
+  height: min(420px, calc(var(--seen, 100dvh) - var(--safe-top) - 24px));
+  overflow: hidden;
+}
+
+.chat header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.chat header h2 {
+  margin: 0;
+}
+
+.chat svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  shape-rendering: crispEdges;
+}
+
+.chat-view {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fff6dc;
+  border: 2px solid #8a4b20;
+}
+
+.chat .chat-view li {
+  padding: 2px 0;
+  overflow-wrap: anywhere;
+  border: 0;
+}
+
+.chat-name {
+  font-weight: bold;
+  color: #a52a1c;
+}
+
+.chat .chat-view .chat-name {
+  display: inline;
+  min-height: 0;
+  margin: 0;
+  /* Easier to hit with a finger. */
+  padding: 6px 0;
+  font: inherit;
+  font-weight: bold;
+  background: none;
+  border: 0;
+  outline: 0;
+}
+
+.chat .chat-view button.chat-name {
+  color: #a52a1c;
+  text-decoration: underline;
+}
+
+.chat .chat-view span.chat-name {
+  color: #4a2410;
+}
+
+.chat .chat-view button.chat-name:focus-visible {
+  outline: 2px solid #4a2410;
+}
+
+.chat-choice {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  /* Room for the outlines of the buttons. */
+  padding: 2px;
+  overflow-y: auto;
+}
+
+.chat-choice span {
+  width: 100%;
+  font-weight: bold;
+}
+
+.chat .notes-state {
+  flex: none;
+  margin: 0;
+  font-size: 14px;
+}
+
+.chat-choice:empty,
+.chat .notes-state:empty {
+  display: none;
+}
+
+.chat form {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.chat form input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Held sideways the keyboard leaves hardly any room. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .chat {
+    width: min(620px, calc(var(--wide) - 24px));
+    padding: 8px;
+  }
+
+  .chat header {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
+
+  .chat header h2 {
+    display: none;
+  }
+
+  .chat .chat-view,
+  .chat .chat-choice {
+    margin-right: 56px;
+  }
+
+  /* Over the last line, or there would be no line left above the keyboard. */
+  .chat .notes-state {
+    position: absolute;
+    right: 68px;
+    bottom: 66px;
+    left: 12px;
+    padding: 2px 6px;
+    background: #f7d592;
+  }
+}
+
+/* What was just written. */
+.chat-new {
+  position: fixed;
+  z-index: 1;
+  bottom: calc(110px + var(--safe-bottom));
+  left: calc(12px + var(--safe-left));
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  width: min(360px, calc(var(--wide) - 24px));
+  pointer-events: none;
+}
+
+.chat-new button {
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  text-align: left;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+  color: #4a2410;
+  background: #fff6dc;
+  border: 3px solid #8a4b20;
+  outline: 2px solid #4a2410;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.chat-new button > div {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.chat-new button:focus-visible {
+  outline-color: #fff;
+}
+
+body:has(.play-bag:not([hidden])) .chat-new {
+  display: none;
+}
+
+@media (pointer: coarse),
+  (max-width: 600px),
+  (max-height: 480px) and (orientation: landscape) {
+  /* One message at the place for texts. Those of the game go first. */
+  .chat-new {
+    top: calc(154px + var(--safe-top));
+    bottom: auto;
+    left: var(--centre);
+    justify-items: center;
+    transform: translateX(-50%);
+  }
+
+  .chat-new button:not(:last-child),
+  .no-chat .chat-new,
+  body:has(.play-say:not([hidden])) .chat-new,
+  body:has(.play-ask:not([hidden])) .chat-new,
+  body:has(.hud-help:not([hidden])) .chat-new {
+    display: none;
+  }
+
+  /* Something was written meanwhile. */
+  .chat-missed .hud-menu::after {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 12px;
+    height: 12px;
+    content: '';
+    background: #ffd24a;
+    border: 2px solid #4a2410;
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .chat-new {
+    top: calc(56px + var(--safe-top));
+    left: calc(114px + var(--safe-left));
+    justify-items: start;
+    width: calc(var(--wide) - 236px);
+    transform: none;
+  }
+}
+
+/* The lowest phones have no room below the mini map. */
+@media (max-height: 500px) and (max-width: 480px) and (orientation: portrait) {
+  .chat-new {
+    top: calc(12px + var(--safe-top));
+    left: calc(12px + var(--safe-left));
+    justify-items: start;
+    width: calc(var(--wide) - 88px);
+    transform: none;
   }
 }
 

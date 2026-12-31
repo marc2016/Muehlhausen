@@ -20,7 +20,8 @@ import tools.jackson.databind.json.JsonMapper;
 class CrowdTests {
 
     private final Avatars avatars = mock(Avatars.class);
-    private final Village village = new Village(new JsonMapper(), mock(VillageTime.class), avatars, mock(Marks.class), 7);
+    private final Village village = new Village(new JsonMapper(), mock(VillageTime.class), avatars, mock(Marks.class),
+        mock(Chat.class), 7);
     private int last;
 
     private WebSocketSession connect(long account) throws Exception {

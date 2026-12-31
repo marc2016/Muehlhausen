@@ -36,5 +36,9 @@ test('everything that has a place of its own finds room on the real map', () => 
   for (const kind of twice) expect(count(kind), kind).toBe(2)
   for (const kind of once) expect(count(kind), kind).toBe(1)
   expect(count('kart')).toBe(5)
+  // Two more are on their round.
+  expect(vehicles.filter((v) => v.kind === 'sweeper' && v.x > 0)).toHaveLength(
+    1,
+  )
   expect(count('combine')).toBe(4)
 })

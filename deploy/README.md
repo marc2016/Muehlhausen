@@ -62,7 +62,11 @@ of its address does the same.
 In the admin area, admins see who plays, make others moderators or admins, rename, block or
 delete accounts, help with forgotten passwords, write mails to players, set the season and
 the time, read the notes from the game, and stop or allow new accounts. A log shows who
-changed what. Moderators see the players and can only block them.
+changed what. Moderators see the players and can only mute and block them.
+
+Players can write to each other in the game. Moderators and admins mute somebody for an
+hour, a day or 30 days, by a tap on the name in the chat or in the admin area; there they
+also end it early. Messages are not stored, so nobody can read them later.
 
 ## Passkeys
 

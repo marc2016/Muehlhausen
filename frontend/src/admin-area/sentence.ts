@@ -12,6 +12,10 @@ export function sentence({ actor, action, target, detail }: Entry): string {
       return `${who} hat ${them} gesperrt.`
     case 'unblock':
       return `${who} hat ${them} entsperrt.`
+    case 'mute':
+      return `${who} hat ${them} für ${detail === '60' ? '1 Stunde' : `${Math.round(+detail! / 60)} Stunden`} stummgeschaltet.`
+    case 'unmute':
+      return `${who} lässt ${them} wieder im Chat schreiben.`
     case 'role':
       return `${who} hat ${whom} die Rolle ${ROLES[detail as Role] ?? detail} gegeben.`
     case 'name':

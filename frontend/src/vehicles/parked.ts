@@ -150,6 +150,8 @@ export const regulars = (): Map<string, Vehicle> =>
         ]),
         ['van', 'parcelVan'],
         ['bike', 'postBike'],
+        ['sweeper0', 'sweeper'],
+        ['sweeper1', 'sweeper'],
       ] as [string, KindName][]
     ).map(([id, kind], i) => [
       id,
@@ -310,5 +312,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   add('kart', 830 * M, 780 * M, 0, 2)
   for (const [i, colour] of [0, 1, 2].entries())
     add('kart', (270 + i * 4) * M, 668 * M, -DOWN, colour)
+  // A street sweeper stands down the street from the start.
+  add('sweeper', 868.6 * M, 795 * M, -DOWN - 0.38, 0)
   return all
 }

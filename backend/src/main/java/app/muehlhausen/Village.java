@@ -81,12 +81,13 @@ class Village extends TextWebSocketHandler {
         }
     }
 
-    /** The device a player holds, whether it is in use, and whether their torch is on. The games know what the number stands for. */
+    /** The device a player holds, whether it is in use, whether their torch is on, and the flowers in their bouquet. The games know what the numbers stand for. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Gear(Integer held, Boolean on, Boolean lamp) {
+    record Gear(Integer held, Boolean on, Boolean lamp, List<Integer> flowers) {
 
         boolean valid() {
-            return held == null || held >= 0 && held < 100;
+            return (held == null || held >= 0 && held < 100)
+                && (flowers == null || flowers.size() <= 12 && flowers.stream().allMatch(one -> one != null && one >= 0 && one < 1000));
         }
     }
 
@@ -145,9 +146,9 @@ class Village extends TextWebSocketHandler {
     record Players(String type, List<Position> players) {
     }
 
-    /** A player and their avatar; whoever has not built one has none. */
+    /** A player, their nickname and their avatar; whoever has not built one has none. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Look(int id, Map<String, Integer> avatar) {
+    record Look(int id, String name, Map<String, Integer> avatar) {
     }
 
     record Looks(String type, List<Look> looks) {
@@ -159,6 +160,8 @@ class Village extends TextWebSocketHandler {
         /** Empty until the player has said where they are. */
         volatile Position position;
         volatile Map<String, Integer> avatar;
+        /** The nickname of the account, which everybody sees above the figure. */
+        volatile String name;
         volatile long lastHeard = System.nanoTime();
         /** When the player last changed something. */
         volatile long lastChange = System.nanoTime() - CHANGE_NANOS;
@@ -169,6 +172,7 @@ class Village extends TextWebSocketHandler {
         Player(int id, WebSocketSession session) {
             this.id = id;
             this.session = session;
+            this.name = (String) session.getAttributes().get(NAME);
         }
 
         boolean isTooFast() {
@@ -195,6 +199,8 @@ class Village extends TextWebSocketHandler {
     private static final long COUNTED_NANOS = Duration.ofSeconds(10).toNanos();
     /** The attribute of a connection that holds the id of the player's account. */
     static final String ACCOUNT = "account";
+    /** The attribute that holds the nickname of the account when the connection was opened. */
+    static final String NAME = "name";
     /** The attribute that holds the hash of the session with which it was opened. */
     static final String SESSION = "session";
     private static final int SEND_TIMEOUT_MILLIS = 5_000;
@@ -216,17 +222,20 @@ class Village extends TextWebSocketHandler {
     private final VillageTime time;
     private final Avatars avatars;
     private final Marks marks;
+    private final Chat chat;
     private final Map<String, Player> players = new ConcurrentHashMap<>();
     private final AtomicInteger lastId = new AtomicInteger();
     /** The list that was sent last. Only the scheduler's thread uses it. */
     private List<Position> sent = List.of();
     private List<Look> sentLooks = List.of();
 
-    Village(JsonMapper json, VillageTime time, Avatars avatars, Marks marks, @Value("${muehlhausen.max-players}") int maxPlayers) {
+    Village(JsonMapper json, VillageTime time, Avatars avatars, Marks marks, Chat chat,
+        @Value("${muehlhausen.max-players}") int maxPlayers) {
         this.json = json;
         this.time = time;
         this.avatars = avatars;
         this.marks = marks;
+        this.chat = chat;
         this.maxPlayers = maxPlayers;
     }
 
@@ -284,19 +293,27 @@ class Village extends TextWebSocketHandler {
         }
         Move move = null;
         Change change = null;
+        Chat.Say say = null;
         try {
             JsonNode content = json.readTree(message.getPayload());
             if ("mark".equals(content.path("type").asString(""))) {
                 change = json.treeToValue(content, Change.class);
+            } else if ("say".equals(content.path("type").asString(""))) {
+                say = json.treeToValue(content, Chat.Say.class);
             } else {
                 move = json.treeToValue(content, Move.class);
             }
         } catch (JacksonException e) {
-            // Neither of them.
+            // None of them.
         }
         if (change != null && change.valid()) {
             player.lastHeard = System.nanoTime();
             change(player, change);
+            return;
+        }
+        if (say != null && say.valid()) {
+            player.lastHeard = System.nanoTime();
+            say(player, say.text());
             return;
         }
         if (move == null || !move.valid()) {
@@ -322,6 +339,28 @@ class Village extends TextWebSocketHandler {
         TextMessage message = new TextMessage(json.writeValueAsString(news));
         for (Player other : players.values()) {
             send(other, message);
+        }
+    }
+
+    private void say(Player player, String text) {
+        switch (chat.say(accountOf(player), text)) {
+            case Chat.Said said -> tellAll(said);
+            case Chat.Unsaid unsaid -> send(player, new TextMessage(json.writeValueAsString(unsaid)));
+            case null -> {
+                // Nothing is left of it.
+            }
+        }
+    }
+
+    /** Takes what a player wrote out of all games. */
+    void hush(long account) {
+        tellAll(new Chat.Hush("hush", account));
+    }
+
+    private void tellAll(Object news) {
+        TextMessage message = new TextMessage(json.writeValueAsString(news));
+        for (Player player : players.values()) {
+            send(player, message);
         }
     }
 
@@ -382,14 +421,23 @@ class Village extends TextWebSocketHandler {
         }
     }
 
+    /** An admin has given an account another nickname. */
+    void rename(long account, String name) {
+        for (Player player : players.values()) {
+            if (accountOf(player) == account) {
+                player.name = name;
+            }
+        }
+    }
+
     private static long accountOf(Player player) {
         return (Long) player.session.getAttributes().get(ACCOUNT);
     }
 
-    /** Tells everybody what everybody looks like, if that has changed or somebody came. */
+    /** Tells everybody the names of all and what they look like, if that has changed or somebody came. */
     private void sendLooks() {
         List<Look> now = players.values().stream()
-            .map(player -> new Look(player.id, player.avatar))
+            .map(player -> new Look(player.id, player.name, player.avatar))
             .sorted((a, b) -> Integer.compare(a.id(), b.id()))
             .toList();
         if (now.equals(sentLooks)) {

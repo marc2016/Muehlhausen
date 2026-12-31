@@ -5,13 +5,13 @@ import type { GameMap, World } from '../map/map'
 import type { TextureStore } from '../map/textures'
 import { DRIVER } from './delivery'
 import { Fleet } from './fleet'
-import { Loans, type Regular } from './loans'
+import { Loans, type Regular, type Returning } from './loans'
 import { AWAY } from './parked'
 
 const FAR = { x: 9000, y: 9000, w: 100, h: 100 }
 const HERE = { x: 0, y: 0, w: 1000, h: 1000 }
 
-function start() {
+function start(returning?: Returning) {
   const world = { streets: {}, buildings: [], things: [] } as unknown as World,
     map = {
       W: 200,
@@ -24,7 +24,7 @@ function start() {
     a = { x: 0, y: 500, lively: true, next: [] as never[] },
     b = { x: 1000, y: 500, lively: true, next: [a] as never[] },
     alight = vi.fn(),
-    loans = new Loans(fleet, [a, b], alight, () => 0),
+    loans = new Loans(fleet, [a, b], alight, () => 0, returning),
     van = {
       name: 'van',
       here: true,
@@ -98,5 +98,31 @@ test('a van that was left goes back to its round, but not in view', () => {
   expect(own.x).toBe(500)
   run(1, FAR)
   expect(own.x).toBe(AWAY)
+  expect(van.away).toBe(false)
+})
+
+test('in view its driver comes back on foot and drives on', () => {
+  const helper = { person: 0, state: 'walks' as string, release: vi.fn() },
+    fetch = vi.fn(() => helper),
+    drive = vi.fn(() => true),
+    { fleet, loans, van, run } = start({ fetch, drive } as never),
+    own = fleet.regulars.get('van')!
+  loans.ask(van)
+  run(3)
+  fleet.enter(loans.handed()!)
+  fleet.abandon()
+  run(290)
+  expect(fetch).not.toHaveBeenCalled()
+  run(15)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  helper.state = 'there'
+  run(0.1)
+  expect(drive).toHaveBeenCalledWith(helper, own, DRIVER)
+  expect(own.x).toBe(500)
+  // Its place on the round is in view, so it does not appear there yet.
+  fleet.dismiss(own)
+  run(1)
+  expect(van.away).toBe(true)
+  run(1, FAR)
   expect(van.away).toBe(false)
 })
