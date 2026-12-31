@@ -1,7 +1,7 @@
 import type { SeasonName } from '../map/art'
 import type { KindName } from '../vehicles/kinds'
 import { type Effect, EFFECTS } from './effects'
-import { Motor } from './motor'
+import { type Going, Motor } from './motor'
 import { Music } from './music'
 import { makeNoise } from './synth'
 
@@ -15,12 +15,34 @@ const EFFECT = 0.8
 /** The same effect starts again only after so many seconds. */
 const AGAIN = 0.05
 
+/** So many vehicles near the player are heard at once, besides the own one. */
+export const VOICES = 4
+
+/** A vehicle that somebody else drives. */
+export interface Passing {
+  /** Always the same for the same vehicle. */
+  who: object
+  kind: KindName
+  pace: number
+  volume: number
+  pan: number
+}
+
+/** The engine of a passing vehicle, with its place between left and right. */
+interface Voice {
+  who: object | null
+  motor: Motor
+  gain: GainNode
+  side: StereoPannerNode
+}
+
 interface Running {
   ctx: AudioContext
   effects: GainNode
   loud: GainNode
   noise: AudioBuffer
   motor: Motor
+  voices: Voice[]
   stream: GainNode
   rain: GainNode
   train: GainNode
@@ -43,7 +65,7 @@ export class Sound {
   private running: Running | null = null
   private readonly last = new Map<Effect, number>()
   /** What should be heard now, also while it is silent. */
-  private engine: { kind: KindName | null; pace: number } = {
+  private engine: { kind: KindName | null; pace: number; going?: Going } = {
     kind: null,
     pace: 0,
   }
@@ -93,10 +115,45 @@ export class Sound {
     EFFECTS[name]({ ctx: r.ctx, to: gain, at: at + 0.005, noise: r.noise })
   }
 
-  motor(kind: KindName | null, pace = 0) {
+  motor(kind: KindName | null, pace = 0, going?: Going) {
     if (!kind && !this.engine.kind) return
-    this.engine = { kind, pace: Math.min(1, pace) }
-    this.heard?.motor.run(kind, this.engine.pace)
+    this.engine = { kind, pace: Math.min(1, pace), going }
+    this.heard?.motor.run(kind, this.engine.pace, going)
+  }
+
+  /** The vehicles that pass by, the loudest first. */
+  passing(list: readonly Passing[]) {
+    const r = this.heard
+    if (!r) return
+    const now = r.ctx.currentTime,
+      near = list.slice(0, VOICES),
+      { voices } = r
+    for (const v of voices)
+      if (v.who && !near.some(({ who }) => who === v.who)) {
+        v.who = null
+        v.gain.gain.setTargetAtTime(0, now, 0.1)
+        v.motor.run(null, 0)
+      }
+    for (const { who, kind, pace, volume, pan } of near) {
+      let v = voices.find((one) => one.who === who)
+      if (!v) {
+        // At most `VOICES` are asked for, so one is free or not made yet.
+        v = voices.find((one) => !one.who)
+        if (!v) voices.push((v = this.voice(r)))
+        v.who = who
+      }
+      v.motor.run(kind, Math.min(1, pace))
+      v.gain.gain.setTargetAtTime(volume, now, 0.1)
+      v.side.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), now, 0.1)
+    }
+  }
+
+  private voice({ ctx, effects, noise }: Running): Voice {
+    const gain = ctx.createGain(),
+      side = ctx.createStereoPanner()
+    gain.gain.value = 0
+    gain.connect(side).connect(effects)
+    return { who: null, motor: new Motor(ctx, gain, noise), gain, side }
   }
 
   /** The murmur of water, from 0 to 1. */
@@ -154,7 +211,8 @@ export class Sound {
 
   /** What changed during the silence, such as getting out of a car. */
   private catchUp() {
-    this.heard?.motor.run(this.engine.kind, this.engine.pace)
+    const { kind, pace, going } = this.engine
+    this.heard?.motor.run(kind, pace, going)
     this.stream(this.water)
     const r = this.heard
     r?.train.gain.setTargetAtTime(this.rails, r.ctx.currentTime, 0.1)
@@ -201,6 +259,7 @@ export class Sound {
       rain,
       train,
       motor: new Motor(ctx, effects, noise),
+      voices: [],
       music: new Music(ctx, loud),
     }
   }
