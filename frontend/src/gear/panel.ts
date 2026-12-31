@@ -1,8 +1,9 @@
 import type { Canvas } from '../map/art'
 import { type Thing, picture } from '../play/things'
 import type { Album, Photo } from './album'
+import { POCKETS } from '../vehicles/pocket'
 import { CATCHES, type Catch } from './catches'
-import { DEVICES, NAMES } from './gear'
+import { type Device, DEVICES, NAMES } from './gear'
 import type { Held } from './held'
 import { icon } from './look'
 
@@ -18,13 +19,21 @@ export function copy(from: Canvas, scale: number): HTMLCanvasElement {
   return to
 }
 
+/** What makes the player faster comes first, because it is wanted most often. */
+const SHOWN: Device[] = [
+  ...POCKETS,
+  ...DEVICES.filter(
+    (device) => !(POCKETS as readonly Device[]).includes(device),
+  ),
+]
+
 /** The devices in the bag, one of which is in hand. */
 export function deviceButtons(
   held: Held | null,
   take: (held: Held | null) => void,
   rockets: number,
 ): HTMLElement[] {
-  return DEVICES.map((device) =>
+  return SHOWN.map((device) =>
     holdButton(
       device,
       held,

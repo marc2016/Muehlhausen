@@ -45,6 +45,8 @@ export interface Position {
   pose?: Pose
   /** In the air on foot. */
   jump?: true
+  /** The id of the player in whose vehicle they ride along. */
+  aboard?: number
 }
 
 /** Another player, or this one, as the server knows them. */
@@ -122,7 +124,7 @@ export class Connection {
   }
 
   /** Tells the server where the player is. May be called for every frame. */
-  send({ x, y, side, ride, gear, camp, pose, jump }: Position) {
+  send({ x, y, side, ride, gear, camp, pose, jump, aboard }: Position) {
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
     const now = performance.now()
     if (now - this.sent.time < PAUSE) return
@@ -147,6 +149,7 @@ export class Connection {
         camp,
         pose,
         jump,
+        aboard,
       })
     if (text === this.sent.text) return
     this.socket.send(text)
