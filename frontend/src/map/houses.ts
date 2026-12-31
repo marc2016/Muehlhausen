@@ -1,5 +1,6 @@
 import { crates, pavementBoard, shopFront } from './shop'
 import type { Building, Goal } from './map'
+import { type Chain, chain, chainOf, garland, windowLights } from './festive'
 import {
   raw,
   mk,
@@ -280,6 +281,79 @@ function frameOf(b: Building, id: number) {
     chimney,
   }
 }
+/** So many of the houses have lights on the roof at Christmas. */
+const FESTIVE = 0.88
+/** Where the lights hang on the edge of the roof, from the top of the picture. */
+function eaveOf(b: Building, id: number, x: number) {
+  const { W, D, gh, top, front } = frameOf(b, id)
+  return front
+    ? top + D + Math.abs(x + 0.5 - W / 2) * 0.68 + 4
+    : top + D + gh + 2.5
+}
+/** A light on a building: from the left of its wall and above the ground, in units. */
+export interface Glow {
+  at: number
+  up: number
+  size: number
+  strength: number
+  /** Without the yellow of a lamp, so that coloured bulbs keep their colours. */
+  white?: boolean
+}
+/** What shines along a chain that is `w` long. */
+export function glowsOf(
+  chain: Chain,
+  w: number,
+  up: (x: number) => number,
+): Glow[] {
+  const n = Math.max(2, Math.round(w / 11)),
+    white = chain === 'colours'
+  return Array.from({ length: n }, (_, i) => {
+    const at = ((i + 0.5) * w) / n
+    return { at, up: up(at), size: 15, strength: 0.9, white }
+  })
+}
+/** Where the Christmas lights on a house shine. */
+export function festiveGlow(b: Building, id: number): Glow[] {
+  const { w, W, H, ov, top } = frameOf(b, id),
+    on = festiveOn(b, id),
+    out: Glow[] = []
+  if (on.chain)
+    out.push(
+      ...glowsOf(on.chain, W, (x) => H - eaveOf(b, id, x)).map((glow) => ({
+        ...glow,
+        at: glow.at - ov,
+      })),
+    )
+  if (on.ridge)
+    for (let x = 6; x < w; x += 12)
+      out.push({ at: x, up: H - top, size: 12, strength: 0.7 })
+  if (on.windows)
+    for (const { x, f } of windowsOf(b, id))
+      out.push({ at: x, up: 17 + f * 23, size: 17, strength: 0.7 })
+  const doors = doorsOf(b)
+  if (on.garland)
+    for (const at of doors) out.push({ at, up: 14, size: 24, strength: 0.8 })
+  return out
+}
+/** What this house wears at Christmas. */
+function festiveOn(b: Building, id: number) {
+  const r = (n: number) => hash(id, n, 77),
+    chain = chainOf(id, FESTIVE),
+    front = !b.back && !b.shop
+  return {
+    chain,
+    // Some chains go on up the sides of the roof and along its ridge.
+    ridge: chain && b.ridge !== 'front' && b.shape === 'gabled' && r(82) < 0.4,
+    windows: !b.shop && r(83) < 0.3,
+    garland: front && r(84) < 0.4,
+    wreath: front && r(81) < 0.8,
+  }
+}
+/** How high a house reaches in its picture, from the ground to the top of the roof. */
+export const heightOf = (b: Building, id: number) => {
+  const { H, top } = frameOf(b, id)
+  return H - top
+}
 /** A roof as someone sees it who wants to land on it. All places are in units. */
 export interface Roof {
   /** The middle of the roof and its lower edge. */
@@ -338,6 +412,7 @@ export function house(
     [c, g] = mk(W, H),
     y0 = top + D + gh,
     cx = W / 2,
+    on = advent ? festiveOn(b, id) : null,
     shutter = (i: number) => (r(i + 40) < 0.16 ? 6 : r(i + 40) < 0.3 ? 3 : 0)
   const slope = (x: number) => Math.round(Math.abs(x + 0.5 - cx) * 0.68)
   facade(
@@ -366,8 +441,9 @@ export function house(
       R(g, x - (wide >> 1), y + top, wide, 13 - top, '#b07a28')
       g.globalCompositeOperation = 'source-over'
     }
-    if (advent && r(i + f * 9 + 90) < 0.3)
+    if (advent && r(i + f * 9 + 90) < 0.45)
       candleArch(g, x - (wide > 12 ? 5 : 0.5), y + 12.5)
+    if (on?.windows) windowLights(g, x - (wide >> 1), y, wide, 13)
     if (f === 0 && !sn && r(i + 60) < 0.16)
       flowers(g, x - 7, y + 14, 14, SEASONS[season].fl!)
   }
@@ -379,8 +455,12 @@ export function house(
     if (b.back) terraceDoor(g, x, H - 1, sn)
     else entrance(g, x, H - 1, DOORS[(id + i * 2) % DOORS.length], sn)
   }
-  if (advent && !b.back && !b.shop && r(81) < 0.6)
-    for (const d of doors) wreath(g, ov + Math.round(d), H - 16)
+  if (on) {
+    for (const d of doors) {
+      if (on.garland) garland(g, ov + Math.round(d), H - 1)
+      if (on.wreath) wreath(g, ov + Math.round(d), H - 16)
+    }
+  }
   if (front) {
     if (gh > 24) pane(g, cx - 6, top + D + gh - 12, 12, 12, sn, shutter(3))
     if (gh > 38)
@@ -510,14 +590,14 @@ export function house(
     disc(g, x + 1, y, 2, 2, '#b3b7bd')
     R(g, x, y + 4, 1, 4, '#6a6f78')
   }
-  if (advent && r(80) < 0.45)
-    for (let x = 3; x < W - 3; x += 4)
-      bulb(
-        g,
-        x,
-        front ? top + D + slope(x) + 4 : y0 + 2.5 + ((x >> 2) % 2) * 0.5,
-        x % 8 === 3,
-      )
+  if (on?.chain) chain(g, on.chain, 1, W - 1, (x) => eaveOf(b, id, x))
+  if (on?.ridge) {
+    for (let y = top + 4; y < y0 - 2; y += 4)
+      for (const x of [0.5, W - 1.5]) bulb(g, x, y, y % 8 < 4)
+    for (let x = 2; x < W - 2; x += 4)
+      if (!chimney || x < chimney.x - 2 || x > chimney.x + 11)
+        bulb(g, x, top, x % 8 < 4)
+  }
   R(g, ov + 1, y0, 2, H - y0 - 1, '#9aa0a8')
   R(g, ov + 2, y0, 1, H - y0 - 1, '#6f757e') // downpipe
   return { c: outline(c, '#2f2220'), ov }
