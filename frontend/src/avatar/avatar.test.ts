@@ -54,6 +54,22 @@ test('every choice and every random avatar can be read again', () => {
   }
 })
 
+test('an avatar from before the new choices looks as it did', () => {
+  const old = { skin: 1, beard: 2, glasses: 1, cut: 3, hair: 4, hat: 2 }
+  expect(lookFrom(readAvatar(old)!)).toEqual(lookFrom({ ...USUAL, ...old }))
+  const look = lookFrom(readAvatar(old)!)
+  for (const added of ['beardHair', 'eyes', 'mark', 'ears', 'whiskers'])
+    expect(look).not.toHaveProperty(added)
+})
+
+test('a beard has the colour of the hair or its own', () => {
+  const beard = PARTS.beard.list.findIndex(([name]) => name === 'Rauschebart')
+  expect(lookFrom({ ...USUAL, beard }).beardHair).toBeUndefined()
+  expect(lookFrom({ ...USUAL, beard, beardColour: 9 }).beardHair).toBe(
+    PARTS.hair.list[8][1],
+  )
+})
+
 test('only whoever surely has no avatar has to build one', async () => {
   answer(204)
   expect(await dress(true)).toBe(true)

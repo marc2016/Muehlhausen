@@ -25,6 +25,8 @@ test('the figure, the tents and the account are on the phone', async ({
     }
   await app('figure')
   await expect(phone).toHaveAttribute('aria-label', 'Figur')
+  await phone.getByRole('button', { name: 'Rauschebart' }).tap()
+  await phone.getByRole('button', { name: 'Grau', exact: true }).first().tap()
   await phone.getByRole('button', { name: 'Fertig' }).tap()
   await expect(phone).toHaveCount(0)
 

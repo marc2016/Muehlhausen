@@ -1877,6 +1877,7 @@ export class Fleet implements Ground {
           ...(light !== undefined && kind.blue![light]),
         },
         only,
+        worn?.look,
       ),
     )
     last.set(v, picture)
