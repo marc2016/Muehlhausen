@@ -46,7 +46,7 @@ In the dark, street lamps and lit windows SHALL shine, vehicles that somebody dr
 
 ### Requirement: The time is shown
 
-The game SHALL show the season and the time in the village beside the name of the place. On small screens the time SHALL stand there and the season in the menu.
+The game SHALL show the season and the time in the village beside the name of the place. On small screens the time SHALL stand there and the season in the options of the phone.
 
 #### Scenario: Look at the clock
 

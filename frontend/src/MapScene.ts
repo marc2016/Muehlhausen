@@ -16,7 +16,7 @@ import { Camping } from './camp/camping'
 import { type Camper, CampView } from './camp/view'
 import { caption } from './gear/album'
 import { fromNumbers, Gaps, toNumbers } from './flowers/flowers'
-import { castAt, Gear, type GearSeen } from './gear/gear'
+import { castAt, Gear, type GearSeen, NAMES } from './gear/gear'
 import { heldOf } from './gear/held'
 import {
   frameOf,
@@ -26,7 +26,9 @@ import {
   type Paint,
   sparklerLight,
 } from './gear/effects'
-import { carrying, FEET, TIPS } from './gear/look'
+import { carrying, FEET, icon, TIPS } from './gear/look'
+import { copy, SHOWN } from './gear/panel'
+import { addHandy } from './phone/quick'
 import { Shoals } from './map/fish'
 import type { HouseScene, Visit } from './HouseScene'
 import { createJobButton } from './jobs/button'
@@ -114,7 +116,7 @@ import { Todo } from './todo/todo'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
 import type { Vehicle } from './vehicles/parked'
-import type { Pocket } from './vehicles/pocket'
+import { type Pocket, POCKETS } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
 import { Buses } from './vehicles/buses'
 import { Loans, type Regular } from './vehicles/loans'
@@ -143,6 +145,8 @@ const overhead = (man: Guest) =>
 const MARGIN = 32
 /** So far the player reaches to pick a flower. */
 const REACH = 16
+/** From so many units away the saw of somebody else is heard. */
+const FAR_SAW = 400
 /** How the button for a jump on foot looks; the space bar does the same. */
 const JUMP = { label: 'Springen', button: 'B', elsewhere: true } as const
 /** On foot this button works while it is held, as the pedals do. */
@@ -322,6 +326,7 @@ export class MapScene extends Scene {
   /** What there is to do now, and the list that shows it. */
   private todo!: Todo
   private todoPanel?: TodoPanel
+  private removeQuick: (() => void)[] = []
   private felled = 0
   /** What was last looked at, and when to look again. */
   private trees = { version: -1, next: 0 }
@@ -338,6 +343,9 @@ export class MapScene extends Scene {
   /** The round view through the binoculars. */
   private lens?: HTMLElement
   private sizzled = 0
+  /** Is the key held that uses the device, and when does the saw sound again? */
+  private gripping = false
+  private sawed = 0
   /** Is a picture being taken? */
   private shooting = false
   private stamina = new Stamina()
@@ -453,6 +461,12 @@ export class MapScene extends Scene {
         Math.min(this.play.nearestFind(), this.treasures.nearest(this.man).far),
       buried: () => this.treasures.nearest(this.man).far < 14,
       work: (tool) => this.tools.work(tool),
+      saw: {
+        label: () => this.tools.saw.label(),
+        cut: (seconds) => this.tools.saw.cut(seconds),
+        release: () => this.tools.saw.release(),
+      },
+      holding: () => this.gripping || held.brake,
       bait: () => this.tools.bait(),
       lure: (at) => this.shoals.lure(at),
       release: (caught) => this.shoals.release(caught),
@@ -649,7 +663,10 @@ export class MapScene extends Scene {
     this.input.keyboard!.on('keydown-H', this.horn, this)
     this.input.keyboard!.on('keydown-L', this.flash, this)
     this.input.keyboard!.on('keydown-G', this.lever, this)
-    this.input.keyboard!.on('keydown-T', this.useGear, this)
+    this.input.keyboard!.on('keydown-T', this.grip, this)
+    this.input.keyboard!.on('keyup-T', this.letGo, this)
+    // Whoever leaves the page may let go of the key unseen.
+    addEventListener('blur', this.letGo)
     this.input.keyboard!.on('keydown-Z', this.openCamp, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
@@ -669,6 +686,7 @@ export class MapScene extends Scene {
       setLayer: (name, shown) => (this.layers = setLayer(name, shown)),
     })
     this.listTasks()
+    this.offerQuick()
     this.nextLook = 0
     this.hud.online(null)
     // Without an account there is no server, or it would not let the player in.
@@ -729,6 +747,7 @@ export class MapScene extends Scene {
     this.settle()
     this.camping.update(Math.min(0.1, delta / 1000))
     this.gear.update(Math.min(0.1, delta / 1000), this.man, this.handsFree)
+    this.tools.update(Math.min(0.1, delta / 1000))
     if (this.gear.looking) {
       this.gear.look(x, y, Math.min(0.1, delta / 1000))
       x = y = 0
@@ -1014,7 +1033,7 @@ export class MapScene extends Scene {
     this.todo.add(() =>
       gullies.tasks().filter(({ id }) => id !== this.jobs.current?.id),
     )
-    this.todoPanel = createTodoPanel(document.querySelector('.play-side')!, {
+    this.todoPanel = createTodoPanel({
       todo: this.todo,
       far: ({ x, y }) => Math.hypot(x - this.man.x, y - this.man.y) / M,
       lead: ({ title, at }) => navigation.start(title, at!),
@@ -1938,6 +1957,36 @@ export class MapScene extends Scene {
     this.hud!.help(this.help())
   }
 
+  /** What is in the bag can have a button beside the map. */
+  private offerQuick() {
+    const { gear, fleet, play } = this
+    this.removeQuick = SHOWN.map((device) =>
+      addHandy({
+        id: device,
+        label: NAMES[device],
+        picture: () => copy(icon(device), 1),
+        on: () => gear.held === device,
+        run: () => {
+          if (!(POCKETS as readonly string[]).includes(device))
+            return play.hold(gear.held === device ? null : device)
+          // One tap to ride off, and one to pack it up again.
+          if (fleet.unpacked) return this.useGear()
+          play.hold(device)
+          this.useGear()
+        },
+      }),
+    )
+  }
+
+  private grip() {
+    this.gripping = true
+    this.useGear()
+  }
+
+  private readonly letGo = () => {
+    this.gripping = false
+  }
+
   private useGear() {
     // The same key packs it up again.
     if (this.fleet.unpacked) this.fleet.stop()
@@ -2035,6 +2084,7 @@ export class MapScene extends Scene {
         gear: gear.seen,
         float: gear.float,
         biting: gear.biting,
+        cutting: this.cutting(gear.seen, man),
       })
     for (const [id, guest] of this.walkers)
       if (guest.gear?.on && !this.seated.has(id) && this.handsOf(guest))
@@ -2043,6 +2093,7 @@ export class MapScene extends Scene {
           gear: guest.gear,
           float:
             heldOf(guest.gear.held) === 'rod' ? castAt(water, guest) : null,
+          cutting: this.cutting(guest.gear, guest),
         })
     this.drawMoving(
       this.gearEffects.draw(
@@ -2056,6 +2107,7 @@ export class MapScene extends Scene {
       this.aloft,
     )
     for (const job of this.jobs.shown) job.paint?.(brush(lines), time)
+    this.hearSaws(holders, time)
     if (gear.on && gear.held === 'sparkler' && time > this.sizzled) {
       sound.effect('sizzle')
       this.sizzled = time + 0.07
@@ -2070,6 +2122,26 @@ export class MapScene extends Scene {
       lens.remove()
       this.lens = undefined
     }
+  }
+
+  /** Is somebody's running saw in a tree or a trunk? */
+  private cutting({ held, on }: GearSeen, man: Walker) {
+    return !!on && heldOf(held) === 'saw' && !!this.tools.target(man)
+  }
+
+  /** The nearest running saw can be heard. */
+  private hearSaws(holders: Map<string, Holder>, time: number) {
+    if (time < this.sawed) return
+    let loud = 0
+    for (const { man, gear } of holders.values())
+      if (gear.on && heldOf(gear.held) === 'saw')
+        loud = Math.max(
+          loud,
+          1 - Math.hypot(man.x - this.man.x, man.y - this.man.y) / FAR_SAW,
+        )
+    if (!loud) return
+    sound.effect('saw', loud)
+    this.sawed = time + 0.13
   }
 
   /** The corners around what the camera would take. */
@@ -2266,7 +2338,7 @@ export class MapScene extends Scene {
         : 'Das Pferd läuft mit. E: loslassen, hinten an einem Pferdeanhänger einladen'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. J: Aufgaben. K: Job übernehmen. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln, Blumen pflücken. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. P: Handy. J: Aufgaben. K: Job übernehmen. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln, Blumen pflücken. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -3054,7 +3126,9 @@ export class MapScene extends Scene {
     this.input.keyboard?.off('keydown-H', this.horn, this)
     this.input.keyboard?.off('keydown-L', this.flash, this)
     this.input.keyboard?.off('keydown-G', this.lever, this)
-    this.input.keyboard?.off('keydown-T', this.useGear, this)
+    this.input.keyboard?.off('keydown-T', this.grip, this)
+    this.input.keyboard?.off('keyup-T', this.letGo, this)
+    removeEventListener('blur', this.letGo)
     this.input.keyboard?.off('keydown-Z', this.openCamp, this)
     this.camping.close()
     this.campShown.clear()
@@ -3069,6 +3143,7 @@ export class MapScene extends Scene {
     this.lens = undefined
     this.aloft.clear()
     this.ears.leave()
+    this.removeQuick.forEach((remove) => remove())
     this.todoPanel?.remove()
     this.todoPanel = undefined
     this.play.close()

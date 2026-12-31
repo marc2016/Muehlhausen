@@ -263,7 +263,8 @@ export class Play {
     return this.saves.game
   }
 
-  private hold(held: Held | null) {
+  /** Takes something from the bag in hand. */
+  hold(held: Held | null) {
     this.game.device = held
     this.keep()
     this.take(held)

@@ -1,0 +1,4 @@
+- [x] 1. Case of the phone, first screen and apps instead of the menu
+- [x] 2. Map, tasks, chat and photos on the phone
+- [x] 3. Quick buttons and the options in which they are chosen
+- [x] 4. Tests, and a check on all phone sizes upright and sideways and on a computer
