@@ -5,6 +5,8 @@ import { wrap } from '../vehicles/drive'
 export interface Ride {
   vehicle: number
   angle: number
+  /** Are its blue lights on? */
+  blue?: true
   /** The trailer behind it, and the direction of that. */
   trailer?: number
   trailerAngle?: number

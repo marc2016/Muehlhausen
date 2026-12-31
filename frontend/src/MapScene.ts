@@ -5,6 +5,7 @@ import { closeAccount, wantsAdmin } from './account/panel'
 import { direction, type Keys, walkKeys } from './controls'
 import type { Visit } from './HouseScene'
 import { type Canvas, type Look, P, person, SEASONS } from './map/art'
+import { freeSeat, seatAt, standUp } from './map/bench'
 import { createClock, type Moment, momentOf } from './map/calendar'
 import { Fireworks } from './map/fireworks'
 import { createHud, type Hud } from './map/hud'
@@ -21,6 +22,7 @@ import { Connection } from './online/connection'
 import { type Guest, lookOf, Others } from './online/others'
 import { Play } from './play/play'
 import { Ears, HORNS } from './sound/ears'
+import type { Effect } from './sound/effects'
 import { sound } from './sound/sound'
 import { FONT } from './TitleScene'
 import type { Drive } from './vehicles/drive'
@@ -39,6 +41,12 @@ interface Shown {
   canvas: Canvas
   image: GameObjects.Image
   coarse: number
+}
+
+/** What the button for the horn says where it is not a horn. */
+const HORN_LABELS: Partial<Record<Effect, string>> = {
+  bell: 'Klingeln',
+  siren: 'Martinshorn',
 }
 
 /** The village: the player walks through the map by keyboard or touch. */
@@ -85,6 +93,8 @@ export class MapScene extends Scene {
   /** Which of the steps is shown; 0 is the nearest. */
   private step = 0
   private pinch = 0
+  /** Sat down while walking: that key or finger has to be let go first. */
+  private settling = false
   private wheel = { sum: 0, at: 0 }
   private until = 0
 
@@ -150,6 +160,7 @@ export class MapScene extends Scene {
     this.input.keyboard!.on('keydown-F', this.couple, this)
     this.input.keyboard!.on('keydown-SPACE', this.jump, this)
     this.input.keyboard!.on('keydown-H', this.horn, this)
+    this.input.keyboard!.on('keydown-L', this.flash, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
     this.hud = createHud(this.help(), (by) => this.zoom(by))
@@ -192,7 +203,8 @@ export class MapScene extends Scene {
     this.offer()
     this.life.update(
       Math.min(0.1, delta / 1000),
-      this.man,
+      // Nobody pushes someone off a bench.
+      this.sitting ? { ...this.man } : this.man,
       this.view,
       this.fleet.driven,
     )
@@ -288,6 +300,12 @@ export class MapScene extends Scene {
           glow
             .fillStyle(0xffc56a, 0.09 * night)
             .fillCircle(x * PX, y * PX, size * part * PX)
+    this.fleet.tick(Math.min(0.1, delta / 1000))
+    for (const [x, y] of this.fleet.beacons())
+      for (const part of [1, 0.7, 0.4])
+        glow
+          .fillStyle(0x4f9cff, 0.07 + 0.1 * night)
+          .fillCircle(x * PX, y * PX, (26 + 30 * night) * part * PX)
     this.fireworks.update(Math.min(0.1, delta / 1000), view, moment.rockets)
     this.fireworks.draw((x, y, size, colour, alpha) =>
       glow
@@ -310,7 +328,7 @@ export class MapScene extends Scene {
       fleet.driven = null
       this.hud!.help(this.help())
     }
-    if (fleet.driven || fits(fleet, man.x, man.y)) return
+    if (fleet.driven || this.sitting || fits(fleet, man.x, man.y)) return
     this.enter()
     // In something that nobody drives, such as a trailer: out beside it.
     for (let far = 8; !fleet.driven && far < 200; far += 8)
@@ -326,6 +344,12 @@ export class MapScene extends Scene {
 
   private move(x: number, y: number, seconds: number) {
     const { fleet, man } = this
+    if (this.sitting) {
+      const still = Math.hypot(x, y) < 0.15
+      if (still) this.settling = false
+      if (still || this.settling) return
+      this.getUp()
+    }
     if (!fleet.driven) return walk(fleet, man, x, y, seconds)
     fleet.drive(x, y, seconds)
     if (fleet.leave(man)) this.hud!.help(this.help())
@@ -345,15 +369,22 @@ export class MapScene extends Scene {
     const horn = fleet.driven && HORNS[fleet.driven.kind]
     if (horn)
       list.push({
-        label: horn === 'bell' ? 'Klingeln' : 'Hupen',
+        label: HORN_LABELS[horn] ?? 'Hupen',
         run: () => this.horn(),
       })
+    if (fleet.canFlash)
+      list.push({
+        label: fleet.driven!.blue ? 'Blaulicht aus' : 'Blaulicht an',
+        run: () => fleet.flash(),
+      })
     if (fleet.canJump) list.push({ label: 'Springen', run: () => fleet.jump() })
-    if (fleet.driven || fleet.near(man))
+    if (!this.sitting && (fleet.driven || fleet.near(man)))
       list.push({
         label: this.verb(),
         run: () => this.act(),
       })
+    if (this.sitting) list.push({ label: 'Aufstehen', run: () => this.getUp() })
+    else if (this.seat) list.push({ label: 'Hinsetzen', run: () => this.sit() })
     if (!fleet.driven && this.life.pettable(man))
       list.push({ label: 'Streicheln', run: () => this.pet() })
     this.hud!.actions(list)
@@ -371,6 +402,10 @@ export class MapScene extends Scene {
     this.fleet.jump()
   }
 
+  private flash() {
+    this.fleet.flash()
+  }
+
   private horn() {
     this.ears.horn(this.fleet.driven)
   }
@@ -382,8 +417,33 @@ export class MapScene extends Scene {
 
   private act() {
     if (this.fleet.driven) this.fleet.stop()
+    else if (this.sitting) this.getUp()
     else if (this.fleet.near(this.man)) this.enter()
+    else if (this.seat) this.sit()
     else this.pet()
+  }
+
+  private get sitting() {
+    return !!seatAt(this.map.seats, this.man.x, this.man.y)
+  }
+
+  /** The free seat that the player can reach. */
+  private get seat() {
+    if (this.fleet.driven) return undefined
+    return freeSeat(this.map.seats, this.man, [...this.walkers.values()])
+  }
+
+  private sit() {
+    const { seat } = this
+    if (!seat) return
+    Object.assign(this.man, { ...seat, side: 0, step: 0 })
+    this.settling = true
+    this.hud!.help(this.help())
+  }
+
+  private getUp() {
+    Object.assign(this.man, standUp(this.fleet, this.man))
+    this.hud!.help(this.help())
   }
 
   private pet() {
@@ -413,6 +473,8 @@ export class MapScene extends Scene {
             bicycle: '. H: klingeln',
             car: '. H: hupen',
             combine: '. H: hupen',
+            bus: '. H: hupen',
+            fire: '. L: Blaulicht. H: Martinshorn',
           }
       return (
         (touch
@@ -421,9 +483,10 @@ export class MapScene extends Scene {
         ((more as Record<string, string>)[driven.kind] ?? '')
       )
     }
+    if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
       ? 'Finger ziehen zum Laufen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. E: einsteigen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -555,9 +618,14 @@ export class MapScene extends Scene {
 
   private picture(look: Look, man: Walker) {
     const f = Math.floor(man.step) % 4,
-      key = `${Object.values(look).join()}${man.side}${f}`
+      sitting = !!seatAt(this.map.seats, man.x, man.y),
+      key = `${Object.values(look).join()}${sitting ? 'sitting' : `${man.side}${f}`}`
     let c = this.poses.get(key)
-    if (!c) this.poses.set(key, (c = person(look, man.side, f)))
+    if (!c)
+      this.poses.set(
+        key,
+        (c = person(look, sitting ? 0 : man.side, sitting ? 0 : f, sitting)),
+      )
     return c
   }
 
@@ -795,6 +863,7 @@ export class MapScene extends Scene {
     this.input.keyboard?.off('keydown-F', this.couple, this)
     this.input.keyboard?.off('keydown-SPACE', this.jump, this)
     this.input.keyboard?.off('keydown-H', this.horn, this)
+    this.input.keyboard?.off('keydown-L', this.flash, this)
     this.ears.leave()
     this.play.close()
     this.online?.close()

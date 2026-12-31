@@ -1,5 +1,6 @@
 import { beforeEach, expect, test } from 'vitest'
 
+import { freeSeat, seatAt, standUp } from './bench'
 import { type Building, GameMap, M, type MapImages, type World } from './map'
 import { type Walker, fits, walk } from './player'
 import { findSpots } from '../play/spots'
@@ -292,4 +293,35 @@ test('things lie beside the street, where the player can go', () => {
     expect(fits(map, x, y)).toBe(true)
     expect(map.edge(1, x, y)).toBeGreaterThan(0)
   }
+})
+
+test('two can sit on a bench, and nobody walks onto it', () => {
+  const map = meadow({ things: [['bench', 10, 20.3]] }),
+    [left, right] = map.seats
+  expect(map.seats).toHaveLength(2)
+  for (const { x, y } of map.seats) expect(fits(map, x, y)).toBe(false)
+  man = { x: 9 * M, y: 22 * M, side: 3, step: 0 }
+  expect(freeSeat(map.seats, man, [])).toEqual(left)
+  expect(freeSeat(map.seats, man, [left])).toEqual(right)
+  expect(freeSeat(map.seats, man, [left, right])).toBeUndefined()
+  expect(freeSeat(map.seats, { x: 40, y: 40 }, [])).toBeUndefined()
+  for (let i = 0; i < 60; i++) walk(map, man, 0, -1, 1 / 60)
+  expect(seatAt(map.seats, man.x, man.y)).toBeUndefined()
+})
+
+test('whoever gets up stands in front of the bench, or where there is room', () => {
+  const bench: World['things'] = [['bench', 10, 20.3]],
+    open = meadow({ things: bench }),
+    [seat] = open.seats
+  const up = standUp(open, seat)
+  expect(up.x).toBe(seat.x)
+  expect(up.y).toBeGreaterThan(seat.y)
+  expect(fits(open, up.x, up.y)).toBe(true)
+  const narrow = meadow({
+      things: bench,
+      buildings: [{ ...house, x: 5, y: 21, w: 10, h: 5 }],
+    }),
+    aside = standUp(narrow, seat)
+  expect(fits(narrow, aside.x, aside.y)).toBe(true)
+  expect(freeSeat(narrow.seats, aside, [])).toBeDefined()
 })

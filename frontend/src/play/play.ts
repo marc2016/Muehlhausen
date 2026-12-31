@@ -1,5 +1,6 @@
 import { session } from '../account/account'
 import { openAccount } from '../account/panel'
+import { seatAt } from '../map/bench'
 import { type GameMap, type Item, M } from '../map/map'
 import { fits, type Walker } from '../map/player'
 import { sound } from '../sound/sound'
@@ -136,7 +137,11 @@ export class Play {
     this.offers = game.errands.done.map((_, offer) => this.offer(offer))
     // The map may have changed since: nobody shall be stuck in a wall.
     const { x, y } =
-      place && fits(this.map, place.x, place.y) ? place : this.start
+      place &&
+      (fits(this.map, place.x, place.y) ||
+        seatAt(this.map.seats, place.x, place.y))
+        ? place
+        : this.start
     Object.assign(this.man, { x, y, step: 0 })
     this.saved = { x, y, next: 0 }
     this.asked = this.declined = null
