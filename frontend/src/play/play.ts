@@ -287,9 +287,13 @@ export class Play {
   eat(food: Food, cheers?: string): boolean {
     const left = eat(this.game, food)
     if (left === null) return false
-    const told = cheers
-      ? `Prost, ${cheers}!`
-      : `${SNACKS[food]}: ${DRINKS.includes(food) ? 'erfrischend' : 'lecker'}!`
+    const taste =
+        food === 'hotCocoa'
+          ? 'schön warm'
+          : DRINKS.includes(food)
+            ? 'erfrischend'
+            : 'lecker',
+      told = cheers ? `Prost, ${cheers}!` : `${SNACKS[food]}: ${taste}!`
     if (isBeer(food)) drink(this.game, food, Date.now())
     this.tell(
       `${told} ${left ? `Du hast noch ${left}.` : 'Das war der Rest.'}`,
@@ -549,7 +553,9 @@ export class Play {
 
   private buy(name: GoodName) {
     if (!buy(this.saves.game, name)) return false
-    this.keep()
+    // It is handed over the counter, to be drunk while it is hot.
+    if (name === 'hotCocoa') this.hold(name)
+    else this.keep()
     sound.effect('accept')
     this.panel.refresh()
     return true

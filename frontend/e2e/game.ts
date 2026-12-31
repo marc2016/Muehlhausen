@@ -18,7 +18,7 @@ export function listen(page: Page): string[] {
 }
 
 /** Opens the title and taps on it. Ends when the map is there. */
-export async function start(page: Page): Promise<number> {
+export async function start(page: Page, address = ADDRESS): Promise<number> {
   await page.addInitScript(() => {
     let tapped = 0
     addEventListener('pointerup', () => (tapped ||= performance.now()), true)
@@ -33,7 +33,7 @@ export async function start(page: Page): Promise<number> {
       )
     }).observe(document, { attributes: true, childList: true, subtree: true })
   })
-  await page.goto(ADDRESS)
+  await page.goto(address)
   await expect(page.locator('canvas')).toBeVisible()
   await expect
     .poll(() => colours(page), 'the title is drawn')

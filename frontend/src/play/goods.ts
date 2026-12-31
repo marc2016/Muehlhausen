@@ -25,6 +25,8 @@ export const SHELVES = {
   camping: 'Campingregal',
   season: 'Saisonware',
   brewing: 'Braubedarf',
+  /** Not in the shop, but in the hut at the lake while it is frozen. */
+  lake: 'Kakaohütte',
 } as const
 export type Shelf = keyof typeof SHELVES
 
@@ -390,6 +392,19 @@ export const PIXELS: Record<GoodName | Beer | 'coin', string[]> = {
     '..wooY....',
     '..ooYY....',
   ],
+  hotCocoa: [
+    '...l..l...',
+    '..l..l....',
+    '...l..l...',
+    '.wwwwwww..',
+    'wbwwbbwbw.',
+    'rwbbbbbwrr',
+    'rrwwwwwRrr',
+    'rrwrwrrR.r',
+    'rrrwrrrRrr',
+    'rrwrwrrR..',
+    '.rrrrrR...',
+  ],
   barley: [
     '....y.....',
     '.y..Y..y..',
@@ -507,6 +522,7 @@ export const GOODS: Record<GoodName, readonly [price: number, shelf: Shelf]> = {
   hops: [1, 'brewing'],
   water: [1, 'brewing'],
   kettle: [20, 'brewing'],
+  hotCocoa: [2, 'lake'],
 }
 /** Is this day, a month and a day of it, between two others? The turn of the year may be too. */
 const between = (clock: Date, from: number, to: number) => {

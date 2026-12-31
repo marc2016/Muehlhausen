@@ -2,8 +2,11 @@ import {
   type Ctx,
   disc,
   hash,
+  type Look,
   mix,
   noise,
+  person,
+  put,
   R,
   type Rgb,
   rgb,
@@ -102,6 +105,41 @@ export function posts(
     }
 }
 
+/** An invented person, dressed for the cold. */
+const SELLER: Look = {
+  skin: '#e8b08a',
+  hair: '#6e4630',
+  hl: '#9a6a48',
+  shirt: '#3f7f5a',
+  pants: '#3a4a6a',
+  shoe: '#2a2420',
+  hat: '#d9483a',
+  headgear: 'beanie',
+  scarf: '#fff3dc',
+  apron: true,
+}
+
+/** Who sells hot cocoa in winter, between the pot and the cups. */
+function cocoaBar(g: Ctx) {
+  g.save()
+  g.beginPath()
+  g.rect(12, 32, 52, 16)
+  g.clip()
+  put(g, person(SELLER, 0, 0), 29, 31)
+  g.restore()
+  R(g, 15, 40, 11, 8, '#c3c9d2')
+  R(g, 15, 40, 1.5, 8, '#eef1f5')
+  R(g, 14, 39, 13, 1.5, '#8a92a0')
+  R(g, 20, 37.5, 1.5, 1.5, INK)
+  for (const x of [50, 56]) {
+    R(g, x, 43.5, 4, 4.5, '#d9483a')
+    R(g, x, 43, 4, 1, '#fff8ea')
+    R(g, x + 4, 44.5, 1, 2, '#d9483a')
+    R(g, x + 1, 40, 0.5, 2, '#cfe0ec')
+    R(g, x + 2, 38, 0.5, 2, '#cfe0ec')
+  }
+}
+
 const hut = (sn: boolean) =>
   edged(76, 64, (g) => {
     for (let i = 0; i < 68; i++)
@@ -115,14 +153,16 @@ const hut = (sn: boolean) =>
       )
     R(g, 12, 32, 52, 16, '#4a2b28')
     R(g, 12, 32, 52, 1, '#2b1a24')
-    for (const [x, colour] of [
-      [18, '#ffd24a'],
-      [25, '#5fae45'],
-      [32, '#fff3dc'],
-      [48, '#66a8e0'],
-      [55, '#fff3dc'],
-    ] as [number, string][])
-      R(g, x, 41, 4, 7, colour)
+    if (sn) cocoaBar(g)
+    else
+      for (const [x, colour] of [
+        [18, '#ffd24a'],
+        [25, '#5fae45'],
+        [32, '#fff3dc'],
+        [48, '#66a8e0'],
+        [55, '#fff3dc'],
+      ] as [number, string][])
+        R(g, x, 41, 4, 7, colour)
     R(g, 10, 48, 56, 4, '#e8c896')
     R(g, 10, 51, 56, 1, '#8a5f38')
     for (let i = 0; i < 9; i++) {
