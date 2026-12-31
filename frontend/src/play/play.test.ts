@@ -7,8 +7,8 @@ import { type Door, errand } from './spots'
 import { FINDS, STORIES } from './things'
 
 const CODE = 'ABCDEFGH23456789'
-const ANNA: Account = { id: 7, name: 'Anna', role: 'player' },
-  BEN: Account = { id: 8, name: 'Ben', role: 'player' }
+const ANNA: Account = { id: 7, name: 'Anna', role: 'player', hasAddress: true },
+  BEN: Account = { id: 8, name: 'Ben', role: 'player', hasAddress: true }
 
 let stored: Map<string, string>
 beforeEach(() => {

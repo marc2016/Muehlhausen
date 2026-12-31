@@ -190,7 +190,7 @@ test('the courier brings a parcel to the door and it stays there for a while', (
   expect(nearest).toBeLessThan(1)
   expect(said).toContain('Paket für Sie!')
   expect(van.courier.gone).toBe(true)
-  expect(van.table.left(leg.ends + 60)).toContain(leg.stop)
+  expect(van.table.left(leg.ends + 5)).toContain(leg.stop)
   expect(van.table.left(leg.hands)).not.toContain(leg.stop)
 })
 

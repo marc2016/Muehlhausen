@@ -625,6 +625,17 @@ export function christmasTree(sn: boolean, phase: number) {
   R(g, cx - 1, 4, 2, 3, '#fffbe6')
   return outline(c, '#17332c')
 }
+export function streetLamp(sn: boolean) {
+  const [c, g] = mk(11, 38)
+  R(g, 4, 12, 3, 24, '#3a4454')
+  R(g, 4, 12, 1, 24, '#6a7890')
+  R(g, 2, 35, 7, 3, '#3a4454')
+  R(g, 2, 3, 7, 9, '#3a4454')
+  R(g, 3, 4, 5, 7, '#cfe0e4')
+  R(g, 1, 2, 9, 2, sn ? '#fff' : '#566276')
+  R(g, 4, 0, 3, 2, '#566276')
+  return outline(c, '#1c2230')
+}
 export function bush(season: SeasonName, seed: number) {
   const S = SEASONS[season],
     p =
@@ -936,6 +947,14 @@ export interface Look {
   apron?: boolean
   long?: boolean
   beard?: boolean
+}
+/** What stays on the ground below someone who jumps. */
+export function shadow() {
+  const [c, g] = mk(12, 4)
+  R(g, 1.5, 0, 9, 4, 'rgba(40,15,30,.28)')
+  R(g, 0, 1, 1.5, 2, 'rgba(40,15,30,.28)')
+  R(g, 10.5, 1, 1.5, 2, 'rgba(40,15,30,.28)')
+  return c
 }
 /** Side `d` and step `f` of someone; whoever sits is seen from the front. */
 export function person(p: Look, d: number, f: number, sitting = false) {

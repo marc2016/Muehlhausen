@@ -12,6 +12,7 @@ import { reduce } from '../map/reduce'
 import type { TextureStore } from '../map/textures'
 import { PX } from '../map/zoom'
 import {
+  covers,
   distance,
   drive,
   folded,
@@ -148,7 +149,7 @@ export class Fleet implements Ground {
           v !== this.driven?.tows &&
           !this.lent.has(v) &&
           !this.cargo.has(v) &&
-          distance(v, v.size, x, y) <= 0,
+          covers(v, v.size, x, y),
       )
     )
   }
@@ -587,7 +588,7 @@ export class Fleet implements Ground {
               v !== truck &&
               v !== car &&
               !this.cargo.has(v) &&
-              distance(v, v.size, x, y) <= 0,
+              covers(v, v.size, x, y),
           ),
       }
     if (!hasRoom(others, ...spread(truck, truck.size))) return false

@@ -3,7 +3,14 @@ import { expect, test } from 'vitest'
 import type { World } from '../map/map'
 import { CAR } from './car'
 import { BICYCLE } from './bicycle'
-import { distance, drive, type Ground, hasRoom, type Motion } from './drive'
+import {
+  covers,
+  distance,
+  drive,
+  type Ground,
+  hasRoom,
+  type Motion,
+} from './drive'
 import { parked } from './parked'
 
 const open: Ground = { blocked: () => false, road: () => true }
@@ -110,6 +117,15 @@ test('measures the distance from its edge', () => {
   expect(distance(car, CAR, 0, CAR.length / 2 + 5)).toBeCloseTo(5)
   expect(distance(car, CAR, CAR.width / 2 + 5, 0)).toBeCloseTo(5)
   expect(distance(car, CAR, 3, 3)).toBeLessThan(0)
+})
+
+test('covers exactly the places inside its edge, however it is turned', () => {
+  for (let angle = 0; angle < 6.3; angle += 0.4) {
+    const car = { x: 100, y: 50, angle, speed: 0 }
+    for (let x = 40; x < 160; x += 3)
+      for (let y = -10; y < 110; y += 3)
+        expect(covers(car, CAR, x, y)).toBe(distance(car, CAR, x, y) <= 0)
+  }
 })
 
 test('a bicycle turns around instead of going backwards', () => {

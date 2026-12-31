@@ -1,0 +1,87 @@
+import { ask } from '../account/account'
+import type { TimeNews } from '../map/calendar'
+
+export interface Overview {
+  accounts: number
+  maxAccounts: number
+  blocked: number
+  newThisWeek: number
+  seenToday: number
+  seenThisWeek: number
+  withAddress: number
+  games: number
+  present: number
+  maxPlayers: number
+  registration: boolean
+  mail: boolean
+  notes: number
+  version: string
+  startedAt: string
+  days: { day: string; accounts: number }[]
+}
+
+export interface MailState {
+  ready: boolean
+  missing: string[]
+  host: string | null
+  from: string | null
+  publicUrl: string
+  lastFailure: { at: string; error: string } | null
+  news: number
+  all: number
+}
+
+export type Audience = 'one' | 'news' | 'all'
+
+export interface Letter {
+  id: number
+  subject: string
+  text: string
+  audience: Audience
+  author: string | null
+  at: string
+  sent: number
+  open: number
+  failed: number
+}
+
+export interface Entry {
+  id: number
+  at: string
+  actor: string | null
+  action: string
+  target: string | null
+  detail: string | null
+}
+
+const before = (id?: number) => (id ? `?before=${id}` : '')
+/** The mail server may take its time. */
+const MAIL_PATIENCE = 45_000
+
+export const api = {
+  overview: () => ask<Overview>('GET', 'admin/overview'),
+  time: () => ask<TimeNews>('GET', 'time'),
+  mail: () => ask<MailState>('GET', 'admin/mail'),
+  testMail: (address: string) =>
+    ask<{ error: string | null }>(
+      'POST',
+      'admin/mail/test',
+      { address },
+      undefined,
+      MAIL_PATIENCE,
+    ),
+  letters: (id?: number) => ask<Letter[]>('GET', `admin/letters${before(id)}`),
+  write: (letter: {
+    subject: string
+    text: string
+    audience: Audience
+    account?: number
+  }) => ask<void>('POST', 'admin/letters', letter),
+  troubles: (id: number) =>
+    ask<{ name: string; state: string; error: string | null }[]>(
+      'GET',
+      `admin/letters/${id}/troubles`,
+    ),
+  retry: (id: number) => ask<void>('POST', `admin/letters/${id}/retry`),
+  log: (id?: number) => ask<Entry[]>('GET', `admin/log${before(id)}`),
+}
