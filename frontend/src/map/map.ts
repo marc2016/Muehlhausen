@@ -1,6 +1,8 @@
 import { type Seat, seatsOf } from './bench'
 import { covers, type Place, seatsAt } from '../camp/camp'
 import { grow, hedge, type Piece } from './hedges'
+import { regrown } from '../marks/look'
+import type { Stage } from '../marks/marks'
 import type { Lamp } from './darkness'
 import { isPine, treeAt } from './flora'
 import { FARM, type FarmLook, farmBuilding } from './farm'
@@ -256,6 +258,7 @@ export class GameMap {
   /** Reduced pictures for a view from further away. */
   private small = new Map<string, { c: Canvas }>()
   private coarse = 1
+  private stages: ReadonlyMap<string, Stage> = new Map()
   private until = Infinity
   private deck: Item[] | null = null
   private readonly windows = new Map<Building, [number, number][]>()
@@ -1434,22 +1437,24 @@ export class GameMap {
         g.fill()
       } else if (o.t[0] === 'flowerbed' || o.t[0] === 'vegetables') continue
       else if (Math.abs(o.t[1] * M - ox - span / 2) < span / 2 + 64) {
-        const big = ![
-          'boulder',
-          'reeds',
-          'bush',
-          'street_lamp',
-          'waste_basket',
-          'bus_stop',
-          'delineator',
-          'hydrant_sign',
-          'street_sign',
-          'letterbox',
-          'box',
-          'thuja',
-          'hydrangea',
-          ...Object.keys(SIGNS),
-        ].includes(o.t[0])
+        const big =
+          !this.stage(o.t[1], o.t[2]) &&
+          ![
+            'boulder',
+            'reeds',
+            'bush',
+            'street_lamp',
+            'waste_basket',
+            'bus_stop',
+            'delineator',
+            'hydrant_sign',
+            'street_sign',
+            'letterbox',
+            'box',
+            'thuja',
+            'hydrangea',
+            ...Object.keys(SIGNS),
+          ].includes(o.t[0])
         if (!['reeds', 'iris', 'butterbur', 'fern'].includes(o.t[0]))
           disc(
             g,
@@ -1808,6 +1813,16 @@ export class GameMap {
       return house(b, i, this.season, this.advent, this.litHouses)
     })
   }
+  /** The full picture of a tree, also when the map is seen from further away. */
+  whole(kind: string, x: number, y: number): Canvas {
+    const { coarse } = this
+    this.coarse = 1
+    try {
+      return this.thing(kind, x, y).c
+    } finally {
+      this.coarse = coarse
+    }
+  }
   thing(kind: string, x: number, y: number, more?: string[] | number) {
     const v = ((x * 7 + y) | 0) % 6,
       sn = this.season === 'winter',
@@ -2104,9 +2119,35 @@ export class GameMap {
       return at(s, o.b.x * M - s.ov - 1, o.base - s.c.h + 1)
     }
     const [k, x, y, names] = o.t,
-      s = this.thing(k, x, y, names)
+      stage = this.stage(x, y),
+      s = stage
+        ? this.sprite(`${stage}${k}${x},${y}`, () => {
+            const c = regrown(stage, () => this.whole(k, x, y))
+            return { c, dx: c.w / 2 }
+          })
+        : this.thing(k, x, y, names)
     return at(s, half(x * M - s.dx), half(o.base - s.c.h + 1))
   }
+  /** What has become of a tree of the map that was felled; the place is in metres. */
+  stage(x: number, y: number): Stage | undefined {
+    return this.stages.get(`${x},${y}`)
+  }
+
+  /**
+   * Takes over the stages of all felled trees, by their place in metres.
+   * Returns the places, in units, where the village looks different now.
+   */
+  setStages(stages: ReadonlyMap<string, Stage>): [x: number, y: number][] {
+    const before = this.stages
+    this.stages = stages
+    return [...new Set([...before.keys(), ...stages.keys()])]
+      .filter((place) => before.get(place) !== stages.get(place))
+      .map((place) => {
+        const [x, y] = place.split(',')
+        return [+x * M, +y * M]
+      })
+  }
+
   /** The tents, tables and logs of these camps stand in the way, and on the logs one can sit. */
   setCamps(camps: readonly Place[]) {
     this.camps = camps

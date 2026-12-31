@@ -35,6 +35,8 @@ const MB = 1024 * 1024
 /** Phones close pages that take much more. */
 const MUCH_MEMORY = 400 * MB
 const SLOW_ANSWER = 250
+/** So many stutters since the display was opened are no accident. */
+const OFTEN = 5
 
 const ms = (value: number) =>
   `${value.toLocaleString('de-DE', { maximumFractionDigits: value < 10 ? 1 : 0 })} ms`
@@ -77,6 +79,15 @@ export function findings(state: State): Finding[] {
       longest > 200,
       `Gerade ${times(stutters)} gestockt, bis zu ${ms(longest)}. Ursache: ${where(longestPart)}.`,
     )
+  else {
+    const often = state.spots.reduce((sum, { count }) => sum + count, 0),
+      [worst] = state.spots
+    if (often >= OFTEN && fps && worst.longest > 2000 / fps)
+      add(
+        false,
+        `Seit dem Öffnen ${times(often)} gestockt, am längsten ${ms(worst.longest)} (${worst.street}). Ursache: ${where(worst.part)}.`,
+      )
+  }
   if (!state.webgl)
     add(true, 'Der Browser zeichnet ohne Grafikchip (kein WebGL).')
   if (state.server && state.players === null)

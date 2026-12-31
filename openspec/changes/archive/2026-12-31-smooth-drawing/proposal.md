@@ -12,7 +12,7 @@ The game stutters while the player walks or drives, because new pieces of ground
 - In the two furthest steps, houses, trees and fences are part of large pieces, which are drawn in the background too.
 - Small pictures share a few large textures, and those of a walking figure are used again.
 - The pictures of vehicles stay within 16 MB, and the images of the map take one byte per pixel where one is enough.
-- The debug display names the memory that kept pictures take.
+- The debug display names the memory that kept pictures take, and says so when the game stuttered often since it was opened. On the owner's tablet it had reported no problems after 29 stutters.
 
 ### Assumptions (not yet confirmed by the owner)
 
@@ -28,7 +28,7 @@ None.
 ### Modified Capabilities
 
 - `map-view`: new ground does not stop the game, wide views fill quickly, and pictures take a limited amount of memory.
-- `debug-display`: shows the memory of kept pictures.
+- `debug-display`: shows the memory of kept pictures and names stutters of some time ago.
 
 ## Impact
 

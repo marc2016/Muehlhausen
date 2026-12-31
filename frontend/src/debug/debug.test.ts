@@ -117,6 +117,18 @@ test('names a single stutter and its cause', () => {
   ])
 })
 
+test('remembers a place where it stuttered often', () => {
+  const jolts = (count: number) =>
+    run(
+      ...times<[number, object]>(count, [135, { Boden: 120 }]),
+      ...times<[number, object]>(400, [16, {}]),
+    ).meter
+  expect(texts(jolts(29))).toEqual([
+    'Seit dem Öffnen 29-mal gestockt, am längsten 135 ms (Heerener Straße). Ursache: "Boden".',
+  ])
+  expect(texts(jolts(1))).toEqual([])
+})
+
 test('names trouble with the server only if there should be one', () => {
   const off = { players: null, answer: null }
   expect(texts(smooth(), off)).toEqual([

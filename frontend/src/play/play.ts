@@ -56,7 +56,8 @@ export class Play {
   private day = -1
   private bottles: Spot[] = []
   private readonly spots: Spot[]
-  private readonly doors: Door[]
+  /** The front doors of all homes. */
+  readonly doors: Door[]
   private readonly start: Spot
   private found = new Set<number>()
   private offers: (Errand | null)[] = []

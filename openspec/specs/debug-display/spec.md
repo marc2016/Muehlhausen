@@ -34,6 +34,11 @@ The display SHALL say in plain German what may be a problem and, where the game 
 - **WHEN** the frame rate is low because drawing the ground takes most of the time
 - **THEN** the display says that the game stutters and names the ground
 
+#### Scenario: Stutters some time ago
+
+- **WHEN** the game stuttered at least five times since the display was opened, but not in the last seconds
+- **THEN** the display says how often, where it was worst and why
+
 #### Scenario: The device limits the frame rate
 
 - **WHEN** the game runs at a steady 30 frames per second with little work

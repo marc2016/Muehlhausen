@@ -385,3 +385,30 @@ test('without workers the pieces are drawn one by one', () => {
   painter.wear({ season: map.season, advent: map.advent, lit: true })
   expect(pieces.map((p) => !!painter.get(p))).toEqual([true, false])
 })
+
+test('a felled tree leaves the pieces that show it, and only those', () => {
+  const map = meadow({ things: [['tree', 9, 25] as [string, number, number]] }),
+    painter = new Painter(map, map.world, {} as MapImages, false),
+    at = (layer: Piece['layer'], u: number): Piece => ({
+      layer,
+      u,
+      v: 0,
+      coarse: 4,
+    }),
+    ink = (piece: Piece) => {
+      painter.want([piece])
+      const c = painter.get(piece)!
+      return c
+        .getContext('2d')!
+        .getImageData(0, 0, c.width, c.height)
+        .data.filter((value, i) => i % 4 === 3 && value).length
+    },
+    tree = ink(at('standing', 0))
+  ink(at('ground', 5))
+  const stages = new Map([['9,25', 'stump' as const]])
+  painter.regrow(stages, map.setStages(stages))
+
+  expect(painter.get(at('standing', 0))).toBeUndefined()
+  expect(painter.get(at('ground', 5))).toBeDefined()
+  expect(ink(at('standing', 0))).toBeLessThan(tree / 2)
+})

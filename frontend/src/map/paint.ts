@@ -1,3 +1,4 @@
+import type { Stage } from '../marks/marks'
 import type { Canvas, SeasonName } from './art'
 import { CHUNK, type GameMap, type MapImages, type World } from './map'
 import { standing } from './standing'
@@ -35,9 +36,13 @@ export interface Dress {
   lit: boolean
 }
 
+/** What has become of the trees that were felled, by their place in metres. */
+export type Stages = ReadonlyMap<string, Stage>
+
 /** What the game tells the worker. */
 export type Order =
-  | { world: World; images: MapImages; dress: Dress }
+  | { world: World; images: MapImages; dress: Dress; stages: Stages }
+  | { stages: Stages }
   | { dress: Dress }
   | { id: number; piece: Piece }
 

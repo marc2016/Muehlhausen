@@ -16,7 +16,9 @@ addEventListener('message', ({ data }: MessageEvent<Order>) => {
     const { season, advent } = data.dress
     map = new GameMap(data.world, data.images, season, advent)
   }
+  if ('stages' in data) map.setStages(data.stages)
   if ('dress' in data) return wear(data.dress)
+  if (!('piece' in data)) return
   const c = paint(map, data.piece),
     { width, height } = c,
     { buffer: pixels } = c

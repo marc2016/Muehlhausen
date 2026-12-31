@@ -27,7 +27,7 @@ const house = (x: number, y: number, more = {}): Building => ({
 /** Houses to the north of a street along y = 60, eight metres wide. */
 const HOUSES = [house(30, 40), house(90, 40), house(150, 40)]
 
-function village(changes: Partial<World> = {}) {
+function village(changes: Partial<World> = {}, half = 4) {
   const picture = (value: (x: number, y: number) => number[]) => {
     const bytes = value(0, 0).length,
       data = new Uint8ClampedArray(SIZE * SIZE * bytes)
@@ -73,7 +73,7 @@ function village(changes: Partial<World> = {}) {
     },
     {
       land: new Uint8ClampedArray(SIZE * SIZE * 4),
-      edges: picture((_x, y) => [6, Math.abs(y - 60) - 4, 6, 0]),
+      edges: picture((_x, y) => [6, Math.abs(y - 60) - half, 6, 0]),
       walks: picture((_x, y) => [Math.abs(y - 60) - 7]),
       heights: new Uint8ClampedArray((SIZE / 4 + 1) ** 2 * 4),
     },
@@ -246,6 +246,31 @@ test('the post is only out by day, and goes home unseen', () => {
   expect(post.out).toHaveLength(0)
   run(1, FREE, 8, NOWHERE)
   expect(post.out).toHaveLength(2)
+})
+
+test('the van and the postman never block each other for good', () => {
+  // A street of three metres with something on both sides: nobody can go around.
+  const { post } = onTheWay(village({}, 1.5)),
+    narrow = {
+      ...FREE,
+      taken: (x: number, y: number) =>
+        Math.abs(x - 760) < 520 && Math.abs(y - 480) > 14,
+    },
+    still = post.deliveries.map(() => 0)
+  let longest = 0,
+    now = post.deliveries[0].table.period * 1000
+  for (let t = 0; t < 900; t += 1 / 20) {
+    now += 1 / 20
+    const before = post.deliveries.map(({ x, y }) => [x, y])
+    post.update(1 / 20, now, 12, ALL, narrow)
+    for (const c of post.couriers) c.update(1 / 20, { x: 0, y: 0 } as never)
+    post.deliveries.forEach((d, i) => {
+      still[i] =
+        d.x === before[i][0] && d.y === before[i][1] ? still[i] + 1 / 20 : 0
+      longest = Math.max(longest, still[i])
+    })
+  }
+  expect(longest).toBeLessThan(40)
 })
 
 test('two players see the same', () => {

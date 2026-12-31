@@ -7,6 +7,7 @@ import {
   type Painted,
   type Piece,
   spanOf,
+  type Stages,
 } from './paint'
 
 /** So many bytes of finished pieces are kept for when the player comes back. */
@@ -18,11 +19,12 @@ const MANY = 40
 /** It goes after so many milliseconds without work, because it needs a map of its own. */
 const IDLE = 20_000
 
-/** What tells a piece in this dress from all others. */
-const nameOf = (
-  { layer, u, v, coarse }: Piece,
-  { season, advent, lit }: Dress,
-) => [layer, u, v, coarse, season, advent, layer === 'standing' && lit].join()
+/** So far a tree and its shade reach to the sides, and a tree upwards, in units. */
+const ASIDE = 64
+const TALL = 160
+
+const placeOf = ({ layer, u, v, coarse }: Piece) =>
+  `${layer},${u},${v},${coarse}`
 
 const send = (worker: Worker, order: Order) => worker.postMessage(order)
 
@@ -46,6 +48,9 @@ export class Painter {
   private wanted: Piece[] = []
   /** When there was last enough to do for two. */
   private busy = 0
+  private stages: Stages = new Map()
+  /** How often the trees of a piece have changed. */
+  private readonly changes = new Map<string, number>()
 
   constructor(map: GameMap, world: World, images: MapImages, lit: boolean) {
     this.map = map
@@ -65,9 +70,40 @@ export class Painter {
     for (const { worker } of this.helpers) send(worker, { dress })
   }
 
+  /** Trees were felled or have grown at these places, in units. */
+  regrow(stages: Stages, places: [x: number, y: number][]) {
+    this.stages = stages
+    this.wanted = []
+    for (const { worker } of this.helpers) send(worker, { stages })
+    const touched = new Set<string>()
+    for (const [x, y] of places)
+      for (const coarse of [1, 2, 4, 8, 16])
+        for (const layer of ['ground', 'standing'] as const) {
+          const span = spanOf(coarse),
+            top = y - (layer === 'ground' ? ASIDE : TALL)
+          for (let v = Math.floor(top / span); v * span <= y + ASIDE; v++)
+            for (
+              let u = Math.floor((x - ASIDE) / span);
+              u * span <= x + ASIDE;
+              u++
+            )
+              touched.add(placeOf({ layer, u, v, coarse }))
+        }
+    for (const key of touched)
+      this.changes.set(key, (this.changes.get(key) ?? 0) + 1)
+  }
+
   /** What tells a piece as it looks now from all others. */
   name(piece: Piece) {
-    return nameOf(piece, this.dress)
+    const place = placeOf(piece),
+      { season, advent, lit } = this.dress
+    return [
+      place,
+      season,
+      advent,
+      piece.layer === 'standing' && lit,
+      this.changes.get(place) ?? 0,
+    ].join()
   }
 
   /** The picture of a piece, if it is finished. */
@@ -116,8 +152,8 @@ export class Painter {
         event.preventDefault()
         this.dismiss(helper)
       }
-      const { world, images, dress } = this
-      send(worker, { world, images, dress })
+      const { world, images, dress, stages } = this
+      send(worker, { world, images, dress, stages })
       this.helpers.push(helper)
     } catch {
       // Not every page may start one.

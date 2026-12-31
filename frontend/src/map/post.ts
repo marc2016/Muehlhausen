@@ -40,6 +40,12 @@ const PATIENCE = 1.2
 /** The ways past it, to the right of the lane, and how fast they are taken. */
 const WAYS = [-26, -34, 26]
 const SWERVE = 34
+/**
+ * Two of the post that wait for each other: after so many seconds the bicycle
+ * squeezes past, for which it has so long.
+ */
+const STUCK = 6
+const SQUEEZE = 3
 /** A foot of the pedals after so many units. */
 const STEP = 7
 
@@ -235,6 +241,8 @@ export class Delivery implements Car {
   private aside = 0
   private wish = 0
   private held = 0
+  /** Seconds that it still may pass the other vehicle of the post closely. */
+  private squeeze = 0
   /** Seconds that a whistle still keeps it where it is. */
   halt = 0
   private readonly map: GameMap
@@ -425,6 +433,13 @@ export class Delivery implements Car {
     return closed(...at(size.length / 2 + 34)) && !closed(...at(0))
   }
 
+  /** Does it push past the other one, which will not get out of the way? */
+  passes(seconds: number, other: Delivery) {
+    if (this.held > STUCK && other.held > 0) this.squeeze = SQUEEZE
+    else this.squeeze -= seconds
+    return this.squeeze > 0
+  }
+
   /** Is this place inside the vehicle? */
   covers(x: number, y: number) {
     return this.out && distance(this, this.size, x, y) <= 0
@@ -537,17 +552,22 @@ export class Post {
     around: Around,
   ) {
     const open = hour >= OPEN && hour < CLOSE
-    for (const d of this.deliveries)
+    const [van, bike] = this.deliveries,
+      squeezes = !!bike && bike.passes(seconds, van)
+    for (const d of this.deliveries) {
+      const others = this.deliveries.filter(
+        (other) => other !== d && !(d === bike && squeezes),
+      )
       d.update(seconds, time, open, view, {
         ...around,
         taken: (x, y) =>
-          around.taken(x, y) ||
-          this.deliveries.some((other) => other !== d && other.covers(x, y)),
+          around.taken(x, y) || others.some((other) => other.covers(x, y)),
         walkers: [
           ...around.walkers,
           ...this.couriers.filter((c) => !c.gone && c !== d.courier),
         ],
       })
+    }
   }
 
   covers(x: number, y: number) {

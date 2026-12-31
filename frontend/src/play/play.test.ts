@@ -317,6 +317,33 @@ test('an old page keeps what only a newer one knows', async () => {
   expect(state.game).toMatchObject({ boat: 'red', finds: [1, 2] })
 })
 
+test.each([
+  ['nobody', null],
+  ['Ben', BEN],
+])('Anna keeps her game when %s is signed in now', async (_, account) => {
+  const reload = vi.fn()
+  vi.stubGlobal('location', { reload })
+  session.account = ANNA
+  const fetch = vi.fn(async (url: string, _init?: RequestInit) =>
+    url === '/api/save'
+      ? new Response(null, { status: 403 })
+      : Response.json({ account, registration: true }),
+  )
+  vi.stubGlobal('fetch', fetch)
+  const saves = new Saves(ANNA)
+  saves.game.finds.push(1)
+  saves.keep()
+  expect(await saves.refresh()).toBe(false)
+  await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
+  await saves.send(0, true)
+  for (const [url, init] of fetch.mock.calls)
+    if (url === '/api/save')
+      expect(init!.headers).toMatchObject({ 'Save-Account': '7' })
+  expect(new Saves(BEN).game.finds).toEqual([])
+  expect(new Saves(ANNA).game.finds).toEqual([1])
+  session.account = null
+})
+
 test('two tabs of one browser do not lose what was not sent', () => {
   const news = vi.fn(),
     one = new Saves(ANNA, news),

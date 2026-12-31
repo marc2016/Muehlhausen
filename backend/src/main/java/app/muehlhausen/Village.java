@@ -25,6 +25,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Knows all players on the map and tells each of them where the others are. */
@@ -94,6 +95,21 @@ class Village extends TextWebSocketHandler {
         }
     }
 
+    /** What a client sends when its player fells, digs, plants or clears something. */
+    record Change(String kind, Integer sort, Double x, Double y) {
+
+        /** So far a player reaches, in the units of the map; they may have walked on meanwhile. */
+        private static final double REACH = 80;
+
+        boolean valid() {
+            return Marks.valid(kind, sort) && Move.inRange(x) && Move.inRange(y);
+        }
+
+        boolean near(Position position) {
+            return position != null && Math.hypot(position.x() - x, position.y() - y) < REACH;
+        }
+    }
+
     record Welcome(String type, int id) {
     }
 
@@ -119,6 +135,8 @@ class Village extends TextWebSocketHandler {
         volatile Position position;
         volatile Map<String, Integer> avatar;
         volatile long lastHeard = System.nanoTime();
+        /** When the player last changed something. */
+        volatile long lastChange = System.nanoTime() - CHANGE_NANOS;
         /** The messages since then. Only the connection's own thread counts them. */
         long countedSince = lastHeard;
         int messages;
@@ -156,6 +174,8 @@ class Village extends TextWebSocketHandler {
     static final String SESSION = "session";
     private static final int SEND_TIMEOUT_MILLIS = 5_000;
     private static final int SEND_BUFFER_BYTES = 64 * 1024;
+    /** Nobody works faster than this. */
+    private static final long CHANGE_NANOS = Duration.ofMillis(200).toNanos();
     private static final long SILENCE_NANOS = Duration.ofSeconds(60).toNanos();
     /** Whoever has not answered the last ping is probably gone, such as a phone that changed its network. */
     private static final long DOUBT_NANOS = Duration.ofSeconds(25).toNanos();
@@ -164,16 +184,18 @@ class Village extends TextWebSocketHandler {
     private final int maxPlayers;
     private final VillageTime time;
     private final Avatars avatars;
+    private final Marks marks;
     private final Map<String, Player> players = new ConcurrentHashMap<>();
     private final AtomicInteger lastId = new AtomicInteger();
     /** The list that was sent last. Only the scheduler's thread uses it. */
     private List<Position> sent = List.of();
     private List<Look> sentLooks = List.of();
 
-    Village(JsonMapper json, VillageTime time, Avatars avatars, @Value("${muehlhausen.max-players}") int maxPlayers) {
+    Village(JsonMapper json, VillageTime time, Avatars avatars, Marks marks, @Value("${muehlhausen.max-players}") int maxPlayers) {
         this.json = json;
         this.time = time;
         this.avatars = avatars;
+        this.marks = marks;
         this.maxPlayers = maxPlayers;
     }
 
@@ -211,6 +233,9 @@ class Village extends TextWebSocketHandler {
         }
         send(player, new TextMessage(json.writeValueAsString(new Welcome("welcome", player.id))));
         send(player, timeMessage());
+        for (Marks.News news : marks.all()) {
+            send(player, new TextMessage(json.writeValueAsString(news)));
+        }
     }
 
     @Override
@@ -223,11 +248,22 @@ class Village extends TextWebSocketHandler {
             session.close(CloseStatus.POLICY_VIOLATION);
             return;
         }
-        Move move;
+        Move move = null;
+        Change change = null;
         try {
-            move = json.readValue(message.getPayload(), Move.class);
+            JsonNode content = json.readTree(message.getPayload());
+            if ("mark".equals(content.path("type").asString(""))) {
+                change = json.treeToValue(content, Change.class);
+            } else {
+                move = json.treeToValue(content, Move.class);
+            }
         } catch (JacksonException e) {
-            move = null;
+            // Neither of them.
+        }
+        if (change != null && change.valid()) {
+            player.lastHeard = System.nanoTime();
+            change(player, change);
+            return;
         }
         if (move == null || !move.valid()) {
             session.close(CloseStatus.BAD_DATA);
@@ -236,6 +272,23 @@ class Village extends TextWebSocketHandler {
         player.lastHeard = System.nanoTime();
         player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride(), move.gear(),
             move.camp(), move.pose(), move.jump());
+    }
+
+    /** Tells everybody at once. What is too far away or too fast is left out. */
+    private void change(Player player, Change change) {
+        long now = System.nanoTime();
+        if (now - player.lastChange < CHANGE_NANOS || !change.near(player.position)) {
+            return;
+        }
+        player.lastChange = now;
+        Marks.News news = marks.add(accountOf(player), change.kind(), change.sort(), change.x(), change.y());
+        if (news == null) {
+            return;
+        }
+        TextMessage message = new TextMessage(json.writeValueAsString(news));
+        for (Player other : players.values()) {
+            send(other, message);
+        }
     }
 
     @Override

@@ -1,5 +1,5 @@
 import { type CampSaved, MOST_WOOD, newCamp } from '../camp/camp'
-import type { Game } from './game'
+import { type Game, MOST_WORMS } from './game'
 import { GOODS, newShop, type ShopSaved } from './goods'
 
 /**
@@ -54,6 +54,28 @@ export const mergeDone = ({ mine, theirs, base }: Copies<number[]>) =>
   mine.map((n, i) =>
     base && n <= base[i] ? theirs[i] : Math.max(n, theirs[i]),
   )
+
+/** Like an errand, a treasure in the same place is dug up only once. */
+function mergeTreasures({
+  mine,
+  theirs,
+  base,
+}: Copies<number[] | undefined>): number[] | undefined {
+  if (!mine || !theirs) return mine ?? theirs
+  return mergeDone({ mine, theirs, base: base ?? null })
+}
+
+function mergeWorms({
+  mine,
+  theirs,
+  base,
+}: Copies<number | undefined>): number | undefined {
+  if (mine === undefined || theirs === undefined) return mine ?? theirs
+  return Math.min(
+    MOST_WORMS,
+    count({ mine, theirs, base: base === null ? null : (base ?? 0) }),
+  )
+}
 
 function mergeErrands(
   { mine, theirs, base }: Copies<Game['errands']>,
@@ -175,6 +197,8 @@ const RULES: Rules = {
   pantry: counts,
   camp: mergeCamp,
   shop: mergeShop,
+  treasures: mergeTreasures,
+  worms: mergeWorms,
 }
 
 /** Does this version of the game know what this part of a saved game means? */

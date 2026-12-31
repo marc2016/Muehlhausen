@@ -13,6 +13,8 @@ Everything in the village is drawn by code at run time. Drawing one piece of gro
 - **Shared textures** of 1024 x 1024 pixels are divided into slots by size. A picture that nobody shows keeps its slot for a while, so the steps of a walk are sent only once. Pictures that change, such as fields and the snow on streets, keep textures of their own.
 - **The filter of a texture is changed directly**, because Phaser's `setFilter` sends all pixels again and would empty the shared textures.
 
+- **Felled trees** are told to the workers, and only the pieces that show such a tree are drawn again.
+
 ## Risks
 
 - Measured with software rendering in Chromium, not on a real phone.
