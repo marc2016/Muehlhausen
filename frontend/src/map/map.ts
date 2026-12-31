@@ -197,7 +197,7 @@ export class GameMap {
   advent = false
   /** Light in the windows. */
   private night = false
-  private lit = false
+  private windows = false
   private readonly images: MapImages
   private readonly rows = new Map<number, Placed[]>()
   /** Square metres that cannot be entered. */
@@ -351,8 +351,8 @@ export class GameMap {
   /** In a thunderstorm the windows are `lit` by day, too. */
   setNight(night: boolean, lit = night) {
     this.night = night
-    if (lit === this.lit) return
-    this.lit = lit
+    if (lit === this.windows) return
+    this.windows = lit
     this.sprites = new Map()
     this.small = new Map()
   }
@@ -1749,7 +1749,7 @@ export class GameMap {
           tor: true,
         })
       }
-      return house(b, i, this.season, this.advent, this.lit)
+      return house(b, i, this.season, this.advent, this.windows)
     })
   }
   thing(kind: string, x: number, y: number, more?: string[] | number) {
