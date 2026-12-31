@@ -4,7 +4,7 @@ import { session } from './account/account'
 import { closeAccount, wantsAdmin } from './account/panel'
 import { createAdminMenu } from './admin/menu'
 import { timePart } from './admin/time'
-import { direction, held, type Keys, walkKeys } from './controls'
+import { direction, held, moves, type Keys, walkKeys } from './controls'
 import { meter } from './debug/meter'
 import { createDebug, type Debug } from './debug/panel'
 import { caption } from './gear/album'
@@ -40,6 +40,7 @@ import {
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
 import { Snow, snowfall } from './map/snow'
+import { Stamina } from './map/stamina'
 import { TextureStore } from './map/textures'
 import { Trains } from './map/trains'
 import { Undergrowth } from './map/undergrowth'
@@ -64,6 +65,13 @@ import { type Kind, KINDS } from './vehicles/kinds'
 const MARGIN = 32
 /** How the button for a jump on foot looks; the space bar does the same. */
 const JUMP = { label: 'Springen', button: 'B', elsewhere: true } as const
+/** On foot this button works while it is held, as the pedals do. */
+const RUN: Action = {
+  label: 'Sprinten',
+  button: 'R2',
+  elsewhere: true,
+  run: () => {},
+}
 /** Milliseconds of each picture for drawing what a wide view still lacks. */
 const BUDGET = 11
 /** Two fingers have to move this much apart or together for the next step. */
@@ -158,6 +166,8 @@ export class MapScene extends Scene {
   private sizzled = 0
   /** Is a picture being taken? */
   private shooting = false
+  private stamina = new Stamina()
+  private bar!: GameObjects.Graphics
   private overview!: Shown
   private keys!: Keys
   private failed = false
@@ -273,6 +283,9 @@ export class MapScene extends Scene {
       .setDepth(2e6 + 1)
       .setBlendMode(BlendModes.ADD)
 
+    // Seen at night, too.
+    this.bar = this.add.graphics().setDepth(2e6 + 2)
+
     this.input.addPointer(1)
     this.keys = walkKeys(this.input)
     this.input.keyboard!.on('keydown-E', this.act, this)
@@ -327,9 +340,15 @@ export class MapScene extends Scene {
       this.gear.look(x, y, Math.min(0.1, delta / 1000))
       x = y = 0
     }
+    const pace = this.stamina.update(
+      Math.min(0.1, delta / 1000),
+      !this.fleet.driven && !this.sitting && moves(x, y),
+      this.keys.SHIFT.isDown,
+      held.gas,
+    )
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
-      this.move(x, y, Math.min(left, 1 / 60))
+      this.move(x, y, Math.min(left, 1 / 60), pace)
     meter.mark('Bewegung')
     this.runTrains(Math.min(0.1, delta / 1000))
     meter.mark('Fahrzeuge')
@@ -361,6 +380,7 @@ export class MapScene extends Scene {
       jump: jumping(this.man) || undefined,
     })
     this.drawFigure(this.figure, P.du, this.man, this.gear.seen)
+    this.drawStamina()
     // Whoever takes a picture is not in it.
     this.figure.image.setVisible(!this.fleet.driven && !this.shooting)
     this.walkers = this.others.at(performance.now())
@@ -590,7 +610,7 @@ export class MapScene extends Scene {
       }
   }
 
-  private move(x: number, y: number, seconds: number) {
+  private move(x: number, y: number, seconds: number, pace: number) {
     const { fleet, man } = this
     fall(man, seconds)
     if (this.sitting) {
@@ -599,7 +619,7 @@ export class MapScene extends Scene {
       if (still || this.settling) return
       this.getUp()
     }
-    if (!fleet.driven) return walk(fleet, man, x, y, seconds)
+    if (!fleet.driven) return walk(fleet, man, x, y, seconds, pace)
     const { driven } = fleet,
       light = !!(driven.size as Drive).light
     fleet.drive(...pedals(driven, light, x, y, held.gas, held.brake), seconds)
@@ -653,6 +673,7 @@ export class MapScene extends Scene {
         })
     else if (!fleet.driven && !this.sitting)
       list.push({ ...JUMP, run: () => this.jump() })
+    if (!fleet.driven && !this.sitting) list.push(RUN)
     // On foot the first thing to do is on A, as on the key E; the next follow.
     const free = () =>
       (['A', 'R1', 'L1'] as const).find((name) =>
@@ -943,8 +964,8 @@ export class MapScene extends Scene {
     }
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
-      ? 'Joystick zum Laufen, B: springen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. T: Gerät aus der Tasche. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. T: Gerät aus der Tasche. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -961,10 +982,15 @@ export class MapScene extends Scene {
         ...JUMP,
         run: () => (this.scene.get('house') as HouseScene).jump(),
       },
+      RUN,
     ])
     this.ears.leave()
     sound.effect('door')
-    const visit: Visit = { ...door, night: this.moment.night > 0.5 }
+    const visit: Visit = {
+      ...door,
+      night: this.moment.night > 0.5,
+      stamina: this.stamina,
+    }
     this.scene.launch('house', visit)
     this.scene.sleep()
     return true
@@ -1110,6 +1136,22 @@ export class MapScene extends Scene {
       y: man.y + 1 - Math.min(c.h, FEET) - height(man),
       base: man.y,
     })
+  }
+
+  /** Above the head, so that it takes no room from the displays on phones. */
+  private drawStamina() {
+    const { bar, man, coarse } = this
+    bar.clear()
+    if (this.fleet.driven) return
+    this.stamina.bar(
+      man.x,
+      man.y - 32 - 4 * coarse - height(man),
+      coarse,
+      (x, y, w, h, colour) =>
+        bar
+          .fillStyle(colour)
+          .fillRect(this.snap(x), this.snap(y), w * PX, h * PX),
+    )
   }
 
   /** Under everybody who jumps. */

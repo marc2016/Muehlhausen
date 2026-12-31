@@ -1,6 +1,7 @@
 import type { GearSeen } from '../gear/gear'
 import type { Look } from '../map/art'
-import { fall, jump, jumping, type Walker } from '../map/player'
+import { fall, jump, jumping, SPEED, type Walker } from '../map/player'
+import { SPRINT } from '../map/stamina'
 import { wrap } from '../vehicles/drive'
 import type { Player, Position, Ride } from './connection'
 
@@ -85,14 +86,17 @@ export class Others {
               ),
         x = from.x + (to.x - from.x) * part,
         y = from.y + (to.y - from.y) * part,
-        moved = Math.hypot(x - walker.x, y - walker.y) > 0.01
+        way = Math.hypot(x - walker.x, y - walker.y),
+        moved = way > 0.01,
+        // Between walking and sprinting: whoever sprints moves the legs faster.
+        pace = Math.max(1, Math.min(SPRINT, way / (seconds * SPEED || 1)))
       // Only the start of a jump comes from the server: its messages are too rare.
       fall(walker, seconds)
       if (from.jump && !track.jumped) jump(walker)
       track.jumped = !!from.jump
       // The legs move as fast as those of the player's own figure.
       if (!jumping(walker) || !moved)
-        walker.step = moved ? walker.step + seconds * 8 : 0
+        walker.step = moved ? walker.step + seconds * 8 * pace : 0
       walker.x = x
       walker.y = y
       walker.side = part > 0 ? to.side : from.side
