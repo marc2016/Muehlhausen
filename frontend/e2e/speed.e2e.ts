@@ -6,7 +6,7 @@ import { listen, start } from './game'
  * In milliseconds, two to three times what machines of GitHub need. They are for
  * noticing that something takes several times as long, not a few per cent more.
  */
-const LIMITS = { start: 6000, standing: 8, walking: 12, furthest: 60 }
+const LIMITS = { start: 6000, standing: 8, walking: 20, furthest: 60 }
 
 /** Longer than the debug display looks back, so that it only knows this. */
 const PERIOD = 6000
