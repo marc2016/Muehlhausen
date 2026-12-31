@@ -109,7 +109,7 @@ export class Fireworks {
       from,
       to,
       age: 0,
-      size: 34 + random() * 26,
+      size: (own ? 48 : 34) + random() * 26,
       colour: kind === 'willow' ? GOLD : pick(),
       second: pick(),
       kind,

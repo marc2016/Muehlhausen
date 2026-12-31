@@ -31,7 +31,7 @@ export const NAMES: Record<Device, string> = {
   whistle: 'Trillerpfeife',
   shovel: 'Schaufel',
   axe: 'Axt',
-  rocket: 'Silvesterrakete',
+  rocket: 'Rakete',
 }
 
 /** What others see of a player's devices. */
