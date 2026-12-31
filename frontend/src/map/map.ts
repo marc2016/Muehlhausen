@@ -96,6 +96,8 @@ export interface World {
   lights: number[][]
   drains: number[][]
   goals: Goal[]
+  /** Half of the width in metres and the line in the direction of the water. */
+  streams: [number, Point[]][]
   pitches: [string, number, number, number, number, number, number][]
 }
 
@@ -200,6 +202,9 @@ export class GameMap {
           'vegetables',
           'hydrangea',
           'spring',
+          'iris',
+          'butterbur',
+          'fern',
         ].includes(t[0])
       )
         block(t[1] - a, t[2] - b, a * 2, b)
@@ -308,7 +313,64 @@ export class GameMap {
     )
   }
   water(x: number, y: number) {
-    return this.edge(0, x, y) + (noise(x, y, 14, 5) - 0.5) * 5
+    return (
+      this.edge(0, x, y) +
+      (noise(x, y, 14, 5) - 0.5) * 5 +
+      (noise(x, y, 60, 6) - 0.5) * 6
+    )
+  }
+  /** Where a point lies in a stream: how far to its left or right, and how far down. */
+  static flow(segs: number[][], x: number, y: number) {
+    let best = 1e9,
+      side = 0,
+      at = 0
+    for (const [a, b, u, v, len, s] of segs) {
+      const m = (x - a) * u + (y - b) * v,
+        t = Math.max(0, Math.min(len, m)),
+        d = Math.hypot(x - a - t * u, y - b - t * v)
+      if (d < best) {
+        best = d
+        side = (y - b) * u - (x - a) * v < 0 ? -d : d
+        at = s + t
+      }
+    }
+    return [side, at]
+  }
+  /** Light on the moving water in view: short strokes that drift with the current. */
+  ripples(
+    seconds: number,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    draw: (x: number, y: number, dx: number, dy: number, alpha: number) => void,
+  ) {
+    for (const [half, l] of this.world.streams)
+      for (const [a, b, u, v, len, s] of this.near([l], x, y, w, h, 10)) {
+        // Every stroke has its own place in the water, which moves on.
+        const gap = 7,
+          moved = seconds * 11
+        for (
+          let n = Math.ceil((s - moved) / gap);
+          n * gap + moved < s + len;
+          n++
+        ) {
+          const t = n * gap + moved - s,
+            side = (hash(n, 3, 91) - 0.5) * 1.5 * half * M,
+            px = a + u * t - v * side,
+            py = b + v * t + u * side,
+            alpha = Math.sin(seconds * 1.7 + hash(n, 5, 92) * 6.28)
+          if (
+            alpha > 0.1 &&
+            this.water(px, py - 5) < -1 &&
+            this.water(px, py) < -4 &&
+            this.edge(1, px, py) > 5 &&
+            this.edge(2, px, py) > 4 &&
+            this.walk(px, py) > 5
+          )
+            draw(px, py, u, v, alpha)
+        }
+      }
   }
   paved(x: number, y: number) {
     return this.edge(1, x, y) + (noise(x, y, 9, 2) - 0.5) * 0.8
@@ -393,10 +455,33 @@ export class GameMap {
       P = list(S.path)
     const wa = list(
         win
-          ? ['#7fb4d6', '#94c4e0', '#c4e2f0', '#5f92ba']
-          : ['#3f8fc4', '#4fa3d2', '#8fd0e6', '#2f74a8'],
+          ? ['#6fa3c4', '#8dbdd8', '#d3e8f3', '#4c7ea4']
+          : ['#4b8fa6', '#6cb0c4', '#c2e6f0', '#33687a'],
       ),
-      bank = list(win ? ['#8496b0', '#6a7d9a'] : ['#8a5f38', '#6a4526'])
+      // The bed below shallow water, and the pebbles of a bank of gravel
+      bed = list(
+        win
+          ? ['#86a5b3', '#9bb8c2', '#7391a2']
+          : ['#7f8464', '#989a76', '#666d52'],
+      ),
+      pebble = list(
+        win
+          ? ['#c3cedb', '#dfe8f1', '#a3b0c0']
+          : ['#b8ab8c', '#d3c8aa', '#93866a'],
+      ),
+      deck = list(['#a59a86', '#b8ad98', '#857b6a']),
+      damp = list(
+        win
+          ? ['#cddcec', '#b9cbe0', '#e6eef7']
+          : this.season === 'herbst'
+            ? ['#7f8a3a', '#626d2e', '#a5a84c']
+            : ['#3f8f3c', '#2d6d35', '#6cb84a'],
+      ),
+      bank = list(
+        win
+          ? ['#8c8577', '#6d675e', '#aaa292']
+          : ['#8a5f38', '#6a4526', '#a87c4c'],
+      )
     const as = list(
         win
           ? ['#7f8a9e', '#8a95a9', '#f4f7fb', '#a9b6c8', '#707b90']
@@ -408,8 +493,7 @@ export class GameMap {
           : ['#b7b2a8', '#c5c0b6', '#98938a'],
       ),
       kerb = list(win ? ['#eef4fb', '#9fb0c6'] : ['#d5d1c7', '#8b877f'])
-    const ba = list(['#a39a8e', '#b5ac9f', '#877e74']),
-      wood = list(['#b98550', '#a87442', '#6a4526'])
+    const ba = list(['#a39a8e', '#b5ac9f', '#877e74'])
     const forest = win
       ? G
       : list(
@@ -432,6 +516,14 @@ export class GameMap {
     const rails = this.near(this.world.rails, ox, oy, CHUNK, CHUNK, 30),
       main = this.near(this.world.mainRoads, ox, oy, CHUNK, CHUNK, 60),
       through = this.near(this.world.throughRoads, ox, oy, CHUNK, CHUNK, 60)
+    const streams = this.near(
+      this.world.streams.map((s) => s[1]),
+      ox,
+      oy - 12,
+      CHUNK,
+      CHUNK + 24,
+      40,
+    )
     const close = (l: number[][], m: number) =>
         l.filter(
           (z) =>
@@ -543,17 +635,9 @@ export class GameMap {
         if (!k && r < 0) {
           const [md, mt] = main.length ? GameMap.along(main, x, y) : [99, 0],
             [td, tt] = through.length ? GameMap.along(through, x, y) : [99, 0],
-            big = md < 48,
-            patch = Fn[I] > 0.74
+            big = md < 48
           // Asphalt with its grit, and a gutter of small stones along the kerb.
-          k =
-            h < 0.05
-              ? as[4]
-              : h < 0.12
-                ? as[1]
-                : h > 0.95 || patch
-                  ? as[3]
-                  : as[0]
+          k = h < 0.05 ? as[4] : h < 0.12 ? as[1] : h > 0.95 ? as[3] : as[0]
           if (h > 0.992) k = gutter[0]
           if (e < 1.5 && r > -2.5) {
             const across = Math.abs(at(Fr, 1) - r) > Math.abs(Fr[I + 1] - Fr[I])
@@ -628,14 +712,15 @@ export class GameMap {
         }
         if (!k && s < 0) {
           if (w < 0)
+            // The deck of a footbridge, with moss and earth in its joints
             k =
-              X % 12 > 10
-                ? wood[2]
-                : Y % 40 === 0 && X % 12 === 3
-                  ? wood[2]
-                  : hash(X >> 1, Y >> 4, 8) < 0.2
-                    ? wood[2]
-                    : wood[((X / 12) | 0) % 2]
+              s > -1.5 && h < 0.5
+                ? damp[0]
+                : hash(X >> 1, Y >> 1, 8) < 0.12
+                  ? deck[2]
+                  : h > 0.86
+                    ? deck[1]
+                    : deck[0]
           else {
             const g2 = hash(X >> 1, Y >> 1, 6)
             k =
@@ -655,25 +740,68 @@ export class GameMap {
           }
         }
         if (!k && w < 0) {
-          const up = at(Fw, 4)
-          k =
-            up >= 0
-              ? at(Fw, 2) >= 0
-                ? h < 0.25
-                  ? bank[1]
-                  : bank[0]
-                : h < 0.2
-                  ? bank[0]
-                  : bank[1]
-              : at(Fw, 5) >= 0 || w > -1.5
-                ? wa[2]
-                : noise(X + Y * 0.3, Y * 3.2, 13, 9) > 0.7
-                  ? h < 0.3
-                    ? wa[2]
-                    : wa[1]
-                  : w < -11 && noise(x, y, 12, 8) > 0.45
-                    ? wa[3]
+          const near = streams.length ? GameMap.flow(streams, x, y) : null,
+            // Still water has no current; its waves lie level.
+            [side, t] = near && Math.abs(near[0]) < 32 ? near : [y, x * 0.4],
+            still = !near || Math.abs(near[0]) >= 32,
+            pool = noise(t, 0, 46, 12),
+            grain = hash(X >> 1, Y >> 1, 14),
+            reach = 3 + noise(x, y, 9, 13) * 2.4
+          // How many units below the northern bank does this place lie?
+          let face = 9
+          for (let d = 1; d < 6; d++)
+            if (at(Fw, d / 1) >= 0) {
+              face = d * 2
+              break
+            }
+          if (face <= reach + 2) {
+            // The bank: grass hangs over a face of earth with roots and stones.
+            const v = face / (reach + 2)
+            k =
+              v < 0.45
+                ? hash(X, 3, 15) < 0.55
+                  ? damp[1]
+                  : damp[0]
+                : grain < 0.09
+                  ? pebble[2]
+                  : hash(X >> 1, Y >> 3, 16) < 0.16
+                    ? bank[1]
+                    : v > 0.8
+                      ? bank[1]
+                      : h < 0.16
+                        ? bank[2]
+                        : bank[0]
+          } else {
+            const depth = -w / 17 + (pool - 0.5) * 0.9 + (h - 0.5) * 0.1,
+              streak = noise(t, side * 5 + 900, 15, 9),
+              gravel =
+                !still && w > -7 && noise(t + (side > 0 ? 400 : 0), 7, 38, 17)
+            if (gravel && gravel > 0.66 && w > -2 - (gravel - 0.66) * 22)
+              // A bank of gravel inside a bend
+              k = grain < 0.2 ? pebble[2] : grain > 0.72 ? pebble[1] : pebble[0]
+            else if (win && w > -2.6 - noise(x, y, 11, 18) * 3)
+              // Ice along the edge
+              k = w > -1 || grain < 0.12 ? G[2] : wa[2]
+            else if (w > -1) k = h < 0.4 ? bank[1] : damp[1]
+            else if (depth < 0.24)
+              k = grain < 0.24 ? bed[2] : grain > 0.7 ? bed[1] : bed[0]
+            else
+              k =
+                depth > 0.78
+                  ? wa[3]
+                  : depth < 0.36 && (X + Y) % 2
+                    ? bed[0]
                     : wa[0]
+            // Light on the water, along the current; over shallow stones it breaks.
+            if (w < -2) {
+              if (streak > 0.74) k = h < 0.35 ? wa[2] : wa[1]
+              else if (!still && pool < 0.3 && streak > 0.6 && h < 0.4)
+                k = wa[2]
+            }
+            // The bank and a bridge throw their shadow.
+            if (face < reach + 5) light = 0.8
+            if (Math.min(r, e, s + 1) < 6) light = 0.62
+          }
         }
         if (!k && rd < 19) {
           const m = hash((X + ((Y >> 1) % 2)) >> 1, Y >> 1, 32)
@@ -797,6 +925,31 @@ export class GameMap {
                     : n > (v === 'meadow' ? 0.45 : 0.62)
                       ? c[1]
                       : c[0]
+            // The banks are covered with leaves, with bare earth in places.
+            if (w < 22) {
+              const wet = w + noise(x, y, 10, 19) * 13
+              if (wet < 21) {
+                // Each leaf has its own place in a loose grid; the lower ones lie on top.
+                let leaf = 0,
+                  part = 0
+                for (let m = 0; m < 2; m++)
+                  for (let n = -1; n < 2; n++) {
+                    const b = Math.floor(Y / 4) + m,
+                      a = Math.floor(X / 5) + n,
+                      dx = X - a * 5 - hash(a, b, 24) * 5,
+                      dy = Y - b * 4 + 1 - hash(b, a, 26) * 3,
+                      size = 2 + hash(a, b, 27) * 1.6
+                    if (Math.abs(dx) + Math.abs(dy) * 1.4 < size) {
+                      leaf = 1 + hash(a, b, 28)
+                      part = dy
+                    }
+                  }
+                if (noise(x, y, 15, 25) > 0.76 && !win)
+                  k = h < 0.15 ? bank[2] : h < 0.5 ? bank[1] : bank[0]
+                else if (leaf) k = part < 0 && leaf > 1.35 ? damp[2] : damp[0]
+                else if (wet < 15) k = damp[1]
+              }
+            }
             // Grassy banks step down the slope: a light upper edge, a face with blades, a dark foot.
             if (z > 0.0028 && !edge) {
               const f = at(Fz),
@@ -821,7 +974,7 @@ export class GameMap {
               } else if (below < room + 3) light *= 0.93
             }
           }
-        } else light = 1 + at(Fl) * 0.45
+        } else if (w >= 0 || light === 1) light = 1 + at(Fl) * 0.45
         const o = (j * N + i) * 4
         D[o] = k[0] * light
         D[o + 1] = k[1] * light
@@ -829,6 +982,66 @@ export class GameMap {
         D[o + 3] = 255
       }
     g.putImageData(id, 0, 0)
+    // Old stakes hold the banks in places.
+    for (const [a, b, u, v, len, s] of streams)
+      for (let n = Math.ceil(s / 5); n * 5 < s + len; n++) {
+        if (hash(n >> 3, 1, 97) > 0.3 || hash(n, 2, 97) > 0.75) continue
+        const side = hash(n >> 3, 4, 97) < 0.5 ? -1 : 1,
+          x0 = a + u * (n * 5 - s),
+          y0 = b + v * (n * 5 - s)
+        for (let d = 3; d < 22; d += 0.5) {
+          const x = half(x0 - v * side * d),
+            y = half(y0 + u * side * d)
+          if (this.water(x, y) < -0.5) continue
+          if (
+            this.paved(x, y) > 5 &&
+            this.dirt(x, y) > 5 &&
+            this.walk(x, y) > 5
+          ) {
+            const h = 4 + hash(n, 3, 97) * 3
+            R(g, x - ox, y - oy - h, 2, h + 1, '#6b5238')
+            R(g, x - ox, y - oy - h, 0.5, h, '#a08258')
+            R(g, x - ox, y - oy - h, 2, 0.5, win ? '#fff' : '#c2a474')
+          }
+          break
+        }
+      }
+    // Stones in the streams, with foam behind them
+    for (const [a, b, u, v, len, s] of streams)
+      for (let n = Math.ceil(s / 13); n * 13 < s + len; n++) {
+        const c = hash(n, 1, 95)
+        if (c > 0.42) continue
+        const t = n * 13 - s,
+          side = (hash(n, 2, 95) - 0.5) * 18,
+          x = half(a + u * t - v * side),
+          y = half(b + v * t + u * side),
+          big = 1.5 + hash(n, 3, 95) * 2.5
+        if (
+          this.water(x, y) > -3 ||
+          this.water(x, y - 9) > 0 ||
+          this.paved(x, y) < 6 ||
+          this.dirt(x, y) < 6 ||
+          this.walk(x, y) < 6
+        )
+          continue
+        g.save()
+        g.translate(x - ox, y - oy)
+        for (let i = 0; i < 7; i++)
+          for (const m of [-1, 1])
+            R(
+              g,
+              half(u * i * 1.4 - v * m * (big * 0.8 + i * 0.35)),
+              half(v * i * 1.4 + u * m * (big * 0.8 + i * 0.35)),
+              i < 3 ? 1.5 : 1,
+              0.5,
+              i < 4 ? '#eaf7fb' : win ? '#d3e8f3' : '#a4dcea',
+            )
+        disc(g, 0, 0.5, big + 0.5, big * 0.7 + 0.5, '#4a5a66')
+        disc(g, 0, 0, big, big * 0.7, '#80828a')
+        disc(g, -0.5, -0.5, big * 0.6, big * 0.35, win ? '#fff' : '#b4b6bc')
+        if (!win && c < 0.15) R(g, 0, -1, 1.5, 0.5, '#6f8f4c')
+        g.restore()
+      }
     // Tufts, flowers, stones and leaves, on a grid of the world so that chunks fit together.
     g.save()
     g.translate(-ox, -oy)
@@ -914,9 +1127,6 @@ export class GameMap {
             a += 2
             b += Math.round((hash(u, v, 70 + i) - 0.5) * 3)
           }
-        } else if (r < -22) {
-          R(g, x - 12, y - 7, 24, 14, win ? '#78839a' : '#5e5c64')
-          R(g, x - 12, y - 7, 24, 1, '#504e56')
         }
       }
     // Shadows of what stands here.
@@ -939,6 +1149,7 @@ export class GameMap {
       } else if (o.t[0] === 'flowerbed' || o.t[0] === 'vegetables') continue
       else if (Math.abs(o.t[1] * M - ox - CHUNK / 2) < CHUNK) {
         const big = ![
+          'boulder',
           'reeds',
           'bush',
           'street_lamp',
@@ -953,7 +1164,7 @@ export class GameMap {
           'hydrangea',
           ...Object.keys(SIGNS),
         ].includes(o.t[0])
-        if (o.t[0] !== 'reeds')
+        if (!['reeds', 'iris', 'butterbur', 'fern'].includes(o.t[0]))
           disc(
             g,
             (o.t[1] * M) | 0,
@@ -1198,6 +1409,8 @@ export class GameMap {
         tree: 'laub',
         spruce: 'tanne',
         willow: 'weide',
+        pollard: 'kopfweide',
+        ivy_tree: 'efeu',
         blossom:
           this.season === 'fruehling'
             ? 'bluete'

@@ -58,6 +58,7 @@ export class MapScene extends Scene {
   private readonly fireworks = new Fireworks()
   private dark!: GameObjects.Rectangle
   private glow!: GameObjects.Graphics
+  private current!: GameObjects.Graphics
 
   constructor() {
     super('map')
@@ -96,6 +97,7 @@ export class MapScene extends Scene {
     this.store = new TextureStore(this.textures)
     this.figure = this.show(this.picture(P.du, this.man), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
+    this.current = this.add.graphics().setDepth(-0.5)
     // Above everything on the ground: the night and the lights in it.
     this.dark = this.add
       .rectangle(0, 0, 1, 1, 0x0b1338)
@@ -142,6 +144,7 @@ export class MapScene extends Scene {
     this.drawGuests()
     this.follow()
     this.drawGround()
+    this.drawCurrent(time)
     this.drawThings(time)
     this.drawLights(delta)
   }
@@ -161,6 +164,29 @@ export class MapScene extends Scene {
     this.ground.clear()
     this.things.clear()
     this.placed.x = Infinity
+  }
+
+  /** The light that moves with the water of the streams. */
+  private drawCurrent(time: number) {
+    const { view, current } = this
+    current.clear()
+    this.map.ripples(
+      time / 1000,
+      view.x,
+      view.y,
+      view.w,
+      view.h,
+      (x, y, dx, dy, alpha) => {
+        current.fillStyle(0xe6f7fc, alpha * 0.75)
+        for (let i = 0; i < 6; i++)
+          current.fillRect(
+            Math.round((x + dx * i) * PX),
+            Math.round((y + dy * i) * PX),
+            i === 2 || i === 3 ? 3 : 2,
+            1,
+          )
+      },
+    )
   }
 
   /** Night, street lamps and fireworks. */

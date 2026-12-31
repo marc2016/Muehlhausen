@@ -53,6 +53,7 @@ function meadow(changes: Partial<World> = {}): GameMap {
       lights: [],
       drains: [],
       goals: [],
+      streams: [],
       pitches: [],
       ...changes,
     },
@@ -150,6 +151,54 @@ test('walks into a goal and is stopped by its net', () => {
 
   go(map, 0, 1, 3)
   expect(man.y).toBeLessThan(9 * M)
+})
+
+test('knows how far across and down a stream a point lies', () => {
+  const map = meadow({
+    streams: [
+      [
+        2,
+        [
+          [22, 0],
+          [22, 32],
+        ],
+      ],
+    ],
+  })
+  const segs = map.near(
+    map.world.streams.map((s) => s[1]),
+    0,
+    0,
+    256,
+    256,
+    0,
+  )
+
+  expect(GameMap.flow(segs, 21 * M, 5 * M)).toEqual([M, 5 * M])
+  expect(GameMap.flow(segs, 23 * M, 6 * M)).toEqual([-M, 6 * M])
+})
+
+test('draws the current on open water only, not under the street', () => {
+  const map = meadow({
+      streams: [
+        [
+          2,
+          [
+            [22, 0],
+            [22, 32],
+          ],
+        ],
+      ],
+    }),
+    seen: number[][] = []
+  for (let i = 0; i < 60; i++)
+    map.ripples(i / 3, 0, 0, SIZE * M, SIZE * M, (x, y) => seen.push([x, y]))
+
+  expect(seen.length).toBeGreaterThan(20)
+  for (const [x, y] of seen) {
+    expect(Math.abs(x / M - 22)).toBeLessThan(2)
+    expect(y / M < 8 || y / M > 12).toBe(true)
+  }
 })
 
 test('has a Christmas tree in its season only', () => {
