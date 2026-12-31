@@ -40,6 +40,8 @@ import {
 import { carrying, FEET, icon, TIPS } from './gear/look'
 import { copy, SHOWN } from './gear/panel'
 import { addHandy } from './phone/quick'
+import { type Ball, Football, ME } from './football/football'
+import { ballItems } from './football/look'
 import { Shoals } from './map/fish'
 import type { Home, House, HouseScene, Visit } from './HouseScene'
 import { createJobButton } from './jobs/button'
@@ -366,6 +368,8 @@ export class MapScene extends Scene {
   private readonly afloat = new Map<object, Shown>()
   private readonly toy = { duck: firstOf('duck'), boat: firstOf('boat') }
   private closeToys?: () => void
+  private football!: Football
+  private readonly rolling = new Map<object, Shown>()
   /** What there is to do now, and the list that shows it. */
   private todo!: Todo
   private todoPanel?: TodoPanel
@@ -534,6 +538,7 @@ export class MapScene extends Scene {
       ride: (what) => this.rideOff(what),
       toy: (kind) => this.toy[kind],
       float: (kind, man) => this.setAfloat(kind, man),
+      football: (man) => this.putBall(man),
     })
     this.play = new Play(
       this.map,
@@ -659,6 +664,7 @@ export class MapScene extends Scene {
     this.fieldsView = new FieldsView(this, this.store, this.fields)
     this.map.setNight(this.moment.night > 0.5)
     this.life = new Life(this.map, this.fleet)
+    this.football = this.playFootball()
     this.horses = new Horses(
       this.map,
       this.life,
@@ -812,6 +818,8 @@ export class MapScene extends Scene {
     if (this.online) {
       this.online.onMarks = (news) =>
         news ? this.marks.hear(news) : this.marks.disconnect()
+      this.online.onBalls = (news, self) =>
+        this.football.hear(news, self, performance.now())
       const chat = (this.chat = createChat(
         document.querySelector('.hud-place')!,
         (text) => this.online?.say(text) ?? false,
@@ -895,6 +903,12 @@ export class MapScene extends Scene {
     meter.mark('Bewegung')
     this.leadHorses(Math.min(0.1, delta / 1000))
     this.freight.update(Math.min(0.1, delta / 1000), this.man, this.walkers)
+    this.football.update(
+      Math.min(0.1, delta / 1000),
+      performance.now(),
+      this.handsFree && !jumping(this.man) ? this.man : null,
+      this.fleet.flying ? null : this.fleet.driven,
+    )
     if (!this.freight.reaches(this.man)) this.play.closeHold()
     const { rain, snow, storm, grey } = this.weather
     Object.assign(this.life.air, {
@@ -969,6 +983,10 @@ export class MapScene extends Scene {
     this.drawCamps(time / 1000)
     this.drawMarks()
     this.drawToys(time / 1000)
+    this.drawMoving(
+      this.coarse < TINY ? ballItems(this.football.all(), this.view) : [],
+      this.rolling,
+    )
     this.drawMoving(this.jobItems(time / 1000), this.jobShown)
     this.drawSanta(delta)
     meter.mark('Tiere und Passanten')
@@ -1891,6 +1909,19 @@ export class MapScene extends Scene {
         key: fleet.ridden ? 'E' : undefined,
         run: () => (fleet.ridden ? fleet.stop() : this.getIn()),
       })
+    const ball = this.handsFree ? this.football.near(man) : undefined
+    if (ball && free() !== 'B')
+      list.push({
+        label: 'Schießen',
+        button: free(),
+        run: () => this.football.shoot(man, performance.now()),
+      })
+    if (ball?.id === this.ownBall && free() !== 'B')
+      list.push({
+        label: 'Aufheben',
+        button: free(),
+        run: () => this.takeBall(),
+      })
     const door = this.home
     if (door && free() !== 'B')
       list.push({
@@ -2115,6 +2146,59 @@ export class MapScene extends Scene {
           ? 'Hier steht das Wasser still. Geh an einen Bach, zum Beispiel an den Mühlbach.'
           : 'Stell dich ans Ufer eines Bachs und schau zum Wasser.',
       )
+  }
+
+  /** The number of the player's own football. */
+  private get ownBall() {
+    return session.account?.id ?? 1
+  }
+
+  /** The footballs in the village, and what is heard of them. */
+  private playFootball() {
+    const loud = ({ x, y }: Ball) =>
+      1 - Math.hypot(x - this.man.x, y - this.man.y) / 400
+    return new Football(
+      this.map.world,
+      {
+        ground: this.fleet,
+        walls: this.map,
+        tell: (kick) => this.online?.kick(kick),
+        kicked: (ball, hard) => {
+          if (loud(ball) > 0)
+            sound.effect(hard ? 'shot' : 'dribble', loud(ball))
+        },
+        bounced: (ball, speed) => {
+          if (loud(ball) > 0 && speed > 40)
+            sound.effect('dribble', loud(ball) * Math.min(1, speed / 200))
+        },
+        scored: (ball) => {
+          if (loud(ball) <= 0) return
+          sound.effect('cheer', loud(ball))
+          const name =
+            ball.by === ME || ball.by === null
+              ? undefined
+              : this.others.name(ball.by)
+          this.play.say(
+            `${name ? `Tor für ${name}!` : 'Tor!'} Gleich liegt der Ball am Elfmeterpunkt.`,
+          )
+        },
+      },
+      performance.now(),
+    )
+  }
+
+  private putBall(man: Standing) {
+    if (!this.football.putDown(this.ownBall, man, performance.now())) {
+      this.play.say('Hier ist zu wenig Platz für den Ball.')
+      return
+    }
+    // It is on the ground now.
+    this.play.hold(null)
+  }
+
+  private takeBall() {
+    this.football.pickUp(this.ownBall)
+    this.play.hold('football')
   }
 
   /** What belongs to the job of the player, as far as it is in view. */
@@ -3659,6 +3743,7 @@ export class MapScene extends Scene {
     this.closePlants?.()
     this.closeToys?.()
     this.afloat.clear()
+    this.rolling.clear()
     this.lens?.remove()
     this.lens = undefined
     this.aloft.clear()

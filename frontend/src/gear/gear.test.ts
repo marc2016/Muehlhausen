@@ -59,6 +59,7 @@ const village = (more: Partial<Surroundings> = {}) => ({
   bouquet: () => [],
   toy: (kind: 'duck' | 'boat') => (kind === 'duck' ? 3 : 10),
   float: vi.fn(),
+  football: vi.fn(),
   ...more,
 })
 const run = (gear: Gear, seconds: number, at = man, free = true) => {

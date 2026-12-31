@@ -248,3 +248,12 @@ The bag SHALL hold a toy duck and a paper boat that never run out. Taking one SH
 
 - **WHEN** a player takes the duck from the bag and chooses the one with the crown
 - **THEN** the figure holds that duck, and the button puts it into the stream in front of the figure
+
+### Requirement: Football
+
+The bag SHALL hold a football. The button SHALL put it down in front of the player, whose hands are then empty. Beside their own ball the game SHALL offer to pick it up, which puts it in hand again. Each player SHALL have one ball out at most.
+
+#### Scenario: Put down and pick up
+
+- **WHEN** a player puts the football down, walks up to it and picks it up
+- **THEN** it lies in the village no more, and the figure holds it

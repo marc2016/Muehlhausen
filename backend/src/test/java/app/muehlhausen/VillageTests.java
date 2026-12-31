@@ -382,6 +382,61 @@ class VillageTests {
         assertThat(anna.closed.poll(5, TimeUnit.SECONDS)).isEqualTo(CloseStatus.POLICY_VIOLATION);
     }
 
+    private static String kick(long ball, int x, int y, int u, String more) {
+        return "{\"type\":\"kick\",\"ball\":%d,\"x\":%d,\"y\":%d,\"u\":%d,\"v\":0%s}".formatted(ball, x, y, u, more);
+    }
+
+    private static Predicate<String> ball(long ball, int x, int by) {
+        return m -> m.contains("\"balls\"") && m.contains("\"ball\":%d,\"x\":%d.0".formatted(ball, x))
+            && m.contains("\"by\":" + by);
+    }
+
+    @Test
+    void playersShareTheFootballs() throws Exception {
+        Client anna = connect();
+        Client ben = connect(accounts.register("Ben", "password"));
+        int id = anna.id();
+        int other = ben.id();
+        anna.send(move(1000, 1000, 0));
+        ben.send(move(1100, 1000, 0));
+        anna.await(shows(other, 1100, 1000, 0));
+        // Too far away, so the first that is heard of is the next one.
+        anna.send(kick(-1, 1700, 1000, 200, ""));
+        anna.send(kick(-1, 1010, 1000, 200, ""));
+        String first = ben.await(m -> m.contains("\"ball\":-1,"));
+        assertThat(first).matches(ball(-1, 1010, id));
+
+        // The ball of an account is there for others once its owner has put it down.
+        ben.send(kick(account.id(), 1001, 1000, 0, ""));
+        anna.send(kick(account.id(), 1002, 1000, 0, ""));
+        assertThat(ben.await(m -> m.contains("\"ball\":%d,".formatted(account.id())))).matches(ball(account.id(), 1002, id));
+        ben.send(kick(account.id(), 1003, 1000, 90, ""));
+        anna.await(ball(account.id(), 1003, other));
+        // Only its owner picks it up.
+        ben.send(kick(account.id(), 1004, 1000, 0, ",\"gone\":true"));
+        anna.send(kick(account.id(), 1005, 1000, 0, ",\"gone\":true"));
+        ben.await(m -> m.contains("\"gone\":true") && ball(account.id(), 1005, id).test(m));
+
+        // Whoever comes later hears of the ball that is still away.
+        Client late = connect(accounts.register("Cem", "password"));
+        String all = late.await(m -> m.contains("\"balls\""));
+        assertThat(all).matches(ball(-1, 1010, id)).contains("\"all\":true").doesNotContain("1005.0");
+    }
+
+    @Test
+    void whoKicksTooOftenIsNotHeard() throws Exception {
+        Client anna = connect();
+        int id = anna.id();
+        anna.send(move(1000, 1000, 0));
+        anna.await(shows(id, 1000, 1000, 0));
+        for (int i = 0; i <= Village.MAX_KICKS; i++) {
+            anna.send(kick(-2, 1000 + i, 1000, 0, ""));
+        }
+        anna.await(ball(-2, 1000 + Village.MAX_KICKS - 1, id));
+        Client late = connect(accounts.register("Ben", "password"));
+        assertThat(late.await(m -> m.contains("\"balls\""))).matches(ball(-2, 1000 + Village.MAX_KICKS - 1, id));
+    }
+
     private static String say(String text) {
         return "{\"type\":\"say\",\"text\":\"%s\"}".formatted(text);
     }
@@ -479,6 +534,8 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"freight\":{\"loads\":[{\"trailer\":1}]}}",
         "{\"type\":\"mark\"}",
         "{\"type\":\"say\"}",
+        "{\"type\":\"kick\"}",
+        "{\"type\":\"kick\",\"ball\":-1,\"x\":1,\"y\":1,\"u\":501,\"v\":0}",
         "{\"type\":\"mark\",\"kind\":\"house\",\"sort\":0,\"x\":1,\"y\":1}",
         "{\"type\":\"mark\",\"kind\":\"tree\",\"sort\":-1,\"x\":1,\"y\":1}",
         "{\"type\":\"mark\",\"kind\":\"tree\",\"sort\":0,\"x\":-1,\"y\":1}",
