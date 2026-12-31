@@ -7,122 +7,96 @@ Defines how players are connected with each other and what they see of each othe
 ## Requirements
 
 ### Requirement: Players see each other
-
 While the map is open and the server is reachable, the game SHALL show every other connected player at their position and facing the same way, and SHALL show them moving smoothly.
 
 #### Scenario: Another player walks
-
 - **WHEN** two players are on the map and one of them walks
 - **THEN** the other sees that figure walk to the same place in less than a second
 
 #### Scenario: A player joins
-
 - **WHEN** a player opens the map while others are there
 - **THEN** the player sees the others where they stand, and they see the new player
 
 #### Scenario: A player leaves
-
 - **WHEN** a player closes the game
 - **THEN** their figure disappears for the others
 
 ### Requirement: Players can be told apart
-
 All players SHALL see the same clothes on the same other player: those of the avatar that this player built. Whoever has none SHALL get clothes from the game that differ from the usual own figure.
 
 #### Scenario: Three players meet
-
 - **WHEN** two players look at a third
 - **THEN** both see the third in the same clothes
 
 #### Scenario: A player with an avatar
-
 - **WHEN** a player with an avatar joins
 - **THEN** the others see that avatar, on foot and as the driver of a vehicle
 
 ### Requirement: The game says who is online
-
 The game SHALL show the number of players online, the player included, or that it is offline.
 
 #### Scenario: Second player joins
-
 - **WHEN** a second player opens the map
 - **THEN** both see that two players are online
 
 ### Requirement: Playing without a server
-
 The game SHALL stay playable when the server is not reachable or the browser forbids the connection. When the server was only not reachable, the game SHALL reconnect on its own.
 
 #### Scenario: Server restarts
-
 - **WHEN** the server stops while a player walks and starts again later
 - **THEN** the player can walk on the whole time, the others disappear, and they come back after the restart without reloading
 
 #### Scenario: Forbidden connection
-
 - **WHEN** the browser does not let the page open a connection
 - **THEN** the map appears, the display says that the game is offline, and the player can walk
 
 ### Requirement: The server protects itself
-
 The server SHALL limit the number of players, SHALL close connections that send invalid messages or no longer answer, and SHALL NOT let one slow connection delay the others.
 
 #### Scenario: Server is full
-
 - **WHEN** a player connects while the highest number of players is reached
 - **THEN** the server closes this connection, and the game goes on offline
 
 #### Scenario: Invalid message
-
 - **WHEN** a client sends something that is not a valid message
 - **THEN** the server closes that connection and the other players notice nothing
 
 ### Requirement: Players see the vehicles of others
-
 The game SHALL show another player who drives in the vehicle they took, with its direction and its trailer, and with that player's clothes where the driver can be seen. While somebody else drives a vehicle, a player SHALL NOT be able to get into it.
 
 #### Scenario: Another player drives a tractor
-
 - **WHEN** a player gets into a tractor with a trailer and drives away
 - **THEN** the others see this tractor and its trailer drive the same way, and it is no longer at its first place
 
 #### Scenario: Another player gets out
-
 - **WHEN** the driver gets out or leaves the game
 - **THEN** the vehicle stays where it stopped, and others can get in
 
 #### Scenario: Both take the same vehicle
-
 - **WHEN** two players get into the same vehicle at the same moment
 - **THEN** both can drive on, and each sees the other on foot
 
 ### Requirement: Only players with an account get in
-
 The server SHALL accept a connection to the shared map only from whoever is signed in, and SHALL close it when the account is blocked, deleted or gets a new password from an admin.
 
 #### Scenario: Not signed in
-
 - **WHEN** a connection is opened without a valid session
 - **THEN** the server refuses it with 401
 
 #### Scenario: Sent away
-
 - **WHEN** an account is blocked while its player is on the map
 - **THEN** the player is back at the title, and the others no longer see them
 
 ### Requirement: Players see cars on the tow trucks of others
-
 The game SHALL show a car that another player loads, carries or puts down with a tow truck where it is for that player. If that player leaves the game meanwhile, the car SHALL end up either on the truck or on the ground.
 
 #### Scenario: Another player loads a car
-
 - **WHEN** another player pulls a car onto a tow truck and drives away
 - **THEN** the car goes up and away for everybody
 
 ### Requirement: Players see the devices of others
-
 The game SHALL show which device another player on foot holds, and the light, kite, line or sparks of it.
 
 #### Scenario: Another player flies a kite
-
 - **WHEN** a player lets the kite fly
 - **THEN** the others see it on its line above that player
