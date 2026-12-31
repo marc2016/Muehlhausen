@@ -83,6 +83,35 @@ export function overview(map: GameMap) {
   return { w, h, data }
 }
 
+/** The whole village as a picture. */
+export function picture(map: GameMap): HTMLCanvasElement {
+  const { w, h, data } = overview(map),
+    canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  canvas.getContext('2d')!.putImageData(new ImageData(data, w, h), 0, 0)
+  return canvas
+}
+
+/** Marks a place on such a picture. */
+export function mark(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  colour = MARK,
+) {
+  for (const [fill, r] of [
+    ['#4a2410', 4],
+    ['#fff', 3],
+    [colour, 2],
+  ] as const) {
+    c.fillStyle = fill
+    // A square without its corners.
+    c.fillRect(x - r, y - r + 1, r * 2 + 1, r * 2 - 1)
+    c.fillRect(x - r + 1, y - r, r * 2 - 1, r * 2 + 1)
+  }
+}
+
 /** Where a view of `size` pixels begins, so that `at` is in its middle but nothing beyond `all` shows. */
 export function begin(at: number, size: number, all: number) {
   return Math.max(0, Math.min(all - size, Math.round(at - size / 2)))
@@ -91,7 +120,7 @@ export function begin(at: number, size: number, all: number) {
 /** The small map in the corner. */
 export class MiniMap {
   private readonly canvas: HTMLCanvasElement
-  private readonly whole = document.createElement('canvas')
+  private whole = document.createElement('canvas')
   /** What the picture of the village and the last view were made from. */
   private drawn = ''
   private seen = ''
@@ -102,17 +131,15 @@ export class MiniMap {
 
   /** Shows the surroundings of a place, given in units. */
   show(map: GameMap, x: number, y: number) {
-    const { canvas, whole } = this
+    const { canvas } = this
     if (this.drawn !== map.season) {
-      const { w, h, data } = overview(map)
-      whole.width = w
-      whole.height = h
-      whole.getContext('2d')!.putImageData(new ImageData(data, w, h), 0, 0)
+      this.whole = picture(map)
       this.drawn = map.season
       this.seen = ''
     }
     // One pixel of the overview for each pixel of the page.
-    const w = canvas.clientWidth,
+    const { whole } = this,
+      w = canvas.clientWidth,
       h = canvas.clientHeight,
       u = Math.floor(x / M / SCALE),
       v = Math.floor(y / M / SCALE),
@@ -125,15 +152,6 @@ export class MiniMap {
       top = begin(v, h, whole.height),
       c = canvas.getContext('2d')!
     c.drawImage(whole, -left, -top)
-    for (const [colour, r] of [
-      ['#4a2410', 4],
-      ['#fff', 3],
-      [MARK, 2],
-    ] as const) {
-      c.fillStyle = colour
-      // A square without its corners.
-      c.fillRect(u - left - r, v - top - r + 1, r * 2 + 1, r * 2 - 1)
-      c.fillRect(u - left - r + 1, v - top - r, r * 2 - 1, r * 2 + 1)
-    }
+    mark(c, u - left, v - top)
   }
 }
