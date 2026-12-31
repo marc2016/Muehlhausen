@@ -55,7 +55,8 @@ const ICONS: Record<string, string> = {
   Gitarre: 'music',
   Graben: 'shovel',
   Hinlegen: 'down',
-  Hinein: 'login',
+  // Not that of getting in at the wheel, which is offered at the same time.
+  Hinein: 'tent',
   Hinsetzen: 'sit',
   'Holz sammeln': 'wood',
   Hupen: 'horn',
