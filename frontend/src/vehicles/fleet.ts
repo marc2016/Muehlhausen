@@ -870,6 +870,11 @@ export class Fleet implements Ground {
     let best: Vehicle | undefined,
       least = REACH
     for (const v of this.vehicles) {
+      // Nearly all are too far away, and this is asked several times per frame.
+      const dx = v.x - x,
+        dy = v.y - y,
+        far = 2 * REACH + (v.size.length + v.size.width) / 2
+      if (dx * dx + dy * dy > far * far) continue
       // Nobody can ride in a trailer.
       if (v.size.eye || this.carried(v)) continue
       const boat = boatOf(v)
