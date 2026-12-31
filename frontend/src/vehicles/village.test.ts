@@ -4,7 +4,7 @@ import type { Scene } from 'phaser'
 import { expect, test } from 'vitest'
 
 import { GameMap, type World } from '../map/map'
-import { png } from '../map/png.fixture'
+import { png } from '../map/png'
 import type { TextureStore } from '../map/textures'
 import { Fleet } from './fleet'
 import type { KindName } from './kinds'

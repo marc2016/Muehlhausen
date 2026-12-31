@@ -14,4 +14,4 @@ The tow truck near the start was missing, because something on the map had taken
 ## Impact
 
 - Specs: `vehicles`
-- Code: `frontend/src/vehicles/parked.ts`, `village.test.ts`, `frontend/src/map/png.fixture.ts`
+- Code: `frontend/src/vehicles/parked.ts`, `village.test.ts`
