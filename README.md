@@ -40,7 +40,8 @@ EU-DEM, SRTM.</sub>
 - **Take out your phone.** It holds the map, the tasks, the chat and more. You choose which
   apps and things from your bag get a quick button.
 - **Watch the seasons.** Date, daylight and season follow the real time in Germany, with
-  snow in winter, Father Christmas in December and fireworks on New Year's Eve.
+  snow in winter that keeps tyre tracks and footprints for a while, Father Christmas in
+  December and fireworks on New Year's Eve.
 - **Meet the neighbours.** Passers-by, cows, horses, dogs and cats, shy deer, and trains
   that run on the railway line.
 
