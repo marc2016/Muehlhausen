@@ -136,3 +136,10 @@ A turning circle SHALL be round, with a planted island in the middle that a car 
 #### Scenario: Turn at the end of Heggeweg
 - **WHEN** a player drives to the end of Heggeweg
 - **THEN** the player can drive around an island with bushes
+
+### Requirement: Hills are recognisable
+Slopes SHALL be shown by banks and by light and shade, on meadows and fields and on the mini map, and SHALL NOT block the way.
+
+#### Scenario: Walk up the Mühlhauser Berg
+- **WHEN** a player walks up the slope of the Mühlhauser Berg
+- **THEN** the player crosses one bank after another, and a board at the top shows the name and the height of the hill

@@ -100,3 +100,20 @@ test('teleporting ends at the nearest free place', () => {
   // Far away from the map.
   expect(at(500, 500)).toBeNull()
 })
+
+test('slopes are bright towards the north-west and dark on the other side', () => {
+  const map = village(),
+    side = SIZE / 4 + 1,
+    hill = new Uint8ClampedArray(side * side * 4)
+  // A ridge from north to south through the middle
+  for (let i = 0; i < side * side; i++)
+    hill[i * 4] = 10 - 2 * Math.abs((i % side) - (side - 1) / 2)
+  Object.assign(map.world, { lowest: 50 })
+  Object.assign((map as unknown as { images: object }).images, {
+    heights: hill,
+  })
+
+  expect(map.relief(8 * M, 16 * M)).toBeGreaterThan(1)
+  expect(map.relief(24 * M, 16 * M)).toBeLessThan(1)
+  expect(map.relief(16 * M, 16 * M)).toBeCloseTo(1)
+})
