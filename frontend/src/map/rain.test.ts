@@ -1,26 +1,46 @@
 import { expect, test } from 'vitest'
 
-import { Rain, Splashes } from './rain'
+import { Rain, shower, Splashes, steady, TILE } from './rain'
 
 const view = { x: 100, y: 50, w: 320, h: 200 }
 
-const drawn = (rain: Rain, at = view, strength = 1, grain = 1) => {
-  const all: [number, number][] = []
-  rain.draw(at, grain, strength, 0.2, 0.5, (x, y) => all.push([x, y]))
-  return all
-}
+/** How many pixels of a picture of the rain have a drop. */
+const wet = (data: Uint8ClampedArray) =>
+  data.reduce((sum, value, i) => sum + (i % 4 === 3 && value ? 1 : 0), 0)
 
-test('drops fall, do not move along with the player and are more in harder rain', () => {
-  const rain = new Rain(() => 0.5)
+test('the rain stays in the village when the view moves, and falls', () => {
+  const rain = new Rain()
   rain.update(0, view, 1, 0.2)
-  const [[x, y]] = drawn(rain),
-    moved = { ...view, x: view.x + 30 }
-  rain.update(0, moved, 1, 0.2)
-  expect(drawn(rain, moved)[0][0]).toBeCloseTo(x)
-  rain.update(0.05, moved, 1, 0.2)
-  expect(drawn(rain, moved)[0][1]).toBeGreaterThan(y)
-  expect(drawn(rain, view, 0)).toHaveLength(0)
-  expect(drawn(rain, view, 0.3).length).toBeLessThan(drawn(rain).length)
+  const [{ x, y }] = rain.layers
+  // The picture is laid out from the corner of the view, so it begins 60 pixels later.
+  rain.update(0, { ...view, x: view.x + 30 }, 1, 0.2)
+  expect(wrapped(rain.layers[0].x - x)).toBeCloseTo(60)
+  expect(rain.layers[0].y).toBeCloseTo(y)
+  rain.update(0.05, { ...view, x: view.x + 30 }, 1, 0)
+  // It falls, so the picture begins further up; the near drops fall faster.
+  expect(wrapped(rain.layers[0].y - y)).toBeCloseTo(TILE - 28.2)
+  expect(wrapped(rain.layers[1].y - y)).toBeCloseTo(TILE - 34.8)
+})
+
+const wrapped = (n: number) => ((n % TILE) + TILE) % TILE
+
+test('harder rain has more and longer drops, and wind slants them', () => {
+  expect(wet(shower(0, 0.2, true))).toBe(0)
+  const light = shower(0.25, 0.2, true),
+    hard = shower(1, 0.2, true)
+  expect(wet(hard)).toBeGreaterThan(4 * wet(light))
+  // Without wind each drop is in one column; with wind it takes several.
+  const columns = (data: Uint8ClampedArray) => {
+    const used = new Set<number>()
+    data.forEach((value, i) => {
+      if (i % 4 === 3 && value) used.add((i / 4) % TILE)
+    })
+    return used.size
+  }
+  expect(columns(shower(0.25, 0.5, true))).toBeGreaterThan(
+    columns(shower(0.25, 0, true)),
+  )
+  expect(steady(0.51, 0.31)).toEqual(steady(0.6, 0.29))
 })
 
 test('water sprays up from a puddle and falls back', () => {
