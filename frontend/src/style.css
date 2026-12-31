@@ -700,9 +700,26 @@ canvas {
 
 /* Signing in and the own account. */
 .gate {
+  /* The title sets the place from above, below its sign. */
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
+  transition: top 0.45s ease-out;
+  animation: gate 0.45s ease-out;
+}
+
+@keyframes gate {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 60px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gate {
+    transition: none;
+    animation: none;
+  }
 }
 
 .notes form > h2,
@@ -771,6 +788,19 @@ canvas {
   background: #fff6dc;
   border: 2px solid #8a4b20;
   border-radius: 0;
+}
+
+/* The player's passkeys. */
+.notes .passkeys li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.notes .passkeys li button {
+  margin-top: 0;
 }
 
 /* Below the zoom buttons, which stay in the corner. */
@@ -990,4 +1020,40 @@ canvas {
     max-width: calc(100vw - 470px);
     transform: translateX(-50%);
   }
+}
+
+/* An admin looks around: only the map and the way back count. */
+.looking .play,
+.looking .pad,
+.looking .hud-help,
+.looking .hud-actions,
+.looking .hud-sound {
+  display: none;
+}
+
+.dragging .hud * {
+  pointer-events: none;
+}
+
+.hud-back {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  min-height: 48px;
+  padding: 8px 14px;
+  font: inherit;
+  font-size: 10px;
+  white-space: nowrap;
+  color: #fff6dc;
+  background: #b8372a;
+  border: 4px solid #8a4b20;
+  outline: 2px solid #4a2410;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  transform: translateX(-50%);
+}
+
+.hud-back:focus-visible {
+  outline-color: #fff;
 }

@@ -1,5 +1,6 @@
 import { changePassword, session, users } from '../account/account'
 import { addressForm } from '../account/address'
+import { passkeyForm } from '../account/passkey-form'
 import { api, type MailState } from './api'
 import { attempt, card, field, fill, h, moment, toast } from './dom'
 import { missing } from './mails'
@@ -119,7 +120,9 @@ function account() {
             void attempt(send, async () => {
               await changePassword(old.value, fresh.value)
               old.value = fresh.value = ''
-              toast('Geändert. Andere Geräte sind abgemeldet.')
+              toast(
+                'Geändert. Andere Geräte sind abgemeldet, deine Passkeys gelten weiter.',
+              )
             })
           },
         },
@@ -128,5 +131,6 @@ function account() {
         send,
       ),
     ),
+    card('Deine Passkeys', passkeyForm()),
   )
 }

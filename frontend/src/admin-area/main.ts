@@ -10,6 +10,7 @@ import {
   signOut,
   whoPlays,
 } from '../account/account'
+import { canUsePasskeys, signInWithPasskey } from '../account/passkey'
 import { attempt, button, field, h } from './dom'
 import { showLog } from './log'
 import { showMails } from './mails'
@@ -46,7 +47,7 @@ const logo = () =>
   })
 
 /** A single box in the middle, for whoever is not in yet. */
-function door(title: string, ...content: HTMLElement[]) {
+function door(title: string, ...content: (HTMLElement | false)[]) {
   app.replaceChildren(
     h(
       'main',
@@ -100,6 +101,16 @@ function showSignIn() {
       field('Passwort', password),
       send,
     ),
+    canUsePasskeys() &&
+      button(
+        'Mit Passkey anmelden',
+        (it) =>
+          attempt(it, async () => {
+            await signInWithPasskey()
+            await start()
+          }),
+        'plain door-passkey',
+      ),
     h(
       'p',
       { className: 'links' },
