@@ -1,20 +1,19 @@
 package app.muehlhausen;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
-import java.util.Comparator;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,10 +22,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Keeps what admins note while they walk through the village, one file each.
+ * Keeps what admins note while they walk through the village.
  * Every request needs the admin code. Without a configured code there are no notes.
  */
 @RestController
@@ -38,88 +36,81 @@ class NoteController {
 
         boolean isValid() {
             return ID.matcher(id == null ? "" : id).matches()
-                && text != null && !text.isBlank() && text.length() <= 2000
+                && text != null && !text.isBlank() && text.length() <= 2000 && text.indexOf(0) < 0
                 && Double.isFinite(x) && Double.isFinite(y)
                 && isShort(street) && isShort(facing) && at != null && isShort(version);
         }
 
         private static boolean isShort(String value) {
-            return value != null && value.length() <= 100;
+            return value != null && value.length() <= 100 && value.indexOf(0) < 0;
         }
     }
 
     private static final Pattern ID = Pattern.compile("[0-9a-f]{32}");
     private static final int MAX_NOTES = 1000;
 
-    private final JsonMapper json;
-    private final Path folder;
+    private final JdbcClient database;
     private final byte[] code;
 
-    NoteController(JsonMapper json, @Value("${muehlhausen.notes-dir}") Path folder,
-        @Value("${muehlhausen.admin-code}") String code) {
+    NoteController(JdbcClient database, @Value("${muehlhausen.admin-code}") String code) {
         // Browsers send the code in a header, which takes plain characters only.
         if (!code.isEmpty() && !code.matches("[!-~]{12,}")) {
             throw new IllegalStateException(
                 "MUEHLHAUSEN_ADMIN_CODE must have at least 12 letters, digits or signs, without spaces or umlauts");
         }
-        this.json = json;
-        this.folder = folder;
+        this.database = database;
         this.code = code.getBytes(StandardCharsets.US_ASCII);
     }
 
     @GetMapping("/api/notes")
-    synchronized ResponseEntity<List<Note>> list(
-        @RequestHeader(name = "Admin-Code", defaultValue = "") String code) throws IOException {
+    ResponseEntity<List<Note>> list(@RequestHeader(name = "Admin-Code", defaultValue = "") String code) {
         check(code);
-        List<Note> notes = files().stream()
-            .map(file -> json.readValue(file, Note.class))
-            .sorted(Comparator.comparing(Note::at))
-            .toList();
+        List<Note> notes = database.sql("select * from note order by at, id").query(NoteController::read).list();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(notes);
     }
 
     @PutMapping("/api/notes/{id}")
-    synchronized ResponseEntity<Void> save(@RequestHeader(name = "Admin-Code", defaultValue = "") String code,
-        @PathVariable String id, @RequestBody Note note) throws IOException {
+    ResponseEntity<Void> save(@RequestHeader(name = "Admin-Code", defaultValue = "") String code,
+        @PathVariable String id, @RequestBody Note note) {
         check(code);
         if (!note.isValid() || !note.id().equals(id)) {
             return ResponseEntity.badRequest().build();
         }
-        Files.createDirectories(folder);
-        Path file = folder.resolve(id + ".json");
-        if (!Files.exists(file) && files().size() >= MAX_NOTES) {
-            return ResponseEntity.status(HttpStatus.INSUFFICIENT_STORAGE).build();
-        }
-        // Written aside first, so that a crash never leaves half a note.
-        Path draft = folder.resolve("draft");
-        Files.write(draft, json.writeValueAsBytes(note));
-        Files.move(draft, file, StandardCopyOption.REPLACE_EXISTING);
-        return ResponseEntity.noContent().build();
+        int saved = database.sql("""
+            insert into note (id, text, x, y, street, facing, at, version)
+            select :id, :text, :x, :y, :street, :facing, :at, :version
+            where exists (select 1 from note where id = :id) or (select count(*) from note) < :max
+            on conflict (id) do update set text = excluded.text, x = excluded.x, y = excluded.y,
+                street = excluded.street, facing = excluded.facing, at = excluded.at, version = excluded.version
+            """)
+            .param("id", id).param("text", note.text()).param("x", note.x()).param("y", note.y())
+            .param("street", note.street()).param("facing", note.facing())
+            .param("at", note.at().atOffset(ZoneOffset.UTC)).param("version", note.version())
+            .param("max", MAX_NOTES)
+            .update();
+        return ResponseEntity.status(saved == 1 ? HttpStatus.NO_CONTENT : HttpStatus.INSUFFICIENT_STORAGE).build();
     }
 
     @DeleteMapping("/api/notes/{id}")
-    synchronized ResponseEntity<Void> delete(@RequestHeader(name = "Admin-Code", defaultValue = "") String code,
-        @PathVariable String id) throws IOException {
+    ResponseEntity<Void> delete(@RequestHeader(name = "Admin-Code", defaultValue = "") String code,
+        @PathVariable String id) {
         check(code);
         if (!ID.matcher(id).matches()) {
             return ResponseEntity.badRequest().build();
         }
-        Files.deleteIfExists(folder.resolve(id + ".json"));
+        database.sql("delete from note where id = ?").param(id).update();
         return ResponseEntity.noContent().build();
+    }
+
+    private static Note read(ResultSet row, int number) throws SQLException {
+        return new Note(row.getString("id"), row.getString("text"), row.getDouble("x"), row.getDouble("y"),
+            row.getString("street"), row.getString("facing"),
+            row.getObject("at", OffsetDateTime.class).toInstant(), row.getString("version"));
     }
 
     private void check(String given) {
         if (code.length == 0 || !MessageDigest.isEqual(code, given.getBytes(StandardCharsets.UTF_8))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-    }
-
-    private List<Path> files() throws IOException {
-        if (!Files.exists(folder)) {
-            return List.of();
-        }
-        try (Stream<Path> files = Files.list(folder)) {
-            return files.filter(file -> file.toString().endsWith(".json")).toList();
         }
     }
 }
