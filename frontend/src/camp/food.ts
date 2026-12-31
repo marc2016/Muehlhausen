@@ -9,7 +9,7 @@ import {
   R,
 } from '../map/art'
 import type { Dish } from './dishes'
-import type { Food } from '../play/pantry'
+import type { Food, Supply } from '../play/pantry'
 
 // Pixel art of the food and of what is made of it. Every picture is 16 by 16 units.
 
@@ -238,7 +238,126 @@ const FOOD: Record<Food, Draw> = {
     R(g, 4, 8, 7, 4, WHITE)
     disc(g, 7, 9.5, 1, 1, YELLOW)
   },
+  gingerbread: (g) => {
+    disc(g, 4.5, 5.5, 4, 3.8, '#8a4a26')
+    disc(g, 10.5, 5.5, 4, 3.8, '#8a4a26')
+    poly(
+      g,
+      [
+        [0.5, 6.5],
+        [14.5, 6.5],
+        [7.5, 15],
+      ],
+      '#8a4a26',
+    )
+    for (let i = 0; i < 6; i++) {
+      R(g, 1.5 + i * 1.1, 6 + i * 1.4, 1, 1, WHITE)
+      R(g, 12.5 - i * 1.1, 6 + i * 1.4, 1, 1, WHITE)
+    }
+    for (const x of [3.5, 10]) R(g, x, 3, 2, 1, WHITE)
+    disc(g, 7.5, 7.5, 1.8, 1.6, RED)
+  },
+  doughnuts: (g) => {
+    disc(g, 7.5, 9, 7, 5, '#b8773a')
+    disc(g, 7.5, 8.5, 7, 1, '#f0cf9a')
+    disc(g, 7.5, 6, 6, 2.8, WHITE)
+    for (const [x, y] of [
+      [3, 7.5],
+      [6, 8],
+      [10, 8],
+      [12, 7],
+    ])
+      R(g, x, y, 1, 1, WHITE)
+    R(g, 6.5, 11, 2.5, 1.5, RED)
+  },
+  easterEggs: (g) => {
+    disc(g, 5, 7.5, 4, 5.5, BLUE)
+    R(g, 1.5, 6, 7, 1, YELLOW)
+    for (const x of [2, 4.5, 7]) R(g, x, 8.5, 1, 1, WHITE)
+    disc(g, 10.5, 10, 4, 4.8, RED)
+    R(g, 7, 9, 7.5, 1, WHITE)
+    for (const x of [8, 10, 12]) R(g, x, 11.5, 1, 1, YELLOW)
+  },
+  strawberries: (g) => {
+    for (const [x, y, w] of [
+      [5, 6.5, 4],
+      [11, 10, 3.5],
+    ]) {
+      poly(
+        g,
+        [
+          [x - w, y - 2],
+          [x + w, y - 2],
+          [x + w - 1, y + 2],
+          [x, y + 5.5],
+          [x - w + 1, y + 2],
+        ],
+        RED,
+      )
+      R(g, x - w + 1, y - 3, w * 2 - 2, 1.5, GREEN)
+      R(g, x - 0.5, y - 5, 1, 2.5, '#3c7a34')
+      for (const [u, v] of [
+        [-2, 0],
+        [1, 0],
+        [-0.5, 2],
+        [1.5, 2],
+      ])
+        R(g, x + u, y + v, 0.5, 0.5, YELLOW)
+    }
+  },
+  plums: (g) => {
+    disc(g, 5, 9.5, 4.2, 5, '#5a3f8a')
+    disc(g, 10.5, 10, 4, 4.5, '#6d4fa0')
+    R(g, 3, 6.5, 1, 3, '#a48cd0')
+    R(g, 9, 7.5, 1, 2.5, '#b8a2e0')
+    R(g, 5, 2, 1, 3.5, WOOD)
+    R(g, 6, 2, 4, 1.5, GREEN)
+  },
 }
+const SUPPLY: Record<Supply, Draw> = {
+  presents: (g) => {
+    R(g, 2, 7, 12, 8, RED)
+    R(g, 1, 5, 14, 3, '#e8604e')
+    R(g, 2, 8, 12, 0.5, '#9c2c26')
+    R(g, 7, 5, 2, 10, YELLOW)
+    R(g, 2, 11, 12, 1, YELLOW)
+    disc(g, 5, 3.5, 2.5, 1.8, YELLOW)
+    disc(g, 10.5, 3.5, 2.5, 1.8, YELLOW)
+    disc(g, 5, 3.5, 1, 0.6, '#c9942a')
+    disc(g, 10.5, 3.5, 1, 0.6, '#c9942a')
+    R(g, 7, 3, 2, 2, '#c9942a')
+  },
+  pumpkins: (g) => pumpkin(g, 7.5, 9, true),
+}
+
+/** A pumpkin with a face, around its middle; `lit` by a candle inside. */
+export function pumpkin(
+  g: Ctx,
+  x: number,
+  y: number,
+  lit: boolean,
+  big = 1,
+  face = true,
+) {
+  const at = (u: number, v: number, w: number, h: number, c: string) =>
+      R(g, x + u * big, y + v * big, w * big, h * big, c),
+    glow = lit ? '#ffe27a' : '#5a3420'
+  disc(g, x, y, 7 * big, 5.5 * big, '#d8742a')
+  disc(g, x - 3.5 * big, y, 3 * big, 5 * big, '#f08a3c')
+  disc(g, x + 3.5 * big, y, 3 * big, 5 * big, '#e67e32')
+  disc(g, x, y, 2.5 * big, 5.3 * big, '#f59a4e')
+  at(-1, -8, 2, 3, '#3c7a34')
+  at(0.5, -8.5, 2, 1, '#5fae45')
+  if (!face) return
+  at(-4, -2, 2.5, 2, glow)
+  at(2, -2, 2.5, 2, glow)
+  at(-0.5, 0, 1.5, 1, glow)
+  at(-4, 1.5, 8.5, 1.5, glow)
+  at(-2.5, 1.5, 1.5, 0.5, '#d8742a')
+  at(1.5, 1.5, 1.5, 0.5, '#d8742a')
+  at(-3, 3, 6.5, 0.5, glow)
+}
+
 const DISH: Record<Dish, Draw> = {
   marshmallow: (g) => {
     line(g, 1, 14, 7, 8, 1, WOOD)
@@ -370,5 +489,6 @@ function icon(draw: Draw): Canvas {
   }
   return c
 }
+export const supplyIcon = (supply: Supply) => icon(SUPPLY[supply])
 export const foodIcon = (food: Food) => icon(FOOD[food])
 export const dishIcon = (dish: Dish) => icon(DISH[dish])

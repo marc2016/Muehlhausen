@@ -4,6 +4,7 @@ import type { Album, Photo } from './album'
 import { POCKETS } from '../vehicles/pocket'
 import { CATCHES, type Catch } from './catches'
 import { type Device, DEVICES, NAMES } from './gear'
+import type { Held } from './held'
 import { icon } from './look'
 
 /** Copies a picture, because the same one may be shown in several places. */
@@ -28,21 +29,35 @@ const SHOWN: Device[] = [
 
 /** The devices in the bag, one of which is in hand. */
 export function deviceButtons(
-  held: Device | null,
-  take: (device: Device | null) => void,
+  held: Held | null,
+  take: (held: Held | null) => void,
   rockets: number,
 ): HTMLElement[] {
-  return SHOWN.map((device) => {
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.setAttribute('aria-pressed', String(device === held))
-    button.append(
-      copy(icon(device), 1),
+  return SHOWN.map((device) =>
+    holdButton(
+      device,
+      held,
+      icon(device),
       device === 'rocket' ? `${NAMES.rocket} ${rockets}` : NAMES[device],
-    )
-    button.onclick = () => take(device === held ? null : device)
-    return button
-  })
+      take,
+    ),
+  )
+}
+
+/** Takes something in hand, or puts it away if it is there already. */
+export function holdButton(
+  what: Held,
+  held: Held | null,
+  picture: Canvas,
+  label: string,
+  take: (held: Held | null) => void,
+): HTMLElement {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.setAttribute('aria-pressed', String(what === held))
+  button.append(copy(picture, 1), label)
+  button.onclick = () => take(what === held ? null : what)
+  return button
 }
 
 /** What was caught, and what is still unknown. */

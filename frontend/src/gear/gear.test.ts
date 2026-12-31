@@ -3,7 +3,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { newGame, readGame } from '../play/game'
 import { Album, caption, MOST } from './album'
 import { type Catch, CATCHES } from './catches'
-import { Fuses, frameOf } from './effects'
+import { type Food, FOODS } from '../play/pantry'
+import { Fuses, frameOf, sparklerLight } from './effects'
+import { heldOf, type Held, numberOf } from './held'
 import {
   beepEvery,
   castAt,
@@ -46,6 +48,7 @@ const village = (more: Partial<Surroundings> = {}) => ({
   work: () => ({ label: 'Graben', run: vi.fn() }),
   buried: () => false,
   bait: () => false,
+  eat: vi.fn(),
   rockets: () => 3,
   launch: vi.fn(),
   ride: vi.fn(),
@@ -273,6 +276,48 @@ test('the detector tells once of what is buried', () => {
   gear.use(man)
   run(gear, 2)
   expect(around.say).toHaveBeenCalledTimes(1)
+})
+
+test('food is eaten after some bites, unless the player gets into a car', () => {
+  const eat = vi.fn(),
+    gear = new Gear(village({ eat }))
+  gear.take('apples')
+  expect(gear.label(false)).toBe('Essen')
+  gear.use(man)
+  run(gear, 1)
+  expect(gear.on).toBe(true)
+  run(gear, 0.1, man, false)
+  run(gear, 2)
+  expect(eat).not.toHaveBeenCalled()
+  gear.use(man)
+  gear.use(man)
+  run(gear, 5)
+  expect(eat).toHaveBeenCalledExactlyOnceWith('apples')
+  gear.take('milk')
+  expect(gear.label(false)).toBe('Trinken')
+})
+
+test('a carved pumpkin shines until it is blown out', () => {
+  const gear = new Gear(village())
+  gear.take('pumpkins')
+  gear.use(man)
+  run(gear, 100)
+  expect(sparklerLight({ ...man, step: 0 }, gear.seen!, 0)).toHaveLength(1)
+  gear.use(man)
+  expect(sparklerLight({ ...man, step: 0 }, gear.seen!, 0)).toHaveLength(0)
+})
+
+test('messages name everything in hand by its own number', () => {
+  const all: Held[] = [
+      ...DEVICES,
+      'pumpkins',
+      ...(Object.keys(FOODS) as Food[]),
+    ],
+    numbers = all.map(numberOf)
+  expect(numbers.map(heldOf)).toEqual(all)
+  // The server takes no more.
+  expect(Math.max(...numbers)).toBeLessThan(100)
+  expect([-1, 49, 99, undefined].map(heldOf)).toEqual(Array(4).fill(undefined))
 })
 
 test('a rocket flies when its fuse has burned down, but not from a vehicle', () => {
