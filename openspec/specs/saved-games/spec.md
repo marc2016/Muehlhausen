@@ -29,10 +29,10 @@ The bag SHALL show a secret code, and entering it in another browser SHALL load 
 - **THEN** the game says so and the current game stays as it is
 
 ### Requirement: Server keeps saved games safely
-The server SHALL store saved games so that they survive a restart, SHALL NOT store or log the codes, and SHALL limit the size and number of saved games.
+The server SHALL store saved games in a PostgreSQL database so that they survive a restart, SHALL NOT store or log the codes, and SHALL limit the size and number of saved games.
 
 #### Scenario: Server restarts
-- **WHEN** the server is restarted with the same volume
+- **WHEN** the server and its database are restarted with the same volume
 - **THEN** all saved games are still there
 
 #### Scenario: Too large

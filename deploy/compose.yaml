@@ -1,0 +1,41 @@
+# Runs the game from the published images. install.sh sets it up; see README.md.
+# All settings come from `.env`; nothing has to be changed in this file.
+name: muehlhausen
+
+services:
+  # Saved games and the notes of admins. Not reachable from outside.
+  database:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: muehlhausen
+      POSTGRES_USER: muehlhausen
+      POSTGRES_PASSWORD: ${MUEHLHAUSEN_DB_PASSWORD:?is missing in .env}
+    volumes:
+      - ./data:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready --host 127.0.0.1 --username muehlhausen
+      interval: 30s
+      start_period: 60s
+      start_interval: 1s
+
+  backend:
+    image: ghcr.io/marc2016/muehlhausen-backend:${MUEHLHAUSEN_VERSION:-edge}
+    restart: unless-stopped
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      MUEHLHAUSEN_DB_HOST: database
+      MUEHLHAUSEN_DB_PASSWORD: ${MUEHLHAUSEN_DB_PASSWORD}
+      MUEHLHAUSEN_ADMIN_CODE: ${MUEHLHAUSEN_ADMIN_CODE:-}
+      MUEHLHAUSEN_MAX_PLAYERS: ${MUEHLHAUSEN_MAX_PLAYERS:-50}
+
+  frontend:
+    image: ghcr.io/marc2016/muehlhausen-frontend:${MUEHLHAUSEN_VERSION:-edge}
+    restart: unless-stopped
+    environment:
+      MUEHLHAUSEN_BACKEND_URL: http://backend:8080
+    ports:
+      # For your reverse proxy with TLS.
+      - "${MUEHLHAUSEN_PORT:-8081}:8080"
