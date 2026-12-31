@@ -25,15 +25,15 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * What moderators and admins do with the accounts of others. Moderators block players;
+ * What moderators and admins do with the accounts of others. Moderators block and mute players;
  * everything else is for admins. Nobody can change their own account here, so there is
  * always an admin left.
  */
 @RestController
 class UserController {
 
-    /** Moderators do not see the address. */
-    record User(long id, String name, String role, boolean blocked, Instant createdAt, Instant seenAt,
+    /** Moderators do not see the address. A mute that is over may still stand here. */
+    record User(long id, String name, String role, boolean blocked, Instant mutedUntil, Instant createdAt, Instant seenAt,
         String address, boolean confirmed, boolean news, boolean present, int devices, Instant savedAt) {
     }
 
@@ -49,17 +49,23 @@ class UserController {
     record Blocked(boolean blocked) {
     }
 
+    /** For how long; 0 ends it. */
+    record Muted(int minutes) {
+    }
+
     record Open(boolean open) {
     }
 
     record Password(String password) {
     }
 
+    /** Whoever shall be silent for longer is blocked. */
+    private static final int LONGEST_MUTE = 30 * 24 * 60;
     private static final int PAGE = 50;
     private static final Map<String, String> ORDERS = Map.of(
         "name", "name_key", "new", "created_at desc, id desc", "seen", "seen_at desc, id desc");
     private static final Map<String, String> STATES = Map.of(
-        "", "true", "blocked", "blocked", "present", "id = any(:present)", "address", "mail_confirmed",
+        "", "true", "blocked", "blocked", "muted", "muted_until > now()", "present", "id = any(:present)", "address", "mail_confirmed",
         "no-address", "not mail_confirmed");
 
     private final Accounts accounts;
@@ -99,7 +105,8 @@ class UserController {
             """ + where + " order by " + ORDERS.get(order) + " limit :count offset :from")
             .params(values).param("count", PAGE).param("from", Math.max(0, from))
             .query((row, number) -> new User(row.getLong("id"), row.getString("name"), row.getString("role"),
-                row.getBoolean("blocked"), instant(row, "created_at"), instant(row, "seen_at"),
+                row.getBoolean("blocked"), instant(row, "muted_until"),
+                instant(row, "created_at"), instant(row, "seen_at"),
                 isAdmin ? row.getString("mail") : null, isAdmin && row.getBoolean("mail_confirmed"),
                 isAdmin && row.getBoolean("news"),
                 present.contains(row.getLong("id")), row.getInt("devices"), instant(row, "saved_at")))
@@ -116,15 +123,29 @@ class UserController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void block(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
         @PathVariable long id, @RequestBody Blocked given) {
-        Account self = accounts.require(token, Role.MODERATOR);
-        Account other = other(self, id);
-        if (self.role() != Role.ADMIN && other.role() != Role.PLAYER) {
-            throw new Refusal(HttpStatus.FORBIDDEN, "role");
-        }
+        Account self = moderator(token, id);
         accounts.setBlocked(id, given.blocked());
         log.add(self, given.blocked() ? "block" : "unblock", id, null);
         if (given.blocked()) {
             village.disconnect(id);
+            village.hush(id);
+        }
+    }
+
+    @PutMapping("/api/users/{id}/muted")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void mute(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @PathVariable long id, @RequestBody Muted given) {
+        Account self = moderator(token, id);
+        if (given.minutes() < 0 || given.minutes() > LONGEST_MUTE) {
+            throw new Refusal(HttpStatus.BAD_REQUEST, "minutes");
+        }
+        accounts.setMuted(id, given.minutes());
+        if (given.minutes() == 0) {
+            log.add(self, "unmute", id, null);
+        } else {
+            log.add(self, "mute", id, String.valueOf(given.minutes()));
+            village.hush(id);
         }
     }
 
@@ -208,6 +229,15 @@ class UserController {
         Account self = accounts.require(token, Role.ADMIN);
         accounts.setRegistrationOpen(given.open());
         log.add(self, given.open() ? "open" : "close", null, null);
+    }
+
+    /** Who acts on this account: moderators only on players, admins on everybody else. */
+    private Account moderator(String token, long id) {
+        Account self = accounts.require(token, Role.MODERATOR);
+        if (other(self, id).role() != Role.PLAYER && self.role() != Role.ADMIN) {
+            throw new Refusal(HttpStatus.FORBIDDEN, "role");
+        }
+        return self;
     }
 
     private Account other(Account self, long id) {

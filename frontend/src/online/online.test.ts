@@ -100,6 +100,20 @@ test('passes on the players and ignores messages it does not know', () => {
   expect(listen.mock.calls).toEqual([[players, 7]])
 })
 
+test('passes on the chat, and says whether a message could go', () => {
+  const connection = new Connection(vi.fn(), vi.fn()),
+    heard = (connection.onChat = vi.fn()),
+    [socket] = FakeSocket.all,
+    said = { type: 'said', account: 3, name: 'Anna', text: 'Hallo' }
+  expect(connection.say('zu früh')).toBe(false)
+  socket.hear({ type: 'welcome', id: 7 })
+  expect(connection.say('Moin')).toBe(true)
+  expect(socket.sent).toEqual([{ type: 'say', text: 'Moin' }])
+  socket.hear(said)
+  socket.hear({ type: 'time' })
+  expect(heard).toHaveBeenCalledExactlyOnceWith(said)
+})
+
 test('comes back after the server was gone and says again where it is', () => {
   const listen = vi.fn()
   const connection = new Connection(listen, vi.fn())

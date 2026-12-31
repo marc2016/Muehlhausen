@@ -14,6 +14,8 @@ export interface Account {
 /** Somebody else's account, as moderators and admins see it. */
 export interface User extends Account {
   blocked: boolean
+  /** May not write in the chat until then; it may be over. */
+  mutedUntil: string | null
   createdAt: string
   seenAt: string
   /** Only admins see it. */
@@ -299,6 +301,9 @@ export const users = {
   sendLink: (id: number) => ask<void>('POST', `users/${id}/password-link`),
   block: (id: number, blocked: boolean) =>
     ask<void>('PUT', `users/${id}/blocked`, { blocked }),
+  /** Keeps somebody from writing in the chat; 0 minutes end it. */
+  mute: (id: number, minutes: number) =>
+    ask<void>('PUT', `users/${id}/muted`, { minutes }),
   setRole: (id: number, role: Role) =>
     ask<void>('PUT', `users/${id}/role`, { role }),
   newPassword: async (id: number) =>

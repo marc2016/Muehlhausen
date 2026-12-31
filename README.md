@@ -177,10 +177,14 @@ Whoever has no figure yet builds one before the map opens: hair, face, clothes, 
 scarf. The bag has a button to change it. The server keeps it with the account and shows it
 to everybody.
 
+Players in the village can write to each other: with Enter or the button "Chat", on a phone
+in the menu. A tap on a name hides that player's messages. Moderators can mute players
+there. The server passes messages on and does not store them.
+
 | Role      | May also                                                                                                             |
 | --------- | -------------------------------------------------------------------------------------------------------------------- |
 | Player    |                                                                                                                      |
-| Moderator | see the list of accounts and block players                                                                           |
+| Moderator | see the list of accounts, mute and block players                                                                     |
 | Admin     | everything in the admin area, leave notes, teleport, look around the whole map and see debug information in the game |
 
 The admin area at `/admin/` works without playing: accounts, mails to players, season and
