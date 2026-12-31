@@ -15,3 +15,11 @@ export const gameSize = (box: Box, ratio: number) => ({
   height: Math.max(1, Math.round(box.clientHeight * ratio)),
   zoom: 1 / ratio,
 })
+
+/** What the notch and the home indicator take at the top and at the bottom, in pixels of the page. */
+export function safeArea() {
+  const style = getComputedStyle(document.documentElement),
+    read = (side: string) =>
+      parseFloat(style.getPropertyValue(`--safe-${side}`)) || 0
+  return { top: read('top'), bottom: read('bottom') }
+}
