@@ -252,6 +252,8 @@ export function createPanel(actions: Actions): Panel {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
     // Q lies next to the keys for walking.
     if (['q', 'i'].includes(event.key.toLowerCase())) show(!!bag.hidden)
+    // The to-do list opens in the same place.
+    else if (event.key.toLowerCase() === 'j') show(false)
     else if (event.key === 'Escape') {
       if (!bag.hidden) show(false)
       else if (answer) reply(false)

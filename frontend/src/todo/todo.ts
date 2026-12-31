@@ -10,6 +10,11 @@ export interface Task {
   text: string
   /** Where the player is led, in units; missing if it can be done anywhere. */
   at?: Spot
+  /**
+   * Gives up a job that the player has taken on. If it is there, the list has a
+   * button for it.
+   */
+  cancel?: () => void
 }
 
 /**
@@ -47,6 +52,19 @@ export class Todo {
       if (ids.has(id) || until <= now) this.gone.delete(id)
     this.open = open
     return true
+  }
+
+  /** Gives up a job; it does not count as solved. */
+  cancel(task: Task) {
+    this.forget(task.id)
+    task.cancel?.()
+    this.next = 0
+  }
+
+  /** Takes a task out of the list as if it had never been there. */
+  forget(id: string) {
+    this.open = this.open.filter((task) => task.id !== id)
+    this.gone.delete(id)
   }
 
   /** The tasks that have just been solved, the newest first. */
