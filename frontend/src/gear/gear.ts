@@ -15,6 +15,8 @@ export const DEVICES = [
   'whistle',
   'shovel',
   'axe',
+  'skateboard',
+  'skates',
 ] as const
 export type Device = (typeof DEVICES)[number]
 
@@ -30,6 +32,8 @@ export const NAMES: Record<Device, string> = {
   whistle: 'Trillerpfeife',
   shovel: 'Schaufel',
   axe: 'Axt',
+  skateboard: 'Skateboard',
+  skates: 'Inliner',
 }
 
 /** What others see of a player's devices. */
@@ -72,6 +76,8 @@ export interface Surroundings {
   buried(): boolean
   /** Puts a worm on the hook, if there is one. */
   bait(): boolean
+  /** Rides off on what is in the bag. */
+  ride(what: 'skateboard' | 'skates'): void
 }
 
 /** The detector notices things from so many units away: 60 metres. */
@@ -172,6 +178,10 @@ export class Gear {
       case 'shovel':
       case 'axe':
         return this.around.work(this.held).label
+      case 'skateboard':
+        return 'Aufsteigen'
+      case 'skates':
+        return 'Anziehen'
       default:
         return null
     }
@@ -208,6 +218,10 @@ export class Gear {
         this.on = true
         this.wait = STROKE
         around.work(this.held).run()
+        break
+      case 'skateboard':
+      case 'skates':
+        around.ride(this.held)
         break
       case 'binoculars':
       case 'kite':

@@ -143,6 +143,15 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     roll: 0.3,
     rollAt: 1100,
   },
+  skates: {
+    idle: 1,
+    full: 1,
+    beat: 0,
+    volume: 0,
+    dull: 100,
+    roll: 0.2,
+    rollAt: 1500,
+  },
 }
 
 /** The engine and wheels of the vehicle that the player drives. */

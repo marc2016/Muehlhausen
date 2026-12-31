@@ -64,6 +64,7 @@ import {
   policeVan,
 } from './rescue'
 import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
+import { gliding, hopping, SKATES, skates } from './skates'
 import { TOW, towTruck } from './towtruck'
 import { TRACTOR, tractor } from './tractor'
 import { bales, tipper, TRAILER } from './trailer'
@@ -339,6 +340,14 @@ export const KINDS = {
     empty: skateboard,
     driven: skating,
     jump: jumping,
+    open: true,
+    colours: LACK.map(paint),
+  },
+  skates: {
+    size: SKATES,
+    empty: skates,
+    driven: gliding,
+    jump: hopping,
     open: true,
     colours: LACK.map(paint),
   },

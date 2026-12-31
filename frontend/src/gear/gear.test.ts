@@ -38,6 +38,7 @@ const village = (more: Partial<Surroundings> = {}) => ({
   work: () => ({ label: 'Graben', run: vi.fn() }),
   buried: () => false,
   bait: () => false,
+  ride: vi.fn(),
   ...more,
 })
 const run = (gear: Gear, seconds: number, at = man, free = true) => {
@@ -262,4 +263,17 @@ test('the detector tells once of what is buried', () => {
   gear.use(man)
   run(gear, 2)
   expect(around.say).toHaveBeenCalledTimes(1)
+})
+
+test('skateboard and skates ride off, and nothing stays in use', () => {
+  const ride = vi.fn(),
+    gear = new Gear(village({ ride }))
+  gear.take('skateboard')
+  expect(gear.label(false)).toBe('Aufsteigen')
+  gear.use(man)
+  gear.take('skates')
+  expect(gear.label(false)).toBe('Anziehen')
+  gear.use(man)
+  expect(ride.mock.calls).toEqual([['skateboard'], ['skates']])
+  expect(gear.on).toBe(false)
 })

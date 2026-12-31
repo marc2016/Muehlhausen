@@ -7,7 +7,7 @@ import { jumping, type Walker } from '../map/player'
 import type { Delivery } from '../map/post'
 import type { Trains } from '../map/trains'
 import { Hen } from '../map/wildlife'
-import type { KindName } from '../vehicles/kinds'
+import { type Kind, type KindName, KINDS } from '../vehicles/kinds'
 import type { Vehicle } from '../vehicles/parked'
 import type { Effect } from './effects'
 import type { Sound } from './sound'
@@ -195,7 +195,7 @@ export class Ears {
     const { sound } = this
     if (driven !== this.driven) {
       const kind = (driven ?? this.driven)!.kind,
-        light = kind === 'bicycle' || kind === 'skateboard'
+        light = !!(KINDS[kind] as Kind).open
       sound.effect(light ? 'mount' : 'carDoor', 0.8)
       if (!driven) sound.motor(null)
     } else if (driven) {
