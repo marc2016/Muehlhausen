@@ -303,7 +303,7 @@ export function blob(
   })
   return c
 }
-export function tree(season: SeasonName, kind: string, seed: number) {
+export function tree(season: SeasonName, kind: string, seed: number): Canvas {
   const S = SEASONS[season],
     [c, g] = mk(58, 74)
   const birch = kind === 'birke',
@@ -356,6 +356,92 @@ export function tree(season: SeasonName, kind: string, seed: number) {
       })
     }
     return outline(c, '#17332c')
+  }
+  if (kind === 'kopfweide') {
+    // A pollard willow: a thick trunk with a knotty head, from which the shoots rise
+    const wood = ['#6b5644', '#8c745c', '#4c3b2e']
+    for (let y = 34; y < 73; y++) {
+      const w =
+        6 + Math.sin(y * 0.4 + seed) * 0.5 + (y > 66 ? (y - 66) * 0.6 : 0)
+      R(g, 29 - w, y, w * 2, 1, wood[0])
+      for (let x = -w; x < w; x += 1.5)
+        R(
+          g,
+          29 + x,
+          y,
+          0.5,
+          1,
+          wood[hash((x + seed) | 0, y >> 2, 5) < 0.55 ? 2 : 1],
+        )
+      R(g, 29 - w, y, 1, 1, wood[1])
+    }
+    const shoots = season === 'winter' ? '#a5793f' : '#7f8a3c'
+    for (let i = 0; i < 26; i++) {
+      const a = -Math.PI * (0.1 + (0.8 * (i + 0.5)) / 26),
+        l = 17 + hash(i, seed, 6) * 12
+      line(
+        g,
+        29 + Math.cos(a) * 6,
+        32 + Math.sin(a) * 3,
+        29 + Math.cos(a) * l * 0.95,
+        32 + Math.sin(a) * l,
+        0.5,
+        shoots,
+      )
+    }
+    if (S.leaf) {
+      const p =
+        season === 'herbst'
+          ? ['#8f8430', '#b3a53c', '#d2c650', '#eee07a']
+          : season === 'fruehling'
+            ? ['#7f9c3a', '#a3bf4a', '#c5dc62', '#e2f08a']
+            : ['#4c7f3c', '#6a9e4a', '#8fbf5e', '#bcdc82']
+      const thin = season === 'fruehling' ? 0.45 : 0.85
+      for (let i = 0; i < 420; i++) {
+        const a = -Math.PI * (0.04 + 0.92 * hash(i, seed, 7)),
+          l = 7 + Math.sqrt(hash(seed, i, 8)) * 20
+        if (hash(i, 3, seed) > thin) continue
+        const x = 29 + Math.cos(a) * l,
+          y = 32 + Math.sin(a) * l * 1.05
+        R(
+          g,
+          half(x),
+          half(y),
+          1.5,
+          2,
+          p[
+            (hash(i, 9, seed) * 2 +
+              (Math.cos(a) < 0 ? 1 : 0) +
+              (l > 22 ? 1 : 0)) |
+              0
+          ],
+        )
+      }
+    }
+    for (const [x, y, w] of [
+      [23, 34, 4],
+      [29, 32, 5],
+      [35, 34, 4],
+      [27, 37, 4],
+      [33, 37, 4],
+    ]) {
+      disc(g, x, y, w, w * 0.8, wood[0])
+      disc(g, x - 1, y - 1, w * 0.6, w * 0.4, wood[1])
+    }
+    if (season === 'winter') R(g, 23, 28.5, 12, 1.5, '#fff')
+    return outline(c, '#33291f')
+  }
+  if (kind === 'efeu') {
+    // Ivy keeps its leaves in winter.
+    const t = tree(season, 'laub', seed),
+      q = t.getContext('2d')!,
+      p = ['#1f4a2c', '#2f6a38', '#4a8a45']
+    for (let i = 0; i < 130; i++) {
+      const y = 44 + hash(i, seed, 11) * 27,
+        x = 25 + hash(seed, i, 12) * 10
+      R(q, half(x), half(y), 1.5, 1.5, p[(hash(i, 4, seed) * 3) | 0])
+    }
+    return t
   }
   if (season === 'winter') {
     tr(26, 7, 34)

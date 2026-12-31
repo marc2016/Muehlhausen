@@ -68,6 +68,7 @@ export class MapScene extends Scene {
   private readonly fireworks = new Fireworks()
   private dark!: GameObjects.Rectangle
   private glow!: GameObjects.Graphics
+  private current!: GameObjects.Graphics
   private steps: Zoom[] = [{ coarse: 1, size: 1 }]
   /** Which of the steps is shown; 0 is the nearest. */
   private step = 0
@@ -114,6 +115,7 @@ export class MapScene extends Scene {
     this.store = new TextureStore(this.textures)
     this.figure = this.show(this.picture(P.du, this.man), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
+    this.current = this.add.graphics().setDepth(-0.5)
     this.showOverview()
     this.fleet = new Fleet(this, this.store, this.map, world)
     this.life = new Life(this.map, this.fleet)
@@ -182,6 +184,7 @@ export class MapScene extends Scene {
     this.fleet.draw(this.view, this.coarse)
     this.drawLiving(this.life.view())
     this.drawGround()
+    this.drawCurrent(time)
     this.drawThings(time)
     this.drawLights(delta)
     this.hud.around(this.map, this.man.x, this.man.y)
@@ -204,6 +207,31 @@ export class MapScene extends Scene {
     this.ground.clear()
     this.things.clear()
     this.placed.x = Infinity
+  }
+
+  /** The light that moves with the water of the streams. */
+  private drawCurrent(time: number) {
+    const { view, current } = this
+    current.clear()
+    // From far away the strokes are too fine to see.
+    if (this.coarse > 1) return
+    this.map.ripples(
+      time / 1000,
+      view.x,
+      view.y,
+      view.w,
+      view.h,
+      (x, y, dx, dy, alpha) => {
+        current.fillStyle(0xe6f7fc, alpha * 0.75)
+        for (let i = 0; i < 6; i++)
+          current.fillRect(
+            Math.round((x + dx * i) * PX),
+            Math.round((y + dy * i) * PX),
+            i === 2 || i === 3 ? 3 : 2,
+            1,
+          )
+      },
+    )
   }
 
   /** Night, street lamps and fireworks. */
