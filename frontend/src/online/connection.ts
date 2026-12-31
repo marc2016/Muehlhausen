@@ -33,6 +33,15 @@ export interface Ride {
   pushed?: { vehicle: number; x: number; y: number; angle: number }[]
 }
 
+/** What a player does with horses. All games number them in the same way. */
+export interface HorseNews {
+  /** The horse that they lead. */
+  lead?: number
+  /** The trailer behind them, or the one that they opened last, and who is in it. */
+  trailer?: number
+  inside?: number[]
+}
+
 /** Where a player is, in the units of the map. */
 export interface Position {
   x: number
@@ -47,6 +56,7 @@ export interface Position {
   jump?: true
   /** The id of the player in whose vehicle they ride along. */
   aboard?: number
+  horses?: HorseNews
 }
 
 /** Another player, or this one, as the server knows them. */
@@ -129,10 +139,9 @@ export class Connection {
    * Tells the server where the player is. May be called for every frame; `now`
    * is for the last time before a break, which must not be left out.
    */
-  send(
-    { x, y, side, ride, gear, camp, pose, jump, aboard }: Position,
-    now = false,
-  ) {
+  send(position: Position, now = false) {
+    const { x, y, side, ride, gear, camp, pose, jump, aboard, horses } =
+      position
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
     const time = performance.now()
     if (!now && time - this.sent.time < PAUSE) return
@@ -158,6 +167,7 @@ export class Connection {
         pose,
         jump,
         aboard,
+        horses,
       })
     if (text === this.sent.text) return
     this.socket.send(text)
