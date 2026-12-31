@@ -3690,6 +3690,41 @@ body:has(.play-bag:not([hidden])) .chat-new {
   }
 }
 
+/* Where there is a mouse there are keys, and the buttons say which. */
+@media (hover: hover) and (pointer: fine) {
+  [data-key]:not(.hud-zoom button)::after {
+    flex: none;
+    margin-left: auto;
+    padding: 3px 4px 2px;
+    font:
+      8px/10px 'Press Start 2P',
+      monospace;
+    color: #4a2410;
+    content: attr(data-key);
+    background: #fff6dc;
+    border: 1px solid #4a2410;
+    border-bottom-width: 3px;
+  }
+
+  /* These two run from right to left, and the key still stands at the right edge. */
+  .play .phone-open::after,
+  .play .play-open::after {
+    order: -1;
+  }
+
+  /* On the picture of the map, so that the map stays as high as it is. */
+  .hud-map::after {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+  }
+
+  .hud-action,
+  .play .play-job {
+    gap: 10px;
+  }
+}
+
 /* The smallest phones. */
 @media (max-width: 340px) {
   .avatar .avatar-end button,

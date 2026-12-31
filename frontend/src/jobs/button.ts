@@ -1,3 +1,4 @@
+import { showKey } from '../map/action-keys'
 import type { Jobs } from './jobs'
 
 /** The small button that takes on a job and, once it runs, cancels it. */
@@ -8,8 +9,7 @@ export function createJobButton(jobs: Jobs) {
   button.type = 'button'
   button.className = 'play-job'
   button.hidden = true
-  button.title = 'Taste K'
-  button.setAttribute('aria-keyshortcuts', 'K')
+  showKey(button, 'K')
   button.append(title, label)
   document.querySelector('.play-side')!.append(button)
   const press = () => (jobs.current ? jobs.cancel() : jobs.accept()),

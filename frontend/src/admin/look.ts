@@ -1,6 +1,7 @@
 import type { Input } from 'phaser'
 
 import { type Keys, pressed } from '../controls'
+import { showKey } from '../map/action-keys'
 import type { Part } from './menu'
 
 /** The arrow keys take so many seconds across the longer side of the view. */
@@ -40,6 +41,7 @@ export class LookAround {
     button.className = 'hud-back'
     button.dataset.icon = 'person'
     button.textContent = 'Zurück zur Figur'
+    showKey(button, 'Escape')
     button.onclick = end
     hud.append(button)
     document.body.classList.add('looking')

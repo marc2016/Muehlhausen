@@ -46,18 +46,23 @@ EU-DEM, SRTM.</sub>
 
 It runs on computers and phones. On touch screens a joystick and buttons appear.
 
-| Key                      | What it does                                                                       |
-| ------------------------ | ---------------------------------------------------------------------------------- |
-| Arrow keys or W, A, S, D | walk and drive                                                                     |
-| Shift, Space             | sprint, jump                                                                       |
-| Q                        | open or close the bag                                                              |
-| P                        | take out the phone or put it away                                                  |
-| J                        | open the to-do list                                                                |
-| E                        | get in or out, sit down, pet an animal, pick flowers, lead a horse, load a trailer |
-| F                        | hitch or unhitch a trailer, load or unload a car, pet a horse                      |
-| G                        | start or stop the work of a farm machine                                           |
-| H, L                     | horn, blue lights                                                                  |
-| Mouse wheel, + and -     | zoom                                                                               |
+| Key                      | What it does                                                             |
+| ------------------------ | ------------------------------------------------------------------------ |
+| Arrow keys or W, A, S, D | walk and drive                                                           |
+| Shift, Space             | sprint, jump                                                             |
+| Q                        | open or close the bag                                                    |
+| P                        | take out the phone or put it away                                        |
+| J, N                     | open the to-do list, open the map                                        |
+| 1, 2, 3                  | press the quick buttons                                                  |
+| E, F, R                  | what can be done here, such as get in, pet an animal or pick flowers     |
+| F, G                     | in a vehicle: hitch or unhitch, start or stop the work of a farm machine |
+| H, L                     | horn, blue lights                                                        |
+| T, Z                     | use what is in hand, pitch the tent                                      |
+| K, M                     | take on a job, sound                                                     |
+| Enter, Esc               | say yes or open the chat, say no or close                                |
+| Mouse wheel, + and -     | zoom                                                                     |
+
+On computers each button shows its key.
 
 ## Install it on your own server
 
