@@ -515,32 +515,56 @@ canvas {
   outline: 2px solid #4a2410;
 }
 
-.village > div {
-  display: flex;
-  align-items: center;
+.village-bar {
+  display: grid;
   align-self: stretch;
-  gap: 12px;
+  gap: 8px;
 }
 
-.village strong {
-  font-size: 12px;
-  font-weight: normal;
+.village-bar > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
 }
 
 .village p {
   flex: 1;
   margin: 0;
+  /* A long name is in the list as well. */
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+.village-map {
+  position: relative;
 }
 
 .village canvas {
   max-width: calc(var(--wide) - 56px);
   /* The credit below the map stays visible. */
-  max-height: calc(var(--high) - 150px);
-  cursor: crosshair;
+  max-height: calc(var(--high) - 198px);
   image-rendering: pixelated;
 }
 
-.village button {
+/* The marks lie above the village in the size of the screen. */
+.village canvas + canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  cursor: crosshair;
+}
+
+.village button,
+.village select {
+  box-sizing: border-box;
+  min-width: 0;
   min-height: 40px;
   padding: 8px 12px;
   font: inherit;
@@ -551,11 +575,28 @@ canvas {
   cursor: pointer;
 }
 
-.village button:focus-visible {
+.village select {
+  flex: 1;
+  width: 0;
+  padding: 8px;
+  /* Smaller text makes phones zoom in. */
+  font:
+    16px system-ui,
+    sans-serif;
+  color: #4a2410;
+  background: #fff6dc;
+}
+
+.village-bar [hidden] {
+  display: none;
+}
+
+.village button:focus-visible,
+.village select:focus-visible {
   outline-color: #fff;
 }
 
-/* On a phone held sideways the text stands beside the map. */
+/* On a phone held sideways the controls stand beside the map. */
 @media (max-height: 480px) and (orientation: landscape) {
   .village {
     top: calc(8px + var(--safe-top));
@@ -563,14 +604,23 @@ canvas {
     transform: translateX(-50%);
   }
 
-  .village > div {
+  .village-bar {
+    align-content: start;
+    width: 190px;
+  }
+
+  .village-bar > div {
     flex-direction: column;
-    align-items: flex-start;
-    width: 170px;
+    align-items: stretch;
+  }
+
+  .village select {
+    flex: none;
+    width: 100%;
   }
 
   .village canvas {
-    max-width: calc(var(--wide) - 240px);
+    max-width: calc(var(--wide) - 260px);
     max-height: calc(var(--high) - 76px);
   }
 }
