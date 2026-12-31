@@ -142,8 +142,7 @@ export class Play {
   nearestFind(): number {
     let nearest = Infinity
     this.spots.forEach((spot, n) => {
-      if (!this.found.has(n))
-        nearest = Math.min(nearest, far(this.man, spot))
+      if (!this.found.has(n)) nearest = Math.min(nearest, far(this.man, spot))
     })
     return nearest
   }

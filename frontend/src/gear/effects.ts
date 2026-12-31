@@ -69,6 +69,7 @@ export class GearEffects {
   /** Returns the pictures to show and paints the rest: `sparks` is above the night. */
   draw(
     holders: Map<string, Holder>,
+    view: View,
     time: number,
     seconds: number,
     paint: Paint,
@@ -78,7 +79,8 @@ export class GearEffects {
     for (const [key, holder] of holders) {
       const { man, gear } = holder,
         device = gear.on ? DEVICES[gear.held!] : undefined
-      if (device === 'kite') items.push(this.kite(key, man, time, seconds, paint))
+      if (device === 'kite')
+        items.push(this.kite(key, man, view, time, seconds, paint))
       else this.kites.delete(key)
       if (device === 'rod' && holder.float)
         items.push(this.line(key, holder, holder.float, time, paint))
@@ -94,6 +96,7 @@ export class GearEffects {
   private kite(
     key: string,
     man: Walker,
+    view: View,
     time: number,
     seconds: number,
     paint: Paint,
@@ -101,9 +104,13 @@ export class GearEffects {
     const [dx, dy] = TIPS.kite[man.side],
       hand = { x: man.x + dx, y: man.y + dy },
       // The wind comes from the west, as it mostly does here.
+      // It stays below what is shown at the top of small screens.
+      across = view.w > view.h ? 74 : Math.min(60, view.w * 0.27),
+      up = Math.min(84, view.h * 0.2),
       goal = {
-        x: man.x + 52 + Math.sin(time * 0.8) * 10 + Math.sin(time * 2.1) * 3,
-        y: man.y - 84 + Math.cos(time * 0.9) * 7,
+        x:
+          man.x + across + Math.sin(time * 0.8) * 10 + Math.sin(time * 2.1) * 3,
+        y: man.y - up + Math.cos(time * 0.9) * 7,
       }
     let at = this.kites.get(key)
     if (!at || Math.hypot(at.x - goal.x, at.y - goal.y) > 400)
@@ -175,7 +182,14 @@ function ring(
   const n = Math.ceil(r * 7)
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2
-    paint(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.45, 1, 0.5, colour, alpha)
+    paint(
+      x + Math.cos(a) * r,
+      y + Math.sin(a) * r * 0.45,
+      1,
+      0.5,
+      colour,
+      alpha,
+    )
   }
 }
 

@@ -980,3 +980,181 @@ canvas {
     transform: translateX(-50%);
   }
 }
+
+/* The devices, the album and what was caught, in the bag. */
+.play .play-devices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.play .play-devices button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 4px 8px;
+  text-align: left;
+  color: inherit;
+  background: #fff6dc;
+  border-width: 2px;
+  outline: none;
+}
+
+.play .play-devices button:focus-visible {
+  outline: 2px solid #4a2410;
+}
+
+.play .play-devices button[aria-pressed='true'] {
+  color: #fff6dc;
+  background: #b8372a;
+}
+
+.play-bag summary {
+  padding: 8px 0;
+  cursor: pointer;
+}
+
+.play-bag .play-caught,
+.play-bag .play-photos {
+  font-size: 10px;
+}
+
+.play-album {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.play .play-album button {
+  padding: 0;
+  border-width: 2px;
+  outline-width: 1px;
+}
+
+.play-album img {
+  display: block;
+  width: 100%;
+}
+
+.photo {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 24px), calc((100dvh - 150px) * 1.375));
+  min-width: 280px;
+  max-width: none;
+  max-height: none;
+  padding: 10px;
+  font:
+    8px/1.8 'Press Start 2P',
+    monospace;
+  color: #4a2410;
+  background: #f7d592;
+  border: 4px solid #8a4b20;
+  outline: 2px solid #4a2410;
+}
+
+.photo::backdrop {
+  background: #1b1b2fb3;
+}
+
+.photo img {
+  display: block;
+  width: 100%;
+  image-rendering: pixelated;
+}
+
+.photo div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.photo a,
+.photo button {
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 10px 8px;
+  font: inherit;
+  text-decoration: none;
+  color: #fff6dc;
+  background: #b8372a;
+  border: 4px solid #8a4b20;
+  outline: 2px solid #4a2410;
+  cursor: pointer;
+}
+
+.photo a:focus-visible,
+.photo button:focus-visible {
+  outline-color: #fff;
+}
+
+/* What is seen through the binoculars: a round part of the picture. */
+.lens {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    circle closest-side,
+    transparent 92%,
+    #14101c 94%
+  );
+}
+
+@media (orientation: portrait) {
+  /* As wide as the screen, or the circle would be tiny on phones. */
+  .lens {
+    background: radial-gradient(
+      circle farthest-side at 50% 42%,
+      transparent 0,
+      transparent 48vw,
+      #14101c 49vw
+    );
+  }
+}
+
+.play-bag li {
+  min-width: 0;
+}
+
+.play-bag li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The longest names just fit on the narrowest phones. */
+@media (max-width: 374px) {
+  .play .play-devices button {
+    gap: 4px;
+    padding: 4px;
+    font-size: 7px;
+  }
+
+  .play-devices .play-icon {
+    width: 24px !important;
+  }
+}
+
+/* On a phone held sideways the buttons stand beside the picture. */
+@media (max-height: 480px) {
+  .photo {
+    width: max-content;
+  }
+
+  .photo[open] {
+    display: grid;
+    grid-template-columns: auto 130px;
+    gap: 0 12px;
+  }
+
+  .photo img {
+    grid-row: 1 / 3;
+    width: min(calc(100vw - 200px), calc((100dvh - 60px) * 1.375));
+  }
+
+  .photo div {
+    flex-direction: column;
+    align-self: end;
+  }
+}

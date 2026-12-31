@@ -51,6 +51,8 @@ const day = (at: number) =>
     day: 'numeric',
     month: 'long',
     year: 'numeric',
+    // The clock of the village keeps the local time in the UTC fields.
+    timeZone: 'UTC',
   })
 
 /** The small pictures of the album; a tap shows one in large. */

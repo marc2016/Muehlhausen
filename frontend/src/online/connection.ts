@@ -33,6 +33,8 @@ export interface Position {
   side: Side
   ride?: Ride
   gear?: GearSeen
+  /** In the air on foot. */
+  jump?: true
 }
 
 /** Another player, or this one, as the server knows them. */
@@ -84,7 +86,7 @@ export class Connection {
   }
 
   /** Tells the server where the player is. May be called for every frame. */
-  send({ x, y, side, ride, gear }: Position) {
+  send({ x, y, side, ride, gear, jump }: Position) {
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
     const now = performance.now()
     if (now - this.sent.time < PAUSE) return
@@ -100,6 +102,7 @@ export class Connection {
           trailerAngle: ride.trailerAngle && fine(ride.trailerAngle),
         },
         gear,
+        jump,
       })
     if (text === this.sent.text) return
     this.socket.send(text)
