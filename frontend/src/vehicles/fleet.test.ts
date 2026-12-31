@@ -5,11 +5,12 @@ import type { GameMap, World } from '../map/map'
 import { SPEED, type Walker } from '../map/player'
 import { lookOf } from '../online/others'
 import type { TextureStore } from '../map/textures'
+import { PERIOD, Trains } from '../map/trains'
 import { KINDS } from './kinds'
 import { TRACTOR } from './tractor'
 import { TRAILER } from './trailer'
 import { Fleet } from './fleet'
-import type { Vehicle } from './parked'
+import { parked, type Vehicle } from './parked'
 
 /** An open meadow, blocked where `wall` says so, with a car at (108, 108). */
 function meadow(wall: (x: number, y: number) => boolean = () => false) {
@@ -243,6 +244,28 @@ test('a bus needs more room to turn than a car', () => {
   expect(bus.size.speed).toBeGreaterThan(combine.size.speed)
 })
 
+test('a train pushes a car off the track, and it can still be driven', () => {
+  const fleet = meadow(),
+    [car] = fleet.vehicles,
+    line = [
+      [0, 14],
+      [200, 14],
+    ],
+    trains = new Trains({
+      world: { rails: [[], line], railBridges: [], streets: {} },
+    } as unknown as GameMap)
+  trains.update(PERIOD * 100 + 1, { x: 0, y: 0 })
+  fleet.enter(car)
+  const { y } = car
+  for (let i = 0; i < 30; i++) fleet.makeWay(trains, 1 / 60)
+
+  // The track is at 112; a wagon needs 13 on each side.
+  expect(car.y).toBeLessThan(y)
+  expect(trains.aside([car], 1, () => true)).toBeNull()
+  for (let i = 0; i < 60; i++) fleet.drive(0, -1, 1 / 60)
+  expect(car.y).toBeLessThan(y - 40)
+})
+
 test('a mower unfolds for work, needs room for it and folds up again', () => {
   let wall = false
   const fleet = meadow((_, y) => wall && y > 530),
@@ -299,6 +322,32 @@ test('a combine harvester is ready for work once someone gets in', () => {
   fleet.pullLever()
   expect(fleet.lever).toBe('lower')
   expect(fleet.working()).toEqual([])
+})
+
+test('nothing is parked on the railway tracks', () => {
+  const open = { blocked: () => false, road: () => false },
+    garage = { form: 'garage', x: 10, y: 20, w: 3, h: 3 },
+    at = (rails: number[][][]) =>
+      Array.from({ length: 20 }, (_, i) => ({ ...garage, x: 10 + i * 20 }))
+        .map((b) =>
+          parked(open, {
+            rails,
+            things: [],
+            buildings: [b],
+          } as unknown as World).filter(
+            ({ kind, y }) => kind === 'car' && y < 300,
+          ),
+        )
+        .flat().length
+  expect(at([])).toBeGreaterThan(0)
+  expect(
+    at([
+      [
+        [0, 26],
+        [500, 26],
+      ],
+    ]),
+  ).toBe(0)
 })
 
 test('only what somebody drives has headlights, and they turn with it', () => {
@@ -438,4 +487,23 @@ test('a go-kart turns more tightly than a car and is slow on grass', () => {
   const { kart, car } = KINDS
   expect(kart.size.radius).toBeLessThan(car.size.radius)
   expect(kart.size.offroad).toBeLessThan(car.size.offroad)
+})
+
+test('a train pushes a tow truck off the track with the car on it', () => {
+  const { fleet, truck, car } = yard({})
+  fleet.couple()
+  wait(fleet, 5.1)
+  const line = [
+      [0, truck.y / 8],
+      [200, truck.y / 8],
+    ],
+    trains = new Trains({
+      world: { rails: [[], line], railBridges: [], streets: {} },
+    } as unknown as GameMap)
+  trains.update(PERIOD * 100 + 3, null)
+  const { y } = truck
+  for (let i = 0; i < 30; i++) fleet.makeWay(trains, 1 / 60)
+  expect(Math.abs(truck.y - y)).toBeGreaterThan(20)
+  expect(car.y).toBeCloseTo(truck.y)
+  expect(truck.load?.car).toBe(car)
 })
