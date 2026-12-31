@@ -9,6 +9,7 @@ import {
   POSTMAN,
   VAN_TONES,
 } from '../vehicles/delivery'
+import type { Regular } from '../vehicles/loans'
 import {
   HEADINGS,
   type Model,
@@ -216,7 +217,7 @@ export interface Around {
 }
 
 /** One vehicle of the post and who drives it. */
-export class Delivery implements Car {
+export class Delivery implements Car, Regular {
   readonly trade: Trade
   readonly size: Pick<Drive, 'length' | 'width'>
   readonly courier: Courier
@@ -245,6 +246,7 @@ export class Delivery implements Car {
   private squeeze = 0
   /** Seconds that a whistle still keeps it where it is. */
   halt = 0
+  private taken = false
   private readonly map: GameMap
   private readonly lane: Lane
   private readonly pictures = new Map<string, Picture>()
@@ -271,6 +273,38 @@ export class Delivery implements Car {
     this.courier = new Courier(map, random, trade)
   }
 
+  get name() {
+    return this.trade.load === 'parcel' ? 'van' : 'bike'
+  }
+  get look() {
+    return this.trade.look
+  }
+  get here() {
+    return this.out
+  }
+  /** Who is at a door meanwhile. */
+  get walker() {
+    return this.courier.gone ? null : this.courier
+  }
+  hold() {
+    this.halt = Math.max(this.halt, 0.5)
+  }
+
+  /** Does somebody else have the vehicle? Then the round goes on without it. */
+  get away() {
+    return this.taken
+  }
+  set away(is) {
+    if (is === this.taken) return
+    this.taken = is
+    if (!is) return
+    this.out = false
+    this.words = ''
+    this.courier.gone = true
+    this.clock = NaN
+    this.speed = 0
+  }
+
   /** `time` is in seconds and the same for all players; `open`: is it a time to work? */
   update(
     seconds: number,
@@ -292,6 +326,11 @@ export class Delivery implements Car {
         (this.out && outside(view, this) < HIDDEN) ||
         outside(view, there) < HIDDEN
     this.due = due
+    if (this.taken) {
+      // Whoever looks for a place to give it back sees where it would be.
+      Object.assign(this, there)
+      return
+    }
     if (this.out ? !open && !seen : open && !seen) this.out = open
     // At the start and after a pause, as inside a house, nothing is made up for.
     const jump = !seen || Number.isNaN(this.clock) || passed > 1

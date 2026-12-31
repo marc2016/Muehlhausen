@@ -45,7 +45,7 @@ import { canLand, climb, fly, pad, ROTOR, rotor } from './helicopter'
 import { type Kind, KINDS } from './kinds'
 import { type Clothes, clothes } from './rider'
 import { HEADINGS, type Model, paint, type Picture, SHADOW } from './model'
-import { AWAY, parked, spare, type Vehicle } from './parked'
+import { AWAY, parked, regulars, spare, type Vehicle } from './parked'
 import { made, nameOf, type Pocket, unpacked } from './pocket'
 import { type Body, shove } from './shove'
 import { laden, loadTones, STEPS, towTruck, WINCH } from './towtruck'
@@ -139,6 +139,13 @@ export class Fleet implements Ground {
   readonly hired = new Map<Vehicle, Clothes>()
   /** Cars that are not on the map until a villager needs one. */
   private readonly spare: Vehicle[]
+  /** What drives by timetable while nobody has taken it, by its name there. */
+  readonly regulars = regulars()
+  /** Where the others stand at first, and those that wait to be put back there. */
+  private readonly starts = new Map<Vehicle, Motion>()
+  private readonly lost = new Set<Vehicle>()
+  /** Do blades push snow at the moment? */
+  snowy = false
   /** What the player has just pushed, and how long the others still hear of it. */
   private readonly pushed = new Map<Vehicle, number>()
   /** What other players push at the moment. */
@@ -169,7 +176,8 @@ export class Fleet implements Ground {
     this.vehicles = []
     this.vehicles = parked(this, world)
     this.spare = spare()
-    this.vehicles.push(...this.spare)
+    for (const v of this.vehicles) this.starts.set(v, { ...v })
+    this.vehicles.push(...this.spare, ...this.regulars.values())
     this.pads = this.vehicles.flatMap(({ home }) => (home ? [{ ...home }] : []))
   }
 
@@ -270,10 +278,49 @@ export class Fleet implements Ground {
     return car
   }
 
-  /** The villager and the car are gone. */
+  /** The villager and the car are gone; what has a place will be there again. */
   dismiss(car: Vehicle) {
     this.hired.delete(car)
     Object.assign(car, { x: AWAY, y: AWAY, speed: 0 })
+    if (this.starts.has(car)) this.lost.add(car)
+  }
+
+  /** Puts back what was driven away, where nobody sees it happen. */
+  settle(hidden: (at: { x: number; y: number }) => boolean) {
+    for (const v of this.lost) {
+      const { x, y, angle } = this.starts.get(v)!
+      // Another player may have it by now.
+      if (v.x > AWAY) this.lost.delete(v)
+      else if (
+        hidden({ x, y }) &&
+        hasRoom(this, { ...v, x, y, angle }, v.size)
+      ) {
+        Object.assign(v, { x, y, angle, speed: 0 })
+        this.lost.delete(v)
+      }
+    }
+  }
+
+  /** Could a villager drive it away? Not with a trailer, a load or wings. */
+  loose(v: Vehicle) {
+    return (
+      !this.moved(v) &&
+      !this.cargo.has(v) &&
+      !v.size.eye &&
+      !v.tows &&
+      !v.load &&
+      !flies(v)
+    )
+  }
+
+  /** Those that clear the snow and that somebody drives. */
+  *clearing(): Iterable<Vehicle> {
+    for (const v of this.regulars.values())
+      if (
+        (KINDS[v.kind] as Kind).snow &&
+        (v === this.driven || this.lent.has(v) || this.hired.has(v))
+      )
+        yield v
   }
 
   /** What the player drives, for the other players. */
@@ -497,7 +544,7 @@ export class Fleet implements Ground {
     this.cargo.delete(car)
   }
 
-  near({ x, y }: Walker): Vehicle | undefined {
+  near({ x, y }: { x: number; y: number }): Vehicle | undefined {
     let best: Vehicle | undefined,
       least = REACH
     for (const v of this.vehicles) {
@@ -1196,12 +1243,13 @@ export class Fleet implements Ground {
   }
 
   private pose(v: Vehicle, kind: Kind): [string, Model] {
-    const { empty, driven, jump, up, rest } = kind,
+    const { empty, driven, jump, up, rest, snow } = kind,
       lent = this.lent.get(v),
       hired = this.hired.has(v),
       own = v === this.driven || v === this.driven?.tows
     if (kind.bed) return this.truck(v, own || !!lent || hired)
     if (!own && !lent && !hired) return ['empty', empty]
+    if (snow && this.snowy) return ['snow', snow.model]
     if (up && !v.down) return ['up', up]
     if (rest && own && Math.abs(this.driven!.speed) < 5) return ['rest', rest]
     if (!lent && jump && this.air) {

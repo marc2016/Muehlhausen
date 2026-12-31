@@ -70,7 +70,7 @@ const SERVICES: [KindName, number, number, number][] = [
   ['ambulance', 158, 811, DOWN],
   ['doctor', 930, 741, 0],
   ['policeHelicopter', 262, 700, -0.4],
-  ['rescueHelicopter', 911, 822.5, 0.6],
+  ['rescueHelicopter', 917, 823, 0.6],
 ]
 
 /** A position in units and a direction. */
@@ -132,6 +132,35 @@ export const spare = (): Vehicle[] =>
       colour: i % colours.length,
     }
   })
+
+/**
+ * What drives by timetable, for the time that a player has it. Vehicles are told
+ * to others by their number, so all are there in every game and season.
+ */
+export const regulars = (): Map<string, Vehicle> =>
+  new Map(
+    (
+      [
+        ...Array.from({ length: 8 }, (_, i) => [
+          `plough${i}`,
+          i % 2 ? 'smallGritter' : 'gritter',
+        ]),
+        ['van', 'parcelVan'],
+        ['bike', 'postBike'],
+      ] as [string, KindName][]
+    ).map(([id, kind], i) => [
+      id,
+      {
+        kind,
+        size: KINDS[kind].size,
+        x: AWAY * (i + 101),
+        y: AWAY,
+        angle: 0,
+        speed: 0,
+        colour: 0,
+      },
+    ]),
+  )
 
 /** Where the vehicles stand when the game starts, the same in every game. */
 export function parked(ground: Ground, world: World): Vehicle[] {
@@ -258,7 +287,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   // A tow truck stands near the start, another between the cars of the car park
   // on the Hellweg. Go-karts wait near the start and at the sports ground, where
   // the large car park is empty.
-  add('tow', 863.3 * M, 806 * M, DOWN - 0.17, 0)
+  add('tow', 861.2 * M, 803.6 * M, DOWN - 0.29, 0)
   add('tow', 338.8 * M, 1513.5 * M, -DOWN, 0)
   add('kart', 835 * M, 780.4 * M, 0, 0)
   add('kart', 830 * M, 780 * M, 0, 2)

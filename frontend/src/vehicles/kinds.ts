@@ -64,6 +64,14 @@ import {
   WAGON,
   wagon,
 } from './implements'
+import {
+  BIKE_TONES,
+  PARCEL_VAN,
+  parcelVan,
+  POST_BIKE,
+  postBike,
+  VAN_TONES,
+} from './delivery'
 import { BEACONS, FIRE, fireEngine, FLASHES } from './fire'
 import { KART, kart } from './kart'
 import type { Model, Tones } from './model'
@@ -78,6 +86,14 @@ import {
   policeCar,
   policeVan,
 } from './rescue'
+import {
+  BLADE,
+  GRITTER,
+  gritter,
+  SERVICE,
+  SMALL_GRITTER,
+  smallGritter,
+} from './service'
 import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
 import { gliding, hopping, SKATES, skates } from './skates'
 import { TOW, towTruck } from './towtruck'
@@ -117,6 +133,10 @@ export interface Kind {
   blue?: Record<string, Tones>[]
   /** Where the two blue lights are: along, across and above the middle. */
   beacons?: [number, number, number][]
+  /** What it looks like while it pushes snow, and where its blade does so. */
+  snow?: { model: Model; blade: number; disc: number }
+  /** Where its two yellow lights are: along and above the middle. */
+  amber?: [number, number]
   /** It has a rotor and can fly. */
   flies?: true
   colours: Record<string, Tones>[]
@@ -495,6 +515,34 @@ export const KINDS = {
     driven: [helicopter(true, 'NOTARZT')],
     flies: true,
     colours: [service(['#ffe566', '#f6cf24', '#c49e16'], '#b09412', SIGNAL)],
+  },
+  gritter: {
+    size: GRITTER,
+    empty: gritter(false, false),
+    driven: [gritter(false)],
+    snow: { model: gritter(true), blade: BLADE.truck, disc: -36 },
+    amber: [22, 25],
+    colours: [SERVICE],
+  },
+  smallGritter: {
+    size: SMALL_GRITTER,
+    empty: smallGritter(false, false),
+    driven: [smallGritter(false)],
+    snow: { model: smallGritter(true), blade: BLADE.tractor, disc: -27 },
+    amber: [-6, 29],
+    colours: [SERVICE],
+  },
+  parcelVan: {
+    size: PARCEL_VAN,
+    empty: parcelVan.empty,
+    driven: [parcelVan.driven],
+    colours: [VAN_TONES],
+  },
+  postBike: {
+    size: POST_BIKE,
+    ...postBike,
+    open: true,
+    colours: [BIKE_TONES],
   },
 } satisfies Record<string, Kind>
 
