@@ -652,6 +652,41 @@ export const EFFECTS = {
     const hertz = 260 * vary(0.3)
     tone(kit, { long: 0.08, volume: 0.22, pitch: [hertz, hertz * 1.8] })
   },
+  /** A football that is only touched, and one that is shot. */
+  dribble: (kit) =>
+    tone(kit, { long: 0.07, volume: 0.3, pitch: [170 * vary(0.1), 85] }),
+  shot: (kit) => {
+    tone(kit, { long: 0.13, volume: 0.6, pitch: [210 * vary(0.06), 62] })
+    hiss(kit, {
+      long: 0.05,
+      volume: 0.35,
+      filter: 'bandpass',
+      hertz: [1200 * vary(0.15)],
+    })
+  },
+  /** People are happy about a goal. */
+  cheer: (kit) => {
+    hiss(kit, {
+      long: 1.7,
+      rise: 0.25,
+      volume: 0.4,
+      filter: 'bandpass',
+      hertz: [750, 1250],
+      sharp: 1.5,
+    })
+    for (const [after, hertz] of [
+      [0, 392],
+      [0.13, 523],
+      [0.26, 659],
+    ])
+      tone(kit, {
+        after,
+        long: 0.35,
+        volume: 0.16,
+        type: 'triangle',
+        pitch: [hertz],
+      })
+  },
   /** Two glasses touch. */
   clink: (kit) => {
     for (const [after, hertz] of [
