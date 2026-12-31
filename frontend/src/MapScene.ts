@@ -876,7 +876,7 @@ export class MapScene extends Scene {
     this.printsView = this.prints = undefined
     this.serve()
     this.ears = new Ears(sound, this.map)
-    sound.play(this.moment.season)
+    sound.play(() => this.clock.moment())
     // Above everything on the ground: the night and the lights in it.
     this.dark = new Darkness(this, 2e6)
     this.flakes = this.add.graphics().setDepth(2e6 + 0.5)
@@ -1815,7 +1815,6 @@ export class MapScene extends Scene {
     const { season, advent, greeting, time } = this.moment
     this.meant = this.forecast()
     this.hud!.day(SEASONS[season].n, time, greeting)
-    sound.play(season)
     if (season === before.season && advent === before.advent) return
     this.map.setSeason(season, advent)
     if (before.season === 'winter') this.thaw()
