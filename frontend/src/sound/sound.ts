@@ -22,6 +22,7 @@ interface Running {
   noise: AudioBuffer
   motor: Motor
   stream: GainNode
+  rain: GainNode
   train: GainNode
   music: Music
 }
@@ -47,6 +48,7 @@ export class Sound {
     pace: 0,
   }
   private water = 0
+  private drops = 0
   private rails = 0
 
   /** Waits for the first tap or key, before which browsers allow no sound. */
@@ -104,6 +106,14 @@ export class Sound {
     r?.stream.gain.setTargetAtTime(volume * 0.3, r.ctx.currentTime, 0.3)
   }
 
+  /** The patter of rain, from 0 to 1. */
+  rain(volume: number) {
+    if (!volume && !this.drops) return
+    this.drops = volume
+    const r = this.heard
+    r?.rain.gain.setTargetAtTime(volume * 0.22, r.ctx.currentTime, 0.4)
+  }
+
   /** The rolling of a train, from 0 to 1. */
   train(volume: number) {
     if (!volume && !this.rails) return
@@ -148,6 +158,7 @@ export class Sound {
     this.stream(this.water)
     const r = this.heard
     r?.train.gain.setTargetAtTime(this.rails, r.ctx.currentTime, 0.1)
+    this.rain(this.drops)
   }
 
   private playMusic() {
@@ -164,6 +175,7 @@ export class Sound {
       effects = ctx.createGain(),
       loud = ctx.createGain(),
       stream = ctx.createGain(),
+      rain = ctx.createGain(),
       train = ctx.createGain()
     limit.threshold.value = -12
     limit.connect(ctx.destination)
@@ -174,6 +186,9 @@ export class Sound {
     stream.gain.value = 0
     stream.connect(effects)
     murmur(ctx, stream, noise)
+    rain.gain.value = 0
+    rain.connect(effects)
+    patter(ctx, rain, noise)
     train.gain.value = 0
     train.connect(effects)
     rolling(ctx, train, noise)
@@ -183,6 +198,7 @@ export class Sound {
       loud,
       noise,
       stream,
+      rain,
       train,
       motor: new Motor(ctx, effects, noise),
       music: new Music(ctx, loud),
@@ -218,6 +234,30 @@ export function murmur(
     // The two bands must not start at the same place of the noise.
     source.start(0, pace)
     wave.start()
+  }
+}
+
+/** Rain: a bright hiss of many drops and a softer one on roofs and leaves. */
+export function patter(
+  ctx: BaseAudioContext,
+  to: AudioNode,
+  noise: AudioBuffer,
+) {
+  for (const [hertz, share, start] of [
+    [4200, 0.5, 0.2],
+    [1100, 0.7, 1.1],
+  ]) {
+    const source = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      gain = ctx.createGain()
+    source.buffer = noise
+    source.loop = true
+    filter.type = 'bandpass'
+    filter.frequency.value = hertz
+    filter.Q.value = 0.5
+    gain.gain.value = share
+    source.connect(filter).connect(gain).connect(to)
+    source.start(0, start)
   }
 }
 

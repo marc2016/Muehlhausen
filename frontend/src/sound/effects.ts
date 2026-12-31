@@ -80,9 +80,50 @@ export const EFFECTS = {
       sharp: 2,
     })
   },
+  puddle: (kit) => {
+    hiss(kit, {
+      long: 0.18,
+      rise: 0.02,
+      volume: 0.6,
+      filter: 'bandpass',
+      hertz: [1300 * vary(0.2), 2600],
+    })
+    tone(kit, { long: 0.1, volume: 0.15, pitch: [420 * vary(0.2), 760] })
+  },
   wood: (kit) => {
     tone(kit, { long: 0.09, volume: 0.45, pitch: [240 * vary(0.08), 120] })
     hiss(kit, { long: 0.04, volume: 0.15, filter: 'lowpass', hertz: [900] })
+  },
+
+  /* Weather */
+  /** Rolls far away. */
+  thunder: (kit) => {
+    for (const [after, volume] of [
+      [0, 0.8],
+      [0.5, 0.55],
+      [1.1, 0.7],
+      [1.9, 0.35],
+    ])
+      hiss(kit, {
+        after: after * vary(0.2),
+        long: 1.5,
+        rise: 0.12,
+        volume,
+        filter: 'lowpass',
+        hertz: [190 * vary(0.2), 60],
+      })
+  },
+  /** The sharp start of thunder that is near. */
+  crack: (kit) => {
+    for (const after of [0, 0.07, 0.16])
+      hiss(kit, {
+        after,
+        long: 0.22,
+        volume: 0.6,
+        filter: 'lowpass',
+        hertz: [3200 * vary(0.3), 250],
+      })
+    tone(kit, { long: 0.7, volume: 0.5, pitch: [85, 32] })
   },
 
   /* At a camp */
