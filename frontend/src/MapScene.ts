@@ -15,6 +15,7 @@ import { type Camp, POSES } from './camp/camp'
 import { Camping } from './camp/camping'
 import { type Camper, CampView } from './camp/view'
 import { caption } from './gear/album'
+import { fromNumbers, Gaps, toNumbers } from './flowers/flowers'
 import { castAt, Gear, type GearSeen, NAMES } from './gear/gear'
 import { heldOf } from './gear/held'
 import {
@@ -44,7 +45,9 @@ import { Darkness, type Lamp } from './map/darkness'
 import { type Brush, Fireworks } from './map/fireworks'
 import { type Action, createHud, type Hud } from './map/hud'
 import { Clearing } from './map/clearing'
+import { Horses } from './map/horses'
 import { Life, SAID } from './map/life'
+import { Gullies } from './map/gullies'
 import { GameMap, type Item, M, type World } from './map/map'
 import type { Shows, Sign } from './map/minimap'
 import { landing } from './map/village'
@@ -72,7 +75,7 @@ import { pose } from './map/poses'
 import { drawStrike, Puddles, Rain, Splashes } from './map/rain'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
-import { Service } from './map/service'
+import { Service, SWEEPING } from './map/service'
 import { type Brush as Pen, Snow } from './map/snow'
 import { Stamina } from './map/stamina'
 import { Fallen, StreetSnow } from './map/streetsnow'
@@ -95,6 +98,7 @@ import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
 import { type ChatView, createChat } from './chat/panel'
 import { Connection } from './online/connection'
+import { type NameAt, Names } from './online/names'
 import { type Guest, Others } from './online/others'
 import { pedals } from './pad/pedals'
 import { Play } from './play/play'
@@ -112,6 +116,7 @@ import { bottleTasks, Chores, partyTasks } from './todo/chores'
 import { Todo } from './todo/todo'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
+import type { Vehicle } from './vehicles/parked'
 import { type Pocket, POCKETS } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
 import { Buses } from './vehicles/buses'
@@ -128,8 +133,21 @@ import { type Place, placesOf } from './navigation/places'
 import { marks } from './navigation/trail'
 import { type Being, HALT, HEARD, Traffic } from './vehicles/traffic'
 
+/** From the feet of somebody to where their name begins, in units. */
+const overhead = (man: Guest) =>
+  man.pose === POSES.sleep
+    ? 48
+    : 31 +
+      height(man) +
+      // An open umbrella is above the head.
+      (man.gear?.on && heldOf(man.gear.held) === 'umbrella' ? 14 : 0)
+
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
+/** So far the player reaches to pick a flower. */
+const REACH = 16
+/** From so many units away the saw of somebody else is heard. */
+const FAR_SAW = 400
 /** How the button for a jump on foot looks; the space bar does the same. */
 const JUMP = { label: 'Springen', button: 'B', elsewhere: true } as const
 /** On foot this button works while it is held, as the pedals do. */
@@ -197,6 +215,8 @@ const LEVER = {
 /** What the button of a helicopter says. */
 const FLIGHT = { start: 'Abheben', land: 'Landen', full: 'Kein Platz' }
 const SIREN = '. L: Blaulicht. H: Martinshorn'
+const HORSE_TRAILER =
+  '. F: Pferdeanhänger an- und abhängen, rückwärts heranfahren. H: hupen'
 
 /** What the button for a trailer or for the bed of a tow truck says. */
 const COUPLING = {
@@ -217,7 +237,10 @@ export class MapScene extends Scene {
   private map!: GameMap
   private man!: Walker
   private life!: Life
+  private horses!: Horses
   private undergrowth!: Undergrowth
+  /** Where the player has picked flowers. */
+  private readonly gaps = new Gaps()
   private store!: TextureStore
   private fleet!: Fleet
   private trains!: Trains
@@ -229,6 +252,9 @@ export class MapScene extends Scene {
   private removeCalls?: () => void
   /** What players clear themselves. */
   private clearing!: Clearing
+  /** Those who clean the streets all year. */
+  private sweepers!: Service
+  private gullies!: Gullies
   private navigation!: Navigation
   private jobs!: Jobs
   private jobButton?: ReturnType<typeof createJobButton>
@@ -255,6 +281,9 @@ export class MapScene extends Scene {
   /** Those of them who sit in a vehicle. */
   private seated = new Set<number>()
   private readonly guests = new Map<number, Shown>()
+  private names?: Names
+  /** How far above their vehicle the names of those in one are, in units. */
+  private readonly risen = new Map<NameAt['id'], number>()
   private removeNotes?: () => void
   private removeMenu?: () => void
   private debug?: Debug
@@ -312,10 +341,15 @@ export class MapScene extends Scene {
   /** Pictures of kites and floats, and what is painted under and above the night. */
   private readonly aloft = new Map<object, Shown>()
   private lines!: GameObjects.Graphics
+  /** The reins of the horses that somebody leads. */
+  private reins!: GameObjects.Graphics
   private sparks!: GameObjects.Graphics
   /** The round view through the binoculars. */
   private lens?: HTMLElement
   private sizzled = 0
+  /** Is the key held that uses the device, and when does the saw sound again? */
+  private gripping = false
+  private sawed = 0
   /** Is a picture being taken? */
   private shooting = false
   private stamina = new Stamina()
@@ -348,6 +382,8 @@ export class MapScene extends Scene {
   private readonly splashes = new Splashes()
   private puddles!: Puddles
   private readonly filled = new Map<object, Shown>()
+  /** The puddles over blocked gullies. */
+  private readonly blocked = new Map<object, Shown>()
   /** What the player sees; it follows what the weather is meant to be. */
   private weather!: Weather
   private meant!: Weather
@@ -429,9 +465,16 @@ export class MapScene extends Scene {
         Math.min(this.play.nearestFind(), this.treasures.nearest(this.man).far),
       buried: () => this.treasures.nearest(this.man).far < 14,
       work: (tool) => this.tools.work(tool),
+      saw: {
+        label: () => this.tools.saw.label(),
+        cut: (seconds) => this.tools.saw.cut(seconds),
+        release: () => this.tools.saw.release(),
+      },
+      holding: () => this.gripping || held.brake,
       bait: () => this.tools.bait(),
       lure: (at) => this.shoals.lure(at),
       release: (caught) => this.shoals.release(caught),
+      bouquet: () => toNumbers(this.play.game.bouquet ?? []),
       eat: (food) => {
         if (this.play.eat(food)) this.stamina.rest(SNACK)
       },
@@ -510,13 +553,23 @@ export class MapScene extends Scene {
       this,
       this.store,
       this.map,
-      (x, y) => this.fields.at(x, y).soil !== 'none',
+      (x, y) => this.gaps.has(x, y) || this.fields.at(x, y).soil !== 'none',
     )
     this.fleet = new Fleet(this, this.store, this.map, world)
     this.fields = new Fields(this.map)
     this.fieldsView = new FieldsView(this, this.store, this.fields)
     this.map.setNight(this.moment.night > 0.5)
     this.life = new Life(this.map, this.fleet)
+    this.horses = new Horses(
+      this.map,
+      this.life,
+      this.fleet,
+      (places) => {
+        this.play.game.horses = places
+        this.play.keep()
+      },
+      (text) => this.play.say(text),
+    )
     this.trains = new Trains(this.map)
     this.traffic = new Traffic(
       this.map,
@@ -569,6 +622,21 @@ export class MapScene extends Scene {
     this.fleet.others = this.post
     this.life.visitors = this.post.couriers
     this.fallen = new Fallen(this.clock)
+    this.sweepers = new Service(this.map, this.trains.closings(), SWEEPING)
+    let warned = -Infinity
+    this.gullies = new Gullies(this.map, this.sweepers, this.fleet.vehicles, {
+      freed: () => this.play.game.gullies?.last ?? [],
+      free: ({ id, x, y }) => {
+        this.play.freed(id)
+        this.splashes.burst(x, y, 1)
+      },
+      hurry: () => {
+        const now = performance.now()
+        if (now > warned + 8000)
+          this.play.say('Zu schnell! Fahr langsamer über den Gully.')
+        warned = now
+      },
+    })
     this.streets = this.service = undefined
     this.serve()
     this.ears = new Ears(sound, this.map)
@@ -576,6 +644,7 @@ export class MapScene extends Scene {
     // Above everything on the ground: the night and the lights in it.
     this.dark = new Darkness(this, 2e6)
     this.flakes = this.add.graphics().setDepth(2e6 + 0.5)
+    this.reins = this.add.graphics()
     this.lines = this.add.graphics().setDepth(1.55e6)
     this.sparks = this.add.graphics().setDepth(2e6 + 2)
     this.glow = this.add
@@ -594,7 +663,10 @@ export class MapScene extends Scene {
     this.input.keyboard!.on('keydown-H', this.horn, this)
     this.input.keyboard!.on('keydown-L', this.flash, this)
     this.input.keyboard!.on('keydown-G', this.lever, this)
-    this.input.keyboard!.on('keydown-T', this.useGear, this)
+    this.input.keyboard!.on('keydown-T', this.grip, this)
+    this.input.keyboard!.on('keyup-T', this.letGo, this)
+    // Whoever leaves the page may let go of the key unseen.
+    addEventListener('blur', this.letGo)
     this.input.keyboard!.on('keydown-Z', this.openCamp, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
@@ -647,6 +719,8 @@ export class MapScene extends Scene {
       ))
       this.online.onChat = (news) => chat.hear(news)
     }
+    if (session.account)
+      this.names = new Names(document.getElementById('game')!)
     if (wantsAdmin()) this.play.account()
     this.removeNotes = createNotes(
       document.querySelector('.hud-place')!,
@@ -673,6 +747,7 @@ export class MapScene extends Scene {
     this.settle()
     this.camping.update(Math.min(0.1, delta / 1000))
     this.gear.update(Math.min(0.1, delta / 1000), this.man, this.handsFree)
+    this.tools.update(Math.min(0.1, delta / 1000))
     if (this.gear.looking) {
       this.gear.look(x, y, Math.min(0.1, delta / 1000))
       x = y = 0
@@ -690,10 +765,12 @@ export class MapScene extends Scene {
     this.runTraffic(Math.min(0.1, delta / 1000))
     this.runTrains(Math.min(0.1, delta / 1000))
     this.runPost(Math.min(0.1, delta / 1000))
+    this.runGullies()
     meter.mark('Fahrzeuge')
     if (y < -Math.abs(x) && this.goIn()) return
     this.offer()
     meter.mark('Bewegung')
+    this.leadHorses(Math.min(0.1, delta / 1000))
     const { rain, snow, storm, grey } = this.weather
     Object.assign(this.life.air, {
       season: this.moment.season,
@@ -737,6 +814,7 @@ export class MapScene extends Scene {
       pose: this.camping.pose,
       jump: jumping(this.man) || undefined,
       aboard: this.fleet.aboard,
+      horses: this.horses.news,
     })
     this.drawFigure(this.figure, own.look, this.man, this.gearSeen)
     this.fleet.wear(own.look)
@@ -754,7 +832,9 @@ export class MapScene extends Scene {
     this.fleet.draw(this.view, this.coarse)
     // The pictures of the cars are drawn here when a train first comes into view.
     const trains = this.trains.view(this.view),
-      service = this.service?.view(this.view, this.fleet.snowy) ?? []
+      service = this.crews.flatMap((crew) =>
+        crew.view(this.view, this.fleet.snowy),
+      )
     meter.mark('Fahrzeuge')
     this.drawMoving(
       [
@@ -798,6 +878,7 @@ export class MapScene extends Scene {
     this.drawGear(time / 1000, Math.min(0.1, delta / 1000))
     this.drawLights(delta)
     meter.mark('Licht, Wasser, Schnee')
+    this.drawNames()
     this.hud.around(this.map, this.spot.x, this.spot.y, this.shows())
     meter.mark('Minikarte')
   }
@@ -835,9 +916,54 @@ export class MapScene extends Scene {
     })
     this.jobs.add(fireBrigade(village))
     this.jobs.add(police(village))
+    this.jobs.add({
+      name: 'sweeper',
+      kinds: ['sweeper'],
+      next: (from) => this.gullies.next(from),
+    })
     this.jobs.add(parcels(village, fleet, () => this.post.deliveries))
     this.jobButton?.remove()
     this.jobButton = createJobButton(this.jobs)
+  }
+
+  /** Moves the horses that somebody leads, and draws their reins. */
+  private leadHorses(seconds: number) {
+    const { horses, view, man } = this
+    horses.load(this.play.game.horses)
+    const led = horses.leading
+    horses.update(
+      seconds,
+      man,
+      this.walkers,
+      ({ x, y }) =>
+        x < view.x - 40 ||
+        y < view.y - 20 ||
+        x > view.x + view.w + 40 ||
+        y > view.y + view.h + 60,
+    )
+    // Whoever got into a car has let go of it.
+    if (led !== horses.leading) this.hud!.help(this.help())
+    this.reins.clear().fillStyle(0x8a2f28)
+    const { coarse } = this,
+      snap = (units: number) => Math.floor((units * PX) / coarse) * coarse
+    for (const [who, horse] of horses.reins(man, this.walkers)) {
+      const aside = [0, -1, 1, 0],
+        x = who.x + aside[who.side] * 5,
+        y = who.y - 13,
+        dx = horse.x + aside[horse.side] * 21 - x,
+        dy = horse.y - (horse.side ? 36 : 26) - y,
+        n = Math.ceil((Math.max(Math.abs(dx), Math.abs(dy)) * PX) / coarse)
+      this.reins.setDepth(Math.max(who.y, horse.y) + 0.1)
+      for (let i = 0; i <= n; i++) {
+        const t = i / (n || 1)
+        this.reins.fillRect(
+          snap(x + dx * t),
+          snap(y + dy * t + Math.sin(t * Math.PI) * 4),
+          coarse,
+          coarse,
+        )
+      }
+    }
   }
 
   /** Moves the cars of the villagers on, and lets the player have one. */
@@ -847,6 +973,8 @@ export class MapScene extends Scene {
       others: Being[] = life.creatures.filter(
         (c) => c.girth && !c.gone && c.height < 10 && !waiting.has(c),
       )
+    for (const [, { x, y }] of this.horses.reins(man, this.walkers))
+      others.push({ x, y })
     for (const [id, { x, y, gear }] of this.walkers) {
       if (this.seated.has(id)) continue
       others.push({ x, y, player: true })
@@ -861,7 +989,7 @@ export class MapScene extends Scene {
       this.view,
       this.moment.night,
       this.trains,
-      [...this.post.out, ...(this.service?.out ?? [])],
+      [...this.post.out, ...this.crews.flatMap(({ out }) => out)],
     )
     this.calls.update(seconds, man, this.view)
     const car = traffic.handed()
@@ -871,9 +999,14 @@ export class MapScene extends Scene {
       this.enter(car)
   }
 
+  /** All who work on the round through the streets. */
+  private get crews(): Service[] {
+    return this.service ? [this.service, this.sweepers] : [this.sweepers]
+  }
+
   /** Every part of the village that has tasks tells the to-do list about them here. */
   private listTasks() {
-    const { map, marks, treasures, fields, play, navigation } = this,
+    const { map, marks, treasures, fields, play, navigation, gullies } = this,
       chores = new Chores({
         map,
         marks,
@@ -894,6 +1027,10 @@ export class MapScene extends Scene {
       partyTasks(this.moment.rockets, this.clock.now(), rocketsOf(play.game)),
     )
     this.todo.add(() => bottleTasks(this.clock.real(), play.bottlesLeft))
+    // The one that the player has a job for is in the list already.
+    this.todo.add(() =>
+      gullies.tasks().filter(({ id }) => id !== this.jobs.current?.id),
+    )
     this.todoPanel = createTodoPanel({
       todo: this.todo,
       far: ({ x, y }) => Math.hypot(x - this.man.x, y - this.man.y) / M,
@@ -927,7 +1064,10 @@ export class MapScene extends Scene {
 
   /** All that drives by timetable and can be lent. */
   private get regulars(): Regular[] {
-    return [...this.post.deliveries, ...(this.service?.vehicles ?? [])]
+    return [
+      ...this.post.deliveries,
+      ...this.crews.flatMap(({ vehicles }) => vehicles),
+    ]
   }
 
   /** Lets the player have what drives by timetable, and clear the snow with it. */
@@ -942,10 +1082,25 @@ export class MapScene extends Scene {
       !!this.service && this.fallen.cover(this.service.spacing) > 0.15
   }
 
+  /** Gullies get blocked, and brushes free them. */
+  private runGullies() {
+    const { fleet, gullies } = this,
+      { driven } = fleet
+    gullies.update(
+      this.clock.real() / 1000,
+      driven?.kind === 'sweeper' ? driven : null,
+      fleet.sweepersOfOthers,
+    )
+    // Wheels splash, too.
+    if (driven && Math.abs(driven.speed) > 60 && Math.random() < 0.3)
+      if (gullies.at(driven.x, driven.y))
+        this.splashes.burst(driven.x, driven.y + 6, 0.5)
+  }
+
   /** Whoever drives by and hears the whistle stops. */
   private halt(at: { x: number; y: number }) {
     this.traffic.whistle(at)
-    this.service?.whistle(at, HEARD, HALT)
+    for (const crew of this.crews) crew.whistle(at, HEARD, HALT)
     for (const d of this.post.deliveries)
       if (Math.hypot(d.x - at.x, d.y - at.y) < HEARD) d.halt = HALT
   }
@@ -956,16 +1111,16 @@ export class MapScene extends Scene {
     // Nobody whistles at a helicopter in the air.
     trains.update(this.clock.real() / 1000, fleet.ridden?.high ? null : man)
     fleet.makeWay(trains, seconds)
-    const { service } = this
-    if (service) {
-      const now = this.clock.real() / 1000
-      this.fallen.update(now)
-      service.update(
+    const { crews } = this,
+      now = this.clock.real() / 1000
+    if (this.service) this.fallen.update(now)
+    for (const crew of crews) {
+      crew.update(
         now,
         fleet.ridden?.high ? null : (fleet.ridden ?? man),
         this.traffic.cars,
       )
-      fleet.makeWay(service, seconds)
+      fleet.makeWay(crew, seconds)
     }
     if (fleet.driven) ({ x: man.x, y: man.y } = fleet.driven)
     for (const who of fleet.ridden
@@ -973,7 +1128,7 @@ export class MapScene extends Scene {
       : [man, ...life.creatures]) {
       const ground = who === man ? fleet : this.map,
         part = who === man ? man : { x: who.x, y: who.y }
-      for (const danger of service ? [trains, service] : [trains]) {
+      for (const danger of [trains, ...crews]) {
         const way = danger.aside([part], seconds, (dx, dy) =>
           fits(ground, who.x + dx, who.y + dy),
         )
@@ -1015,7 +1170,12 @@ export class MapScene extends Scene {
     this.streets?.clear()
     this.streets = this.service = undefined
     if (!winter) return
-    this.service = new Service(this.map, this.trains.closings())
+    this.service = new Service(
+      this.map,
+      this.trains.closings(),
+      undefined,
+      this.sweepers.round,
+    )
     this.streets = new StreetSnow(
       this,
       this.store,
@@ -1223,10 +1383,10 @@ export class MapScene extends Scene {
       ...fleet.headlights(),
       ...this.trains.lamps(),
       ...this.post.lamps(),
+      ...this.crews.flatMap((crew) => crew.lamps()),
       ...this.jobs.shown.flatMap(
         (job) => job.lamps?.(performance.now() / 1000) ?? [],
       ),
-      ...(this.service?.lamps() ?? []),
       ...this.campView.lamps(
         this.camps,
         this.campers(),
@@ -1262,7 +1422,9 @@ export class MapScene extends Scene {
   }
 
   private inPuddle(x: number, y: number) {
-    return this.weather.wet > 0.3 && this.puddles.at(x, y)
+    return (
+      this.gullies.at(x, y) || (this.weather.wet > 0.3 && this.puddles.at(x, y))
+    )
   }
 
   private drawWeather(delta: number) {
@@ -1298,6 +1460,10 @@ export class MapScene extends Scene {
     const { weather, filled, man, tread } = this,
       seen = weather.wet > 0 && this.coarse <= 4
     this.drawMoving(seen ? this.puddles.view(this.view, -0.6) : [], filled)
+    this.drawMoving(
+      this.gullies.view(this.view, this.moment.season, -0.55),
+      this.blocked,
+    )
     for (const { image } of filled.values())
       image.setAlpha(0.85 * Math.min(1, weather.wet * 1.5))
     const foot = footOf(man),
@@ -1377,7 +1543,11 @@ export class MapScene extends Scene {
       [
         0xffa21c,
         0.5,
-        [...(this.service?.beacons() ?? []), ...this.clearing.beacons()],
+        [
+          ...this.crews.flatMap((crew) => crew.beacons()),
+          ...this.clearing.beacons(),
+          ...this.fleet.ambers(this.clock.real() / 1000),
+        ],
       ],
     ] as const)
       for (const [x, y] of lights)
@@ -1529,6 +1699,13 @@ export class MapScene extends Scene {
     const { deed } = this.jobs
     if (deed && !this.sitting)
       list.push({ label: deed.label, button: free(), run: () => deed.run() })
+    const horseDeeds = this.sitting ? [] : this.horses.deeds(man)
+    // With a horse in hand that comes first; else getting in does.
+    const horseFirst = () => {
+      if (horseDeeds.length)
+        list.push({ ...horseDeeds[0], button: free(), run: () => this.tend() })
+    }
+    if (this.horses.leading) horseFirst()
     if (
       !this.sitting &&
       !fleet.flying &&
@@ -1540,6 +1717,7 @@ export class MapScene extends Scene {
         button: fleet.ridden ? 'B' : deed ? 'L1' : free(),
         run: () => (fleet.ridden ? this.act() : this.getIn()),
       })
+    if (!this.horses.leading) horseFirst()
     if (!fleet.ridden)
       this.camping.deeds().forEach(({ label }, n) => {
         const button = free()
@@ -1559,6 +1737,14 @@ export class MapScene extends Scene {
         label: 'Streicheln',
         button: free(),
         run: () => this.pet(),
+      })
+    if (horseDeeds.length > 1 && free() !== 'B')
+      list.push({ ...horseDeeds[1], button: free() })
+    if (free() !== 'B' && this.flower)
+      list.push({
+        label: 'Pflücken',
+        button: free(),
+        run: () => this.pickFlower(),
       })
     const device = this.handsFree && this.gear.label(this.moment.night > 0.1)
     if (device)
@@ -1802,6 +1988,15 @@ export class MapScene extends Scene {
     )
   }
 
+  private grip() {
+    this.gripping = true
+    this.useGear()
+  }
+
+  private readonly letGo = () => {
+    this.gripping = false
+  }
+
   private useGear() {
     // The same key packs it up again.
     if (this.fleet.unpacked) this.fleet.stop()
@@ -1899,6 +2094,7 @@ export class MapScene extends Scene {
         gear: gear.seen,
         float: gear.float,
         biting: gear.biting,
+        cutting: this.cutting(gear.seen, man),
       })
     for (const [id, guest] of this.walkers)
       if (guest.gear?.on && !this.seated.has(id) && this.handsOf(guest))
@@ -1907,6 +2103,7 @@ export class MapScene extends Scene {
           gear: guest.gear,
           float:
             heldOf(guest.gear.held) === 'rod' ? castAt(water, guest) : null,
+          cutting: this.cutting(guest.gear, guest),
         })
     this.drawMoving(
       this.gearEffects.draw(
@@ -1920,6 +2117,7 @@ export class MapScene extends Scene {
       this.aloft,
     )
     for (const job of this.jobs.shown) job.paint?.(brush(lines), time)
+    this.hearSaws(holders, time)
     if (gear.on && gear.held === 'sparkler' && time > this.sizzled) {
       sound.effect('sizzle')
       this.sizzled = time + 0.07
@@ -1934,6 +2132,26 @@ export class MapScene extends Scene {
       lens.remove()
       this.lens = undefined
     }
+  }
+
+  /** Is somebody's running saw in a tree or a trunk? */
+  private cutting({ held, on }: GearSeen, man: Walker) {
+    return !!on && heldOf(held) === 'saw' && !!this.tools.target(man)
+  }
+
+  /** The nearest running saw can be heard. */
+  private hearSaws(holders: Map<string, Holder>, time: number) {
+    if (time < this.sawed) return
+    let loud = 0
+    for (const { man, gear } of holders.values())
+      if (gear.on && heldOf(gear.held) === 'saw')
+        loud = Math.max(
+          loud,
+          1 - Math.hypot(man.x - this.man.x, man.y - this.man.y) / FAR_SAW,
+        )
+    if (!loud) return
+    sound.effect('saw', loud)
+    this.sawed = time + 0.13
   }
 
   /** The corners around what the camera would take. */
@@ -1954,7 +2172,22 @@ export class MapScene extends Scene {
     this.ears.horn(this.fleet.driven)
   }
 
+  /** Does with a horse what can be done here. */
+  private tend(n = 0) {
+    const deed = this.horses.deeds(this.man)[n]
+    if (!deed) return
+    if (deed.label.endsWith('laden')) sound.effect('couple')
+    deed.run()
+    this.hud!.help(this.help())
+  }
+
   private couple() {
+    // On foot this key does the second thing: let go beside a trailer, or pet a horse.
+    if (!this.fleet.ridden && !this.sitting && !this.camping.busy) {
+      if (this.horses.deeds(this.man).length > 1) this.tend(1)
+      else if (!this.horses.leading) this.pet()
+      return
+    }
     if (this.fleet.coupling) sound.effect('couple')
     this.fleet.couple()
   }
@@ -1965,10 +2198,13 @@ export class MapScene extends Scene {
     else if (this.camping.busy) return
     else if (this.sitting) this.getUp()
     else if (this.jobs.deed) this.jobs.deed.run()
+    else if (this.horses.leading) this.tend()
     else if (this.regular || this.fleet.near(this.man)) this.getIn()
+    else if (this.horses.deeds(this.man).length) this.tend()
     else if (this.camping.deeds()[0]) this.deed(0)
     else if (this.seat) this.sit()
-    else this.pet()
+    else if (this.life.pettable(this.man)) this.pet()
+    else this.pickFlower()
   }
 
   private get sitting() {
@@ -1996,6 +2232,18 @@ export class MapScene extends Scene {
 
   private pet() {
     this.life.pettable(this.man)?.pet(this.man)
+  }
+
+  /** The flower that the player can pick. */
+  private get flower() {
+    return this.handsFree ? this.undergrowth.flower(this.man, REACH) : undefined
+  }
+
+  private pickFlower() {
+    const { flower } = this
+    if (!flower) return
+    this.gaps.add(flower.x, flower.y)
+    this.play.picked(flower.name)
   }
 
   /** What drives by timetable and stands or passes right here. */
@@ -2039,7 +2287,10 @@ export class MapScene extends Scene {
             tractor: ' Anhänger: rückwärts heranfahren',
             giant: ' Geräte: rückwärts heranfahren',
             tow: ' Autos aufladen: rückwärts heranfahren und halten',
+            offroader: ' Pferdeanhänger: rückwärts heranfahren',
+            pickup: ' Pferdeanhänger: rückwärts heranfahren',
             bus: ' An einer Haltestelle halten: Leute steigen ein und aus',
+            sweeper: ' Langsam über verstopfte Gullys fahren',
           }
         : {
             tractor:
@@ -2053,6 +2304,8 @@ export class MapScene extends Scene {
             skates: '. Leertaste: springen',
             bicycle: '. H: klingeln',
             car: '. H: hupen',
+            offroader: HORSE_TRAILER,
+            pickup: HORSE_TRAILER,
             combine: '. G: Vorsatz heben und senken. H: hupen',
             bus: '. An einer Haltestelle halten: Leute steigen ein und aus. H: hupen',
             fire: SIREN,
@@ -2062,6 +2315,7 @@ export class MapScene extends Scene {
             doctor: SIREN,
             tow: '. F: Auto auf- und abladen, rückwärts heranfahren und halten. H: hupen',
             kart: '. H: hupen',
+            sweeper: '. Langsam über verstopfte Gullys fahren. H: hupen',
           }
       return (
         (touch
@@ -2071,9 +2325,13 @@ export class MapScene extends Scene {
       )
     }
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
+    if (this.horses.leading)
+      return touch
+        ? 'Das Pferd läuft mit. Geh hinten an einen Pferdeanhänger, um es einzuladen.'
+        : 'Das Pferd läuft mit. E: loslassen, hinten an einem Pferdeanhänger einladen'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. P: Handy. J: Aufgaben. K: Job übernehmen. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. P: Handy. J: Aufgaben. K: Job übernehmen. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln, Blumen pflücken. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -2110,6 +2368,7 @@ export class MapScene extends Scene {
       this.hud!.help(
         `Im Dorfladen: Geh zu einem Regal und drück ${matchMedia('(pointer: coarse)').matches ? 'A' : 'E'}. Gerade gibt es: ${this.play.season}.`,
       )
+    this.names?.show([])
     this.scene.launch('house', visit)
     this.scene.sleep()
     return true
@@ -2276,11 +2535,16 @@ export class MapScene extends Scene {
     if (!device) return plain
     // The torch in hand is on when its light is.
     const on = !!(device === 'torch' ? gear!.lamp : gear?.on),
-      key = `${device}${on}`
+      flowers = device === 'bouquet' ? fromNumbers(gear!.flowers) : [],
+      key = `${device}${on}${flowers.join()}`
     let held = this.holding.get(plain)
     if (!held) this.holding.set(plain, (held = new Map()))
     let c = held.get(key)
-    if (!c) held.set(key, (c = carrying(plain, look, man.side, f, device, on)))
+    if (!c)
+      held.set(
+        key,
+        (c = carrying(plain, look, man.side, f, device, on, flowers)),
+      )
     return c
   }
 
@@ -2350,7 +2614,7 @@ export class MapScene extends Scene {
 
   /** All vehicles in the village but the player's own. */
   private rides(): Ride[] {
-    const { fleet, map, post, service } = this,
+    const { fleet, map, post, service, sweepers } = this,
       rides: Ride[] = []
     for (const v of fleet.vehicles) {
       const kind = rideKind(v.kind)
@@ -2362,6 +2626,9 @@ export class MapScene extends Scene {
       rides.push({ id: d, kind: 'post', x: d.x, y: d.y })
     service?.out.forEach(({ x, y }, i) =>
       rides.push({ id: `service${i}`, kind: 'service', x, y }),
+    )
+    sweepers.out.forEach(({ x, y }, i) =>
+      rides.push({ id: `sweeper${i}`, kind: 'sweeper', x, y }),
     )
     return rides
   }
@@ -2412,6 +2679,61 @@ export class MapScene extends Scene {
         this.hide(guest)
         this.guests.delete(id)
       }
+  }
+
+  /** Writes the nicknames above all players in view, on foot and in vehicles. */
+  private drawNames() {
+    const { names, others, walkers, fleet, man, view, risen } = this
+    if (!names) return
+    const all: NameAt[] = [],
+      size = this.cameras.main.zoom * PX * this.scale.zoom,
+      add = (
+        id: NameAt['id'],
+        name: string | undefined,
+        walker: Guest,
+        vehicle: Vehicle | null | undefined,
+        /** Room for the bar above the player's own head. */
+        more = 0,
+      ) => {
+        if (!name) return
+        let rise = overhead(walker) + more
+        if (vehicle) {
+          // Pictures of a vehicle that turns differ in height: the name glides.
+          const top = fleet.rise(vehicle),
+            before = risen.get(id) ?? top
+          risen.set(id, (rise = before + (top - before) * 0.2))
+        } else risen.delete(id)
+        // Whoever rides along is told late, but the vehicle is where it is seen.
+        const at = vehicle ?? walker,
+          x = (at.x - view.x) * size,
+          y = (at.y - rise - view.y) * size
+        if (
+          at.x > view.x - 12 &&
+          at.x < view.x + view.w + 12 &&
+          at.y > view.y &&
+          y < view.h * size
+        )
+          all.push({ id, name, x, y: y - 2 })
+      }
+    // Nothing is written on the dark screen before the village is drawn.
+    if (this.hidden === undefined) {
+      add(
+        'own',
+        (others.self !== null && others.name(others.self)) ||
+          session.account?.name,
+        { ...man, gear: this.gearSeen, pose: this.camping.pose },
+        fleet.ridden,
+        5 * this.coarse,
+      )
+      for (const [id, guest] of walkers)
+        add(
+          id,
+          others.name(id),
+          guest,
+          this.seated.has(id) ? fleet.drivenBy(guest.aboard ?? id) : null,
+        )
+    }
+    names.show(all)
   }
 
   /** Father Christmas and his sleigh, up in the air or on a roof. */
@@ -2799,7 +3121,9 @@ export class MapScene extends Scene {
     this.input.keyboard?.off('keydown-H', this.horn, this)
     this.input.keyboard?.off('keydown-L', this.flash, this)
     this.input.keyboard?.off('keydown-G', this.lever, this)
-    this.input.keyboard?.off('keydown-T', this.useGear, this)
+    this.input.keyboard?.off('keydown-T', this.grip, this)
+    this.input.keyboard?.off('keyup-T', this.letGo, this)
+    removeEventListener('blur', this.letGo)
     this.input.keyboard?.off('keydown-Z', this.openCamp, this)
     this.camping.close()
     this.campShown.clear()
@@ -2827,6 +3151,9 @@ export class MapScene extends Scene {
     this.players = null
     this.others.receive([], null, 0)
     this.guests.clear()
+    this.names?.remove()
+    this.names = undefined
+    this.risen.clear()
     this.removeNotes?.()
     this.removeMenu?.()
     this.removeMenu = undefined
@@ -2848,6 +3175,7 @@ export class MapScene extends Scene {
     this.living.clear()
     this.flying.clear()
     this.filled.clear()
+    this.blocked.clear()
     this.store.clear()
   }
 }

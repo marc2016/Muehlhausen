@@ -140,14 +140,23 @@ class VillageTests {
         avatars.set(account.id(), Map.of("skin", 4));
         Client anna = connect();
         int annaId = anna.id();
-        anna.await(m -> m.contains("\"looks\"") && m.contains("{\"id\":%d,\"avatar\":{\"skin\":4}}".formatted(annaId)));
+        anna.await(m -> m.contains("\"looks\"") && m.contains("{\"id\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":4}}".formatted(annaId)));
 
         Client ben = connect(accounts.register("Ben", "password"));
         int benId = ben.id();
-        ben.await(m -> m.contains("{\"id\":%d,\"avatar\":{\"skin\":4}},{\"id\":%d}".formatted(annaId, benId)));
+        ben.await(m -> m.contains("{\"id\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":4}},{\"id\":%d,\"name\":\"Ben\"}".formatted(annaId, benId)));
 
         village.dress(account.id(), Map.of("skin", 5));
-        ben.await(m -> m.contains("{\"id\":%d,\"avatar\":{\"skin\":5}}".formatted(annaId)));
+        ben.await(m -> m.contains("{\"id\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":5}}".formatted(annaId)));
+    }
+
+    @Test
+    void everybodyHearsANewName() throws Exception {
+        Client anna = connect();
+        int id = anna.id();
+        anna.await(m -> m.contains("{\"id\":%d,\"name\":\"Anna\"}".formatted(id)));
+        village.rename(account.id(), "Annä");
+        anna.await(m -> m.contains("{\"id\":%d,\"name\":\"Annä\"}".formatted(id)));
     }
 
     @Test
@@ -184,7 +193,7 @@ class VillageTests {
         anna.send(move(13, 23, 2));
         ben.await(shows(annaId, 13, 23, 2));
 
-        String gear = "\"gear\":{\"held\":7,\"on\":true,\"lamp\":true}}";
+        String gear = "\"gear\":{\"held\":7,\"on\":true,\"lamp\":true,\"flowers\":[6,7,6]}}";
         anna.send(move(14, 24, 2).replace("}", "," + gear));
         ben.await(m -> m.contains(gear));
 
@@ -194,6 +203,10 @@ class VillageTests {
 
         anna.send(move(16, 26, 2).replace("}", ",\"aboard\":" + benId + "}"));
         ben.await(m -> m.contains("\"y\":26.0,\"side\":2,\"aboard\":" + benId + "}"));
+
+        String horses = "\"horses\":{\"lead\":13,\"trailer\":8,\"inside\":[12,14]}}";
+        anna.send(move(17, 27, 2).replace("}", "," + horses));
+        ben.await(m -> m.contains(horses));
 
         ben.session.close();
         anna.await(m -> !m.contains("\"id\":" + benId + ","));
@@ -295,6 +308,16 @@ class VillageTests {
             assertThat(marks.add(account.id(), "hole", 0, 5000 + 50 * i, 5000).gone()).isEmpty();
         }
         assertThat(marks.add(account.id(), "hole", 0, 5500, 5000).gone()).containsExactly(first);
+    }
+
+    @Test
+    void sawdustTakesTheTrunkAway() {
+        Marks marks = new Marks(database);
+        marks.add(account.id(), "felled", 0, 6000, 6000);
+        long trunk = marks.add(account.id(), "trunk", 0, 6000, 6000).marks().getFirst().id();
+        assertThat(marks.add(account.id(), "sawdust", 0, 6000, 6000).gone()).containsExactly(trunk);
+        assertThat(marks.all().getFirst().marks()).filteredOn(mark -> mark.x() == 6000)
+            .extracting(Marks.Seen::kind).containsExactly("felled", "sawdust");
     }
 
     @Test
@@ -411,6 +434,7 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"pose\":-1}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"camp\":{\"x\":1,\"y\":1}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"gear\":{\"held\":-1}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"gear\":{\"held\":1,\"flowers\":[-1]}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":-1,\"angle\":0}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":\"NaN\"}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"trailer\":2}}",
@@ -418,6 +442,8 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"load\":{\"vehicle\":2,\"part\":2}}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"aboard\":0}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0},\"aboard\":2}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"horses\":{\"trailer\":1}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"horses\":{\"trailer\":1,\"inside\":[1,2,3,4,5]}}",
         "{\"type\":\"mark\"}",
         "{\"type\":\"say\"}",
         "{\"type\":\"mark\",\"kind\":\"house\",\"sort\":0,\"x\":1,\"y\":1}",

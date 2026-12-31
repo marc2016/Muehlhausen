@@ -1,7 +1,17 @@
 import { type Canvas, hash, type SeasonName } from '../map/art'
 import type { Item } from '../map/map'
-import { cleared, flower, hole, plantedTree, tipping, treeOf } from './look'
+import {
+  cleared,
+  flower,
+  hole,
+  plantedTree,
+  sawdust,
+  tipping,
+  treeOf,
+  trunk,
+} from './look'
 import { type Mark, type Marks, stageAt } from './marks'
+import { LAID, TRUNK } from './trunk'
 
 /** On the ground, below everything that stands. */
 const FLAT = -0.45
@@ -45,7 +55,26 @@ export class MarksView {
         age = marks.age(mark),
         seed = Math.floor(hash(x, y, 9) * 6)
       if (kind === 'hole') lie(mark, hole(), mark, 11)
-      else if (kind === 'cleared') {
+      else if (kind === 'sawdust')
+        items.push({
+          id: mark,
+          c: sawdust(),
+          x: Math.floor(x + TRUNK.from),
+          y: Math.floor(y - 8),
+          base: FLAT,
+        })
+      else if (kind === 'trunk') {
+        const c = trunk()
+        // Until then the whole tree falls.
+        if (age >= LAID)
+          items.push({
+            id: mark,
+            c,
+            x: Math.floor(x + TRUNK.from - 1),
+            y: Math.floor(y - c.h + 3),
+            base: y,
+          })
+      } else if (kind === 'cleared') {
         if (season === 'winter') lie(mark, cleared(seed), mark, 17)
       } else if (kind === 'flower')
         stand(mark, flower(sort, stageAt(age)), mark)

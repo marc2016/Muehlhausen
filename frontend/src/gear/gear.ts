@@ -21,6 +21,8 @@ export const DEVICES = [
   'skateboard',
   'skates',
   'umbrella',
+  'bouquet',
+  'saw',
 ] as const
 export type Device = (typeof DEVICES)[number]
 
@@ -40,6 +42,8 @@ export const NAMES: Record<Device, string> = {
   skateboard: 'Skateboard',
   skates: 'Inliner',
   umbrella: 'Regenschirm',
+  bouquet: 'Blumenstrauß',
+  saw: 'Motorsäge',
 }
 
 /** What others see of a player's devices. */
@@ -50,6 +54,8 @@ export interface GearSeen {
   on?: true
   /** Is the torch on? */
   lamp?: true
+  /** The numbers of the flowers in the bouquet in hand. */
+  flowers?: number[]
 }
 
 export interface Place {
@@ -58,6 +64,14 @@ export interface Place {
 }
 interface Standing extends Place {
   side: Side
+}
+
+export interface Saw {
+  label(): string
+  /** Saws on for so long. False if nothing is left to do here. */
+  cut(seconds: number): boolean
+  /** The player lets go of the button. */
+  release(): void
 }
 
 /** What the devices need from the village. */
@@ -78,6 +92,10 @@ export interface Surroundings {
   halt(): void
   /** What the shovel or the axe does where the player stands. */
   work(tool: 'shovel' | 'axe'): { label: string; run(): void }
+  /** What the running saw does where the player stands. */
+  saw: Saw
+  /** Is the button held that uses the device? */
+  holding(): boolean
   /** Is there a treasure right below the player? */
   buried(): boolean
   /** Calls a fish to the float; `near` if it swam close by. */
@@ -94,6 +112,8 @@ export interface Surroundings {
   launch(): void
   /** Rides off on what is in the bag. */
   ride(what: 'skateboard' | 'skates'): void
+  /** The numbers of the flowers in the player's bouquet. */
+  bouquet(): number[]
 }
 
 /** The detector notices things from so many units away: 60 metres. */
@@ -168,6 +188,8 @@ export class Gear {
   /** Has the player been told of the treasure below them? */
   private told = false
   private baited = false
+  /** Does the saw run because its button is held, and not after a click? */
+  private gripped = false
   /** What is after the hook. */
   private prey: Catch = 'boot'
 
@@ -184,7 +206,7 @@ export class Gear {
 
   /** What the button says, or null if there is nothing to do. */
   label(dark: boolean): string | null {
-    const { on, held } = this
+    const { around, on, held } = this
     if (held && isFood(held)) return DRINKS.includes(held) ? 'Trinken' : 'Essen'
     switch (held) {
       case 'pumpkins':
@@ -209,9 +231,11 @@ export class Gear {
         return 'Pfeifen'
       case 'shovel':
       case 'axe':
-        return this.around.work(held).label
+        return around.work(held).label
+      case 'saw':
+        return around.saw.label()
       case 'rocket':
-        return `Abfeuern (${this.around.rockets()})`
+        return `Abfeuern (${around.rockets()})`
       case 'skateboard':
         return 'Aufsteigen'
       case 'skates':
@@ -265,6 +289,11 @@ export class Gear {
         this.on = true
         this.wait = STROKE
         around.work(held).run()
+        break
+      case 'saw':
+        if (this.on) break
+        this.on = true
+        this.gripped = around.holding()
         break
       case 'rocket':
         if (this.on) break
@@ -346,19 +375,33 @@ export class Gear {
       this.wait <= 0
     )
       this.on = false
+    if (this.held === 'saw') this.run(seconds)
     if (this.held === 'detector') this.search()
     if (this.held === 'rod') this.fish(man)
   }
 
   /** What the others are told, or nothing if there is nothing to see. */
   get seen(): GearSeen | undefined {
-    const { held, on, lamp } = this
+    const { on, lamp } = this,
+      flowers = this.held === 'bouquet' ? this.around.bouquet() : [],
+      held = this.held === 'bouquet' && !flowers.length ? null : this.held
     if (!held && !lamp) return undefined
     return {
       ...(held && { held: numberOf(held) }),
       ...(on && { on }),
       ...(lamp && { lamp }),
+      ...(flowers.length && { flowers }),
     }
+  }
+
+  private run(seconds: number) {
+    const { around, gripped } = this
+    if (gripped ? around.holding() : around.saw.cut(seconds)) {
+      if (gripped) around.saw.cut(seconds)
+      return
+    }
+    this.on = false
+    around.saw.release()
   }
 
   private search() {

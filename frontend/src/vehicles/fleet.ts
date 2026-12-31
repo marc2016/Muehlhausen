@@ -42,6 +42,7 @@ import {
   spread,
 } from './haul'
 import { canLand, climb, fly, pad, ROTOR, rotor } from './helicopter'
+import { HORSES } from '../map/creatures'
 import { type Kind, type KindName, KINDS } from './kinds'
 import { type Clothes, clothes } from './rider'
 import { secondTones, withCompanion } from './companion'
@@ -79,6 +80,16 @@ function lower(v: Vehicle, down: boolean) {
   v.down = down
   v.size = down && wide ? wide : size
 }
+/** Whoever has horses behind them drives more calmly. */
+const gentle = ({ size, tows }: Vehicle): Drive =>
+  tows?.horses?.length
+    ? {
+        ...size,
+        speed: size.speed * 0.8,
+        offroad: size.offroad * 0.8,
+        power: size.power * 0.7,
+      }
+    : size
 const flies = (v: Vehicle) => !!(KINDS[v.kind] as Kind).flies
 const hasBlue = (v: Vehicle) => !!(KINDS[v.kind] as Kind).blue
 
@@ -166,7 +177,7 @@ export class Fleet implements Ground {
   private worn?: Clothes
   /** The cars on tow trucks, and which truck has them. */
   private readonly cargo = new Map<Vehicle, Vehicle>()
-  /** Tow trucks in all their shapes. */
+  /** Tow trucks and horse trailers in all their shapes. */
   private readonly shapes = new Map<string, Model>()
   /** The ropes of the winches. */
   private ropes?: GameObjects.Graphics
@@ -293,6 +304,13 @@ export class Fleet implements Ground {
     return this.driven ?? this.seat?.vehicle ?? null
   }
 
+  /** What the player with this id drives. */
+  drivenBy(id: number): Vehicle | null {
+    if (id === this.self) return this.driven
+    for (const [v, { driver }] of this.lent) if (driver === id) return v
+    return null
+  }
+
   /** The id of the player with whom this one rides along. */
   get aboard(): number | undefined {
     return this.seat?.driver
@@ -336,7 +354,9 @@ export class Fleet implements Ground {
     at: { x: number; y: number; angle: number },
     forgotten: (at: Vehicle) => boolean,
   ): Vehicle | null {
-    const idle = this.spare.filter((v) => !this.moved(v) && !this.cargo.has(v)),
+    const idle = this.spare.filter(
+        (v) => !this.moved(v) && !this.cargo.has(v) && !v.tows,
+      ),
       away = idle.filter((v) => v.x <= AWAY),
       list = away.length ? away : idle.filter(forgotten),
       car = list[Math.floor(Math.random() * list.length)]
@@ -444,6 +464,23 @@ export class Fleet implements Ground {
         (v === this.driven || this.lent.has(v) || this.hired.has(v))
       )
         yield v
+  }
+
+  /** The sweepers that other players drive. */
+  get sweepersOfOthers(): Vehicle[] {
+    return [...this.lent.keys()].filter(({ kind }) => kind === 'sweeper')
+  }
+
+  /** The yellow lights of the sweepers that somebody drives, in units. */
+  ambers(seconds: number): [number, number][] {
+    const { driven } = this,
+      own = driven?.kind === 'sweeper' ? [driven] : [],
+      [along, high] = KINDS.sweeper.amber,
+      side = Math.floor(seconds / 0.35) % 2 ? 5.5 : -5.5
+    return [...own, ...this.sweepersOfOthers].map((v) => {
+      const [x, y] = place(v, along, side)
+      return [x, y - high]
+    })
   }
 
   /** What the player drives, for the other players. */
@@ -966,7 +1003,7 @@ export class Fleet implements Ground {
       v.speed =
         Math.abs(v.speed) <= brake ? 0 : v.speed - Math.sign(v.speed) * brake
       drive(this, v, v.size, 0, 0, seconds, this.towed)
-    } else drive(this, v, v.size, x, y, seconds, this.towed)
+    } else drive(this, v, gentle(v), x, y, seconds, this.towed)
     if (v.load) carry(v, v.load)
   }
 
@@ -1096,7 +1133,7 @@ export class Fleet implements Ground {
     const truck = this.driven!
     for (const car of this.vehicles) {
       if (!(KINDS[car.kind] as Kind).towable) continue
-      if (this.moved(car) || this.cargo.has(car)) continue
+      if (this.moved(car) || this.cargo.has(car) || car.tows) continue
       const ground = seen(truck, car)
       if (!reaches(ground, car.size)) continue
       const load = loading(car, ground)
@@ -1146,12 +1183,15 @@ export class Fleet implements Ground {
   /** A trailer whose drawbar is at the hitch of the driven vehicle. */
   private trailer() {
     const v = this.driven!,
-      { hitch } = v.size
+      { hitch } = v.size,
+      weak = !!(KINDS[v.kind] as Kind).towable
     if (!hitch) return undefined
     const [x, y] = place(v, hitch, 0)
     return this.vehicles.find((t) => {
       const { eye } = t.size
       if (!eye || this.lent.has(t) || folded(v, t)) return false
+      // A car is not strong enough for farm machinery.
+      if (weak && !(KINDS[t.kind] as Kind).light) return false
       const [a, b] = place(t, eye, 0)
       return Math.hypot(a - x, b - y) < COUPLING
     })
@@ -1272,6 +1312,14 @@ export class Fleet implements Ground {
         continue
       this.show(v, near ? this.parts(v) : [], coarse)
     }
+  }
+
+  /** How far a vehicle reaches above its place, in units. */
+  rise(v: Vehicle): number {
+    return Math.max(
+      0,
+      ...this.parts(v).map(({ picture, y }) => v.y - y + (picture.rise ?? 0)),
+    )
   }
 
   private show(what: object, parts: Part[], coarse: number) {
@@ -1458,6 +1506,7 @@ export class Fleet implements Ground {
       hired = this.hired.has(v),
       own = v === this.driven || v === this.driven?.tows
     if (kind.bed) return this.truck(v, own || !!lent || hired)
+    if (kind.horses) return this.stable(v, kind.horses.model)
     if (!own && !lent && !hired) return ['empty', empty]
     if (snow && this.snowy) return ['snow', snow.model]
     if (up && !v.down) return ['up', up]
@@ -1468,6 +1517,19 @@ export class Fleet implements Ground {
     }
     const i = Math.floor((lent?.way ?? this.way) / STEP) % driven.length
     return [`driven${i}`, driven[i]]
+  }
+
+  /** A horse trailer with those horses that are in it. */
+  private stable(
+    { kind, horses = [], open = false }: Vehicle,
+    build: NonNullable<Kind['horses']>['model'],
+  ): [string, Model] {
+    const coats = horses.map((id) => id % HORSES.length),
+      name = `${coats.join('')},${open}`,
+      key = `${kind},${name}`
+    let model = this.shapes.get(key)
+    if (!model) this.shapes.set(key, (model = build(coats, open)))
+    return [name, model]
   }
 
   /** A tow truck with its bed where it is now, and with the car on it. */

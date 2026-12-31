@@ -243,6 +243,18 @@ test('whoever left is gone', () => {
   expect(others.at(200).size).toBe(0)
 })
 
+test('others have the names that the server tells', () => {
+  const others = new Others()
+  others.dress([{ id: 2, name: 'Änne' }, { id: 3 }])
+  expect([2, 3, 4].map((id) => others.name(id))).toEqual([
+    'Änne',
+    undefined,
+    undefined,
+  ])
+  others.dress([{ id: 2, name: 'Anna' }])
+  expect(others.name(2)).toBe('Anna')
+})
+
 test('nobody wears the clothes of the own figure', () => {
   for (let id = 0; id < 60; id++) {
     expect(lookOf(id)).toEqual(lookOf(id))

@@ -5,7 +5,7 @@ import type { Look } from '../map/art'
 import { fall, jump, jumping, SPEED, type Walker } from '../map/player'
 import { SPRINT } from '../map/stamina'
 import { wrap } from '../vehicles/drive'
-import type { Dressed, Player, Position, Ride } from './connection'
+import type { Dressed, HorseNews, Player, Position, Ride } from './connection'
 
 /** Others are shown this many milliseconds late, so that they move evenly. */
 const DELAY = 150
@@ -20,6 +20,7 @@ export interface Guest extends Walker {
   pose?: Pose
   /** The id of the driver with whom they ride along. */
   aboard?: number
+  horses?: HorseNews
 }
 
 interface Track {
@@ -67,8 +68,11 @@ export class Others {
   /** What each player looks like, and which avatar that is. */
   private looks = new Map<number, { look: Look; from: string }>()
 
-  /** Takes the avatars of all players; without one the game chooses the clothes. */
+  private names = new Map<number, string | undefined>()
+
+  /** Takes the names and avatars of all players; without one the game chooses the clothes. */
   dress(all: Dressed[]) {
+    this.names = new Map(all.map(({ id, name }) => [id, name]))
     this.looks = new Map(
       all.map(({ id, avatar }) => {
         const from = JSON.stringify(avatar ?? null),
@@ -83,6 +87,11 @@ export class Others {
         ]
       }),
     )
+  }
+
+  /** The nickname of a player. */
+  name(id: number): string | undefined {
+    return this.names.get(id)
   }
 
   look(id: number): Look {
@@ -101,10 +110,21 @@ export class Others {
       const track = this.tracks.get(id)
       if (track) track.heard.push({ ...at, time })
       else {
-        const { x, y, side, ride, gear, camp, pose, aboard } = at
+        const { x, y, side, ride, gear, camp, pose, aboard, horses } = at
         this.tracks.set(id, {
           heard: [{ ...at, time }],
-          walker: { x, y, side, ride, gear, camp, pose, aboard, step: 0 },
+          walker: {
+            x,
+            y,
+            side,
+            ride,
+            gear,
+            camp,
+            pose,
+            aboard,
+            horses,
+            step: 0,
+          },
         })
       }
     }
@@ -153,6 +173,7 @@ export class Others {
         camp: walker.camp,
         pose: walker.pose,
         aboard: walker.aboard,
+        horses: walker.horses,
       } = part > 0 ? to : from)
       walkers.set(id, walker)
     }

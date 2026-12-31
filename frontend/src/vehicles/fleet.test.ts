@@ -757,6 +757,8 @@ test('a player rides along with another one and gets out with them', () => {
   expect(fleet.near(man)).toBe(car)
   fleet.enter(car)
   expect(fleet).toMatchObject({ driven: null, ridden: car, aboard: 2 })
+  expect(fleet.drivenBy(2)).toBe(car)
+  expect(fleet.drivenBy(3)).toBeNull()
   expect(fleet.ride).toBeUndefined()
   for (let i = 0; i < 20; i++) {
     at.x += 10
@@ -883,4 +885,63 @@ test('nobody gets out in the air, and when the pilot is gone it is on the ground
   expect(next(null).out).toBe(true)
   expect(car).toMatchObject({ x: 600, y: 600, high: 0 })
   expect(Math.hypot(man.x - 600, man.y - 600)).toBeLessThan(80)
+})
+
+test('an off-roader pulls a small horse trailer, but nothing heavier', () => {
+  const fleet = meadow(),
+    [car] = fleet.vehicles,
+    { size } = KINDS.offroader,
+    puller: Vehicle = { ...car, kind: 'offroader', size },
+    behind = (kind: 'horseBox' | 'horseVan' | 'tipper'): Vehicle => {
+      const own = KINDS[kind].size
+      return {
+        ...car,
+        kind,
+        size: own,
+        x: car.x + Math.cos(car.angle) * (size.hitch! - own.eye!),
+        y: car.y + Math.sin(car.angle) * (size.hitch! - own.eye!),
+      }
+    }
+  fleet.vehicles.splice(0, 1, puller)
+  fleet.enter(puller)
+  for (const [kind, can] of [
+    ['tipper', false],
+    ['horseVan', false],
+    ['horseBox', true],
+  ] as const) {
+    fleet.vehicles.splice(1, 1, behind(kind))
+    expect(fleet.coupling, kind).toBe(can ? 'hitch' : null)
+  }
+  fleet.couple()
+  expect(puller.tows?.kind).toBe('horseBox')
+
+  const topSpeed = () => {
+    Object.assign(puller, { x: 400, y: 400, angle: 0, speed: 0 })
+    for (let i = 0; i < 240; i++) fleet.drive(1, 0, 1 / 60)
+    return puller.speed
+  }
+  const empty = topSpeed()
+  puller.tows!.horses = [0]
+  expect(topSpeed()).toBeLessThan(empty * 0.9)
+})
+
+test('a tractor pulls the large horse trailer', () => {
+  const fleet = meadow(),
+    [first] = fleet.vehicles,
+    { size } = KINDS.tractor,
+    tractor: Vehicle = { ...first, kind: 'tractor', size, tows: undefined },
+    own = KINDS.horseVan.size,
+    reach = size.hitch! - own.eye!,
+    van: Vehicle = {
+      ...first,
+      kind: 'horseVan',
+      size: own,
+      x: first.x + Math.cos(first.angle) * reach,
+      y: first.y + Math.sin(first.angle) * reach,
+    }
+  fleet.vehicles.splice(0, 1, tractor, van)
+  fleet.enter(tractor)
+  expect(fleet.coupling).toBe('hitch')
+  fleet.couple()
+  expect(tractor.tows).toBe(van)
 })

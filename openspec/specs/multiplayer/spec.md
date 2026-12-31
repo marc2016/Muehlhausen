@@ -135,6 +135,29 @@ All players on the map SHALL see a vehicle that somebody pushes aside at its new
 - **WHEN** a player pushes a parked car down the street
 - **THEN** the others see it slide and stand where it was left
 
+### Requirement: Players have their names above them
+On the map the game SHALL show the nickname of every player in view above their figure or vehicle, the own one included. The names SHALL keep their size at every zoom, SHALL NOT be covered by night or weather, and SHALL NOT cover each other. The server SHALL NOT tell players the mail address of others.
+
+#### Scenario: Another player walks by
+- **WHEN** a player sees another one on the map
+- **THEN** the nickname of the other is above that figure and moves with it
+
+#### Scenario: Another player drives
+- **WHEN** the other gets into a vehicle
+- **THEN** the name is above the vehicle
+
+#### Scenario: Two players in one place
+- **WHEN** two players stand in the same place
+- **THEN** both names can be read, one above the other
+
+#### Scenario: An admin changes a name
+- **WHEN** an admin gives a player who is in the village another name
+- **THEN** everybody sees the new name without reloading
+
+#### Scenario: Playing without an account
+- **WHEN** the game runs without a server
+- **THEN** there is no name above the figure
+
 ### Requirement: Two players ride in one vehicle
 The game SHALL let a player on foot get in beside another player who drives, by the same key and button as for getting in, when the vehicle stands or rolls slowly, has a second seat and that seat is free. Whoever rides along SHALL move with the vehicle and SHALL NOT be able to steer it. All players SHALL see both people in the vehicle, each in their own clothes.
 
@@ -164,3 +187,10 @@ Whoever rides along SHALL be able to get out as soon as the vehicle is slow, and
 #### Scenario: Driver does not stop
 - **WHEN** a player wants to get out and the driver drives on
 - **THEN** the player stands beside the road three seconds later
+
+### Requirement: Players see the horses of others
+The game SHALL show the horse that another player leads, and the horses in a trailer that another player loaded, unloaded or pulls. The server SHALL pass this on and close connections that send more horses than fit into a trailer.
+
+#### Scenario: Another player loads a horse
+- **WHEN** another player leads a horse into a trailer and drives away with it
+- **THEN** the player sees the horse walk behind them and then stand in the trailer, and it is missing from the pasture

@@ -1,6 +1,8 @@
 import { HEADINGS, paint, type Picture } from '../vehicles/model'
 import type { Regular } from '../vehicles/loans'
+import type { Model, Tones } from '../vehicles/model'
 import { gritter, SERVICE, smallGritter } from '../vehicles/service'
+import { SWEEPER_LIGHTS, SWEEPER_TONES, SWEEPERS } from '../vehicles/sweeper'
 import { type Look, mk } from './art'
 import type { Car } from './creatures'
 import type { Lamp } from './darkness'
@@ -30,13 +32,25 @@ const BRAKE = 50
 const STAND = 9
 /** Half of what it takes across the street. */
 const HALF = 15
+/** A sweeper drives up to so much further to the right than the round leads. */
+export const KERB = 6
 /** So far ahead everyone but the player gets out of the way. */
 const AHEAD = 16
 /** The yellow lights take turns after so many seconds. */
 const FLASH = 0.35
 
-/** The shapes, and where they are from the point on the round to their ends. */
-const SHAPES = [
+/** A shape, and where it is from the point on the round to its ends. */
+interface Shape {
+  models: Model[]
+  shift: number
+  front: number
+  rear: number
+  beacon: number[]
+  /** Where it throws salt, if it does. */
+  disc?: number
+}
+
+const SHAPES: Shape[] = [
   {
     models: [gritter(false), gritter(true)],
     shift: 0,
@@ -67,12 +81,53 @@ const DRIVER: Look = {
   hat: '#ee7414',
 }
 
+/** Those who do the same work on the round. */
+interface Crew {
+  /** Their names in `Fleet.regulars` begin with this. */
+  name: string
+  count: number
+  shapes: Shape[]
+  tones: Record<string, Tones>
+  look: Look
+  /** They drive in the middle between two of those who clear the snow. */
+  between?: true
+  /** They keep to the kerb where the street is wide. */
+  kerb?: true
+}
+
+const WINTER: Crew = {
+  name: 'plough',
+  count: VEHICLES,
+  shapes: SHAPES,
+  tones: SERVICE,
+  look: DRIVER,
+}
+
+/** The sweepers, which clean the streets all year. */
+export const SWEEPING: Crew = {
+  name: 'sweeper',
+  count: 2,
+  shapes: [
+    {
+      models: SWEEPERS.driven,
+      shift: 0,
+      front: 29,
+      rear: -29,
+      beacon: SWEEPER_LIGHTS,
+    },
+  ],
+  tones: SWEEPER_TONES,
+  look: { ...DRIVER, hat: undefined },
+  between: true,
+  kerb: true,
+}
+
 interface Vehicle extends Regular {
   id: object
   /** The salt behind it, and the snow beside its blade. */
   salt: object
   snow: object
-  shape: (typeof SHAPES)[number]
+  shape: Shape
   spot: Spot
   /** How far behind its timetable it is, and how long it has been waiting. */
   late: number
@@ -93,37 +148,52 @@ const close = (
 ) => Math.hypot(a.x - b.x, a.y - b.y) < far
 
 /**
- * The vehicles that clear the streets in winter. As with the trains their
+ * The vehicles that clear the streets, of snow or of dirt. As with the trains their
  * place follows from the time alone, but they wait for the player.
  */
 export class Service {
   readonly round: Round
   /** So many seconds after one vehicle the next one comes. */
   readonly spacing: number
+  private readonly map: GameMap
   private readonly closings: Closing[]
+  private readonly crew: Crew
+  /** How much later than the first of the winter service the first one comes. */
+  private readonly shift: number
   readonly vehicles: Vehicle[]
   private time = 0
   private player: Part | null = null
   private readonly pictures = new Map<string, Picture>()
 
-  constructor(map: GameMap, closings: Closing[] = []) {
+  /** Two crews can share a `round`; then they never meet on the same lane. */
+  constructor(
+    map: GameMap,
+    closings: Closing[] = [],
+    crew: Crew = WINTER,
+    round?: Round,
+  ) {
+    this.map = map
     this.closings = closings
+    this.crew = crew
     const turns = (length: number) =>
       Math.max(1, Math.round(length / PACE / VEHICLES / TRAINS))
-    this.round = new Round(
-      map,
-      (length) => TRAINS * turns(length) * VEHICLES,
-      closings,
-    )
-    this.spacing = this.round.period / VEHICLES
+    this.round =
+      round ??
+      new Round(map, (length) => TRAINS * turns(length) * VEHICLES, closings)
+    this.spacing = this.round.period / crew.count
+    // Whole rounds of the trains, as the timetable at the crossing depends on them
+    this.shift = crew.between
+      ? TRAINS * Math.floor(this.round.period / VEHICLES / TRAINS / 2)
+      : 0
     this.vehicles = Array.from(
-      { length: this.round.length ? VEHICLES : 0 },
+      { length: this.round.length ? crew.count : 0 },
       (_, i) => this.make(i),
     )
   }
 
   private make(i: number): Vehicle {
-    const shape = SHAPES[i % SHAPES.length],
+    const { crew } = this,
+      shape = crew.shapes[i % crew.shapes.length],
       size = { length: shape.front - shape.rear, width: 2 * HALF },
       closings = () => this.closings,
       now = () => this.time,
@@ -139,8 +209,8 @@ export class Service {
         halt: 0,
         polite: 0,
         gone: null,
-        name: `plough${i}`,
-        look: DRIVER,
+        name: `${crew.name}${i}`,
+        look: crew.look,
         size,
         here: true,
         walker: null,
@@ -198,7 +268,7 @@ export class Service {
   ) {
     this.time = time
     this.vehicles.forEach((v, i) => {
-      v.spot = this.round.at(this.phase(i))
+      v.spot = this.where(i)
       // The round goes on as if it had never been away.
       if (v.away) {
         v.late = Math.max(0, v.late - seconds * HURRY)
@@ -226,9 +296,22 @@ export class Service {
         0,
         Math.min(LATEST, v.late + seconds * (pace < 1 ? 1 - pace : -HURRY)),
       )
-      v.spot = this.round.at(this.phase(i))
+      v.spot = this.where(i)
       if (pace < 0.1) v.spot.speed = 0
     })
+  }
+
+  /** Where a vehicle is at this moment. */
+  private where(i: number): Spot {
+    const spot = this.round.at(this.phase(i))
+    if (!this.crew.kerb) return spot
+    const right = Math.max(
+      0,
+      Math.min(KERB, -this.map.edge(1, spot.x, spot.y) - HALF),
+    )
+    spot.x -= Math.sin(spot.angle) * right
+    spot.y += Math.cos(spot.angle) * right
+    return spot
   }
 
   /** The vehicles as others on the street see them. */
@@ -259,7 +342,7 @@ export class Service {
   /** The time on the round at which a vehicle is. */
   private phase(i: number) {
     return mod(
-      this.time - i * this.spacing - this.vehicles[i].late,
+      this.time - this.shift - i * this.spacing - this.vehicles[i].late,
       this.round.period,
     )
   }
@@ -394,12 +477,18 @@ export class Service {
           Math.round((spot.angle / Math.PI / 2) * HEADINGS),
           HEADINGS,
         ),
-        kind = i % SHAPES.length,
-        p = this.keep(`${kind},${heading},${busy}`, () =>
-          paint(shape.models[+busy], heading, SERVICE),
+        { shapes, tones } = this.crew,
+        // The brushes turn while it moves.
+        frame =
+          shape.disc === undefined
+            ? Math.floor(spot.speed < 8 ? 0 : this.time * 10) %
+              shape.models.length
+            : +busy,
+        p = this.keep(`${i % shapes.length},${heading},${frame}`, () =>
+          paint(shape.models[frame], heading, tones),
         )
       items.push({ id: v.id, c: p.canvas, x: x - p.dx, y: y - p.dy, base: y })
-      if (spot.speed < 8) return
+      if (spot.speed < 8 || shape.disc === undefined) return
       items.push(
         ...spray(
           v,

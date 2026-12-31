@@ -262,9 +262,30 @@ const FLOWERS = {
     },
     leafy: true,
   },
+  // These bloom in the snow.
+  christmasrose: { stems: 5, tall: 4, bloom: flat('#fdeef0', '#d8c43a') },
+  snowdrop: {
+    stems: 6,
+    tall: 4,
+    bloom: (g, x, y) => {
+      R(g, x, y - 1, 0.5, 0.5, '#7cc75a')
+      R(g, x - 0.5, y - 0.5, 1.5, 1.5, '#ffffff')
+      R(g, x - 1, y + 0.5, 0.5, 0.5, '#dfe8f4')
+      R(g, x + 1, y + 0.5, 0.5, 0.5, '#dfe8f4')
+    },
+  },
 } satisfies Record<string, Flower>
 
-type FlowerName = keyof typeof FLOWERS
+export type FlowerName = keyof typeof FLOWERS
+
+/** Paints a single flower of a kind, without its stem. */
+export const blossom = (
+  g: Ctx,
+  name: FlowerName,
+  x: number,
+  y: number,
+  i: number,
+) => (FLOWERS[name] as Flower).bloom(g, x, y, i, i)
 
 function flower(
   g: Ctx,
@@ -773,9 +794,11 @@ export const WOODY: ReadonlySet<PlantName> = new Set<PlantName>([
   'log',
 ])
 
+export const isFlower = (name: PlantName): name is FlowerName => name in FLOWERS
+
 /** Insects come to these. */
 export const inBloom = (name: PlantName, season: SeasonName) =>
-  name in FLOWERS ||
+  isFlower(name) ||
   ((name === 'bramble' || name === 'rose') && season === 'sommer')
 
 /** How many pictures there are of each plant. */

@@ -32,6 +32,9 @@ export interface Vehicle extends Motion {
   high?: number
   /** ... or on its way up, else down. */
   aloft?: boolean
+  /** The horses in a trailer by their numbers, and whether its ramp is down. */
+  horses?: readonly number[]
+  open?: boolean
   /** The car on its bed, for a tow truck. */
   load?: Load
 }
@@ -159,6 +162,8 @@ export const regulars = (): Map<string, Vehicle> =>
         ]),
         ['van', 'parcelVan'],
         ['bike', 'postBike'],
+        ['sweeper0', 'sweeper'],
+        ['sweeper1', 'sweeper'],
       ] as [string, KindName][]
     ).map(([id, kind], i) => [
       id,
@@ -284,6 +289,19 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       if (!tractor.tows) add(kind, left + 70, front + 30, 0, colour)
     }
   }
+  // On the farm beside the horses stand the trailers for them: two behind cars, the
+  // large one for the tractor in front of the barn.
+  for (const [car, trailer, x, y] of [
+    ['offroader', 'horseBox', 747.5, 642],
+    ['pickup', 'horseCart', 754.5, 643],
+  ] as const) {
+    const puller = add(car, x * M, y * M, -DOWN, 0)
+    if (!puller) continue
+    const { hitch } = puller.size,
+      { eye } = KINDS[trailer].size
+    puller.tows = add(trailer, puller.x, puller.y - hitch! + eye!, -DOWN, 0)
+  }
+  add('horseVan', 768 * M, 651 * M, -DOWN, 0)
   // The machines stand in rows on their fields.
   for (const [kind, x, y] of PARK) add(kind, x * M, y * M, -DOWN, 0)
   // A bus waits at the stop in the Werler Straße, a fire engine at the station
@@ -306,5 +324,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   add('kart', 830 * M, 780 * M, 0, 2)
   for (const [i, colour] of [0, 1, 2].entries())
     add('kart', (270 + i * 4) * M, 668 * M, -DOWN, colour)
+  // A street sweeper stands down the street from the start.
+  add('sweeper', 868.6 * M, 795 * M, -DOWN - 0.38, 0)
   return all
 }

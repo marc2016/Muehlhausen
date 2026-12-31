@@ -563,6 +563,29 @@ export const EFFECTS = {
       hertz: [1500 * vary(0.15)],
     })
   },
+  /** A piece of the running engine; the next one follows before it ends. */
+  saw: (kit) => {
+    const hertz = 118 * vary(0.05)
+    for (const [times, volume] of [
+      [1, 0.16],
+      [2.02, 0.09],
+    ])
+      tone(kit, {
+        long: 0.2,
+        rise: 0.03,
+        volume,
+        type: 'sawtooth',
+        pitch: [hertz * times],
+        dull: 1800,
+      })
+    hiss(kit, {
+      long: 0.18,
+      rise: 0.04,
+      volume: 0.14,
+      filter: 'bandpass',
+      hertz: [2400 * vary(0.1)],
+    })
+  },
   timber: (kit) => {
     for (const after of [0, 0.16, 0.28, 0.4])
       tone(kit, { after, long: 0.05, volume: 0.25, pitch: [700, 260] })
