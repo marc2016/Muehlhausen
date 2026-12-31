@@ -1016,19 +1016,23 @@ export class MapScene extends Scene {
     this.gear.stop()
     this.lens?.remove()
     this.lens = undefined
-    this.hud!.actions([
-      {
-        ...JUMP,
-        run: () => (this.scene.get('house') as HouseScene).jump(),
-      },
-      RUN,
-    ])
+    const offer = (more: Action[]) =>
+      this.hud!.actions([
+        {
+          ...JUMP,
+          run: () => (this.scene.get('house') as HouseScene).jump(),
+        },
+        RUN,
+        ...more,
+      ])
+    offer([])
     this.ears.leave()
     sound.effect('door')
     const visit: Visit = {
       ...door,
       night: this.moment.night > 0.5,
       stamina: this.stamina,
+      offer,
     }
     this.scene.launch('house', visit)
     this.scene.sleep()

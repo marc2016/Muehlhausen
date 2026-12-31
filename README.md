@@ -57,13 +57,14 @@ curl -fsSLO https://raw.githubusercontent.com/marc2016/Muehlhausen/main/deploy/i
 sh install.sh
 ```
 
-The script asks a few questions, such as the folder, the version and the port, and then
-starts the game with its database. By default it answers on port 8081. Afterwards, in the
-installation folder:
+The script opens a menu. Installing asks a few questions, such as the folder, the version
+and the port, and then starts the game with its database. By default it answers on port
+8081. Run `sh install.sh` again later to manage the game: update, back up, restore, change
+settings, start and stop. The same works without it, in the installation folder:
 
 | Command                   | What it does                                                         |
 | ------------------------- | -------------------------------------------------------------------- |
-| `sh update.sh`            | shows a menu to update, back up, restore and see logs; Enter updates |
+| `sh update.sh`            | shows the menu that manages the game; Enter updates                  |
 | `sh backup.sh`            | writes a backup of the database and the settings                     |
 | `sh restore.sh <archive>` | puts a backup back, after asking                                     |
 
