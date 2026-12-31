@@ -107,6 +107,12 @@ const BUDGET = 6
 const PUSH = 60
 const SLOWEST = 15
 const FASTEST = 85
+/** Vehicles are sorted into squares of this size, in units. */
+const CELL = 128
+/** More squares than there are in a row, also for what is off the map. */
+const ROW = 1 << 20
+/** No vehicle gets this far within one picture. */
+const DRIFT = 24
 /** The others hear for so many seconds where a pushed vehicle is. */
 const TOLD = 2
 /** The server takes no more pushed vehicles at once. */
@@ -181,13 +187,25 @@ export class Fleet implements Ground {
     return this.shut(this.vehicles, x, y)
   }
 
-  /** What is in the way around a place, as long as nothing moves. */
-  around(x: number, y: number, far: number): Obstacles {
-    const close = this.vehicles.filter(({ x: a, y: b, size }) => {
-      const reach = far + size.length + size.width
-      return Math.abs(a - x) <= reach && Math.abs(b - y) <= reach
-    })
-    return { blocked: (a, b) => this.shut(close, a, b) }
+  /** The vehicles sorted by place, as long as none moves further than `DRIFT`. */
+  sorted(): Obstacles {
+    const cells = new Map<number, Vehicle[]>(),
+      cell = (a: number) => Math.floor(a / CELL),
+      none: Vehicle[] = []
+    for (const v of this.vehicles) {
+      const far = (v.size.length + v.size.width) / 2 + DRIFT
+      for (let j = cell(v.y - far); j <= cell(v.y + far); j++)
+        for (let i = cell(v.x - far); i <= cell(v.x + far); i++) {
+          const key = j * ROW + i,
+            there = cells.get(key)
+          if (there) there.push(v)
+          else cells.set(key, [v])
+        }
+    }
+    return {
+      blocked: (x, y) =>
+        this.shut(cells.get(cell(y) * ROW + cell(x)) ?? none, x, y),
+    }
   }
 
   private shut(vehicles: Vehicle[], x: number, y: number) {
@@ -209,7 +227,7 @@ export class Fleet implements Ground {
   /** Is any vehicle here, whoever drives it? */
   taken(x: number, y: number) {
     return this.vehicles.some(
-      (v) => !v.high && !this.cargo.has(v) && distance(v, v.size, x, y) <= 0,
+      (v) => covers(v, v.size, x, y) && !v.high && !this.cargo.has(v),
     )
   }
 

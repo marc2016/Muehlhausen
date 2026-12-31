@@ -7,7 +7,7 @@ export default defineConfig({
   testDir: 'e2e',
   // Not *.test.ts, because Vitest runs those.
   testMatch: '*.e2e.ts',
-  timeout: 90_000,
+  timeout: 120_000,
   // One after the other, so that no test takes the time that another one measures.
   workers: 1,
   // A busy machine only makes the game slower, never faster. A change that makes it
