@@ -202,8 +202,13 @@ export class Fleet implements Ground {
 
   /** Is any vehicle here, whoever drives it? */
   taken(x: number, y: number) {
-    return this.all.some(
-      (v) => !v.high && !this.cargo.has(v) && distance(v, v.size, x, y) <= 0,
+    const here = (v: Vehicle) =>
+      !v.high && !this.cargo.has(v) && distance(v, v.size, x, y) <= 0
+    // Asked for many places, so without a list of its own.
+    return (
+      this.vehicles.some(here) ||
+      (!!this.own && here(this.own)) ||
+      [...this.bags.values()].some(here)
     )
   }
 
