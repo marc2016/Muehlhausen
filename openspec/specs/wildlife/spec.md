@@ -29,7 +29,7 @@ Birds, hares and squirrels SHALL live where they would in reality and flee from 
 - **THEN** it runs to its tree and climbs up
 
 ### Requirement: Ducks swim on the streams
-Ducks SHALL swim on streams and ponds and SHALL NOT leave the water.
+Ducks SHALL swim on streams and ponds, also below narrow bridges, and no part of them SHALL reach over the bank.
 
 #### Scenario: Come close to a duck
 - **WHEN** a player comes close to a duck

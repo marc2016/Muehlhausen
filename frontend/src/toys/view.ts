@@ -1,5 +1,7 @@
 import type { Lamp } from '../map/darkness'
-import type { Item } from '../map/map'
+import type { GameMap, Item } from '../map/map'
+import { half } from '../map/art'
+import { beneath } from '../map/beneath'
 import { FLAME, floating, LINE, raceLine, type Turn } from './look'
 import { linesOf, type Swimming, type Toys, type Trip } from './toys'
 
@@ -34,11 +36,13 @@ export class ToysView {
   /** How well each toy that is shown can be seen. */
   readonly faint = new Map<object, number>()
   private readonly toys: Toys
+  private readonly map: GameMap
   private readonly lines: Item[]
   private shown: { trip: Trip; at: Swimming; turn: Turn }[] = []
 
   constructor(toys: Toys) {
     this.toys = toys
+    this.map = toys.streams.map
     this.lines = linesOf(toys.streams).map(({ text, x, y, flow }) => {
       const line = raceLine(text, flow)
       return {
@@ -65,16 +69,24 @@ export class ToysView {
     for (const [trip, at] of this.toys.swimming()) {
       if (!near(at.x, at.y)) continue
       const turn = turnOf(at.angle),
-        bob = Math.sin(time * 2.2 + trip.mark.x) > 0.3 ? 0.5 : 0
+        beat = time * 1.7 + trip.mark.x,
+        x = half(at.x - LINE.x),
+        y = half(at.y - LINE.y + (Math.sin(beat) > 0.3 ? 0.5 : 0)),
+        c = beneath(
+          this.map,
+          floating(
+            trip.mark.sort,
+            turn,
+            dark && trip.look.kind === 'boat',
+            Math.sin(beat * 0.8) > 0 ? 1 : 0,
+          ),
+          x,
+          y,
+        )
+      if (!c) continue
       this.shown.push({ trip, at, turn })
       this.faint.set(trip, at.seen)
-      items.push({
-        id: trip,
-        c: floating(trip.mark.sort, turn, dark && trip.look.kind === 'boat'),
-        x: at.x - LINE.x,
-        y: at.y - LINE.y + bob,
-        base: at.y,
-      })
+      items.push({ id: trip, c, x, y, base: at.y })
     }
     return items
   }
@@ -82,8 +94,10 @@ export class ToysView {
   private *candles() {
     for (const { trip, at, turn } of this.shown) {
       if (trip.look.kind !== 'boat') continue
-      const [dx, dy] = FLAME[turn]
-      yield { x: at.x + dx, y: at.y + dy, seen: at.seen }
+      const [dx, dy] = FLAME[turn],
+        x = at.x + dx,
+        y = at.y + dy
+      if (this.map.toDeck(x, y) > 0) yield { x, y, seen: at.seen }
     }
   }
 
@@ -102,22 +116,19 @@ export class ToysView {
     }
   }
 
-  /** Two lines on the water behind each toy. */
+  /** Two lines on the water behind each toy, as far as there is water. */
   wakes(paint: Paint) {
     for (const { at } of this.shown)
       for (let i = 0; i < 7; i++)
         for (const hand of [-1, 1]) {
-          const back = 9 + i * 1.6,
-            aside = hand * (2 + i * 0.32),
-            { x, y } = at.flow
-          paint(
-            at.x - x * back - y * aside,
-            at.y - y * back + x * aside * 0.7,
-            1.5,
-            0.5,
-            0xe6f8fc,
-            0.7 * (1 - i / 7) * at.seen,
-          )
+          const back = 5 + i * 1.3,
+            aside = hand * (1.5 + i * 0.4),
+            { x, y } = at.flow,
+            px = at.x - x * back - y * aside,
+            py = at.y - y * back + x * aside * 0.7
+          if (this.map.water(px, py) > -2 || this.map.toDeck(px, py) < 1)
+            continue
+          paint(px, py, 1.5, 0.5, 0xe6f8fc, 0.7 * (1 - i / 7) * at.seen)
         }
   }
 }
