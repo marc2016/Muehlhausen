@@ -43,6 +43,16 @@ const ACCOUNT = `
       <div class="notes-row"><button data-icon="key">Ändern</button></div>
     </form>
   </details>
+  <details>
+    <summary>Spielstand mit altem Code laden</summary>
+    <form class="account-old">
+      <p>Er ersetzt deinen jetzigen Spielstand.</p>
+      <label>Geheimer Code
+        <input autocomplete="off" spellcheck="false" maxlength="24" required>
+      </label>
+      <div class="notes-row"><button data-icon="load">Laden</button></div>
+    </form>
+  </details>
   <details class="account-code">
     <summary>Admin werden</summary>
     <form>
@@ -64,8 +74,10 @@ const ACCOUNT = `
     </form>
   </details>`
 
-/** What the running game does before the player goes. */
-export interface Farewell {
+/** What the running game does for the account. */
+export interface Saving {
+  /** Loads the game with this old code and returns what to tell the player. */
+  load(code: string): Promise<string>
   /** Sends the game to the server. */
   save(): Promise<void>
   /** Forgets the game in this browser. */
@@ -82,8 +94,19 @@ export const wantsAdmin = () =>
 let leave = () => {}
 export const closeAccount = () => leave()
 
+/** Tells on the phone where the game is kept without an account. */
+export function openNoAccount() {
+  const page = document.createElement('div'),
+    text = document.createElement('p')
+  page.className = 'phone-page'
+  text.textContent =
+    'Du spielst ohne Konto. Der Spielstand liegt nur in diesem Browser.'
+  page.append(text)
+  leave = onPhone('Konto', page)
+}
+
 /** Shows the player's own account on the phone. */
-export function openAccount(account: Account, farewell: Farewell) {
+export function openAccount(account: Account, saving: Saving) {
   const { panel, say: write, find } = sheet('Konto', ACCOUNT, closeAccount)
   const say = (text: string) => {
     write(text)
@@ -123,6 +146,11 @@ export function openAccount(account: Account, farewell: Farewell) {
   manage.hidden = account.role === 'player'
   manage.onclick = openArea
 
+  const [secret] = submit('.account-old', async () => {
+    say('Wird geladen ...')
+    say(await saving.load(secret.value))
+  })
+
   find('.account-mail').append(addressForm())
   find('.account-passkeys').append(passkeyForm())
 
@@ -130,16 +158,16 @@ export function openAccount(account: Account, farewell: Farewell) {
   title.onclick = () =>
     attempt(title, say, async () => {
       // Without a connection the game stays in this browser until later.
-      await farewell.save().catch(() => {})
+      await saving.save().catch(() => {})
       location.reload()
     })
 
   const out = find<HTMLButtonElement>('.account-leave')
   out.onclick = () =>
     attempt(out, say, async () => {
-      await farewell.save()
+      await saving.save()
       await signOut()
-      farewell.end()
+      saving.end()
       location.reload()
     })
 
@@ -154,7 +182,7 @@ export function openAccount(account: Account, farewell: Farewell) {
 
   const [password] = submit('.account-delete', async () => {
     await deleteAccount(password.value)
-    farewell.end()
+    saving.end()
     location.reload()
   })
   leave = onPhone('Konto', panel)

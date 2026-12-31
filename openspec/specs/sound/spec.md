@@ -87,7 +87,7 @@ The game SHALL play quiet background music that is different in each season, wit
 
 ### Requirement: Player can turn the sound off
 
-A button and the key M SHALL switch between all sound, effects without music, and silence. The game SHALL remember the choice in the browser.
+The app on the phone and the key M SHALL switch between all sound, effects without music, and silence. The game SHALL remember the choice in the browser.
 
 #### Scenario: Come back
 

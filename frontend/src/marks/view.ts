@@ -8,6 +8,7 @@ import {
   hole,
   plantedTree,
   sawdust,
+  snowman,
   tipping,
   treeOf,
   trunk,
@@ -76,8 +77,11 @@ export class MarksView {
             y: Math.floor(y - c.h + 3),
             base: y,
           })
+      } else if (kind === 'snowman') {
+        if (season === 'winter') stand(mark, snowman(sort), mark)
       } else if (kind === 'cleared') {
-        if (season === 'winter') lie(mark, cleared(seed), mark, 17)
+        // Lanes are drawn by SlabsView.
+        if (season === 'winter' && !sort) lie(mark, cleared(seed), mark, 17)
       } else if (kind === 'flower')
         stand(mark, flower(sort, stageAt(age)), mark)
       else if (kind === 'beer' && BEER_NAMES[sort])

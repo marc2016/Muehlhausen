@@ -131,7 +131,7 @@ export class TitleScene extends Scene {
           // The builder is narrower than the sign on large screens and covers
           // the texts in part on small ones.
           this.front.setVisible(false)
-          openBuilder('Später', start)
+          openBuilder({ later: 'Später', closed: start })
         } else start()
       }
       // Whoever is not signed in does that first. Without a server nobody has to.

@@ -3,6 +3,7 @@ import {
   type Ctx,
   disc,
   hash,
+  line,
   mk,
   noise,
   outline,
@@ -24,7 +25,9 @@ import { CHIPS, TRUNK } from './trunk'
 const SOIL = '#7a5230',
   DARK = '#543518',
   STEM = '#3f8a35',
-  LEAF = '#5fae45'
+  LEAF = '#5fae45',
+  COAL = '#3b3f52',
+  TWIG = '#8a5230'
 
 const kept = new Map<string, Canvas>()
 const once = (key: string, make: () => Canvas): Canvas => {
@@ -107,6 +110,67 @@ export const cleared = (seed: number) =>
         [at(-17), 25, 6, 5.5],
       ],
       seed,
+    )
+    return c
+  })
+
+/** A heap beside a lane. */
+export const pile = (sort: number) =>
+  once('heap' + sort, () => {
+    const [c, g] = mk(26, 16),
+      r = 7 + (sort % 3)
+    snowHeap(g, 26, 16, [[13, 12, r, 6 + ((sort * 2) % 4)]], sort)
+    return c
+  })
+
+/** A snowman with a scarf in one of three colours. */
+export const snowman = (sort: number) =>
+  once('snowman' + sort, () => {
+    const [c, g] = mk(42, 56),
+      scarf = ['#d9483a', '#3f82d0', '#4a9a4a'][sort % 3]
+    disc(g, 23, 53, 14, 3, 'rgba(48,66,108,.26)')
+    put(
+      g,
+      edged(40, 54, (g) => {
+        const x = 19.5,
+          y = 52.5
+        for (const [up, r] of [
+          [9, 11],
+          [24, 8],
+          [36, 6],
+        ])
+          for (let v = -r; v < r; v += 0.5) {
+            const q = Math.sqrt(r * r - v * v)
+            for (let u = -Math.floor(q * 2) / 2; u < q; u += 0.5) {
+              const s =
+                (u + v) / r + (hash(u * 2 + 40, v * 2 + 40, r) - 0.5) * 0.4
+              R(
+                g,
+                x + u,
+                y - up + v * 0.92,
+                0.5,
+                0.5,
+                s > 0.8 ? '#b7c9e2' : s > 0.2 ? '#dbe6f4' : '#ffffff',
+              )
+            }
+          }
+        R(g, x - 7, y - 42, 14, 1.5, COAL)
+        R(g, x - 4.5, y - 51, 9, 9, COAL)
+        R(g, x - 4.5, y - 44.5, 9, 1.5, scarf)
+        for (const u of [-3, 2]) R(g, x + u, y - 38, 1.5, 1.5, COAL)
+        R(g, x, y - 36, 7, 1.5, '#f08a2a')
+        R(g, x, y - 34.5, 4, 0.5, '#c06018')
+        R(g, x - 6, y - 32, 12, 2.5, scarf)
+        R(g, x + 2, y - 31, 3, 8, scarf)
+        R(g, x + 2, y - 24.5, 3, 1, '#ffd24a')
+        for (const v of [26, 21, 13]) R(g, x - 0.5, y - v, 1.5, 1.5, COAL)
+        line(g, x - 7, y - 25, x - 17, y - 32, 1, TWIG)
+        line(g, x - 14, y - 30, x - 15, y - 35, 0.5, TWIG)
+        line(g, x + 7, y - 25, x + 17, y - 30, 1, TWIG)
+        line(g, x + 14, y - 28.5, x + 18, y - 26, 0.5, TWIG)
+      }),
+      0,
+      0,
     )
     return c
   })

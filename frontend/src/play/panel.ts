@@ -6,7 +6,6 @@ import { canBind, FLOWERS, loose, missing } from '../flowers/flowers'
 import type { Catch } from '../gear/catches'
 import type { Held } from '../gear/held'
 import {
-  albumButtons,
   catchRows,
   copy,
   deviceButtons,
@@ -32,8 +31,6 @@ export interface Contents {
   /** The Taler the player has. */
   coins: number
   errands: number
-  /** The name of who is signed in. */
-  player: string | null
   /** What is in hand. */
   device: Held | null
   /** What the shop sells only now. */
@@ -58,8 +55,6 @@ interface Actions {
   take(held: Held | null): void
   /** Opens a present. */
   unwrap(): void
-  /** Loads the game with this old code and returns what to tell the player. */
-  open(code: string): Promise<string>
 }
 
 /** The bag, the way to go, questions and messages. They lie above the map. */
@@ -131,27 +126,7 @@ export function createPanel(actions: Actions): Panel {
         <summary class="play-caught"></summary>
         <ul class="play-catches"></ul>
       </details>
-      <details>
-        <summary class="play-photos"></summary>
-        <p></p>
-        <div class="play-album"></div>
-      </details>
       <p class="play-errands"></p>
-      <button type="button" class="play-avatar" data-icon="shirt">Figur ändern</button>
-      <strong>Spielstand</strong>
-      <p class="play-player"></p>
-      <button type="button" class="play-account" data-icon="person">Konto</button>
-      <details class="play-old">
-        <summary>Spielstand mit altem Code laden</summary>
-        <form>
-          <p>Er ersetzt deinen jetzigen Spielstand.</p>
-          <label>Geheimer Code
-            <input name="code" autocomplete="off" spellcheck="false" maxlength="24" required>
-          </label>
-          <button data-icon="load">Laden</button>
-          <p role="status"></p>
-        </form>
-      </details>
       <button type="button" class="play-close" data-key="Esc" data-icon="cross">Schließen</button>
     </div>`
   const get = <T extends HTMLElement>(selector: string) =>
@@ -161,25 +136,13 @@ export function createPanel(actions: Actions): Panel {
     way = get('.play-way'),
     arrow = get('.play-arrow'),
     question = get('.play-ask'),
-    message = get('.play-say'),
-    form = get<HTMLFormElement>('form'),
-    field = get<HTMLInputElement>('input')
+    message = get('.play-say')
   let answer: ((yes: boolean) => void) | undefined
   let silence: ReturnType<typeof setTimeout> | undefined
 
   const fill = () => {
-    const {
-        carried,
-        finds,
-        coins,
-        errands,
-        player,
-        device,
-        season,
-        catches,
-        album,
-        game,
-      } = actions.contents(),
+    const { carried, finds, coins, errands, device, season, catches, game } =
+        actions.contents(),
       hands = get('.play-carried')
     hands.replaceChildren()
     if (carried) {
@@ -293,25 +256,15 @@ export function createPanel(actions: Actions): Panel {
         return row
       }),
     )
-    const rows = catchRows(catches),
-      { photos } = album
+    const rows = catchRows(catches)
     get('.play-caught').textContent =
       `Gefangen: ${Object.keys(catches).length} von ${rows.length} Arten`
     get('.play-catches').replaceChildren(...rows)
-    get('.play-photos').textContent = `Fotoalbum: ${photos.length}`
-    get('.play-photos + p').textContent = photos.length
-      ? 'Die Fotos liegen nur in diesem Browser.'
-      : 'Noch leer. Nimm den Fotoapparat in die Hand.'
-    get('.play-album').replaceChildren(...albumButtons(album, fill))
     get('.play-coins').replaceChildren(
       icon(COIN),
       `${coins} Taler. Im Dorfladen in der Bruchstraße gibt es gerade: ${season}.`,
     )
     get('.play-errands').textContent = `Erledigte Botengänge: ${errands}`
-    get('.play-player').textContent = player
-      ? `Angemeldet als ${player}. Du kannst auf jedem Gerät weiterspielen.`
-      : 'Du spielst ohne Konto. Der Spielstand liegt nur in diesem Browser.'
-    get('.play-account').hidden = get('.play-old').hidden = !player
   }
   const show = (open: boolean) => {
     if (open) fill()
@@ -332,7 +285,7 @@ export function createPanel(actions: Actions): Panel {
     // Q lies next to the keys for walking.
     if (['q', 'i'].includes(event.key.toLowerCase())) show(!!bag.hidden)
     // The phone opens in the same place.
-    else if (['j', 'p'].includes(event.key.toLowerCase())) show(false)
+    else if (event.key.toLowerCase() === 'p') show(false)
     else if (event.key === 'Escape') {
       if (!bag.hidden) show(false)
       else if (answer) reply(false)
@@ -354,12 +307,6 @@ export function createPanel(actions: Actions): Panel {
     )
       show(false)
   }
-  // Phaser listens on the window and would take the letters W, A, S and D.
-  for (const type of ['keydown', 'keyup'] as const)
-    field.addEventListener(type, (event) => {
-      event.stopPropagation()
-      if (event.key === 'Escape') field.blur()
-    })
   // Otherwise the space bar or Enter would press a button again.
   root.addEventListener('click', (event) => {
     if (event.target instanceof HTMLButtonElement) event.target.blur()
@@ -382,27 +329,26 @@ export function createPanel(actions: Actions): Panel {
       order: 5,
       label: () => 'Zelten',
       icon: () => 'M5 1h2l5 10H8L6 6l-2 5H0z',
+      key: 'Z',
       run: actions.camp,
     }),
+    addApp({
+      id: 'figure',
+      colour: '#d08a2c',
+      order: 6,
+      label: () => 'Figur',
+      icon: () => 'M4 1h1v1h2V1h1v1h2v1h1v3H9v5H3V6H1V3h1V2h2z',
+      run: actions.avatar,
+    }),
+    addApp({
+      id: 'account',
+      colour: '#8c5ab0',
+      order: 9,
+      label: () => 'Konto',
+      icon: () => 'M4 1h4v4H4zM2 6h8v5H2z',
+      run: actions.account,
+    }),
   ]
-  if (actions.contents().player)
-    removeApps.push(
-      addApp({
-        id: 'account',
-        colour: '#8c5ab0',
-        order: 9,
-        label: () => 'Konto',
-        icon: () => 'M4 1h4v4H4zM2 6h8v5H2z',
-        run: () => {
-          show(false)
-          actions.account()
-        },
-      }),
-    )
-  get('.play-account').onclick = () => {
-    show(false)
-    actions.account()
-  }
   get('.play-camp').onclick = () => {
     show(false)
     actions.camp()
@@ -411,22 +357,9 @@ export function createPanel(actions: Actions): Panel {
     show(false)
     actions.bind()
   }
-  get('.play-avatar').onclick = () => {
-    show(false)
-    actions.avatar()
-  }
   get('.play-close').onclick = () => show(false)
   get('.play-yes').onclick = () => reply(true)
   get('.play-no').onclick = () => reply(false)
-  form.onsubmit = (event) => {
-    event.preventDefault()
-    const status = form.querySelector('[role=status]')!
-    status.textContent = 'Wird geladen ...'
-    void actions.open(field.value).then((text) => {
-      status.textContent = text
-      fill()
-    })
-  }
   addEventListener('keydown', onKey)
   addEventListener('pointerdown', onTouch, true)
   document.body.append(root)

@@ -1,6 +1,6 @@
 import { session } from '../account/account'
-import { shortcut } from '../map/action-keys'
 import { addApp } from '../phone/apps'
+import { onPhone } from '../phone/case'
 import { sheet } from '../sheet'
 import { newId, type Note, notesText, type Place, placeText } from './note'
 import { type Claude, memory, type NoteStore, openStore } from './stores'
@@ -14,7 +14,6 @@ const FORM = `
     <p class="notes-place"></p>
     <div class="notes-row">
       <button data-icon="save">Speichern</button>
-      <button type="button" class="notes-close" data-icon="cross">Schließen</button>
     </div>
     <p class="notes-state" role="status"></p>
   </form>
@@ -25,47 +24,27 @@ const FORM = `
   <textarea class="notes-all" rows="6" readonly aria-label="Alle Notizen" hidden></textarea>`
 
 /**
- * Lets admins leave notes in the village. Adds a button to `box`, but only for
- * them, and calls `admin` once it is known that an admin plays. Returns a
+ * Lets admins leave notes in the village. Adds an app to the phone, but only
+ * for them, and calls `admin` once it is known that an admin plays. Returns a
  * function that takes everything away again.
  */
-export function createNotes(
-  box: Element,
-  place: () => Place,
-  admin: () => void,
-): () => void {
+export function createNotes(place: () => Place, admin: () => void): () => void {
   let removed = false,
-    panel: HTMLElement | undefined,
-    removeApp: (() => void) | undefined,
-    removeKey: (() => void) | undefined
-  const button = document.createElement('button')
-  button.className = 'notes-open'
-  button.dataset.icon = 'note'
-  button.textContent = 'Notiz'
+    leave = () => {},
+    removeApp: (() => void) | undefined
 
   const { claude } = window as { claude?: Claude }
   void openStore(claude, session.account).then((store) => {
     if (!store || removed) return
     const show = () => {
-      panel?.remove()
-      const close = () => {
-        panel?.remove()
-        panel = undefined
-      }
-      panel = writing(store, place(), close)
-      document.body.append(panel)
+      const panel = writing(store, place(), () => leave())
+      leave = onPhone('Notizen', panel)
       panel.querySelector<HTMLElement>('textarea')!.focus()
     }
-    button.onclick = () => {
-      // Otherwise the space bar would press it again later.
-      button.blur()
-      show()
-    }
-    box.append(button)
-    removeKey = shortcut(button, 'B')
     removeApp = addApp({
       id: 'note',
       colour: '#a86a40',
+      key: 'B',
       order: 10,
       label: () => 'Notiz',
       icon: () => 'M2 1h8v10H2zM3 3v1h6V3zM3 5v1h6V5zM3 7v1h4V7z',
@@ -75,10 +54,8 @@ export function createNotes(
   })
   return () => {
     removed = true
-    button.remove()
     removeApp?.()
-    removeKey?.()
-    panel?.remove()
+    leave()
   }
 }
 

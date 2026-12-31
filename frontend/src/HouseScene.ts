@@ -1,5 +1,6 @@
 import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
+import { choosing } from './camp/panel'
 import { direction, held, moves, type Keys, walkKeys } from './controls'
 import { own } from './avatar/own'
 import { type Cellar, Taproom } from './brew/taproom'
@@ -433,6 +434,7 @@ export class HouseScene extends Scene {
   update(_time: number, delta: number) {
     const { house, man } = this
     this.since += Math.min(0.1, delta / 1000)
+    choosing(man)
     if (house instanceof Stable) {
       this.graze(house)
       // Now and then one of them calls.

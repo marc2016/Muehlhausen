@@ -545,8 +545,10 @@ export const PAY = {
   gully: 5,
   /** What the shop pays for a beer. */
   beer: 2,
-  /** For each other job done with a vehicle. */
-  jobs: { fire: 10, police: 10, parcel: 10 } as Partial<Record<string, number>>,
+  /** For each other job done with a vehicle, or with the bucket of grit. */
+  jobs: { fire: 10, police: 10, parcel: 10, grit: 3 } as Partial<
+    Record<string, number>
+  >,
 }
 
 /** What the player keeps of shopping. */

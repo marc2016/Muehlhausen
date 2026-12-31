@@ -19,17 +19,19 @@ class Marks {
     private record Rule(Duration life, int most) {
     }
 
-    private static final Map<String, Rule> RULES = Map.of(
-        "felled", new Rule(Duration.ofHours(24), 120),
-        "trunk", new Rule(Duration.ofMinutes(10), 10),
-        "sawdust", new Rule(Duration.ofMinutes(10), 10),
-        "hole", new Rule(Duration.ofMinutes(10), 5),
-        "cleared", new Rule(Duration.ofHours(2), 40),
-        "flower", new Rule(Duration.ofDays(7), 20),
-        "tree", new Rule(Duration.ofDays(365), 20),
-        "beer", new Rule(Duration.ofHours(24), 12),
-        "taken", new Rule(Duration.ofSeconds(1), 10),
-        "toy", new Rule(Duration.ofMinutes(15), 8));
+    private static final Map<String, Rule> RULES = Map.ofEntries(
+        Map.entry("felled", new Rule(Duration.ofHours(24), 120)),
+        Map.entry("trunk", new Rule(Duration.ofMinutes(10), 10)),
+        Map.entry("sawdust", new Rule(Duration.ofMinutes(10), 10)),
+        Map.entry("hole", new Rule(Duration.ofMinutes(10), 5)),
+        Map.entry("cleared", new Rule(Duration.ofHours(2), 120)),
+        Map.entry("grit", new Rule(Duration.ofHours(2), 80)),
+        Map.entry("snowman", new Rule(Duration.ofHours(24), 3)),
+        Map.entry("flower", new Rule(Duration.ofDays(7), 20)),
+        Map.entry("tree", new Rule(Duration.ofDays(365), 20)),
+        Map.entry("beer", new Rule(Duration.ofHours(24), 12)),
+        Map.entry("taken", new Rule(Duration.ofSeconds(1), 10)),
+        Map.entry("toy", new Rule(Duration.ofMinutes(15), 8)));
     private static final int MOST = 2000;
     /** Two marks of a kind that are closer than this are the same. */
     private static final double SAME = 4;

@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import type { GameMap } from '../map/map'
 import type { Walker } from '../map/player'
+import { ACROSS } from '../map/slabs'
 import { type Game, newGame, readGame, SLOTS } from '../play/game'
 import type { Door } from '../play/spots'
 import { plantsFor } from './kinds'
@@ -124,6 +125,9 @@ function village(more: Partial<Surroundings> = {}) {
       soft: () => true,
       winter: () => false,
       doors: () => [],
+      thank: vi.fn(),
+      worked: vi.fn(() => 3),
+      heaps: () => [],
       choose: vi.fn(),
       ...more,
     }
@@ -260,4 +264,74 @@ test('the saw says so once when there is nothing to saw', () => {
   tools.saw.cut(0.1)
   tools.saw.cut(0.1)
   expect(said).toEqual(['Stell dich neben einen Baum, um ihn zu fällen.'])
+})
+
+test('the snow shovel clears a lane while the player walks', () => {
+  const { around, marks, man, said } = village({ winter: () => true }),
+    tools = new Tools(around)
+  Object.assign(man, { x: 0, y: -40, side: 2 })
+  tools.push('scoop', true)
+  for (let x = 0; x <= 56; x++) {
+    man.x = x
+    tools.push('scoop', false)
+  }
+  expect(places(marks)).toEqual(
+    [14, 28, 42, 56, 70].map((x) => ['cleared', x, -40]),
+  )
+  expect(marks.all().every(({ sort }) => sort === ACROSS)).toBe(true)
+  // Over the same place again there is nothing left to clear.
+  man.x = 0
+  tools.push('scoop', true)
+  expect(marks.all()).toHaveLength(5)
+  expect(said).toEqual([])
+})
+
+test('there is nothing to clear on a meadow or in summer', () => {
+  let winter = true
+  const { around, marks, said } = village({ winter: () => winter }),
+    tools = new Tools(around)
+  tools.push('scoop', true)
+  winter = false
+  tools.push('scoop', true)
+  tools.push('grit', true)
+  expect(marks.all()).toHaveLength(0)
+  expect(said).toEqual([
+    'Hier musst du nicht schippen. Versuch es auf einem Gehweg.',
+    'Hier liegt kein Schnee.',
+    'Streuen musst du nur im Winter.',
+  ])
+})
+
+test('the neighbours pay once for grit in front of their door', () => {
+  const door: Door = { x: 40, y: -50, street: 'Dorfstraße' },
+    { around, man, said } = village({
+      winter: () => true,
+      doors: () => [door],
+    }),
+    tools = new Tools(around)
+  Object.assign(man, { x: 0, y: -40, side: 2 })
+  for (let x = 0; x <= 60; x += 2) {
+    man.x = x
+    tools.push('grit', !x)
+  }
+  expect(around.worked).toHaveBeenCalledTimes(1)
+  expect(around.thank).toHaveBeenCalledWith(door, 'Danke fürs Streuen!')
+  expect(said).toEqual(['Danke fürs Streuen! +3 Taler'])
+})
+
+test('three heaps make a snowman', () => {
+  let heaps = 2
+  const { around, marks, man } = village({
+      winter: () => true,
+      heaps: () => Array(heaps).fill({ x: 0, y: 0 }),
+    }),
+    tools = new Tools(around)
+  Object.assign(around.map, { blocked: () => false, openWater: () => false })
+  Object.assign(man, { x: 0, y: 40, side: 2 })
+  expect(tools.snowman).toBeNull()
+  heaps = 3
+  tools.build()
+  expect(places(marks)).toEqual([['snowman', 20, 40]])
+  // Not a second one in the same place
+  expect(tools.snowman).toBeNull()
 })

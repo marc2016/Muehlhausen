@@ -131,7 +131,7 @@ export class Chores {
       text: `Vor einer Haustür, ${door.street}. ${
         cleared
           ? `${cleared} von ${CLEARED} Stellen sind frei.`
-          : 'Nimm die Schaufel.'
+          : 'Nimm die Schneeschippe.'
       }`,
       at: door,
     }
@@ -210,8 +210,8 @@ export class Chores {
 }
 
 /** On New Year's Eve, from the evening on, as long as there are rockets in the bag. */
-export function partyTasks(rockets: number, clock: Date, left: number): Task[] {
-  if (rockets < 0.5) return []
+export function partyTasks(party: boolean, clock: Date, left: number): Task[] {
+  if (!party) return []
   // The night belongs to the evening before it.
   const evening = Math.floor((clock.getTime() / 3.6e6 - 12) / 24)
   return left
