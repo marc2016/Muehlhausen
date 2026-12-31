@@ -79,6 +79,16 @@ export function distance(at: Motion, size: Drive, x: number, y: number) {
     : Math.hypot(Math.max(0, a), Math.max(0, b))
 }
 
+/** Is a point on a vehicle? Most are far away, which is seen without measuring. */
+export function covers(at: Motion, size: Drive, x: number, y: number) {
+  const far = (size.length + size.width) / 2
+  return (
+    Math.abs(x - at.x) <= far &&
+    Math.abs(y - at.y) <= far &&
+    distance(at, size, x, y) <= 0
+  )
+}
+
 /** Points on the edge, at most one square metre apart, so that none is missed. */
 export function rim(at: Motion, size: Drive): [number, number][] {
   const { length, width } = size,
