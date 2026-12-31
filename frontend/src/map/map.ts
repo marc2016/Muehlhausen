@@ -170,9 +170,9 @@ export interface Building {
   look?: FarmLook | 'station'
 }
 
-/** Homes, the shop, the stable of the cows and the brewery have a room. */
+/** Homes, the shop, the stable of the cows, the brewery and the stations have a room. */
 const canEnter = ({ form, look, brewery }: Building) =>
-  form === 'haus' || look === 'cows' || !!brewery
+  form === 'haus' || look === 'cows' || look === 'station' || !!brewery
 
 /** What build_map.py writes to world.json. All positions are in metres. */
 export interface World {
@@ -2892,7 +2892,8 @@ export class GameMap {
           (p) =>
             p.x >= b.x && p.x <= b.x + b.w && Math.abs(p.y - b.y - b.h) <= 1,
         )
-      if (door >= 0 && !named) return { building: b, id: i, door }
+      if (door >= 0 && (!named || b.look === 'station'))
+        return { building: b, id: i, door }
     }
     return null
   }

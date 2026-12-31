@@ -196,7 +196,8 @@ scarf. The bag has a button to change it. The server keeps it with the account a
 to everybody.
 
 Players in the village can write to each other: with Enter or the app
-"Chat" on the phone. A tap on a name hides that player's messages. Moderators can mute players
+"Chat" on the phone. Its tab "Freunde" is read only by friends: those who have each other in
+their contacts. A tap on a name hides that player's messages. Moderators can mute players
 there. The server passes messages on and does not store them.
 
 | Role      | May also                                                                                                             |

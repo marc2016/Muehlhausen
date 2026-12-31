@@ -224,12 +224,19 @@ export class Ears {
   }
 
   /** Trains that roll by or whistle. */
-  rail(trains: Pick<Trains, 'near' | 'whistles'>, man: Walker) {
+  rail(
+    trains: Pick<Trains, 'near' | 'whistles'>,
+    man: Walker,
+    /** Is the player in it? Then it is not as loud as beside the track. */
+    within = false,
+  ) {
     const near = trains.near(man)
     // A train that stands only hums.
     this.sound.train(
       near
-        ? Math.max(0, 1 - near.far / TRAIN) ** 2 * (0.12 + 0.88 * near.pace)
+        ? Math.max(0, 1 - near.far / TRAIN) ** 2 *
+            (0.12 + 0.88 * near.pace) *
+            (within ? 0.4 : 1)
         : 0,
     )
     for (const { x, y } of trains.whistles) {

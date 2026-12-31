@@ -263,6 +263,7 @@ class Village extends TextWebSocketHandler {
     private final Avatars avatars;
     private final Marks marks;
     private final Chat chat;
+    private final Friends friends;
     private final Balls balls;
     private final Accounts accounts;
     private final Map<String, Player> players = new ConcurrentHashMap<>();
@@ -271,7 +272,7 @@ class Village extends TextWebSocketHandler {
     private List<Position> sent = List.of();
     private List<Look> sentLooks = List.of();
 
-    Village(JsonMapper json, VillageTime time, Avatars avatars, Marks marks, Chat chat, Balls balls,
+    Village(JsonMapper json, VillageTime time, Avatars avatars, Marks marks, Chat chat, Friends friends, Balls balls,
         Accounts accounts,
         @Value("${muehlhausen.max-players}") int maxPlayers) {
         this.json = json;
@@ -279,6 +280,7 @@ class Village extends TextWebSocketHandler {
         this.avatars = avatars;
         this.marks = marks;
         this.chat = chat;
+        this.friends = friends;
         this.balls = balls;
         this.accounts = accounts;
         this.maxPlayers = maxPlayers;
@@ -344,12 +346,15 @@ class Village extends TextWebSocketHandler {
         Move move = null;
         Change change = null;
         Chat.Say say = null;
+        boolean toFriends = false;
         Balls.Kick kick = null;
         try {
             JsonNode content = json.readTree(message.getPayload());
             if ("mark".equals(content.path("type").asString(""))) {
                 change = json.treeToValue(content, Change.class);
-            } else if ("say".equals(content.path("type").asString(""))) {
+            } else if ("say".equals(content.path("type").asString(""))
+                || "tell".equals(content.path("type").asString(""))) {
+                toFriends = "tell".equals(content.path("type").asString(""));
                 say = json.treeToValue(content, Chat.Say.class);
             } else if ("kick".equals(content.path("type").asString(""))) {
                 kick = json.treeToValue(content, Balls.Kick.class);
@@ -366,7 +371,11 @@ class Village extends TextWebSocketHandler {
         }
         if (say != null && say.valid()) {
             player.lastHeard = System.nanoTime();
-            say(player, say.text());
+            if (toFriends) {
+                tellFriends(player, say.text());
+            } else {
+                say(player, say.text());
+            }
             return;
         }
         if (kick != null && kick.valid()) {
@@ -413,13 +422,35 @@ class Village extends TextWebSocketHandler {
     }
 
     private void say(Player player, String text) {
-        switch (chat.say(accountOf(player), text)) {
+        switch (chat.say("said", accountOf(player), text)) {
             case Chat.Said said -> tellAll(said);
             case Chat.Unsaid unsaid -> send(player, new TextMessage(json.writeValueAsString(unsaid)));
             case null -> {
                 // Nothing is left of it.
             }
         }
+    }
+
+    /** Only friends both ways get it, and the writer on all devices. */
+    private void tellFriends(Player player, String text) {
+        long account = accountOf(player);
+        Chat.Answer answer = chat.say("told", account, text);
+        if (answer == null) {
+            return;
+        }
+        if (answer instanceof Chat.Said) {
+            Set<Long> readers = friends.mutual(account);
+            List<Player> there = players.values().stream().filter(other -> readers.contains(accountOf(other))).toList();
+            if (!there.isEmpty()) {
+                TextMessage message = new TextMessage(json.writeValueAsString(answer));
+                there.forEach(other -> send(other, message));
+                players.values().stream().filter(other -> accountOf(other) == account)
+                    .forEach(own -> send(own, message));
+                return;
+            }
+            answer = new Chat.Unsaid("unsaid", "alone", 0);
+        }
+        send(player, new TextMessage(json.writeValueAsString(answer)));
     }
 
     /** Takes what a player wrote out of all games. */

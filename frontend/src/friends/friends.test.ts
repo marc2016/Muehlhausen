@@ -46,6 +46,22 @@ test('friends who are here come first, the nearest at the top', async () => {
   expect(rows.map((row) => !!row.here)).toEqual([true, true, false, true])
 })
 
+test('only friends both ways read along', async () => {
+  vi.stubGlobal('fetch', async () =>
+    Response.json([
+      { account: 2, name: 'P2', mutual: true },
+      { account: 3, name: 'P3', mutual: false },
+      { account: 4, name: 'P4', mutual: true },
+    ]),
+  )
+  const friends = new Friends()
+  await friends.load()
+  expect(friends.circle([here(5, 1), here(3, 1), here(2, 1)])).toEqual({
+    here: ['P2'],
+    waiting: ['P3'],
+  })
+})
+
 test('the server keeps who is added and taken off', async () => {
   const asked = serve([]),
     friends = new Friends()

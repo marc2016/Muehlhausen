@@ -7,6 +7,8 @@ export interface Friend {
   account: number
   name: string
   avatar?: unknown
+  /** Have they added the player, too? */
+  mutual?: boolean
 }
 
 /** A line of the list. */
@@ -60,6 +62,20 @@ export class Friends {
 
   has(account: number | undefined): boolean {
     return this.list.some((friend) => friend.account === account)
+  }
+
+  /** The names of the friends among them who get what the player writes to friends, and of the others. */
+  circle(present: Present[]): { here: string[]; waiting: string[] } {
+    const names = (mutual: boolean) =>
+      present
+        .filter(({ account }) =>
+          this.list.some(
+            (one) => one.account === account && !!one.mutual === mutual,
+          ),
+        )
+        .map(({ name }) => name)
+        .sort((a, b) => a.localeCompare(b, 'de'))
+    return { here: names(true), waiting: names(false) }
   }
 
   async load() {

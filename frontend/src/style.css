@@ -2601,6 +2601,38 @@ body:has(.play-ask:not([hidden])) .notice {
   overflow: hidden;
 }
 
+.chat-tabs {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.chat .chat-tabs button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 4px;
+  color: inherit;
+  background: #e9b970;
+  border-width: 2px;
+  outline: 0;
+}
+
+.chat .chat-tabs button[aria-pressed='true'] {
+  color: #fff6dc;
+  background: #8a4b20;
+}
+
+.chat .chat-tabs button:focus-visible {
+  outline: 2px solid #4a2410;
+}
+
+.chat .chat-readers {
+  flex: none;
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 .chat-view {
   flex: 1;
   min-height: 0;
@@ -3435,6 +3467,38 @@ body:has(.play-bag:not([hidden])) .chat-new {
 .phone-typing .phone-top,
 .phone-typing .phone-home {
   display: none;
+}
+
+/* The keyboard leaves little room, and the tab still says who reads. */
+.phone-typing .chat .chat-readers {
+  display: none;
+}
+
+/* Held sideways there is only room for the open tab, beside the field. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .phone-typing .chat {
+    display: grid;
+    grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
+    padding-block: 6px;
+  }
+
+  .phone-typing .chat > * {
+    grid-column: 1 / -1;
+  }
+
+  .phone-typing .chat .chat-tabs {
+    grid-row: 4;
+    grid-column: 1;
+  }
+
+  .phone-typing .chat form {
+    grid-row: 4;
+    grid-column: 2;
+  }
+
+  .phone-typing .chat .chat-tabs [aria-pressed='false'] {
+    display: none;
+  }
 }
 
 @media (pointer: coarse),

@@ -1,6 +1,6 @@
 import { isSignedIn, remindToSignIn } from '../account/account'
 import type { Camp, Pose } from '../camp/camp'
-import type { ChatNews } from '../chat/chat'
+import type { ChatNews, Circle } from '../chat/chat'
 import type { TimeNews } from '../map/calendar'
 import type { BallNews, Kick } from '../football/football'
 import type { MarkNews } from '../marks/marks'
@@ -96,7 +96,7 @@ const isTime = (message: { type: string }): message is News =>
   message.type === 'time'
 
 const isChat = (message: { type: string }): message is ChatNews =>
-  ['said', 'unsaid', 'hush'].includes(message.type)
+  ['said', 'told', 'unsaid', 'hush'].includes(message.type)
 
 /** Milliseconds between two messages. */
 const PAUSE = 100
@@ -226,10 +226,12 @@ export class Connection {
   }
 
   /** Writes to everybody. Returns whether there is a connection. */
-  say(text: string): boolean {
+  say(circle: Circle, text: string): boolean {
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN)
       return false
-    this.socket.send(JSON.stringify({ type: 'say', text }))
+    this.socket.send(
+      JSON.stringify({ type: circle === 'all' ? 'say' : 'tell', text }),
+    )
     return true
   }
 

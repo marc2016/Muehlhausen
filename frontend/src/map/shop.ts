@@ -86,7 +86,14 @@ const WIDE: Record<string, string> = {
   K: '10011010110010101001',
   N: '10011101101110011001',
 }
-function text(g: Ctx, s: string, x: number, y: number, c: string, k = 1) {
+export function text(
+  g: Ctx,
+  s: string,
+  x: number,
+  y: number,
+  c: string,
+  k = 1,
+) {
   for (const l of s) {
     const f = WIDE[l] ?? FONT[l],
       n = f.length / 5
@@ -96,7 +103,7 @@ function text(g: Ctx, s: string, x: number, y: number, c: string, k = 1) {
     x += (n + 1) * k
   }
 }
-const wide = (s: string, k = 1) =>
+export const wide = (s: string, k = 1) =>
   [...s].reduce((a, l) => a + (WIDE[l] ?? FONT[l]).length / 5 + 1, -1) * k
 function shelf(
   w: number,
@@ -296,7 +303,7 @@ function board(g: Ctx, x: number, y: number) {
   }
 }
 
-function clock(g: Ctx, x: number, y: number) {
+export function clock(g: Ctx, x: number, y: number) {
   disc(g, x, y, 3, 3, '#4a4d55')
   disc(g, x, y, 2, 2, '#fff')
   R(g, x, y - 1.5, 0.5, 2, LINE)

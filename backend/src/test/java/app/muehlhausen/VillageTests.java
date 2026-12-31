@@ -49,6 +49,9 @@ class VillageTests {
     Avatars avatars;
 
     @Autowired
+    Friends friends;
+
+    @Autowired
     JdbcClient database;
 
     private Accounts.Account account;
@@ -488,6 +491,72 @@ class VillageTests {
         assertThat(ben.await(m -> m.contains("\"said\""))).isEqualTo(said(account, "Annika", "da"));
     }
 
+    private static String tell(String text) {
+        return say(text).replace("say", "tell");
+    }
+
+    private static String told(Accounts.Account account, String name, String text) {
+        return said(account, name, text).replace("said", "told");
+    }
+
+    private static final Predicate<String> WRITTEN = m -> m.contains("\"told\"") || m.contains("\"said\"");
+
+    @Test
+    void onlyFriendsBothWaysReadWhatIsWrittenToFriends() throws Exception {
+        Accounts.Account second = accounts.register("Ben", "password"), third = accounts.register("Cem", "password");
+        friends.add(account.id(), second.id());
+        friends.add(second.id(), account.id());
+        Client anna = connect(), ben = connect(second), cem = connect(third);
+        ben.id();
+        cem.id();
+        // One side is not enough, whichever it is.
+        friends.add(account.id(), third.id());
+        anna.send(tell("eins"));
+        ben.await(told(account, "Anna", "eins")::equals);
+        friends.remove(account.id(), third.id());
+        friends.add(third.id(), account.id());
+        anna.send(tell("zwei"));
+        ben.await(told(account, "Anna", "zwei")::equals);
+        // It ends as soon as one of them does not want it any more.
+        friends.remove(second.id(), account.id());
+        anna.send(tell("drei"));
+        anna.await("{\"type\":\"unsaid\",\"reason\":\"alone\",\"minutes\":0}"::equals);
+        anna.send(say("alle"));
+        assertThat(ben.await(WRITTEN)).isEqualTo(said(account, "Anna", "alle"));
+        assertThat(cem.await(WRITTEN)).isEqualTo(said(account, "Anna", "alle"));
+    }
+
+    @Test
+    void theWriterSeesItOnAllDevices() throws Exception {
+        Accounts.Account other = accounts.register("Ben", "password");
+        friends.add(account.id(), other.id());
+        friends.add(other.id(), account.id());
+        Client anna = connect(), phone = connect(), ben = connect(other);
+        phone.id();
+        ben.id();
+        anna.send(tell("Hallo"));
+        for (Client one : List.of(anna, phone, ben)) {
+            assertThat(one.await(WRITTEN)).isEqualTo(told(account, "Anna", "Hallo"));
+        }
+    }
+
+    @Test
+    void theRulesOfTheChatHoldAmongFriends() throws Exception {
+        Accounts.Account other = accounts.register("Ben", "password");
+        friends.add(account.id(), other.id());
+        friends.add(other.id(), account.id());
+        Client anna = connect(), ben = connect(other);
+        ben.id();
+        for (int i = 0; i < Chat.MOST; i++) {
+            anna.send(i % 2 == 0 ? say("a") : tell("b"));
+        }
+        anna.send(tell("zu viel"));
+        anna.await("{\"type\":\"unsaid\",\"reason\":\"fast\",\"minutes\":0}"::equals);
+        accounts.setMuted(other.id(), 60);
+        ben.send(tell("stumm"));
+        ben.await("{\"type\":\"unsaid\",\"reason\":\"muted\",\"minutes\":60}"::equals);
+    }
+
     @Test
     void nobodyWritesTooFastNotEvenOnTwoDevices() throws Exception {
         Client anna = connect(), phone = connect(), ben = connect(accounts.register("Ben", "password"));
@@ -554,7 +623,7 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"freight\":{\"deck\":1,\"rides\":[1,2,3]}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"freight\":{\"loads\":[{\"trailer\":1}]}}",
         "{\"type\":\"mark\"}",
-        "{\"type\":\"say\"}",
+        "{\"type\":\"say\"}", "{\"type\":\"tell\"}",
         "{\"type\":\"kick\"}",
         "{\"type\":\"kick\",\"ball\":-1,\"x\":1,\"y\":1,\"u\":501,\"v\":0}",
         "{\"type\":\"mark\",\"kind\":\"house\",\"sort\":0,\"x\":1,\"y\":1}",
