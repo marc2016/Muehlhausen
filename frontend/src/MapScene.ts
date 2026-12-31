@@ -428,6 +428,7 @@ export class MapScene extends Scene {
   private moment!: Moment
   /** When to look at the clock again. */
   private nextLook = 0
+  private nextMaps = 0
   private readonly fireworks = new Fireworks(Math.random, (what, x) =>
     sound.effect(what, 0.6, ((x - this.view.x) / this.view.w) * 1.4 - 0.7),
   )
@@ -817,7 +818,7 @@ export class MapScene extends Scene {
     })
     this.listTasks()
     this.offerQuick()
-    this.nextLook = 0
+    this.nextLook = this.nextMaps = 0
     this.hud.online(null)
     // Without an account there is no server, or it would not let the player in.
     if (session.account)
@@ -985,7 +986,7 @@ export class MapScene extends Scene {
     this.follow()
     meter.mark('Übriges Spiel')
     this.workFields(time)
-    this.fleet.draw(this.view, this.coarse)
+    this.fleet.draw(this.view, this.coarse, this.hidden !== undefined)
     // The pictures of the cars are drawn here when a train first comes into view.
     const trains = this.trains.view(this.view),
       service = this.crews.flatMap((crew) =>
@@ -1041,7 +1042,11 @@ export class MapScene extends Scene {
     this.drawLights(delta)
     meter.mark('Licht, Wasser, Schnee')
     this.drawNames()
-    this.hud.around(this.map, this.spot.x, this.spot.y, this.shows())
+    // They are small, so nobody sees whether they are up to date in each frame.
+    if (time >= this.nextMaps) {
+      this.nextMaps = time + 100
+      this.hud.around(this.map, this.spot.x, this.spot.y, this.shows())
+    }
     meter.mark('Minikarte')
   }
 
@@ -3653,7 +3658,8 @@ export class MapScene extends Scene {
     }
     if (
       this.hidden !== undefined &&
-      (whole || performance.now() - this.hidden > PATIENCE)
+      ((whole && this.fleet.complete) ||
+        performance.now() - this.hidden > PATIENCE)
     ) {
       this.hidden = undefined
       this.cameras.main.setVisible(true).fadeIn(200)
