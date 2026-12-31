@@ -231,9 +231,19 @@ class MapTest(unittest.TestCase):
     def test_streams_begin_somewhere(self):
         ends = build_map.loose_ends()
         self.assertGreater(len(ends), 3)
-        things = [t for t in self.map["world"]["things"] if t[0] in ("spring", "culvert", "culvert_back")]
-        for _, x, y, *_ in ends:
-            self.assertTrue(any(math.dist((x, y), t[1:3]) < 3 for t in things), (x, y))
+        springs = [Point(t[1:3]) for t in self.map["world"]["things"] if t[0] == "spring"]
+        walls = [LineString(line[1:3]) for kind, line in self.map["world"]["barriers"] if kind == "culvert"]
+        for kind, x, y, *_ in ends:
+            self.assertTrue(any(o.distance(Point(x, y)) < (3 if kind == "spring" else 0.1) for o in (springs if kind == "spring" else walls)), (x, y))
+
+    def test_pipes_leave_the_paths_free(self):
+        walls = [LineString(line) for kind, line in self.map["world"]["barriers"] if kind == "culvert"]
+        self.assertGreater(len(walls), 3)
+        ways = [g for g, p in build_map.load("segment") if p["subtype"] == "road" and p["class"] in build_map.ROADS]
+        houses = [shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]) for b in self.map["world"]["buildings"]]
+        for wall in walls:
+            self.assertGreater(min(wall.distance(way) for way in ways), 0.8, wall.wkt)
+            self.assertGreater(min(wall.distance(house) for house in houses), 1.5, wall.wkt)
 
     def test_nothing_stands_on_the_railway(self):
         rails = [LineString(r) for r in self.map["world"]["rails"]]

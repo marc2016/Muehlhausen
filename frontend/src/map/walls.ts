@@ -4,8 +4,17 @@
 import { hash, mix, mk, noise, pixels, type SeasonName } from './art'
 
 type Point = [number, number]
-/** What is seen at a place of the front: along the wall, above the ground, and on the map. */
-type Front = (u: number, z: number, x: number, y: number) => string
+/**
+ * What is seen at a place of the front: along the wall, above the ground, on the map, and
+ * whether it is the left side of the wall.
+ */
+type Front = (
+  u: number,
+  z: number,
+  x: number,
+  y: number,
+  left: boolean,
+) => string
 
 interface Kind {
   /** Height and half of the thickness, in units. */
@@ -54,6 +63,27 @@ const plaster =
   (colour: string): Front =>
   (_, z, x, y) =>
     mix(colour, '#8d8371', noise(x, y, 9, 334) * 0.16 + (z < 1.5 ? 0.28 : 0))
+
+/** The round end of a pipe in the middle of a wall, with the water that runs out to the left. */
+const pipe =
+  (behind: Front, middle: number): Front =>
+  (u, z, x, y, left) => {
+    const a = u - middle,
+      d = Math.hypot(a, z - 3.5)
+    if (!left || d >= 5.75) return behind(u, z, x, y, left)
+    // A ring of stones, lit from above
+    if (d >= 4.5) {
+      const turn = Math.atan2(z - 3.5, a)
+      if (mod(turn, 0.63) < 0.12) return '#77736b'
+      return z > 5 ? '#cfcabe' : '#b3aea3'
+    }
+    if (z < 2) {
+      if (z >= 1.5) return '#8fc9e2'
+      return hash(Math.floor(a * 2), 1, 339) < 0.3 ? '#c4e6f2' : '#4f95bb'
+    }
+    // Deep inside it is dark; the wall of the pipe shows on one side.
+    return d > 3.5 && z > 4 ? '#2b3138' : '#12181f'
+  }
 
 const garden = { high: 8, wide: 1.5, cover: 1.5, over: 0.5, slab: 12 }
 /** The walls of a garden, as they are built in the village. */
@@ -104,6 +134,21 @@ const WALLS: Record<string, Kind> = {
     top: '#c4c0b6',
     slab: 14,
     front: stones(['#96928b', '#8b8781', '#a09c95'], '#6f6c68', [3, 2.5, 4], 6),
+  },
+  // Where a stream comes out of a pipe or runs into one
+  culvert: {
+    high: 9.5,
+    wide: 2,
+    cover: 1.5,
+    over: 0.5,
+    top: '#cbc6b8',
+    slab: 10,
+    front: stones(
+      ['#a39c8d', '#968f82', '#aca596', '#9b978f'],
+      '#6d675d',
+      [3, 2.5, 2.5],
+      6,
+    ),
   },
   // Panels between posts of steel, four metres apart
   noise: {
@@ -239,6 +284,13 @@ export function build(kind: string, lines: Point[][]): WallPiece[] {
         kind: WALLS[kind] ?? GARDEN[pick(names, hash(x | 0, y | 0, 335))],
         segments: [],
       }
+    if (kind === 'culvert') {
+      const long = line.reduce(
+        (n, b, k) => n + (k ? far(line[k - 1], b) : 0),
+        0,
+      )
+      wall.kind = { ...wall.kind, front: pipe(wall.kind.front, long / 2) }
+    }
     walls.set(r, wall)
     let s = 0
     return line.slice(1).map((b, k) => {
@@ -334,7 +386,7 @@ export function drawWall(piece: WallPiece, season: SeasonName) {
   for (let j = -1; j <= h * 2; j++)
     for (let i = -1; i <= w * 2; i++)
       seen.push(look(kind, near, x0 + i / 2 + 0.25, y0 + j / 2 + 0.25))
-  const edge = mix(front(1, 1, 0, 0), '#1c1812', 0.62),
+  const edge = mix(front(1, 1, 0, 0, false), '#1c1812', 0.62),
     dark = mix(top, '#2a241c', 0.35),
     light = mix(top, '#ffffff', 0.35)
   pixels(g, 0, 0, w, h, (i, j) => {
@@ -348,7 +400,7 @@ export function drawWall(piece: WallPiece, season: SeasonName) {
       return beside !== undefined && seen[beside]!.piece === piece ? edge : null
     }
     if (hit.piece !== piece) return null
-    const { u, z, side } = hit,
+    const { u, z, side, across } = hit,
       grain = (noise(x * 2, y * 2, 11, 336) - 0.5) * 0.16
     if (z === null) {
       if (winter)
@@ -364,7 +416,7 @@ export function drawWall(piece: WallPiece, season: SeasonName) {
         : slab && mod(u, slab) < 0.5
           ? mix(dark, '#2a241c', 0.25)
           : dark
-    let colour = front(u, z, x, y)
+    let colour = front(u, z, x, y, across > 0)
     // The shade under the cover, damp and moss at the foot, and the side away from the sun.
     if (z >= high - cover - 0.5) colour = mix(colour, '#1a1a2c', 0.3)
     if (z < 2 && noise(x * 2, y * 2, 10, 338) > 0.66)

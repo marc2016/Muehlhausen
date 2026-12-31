@@ -958,27 +958,6 @@ export const PROPS: Record<string, Draw> = {
       R(g, x, y, w, 0.5, '#d9f1fa')
     return [49, 43]
   },
-  culvert(g, _, sn) {
-    R(g, 0, 2, 28, 15, '#96928b')
-    for (let y = 5; y < 17; y += 4)
-      for (let x = (y % 8) - 5; x < 28; x += 7) {
-        R(g, x, y, 0.5, 4, '#77736d')
-        R(g, 0, y, 28, 0.5, '#77736d')
-      }
-    R(g, 0, 0, 28, 3, sn ? '#fff' : '#c4c0b6')
-    disc(g, 14, 11, 7, 6, '#c4c0b6')
-    disc(g, 14, 11, 5.5, 5, '#17202a')
-    R(g, 9.5, 13, 9, 4, '#4fa3d2')
-    R(g, 10.5, 13.5, 4, 0.5, '#c4e2f0')
-    R(g, 14, 15.5, 4, 0.5, '#c4e2f0')
-    return [28, 17]
-  },
-  culvert_back(g, _, sn) {
-    R(g, 0, 2, 28, 4, '#96928b')
-    for (let x = 4; x < 28; x += 7) R(g, x, 3, 0.5, 3, '#77736d')
-    R(g, 0, 0, 28, 3, sn ? '#fff' : '#c4c0b6')
-    return [28, 6]
-  },
   vegetables(g: Ctx, _: Season, sn: boolean) {
     R(g, 0, 0, 36, 22, '#7b5133')
     for (let r = 0; r < 4; r++) {
