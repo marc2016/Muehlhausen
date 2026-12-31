@@ -50,8 +50,8 @@ const LOGS = 6
 const REACH = 24
 const DEEP = 22
 /** So many cleared places in front of a door earn thanks. */
-const CLEARED = 4
-const YARD = 6 * M
+export const CLEARED = 4
+export const YARD = 6 * M
 const CELL = 64
 
 /** Seconds that the saw needs for a tree or a trunk. */

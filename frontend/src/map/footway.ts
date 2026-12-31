@@ -11,8 +11,6 @@ export interface Spot {
 const GRID = M / 2
 /** So many places are looked at before a way is given up. */
 const TRIES = 4000
-/** Vehicles further away than this are not in the way yet. */
-const SIGHT = 40 * M
 /** How far from the centre line a way beside a street may be. */
 const REACH = 9 * M
 /** Above 1 the search is quicker and the way perhaps a little longer. */
@@ -52,20 +50,19 @@ export function dislike(map: GameMap, x: number, y: number): number {
  * (u, v): the best place on the right and the one on the left, if there is room.
  */
 export function sides(
-  map: GameMap & Obstacles,
+  map: GameMap,
   { x, y }: Spot,
   u: number,
   v: number,
 ): Spot[] {
-  const found: Spot[] = [],
-    around = map.around?.(x, y, REACH) ?? map
+  const found: Spot[] = []
   for (const hand of [1, -1]) {
     let least = ROAD,
       best: Spot[] = []
     for (let far = 0; far < REACH; far += 2) {
       const at = { x: x - v * far * hand, y: y + u * far * hand },
         cost = dislike(map, at.x, at.y)
-      if (cost > least || !fits(around, at.x, at.y)) continue
+      if (cost > least || !fits(map, at.x, at.y)) continue
       if (cost < least) best = []
       least = cost
       best.push(at)
@@ -86,19 +83,14 @@ export function roomy(map: Obstacles, x: number, y: number) {
 }
 
 /** What the straight way between two places costs, or infinity if it is blocked. */
-export function straight(
-  map: GameMap,
-  a: Spot,
-  b: Spot,
-  around: Obstacles = map,
-) {
+export function straight(map: GameMap, a: Spot, b: Spot) {
   const long = Math.hypot(b.x - a.x, b.y - a.y),
     n = Math.max(1, Math.ceil(long / 3))
   let sum = 0
   for (let i = 1; i <= n; i++) {
     const x = a.x + ((b.x - a.x) * i) / n,
       y = a.y + ((b.y - a.y) * i) / n
-    if (!roomy(around, x, y)) return Infinity
+    if (!roomy(map, x, y)) return Infinity
     sum += dislike(map, x, y)
   }
   return (sum / n) * long
@@ -150,14 +142,11 @@ export class Queue {
  * Null if there is none nearby.
  */
 export function footway(
-  map: GameMap & Obstacles,
+  map: GameMap,
   from: Spot,
   goals: Spot[],
   tries = TRIES,
 ): Spot[] | null {
-  // Whoever looks harder gets further, and past more vehicles.
-  const sight = tries > TRIES ? 3 * SIGHT : SIGHT,
-    around = map.around?.(from.x, from.y, sight) ?? map
   const wide = Math.ceil((map.W * M) / GRID) + 1,
     cell = (p: Spot) => [Math.round(p.x / GRID), Math.round(p.y / GRID)],
     spot = (key: number): Spot => ({
@@ -177,7 +166,7 @@ export function footway(
       let p = prices.get(key)
       if (p === undefined) {
         const { x, y } = spot(key)
-        p = roomy(around, x, y) ? dislike(map, x, y) : Infinity
+        p = roomy(map, x, y) ? dislike(map, x, y) : Infinity
         prices.set(key, p)
       }
       return p
@@ -205,7 +194,7 @@ export function footway(
       const way = [spot(key)]
       for (let k = before.get(key); k !== undefined; k = before.get(k))
         way.unshift(spot(k))
-      return smooth(map, around, [from, ...way])
+      return smooth(map, [from, ...way])
     }
     for (const { dx, dy, long } of AROUND) {
       const a = i + dx,
@@ -226,15 +215,14 @@ export function footway(
 }
 
 /** Leaves out the points between which the straight way is as good. */
-function smooth(map: GameMap, around: Obstacles, way: Spot[]): Spot[] {
+function smooth(map: GameMap, way: Spot[]): Spot[] {
   const out: Spot[] = []
   for (let i = 0; i < way.length - 1;) {
     let to = i + 1,
       sum = 0
     for (let k = i + 1; k < way.length; k++) {
-      sum += straight(map, way[k - 1], way[k], around)
-      if (k > i + 1 && !(straight(map, way[i], way[k], around) - sum < 0.01))
-        break
+      sum += straight(map, way[k - 1], way[k])
+      if (k > i + 1 && !(straight(map, way[i], way[k]) - sum < 0.01)) break
       to = k
     }
     out.push(way[to])

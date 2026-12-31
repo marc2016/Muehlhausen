@@ -55,6 +55,67 @@ export const CATCHES = {
       'b.sssss..S',
     ],
   },
+  rudd: {
+    name: 'Rotfeder',
+    pixels: [
+      '....rr....',
+      '..SSSSS..r',
+      '.SyyyyyyRr',
+      'SLyyyyyyrr',
+      '.wwwwwwwRr',
+      '..www.r..r',
+      '...r......',
+    ],
+  },
+  perch: {
+    name: 'Flussbarsch',
+    pixels: [
+      '...S.SSS...',
+      '..GGGGGG..r',
+      '.GgGgGgGGrr',
+      'GLgGgGgGgr.',
+      'wwgGgGgGGrr',
+      '..wwwww...r',
+      '...r..r....',
+    ],
+  },
+  tench: {
+    name: 'Schleie',
+    pixels: [
+      '.....GG.....',
+      '..GGGGGG..G.',
+      '.GgggggggGGG',
+      'GLggggggggGG',
+      'GgYYYYYggGGG',
+      '..YYYYY...G.',
+      '...G...G....',
+    ],
+  },
+  carp: {
+    name: 'Karpfen',
+    pixels: [
+      '....bbbbb....',
+      '..bbbbbbbb..b',
+      '.bBTBTBTBbbbb',
+      'bLBBTBTBTBBb.',
+      'BBTTBTBTBBbb.',
+      'b.ttttttTTbbb',
+      '...tttt.....b',
+      '...b...b.....',
+    ],
+  },
+  pike: {
+    name: 'Hecht',
+    pixels: [
+      '.........GG...',
+      '...GGGGGGGG..G',
+      '.GGgYggYggYGGG',
+      'GGLggYggYggGG.',
+      'wwwggggggggGGG',
+      '..wwwwwwww...G',
+      '.....G...GG...',
+    ],
+  },
   boot: {
     name: 'Alter Stiefel',
     pixels: [
@@ -104,7 +165,7 @@ function wings(a: string, b: string): string[] {
   ].map((row) => row.replaceAll('a', a).replaceAll('c', b))
 }
 
-/** What lives in the streams, the frequent ones more than once. */
+/** Fish of the streams, the frequent ones more than once. */
 export const FISH: Catch[] = [
   'minnow',
   'minnow',
@@ -117,5 +178,19 @@ export const FISH: Catch[] = [
   'bullhead',
   'trout',
   'trout',
-  'boot',
 ]
+/** And those of the ponds. */
+export const POND_FISH: Catch[] = [
+  'rudd',
+  'rudd',
+  'rudd',
+  'perch',
+  'perch',
+  'tench',
+  'carp',
+  'carp',
+  'pike',
+]
+
+export const isFish = (what: Catch) =>
+  FISH.includes(what) || POND_FISH.includes(what)
