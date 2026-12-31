@@ -222,3 +222,22 @@ test.each([
   run(30)
   expect(Math.hypot(bus!.x - from.x, bus!.y - from.y)).toBeGreaterThan(10 * M)
 })
+
+test('it tells when the next bus comes to the nearest stop', () => {
+  const { buses, fleet, run } = village(),
+    at = { x: 112 * M, y: 40 * M }
+  run(0.1)
+  const { stop, seconds } = buses.next(at)!
+  expect(stop.name).toBe('Nord')
+  let took = 0
+  const here = () =>
+    fleet.buses.some(
+      (b) => b.speed === 0 && Math.hypot(b.x - stop.x, b.y - stop.y) < 12 * M,
+    )
+  for (; took < 200 && !here(); took++) run(1)
+  expect(Math.abs(seconds! - took)).toBeLessThan(25)
+  // Without a driver none comes.
+  for (const bus of fleet.buses) fleet.hired.delete(bus)
+  run(0.1)
+  expect(buses.next(at)!.seconds).toBeNull()
+})

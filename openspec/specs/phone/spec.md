@@ -57,3 +57,11 @@ In the options players SHALL be able to give up to three apps or devices from th
 #### Scenario: A fourth button
 - **WHEN** three buttons are chosen and the player turns on another
 - **THEN** it stays off, and the options say that no more than three fit
+
+### Requirement: An app calls vehicles
+
+The phone SHALL hold an app "Rufen" with which players call vehicles. It SHALL be possible to give it a quick button.
+
+#### Scenario: Open it
+- **WHEN** a player taps "Rufen" on the first screen
+- **THEN** the vehicles that can be called are shown

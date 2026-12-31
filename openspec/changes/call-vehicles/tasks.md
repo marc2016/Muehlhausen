@@ -1,6 +1,0 @@
-- [ ] 1. Way to the player on the streets, and the drive there
-- [ ] 2. Helicopter that lands nearby
-- [ ] 3. Tow truck that brings the last car
-- [ ] 4. Next bus at the nearest stop
-- [ ] 5. App on the phone
-- [ ] 6. Tests, and a check on phone sizes upright and sideways and on a computer

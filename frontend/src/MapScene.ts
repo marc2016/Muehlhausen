@@ -105,6 +105,8 @@ import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
 import { FieldsView } from './farm/view'
 import { FONT } from './TitleScene'
+import { Calls } from './calls/calls'
+import { createCallPanel } from './calls/panel'
 import { createTodoPanel, type TodoPanel } from './todo/panel'
 import { bottleTasks, Chores, partyTasks } from './todo/chores'
 import { Todo } from './todo/todo'
@@ -223,6 +225,8 @@ export class MapScene extends Scene {
   private buses!: Buses
   private post!: Post
   private loans!: Loans
+  private calls!: Calls
+  private removeCalls?: () => void
   /** What players clear themselves. */
   private clearing!: Clearing
   private navigation!: Navigation
@@ -560,6 +564,7 @@ export class MapScene extends Scene {
       },
     )
     this.employ()
+    this.offerCalls()
     this.post = new Post(this.map)
     this.fleet.others = this.post
     this.life.visitors = this.post.couriers
@@ -858,6 +863,7 @@ export class MapScene extends Scene {
       this.trains,
       [...this.post.out, ...(this.service?.out ?? [])],
     )
+    this.calls.update(seconds, man, this.view)
     const car = traffic.handed()
     this.lendRegulars(seconds)
     // Whoever has walked away meanwhile finds the car where it stands.
@@ -892,6 +898,30 @@ export class MapScene extends Scene {
       todo: this.todo,
       far: ({ x, y }) => Math.hypot(x - this.man.x, y - this.man.y) / M,
       lead: ({ title, at }) => navigation.start(title, at!),
+    })
+  }
+
+  /** The app with which the player calls vehicles. */
+  private offerCalls() {
+    const { map, fleet, traffic, buses, man, play, navigation } = this
+    this.calls = new Calls({
+      map,
+      fleet,
+      traffic,
+      soft: (x, y) => this.campable(x, y),
+      alight: (...who) => {
+        this.life.alight(...who)
+        sound.effect('carDoor', 0.8)
+      },
+      say: (text) => play.say(text),
+      now: () => performance.now() / 1000,
+      random: Math.random,
+    })
+    this.removeCalls?.()
+    this.removeCalls = createCallPanel(this.calls, {
+      far: ({ x, y }) => Math.hypot(x - man.x, y - man.y) / M,
+      bus: () => buses.next(man),
+      lead: (name, at) => navigation.start(name, at),
     })
   }
 
@@ -2349,6 +2379,8 @@ export class MapScene extends Scene {
     if (goal) signs.push({ kind: 'goal', x: goal.x, y: goal.y })
     const { current } = this.jobs
     if (current) signs.push({ kind: 'goal', x: current.at.x, y: current.at.y })
+    const called = this.calls.current?.vehicle
+    if (called) signs.push({ kind: 'goal', x: called.x, y: called.y })
     return signs
   }
 
@@ -2785,6 +2817,8 @@ export class MapScene extends Scene {
     this.removeQuick.forEach((remove) => remove())
     this.todoPanel?.remove()
     this.todoPanel = undefined
+    this.removeCalls?.()
+    this.removeCalls = undefined
     this.play.close()
     this.online?.close()
     this.online = undefined
