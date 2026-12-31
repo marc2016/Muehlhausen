@@ -14,7 +14,10 @@ const GAP = 1
  * The lower edges of the tags once none covers another. The first keeps its
  * place, and the later ones move up, so two in one vehicle stand in two rows.
  */
-export function stack(tags: { x: number; y: number; wide: number }[]) {
+export function stack(
+  tags: { x: number; y: number; wide: number }[],
+  high = HIGH,
+) {
   const placed: { x: number; y: number; wide: number }[] = []
   for (const { x, y: wanted, wide } of tags) {
     let y = wanted
@@ -22,10 +25,10 @@ export function stack(tags: { x: number; y: number; wide: number }[]) {
       placed.find(
         (other) =>
           Math.abs(other.x - x) < (other.wide + wide) / 2 + GAP &&
-          Math.abs(other.y - y) < HIGH + GAP,
+          Math.abs(other.y - y) < high + GAP,
       )
     for (let other = covered(); other; other = covered())
-      y = other.y - HIGH - GAP
+      y = other.y - high - GAP
     placed.push({ x, y, wide })
   }
   return placed.map(({ y }) => y)
