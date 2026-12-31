@@ -5,71 +5,82 @@ import { type Brush, chance } from './snow'
 
 const NEAR = 0xe1eeff
 const FAR = 0xb0c8eb
-const MOST = 1000
-/** So many square units have one drop in the hardest rain. */
-const ROOM = 90
+/** The picture of a layer of rain has so many pixels each way and repeats. */
+export const TILE = 256
+/** So many pixels of it have one drop in the hardest rain. */
+const ROOM = 360
+/** The art has so many pixels per unit; a drop is one of them wide. */
+const FINE = 2
 
 const wrap = (n: number) => n - Math.floor(n)
 
-interface Drop {
-  /** The place in the view, from 0 to 1. */
-  u: number
-  v: number
-  /** From 0 to 1; near ones are longer, faster and brighter. */
-  near: number
-}
+/** The rain is drawn in so few strengths and winds that a new picture is rare. */
+export const steady = (strength: number, wind: number) => ({
+  strength: Math.ceil(strength * 8) / 8,
+  wind: Math.round(wind * 20) / 20,
+})
 
-/** The drops in view. They stay in the village when the view moves. */
-export class Rain {
-  private readonly drops: Drop[] = []
-  private last = { x: 0, y: 0 }
-
-  constructor(random: () => number = Math.random) {
-    for (let i = 0; i < MOST; i++)
-      this.drops.push({ u: random(), v: random(), near: random() })
-  }
-
-  /** `wind` is how far a drop is carried for each unit that it falls. */
-  update(seconds: number, view: Area, grain: number, wind: number) {
-    const dx = view.x - this.last.x,
-      dy = view.y - this.last.y
-    this.last = { x: view.x, y: view.y }
-    for (const d of this.drops) {
-      const fall = (250 + 130 * d.near) * seconds * grain
-      d.u = wrap(d.u - (fall * wind + dx) / view.w)
-      d.v = wrap(d.v + (fall - dy) / view.h)
+/**
+ * The drops of one layer as a picture that repeats in both directions, four
+ * numbers for each pixel. The near ones are longer and brighter. In weaker rain
+ * the same drops are there, only fewer of them.
+ */
+export function shower(
+  strength: number,
+  wind: number,
+  near: boolean,
+): Uint8ClampedArray<ArrayBuffer> {
+  const data = new Uint8ClampedArray(TILE * TILE * 4),
+    most = (TILE * TILE) / ROOM / 2,
+    [r, g, b] = [16, 8, 0].map((shift) => ((near ? NEAR : FAR) >> shift) & 255)
+  for (let i = 0; i < most * strength; i++) {
+    const seed = i * 2 + (near ? 1 : 0),
+      depth = (near ? 0.5 : 0) + 0.5 * chance(seed, 71),
+      long = (3 + 12 * strength) * (0.6 + 0.6 * depth) * FINE,
+      steps = Math.max(2, Math.ceil(long * wind)),
+      x = chance(seed, 72) * TILE,
+      y = chance(seed, 73) * TILE,
+      alpha = Math.min(1, most * strength - i) * (0.45 + 0.45 * depth)
+    // Slanted lines are stairs of pixels; the lower end is brighter.
+    for (let k = 0; k < steps; k++) {
+      const u = Math.floor(wrap((x - (k * long * wind) / steps) / TILE) * TILE),
+        top = Math.round(y + (k * long) / steps),
+        bottom = Math.max(top + 1, Math.round(y + ((k + 1) * long) / steps)),
+        a = 255 * alpha * (0.5 + (0.5 * (k + 1)) / steps)
+      for (let v = top; v < bottom; v++) {
+        const o = ((v % TILE) * TILE + u) * 4
+        if (data[o + 3] >= a) continue
+        data.set([r, g, b, a], o)
+      }
     }
   }
+  return data
+}
 
-  draw(
-    view: Area,
-    grain: number,
-    strength: number,
-    wind: number,
-    pixel: number,
-    brush: Brush,
-  ) {
-    const count =
-        Math.min(MOST, (view.w * view.h) / (ROOM * grain * grain)) * strength,
-      wide = pixel * grain
-    this.drops.forEach((d, i) => {
-      const alpha = Math.min(1, count - i) * (0.45 + 0.45 * d.near)
-      if (alpha <= 0) return
-      const long = (3 + 12 * strength) * (0.6 + 0.6 * d.near) * grain,
-        steps = Math.max(2, Math.ceil((long * wind) / wide)),
-        x = view.x + d.u * view.w,
-        y = view.y + d.v * view.h
-      // Slanted lines are stairs of pixels; the lower end is brighter.
-      for (let k = 0; k < steps; k++)
-        brush(
-          x - (k * long * wind) / steps,
-          y + (k * long) / steps,
-          wide,
-          long / steps,
-          d.near > 0.5 ? NEAR : FAR,
-          alpha * (0.5 + (0.5 * (k + 1)) / steps),
-        )
-    })
+/** How fast the far and the near drops fall, in units per second. */
+const FALL = [282, 348]
+
+/**
+ * Where the two layers of rain are. They stay in the village when the view
+ * moves. The places are in pixels of their pictures, from 0 to `TILE`.
+ */
+export class Rain {
+  readonly layers = FALL.map((speed) => ({ speed, x: 0, y: 0 }))
+  private last = { x: 0, y: 0 }
+
+  /**
+   * `grain` is how many units one pixel of the rain covers, times `FINE`;
+   * `wind` is how far a drop is carried for each unit that it falls.
+   */
+  update(seconds: number, view: Area, grain: number, wind: number) {
+    const dx = ((view.x - this.last.x) * FINE) / grain,
+      dy = ((view.y - this.last.y) * FINE) / grain
+    this.last = { x: view.x, y: view.y }
+    for (const layer of this.layers) {
+      const fall = layer.speed * seconds * FINE
+      layer.x = wrap((layer.x + dx + fall * wind) / TILE) * TILE
+      layer.y = wrap((layer.y + dy - fall) / TILE) * TILE
+    }
   }
 }
 

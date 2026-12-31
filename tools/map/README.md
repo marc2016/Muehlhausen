@@ -45,3 +45,10 @@ Both are named next to the credit for OpenStreetMap.
 The last step, `closures.py`, closes every street, track and path that leaves the map with a
 building site, a police road block, a fallen tree or boards. It finds them by itself; the table
 `WAYS` says what stands at which street, and `None` leaves one open.
+
+## The railway loop and the stations
+
+`loop.py` lays the loop around the village from `source/loop.json`: corners with the radius of their
+bends. It comes after everything else and takes out what stands in its way, so that nothing else moves.
+It also sets the gates. The stations are drawn by hand in `source/station.json` and
+`source/station_north.json`. None of this exists in reality.

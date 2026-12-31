@@ -72,7 +72,7 @@ const between = (random: () => number, [a, b]: readonly [number, number]) =>
 /** On an upright phone the signs at the top cover so much of the view. */
 const clear = ({ w, h }: Area) => (h > w * 1.3 ? h * 0.3 : 0)
 
-/** In the Christmas season he crosses the view now and then. */
+/** On Christmas Eve he crosses the view now and then. */
 export class Santa {
   private readonly random: () => number
   private readonly heard: (what: Heard, x: number, y: number) => void
@@ -127,18 +127,18 @@ export class Santa {
   }
 
   /**
-   * Lets `seconds` pass. He only sets out in his `season`, but always ends a
+   * Lets `seconds` pass. He only sets out on his `day`, but always ends a
    * visit. `roofs` tells which ones are in a part of the map.
    */
   update(
     seconds: number,
     view: Area,
-    season: boolean,
+    day: boolean,
     roofs: (x: number, y: number, w: number, h: number) => Roof[],
   ) {
     this.fade(seconds)
     if (!this.phase) {
-      if (!season) return
+      if (!day) return
       this.due -= seconds
       if (this.due <= 0) this.start(view, roofs)
       return

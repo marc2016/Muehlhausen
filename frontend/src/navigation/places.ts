@@ -17,6 +17,7 @@ export type PlaceKind =
   | 'post'
   | 'fir'
   | 'beer'
+  | 'station'
 
 /** A place worth going to, in units. */
 export interface Place {
@@ -32,11 +33,13 @@ const DULL = /Schalthaus/
 const kindOf = (name: string): PlaceKind =>
   /Löschgruppe|Feuerwehr/.test(name)
     ? 'fire'
-    : /^Gut /.test(name)
-      ? 'farm'
-      : /Haus$/.test(name)
-        ? 'house'
-        : 'work'
+    : /^Bahnhof/.test(name)
+      ? 'station'
+      : /^Gut /.test(name)
+        ? 'farm'
+        : /Haus$/.test(name)
+          ? 'house'
+          : 'work'
 
 /** Things that stand for a place. Those with the same name nearby are one place. */
 const THINGS: Record<string, [PlaceKind, string]> = {
@@ -262,6 +265,19 @@ const SIGNS: Record<
       '.#...###',
       '.#...#..',
       '.#####..',
+    ],
+  ],
+  station: [
+    '#a8322a',
+    [
+      '..####..',
+      '.######.',
+      '.#....#.',
+      '.######.',
+      '.#.##.#.',
+      '.######.',
+      '..#..#..',
+      '.#....#.',
     ],
   ],
   police: [

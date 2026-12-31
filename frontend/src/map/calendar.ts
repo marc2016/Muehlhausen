@@ -14,6 +14,8 @@ export interface Moment {
   season: SeasonName
   /** Houses and firs wear their Christmas lights. */
   advent: boolean
+  /** Father Christmas is on his way, on Christmas Eve only. */
+  santa: boolean
   /** Rockets per second in view. */
   rockets: number
   /** From 0 for day to 1 for night. */
@@ -232,6 +234,7 @@ export function momentOf(
   const moment: Moment = {
     season: season ?? seasonOf(month),
     advent: month === 12 || (month === 1 && day <= 6),
+    santa: month === 12 && day === 24,
     rockets: 0,
     ...lightOf(sun),
     time: clock.toISOString().slice(11, 16),
