@@ -27,7 +27,7 @@ Marc wants passkeys as a further way to sign in. With a passkey players sign in 
 
 ## Impact
 
-- **Backend**: new `Passkeys` and `PasskeyController`; migration `V6__passkeys.sql`.
+- **Backend**: new `Passkeys` and `PasskeyController`; migration `V5__passkeys.sql`.
 - **Frontend**: new `account/passkey.ts`; changes in `gate.ts` and `panel.ts`.
 - **Dependencies**: `com.yubico:webauthn-server-core`.
 - **Settings**: none are needed. `MUEHLHAUSEN_PUBLIC_URL` decides the domain when it is set.
