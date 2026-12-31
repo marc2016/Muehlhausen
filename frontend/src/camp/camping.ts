@@ -227,6 +227,16 @@ export class Camping {
     )
   }
 
+  /** Lies down in a bed that is no tent. */
+  lieDown() {
+    this.start(POSES.sleep)
+  }
+
+  /** Chooses a dish for a stove that is no part of a camp. */
+  cook() {
+    this.choose(false, 'Herd')
+  }
+
   close() {
     this.stop()
     this.closeDialog?.()
@@ -316,12 +326,13 @@ export class Camping {
     around.say(`Feuerholz gesammelt: ${saved.wood} von ${GATHERED} Stück.`)
   }
 
-  private choose(fire: boolean) {
+  private choose(fire: boolean, title?: string) {
     this.closeDialog?.()
     this.closeDialog = chooseDish(
       fire,
       this.around.game().pantry ?? {},
       (dish) => this.make(dish),
+      title,
     )
   }
 

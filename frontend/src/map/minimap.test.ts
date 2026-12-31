@@ -72,10 +72,11 @@ test('the view keeps the player in the middle but ends with the map', () => {
 
 test('others show only in the view, the goal also at its edge', () => {
   const view = { left: 100, top: 50, w: 90, h: 70 },
-    at = (kind: 'guest' | 'goal', u: number, v: number) =>
+    at = (kind: 'guest' | 'friend' | 'goal', u: number, v: number) =>
       place({ kind, x: u * SCALE * M, y: v * SCALE * M }, view)
   expect(at('guest', 120, 80)).toEqual({ x: 20, y: 30 })
   expect(at('guest', 99, 80)).toBeNull()
+  expect(at('friend', 99, 80)).toBeNull()
   expect(at('guest', 120, 120)).toBeNull()
   expect(at('goal', 120, 80)).toEqual({ x: 20, y: 30 })
   expect(at('goal', 900, 80)).toEqual({ x: 83, y: 30 })

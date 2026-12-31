@@ -43,7 +43,7 @@ import {
 } from './haul'
 import { canLand, climb, fly, pad, ROTOR, rotor } from './helicopter'
 import { HORSES } from '../map/creatures'
-import { type Kind, KINDS } from './kinds'
+import { type Kind, type KindName, KINDS } from './kinds'
 import { type Clothes, clothes } from './rider'
 import { secondTones, withCompanion } from './companion'
 import { HEADINGS, type Model, paint, type Picture, SHADOW } from './model'
@@ -72,6 +72,8 @@ const FLASH = 0.28
 
 /** The eye of a trailer has to be this close to the hitch. */
 const COUPLING = 28
+/** From this far away the player gets through the door of a motorhome. */
+const DOORSTEP = 11
 
 const workOf = (v: Vehicle) => (KINDS[v.kind] as Kind).work
 /** Lets a machine down for work or lifts it; some unfold and need more room. */
@@ -274,6 +276,7 @@ export class Fleet implements Ground {
         (v) =>
           // First, because it rules out nearly all of them at once
           covers(v, v.size, x, y) &&
+          !v.high &&
           v !== this.driven &&
           v !== this.driven?.tows &&
           !this.lent.has(v) &&
@@ -377,9 +380,47 @@ export class Fleet implements Ground {
     return car
   }
 
+  /** Those of some kinds that nobody has now, wherever they are. */
+  idle(kinds: readonly KindName[]): Vehicle[] {
+    return this.vehicles.filter(
+      (v) =>
+        kinds.includes(v.kind) &&
+        !this.moved(v) &&
+        !this.cargo.has(v) &&
+        !v.tows &&
+        !v.load &&
+        !v.high,
+    )
+  }
+
+  /** Puts a car on the bed of a tow truck, ready to go. */
+  loadUp(truck: Vehicle, car: Vehicle) {
+    truck.load = {
+      car,
+      part: 1,
+      up: true,
+      turned: false,
+      ground: dropping(false, car.size),
+    }
+    this.cargo.set(car, truck)
+    carry(truck, truck.load)
+  }
+
+  /** Lets the car on a tow truck down, which takes a while. False without room. */
+  letDown(truck: Vehicle): boolean {
+    const { load } = truck
+    if (!load) return false
+    const ground = dropping(load.turned, load.car.size)
+    if (!this.clear(truck, { ...load, ground })) return false
+    Object.assign(load, { up: false, ground })
+    return true
+  }
+
   /** The villager and the car are gone; what has a place will be there again. */
   dismiss(car: Vehicle) {
     this.hired.delete(car)
+    if (car.load) this.unload(car.load.car)
+    if (flies(car)) Object.assign(car, { high: 0, aloft: false })
     Object.assign(car, { x: AWAY, y: AWAY, speed: 0 })
     if (this.starts.has(car)) this.lost.add(car)
   }
@@ -740,6 +781,8 @@ export class Fleet implements Ground {
     for (const v of this.vehicles) {
       // Nobody can ride in a trailer.
       if (v.size.eye || this.cargo.has(v)) continue
+      // It is only passing overhead.
+      if (v.high && this.hired.has(v)) continue
       const lent = this.lent.has(v)
       if (lent && !this.joinable(v)) continue
       // To ride along comes first, however close the next car stands.
@@ -983,7 +1026,7 @@ export class Fleet implements Ground {
           Math.abs(v.x - next.x) + Math.abs(v.y - next.y) < 400,
       ),
       // A helicopter stays where it is.
-      still = near.filter(flies),
+      still = near.filter((v) => flies(v) && !v.high),
       groups = new Map(
         near
           .filter((v) => !flies(v))
@@ -1222,6 +1265,46 @@ export class Fleet implements Ground {
     return false
   }
 
+  /** Is this a motorhome with nobody in it whose door the player stands at? */
+  home({ x, y }: { x: number; y: number }): Vehicle | undefined {
+    if (this.ridden) return undefined
+    return this.vehicles.find((v) => {
+      if (!(KINDS[v.kind] as Kind).living || !this.waits(v)) return false
+      const [a, b] = this.door(v)
+      return !this.slid.has(v) && Math.hypot(a - x, b - y) < DOORSTEP
+    })
+  }
+
+  /** Can the player go from the wheel to the back of a motorhome now? */
+  get walkable() {
+    const v = this.driven
+    return (
+      !!v &&
+      !!(KINDS[v.kind] as Kind).living &&
+      !this.leaving &&
+      Math.abs(v.speed) <= SLOW
+    )
+  }
+
+  /** Where somebody stands in front of the door of a motorhome. */
+  private door(v: Vehicle) {
+    const { living }: Kind = KINDS[v.kind]
+    return place(v, living!.door, v.size.width / 2 + 8)
+  }
+
+  /** The player steps out of the door of the motorhome they are in, or beside it. */
+  stepOut(man: Walker) {
+    const v = this.driven
+    if (!v) return
+    const [x, y] = this.door(v)
+    v.speed = 0
+    this.driven = null
+    const at = fits(this, x, y) ? { x, y } : this.beside(v)
+    // Without any room they sit at the wheel again.
+    if (at) Object.assign(man, at)
+    else this.driven = v
+  }
+
   /** Where somebody can get out, on their own side if there is room. */
   beside(v: Vehicle, right = false): { x: number; y: number } | null {
     const side = (v.size.width / 2 + 8) * (right ? -1 : 1),
@@ -1325,7 +1408,7 @@ export class Fleet implements Ground {
     if (!flies(v))
       return [{ picture: this.picture(v), x: v.x, y: v.y, depth: v.y }]
     const high = v.high ?? 0,
-      runs = v === this.driven || this.lent.has(v),
+      runs = v === this.driven || this.lent.has(v) || this.hired.has(v),
       depth = high ? SKY + v.y : v.y,
       [rx, ry] = place(v, ROTOR.along, 0),
       top = high + ROTOR.height,

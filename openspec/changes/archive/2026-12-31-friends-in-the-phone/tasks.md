@@ -1,0 +1,4 @@
+- [x] 1. Server: list of friends per account, and the account of each player in the village
+- [x] 2. App with friends, others in the village and the way there
+- [x] 3. Friends on the maps
+- [x] 4. Tests, and a check with two players and on all phone sizes
