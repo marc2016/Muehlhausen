@@ -188,3 +188,10 @@ Broad-leaved trees SHALL be of different kinds that fit where they stand, such a
 #### Scenario: Walk along the Mühlbach
 - **WHEN** a player walks along the Mühlbach
 - **THEN** mostly alders and ashes stand beside the water
+
+### Requirement: The dairy farm looks like one
+The farm in the Heerener Straße SHALL have the buildings that its aerial image shows, among them a round slurry tank, bunker silos and a cow barn, and SHALL have things of a farm in its yard.
+
+#### Scenario: Walk onto the farm
+- **WHEN** the player walks onto the yard from the Heerener Straße
+- **THEN** barns, slurry tank, silos, dung heap and bales stand around a yard of concrete
