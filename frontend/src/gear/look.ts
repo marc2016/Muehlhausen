@@ -17,6 +17,8 @@ import { pumpkin } from '../camp/food'
 import { type GoodName, PIXELS } from '../play/goods'
 import { isFood } from '../play/pantry'
 import { picture } from '../play/things'
+import { inHand, toyIcon } from '../toys/look'
+import { firstOf } from '../toys/toys'
 import type { Device } from './gear'
 import type { Held } from './held'
 
@@ -205,6 +207,7 @@ function kite(g: Ctx, x: number, y: number, r: number) {
   }
 }
 
+const ICONS: Record<Exclude<Device, 'bouquet' | 'duck' | 'boat'>, Draw> = {
 /** A white boot on a blade. */
 function iceSkate(g: Ctx, x: number, y: number) {
   R(g, x, y, 5, 7, WHITE)
@@ -352,6 +355,7 @@ export function icon(
   flowers: readonly FlowerName[] = [],
 ): Canvas {
   if (device === 'bouquet') return bouquetIcon(flowers)
+  if (device === 'duck' || device === 'boat') return toyIcon(firstOf(device))
   let c = icons.get(device)
   if (!c) {
     const [d, g] = mk(16, 16)
@@ -380,6 +384,7 @@ function hold(
   on: boolean,
   { shirt, skin }: Look,
   flowers: readonly FlowerName[],
+  toy?: number,
 ) {
   const arm = (x0: number, y0: number, x1: number, y1: number) => {
       line(g, x0, y0, x1, y1, 2.5, shirt)
@@ -557,6 +562,12 @@ function hold(
       R(g, x, -1.5, 1, 1.5, STEEL)
       break
     }
+    case 'duck':
+    case 'boat':
+      if (aside) arm(1, -16, 7, -13)
+      else arm(5, -17, 8, -13)
+      inHand(g, toy ?? firstOf(device), aside ? 13 : 12, -12)
+      break
     case 'bouquet':
       up()
       bouquet(g, aside ? 11 : 12, -19, flowers)
@@ -612,6 +623,7 @@ export function carrying(
   device: Held,
   on: boolean,
   flowers: readonly FlowerName[] = [],
+  toy?: number,
 ): Canvas {
   // An open umbrella is held as the passers-by hold theirs.
   if (device === 'umbrella' && on) return sheltered(look, side, step, 'red')
@@ -619,7 +631,7 @@ export function carrying(
     [c, g] = mk(W, H)
   t.translate(W / 2 - 1, H - 6)
   if (side === 1) t.scale(-1, 1)
-  hold(t, device, side === 1 ? 2 : side, on, look, flowers)
+  hold(t, device, side === 1 ? 2 : side, on, look, flowers, toy)
   const edged = outline(tool),
     figure = () => put(g, body, (W - body.w) / 2, FEET - body.h),
     /** Whoever turns their back hides what is in front of them. */

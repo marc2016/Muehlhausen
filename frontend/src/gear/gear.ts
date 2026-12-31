@@ -23,6 +23,8 @@ export const DEVICES = [
   'umbrella',
   'bouquet',
   'saw',
+  'duck',
+  'boat',
   'iceskates',
 ] as const
 export type Device = (typeof DEVICES)[number]
@@ -45,6 +47,8 @@ export const NAMES: Record<Device, string> = {
   umbrella: 'Regenschirm',
   bouquet: 'Blumenstrauß',
   saw: 'Motorsäge',
+  duck: 'Entchen',
+  boat: 'Papierboot',
   iceskates: 'Schlittschuhe',
 }
 
@@ -58,13 +62,15 @@ export interface GearSeen {
   lamp?: true
   /** The numbers of the flowers in the bouquet in hand. */
   flowers?: number[]
+  /** Which duck or boat is in hand. */
+  toy?: number
 }
 
 export interface Place {
   x: number
   y: number
 }
-interface Standing extends Place {
+export interface Standing extends Place {
   side: Side
 }
 
@@ -116,6 +122,10 @@ export interface Surroundings {
   ride(what: 'skateboard' | 'skates' | 'iceskates'): void
   /** The numbers of the flowers in the player's bouquet. */
   bouquet(): number[]
+  /** The number of the duck or boat that the player has chosen. */
+  toy(kind: 'duck' | 'boat'): number
+  /** Puts it on the water in front of the player. */
+  float(kind: 'duck' | 'boat', man: Standing): void
 }
 
 /** The detector notices things from so many units away: 60 metres. */
@@ -245,6 +255,9 @@ export class Gear {
         return 'Anziehen'
       case 'umbrella':
         return on ? 'Zuklappen' : 'Aufspannen'
+      case 'duck':
+      case 'boat':
+        return 'Ins Wasser setzen'
       default:
         return null
     }
@@ -314,6 +327,10 @@ export class Gear {
       case 'skates':
       case 'iceskates':
         around.ride(held)
+        break
+      case 'duck':
+      case 'boat':
+        around.float(held, man)
         break
       case 'umbrella':
         this.on = !this.on
@@ -395,6 +412,9 @@ export class Gear {
       ...(on && { on }),
       ...(lamp && { lamp }),
       ...(flowers.length && { flowers }),
+      ...((held === 'duck' || held === 'boat') && {
+        toy: this.around.toy(held),
+      }),
     }
   }
 
