@@ -38,6 +38,8 @@ export interface Game {
   /** Rockets to fire; missing before the first one is fired or bought. */
   rockets?: number
   shop?: ShopSaved
+  /** How many jobs were done with each kind of vehicle. */
+  jobs?: Partial<Record<string, number>>
 }
 
 /** So many treasures are buried at the same time. */
@@ -117,5 +119,10 @@ export function readGame(value: unknown): Game | null {
     ...(isCount(game.worms) && { worms: Math.min(MOST_WORMS, game.worms) }),
     ...(isCount(game.rockets) && { rockets: game.rockets }),
     ...(game.shop && { shop: readShop(game.shop) }),
+    ...(game.jobs && {
+      jobs: Object.fromEntries(
+        Object.entries(game.jobs).filter(([, count]) => isCount(count)),
+      ),
+    }),
   }
 }

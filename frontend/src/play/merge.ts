@@ -216,6 +216,7 @@ const RULES: Rules = {
   treasures: mergeTreasures,
   worms: mergeWorms,
   rockets: mergeRockets,
+  jobs: counts,
 }
 
 /** Does this version of the game know what this part of a saved game means? */

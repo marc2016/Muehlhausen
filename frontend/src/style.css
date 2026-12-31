@@ -306,6 +306,33 @@ canvas {
   gap: 10px;
 }
 
+/* Takes on a job for the vehicle, or cancels it. */
+.play .play-job {
+  padding: 6px 10px;
+  text-align: right;
+  pointer-events: auto;
+  background: #2f6b3a;
+}
+
+.play-job[hidden],
+.play-job small[hidden] {
+  display: none;
+}
+
+.play-job small,
+.play-job span {
+  display: block;
+}
+
+.play-job small {
+  margin-bottom: 4px;
+  font-size: 7px;
+}
+
+.play .play-running {
+  background: #6b4a3a;
+}
+
 .play-way {
   display: flex;
   align-items: center;
@@ -1300,6 +1327,15 @@ body:has(.play-ask:not([hidden])) .notice {
   .play-say {
     top: 154px;
     bottom: auto;
+  }
+
+  /* The button for a job reaches further down. */
+  .play:has(.play-job:not([hidden])) .play-say {
+    top: 182px;
+  }
+
+  body:has(.play-job:not([hidden])) .hud-help {
+    margin-top: 30px;
   }
 
   .notice {
