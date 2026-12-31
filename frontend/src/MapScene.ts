@@ -164,6 +164,7 @@ export class MapScene extends Scene {
     this.drawGround()
     this.drawThings(time)
     this.drawLights(delta)
+    this.hud.around(this.map, this.man.x, this.man.y)
   }
 
   /** The village changes with the date, also while someone plays. */
