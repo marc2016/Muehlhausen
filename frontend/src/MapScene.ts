@@ -437,6 +437,14 @@ export class MapScene extends Scene {
     if (y < -Math.abs(x) && this.goIn()) return
     this.offer()
     meter.mark('Bewegung')
+    const { rain, snow, storm, grey } = this.weather
+    Object.assign(this.life.air, {
+      season: this.moment.season,
+      rain,
+      snow,
+      storm,
+      grey,
+    })
     this.life.update(
       Math.min(0.1, delta / 1000),
       // Nobody pushes someone off a bench.
