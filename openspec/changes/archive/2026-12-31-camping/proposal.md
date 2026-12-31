@@ -4,7 +4,7 @@ Issue: #127
 
 ## Why
 
-The owner wants to camp anywhere with a tent from the bag, light a campfire, roast marshmallows over it, and prepare food on a camping stove. From picture proposals he chose all of it: three tents, eleven dishes, sleeping, a guitar and looking at the stars.
+The owner wants to camp anywhere with a tent from the bag, light a campfire, roast marshmallows over it, and prepare food on a camping stove. From picture proposals they chose all of it: three tents, eleven dishes, sleeping, a guitar and looking at the stars.
 
 ## What Changes
 
