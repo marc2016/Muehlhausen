@@ -43,7 +43,7 @@ import {
 } from './haul'
 import { canLand, climb, fly, pad, ROTOR, rotor } from './helicopter'
 import { HORSES } from '../map/creatures'
-import { type Kind, KINDS } from './kinds'
+import { type Kind, type KindName, KINDS } from './kinds'
 import { type Clothes, clothes } from './rider'
 import { secondTones, withCompanion } from './companion'
 import { HEADINGS, type Model, paint, type Picture, SHADOW } from './model'
@@ -279,6 +279,7 @@ export class Fleet implements Ground {
         (v) =>
           // First, because it rules out nearly all of them at once
           covers(v, v.size, x, y) &&
+          !v.high &&
           v !== this.driven &&
           v !== this.driven?.tows &&
           !this.lent.has(v) &&
@@ -387,9 +388,47 @@ export class Fleet implements Ground {
     return car
   }
 
+  /** Those of some kinds that nobody has now, wherever they are. */
+  idle(kinds: readonly KindName[]): Vehicle[] {
+    return this.vehicles.filter(
+      (v) =>
+        kinds.includes(v.kind) &&
+        !this.moved(v) &&
+        !this.carried(v) &&
+        !v.tows &&
+        !v.load &&
+        !v.high,
+    )
+  }
+
+  /** Puts a car on the bed of a tow truck, ready to go. */
+  loadUp(truck: Vehicle, car: Vehicle) {
+    truck.load = {
+      car,
+      part: 1,
+      up: true,
+      turned: false,
+      ground: dropping(false, car.size),
+    }
+    this.cargo.set(car, truck)
+    carry(truck, truck.load)
+  }
+
+  /** Lets the car on a tow truck down, which takes a while. False without room. */
+  letDown(truck: Vehicle): boolean {
+    const { load } = truck
+    if (!load) return false
+    const ground = dropping(load.turned, load.car.size)
+    if (!this.clear(truck, { ...load, ground })) return false
+    Object.assign(load, { up: false, ground })
+    return true
+  }
+
   /** The villager and the car are gone; what has a place will be there again. */
   dismiss(car: Vehicle) {
     this.hired.delete(car)
+    if (car.load) this.unload(car.load.car)
+    if (flies(car)) Object.assign(car, { high: 0, aloft: false })
     Object.assign(car, { x: AWAY, y: AWAY, speed: 0 })
     if (this.starts.has(car)) this.lost.add(car)
   }
@@ -751,6 +790,8 @@ export class Fleet implements Ground {
     for (const v of this.vehicles) {
       // Nobody can ride in a trailer.
       if (v.size.eye || this.carried(v)) continue
+      // It is only passing overhead.
+      if (v.high && this.hired.has(v)) continue
       const lent = this.lent.has(v)
       if (lent && !this.joinable(v)) continue
       // To ride along comes first, however close the next car stands.
@@ -995,7 +1036,7 @@ export class Fleet implements Ground {
           Math.abs(v.x - next.x) + Math.abs(v.y - next.y) < 400,
       ),
       // A helicopter stays where it is.
-      still = near.filter(flies),
+      still = near.filter((v) => flies(v) && !v.high),
       groups = new Map(
         near
           .filter((v) => !flies(v))
@@ -1389,7 +1430,7 @@ export class Fleet implements Ground {
     if (!flies(v))
       return [{ picture: this.picture(v), x: v.x, y: v.y, depth: v.y }]
     const high = v.high ?? 0,
-      runs = v === this.driven || this.lent.has(v),
+      runs = v === this.driven || this.lent.has(v) || this.hired.has(v),
       depth = high ? SKY + v.y : v.y,
       [rx, ry] = place(v, ROTOR.along, 0),
       top = high + ROTOR.height,

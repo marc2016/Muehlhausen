@@ -531,6 +531,67 @@ body:has(.play-ask:not([hidden])) .notice {
   opacity: 0.6;
 }
 
+/* The vehicles that can be called. */
+.phone .calls {
+  padding: 0 0 14px;
+}
+
+.calls-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.calls-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding: 4px 12px 4px 6px;
+  border-bottom: 2px solid #e0bc78;
+}
+
+.calls-list li.calls-now {
+  background: #bfe39a;
+  border-bottom: 3px solid #4a8f3a;
+}
+
+.calls-picture {
+  display: grid;
+  flex: none;
+  /* Fixed, or the canvas would make the row higher than the frame. */
+  grid-template: 52px / 56px;
+  place-items: center;
+}
+
+.calls-picture canvas {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.calls-list div {
+  flex: 1;
+  min-width: 0;
+}
+
+.calls-list div > * {
+  display: block;
+  font-weight: normal;
+}
+
+.calls-list b {
+  font-size: 10px;
+}
+
+.calls-list div > span {
+  color: #8a3a1c;
+}
+
+.calls-list .calls-now div > * {
+  font-size: 8px;
+  color: #4a2410;
+}
+
 /* A shelf of the village shop. */
 .play .shop {
   width: min(660px, calc(var(--wide) - 24px));
@@ -3034,6 +3095,7 @@ body:has(.play-bag:not([hidden])) .chat-new {
   margin: 8px 0;
 }
 
+.calls-list button,
 .todo-list button {
   flex: none;
   min-height: 40px;

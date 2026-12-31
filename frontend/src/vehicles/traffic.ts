@@ -6,6 +6,7 @@ import { type Corner, PEOPLE } from '../map/passers'
 import { dressed } from '../map/wardrobe'
 import { distance, type Ground, hasRoom } from './drive'
 import type { Fleet } from './fleet'
+import { carry } from './haul'
 import type { Vehicle } from './parked'
 import { clothes } from './rider'
 import { Roads, type Spot, Way } from './roads'
@@ -102,6 +103,8 @@ export interface Halts {
   readonly next: Spot | null
   /** The doors are open, so it stands. */
   readonly holds: boolean
+  /** The way ends there, at the side of the street; `edge` and `part` as for `Way`. */
+  readonly end?: Spot & { edge: number; part: number }
   arrived(): void
 }
 
@@ -193,6 +196,8 @@ export class Traffic {
   private readonly random: () => number
   private readonly helpers?: Helpers
   private readonly jams = new Map<Vehicle, Jam>()
+  /** Nobody drives this away: the player has called it and is about to get in. */
+  reserved: Vehicle | null = null
 
   constructor(
     map: GameMap,
@@ -271,7 +276,7 @@ export class Traffic {
       if (trip.stood < 2 || trip.halt > 0 || trip.asked !== null) continue
       // At a red light or in a queue nothing has to be moved.
       const v = trip.free < 6 && this.obstacle(trip)
-      if (!v) continue
+      if (!v || v === this.reserved) continue
       const jam = jams.get(v)
       if (jam) jam.calm = 0
       else jams.set(v, { since: 0, calm: 0, helper: null, coming: 0 })
@@ -320,7 +325,7 @@ export class Traffic {
       reach = car.size.width / 2 + 3,
       near = this.fleet.vehicles.filter(
         (v) =>
-          v !== car && close(car, v, 200) && !v.high && !this.fleet.moved(v),
+          !own(car, v) && close(car, v, 200) && !v.high && !this.fleet.moved(v),
       )
     if (!near.length) return null
     for (let k = 0; k < SIGHT; k++) {
@@ -510,6 +515,27 @@ export class Traffic {
     return this.trips.some((t) => t.car === car && !!t.line)
   }
 
+  /** For how many seconds has it been standing with somebody on their way? */
+  standing(car: Vehicle) {
+    return this.trips.find((t) => t.car === car)?.stood ?? 0
+  }
+
+  /** From now on it drives through the village like all others. */
+  relieve(car: Vehicle) {
+    const trip = this.trips.find((t) => t.car === car)
+    if (trip) trip.line = undefined
+  }
+
+  /** The driver gets out and leaves it standing. */
+  park(car: Vehicle, words: string) {
+    const trip = this.trips.find((t) => t.car === car),
+      at = this.fleet.beside(car)
+    this.fleet.hired.delete(car)
+    this.trips = this.trips.filter((t) => t !== trip)
+    car.speed = 0
+    if (trip && at) this.alight(trip.person, at, trip.way.street, words)
+  }
+
   /** Is a bus so far away that nobody sees how it gets along? */
   private unseen(trip: Trip, view: View, seconds: number) {
     const { car } = trip,
@@ -533,7 +559,8 @@ export class Traffic {
   /** Is another vehicle at this place? */
   private others(car: Vehicle, x: number, y: number) {
     return this.fleet.vehicles.some(
-      (v) => v !== car && close(car, v, 260) && distance(v, v.size, x, y) <= 0,
+      (v) =>
+        !own(car, v) && close(car, v, 260) && distance(v, v.size, x, y) <= 0,
     )
   }
 
@@ -546,8 +573,9 @@ export class Traffic {
     trip.behind = trip.meets = null
     car.speed = 0
     if (!at || line!.holds) return
-    const { next } = line!,
+    const { next, end } = line!,
       nose = car.size.length / 2 - wheel
+    if (end && way.toward(end.edge, end.part) <= nose) return line!.arrived()
     if (next) {
       const left = (next.x - at.x) * at.u + (next.y - at.y) * at.v
       if (left <= nose && left > nose - 3 * M && beside(next, at) < 3 * M)
@@ -567,6 +595,7 @@ export class Traffic {
     car.angle = Math.atan2(to.y - car.y, to.x - car.x)
     car.x = to.x - Math.cos(car.angle) * wheel
     car.y = to.y - Math.sin(car.angle) * wheel
+    if (car.load) carry(car, car.load)
   }
 
   /** Moves one car on. */
@@ -653,6 +682,7 @@ export class Traffic {
     car.x = next.x
     car.y = next.y
     car.angle = angle
+    if (car.load) carry(car, car.load)
     trip.aside = aside
     trip.free -= far
     way.go(by)
@@ -676,7 +706,7 @@ export class Traffic {
     const { map, fleet, roads } = this,
       { car } = trip,
       still: Car[] = [...fleet.all, ...this.post].filter(
-        (v) => close(car, v, 260) && v !== car && !this.moves(trip, v),
+        (v) => close(car, v, 260) && !own(car, v) && !this.moves(trip, v),
       ),
       ground: Ground = {
         road: () => true,
@@ -722,7 +752,7 @@ export class Traffic {
     let best = 0,
       most = -1,
       waits: Car | null = null
-    for (const aside of ASIDE) {
+    for (const aside of [...this.kerb(trip), ...ASIDE]) {
       const k = steps(aside)
       if (k <= most) continue
       // Into the other lane only if nobody comes there. Who is too near to swing
@@ -742,6 +772,14 @@ export class Traffic {
     trip.meets = waits
     trip.free =
       most === SIGHT ? Infinity : most * STEP - (waits ? before : STEP)
+  }
+
+  /** How far aside to park, what is best first: half on the pavement, if it is close. */
+  private kerb({ line, left }: Trip): number[] {
+    const end = left < SIGHT * STEP && line?.end
+    if (!end) return []
+    const far = Math.min(20, -this.map.edge(1, end.x, end.y) - 2)
+    return far > 4 ? [far, far / 2] : []
   }
 
   /** Who comes on the other lane? */
@@ -778,7 +816,7 @@ export class Traffic {
     const { car } = trip
     return [...this.fleet.all, ...this.post].filter(
       (v) =>
-        v !== car &&
+        !own(car, v) &&
         close(car, v, 400) &&
         !('high' in v && v.high) &&
         this.moves(trip, v),
@@ -804,6 +842,11 @@ export class Traffic {
       behind = trip.meets
     trip.left = Infinity
     if (trip.line?.holds) return 0
+    if (trip.line?.end) {
+      const { edge, part } = trip.line.end
+      trip.left = stop(0, 0) + trip.way.toward(edge, part)
+      best = Math.min(best, trip.left)
+    }
     for (let k = 0; k < WIDE; k++) {
       const at = this.spot(trip, k, trip.wanted)
       if (!at || stop(k, 0) > best) break
@@ -918,6 +961,9 @@ export class Traffic {
 /** How far a place is from the line through `at` in its direction. */
 const beside = (p: Spot, at: Spot & { u: number; v: number }) =>
   Math.abs((p.y - at.y) * at.u - (p.x - at.x) * at.v)
+
+/** Is it the vehicle itself or what it carries? */
+const own = (car: Vehicle, v: object) => v === car || v === car.load?.car
 
 const close = (a: Spot, b: Spot, far: number) =>
   Math.abs(a.x - b.x) < far && Math.abs(a.y - b.y) < far
