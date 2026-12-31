@@ -193,6 +193,24 @@ export class VillageClock {
   }
 }
 
+/** Easter Sunday of a year, as a Date at midnight in its UTC fields. */
+export function easter(year: number): Date {
+  // The rule of Gauss, as Meeus, Jones and Butcher wrote it down.
+  const a = year % 19,
+    b = Math.floor(year / 100),
+    c = year % 100,
+    d = Math.floor((8 * b + 13) / 25),
+    h = (19 * a + b - Math.floor(b / 4) - d + 15) % 30,
+    l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7,
+    m = Math.floor((a + 11 * h + 22 * l) / 451),
+    n = h + l - 7 * m + 114
+  return new Date(Date.UTC(year, Math.floor(n / 31) - 1, (n % 31) + 1))
+}
+
+/** So many days have passed since Easter Sunday of this year; before it, less than 0. */
+export const sinceEaster = (clock: Date) =>
+  Math.floor((+clock - +easter(clock.getUTCFullYear())) / 864e5)
+
 /** The seasons of the weather service: each begins with a month. */
 function seasonOf(month: number): SeasonName {
   if (month >= 3 && month <= 5) return 'fruehling'
@@ -228,5 +246,8 @@ export function momentOf(
   } else if (month === 12 && day >= 24 && day <= 26)
     moment.greeting = 'Frohe Weihnachten!'
   else if (month === 12 && day < 24) moment.greeting = 'Advent'
+  else if (month === 10 && day === 31) moment.greeting = 'Halloween'
+  else if ([0, 1].includes(sinceEaster(clock)))
+    moment.greeting = 'Frohe Ostern!'
   return moment
 }

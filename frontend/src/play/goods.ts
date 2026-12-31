@@ -1,5 +1,16 @@
 import type { Game } from './game'
-import { addFood, FOODS, type Food, isFood } from './pantry'
+import { sinceEaster } from '../map/calendar'
+import {
+  addFood,
+  addSupply,
+  FOODS,
+  type Food,
+  isFood,
+  isSupply,
+  SUPPLIES,
+  type Supply,
+} from './pantry'
+import { addRockets, rocketsOf } from './rockets'
 import type { Thing } from './things'
 
 /** Where something stands in the shop, and what the shop calls that place. */
@@ -10,6 +21,7 @@ export const SHELVES = {
   crates: 'Obst und Gemüse',
   fridge: 'Kühlregal',
   camping: 'Campingregal',
+  season: 'Saisonware',
 } as const
 export type Shelf = keyof typeof SHELVES
 
@@ -18,7 +30,8 @@ export const GEAR = { tent: 'Zelt', stove: 'Campingkocher' } as const
 export type GearName = keyof typeof GEAR
 const isGear = (name: string): name is GearName => Object.hasOwn(GEAR, name)
 
-export type GoodName = Exclude<Food, 'fish'> | GearName
+/** A rocket is a device of its own, see `rockets.ts`. */
+export type GoodName = Exclude<Food, 'fish'> | GearName | Supply | 'rocket'
 
 /** The small pictures on the shelves, one letter per colour as in `things.ts`. */
 export const PIXELS: Record<GoodName | 'coin', string[]> = {
@@ -235,6 +248,96 @@ export const PIXELS: Record<GoodName | 'coin', string[]> = {
     '..lwwllL..',
     '..LLLLLL..',
   ],
+  gingerbread: [
+    '..nn..nn..',
+    '.nbbnnbbn.',
+    'nbwbbbbwbn',
+    'nbbwwwwbbn',
+    'nbbbrrbbbn',
+    '.nbbrrbbn.',
+    '..nbbbbn..',
+    '...nbbn...',
+    '....nn....',
+  ],
+  doughnuts: [
+    '..wwwwww..',
+    '.wwWwwWww.',
+    'wwwwwwwwww',
+    'BwwBwwwBwB',
+    'BBBBBBBBBB',
+    'tttttttttt',
+    'BBBBrRBBBB',
+    '.bBBBBBBb.',
+    '..bbbbbb..',
+  ],
+  easterEggs: [
+    '...l......',
+    '..lll.....',
+    '.lwlwl.r..',
+    '.lllllrrr.',
+    'yyyyyryryr',
+    'lllllrrrrr',
+    'lwlwlyryry',
+    '.lllrrrrrr',
+    '..ll.rrrr.',
+  ],
+  strawberries: [
+    '..gGg.....',
+    '.grrrg....',
+    'rryrrr.gGg',
+    'rrrryrgrrr',
+    'ryrrrRrryr',
+    '.rrryRrrrr',
+    '.RrrR.ryrR',
+    '..RR..RrR.',
+    '.......R..',
+  ],
+  plums: [
+    '....b.....',
+    '...b..g...',
+    '.PPb.gG...',
+    'PLLPPLLP..',
+    'LlLLLLlLL.',
+    'LLLLLLLLL.',
+    'LLLLPLLLL.',
+    '.LLP.PLL..',
+  ],
+  presents: [
+    '..yy.yy...',
+    '.y..y..y..',
+    '..yyyyy...',
+    'rrrryyrrrr',
+    'RRRRyyRRRR',
+    'rrrryyrrrr',
+    'yyyyyyyyyy',
+    'rrrryyrrrr',
+    'rrrryyrrrr',
+    'RRRRYYRRRR',
+  ],
+  pumpkins: [
+    '....GG....',
+    '....gG....',
+    '..oooooo..',
+    '.oYooooYo.',
+    'ooYooooYoo',
+    'ooYooooYoo',
+    'ooYooooYoo',
+    '.oYooooYo.',
+    '..YYooYY..',
+  ],
+  rocket: [
+    '....rr....',
+    '...rrrr...',
+    '...llll...',
+    '...lyyl...',
+    '...llll...',
+    '...lyyl...',
+    '...llll...',
+    '...LLLL...',
+    '....bB....',
+    '....bB....',
+    '....bB....',
+  ],
   coin: [
     '..yyyyy..',
     '.yYYYYYy.',
@@ -269,9 +372,42 @@ export const GOODS: Record<GoodName, readonly [price: number, shelf: Shelf]> = {
   lemonade: [1, 'fridge'],
   tent: [40, 'camping'],
   stove: [25, 'camping'],
+  rocket: [2, 'season'],
+  presents: [5, 'season'],
+  gingerbread: [2, 'season'],
+  doughnuts: [1, 'season'],
+  easterEggs: [1, 'season'],
+  strawberries: [2, 'season'],
+  plums: [1, 'season'],
+  pumpkins: [3, 'season'],
 }
-export const goodsOn = (shelf: Shelf) =>
-  (Object.keys(GOODS) as GoodName[]).filter((name) => GOODS[name][1] === shelf)
+/** Is this day, a month and a day of it, between two others? The turn of the year may be too. */
+const between = (clock: Date, from: number, to: number) => {
+  const day = (clock.getUTCMonth() + 1) * 100 + clock.getUTCDate()
+  return from <= to ? day >= from && day <= to : day >= from || day <= to
+}
+/** Shrovetide ends on Ash Wednesday, so many days before Easter. */
+const LENT = -46
+/** When the shop sells what it does not always have. Every day there is something. */
+const SEASONS: Partial<Record<GoodName, (clock: Date) => boolean>> = {
+  rocket: (clock) => between(clock, 1227, 101),
+  presents: (clock) => between(clock, 1201, 1226),
+  gingerbread: (clock) => between(clock, 1101, 106),
+  doughnuts: (clock) =>
+    between(clock, 1227, 1231) ||
+    (between(clock, 101, 331) && sinceEaster(clock) < LENT),
+  easterEggs: (clock) => sinceEaster(clock) >= LENT && sinceEaster(clock) <= 1,
+  strawberries: (clock) => sinceEaster(clock) > 1 && between(clock, 301, 731),
+  plums: (clock) => between(clock, 801, 1015),
+  pumpkins: (clock) => between(clock, 1001, 1031),
+}
+export const onSale = (name: GoodName, clock: Date) =>
+  SEASONS[name]?.(clock) ?? true
+
+export const goodsOn = (shelf: Shelf, clock: Date) =>
+  (Object.keys(GOODS) as GoodName[]).filter(
+    (name) => GOODS[name][1] === shelf && onSale(name, clock),
+  )
 
 /** What the village pays, in Taler. */
 export const PAY = { errand: 10, find: 2, bottle: 1, gully: 5 }
@@ -327,13 +463,23 @@ export function balance({
   )
 }
 
-export const nameOf = (name: GoodName) =>
-  isGear(name) ? GEAR[name] : FOODS[name]
+export function nameOf(name: GoodName): string {
+  if (name === 'rocket') return 'Rakete'
+  if (isSupply(name)) return SUPPLIES[name]
+  return isGear(name) ? GEAR[name] : FOODS[name]
+}
+
+/** How many of it the player has, or undefined if it is bought only once. */
+export function countOf(game: Game, name: GoodName): number | undefined {
+  if (name === 'rocket') return rocketsOf(game)
+  if (isSupply(name)) return game.supplies?.[name] ?? 0
+  return isFood(name) ? (game.pantry?.[name] ?? 0) : undefined
+}
 
 export const owns = ({ shop }: Game, name: GoodName) =>
   isGear(name) && !!shop?.gear.includes(name)
 
-/** Buys one piece. Returns whether that was possible. */
+/** Buys one piece; the panel shows only what is on sale. Returns whether that was possible. */
 export function buy(game: Game, name: GoodName): boolean {
   const [price] = GOODS[name]
   if (owns(game, name) || balance(game) < price) return false
@@ -341,6 +487,8 @@ export function buy(game: Game, name: GoodName): boolean {
   shop.spent += price
   if (isGear(name)) shop.gear.push(name)
   else if (isFood(name)) addFood(game, name)
+  else if (isSupply(name)) addSupply(game, name)
+  else addRockets(game, 1)
   return true
 }
 

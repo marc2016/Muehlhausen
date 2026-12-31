@@ -1,4 +1,5 @@
 import { onLog } from '../camp/camp'
+import { foodIcon } from '../camp/food'
 import { session } from '../account/account'
 import { openAccount } from '../account/panel'
 import { openBuilder } from '../avatar/builder'
@@ -6,7 +7,7 @@ import { undress } from '../avatar/own'
 import { seatAt } from '../map/bench'
 import { Album, type Photo } from '../gear/album'
 import { type Catch, CATCHES, FISH } from '../gear/catches'
-import type { Device } from '../gear/gear'
+import type { Held } from '../gear/held'
 import type { Canvas } from '../map/art'
 import { type GameMap, type Item, M } from '../map/map'
 import { fits, type Walker } from '../map/player'
@@ -18,13 +19,23 @@ import {
   buy,
   COIN,
   type GoodName,
+  goodsOn,
+  nameOf,
   PAY,
   type Shelf,
   takeBottle,
 } from './goods'
 import { LATEST_GULLIES } from './game'
 import { type Contents, createPanel, type Panel } from './panel'
-import { addFood } from './pantry'
+import {
+  addFood,
+  DRINKS,
+  eat,
+  type Food,
+  FOODS,
+  SNACKS,
+  unwrap,
+} from './pantry'
 import { Saves } from './saves'
 import { createShopPanel, type ShopPanel } from './shop'
 import {
@@ -55,6 +66,7 @@ export class Play {
   private readonly shop: ShopPanel
   /** The day whose bottles lie around, counted from 1970. */
   private readonly today: () => number
+  readonly clock: () => Date
   private day = -1
   private bottles: Spot[] = []
   private readonly spots: Spot[]
@@ -72,18 +84,21 @@ export class Play {
   private readonly album = new Album(session.account?.id ?? null)
   /** Hears which device is in hand. */
   private readonly camp: () => void
-  private readonly take: (device: Device | null) => void
+  private readonly take: (held: Held | null) => void
 
   constructor(
     map: GameMap,
     man: Walker,
-    take: (device: Device | null) => void = () => {},
+    take: (held: Held | null) => void = () => {},
     /** Shows the tents. */
     camp: () => void = () => {},
     today: () => number = () => Math.floor(Date.now() / 864e5),
+    /** The time in the village, in the UTC fields. */
+    clock: () => Date = () => new Date(),
   ) {
     this.map = map
     this.today = today
+    this.clock = clock
     this.take = take
     this.camp = camp
     this.man = man
@@ -97,14 +112,12 @@ export class Play {
       camp: () => this.camp(),
       account: () => this.account(),
       avatar: () => openBuilder('Abbrechen'),
-      take: (device) => {
-        this.saves.game.device = device
-        this.keep()
-        this.take(device)
-      },
+      take: (held) => this.hold(held),
+      unwrap: () => this.unwrap(),
     })
     this.shop = createShopPanel({
       game: () => this.saves.game,
+      clock,
       buy: (name) => this.buy(name),
     })
     this.resume()
@@ -203,6 +216,39 @@ export class Play {
   /** The saved game, for the camp. */
   get game() {
     return this.saves.game
+  }
+
+  private hold(held: Held | null) {
+    this.game.device = held
+    this.keep()
+    this.take(held)
+  }
+
+  /** Eats what is in hand. Returns whether there was something. */
+  eat(food: Food): boolean {
+    const left = eat(this.game, food)
+    if (left === null) return false
+    this.tell(
+      `${SNACKS[food]}: ${DRINKS.includes(food) ? 'erfrischend' : 'lecker'}! ${left ? `Du hast noch ${left}.` : 'Das war der Rest.'}`,
+      foodIcon(food),
+    )
+    if (left) this.keep()
+    else this.hold(null)
+    return true
+  }
+
+  private unwrap() {
+    const inside = unwrap(this.game)
+    if (!inside) return
+    const [food, count] = inside
+    this.keep()
+    sound.effect('thanks')
+    this.tell(`Im Geschenk: ${count} Mal ${FOODS[food]}!`, foodIcon(food))
+  }
+
+  /** What the shop sells only now. */
+  get season(): string {
+    return goodsOn('season', this.clock()).map(nameOf).join(', ')
   }
 
   /** Says something with a picture. */
@@ -445,6 +491,7 @@ export class Play {
       coins: balance(game),
       errands: done.reduce((a, b) => a + b, 0),
       player: session.account?.name ?? null,
+      season: this.season,
       device: game.device === undefined ? 'torch' : game.device,
       catches: game.catches ?? {},
       album: this.album,
