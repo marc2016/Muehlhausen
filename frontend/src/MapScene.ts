@@ -35,7 +35,7 @@ import { type Brush, Fireworks } from './map/fireworks'
 import { type Action, createHud, type Hud } from './map/hud'
 import { Life, SAID } from './map/life'
 import { GameMap, type Item, M, type World } from './map/map'
-import type { Sign } from './map/minimap'
+import type { Shows, Sign } from './map/minimap'
 import { type Layer, spanOf, type Piece, WIDE } from './map/paint'
 import { Painter } from './map/painter'
 import {
@@ -59,7 +59,7 @@ import { pose } from './map/poses'
 import { drawStrike, Puddles, Rain, Splashes } from './map/rain'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
-import { Service, SPACING } from './map/service'
+import { Service } from './map/service'
 import { type Brush as Pen, Snow } from './map/snow'
 import { Stamina } from './map/stamina'
 import { Fallen, StreetSnow } from './map/streetsnow'
@@ -93,6 +93,9 @@ import { FONT } from './TitleScene'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
 import { type Kind, KINDS } from './vehicles/kinds'
+import { along, Navigation, type Traveller } from './navigation/navigation'
+import { type Place, placesOf } from './navigation/places'
+import { marks } from './navigation/trail'
 import { type Being, HALT, HEARD, Traffic } from './vehicles/traffic'
 
 /** Things are put into the scene this many units before they come into view. */
@@ -188,6 +191,10 @@ export class MapScene extends Scene {
   private trains!: Trains
   private traffic!: Traffic
   private post!: Post
+  private navigation!: Navigation
+  private trail!: GameObjects.Graphics
+  /** The points of interest, and whether the Christmas tree is one of them. */
+  private places: { advent: boolean; list: Place[] } | null = null
   /** Who clears the streets, and the snow on them; only in winter. */
   private service?: Service
   private streets?: StreetSnow
@@ -436,6 +443,7 @@ export class MapScene extends Scene {
     for (const d of this.map.bridge()) this.showItem(d)
     this.current = this.add.graphics().setDepth(-0.5)
     this.wetGround = this.add.graphics().setDepth(-0.4)
+    this.trail = this.add.graphics().setDepth(-0.3)
     this.puddles = new Puddles(this.map)
     this.showOverview()
     this.undergrowth = new Undergrowth(
@@ -457,6 +465,16 @@ export class MapScene extends Scene {
       (...who) => {
         this.life.alight(...who)
         sound.effect('carDoor', 0.8)
+      },
+    )
+    this.places = null
+    this.navigation = new Navigation(
+      this.map,
+      this.traffic.roads,
+      this.life.net,
+      (text, there) => {
+        this.play.say(text)
+        if (there) sound.effect('find')
       },
     )
     this.post = new Post(this.map)
@@ -492,7 +510,11 @@ export class MapScene extends Scene {
     this.input.keyboard!.on('keydown-Z', this.openCamp, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
-    this.hud = createHud(this.help(), (by) => this.zoom(by))
+    this.hud = createHud(this.help(), (by) => this.zoom(by), {
+      to: () => this.navigation.goal?.name ?? null,
+      start: (name, spot) => this.navigation.start(name, spot),
+      stop: () => this.navigation.stop(),
+    })
     this.nextLook = 0
     this.hud.online(null)
     // Without an account there is no server, or it would not let the player in.
@@ -577,6 +599,7 @@ export class MapScene extends Scene {
     )
     meter.mark('Tiere und Passanten')
     this.lookAtClock(time)
+    this.navigate(Math.min(0.1, delta / 1000))
     this.play.update()
     this.ears.update(
       Math.min(0.1, delta / 1000),
@@ -616,7 +639,10 @@ export class MapScene extends Scene {
     // The pictures of the cars are drawn here when a train first comes into view.
     const trains = this.trains.view(this.view),
       service =
-        this.service?.view(this.view, this.fallen.cover(SPACING) > 0.15) ?? []
+        this.service?.view(
+          this.view,
+          this.fallen.cover(this.service.spacing) > 0.15,
+        ) ?? []
     meter.mark('Fahrzeuge')
     this.drawMoving(
       [
@@ -637,6 +663,7 @@ export class MapScene extends Scene {
     this.streets?.draw(this.view, this.coarse, this.fallen, time)
     meter.mark('Boden')
     this.drawCurrent(time, Math.min(0.1, delta / 1000))
+    this.drawTrail(time)
     meter.mark('Licht, Wasser, Schnee')
     this.drawThings(time)
     for (const [id, below] of this.decks)
@@ -655,7 +682,7 @@ export class MapScene extends Scene {
     this.drawGear(time / 1000, Math.min(0.1, delta / 1000))
     this.drawLights(delta)
     meter.mark('Licht, Wasser, Schnee')
-    this.hud.around(this.map, this.spot.x, this.spot.y, this.signs())
+    this.hud.around(this.map, this.spot.x, this.spot.y, this.shows())
     meter.mark('Minikarte')
   }
 
@@ -846,6 +873,68 @@ export class MapScene extends Scene {
       fields.push(fleet.driven, size.length, size.width)
     }
     this.fieldsView.draw(this.view, this.coarse, this.moment.season, time)
+  }
+
+  /** Leads the player on, and says so on the signpost. */
+  private navigate(seconds: number) {
+    const { navigation, man, play } = this,
+      { driven, flying } = this.fleet
+    navigation.update(seconds, this.traveller(flying, driven))
+    const { goal, ahead } = navigation
+    play.lead =
+      goal && ahead
+        ? {
+            text: goal.name,
+            metres: navigation.left,
+            angle: Math.atan2(ahead.y - man.y, ahead.x - man.x),
+          }
+        : null
+  }
+
+  private traveller(flying: boolean, driven: Fleet['driven']): Traveller {
+    const { x, y } = this.man
+    if (flying) return { x, y, means: 'air', u: 0, v: 0 }
+    // Bicycles and skateboards go wherever people walk.
+    if (!driven || (KINDS[driven.kind].size as Drive).light)
+      return { x, y, means: 'foot', u: 0, v: 0 }
+    return {
+      x,
+      y,
+      means: 'car',
+      u: Math.cos(driven.angle),
+      v: Math.sin(driven.angle),
+    }
+  }
+
+  /** Marks the way lightly on the ground. */
+  private drawTrail(time: number) {
+    const { trail, navigation, view, coarse, moment } = this,
+      { route } = navigation
+    trail.clear()
+    if (!route) return
+    const size = PX * Math.min(3, Math.max(1, coarse * 0.75)),
+      colour = moment.season === 'winter' ? 0x2f6fe0 : 0x8fd0ff
+    for (const { x, y, u, v, light } of marks(
+      route,
+      navigation.at,
+      time / 1000,
+      view,
+      20 * Math.max(1, coarse * 0.75),
+    )) {
+      trail.fillStyle(colour, 0.45 + 0.35 * light)
+      const [px, py] = [x * PX, y * PX],
+        at = (along: number, aside: number): [number, number] => [
+          px + (u * along - v * aside) * size,
+          py + (v * along + u * aside) * size,
+        ],
+        [tip, back] = [at(3, 0), at(0.5, 0)]
+      // An arrowhead of two arms.
+      for (const hand of [4, -4]) {
+        const [front, end] = [at(-1, hand), at(-3.5, hand)]
+        trail.fillTriangle(...tip, ...front, ...end)
+        trail.fillTriangle(...tip, ...end, ...back)
+      }
+    }
   }
 
   /** The fish, and the light that moves with the water of the streams. */
@@ -1881,6 +1970,26 @@ export class MapScene extends Scene {
       y: man.y - 3,
       base: man.y - 0.01,
     }))
+  }
+
+  /** What the maps show. */
+  private shows(): Shows {
+    const { route, at, goal } = this.navigation,
+      { advent } = this.map,
+      signs = this.signs()
+    if (this.places?.advent !== advent)
+      this.places = { advent, list: placesOf(this.map) }
+    if (goal) signs.push({ kind: 'aim', x: goal.x, y: goal.y })
+    return {
+      signs,
+      places: this.places.list,
+      way: route
+        ? [
+            along(route, at),
+            ...route.points.filter((_, i) => route.far[i] > at),
+          ]
+        : [],
+    }
   }
 
   /** The other players and the goal of the errand, for the mini map. */
