@@ -11,6 +11,8 @@ import {
   outline,
   SEASONS,
   tree,
+  christmasTree,
+  litFir,
   bush,
   wall,
   win,
@@ -27,6 +29,8 @@ import {
   house,
   panels,
   barrier,
+  goalCorners,
+  goalFrame,
   PROPS,
   SIGNS,
   streetSign,
@@ -48,6 +52,9 @@ type Point = [number, number]
  * traffic lights a number: lights with different numbers take turns.
  */
 export type Thing = [string, number, number, (string[] | number)?]
+
+/** A goal: the middle of its line in metres and the direction out of the pitch. */
+export type Goal = [x: number, y: number, u: number, v: number]
 
 export interface Building {
   x: number
@@ -73,6 +80,10 @@ export interface World {
   height: number
   lowest: number
   start: { x: number; y: number }
+  /** Where the first car stands, beside the start. */
+  car?: { x: number; y: number }
+  /** Where the Christmas tree stands in its season. */
+  tree?: Point
   land: string[]
   buildings: Building[]
   things: Thing[]
@@ -87,6 +98,7 @@ export interface World {
   zebras: number[][]
   lights: number[][]
   drains: number[][]
+  goals: Goal[]
   pitches: [string, number, number, number, number, number, number][]
 }
 
@@ -108,6 +120,7 @@ type Placed =
   | { base: number; t: Thing }
   | { base: number; b: Building; i: number }
   | { base: number; f: [string, number, number, number, number] }
+  | { base: number; goal: Goal }
 
 /** A picture on the map. `base` is its foot, which decides what covers what. */
 export interface Item {
@@ -125,6 +138,10 @@ export class GameMap {
   readonly W: number
   readonly H: number
   season: SeasonName = 'sommer'
+  /** Christmas lights on houses and firs, and a tree in the village. */
+  advent = false
+  /** Light in the windows. */
+  private night = false
   private readonly images: MapImages
   private readonly rows = new Map<number, Placed[]>()
   /** Square metres that cannot be entered. */
@@ -133,7 +150,12 @@ export class GameMap {
   private chunks = new Map<string, Canvas>()
   private deck: Item[] | null = null
 
-  constructor(world: World, images: MapImages, season: SeasonName = 'sommer') {
+  constructor(
+    world: World,
+    images: MapImages,
+    season: SeasonName = 'sommer',
+    advent = false,
+  ) {
     this.world = world
     this.images = images
     this.W = world.width
@@ -151,6 +173,11 @@ export class GameMap {
       block(b.x, b.y, b.w, b.h)
       add({ b, i, base: (b.y + b.h) * M }, b.y + b.h)
     })
+    if (world.tree)
+      add(
+        { t: ['christmas_tree', ...world.tree], base: world.tree[1] * M },
+        world.tree[1],
+      )
     for (const t of world.things) {
       const [a, b] = {
         car: [1.9, 3.6],
@@ -165,14 +192,32 @@ export class GameMap {
         pool_square: [2.1, 6],
         cabinet: [1.1, 0.6],
         bins: [2, 0.6],
+        culvert: [1.6, 0.8],
+        culvert_back: [1.6, 0.8],
       }[t[0]] || [0.3, 0.6]
       if (
-        !['reeds', 'bush', 'flowerbed', 'vegetables', 'hydrangea'].includes(
-          t[0],
-        )
+        ![
+          'reeds',
+          'bush',
+          'flowerbed',
+          'vegetables',
+          'hydrangea',
+          'spring',
+        ].includes(t[0])
       )
         block(t[1] - a, t[2] - b, a * 2, b)
       add({ t, base: t[2] * M }, t[2])
+    }
+    for (const goal of world.goals) {
+      // The posts and the net stop the player, the mouth is open.
+      const corners = goalCorners(goal)
+      corners.slice(1).forEach(([bx, by], i) => {
+        const [ax, ay] = corners[i]
+        for (let t = 0; t <= 1; t += 0.05)
+          block(ax + (bx - ax) * t, ay + (by - ay) * t, 0.01, 0.01)
+      })
+      const y = Math.max(...corners.map((c) => c[1]))
+      add({ goal, base: y * M }, y)
     }
     for (const [kind, l] of world.barriers)
       for (let i = 1; i < l.length; i++) {
@@ -191,13 +236,20 @@ export class GameMap {
           this.solids.add(Math.floor((y - 2) / M) * this.W + Math.floor(x / M))
         }
       }
-    this.setSeason(season)
+    this.setSeason(season, advent)
   }
-  setSeason(s: SeasonName) {
+  setSeason(s: SeasonName, advent = this.advent) {
     this.season = s
+    this.advent = advent
     this.sprites = new Map()
     this.chunks = new Map()
     this.deck = null
+  }
+
+  setNight(night: boolean) {
+    if (night === this.night) return
+    this.night = night
+    this.sprites = new Map()
   }
 
   /* Ground */
@@ -873,7 +925,7 @@ export class GameMap {
     // Shadows of what stands here.
     g.globalAlpha = 0.22
     for (const o of this.between(oy - 20, oy + CHUNK + 20)) {
-      if ('f' in o) continue
+      if ('f' in o || 'goal' in o) continue
       if ('b' in o) {
         const b = o.b
         g.fillStyle = '#1a2040'
@@ -1066,12 +1118,44 @@ export class GameMap {
     return (this.deck = out)
   }
 
+  /** Is there a house nearby? Only there someone puts lights on a fir. */
+  private inGarden(x: number, y: number) {
+    return this.world.buildings.some(
+      (b) =>
+        b.form === 'haus' &&
+        x > b.x - 9 &&
+        x < b.x + b.w + 9 &&
+        y > b.y - 6 &&
+        y < b.y + b.h + 9,
+    )
+  }
+  /** The lights in view: their middle and their size in units. */
+  lamps(x: number, y: number, w: number, h: number) {
+    const out: [x: number, y: number, size: number][] = []
+    for (const o of this.between(y, y + h))
+      if ('t' in o) {
+        const [kind, tx, ty] = o.t,
+          at = tx * M
+        if (at < x || at > x + w) continue
+        if (kind === 'street_lamp') out.push([at, o.base - 30, 44])
+        else if (kind === 'christmas_tree') out.push([at, o.base - 45, 80])
+        else if (kind === 'spruce' && this.advent && this.inGarden(tx, ty))
+          out.push([at, o.base - 32, 40])
+      }
+    return out
+  }
+
   /* What stands on the ground */
   private between(y0: number, y1: number) {
     const out: Placed[] = []
     for (let r = Math.floor(y0 / M / 32); r <= Math.floor(y1 / M / 32); r++)
       for (const o of this.rows.get(r) || [])
-        if (o.base >= y0 && o.base <= y1) out.push(o)
+        if (
+          o.base >= y0 &&
+          o.base <= y1 &&
+          (this.advent || !('t' in o) || o.t[0] !== 'christmas_tree')
+        )
+          out.push(o)
     return out
   }
   private sprite<T extends { c: Canvas }>(key: string, make: () => T): T {
@@ -1107,7 +1191,7 @@ export class GameMap {
           tor: true,
         })
       }
-      return house(b, i, this.season)
+      return house(b, i, this.season, this.advent, this.night)
     })
   }
   thing(kind: string, x: number, y: number, more?: string[] | number) {
@@ -1124,6 +1208,18 @@ export class GameMap {
               ? 'gelb'
               : 'laub',
       }
+    // Every other second, half of the lights is brighter.
+    const phase = Math.floor(performance.now() / 1000) % 2
+    if (kind === 'christmas_tree')
+      return this.sprite(kind + phase, () => ({
+        c: christmasTree(sn, phase),
+        dx: 40,
+      }))
+    if (kind === 'spruce' && this.advent && this.inGarden(x, y))
+      return this.sprite('lit' + v + phase, () => ({
+        c: litFir(this.season, v, phase),
+        dx: 30,
+      }))
     if (names[kind])
       return this.sprite(kind + v, () => ({
         c: tree(
@@ -1256,6 +1352,18 @@ export class GameMap {
           barrier(k, dx, dy, this.season),
         )
         list.push({ id: o, c: s.c, x: x - s.x, y: y - s.y, base: o.base })
+      } else if ('goal' in o) {
+        const [x, y, u, v] = o.goal
+        if (Math.abs(x * M - cx - w / 2) > w / 2 + 60 || y * M > cy + h + 80)
+          continue
+        const s = this.sprite(`goal${u},${v}`, () => goalFrame(u, v))
+        list.push({
+          id: o,
+          c: s.c,
+          x: half(x * M - s.x),
+          y: half(y * M - s.y),
+          base: o.base,
+        })
       } else if ('b' in o) {
         const b = o.b
         if (
@@ -1299,6 +1407,9 @@ export class GameMap {
       j >= this.H ||
       this.solids.has(j * this.W + i)
     )
+      return true
+    const { tree } = this.world
+    if (this.advent && tree && Math.abs(i - tree[0]) < 1 && j === tree[1] - 1)
       return true
     return (
       this.edge(0, x, y) < -2 &&

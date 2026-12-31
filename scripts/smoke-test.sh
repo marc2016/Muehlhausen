@@ -81,6 +81,24 @@ if [[ -n "${SMOKE_VERSION:-}" ]]; then
 fi
 check "an unknown API path answers 404" "$(status /api/unknown)" "404"
 check "/healthz answers 200" "$(status /healthz)" "200"
+# curl keeps the accepted connection open, so --max-time ends it.
+greeting="$(curl --silent --noproxy 127.0.0.1 --max-time 3 --http1.1 --include --output - \
+  -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+  -H 'Sec-WebSocket-Key: bXVlaGxoYXVzZW4tdGVzdA==' "$base/api/play" | tr -d '\0' || true)"
+check "/api/play opens a WebSocket" "$(head -1 <<<"$greeting" | cut -d' ' -f2)" "101"
+check "/api/play greets the player" "$(grep -ac '"type":"welcome"' <<<"$greeting" || true)" "1"
+
+echo "Saved games"
+save=(curl --silent --noproxy 127.0.0.1 --max-time 15 -H 'Save-Code: SMKETESTSMKETEST' "$base/api/save")
+check "a game can be saved" "$("${save[@]}" -X PUT -H 'Content-Type: application/json' -d '{"smoke":"yes"}' -o /dev/null -w '%{http_code}')" "204"
+"${compose[@]}" up --detach --wait --no-build --force-recreate backend >/dev/null 2>&1 || true
+# The frontend may remember the old container's address for ten seconds.
+for _ in {1..15}; do
+  kept="$("${save[@]}" || true)"
+  if [[ "$kept" == '{"smoke"'* ]]; then break; fi
+  sleep 1
+done
+check "it is still there in a new container" "$kept" '\{"smoke":"yes"\}'
 
 echo "With the backend stopped"
 "${compose[@]}" stop backend >/dev/null 2>&1

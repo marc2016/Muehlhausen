@@ -18,6 +18,8 @@ export interface Visit {
   id: number
   /** Which of its doors. */
   door: number
+  /** Is it dark outside? */
+  night: boolean
 }
 
 /** The inside of a house. The map sleeps until the player goes out again. */
@@ -34,13 +36,13 @@ export class HouseScene extends Scene {
     super('house')
   }
 
-  create({ building, id, door }: Visit) {
+  create({ building, id, door, night }: Visit) {
     this.house = new Interior(building, id, door)
     this.man = { x: this.house.door, y: this.house.h - 1, side: 3, step: 0 }
     this.store = new TextureStore(this.textures)
     this.steps.clear()
     const { house } = this
-    this.show(shell(house), -EDGE, -EDGE - WALL, -1)
+    this.show(shell(house, night), -EDGE, -EDGE - WALL, -1)
     for (const room of house.rooms.slice(1))
       this.show(partition(house), room.x - PARTITION, -WALL, house.partition)
     for (const p of house.pieces)

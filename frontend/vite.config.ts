@@ -8,7 +8,7 @@ export default defineConfig({
   server: {
     // As in production, the browser sees one origin: the frontend container
     // forwards the same path (see nginx/default.conf.template).
-    proxy: { '/api': 'http://localhost:8080' },
+    proxy: { '/api': { target: 'http://localhost:8080', ws: true } },
   },
   build: {
     // Phaser alone is larger than Vite's default warning limit.

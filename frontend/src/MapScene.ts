@@ -1,13 +1,19 @@
-import { type GameObjects, Scale, Scene, Scenes } from 'phaser'
+import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
 import { direction, type Keys, walkKeys } from './controls'
 import type { Visit } from './HouseScene'
-import { type Canvas, P, person } from './map/art'
+import { type Canvas, type Look, P, person, SEASONS } from './map/art'
+import { createClock, type Moment, momentOf } from './map/calendar'
+import { Fireworks } from './map/fireworks'
 import { createHud, type Hud } from './map/hud'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
-import { type Walker, walk } from './map/player'
+import { fits, type Walker, walk } from './map/player'
 import { TextureStore } from './map/textures'
+import { Connection } from './online/connection'
+import { lookOf, Others } from './online/others'
+import { Play } from './play/play'
 import { FONT } from './TitleScene'
+import { Fleet } from './vehicles/fleet'
 
 /** The map is drawn with two pixels per unit. */
 const PX = 2
@@ -25,7 +31,12 @@ export class MapScene extends Scene {
   private map!: GameMap
   private man!: Walker
   private store!: TextureStore
+  private fleet!: Fleet
   private hud?: Hud
+  private play!: Play
+  private online?: Connection
+  private readonly others = new Others()
+  private readonly guests = new Map<number, Shown>()
   private readonly ground = new Map<string, Shown>()
   private readonly things = new Map<object, Shown>()
   private readonly steps = new Map<string, Canvas>()
@@ -37,6 +48,13 @@ export class MapScene extends Scene {
   /** Where the things were last put into the scene, and when to do it again. */
   private placed = { x: Infinity, y: 0, next: 0 }
   private frame = 0
+  private readonly clock = createClock(location.search)
+  private moment!: Moment
+  /** When to look at the clock again. */
+  private nextLook = 0
+  private readonly fireworks = new Fireworks()
+  private dark!: GameObjects.Rectangle
+  private glow!: GameObjects.Graphics
 
   constructor() {
     super('map')
@@ -62,25 +80,43 @@ export class MapScene extends Scene {
     const [land, edges, walks, heights] = IMAGES.map((name) =>
       this.pixels(name),
     )
-    this.map = new GameMap(this.cache.json.get('world') as World, {
-      land,
-      edges,
-      walks,
-      heights,
-    })
+    this.moment = momentOf(this.clock())
+    const world = this.cache.json.get('world') as World
+    this.map = new GameMap(
+      // Parked cars can be driven, so they are not part of the map.
+      { ...world, things: world.things.filter(([kind]) => kind !== 'car') },
+      { land, edges, walks, heights },
+      this.moment.season,
+      this.moment.advent,
+    )
     const { start } = this.map.world
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
+    this.play = new Play(this.map, this.man)
     this.store = new TextureStore(this.textures)
-    this.figure = this.show(this.picture(), 0, 0)
+    this.figure = this.show(this.picture(P.du, this.man), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
+    this.fleet = new Fleet(this, this.store, this.map, world)
+    // Above everything on the ground: the night and the lights in it.
+    this.dark = this.add
+      .rectangle(0, 0, 1, 1, 0x0b1338)
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(2e6)
+    this.glow = this.add
+      .graphics()
+      .setDepth(2e6 + 1)
+      .setBlendMode(BlendModes.ADD)
 
     this.input.addPointer(1)
     this.keys = walkKeys(this.input)
-    this.hud = createHud(
-      matchMedia('(pointer: coarse)').matches
-        ? 'Finger ziehen zum Laufen. Durch Haustüren geht es hinein.'
-        : 'Laufen: Pfeiltasten oder WASD. Durch Haustüren geht es hinein.',
-    )
+    this.input.keyboard!.on('keydown-E', this.act, this)
+    this.hud = createHud(this.help())
+    this.nextLook = 0
+    this.hud.online(null)
+    this.online = new Connection((players, self) => {
+      this.hud?.online(players && players.length)
+      this.others.receive(players ?? [], self, performance.now())
+    })
     this.placed.x = Infinity
     this.resize()
     this.scale.on(Scale.Events.RESIZE, this.resize, this)
@@ -92,20 +128,140 @@ export class MapScene extends Scene {
     if (!this.hud) return
     const [x, y] = direction(this.input, this.keys)
     if (x || y) this.hud.hideHelp()
+    this.settle()
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
-      walk(this.map, this.man, x, y, Math.min(left, 1 / 60))
+      this.move(x, y, Math.min(left, 1 / 60))
     if (y < -Math.abs(x) && this.goIn()) return
-    this.drawFigure()
+    this.offer()
+    this.lookAtClock(time)
+    this.play.update()
+    this.online!.send(this.man)
+    this.drawFigure(this.figure, P.du, this.man)
+    this.figure.image.setVisible(!this.fleet.driven)
+    this.drawGuests()
     this.follow()
+    this.fleet.draw(this.view)
     this.drawGround()
     this.drawThings(time)
+    this.drawLights(delta)
+  }
+
+  /** The village changes with the date, also while someone plays. */
+  private lookAtClock(time: number) {
+    if (time < this.nextLook) return
+    this.nextLook = time + 1000
+    const before = this.moment
+    this.moment = momentOf(this.clock())
+    const { season, advent, greeting } = this.moment
+    this.hud!.day(SEASONS[season].n, greeting)
+    if (season === before.season && advent === before.advent) return
+    this.map.setSeason(season, advent)
+    for (const shown of [...this.ground.values(), ...this.things.values()])
+      this.hide(shown)
+    this.ground.clear()
+    this.things.clear()
+    this.placed.x = Infinity
+  }
+
+  /** Night, street lamps and fireworks. */
+  private drawLights(delta: number) {
+    const { view, glow, moment } = this,
+      { night } = moment
+    this.dark
+      .setSize(view.w * PX, view.h * PX)
+      .setAlpha(night * 0.68)
+      .setVisible(night > 0)
+    this.map.setNight(night > 0.5)
+    glow.clear()
+    // By day the sparks would vanish in the bright snow if they only added light.
+    glow.setBlendMode(night > 0.5 ? BlendModes.ADD : BlendModes.NORMAL)
+    if (night > 0)
+      for (const [x, y, size] of this.map.lamps(
+        view.x - 50,
+        view.y - 50,
+        view.w + 100,
+        view.h + 100,
+      ))
+        for (const part of [1, 0.8, 0.6, 0.4, 0.2])
+          glow
+            .fillStyle(0xffc56a, 0.09 * night)
+            .fillCircle(x * PX, y * PX, size * part * PX)
+    this.fireworks.update(Math.min(0.1, delta / 1000), view, moment.rockets)
+    this.fireworks.draw((x, y, size, colour, alpha) =>
+      glow
+        .fillStyle(colour, alpha)
+        .fillRect(
+          Math.round((x - size / 2) * PX),
+          Math.round((y - size / 2) * PX),
+          size * PX,
+          size * PX,
+        ),
+    )
+  }
+
+  /** A loaded game may have put the player elsewhere, also inside a vehicle. */
+  private settle() {
+    const { fleet, man } = this,
+      { driven } = fleet
+    if (driven && (man.x !== driven.x || man.y !== driven.y)) {
+      driven.speed = 0
+      fleet.driven = null
+      this.hud!.help(this.help())
+    }
+    if (!fleet.driven && !fits(fleet, man.x, man.y)) this.enter()
+  }
+
+  private move(x: number, y: number, seconds: number) {
+    const { fleet, man } = this
+    if (!fleet.driven) return walk(fleet, man, x, y, seconds)
+    fleet.drive(x, y, seconds)
+    if (fleet.leave(man)) this.hud!.help(this.help())
+    else ({ x: man.x, y: man.y } = fleet.driven)
+  }
+
+  /** The button shows what the key E does here. */
+  private offer() {
+    const { fleet, man } = this
+    this.hud!.action(
+      fleet.driven ? 'Aussteigen' : fleet.near(man) ? 'Einsteigen' : null,
+      () => this.act(),
+    )
+  }
+
+  private act() {
+    if (this.fleet.driven) this.fleet.stop()
+    else this.enter()
+  }
+
+  private enter() {
+    const { fleet, man } = this,
+      near = fleet.near(man)
+    if (!near) return
+    fleet.enter(near)
+    ;({ x: man.x, y: man.y } = near)
+    this.hud!.help(this.help())
+  }
+
+  private help() {
+    const touch = matchMedia('(pointer: coarse)').matches
+    if (this.fleet.driven)
+      return touch
+        ? 'Finger ziehen zum Fahren, entgegen der Fahrt: bremsen und zurück'
+        : 'Fahren: Pfeiltasten oder WASD. Gegenrichtung: bremsen und zurück. E: aussteigen'
+    return touch
+      ? 'Finger ziehen zum Laufen. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. E: am Auto einsteigen. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
   private goIn() {
-    const visit: Visit | null = this.map.door(this.man.x, this.man.y)
-    if (!visit) return false
+    // Whoever asks for help at the door gets an answer first.
+    if (this.fleet.driven || this.play.asking) return false
+    const door = this.map.door(this.man.x, this.man.y)
+    if (!door) return false
+    this.hud!.action(null)
+    const visit: Visit = { ...door, night: this.moment.night > 0.5 }
     this.scene.launch('house', visit)
     this.scene.sleep()
     return true
@@ -166,28 +322,47 @@ export class MapScene extends Scene {
     this.cameras.main.setScroll(view.x * PX, view.y * PX)
   }
 
-  private picture() {
-    const f = Math.floor(this.man.step) % 4,
-      key = `${this.man.side}${f}`
+  private picture(look: Look, man: Walker) {
+    const f = Math.floor(man.step) % 4,
+      key = `${Object.values(look).join()}${man.side}${f}`
     let c = this.steps.get(key)
-    if (!c) this.steps.set(key, (c = person(P.du, this.man.side, f)))
+    if (!c) this.steps.set(key, (c = person(look, man.side, f)))
     return c
   }
 
-  private drawFigure() {
-    const c = this.picture(),
-      { image } = this.figure
-    if (c !== this.figure.canvas) {
+  private drawFigure(figure: Shown, look: Look, man: Walker) {
+    const c = this.picture(look, man),
+      { image } = figure
+    if (c !== figure.canvas) {
       image.setTexture(this.store.take(c))
-      this.store.release(this.figure.canvas)
-      this.figure.canvas = c
+      this.store.release(figure.canvas)
+      figure.canvas = c
     }
     image
       .setPosition(
-        Math.floor((this.man.x - c.w / 2) * PX),
-        Math.floor((this.man.y + 1 - c.h) * PX),
+        Math.floor((man.x - c.w / 2) * PX),
+        Math.floor((man.y + 1 - c.h) * PX),
       )
-      .setDepth(this.man.y)
+      .setDepth(man.y)
+  }
+
+  /** Draws the other players and takes those who left out of the scene. */
+  private drawGuests() {
+    const walkers = this.others.at(performance.now())
+    for (const [id, man] of walkers) {
+      const look = lookOf(id)
+      let guest = this.guests.get(id)
+      if (!guest) {
+        guest = this.show(this.picture(look, man), 0, 0)
+        this.guests.set(id, guest)
+      }
+      this.drawFigure(guest, look, man)
+    }
+    for (const [id, guest] of this.guests)
+      if (!walkers.has(id)) {
+        this.hide(guest)
+        this.guests.delete(id)
+      }
   }
 
   private drawGround() {
@@ -242,12 +417,13 @@ export class MapScene extends Scene {
       return
     this.placed = { x: view.x, y: view.y, next: time + 250 }
     const gone = new Map(this.things)
-    for (const item of map.view(
+    const part = [
       view.x - MARGIN,
       view.y - MARGIN,
       view.w + MARGIN * 2,
       view.h + MARGIN * 2,
-    )) {
+    ] as const
+    for (const item of [...map.view(...part), ...this.play.items(...part)]) {
       const shown = this.things.get(item.id)
       // Traffic lights change their picture.
       if (shown?.canvas === item.c) gone.delete(item.id)
@@ -288,6 +464,12 @@ export class MapScene extends Scene {
   private close() {
     this.events.off(Scenes.Events.WAKE, this.comeOut, this)
     this.scale.off(Scale.Events.RESIZE, this.resize, this)
+    this.input.keyboard?.off('keydown-E', this.act, this)
+    this.play.close()
+    this.online?.close()
+    this.online = undefined
+    this.others.receive([], null, 0)
+    this.guests.clear()
     this.hud?.remove()
     this.hud = undefined
     this.ground.clear()

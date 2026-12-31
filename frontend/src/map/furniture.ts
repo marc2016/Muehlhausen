@@ -378,7 +378,7 @@ export function partition(house: Interior): Canvas {
  * The empty rooms: walls, floors, windows and rugs. The floor begins EDGE to the
  * right of the left edge of the picture and EDGE + WALL below its top.
  */
-export function shell(house: Interior): Canvas {
+export function shell(house: Interior, night: boolean): Canvas {
   const { w, h, door } = house,
     [c, g] = mk(w + EDGE * 2, EDGE + WALL + h + STEP)
   R(g, 0, 0, w + EDGE * 2, EDGE + WALL + h + EDGE, TOP)
@@ -394,7 +394,7 @@ export function shell(house: Interior): Canvas {
     const own = house.pieces.filter(
       (p) => p.x >= room.x && p.x < room.x + room.w,
     )
-    for (const p of own) hang(g, p)
+    for (const p of own) hang(g, p, night)
     const m = Math.round(room.x + room.w / 2)
     if (room.kind === 'living') rug(g, m - 32, 36, 64, 38, room.seed)
     if (room.kind === 'bedroom') rug(g, m - 24, 54, 34, 20, room.seed)
@@ -503,11 +503,12 @@ function rug(g: Ctx, x: number, y: number, w: number, h: number, seed: number) {
 }
 
 /** What hangs on the wall above a piece of furniture. */
-function hang(g: Ctx, p: Piece) {
+function hang(g: Ctx, p: Piece, night: boolean) {
   const m = Math.round(p.x + p.w / 2)
   if (p.y > 45 || p.kind === 'plant') return
   if (['sink', 'desk', 'tub', 'bed'].includes(p.kind)) {
     win(g, m - 8, -36, false, null, false, 16, 14)
+    if (night) R(g, m - 8, -36, 16, 14, 'rgba(11,19,56,.72)')
     if (p.kind !== 'tub')
       for (const x of [m - 12, m + 8]) {
         const f = pick(FABRIC, p.seed, 16)
@@ -516,6 +517,7 @@ function hang(g: Ctx, p: Piece) {
         R(g, x + 3, -39, 0.5, 19, f[0])
       }
     if (p.kind === 'sink') flowers(g, m - 6, -23, 12, ['#e0563f', '#ffd24a'])
+    if (night) return
     // Daylight on the floor.
     g.fillStyle = 'rgba(255,244,200,.13)'
     g.beginPath()
