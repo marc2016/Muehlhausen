@@ -150,6 +150,17 @@ test('walks into a goal and is stopped by its net', () => {
   expect(man.y).toBeLessThan(9 * M)
 })
 
+test('has a Christmas tree in its season only', () => {
+  const world = { ...meadow().world, tree: [6, 12] as [number, number] }
+  const at = (advent: boolean) =>
+    new GameMap(world, meadow()['images'], 'winter', advent)
+
+  expect(at(true).blocked(6 * M, 12 * M - 2)).toBe(true)
+  expect(at(true).lamps(0, 0, SIZE * M, SIZE * M)).toHaveLength(1)
+  expect(at(false).blocked(6 * M, 12 * M - 2)).toBe(false)
+  expect(at(false).lamps(0, 0, SIZE * M, SIZE * M)).toHaveLength(0)
+})
+
 test('does not leave the map', () => {
   go(meadow(), -1, -1, 5)
 

@@ -1087,6 +1087,25 @@ def points(line):
     return [[round(x, 1), round(y, 1)] for x, y in line.simplify(0.2).coords]
 
 
+def tree_place(ground, taken, things, barriers, buildings, start):
+    """The nearest place to the start with room for a big Christmas tree. Bushes and small trees make way."""
+    plants = ("tree", "blossom", "bush", "hydrangea", "flowerbed", "reeds")
+    free = np.isin(ground, [G["grass"], G["meadow"], G["lawn"]]) & ~taken
+    for _, line in barriers:
+        free &= ~raster(LineString(line).buffer(1))
+    for b in buildings:  # The tree is twelve metres high and would hide what is right behind it.
+        free[max(0, int(b["y"])):int(b["y"] + b["h"]) + 10, max(0, int(b["x"]) - 5):int(b["x"] + b["w"]) + 6] = False
+    for t in things:
+        if t[0] not in plants:
+            free[max(0, int(t[2]) - 3):int(t[2]) + 11, max(0, int(t[1]) - 6):int(t[1]) + 7] = False
+    ys, xs = np.nonzero(free)
+    for i in np.argsort(np.hypot(xs - start[0], ys - start[1])):
+        x, y = int(xs[i]), int(ys[i])
+        if free[max(0, y - 2):y + 3, max(0, x - 2):x + 3].all():
+            things[:] = [t for t in things if t[0] not in plants or abs(t[1] - x) > 6 or not -4 < t[2] - y < 9]
+            return [x, y]
+
+
 def build():
     ground, village, roads, rails = build_ground()
     placed, taken, dropped = place_buildings(ground)
@@ -1116,6 +1135,8 @@ def build():
                  for x, y in [(x + car[0] - 30, y + car[1] - 30)] if all(math.dist((x, y), t[1:3]) > 5 for t in things)),
                 key=lambda c: math.dist(c, car))
 
+    tree = tree_place(ground, taken, things, barriers, buildings, start)
+
     frame = shapely.box(-20, -20, WIDTH + 20, HEIGHT + 20)
     names, main, through = {}, [], []
     for g, p in roads:
@@ -1129,7 +1150,7 @@ def build():
     tracks = [points(line) for g, _ in rails for line in getattr(g.intersection(frame), "geoms", [g.intersection(frame)])]
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
-        "start": {"x": start[0], "y": start[1]}, "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "railBridges": bridges,
+        "start": {"x": start[0], "y": start[1]}, "tree": tree, "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "railBridges": bridges,
         "mainRoads": main, "throughRoads": through, "zebras": zebras, "drains": drains(roads), "lowest": LOW, "lights": lights, "pitches": pitches(), "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things,
     }
     OUT.mkdir(parents=True, exist_ok=True)

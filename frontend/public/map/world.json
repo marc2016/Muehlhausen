@@ -4,6 +4,10 @@
 "width":1408,
 "height":1536,
 "start":{"x":866,"y":779},
+"tree":[
+852,
+789
+],
 "car":{"x":862,"y":781},
 "land":["grass","meadow","forest","wheat","maize","beet","furrow","yard","pitch","sand","gravel"],
 "rails":[

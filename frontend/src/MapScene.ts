@@ -1,8 +1,24 @@
-import { type GameObjects, Scale, Scene, Scenes, type Types } from 'phaser'
+import {
+  BlendModes,
+  type GameObjects,
+  Scale,
+  Scene,
+  Scenes,
+  type Types,
+} from 'phaser'
 
-import { type Canvas, P, person } from './map/art'
+import { type Canvas, P, person, SEASONS } from './map/art'
+import { createClock, type Moment, momentOf } from './map/calendar'
+import { Fireworks } from './map/fireworks'
 import { createHud, type Hud } from './map/hud'
-import { CHUNK, GameMap, type Item, M, type World } from './map/map'
+import {
+  CHUNK,
+  GameMap,
+  type Item,
+  M,
+  type MapImages,
+  type World,
+} from './map/map'
 import { type Walker, walk } from './map/player'
 import { TextureStore } from './map/textures'
 import { FONT } from './TitleScene'
@@ -35,6 +51,14 @@ export class MapScene extends Scene {
   /** Where the things were last put into the scene, and when to do it again. */
   private placed = { x: Infinity, y: 0, next: 0 }
   private frame = 0
+  private images!: MapImages
+  private readonly clock = createClock(location.search)
+  private moment!: Moment
+  /** When to look at the clock again. */
+  private nextLook = 0
+  private readonly fireworks = new Fireworks()
+  private dark!: GameObjects.Rectangle
+  private glow!: GameObjects.Graphics
 
   constructor() {
     super('map')
@@ -60,17 +84,24 @@ export class MapScene extends Scene {
     const [land, edges, walks, heights] = IMAGES.map((name) =>
       this.pixels(name),
     )
-    this.map = new GameMap(this.cache.json.get('world') as World, {
-      land,
-      edges,
-      walks,
-      heights,
-    })
+    this.images = { land, edges, walks, heights }
+    this.moment = momentOf(this.clock())
+    this.map = this.makeMap()
     const { start } = this.map.world
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
     this.store = new TextureStore(this.textures)
     this.figure = this.show(this.picture(), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
+    // Above everything on the ground: the night and the lights in it.
+    this.dark = this.add
+      .rectangle(0, 0, 1, 1, 0x0b1338)
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(2e6)
+    this.glow = this.add
+      .graphics()
+      .setDepth(2e6 + 1)
+      .setBlendMode(BlendModes.ADD)
 
     this.input.addPointer(1)
     this.keys = this.input.keyboard!.addKeys(
@@ -81,6 +112,7 @@ export class MapScene extends Scene {
         ? 'Finger ziehen zum Laufen'
         : 'Laufen: Pfeiltasten oder WASD',
     )
+    this.nextLook = 0
     this.placed.x = Infinity
     this.resize()
     this.scale.on(Scale.Events.RESIZE, this.resize, this)
@@ -94,10 +126,75 @@ export class MapScene extends Scene {
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
       walk(this.map, this.man, x, y, Math.min(left, 1 / 60))
+    this.lookAtClock(time)
     this.drawFigure()
     this.follow()
     this.drawGround()
     this.drawThings(time)
+    this.drawLights(delta)
+  }
+
+  private makeMap() {
+    const { season, advent } = this.moment
+    return new GameMap(
+      this.cache.json.get('world') as World,
+      this.images,
+      season,
+      advent,
+    )
+  }
+
+  /** The village changes with the date, also while someone plays. */
+  private lookAtClock(time: number) {
+    if (time < this.nextLook) return
+    this.nextLook = time + 1000
+    const before = this.moment
+    this.moment = momentOf(this.clock())
+    const { season, advent, greeting } = this.moment
+    this.hud!.day(SEASONS[season].n, greeting)
+    if (season === before.season && advent === before.advent) return
+    this.map = this.makeMap()
+    for (const shown of [...this.ground.values(), ...this.things.values()])
+      this.hide(shown)
+    this.ground.clear()
+    this.things.clear()
+    this.placed.x = Infinity
+  }
+
+  /** Night, street lamps and fireworks. */
+  private drawLights(delta: number) {
+    const { view, glow, moment } = this,
+      { night } = moment
+    this.dark
+      .setSize(view.w * PX, view.h * PX)
+      .setAlpha(night * 0.68)
+      .setVisible(night > 0)
+    this.map.setNight(night > 0.5)
+    glow.clear()
+    // By day the sparks would vanish in the bright snow if they only added light.
+    glow.setBlendMode(night > 0.5 ? BlendModes.ADD : BlendModes.NORMAL)
+    if (night > 0)
+      for (const [x, y, size] of this.map.lamps(
+        view.x - 50,
+        view.y - 50,
+        view.w + 100,
+        view.h + 100,
+      ))
+        for (const part of [1, 0.8, 0.6, 0.4, 0.2])
+          glow
+            .fillStyle(0xffc56a, 0.09 * night)
+            .fillCircle(x * PX, y * PX, size * part * PX)
+    this.fireworks.update(Math.min(0.1, delta / 1000), view, moment.rockets)
+    this.fireworks.draw((x, y, size, colour, alpha) =>
+      glow
+        .fillStyle(colour, alpha)
+        .fillRect(
+          Math.round((x - size / 2) * PX),
+          Math.round((y - size / 2) * PX),
+          size * PX,
+          size * PX,
+        ),
+    )
   }
 
   /** Reads the colours of a loaded picture, which is then no longer needed. */

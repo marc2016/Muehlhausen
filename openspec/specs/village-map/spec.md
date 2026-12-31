@@ -83,3 +83,28 @@ A stream SHALL NOT begin or end on open ground: it SHALL begin at a spring, or l
 #### Scenario: Follow a stream upwards
 - **WHEN** a player follows a stream up to its first point
 - **THEN** there is a spring, a pipe, other water or the edge of the map
+
+### Requirement: Season follows the date
+The village SHALL show the season of the current date in Germany, wherever the player is.
+
+#### Scenario: Play in January
+- **WHEN** a player opens the game in January
+- **THEN** snow lies on the village and the place sign says "Winter"
+
+#### Scenario: The season changes during the game
+- **WHEN** the first of March begins in Germany while someone plays
+- **THEN** the village changes to spring and the player stays in place
+
+### Requirement: Village is decorated for Christmas
+From 1 December to 6 January the village SHALL have a Christmas tree near the start and lights on houses and in gardens.
+
+#### Scenario: Visit the village in Advent
+- **WHEN** a player starts the game on 10 December
+- **THEN** a Christmas tree with lights stands near the start and some houses have lights
+
+### Requirement: Village celebrates New Year
+On 31 December and 1 January the village SHALL show fireworks, most of them in the first hour of the new year, and SHALL be dark in that night.
+
+#### Scenario: Midnight
+- **WHEN** the new year begins in Germany while someone plays
+- **THEN** many rockets burst over the village and the game wishes a happy new year

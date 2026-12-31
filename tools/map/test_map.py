@@ -116,6 +116,12 @@ class MapTest(unittest.TestCase):
             self.assertEqual([], [o.wkt for o in solid if o.intersects(box)])
             self.assertFalse(self.map["taken"][int(y), int(x)])
 
+    def test_christmas_tree_stands_near_the_start(self):
+        world = self.map["world"]
+        (x, y), start = world["tree"], world["start"]
+        self.assertLess(math.dist((x, y), (start["x"], start["y"])), 60)
+        self.assertFalse(self.map["taken"][y - 2:y + 3, x - 2:x + 3].any())
+
     def test_streams_begin_somewhere(self):
         ends = build_map.loose_ends()
         self.assertGreater(len(ends), 3)

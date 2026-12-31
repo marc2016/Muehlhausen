@@ -11,6 +11,7 @@ import {
   noise,
   rgb,
   line,
+  bulb,
   disc,
   outline,
   SEASONS,
@@ -155,7 +156,42 @@ function entrance(g: Ctx, x: number, y: number, c: string, sn: boolean) {
   R(g, x + 9.5, y - 15, 3, 3.5, '#d9dbde')
   R(g, x + 9.5, y - 14, 3, 0.5, '#7a7f88') // mat and letter box
 }
-export function house(b: Building, id: number, season: SeasonName) {
+/** A wooden arch with candles, as it stands in many windows in Advent. */
+function candleArch(g: Ctx, x: number, y: number) {
+  R(g, x - 4, y - 1, 9, 1, '#8a5631')
+  for (const [dx, h] of [
+    [-3.5, 3],
+    [-1.5, 5],
+    [0.5, 6],
+    [2.5, 5],
+    [4, 3],
+  ]) {
+    R(g, x + dx, y - h, 0.5, h - 1, '#f4ead2')
+    R(g, x + dx - 0.5, y - h - 1.5, 1.5, 1.5, 'rgba(255,205,90,.55)')
+    R(g, x + dx, y - h - 1, 0.5, 1, '#fff3b0')
+  }
+}
+function wreath(g: Ctx, x: number, y: number) {
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2
+    R(
+      g,
+      half(x + Math.cos(a) * 2.5 - 0.5),
+      half(y + Math.sin(a) * 2.5 - 0.5),
+      1.5,
+      1.5,
+      i % 3 ? '#2f6b3a' : '#4f9448',
+    )
+  }
+  R(g, x - 1, y + 2, 2.5, 1.5, '#d2322a')
+}
+export function house(
+  b: Building,
+  id: number,
+  season: SeasonName,
+  advent = false,
+  night = false,
+) {
   const M_ = 8,
     w = b.w * M_,
     h = b.h * M_,
@@ -208,6 +244,17 @@ export function house(b: Building, id: number, season: SeasonName) {
       if (f === 0 && doors.some((d) => Math.abs(ov + d - x) < 11 + wide / 2))
         continue
       pane(g, x - (wide >> 1), y, wide, 13, sn, shutter(i + f * 9))
+      if (night && r(i + f * 9 + 120) < 0.55) {
+        // Someone is at home.
+        const top = shutter(i + f * 9)
+        g.globalCompositeOperation = 'multiply'
+        R(g, x - (wide >> 1), y + top, wide, 13 - top, '#ffb63c')
+        g.globalCompositeOperation = 'lighter'
+        R(g, x - (wide >> 1), y + top, wide, 13 - top, '#b07a28')
+        g.globalCompositeOperation = 'source-over'
+      }
+      if (advent && r(i + f * 9 + 90) < 0.3)
+        candleArch(g, x - (wide > 12 ? 5 : 0.5), y + 12.5)
       if (f === 0 && !sn && r(i + 60) < 0.16)
         flowers(g, x - 7, y + 14, 14, SEASONS[season].fl!)
     }
@@ -224,6 +271,8 @@ export function house(b: Building, id: number, season: SeasonName) {
       sn,
     ),
   )
+  if (advent && r(81) < 0.6)
+    for (const d of doors) wreath(g, ov + Math.round(d), H - 16)
   if (front) {
     if (gh > 24) pane(g, cx - 6, top + D + gh - 12, 12, 12, sn, shutter(3))
     if (gh > 38)
@@ -354,6 +403,14 @@ export function house(b: Building, id: number, season: SeasonName) {
     disc(g, x + 1, y, 2, 2, '#b3b7bd')
     R(g, x, y + 4, 1, 4, '#6a6f78')
   }
+  if (advent && r(80) < 0.45)
+    for (let x = 3; x < W - 3; x += 4)
+      bulb(
+        g,
+        x,
+        front ? top + D + slope(x) + 4 : y0 + 2.5 + ((x >> 2) % 2) * 0.5,
+        x % 8 === 3,
+      )
   R(g, ov + 1, y0, 2, H - y0 - 1, '#9aa0a8')
   R(g, ov + 2, y0, 1, H - y0 - 1, '#6f757e') // downpipe
   return { c: outline(c, '#2f2220'), ov }

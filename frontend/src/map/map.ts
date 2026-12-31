@@ -11,6 +11,8 @@ import {
   outline,
   SEASONS,
   tree,
+  christmasTree,
+  litFir,
   bush,
   wall,
   win,
@@ -77,6 +79,8 @@ export interface World {
   height: number
   lowest: number
   start: { x: number; y: number }
+  /** Where the Christmas tree stands in its season. */
+  tree?: Point
   land: string[]
   buildings: Building[]
   things: Thing[]
@@ -129,6 +133,10 @@ export class GameMap {
   readonly W: number
   readonly H: number
   season: SeasonName = 'sommer'
+  /** Christmas lights on houses and firs, and a tree in the village. */
+  readonly advent: boolean
+  /** Light in the windows. */
+  private night = false
   private readonly images: MapImages
   private readonly rows = new Map<number, Placed[]>()
   /** Square metres that cannot be entered. */
@@ -137,8 +145,14 @@ export class GameMap {
   private chunks = new Map<string, Canvas>()
   private deck: Item[] | null = null
 
-  constructor(world: World, images: MapImages, season: SeasonName = 'sommer') {
+  constructor(
+    world: World,
+    images: MapImages,
+    season: SeasonName = 'sommer',
+    advent = false,
+  ) {
     this.world = world
+    this.advent = advent
     this.images = images
     this.W = world.width
     this.H = world.height
@@ -155,7 +169,9 @@ export class GameMap {
       block(b.x, b.y, b.w, b.h)
       add({ b, i, base: (b.y + b.h) * M }, b.y + b.h)
     })
-    for (const t of world.things) {
+    const lit: Thing[] =
+      advent && world.tree ? [['christmas_tree', ...world.tree]] : []
+    for (const t of [...world.things, ...lit]) {
       const [a, b] = {
         car: [1.9, 3.6],
         table: [1.6, 1.2],
@@ -169,6 +185,7 @@ export class GameMap {
         pool_square: [2.1, 6],
         cabinet: [1.1, 0.6],
         bins: [2, 0.6],
+        christmas_tree: [0.8, 1],
         culvert: [1.6, 0.8],
         culvert_back: [1.6, 0.8],
       }[t[0]] || [0.3, 0.6]
@@ -220,6 +237,12 @@ export class GameMap {
     this.sprites = new Map()
     this.chunks = new Map()
     this.deck = null
+  }
+
+  setNight(night: boolean) {
+    if (night === this.night) return
+    this.night = night
+    this.sprites = new Map()
   }
 
   /* Ground */
@@ -1088,6 +1111,33 @@ export class GameMap {
     return (this.deck = out)
   }
 
+  /** Is there a house nearby? Only there someone puts lights on a fir. */
+  private inGarden(x: number, y: number) {
+    return this.world.buildings.some(
+      (b) =>
+        b.form === 'haus' &&
+        x > b.x - 9 &&
+        x < b.x + b.w + 9 &&
+        y > b.y - 6 &&
+        y < b.y + b.h + 9,
+    )
+  }
+  /** The lights in view: their middle and their size in units. */
+  lamps(x: number, y: number, w: number, h: number) {
+    const out: [x: number, y: number, size: number][] = []
+    for (const o of this.between(y, y + h))
+      if ('t' in o) {
+        const [kind, tx, ty] = o.t,
+          at = tx * M
+        if (at < x || at > x + w) continue
+        if (kind === 'street_lamp') out.push([at, o.base - 30, 44])
+        else if (kind === 'christmas_tree') out.push([at, o.base - 45, 80])
+        else if (kind === 'spruce' && this.advent && this.inGarden(tx, ty))
+          out.push([at, o.base - 32, 40])
+      }
+    return out
+  }
+
   /* What stands on the ground */
   private between(y0: number, y1: number) {
     const out: Placed[] = []
@@ -1129,7 +1179,7 @@ export class GameMap {
           tor: true,
         })
       }
-      return house(b, i, this.season)
+      return house(b, i, this.season, this.advent, this.night)
     })
   }
   thing(kind: string, x: number, y: number, more?: string[] | number) {
@@ -1146,6 +1196,18 @@ export class GameMap {
               ? 'gelb'
               : 'laub',
       }
+    // Every other second, half of the lights is brighter.
+    const phase = Math.floor(performance.now() / 1000) % 2
+    if (kind === 'christmas_tree')
+      return this.sprite(kind + phase, () => ({
+        c: christmasTree(sn, phase),
+        dx: 40,
+      }))
+    if (kind === 'spruce' && this.advent && this.inGarden(x, y))
+      return this.sprite('lit' + v + phase, () => ({
+        c: litFir(this.season, v, phase),
+        dx: 30,
+      }))
     if (names[kind])
       return this.sprite(kind + v, () => ({
         c: tree(
