@@ -77,7 +77,7 @@ const REASONS: Record<string, string> = {
   time: 'Diese Zeit geht nicht. Möglich sind die Jahre 2000 bis 2099.',
   unknown: 'Dieses Konto gibt es nicht mehr.',
   'not-here': 'Diese Person ist nicht mehr im Dorf.',
-  friends: 'Mehr als 100 Freunde passen nicht auf die Liste.',
+  friends: 'Mehr als 100 Kontakte gehen nicht.',
   address: 'Das ist keine gültige E-Mail-Adresse.',
   'address-taken': 'Diese Adresse gehört schon zu einem anderen Konto.',
   'no-address': 'Zu diesem Konto gibt es keine bestätigte E-Mail-Adresse.',

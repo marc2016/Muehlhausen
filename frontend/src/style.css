@@ -3140,6 +3140,21 @@ body:has(.play-bag:not([hidden])) .chat-new {
   outline: 0;
 }
 
+.friends .todo-list li {
+  flex-wrap: wrap;
+}
+
+/* Below the name, because both do not fit beside it on narrow phones. */
+.friends .todo-list .friends-ways {
+  display: flex;
+  flex: 0 0 100%;
+  gap: 10px;
+}
+
+.friends .todo-list .friends-ways button {
+  flex: 1 1 auto;
+}
+
 .friends .todo-list .friends-add {
   background: #3f7a34;
 }
