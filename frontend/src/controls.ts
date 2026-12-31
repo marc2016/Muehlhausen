@@ -15,6 +15,8 @@ export function direction(
     names.some((name) => keys[name].isDown) ? 1 : 0
   let x = down('RIGHT', 'D') - down('LEFT', 'A'),
     y = down('DOWN', 'S') - down('UP', 'W')
+  // Two fingers zoom.
+  if (input.pointer1?.isDown && input.pointer2?.isDown) return [0, 0]
   const finger = [input.mousePointer, input.pointer1].find((p) => p?.isDown)
   if (!x && !y && finger) {
     // Fifty pixels of the page are full speed.

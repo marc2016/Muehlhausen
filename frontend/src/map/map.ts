@@ -1,5 +1,7 @@
+import { reduce } from './reduce'
 import {
   mk,
+  raw,
   put,
   half,
   R,
@@ -130,7 +132,13 @@ export interface Item {
   x: number
   y: number
   base: number
+  /** There was no time to draw it; the picture is empty. */
+  late?: boolean
 }
+
+/** Stands for a picture that is not drawn yet. */
+let NOTHING: Canvas | undefined
+const LATE = { x: 0, y: 0, dx: 0, ov: 0 }
 
 export class GameMap {
   readonly world: World
@@ -148,6 +156,11 @@ export class GameMap {
   private readonly solids = new Set<number>()
   private sprites = new Map<string, { c: Canvas }>()
   private chunks = new Map<string, Canvas>()
+  /** Reduced pictures for a view from further away; they are small and all stay. */
+  private small = new Map<string, { c: Canvas }>()
+  private far = new Map<string, Canvas>()
+  private coarse = 1
+  private until = Infinity
   private deck: Item[] | null = null
 
   constructor(
@@ -243,6 +256,8 @@ export class GameMap {
     this.advent = advent
     this.sprites = new Map()
     this.chunks = new Map()
+    this.small = new Map()
+    this.far = new Map()
     this.deck = null
   }
 
@@ -250,6 +265,7 @@ export class GameMap {
     if (night === this.night) return
     this.night = night
     this.sprites = new Map()
+    this.small = new Map()
   }
 
   /* Ground */
@@ -382,21 +398,29 @@ export class GameMap {
       return ((t % 8) + 8) % 8 < 1 ? '#8a5a36' : '#6a4526'
     return null
   }
-  chunk(cx: number, cy: number) {
-    const key = cx + ',' + cy,
-      hit = this.chunks.get(key)
+  /** A piece of ground; every pixel of it stands for `coarse` pixels each way. */
+  chunk(cx: number, cy: number, coarse = 1) {
+    const key = cx + ',' + cy + ',' + coarse,
+      kept = coarse > 1 ? this.far : this.chunks,
+      hit = kept.get(key)
     if (hit) {
-      this.chunks.delete(key)
-      this.chunks.set(key, hit)
+      kept.delete(key)
+      kept.set(key, hit)
       return hit
     }
-    const [c, g] = mk(CHUNK, CHUNK),
-      id = g.createImageData(CHUNK * 2, CHUNK * 2),
+    // From further away only some points are worked out, and blended by twos.
+    const N = CHUNK * 2,
+      gap = coarse > 1 ? Math.max(2, coarse / 2) : 1,
+      n = N / gap,
+      [c, g] = raw(N / coarse, N / coarse),
+      id = g.createImageData(n, n),
       D = id.data,
       S = SEASONS[this.season],
       win = this.season === 'winter',
       ox = cx * CHUNK,
       oy = cy * CHUNK
+    c.w = c.h = CHUNK
+    g.scale(2 / coarse, 2 / coarse)
     const list = (a: string[]) => a.map(rgb),
       G = list(S.g),
       P = list(S.path)
@@ -457,13 +481,14 @@ export class GameMap {
       )
     // What changes slowly is worked out for every second unit and blended in between.
     const TOP = 12,
-      NX = CHUNK / 2 + 3,
-      NY = (CHUNK + TOP) / 2 + 3,
+      CELL = coarse < 4 ? 2 : 4,
+      NX = CHUNK / CELL + 3,
+      NY = (CHUNK + TOP) / CELL + 3,
       field = (f: (x: number, y: number) => number) => {
         const o = new Float32Array(NX * NY)
         for (let j = 0; j < NY; j++)
           for (let i = 0; i < NX; i++)
-            o[j * NX + i] = f(ox + i * 2, oy - TOP + j * 2)
+            o[j * NX + i] = f(ox + i * CELL, oy - TOP + j * CELL)
         return o
       }
     const Fw = field((x: number, y: number) => this.water(x, y)),
@@ -503,15 +528,14 @@ export class GameMap {
       p = 0,
       q = 0
     const at = (F: Float32Array, d = 0) => {
-      const n = I - d * NX
+      const n = I - Math.round((d * 2) / CELL) * NX
       return (
         (F[n] * (1 - p) + F[n + 1] * p) * (1 - q) +
         (F[n + NX] * (1 - p) + F[n + NX + 1] * p) * q
       )
     }
     const W2 = this.W * 2,
-      H2 = this.H * 2,
-      N = CHUNK * 2
+      H2 = this.H * 2
     let ca = 0,
       cb = 0
     const cover = (x: number, y: number) => {
@@ -525,14 +549,14 @@ export class GameMap {
           ? list(['#5f9f45', '#79b552', '#47833a'])
           : null,
       grown = rgb('#3f8a35')
-    for (let j = 0; j < N; j++)
-      for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j += gap)
+      for (let i = 0; i < N; i += gap) {
         const X = ox * 2 + i,
           Y = oy * 2 + j,
           x = X / 2,
           y = Y / 2,
-          fx = i / 4,
-          fy = (j / 2 + TOP) / 2
+          fx = i / 2 / CELL,
+          fy = (j / 2 + TOP) / CELL
         let k = null,
           light = 1
         I = (fy | 0) * NX + (fx | 0)
@@ -831,18 +855,35 @@ export class GameMap {
             }
           }
         } else light = 1 + at(Fl) * 0.45
-        const o = (j * N + i) * 4
+        const o = ((j / gap) * n + i / gap) * 4
         D[o] = k[0] * light
         D[o + 1] = k[1] * light
         D[o + 2] = k[2] * light
         D[o + 3] = 255
       }
-    g.putImageData(id, 0, 0)
+    if (gap === coarse) g.putImageData(id, 0, 0)
+    else {
+      const m = N / coarse,
+        half = g.createImageData(m, m)
+      for (let j = 0; j < m; j++)
+        for (let i = 0; i < m; i++)
+          for (let k = 0; k < 4; k++) {
+            const o = (j * n + i) * 8 + k
+            half.data[(j * m + i) * 4 + k] =
+              (D[o] + D[o + 4] + D[o + n * 4] + D[o + n * 4 + 4]) / 4
+          }
+      g.putImageData(half, 0, 0)
+    }
     // Tufts, flowers, stones and leaves, on a grid of the world so that chunks fit together.
     g.save()
     g.translate(-ox, -oy)
     const step = 15
-    for (let v = Math.floor((oy - 8) / step); v * step < oy + CHUNK + 8; v++)
+    // They are too small to be seen from far away.
+    for (
+      let v = Math.floor((oy - 8) / step);
+      v * step < oy + CHUNK + 8 && coarse < 4;
+      v++
+    )
       for (
         let u = Math.floor((ox - 8) / step);
         u * step < ox + CHUNK + 8;
@@ -974,9 +1015,46 @@ export class GameMap {
       }
     }
     g.restore()
-    this.chunks.set(key, c)
-    if (this.chunks.size > 160)
-      this.chunks.delete(this.chunks.keys().next().value!)
+    kept.set(key, c)
+    if (kept.size > (coarse > 2 ? 1500 : coarse > 1 ? 500 : 160))
+      kept.delete(kept.keys().next().value!)
+    return c
+  }
+  /** The whole map in plain colours, a pixel for every second metre. */
+  overview(): Canvas {
+    const w = this.W / 2,
+      h = this.H / 2,
+      [c, g] = raw(w, h),
+      id = g.createImageData(w, h),
+      { g: green, path } = SEASONS[this.season],
+      winter = this.season === 'winter',
+      plain: Record<string, string> = {
+        meadow: green[1],
+        forest: winter ? green[0] : '#498a39',
+        yard: path[0],
+        sand: winter ? green[0] : '#ecd69a',
+        gravel: '#a39a8e',
+      },
+      colours = this.world.land.map((name) =>
+        rgb(plain[name] ?? (winter ? undefined : CROPS[name]?.[0]) ?? green[0]),
+      ),
+      { edges, land } = this.images
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const e = (y * 2 * this.W + x * 2) * 4,
+          k =
+            edges[e + 1] < 128
+              ? [103, 101, 109]
+              : edges[e + 2] < 128
+                ? rgb(path[0])
+                : edges[e] < 128
+                  ? [63, 143, 196]
+                  : colours[land[(y * 4 * this.W * 2 + x * 4) * 4]]
+        id.data.set([...k, 255], (y * w + x) * 4)
+      }
+    g.putImageData(id, 0, 0)
+    c.w = this.W * M
+    c.h = this.H * M
     return c
   }
   pitch(
@@ -1052,7 +1130,7 @@ export class GameMap {
     return null
   }
   ready(cx: number, cy: number) {
-    return this.chunks.has(cx + ',' + cy)
+    return this.chunks.has(cx + ',' + cy + ',1')
   }
 
   /* The railway bridge, drawn above cars and people */
@@ -1165,6 +1243,17 @@ export class GameMap {
     return out
   }
   private sprite<T extends { c: Canvas }>(key: string, make: () => T): T {
+    if (this.coarse > 1) {
+      const name = key + '@' + this.coarse,
+        hit = this.small.get(name) as T | undefined
+      if (hit) return hit
+      if (performance.now() > this.until)
+        return { ...LATE, c: (NOTHING ??= raw(0, 0)[0]) } as unknown as T
+      const whole = make(),
+        small = { ...whole, c: reduce(whole.c, this.coarse) }
+      this.small.set(name, small)
+      return small
+    }
     const s = (this.sprites.get(key) as T | undefined) ?? make()
     // The last ones used stay; a phone has no room for every house.
     this.sprites.delete(key)
@@ -1347,9 +1436,28 @@ export class GameMap {
       return { c: outline(c, '#1c2230'), dx: 6 }
     })
   }
-  /** Everything that stands in a part of the map, in no order. */
-  view(cx: number, cy: number, w: number, h: number): Item[] {
+  /**
+   * Everything that stands in a part of the map, in no order. From further away
+   * (`coarse` above 1) the pictures are reduced, and those that are not yet
+   * drawn at the time `until` come back as late.
+   */
+  view(
+    cx: number,
+    cy: number,
+    w: number,
+    h: number,
+    coarse = 1,
+    until = Infinity,
+  ): Item[] {
+    this.coarse = coarse
+    this.until = until
+    const list = this.stands(cx, cy, w, h)
+    this.coarse = 1
+    return list
+  }
+  private stands(cx: number, cy: number, w: number, h: number): Item[] {
     const list: Item[] = []
+    const late = (s: { c: Canvas }) => s.c === NOTHING
     for (const o of this.between(cy - 10, cy + h + 400)) {
       if ('f' in o) {
         const [k, x, y, dx, dy] = o.f
@@ -1357,7 +1465,14 @@ export class GameMap {
         const s = this.sprite(k + dx + ',' + dy, () =>
           barrier(k, dx, dy, this.season),
         )
-        list.push({ id: o, c: s.c, x: x - s.x, y: y - s.y, base: o.base })
+        list.push({
+          id: o,
+          c: s.c,
+          x: x - s.x,
+          y: y - s.y,
+          base: o.base,
+          late: late(s),
+        })
       } else if ('goal' in o) {
         const [x, y, u, v] = o.goal
         if (Math.abs(x * M - cx - w / 2) > w / 2 + 60 || y * M > cy + h + 80)
@@ -1369,6 +1484,7 @@ export class GameMap {
           x: half(x * M - s.x),
           y: half(y * M - s.y),
           base: o.base,
+          late: late(s),
         })
       } else if ('b' in o) {
         const b = o.b
@@ -1385,6 +1501,7 @@ export class GameMap {
           x: b.x * M - s.ov - 1,
           y: o.base - s.c.h + 1,
           base: o.base,
+          late: late(s),
         })
       } else {
         const [k, x, y, names] = o.t
@@ -1397,6 +1514,7 @@ export class GameMap {
           x: half(x * M - s.dx),
           y: half(o.base - s.c.h + 1),
           base: o.base,
+          late: late(s),
         })
       }
     }

@@ -13,6 +13,8 @@ export interface Hud {
   day(season: string, greeting: string): void
   /** How many players are online, or null when there is no connection. */
   online(players: number | null): void
+  /** Which of the zoom buttons still lead further. */
+  zoom(nearer: boolean, further: boolean): void
   hideHelp(): void
   /** Lets an admin go to a place on the map of the village. */
   teleport(go: (x: number, y: number) => void): void
@@ -21,7 +23,7 @@ export interface Hud {
   remove(): void
 }
 
-export function createHud(help: string): Hud {
+export function createHud(help: string, zoom: (by: number) => void): Hud {
   const hud = document.createElement('div')
   hud.className = 'hud'
   hud.innerHTML = `
@@ -31,6 +33,10 @@ export function createHud(help: string): Hud {
       <svg viewBox="0 0 9 9" aria-hidden="true"><path d="M5 0h4v4H8V2H7v1H6V2h1V1H5zM0 5h1v2h1V6h1v1H2v1h2v1H0z"/></svg>
     </button>
     <div class="hud-help"></div>
+    <div class="hud-zoom">
+      <button type="button" aria-label="Näher heran">+</button>
+      <button type="button" aria-label="Weiter weg">-</button>
+    </div>
     <button class="hud-action" type="button" hidden></button>
     <div class="hud-credit">
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
@@ -58,6 +64,13 @@ export function createHud(help: string): Hud {
     // Otherwise the space bar would press it again.
     button.blur()
   })
+  const zooms = [...hud.querySelectorAll<HTMLButtonElement>('.hud-zoom button')]
+  zooms.forEach((b, i) =>
+    b.addEventListener('click', () => {
+      zoom(i ? 1 : -1)
+      b.blur()
+    }),
+  )
   document.body.append(hud)
   let time = ''
   return {
@@ -81,6 +94,10 @@ export function createHud(help: string): Hud {
     online(players) {
       const text = players === null ? 'Offline' : `${players} online`
       if (online.textContent !== text) online.textContent = text
+    },
+    zoom(nearer, further) {
+      zooms[0].disabled = !nearer
+      zooms[1].disabled = !further
     },
     action(label, run) {
       act = run

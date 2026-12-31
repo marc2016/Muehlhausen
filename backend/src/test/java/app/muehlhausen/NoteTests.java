@@ -9,38 +9,39 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-import tools.jackson.databind.json.JsonMapper;
 
+@SpringBootTest
 class NoteTests {
 
     private static final String CODE = "correct-horse-battery";
     private static final String FIRST = "0123456789abcdef0123456789abcdef";
     private static final String SECOND = "fedcba9876543210fedcba9876543210";
 
-    @TempDir
-    Path folder;
+    @Autowired
+    JdbcClient database;
 
     MockMvc mvc;
 
     @BeforeEach
     void start() {
+        database.sql("delete from note").update();
         mvc = server(CODE);
     }
 
     private MockMvc server(String code) {
         return MockMvcBuilders
-            .standaloneSetup(new NoteController(JsonMapper.builder().build(), folder.resolve("notes"), code))
+            .standaloneSetup(new NoteController(database, code))
             .build();
     }
 
@@ -98,13 +99,13 @@ class NoteTests {
             .andExpect(status().isForbidden());
         server.perform(delete("/api/notes/" + FIRST).header("Admin-Code", code)).andExpect(status().isForbidden());
         server.perform(get("/api/notes")).andExpect(status().isForbidden());
-        assertThat(Files.exists(folder.resolve("notes"))).isFalse();
+        assertThat(database.sql("select count(*) from note").query(Integer.class).single()).isZero();
     }
 
     @Test
     void refusesBadNotes() throws Exception {
         String good = note(FIRST, "x", "2026-12-31T05:00:00Z");
-        for (String bad : new String[] { "{}", "nothing", good.replace("\"x\",", "\" \","),
+        for (String bad : new String[] { "{}", "nothing", good.replace("\"x\",", "\"a\\u0000\","), good.replace("\"x\",", "\" \","),
             good.replace("\"x\",", "\"" + "x".repeat(2001) + "\","), note(SECOND, "x", "2026-12-31T05:00:00Z") }) {
             mvc.perform(save(FIRST, bad).header("Admin-Code", CODE)).andExpect(status().isBadRequest());
         }

@@ -24,11 +24,15 @@ Needs Docker. Builds both images and serves the game on <http://localhost:8080>:
 docker compose up --build
 ```
 
+To run it on a server without the source code, see [`deploy/`](deploy/README.md).
+
 ## Develop
 
-The backend needs a JDK 25 and listens on port 8080:
+The backend needs a JDK 25 and a database, and listens on port 8080. The tests empty the
+tables of that database:
 
 ```bash
+docker compose up -d database
 cd backend
 ./mvnw spring-boot:run   # start it
 ./mvnw verify            # build and test
@@ -71,17 +75,17 @@ Players see each other over a WebSocket connection at `/api/play`, so a proxy in
 the frontend container must let WebSocket connections through. The backend accepts 50
 players at once; `MUEHLHAUSEN_MAX_PLAYERS` changes that.
 
-Saved games are files in `/data` of the backend container. Mount a volume there, as
-`compose.yaml` does, or they are lost when the container is replaced. The server keeps
+Saved games and notes are in a PostgreSQL database. The backend finds it with
+`MUEHLHAUSEN_DB_HOST`, `MUEHLHAUSEN_DB_NAME`, `MUEHLHAUSEN_DB_USER` and
+`MUEHLHAUSEN_DB_PASSWORD`, and creates and updates the tables when it starts. It keeps
 10,000 games at most; `MUEHLHAUSEN_MAX_SAVES` changes that.
 
 ### Notes of admins
 
 Admins can leave notes in the village, for example where something is missing. Set
 `MUEHLHAUSEN_ADMIN_CODE` for the backend container to a secret of at least 12 characters,
-then open the game with `#admin` at the end of its address and enter the code once. The
-backend keeps the notes under `/data`, which belongs on a volume. Without the code nobody
-can write or read notes.
+then open the game with `#admin` at the end of its address and enter the code once. Without
+the code nobody can write or read notes.
 
 A new package can start as private. To make it public, open it under
 <https://github.com/marc2016?tab=packages>, then _Package settings_ and _Change
