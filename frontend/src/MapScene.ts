@@ -1623,7 +1623,8 @@ export class MapScene extends Scene {
     if (gear.looking && !lens) {
       this.lens = document.createElement('div')
       this.lens.className = 'lens'
-      document.body.prepend(this.lens)
+      // Above the picture and below everything that is written on it.
+      document.getElementById('game')!.after(this.lens)
     } else if (!gear.looking && lens) {
       lens.remove()
       this.lens = undefined
