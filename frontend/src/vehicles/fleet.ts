@@ -1,5 +1,6 @@
 import type { GameObjects, Scene } from 'phaser'
 
+import type { Working } from '../farm/fields'
 import type { Canvas, Look } from '../map/art'
 import type { GameMap, World } from '../map/map'
 import { fits, type Walker } from '../map/player'
@@ -38,7 +39,17 @@ const FLASH = 0.28
 /** The eye of a trailer has to be this close to the hitch. */
 const COUPLING = 28
 
+const workOf = (v: Vehicle) => (KINDS[v.kind] as Kind).work
+/** Lets a machine down for work or lifts it; some unfold and need more room. */
+function lower(v: Vehicle, down: boolean) {
+  const { size, wide }: Kind = KINDS[v.kind]
+  v.down = down
+  v.size = down && wide ? wide : size
+}
 const hasBlue = (v: Vehicle) => !!(KINDS[v.kind] as Kind).blue
+
+/** What can be done with a machine: some hang, some unfold, some only run. */
+export type Lever = 'lower' | 'raise' | 'unfold' | 'fold' | 'on' | 'off'
 
 /** A vehicle that another player moves. */
 interface Lent {
@@ -104,6 +115,7 @@ export class Fleet implements Ground {
       vehicle: this.vehicles.indexOf(v),
       angle: v.angle,
       ...(v.blue && { blue: true }),
+      ...(this.tool?.down && { work: true }),
       ...(v.tows && {
         trailer: this.vehicles.indexOf(v.tows),
         trailerAngle: v.tows.angle,
@@ -137,6 +149,7 @@ export class Fleet implements Ground {
         blue: hasBlue(v) && !!ride!.blue,
       })
       this.lent.set(v, { way, clothes: wears })
+      if (workOf(v)) lower(v, !!ride!.work)
       seated.add(id)
       const trailer =
         ride!.trailer === undefined ? undefined : this.vehicles[ride!.trailer]
@@ -156,8 +169,11 @@ export class Fleet implements Ground {
         x: a - Math.cos(angle) * trailer.size.eye,
         y: b - Math.sin(angle) * trailer.size.eye,
       })
-      this.lent.set(trailer, { way: 0, clothes: wears })
+      if (workOf(trailer)) lower(trailer, !!ride!.work)
+      this.lent.set(trailer, { way, clothes: wears })
     }
+    // What someone has left is folded up again.
+    for (const v of before.keys()) if (!this.lent.has(v)) this.rest(v)
     return seated
   }
 
@@ -179,6 +195,7 @@ export class Fleet implements Ground {
   enter(vehicle: Vehicle) {
     this.driven = vehicle
     this.leaving = false
+    if (workOf(vehicle)) lower(vehicle, true)
     this.air = 0
   }
 
@@ -194,6 +211,46 @@ export class Fleet implements Ground {
 
   jump() {
     if (this.canJump && !this.air) this.air = JUMP
+  }
+
+  /** The machine that the player can work with: what they pull or drive. */
+  private get tool(): Vehicle | undefined {
+    const v = this.driven
+    return [v?.tows, v].find((one) => one && workOf(one)) ?? undefined
+  }
+
+  /** What the lever for the machine does now. */
+  get lever(): Lever | null {
+    const { tool } = this
+    if (!tool) return null
+    const { wide, up }: Kind = KINDS[tool.kind]
+    if (wide) return tool.down ? 'fold' : 'unfold'
+    if (!up) return tool.down ? 'off' : 'on'
+    return tool.down ? 'raise' : 'lower'
+  }
+
+  /** Returns whether there was room for it. */
+  pullLever(): boolean {
+    const { tool } = this
+    if (!tool) return false
+    lower(tool, !tool.down)
+    if (!tool.down || hasRoom(this, tool, tool.size)) return true
+    lower(tool, false)
+    return false
+  }
+
+  /** All machines that are at work now, those of other players too. */
+  working(): Working[] {
+    const { driven } = this
+    return [driven, driven?.tows, ...this.lent.keys()].flatMap((v) => {
+      const work = v?.down && workOf(v)
+      return work ? [{ ...work, along: work.at, at: v }] : []
+    })
+  }
+
+  /** A machine that nobody uses takes no more room than it needs. */
+  private rest(v?: Vehicle) {
+    if (v && workOf(v)) lower(v, false)
   }
 
   get canFlash() {
@@ -271,6 +328,7 @@ export class Fleet implements Ground {
     const v = this.driven
     if (!v || !this.coupling) return
     if (v.tows) {
+      this.rest(v.tows)
       v.tows = undefined
       return
     }
@@ -278,8 +336,13 @@ export class Fleet implements Ground {
     const trailer = this.trailer()!
     v.tows = trailer
     const at = follow(v, v.size, this.towed!)
-    if (hasRoom(this, at, trailer.size)) Object.assign(trailer, at)
-    else v.tows = undefined
+    if (!hasRoom(this, at, trailer.size)) {
+      v.tows = undefined
+      return
+    }
+    Object.assign(trailer, at)
+    // What needs no more room is ready for work at once.
+    if (workOf(trailer)) lower(trailer, !(KINDS[trailer.kind] as Kind).wide)
   }
 
   /** Puts the player beside the vehicle, on the driver's side if there is room. */
@@ -303,6 +366,8 @@ export class Fleet implements Ground {
       const [x, y] = place(v, along, across)
       if (!fits(this, x, y)) continue
       Object.assign(man, { x, y, step: 0 })
+      this.rest(v)
+      this.rest(v.tows)
       return true
     }
     // No room at all: the player stays inside.
@@ -313,7 +378,7 @@ export class Fleet implements Ground {
   /** Shows the vehicles in this part of the map, in units. */
   draw(view: { x: number; y: number; w: number; h: number }, coarse: number) {
     const snap = (units: number) => Math.floor((units * PX) / coarse) * coarse
-    const border = 60
+    const border = 95
     for (const v of this.vehicles) {
       const shown = this.shown.get(v),
         seen =
@@ -370,9 +435,13 @@ export class Fleet implements Ground {
     return p
   }
 
-  private pose(v: Vehicle, { empty, driven, jump }: Kind): [string, Model] {
-    const lent = this.lent.get(v)
-    if (v !== this.driven && !lent) return ['empty', empty]
+  private pose(v: Vehicle, kind: Kind): [string, Model] {
+    const { empty, driven, jump, up, rest } = kind,
+      lent = this.lent.get(v),
+      own = v === this.driven || v === this.driven?.tows
+    if (!own && !lent) return ['empty', empty]
+    if (up && !v.down) return ['up', up]
+    if (rest && own && Math.abs(this.driven!.speed) < 5) return ['rest', rest]
     if (!lent && jump && this.air) {
       const i = Math.floor((1 - this.air / JUMP) * jump.length)
       return [`jump${i}`, jump[i]]
