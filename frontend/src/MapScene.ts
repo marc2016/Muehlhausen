@@ -19,11 +19,12 @@ import { castAt, DEVICES, Gear, type GearSeen } from './gear/gear'
 import {
   frameOf,
   GearEffects,
+  Fuses,
   type Holder,
   type Paint,
   sparklerLight,
 } from './gear/effects'
-import { carrying, FEET } from './gear/look'
+import { carrying, FEET, TIPS } from './gear/look'
 import { Shoals } from './map/fish'
 import type { HouseScene, Visit } from './HouseScene'
 import { type Canvas, type Look, SEASONS, shadow } from './map/art'
@@ -36,6 +37,7 @@ import { type Action, createHud, type Hud } from './map/hud'
 import { Life, SAID } from './map/life'
 import { GameMap, type Item, M, type World } from './map/map'
 import type { Shows, Sign } from './map/minimap'
+import { landing } from './map/village'
 import { type Layer, spanOf, type Piece, WIDE } from './map/paint'
 import { Painter } from './map/painter'
 import {
@@ -84,6 +86,7 @@ import { Connection } from './online/connection'
 import { type Guest, Others } from './online/others'
 import { pedals } from './pad/pedals'
 import { Play } from './play/play'
+import { rocketsOf, useRocket } from './play/rockets'
 import { Ears, footOf, HORNS } from './sound/ears'
 import type { Effect } from './sound/effects'
 import { sound } from './sound/sound'
@@ -94,6 +97,13 @@ import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
 import { type Kind, KINDS } from './vehicles/kinds'
 import { along, Navigation, type Traveller } from './navigation/navigation'
+import {
+  type MapLayer,
+  layers,
+  type Ride,
+  rideKind,
+  setLayer,
+} from './navigation/filter'
 import { type Place, placesOf } from './navigation/places'
 import { marks } from './navigation/trail'
 import { type Being, HALT, HEARD, Traffic } from './vehicles/traffic'
@@ -193,6 +203,8 @@ export class MapScene extends Scene {
   private post!: Post
   private navigation!: Navigation
   private trail!: GameObjects.Graphics
+  /** What the player wants to see on the maps. */
+  private layers: Set<MapLayer> = layers()
   /** The points of interest, and whether the Christmas tree is one of them. */
   private places: { advent: boolean; list: Place[] } | null = null
   /** Who clears the streets, and the snow on them; only in winter. */
@@ -260,6 +272,7 @@ export class MapScene extends Scene {
   private gear!: Gear
   private shoals!: Shoals
   private readonly gearEffects = new GearEffects()
+  private readonly fuses = new Fuses()
   /** Pictures of kites and floats, and what is painted under and above the night. */
   private readonly aloft = new Map<object, Shown>()
   private lines!: GameObjects.Graphics
@@ -388,6 +401,12 @@ export class MapScene extends Scene {
       keep: (what) => this.play.caught(what),
       photograph: () => this.photograph(),
       halt: () => this.halt(this.man),
+      rockets: () => rocketsOf(this.play.game),
+      launch: () => {
+        if (!useRocket(this.play.game)) return
+        this.play.keep()
+        this.launch(this.man)
+      },
     })
     this.play = new Play(
       this.map,
@@ -512,8 +531,18 @@ export class MapScene extends Scene {
     this.input.on('wheel', this.zoomWheel, this)
     this.hud = createHud(this.help(), (by) => this.zoom(by), {
       to: () => this.navigation.goal?.name ?? null,
-      start: (name, spot) => this.navigation.start(name, spot),
+      start: (name, spot, id) =>
+        this.navigation.start(
+          name,
+          spot,
+          id === undefined
+            ? undefined
+            : () => this.rides().find((ride) => ride.id === id) ?? null,
+        ),
       stop: () => this.navigation.stop(),
+      places: () => this.allPlaces(),
+      layers: () => this.layers,
+      setLayer: (name, shown) => (this.layers = setLayer(name, shown)),
     })
     this.nextLook = 0
     this.hud.online(null)
@@ -1004,6 +1033,7 @@ export class MapScene extends Scene {
       if (gear && this.handsOf(walker))
         lamps.push(...sparklerLight(walker, gear, performance.now() / 1000))
     }
+    lamps.push(...this.fireworks.lamps())
     return lamps.map((lamp) => ({
       ...lamp,
       strength: (lamp.strength ?? 1) * gloom,
@@ -1549,6 +1579,21 @@ export class MapScene extends Scene {
     )
   }
 
+  /** Sends a rocket up from somebody's hand, if it can be seen from here. */
+  private launch(man: Walker) {
+    const { view } = this,
+      [dx, dy] = TIPS.fuse[man.side],
+      x = man.x + dx,
+      y = man.y + dy - height(man)
+    if (
+      x > view.x - 60 &&
+      x < view.x + view.w + 60 &&
+      y > view.y - 60 &&
+      y < view.y + view.h + 160
+    )
+      this.fireworks.launch(x, y, view)
+  }
+
   /** Kites, lines, rings and sparks, and what the player looks through. */
   private drawGear(time: number, seconds: number) {
     const { gear, man, fleet, lines, sparks, lens } = this,
@@ -1561,6 +1606,8 @@ export class MapScene extends Scene {
             .fillRect(this.snap(x), this.snap(y), w * PX, h * PX),
       water = (x: number, y: number) => this.openWater(x, y),
       up = (walker: Walker) => ({ ...walker, y: walker.y - height(walker) })
+    for (const id of this.fuses.out(this.walkers))
+      this.launch(this.walkers.get(id)!)
     lines.clear()
     sparks.clear()
     if (!fleet.driven && this.gearSeen && gear.seen)
@@ -1597,7 +1644,8 @@ export class MapScene extends Scene {
     if (gear.looking && !lens) {
       this.lens = document.createElement('div')
       this.lens.className = 'lens'
-      document.body.prepend(this.lens)
+      // Above the picture and below everything that is written on it.
+      document.getElementById('game')!.after(this.lens)
     } else if (!gear.looking && lens) {
       lens.remove()
       this.lens = undefined
@@ -1975,14 +2023,12 @@ export class MapScene extends Scene {
   /** What the maps show. */
   private shows(): Shows {
     const { route, at, goal } = this.navigation,
-      { advent } = this.map,
       signs = this.signs()
-    if (this.places?.advent !== advent)
-      this.places = { advent, list: placesOf(this.map) }
     if (goal) signs.push({ kind: 'aim', x: goal.x, y: goal.y })
     return {
       signs,
-      places: this.places.list,
+      places: this.layers.has('places') ? this.allPlaces() : [],
+      rides: this.rides().filter(({ kind }) => this.layers.has(kind)),
       way: route
         ? [
             along(route, at),
@@ -1990,6 +2036,32 @@ export class MapScene extends Scene {
           ]
         : [],
     }
+  }
+
+  /** The points of interest; the Christmas tree is one in its season. */
+  private allPlaces() {
+    const { advent } = this.map
+    if (this.places?.advent !== advent)
+      this.places = { advent, list: placesOf(this.map) }
+    return this.places.list
+  }
+
+  /** All vehicles in the village but the player's own. */
+  private rides(): Ride[] {
+    const { fleet, map, post, service } = this,
+      rides: Ride[] = []
+    for (const v of fleet.vehicles) {
+      const kind = rideKind(v.kind)
+      // Cars that nobody needs now wait outside the map.
+      if (kind && v !== fleet.driven && v.x > 0 && v.x < map.W * M)
+        rides.push({ id: v, kind, x: v.x, y: v.y })
+    }
+    for (const d of post.out)
+      rides.push({ id: d, kind: 'post', x: d.x, y: d.y })
+    service?.out.forEach(({ x, y }, i) =>
+      rides.push({ id: `service${i}`, kind: 'service', x, y }),
+    )
+    return rides
   }
 
   /** The other players and the goal of the errand, for the mini map. */
@@ -2000,7 +2072,6 @@ export class MapScene extends Scene {
         x,
         y,
       }))
-    for (const { x, y } of this.post.out) signs.push({ kind: 'post', x, y })
     const { own } = this.camping
     if (own) signs.push({ kind: 'camp', x: own.x, y: own.y })
     if (goal) signs.push({ kind: 'goal', x: goal.x, y: goal.y })
@@ -2336,8 +2407,12 @@ export class MapScene extends Scene {
   /** Takes an admin to another place, out of a vehicle or a house, or only their view. */
   private teleport(x: number, y: number) {
     this.leaveHouse()
-    if (this.look) Object.assign(this.look, { x, y })
-    else Object.assign(this.man, { x, y, side: 0, step: 0 })
+    // Beside a vehicle, not in it.
+    const free = landing(this.fleet, { x, y }) ?? { x, y }
+    if (this.look) Object.assign(this.look, free)
+    else {
+      Object.assign(this.man, { ...free, side: 0, step: 0 })
+    }
     this.hideUntilDrawn()
   }
 

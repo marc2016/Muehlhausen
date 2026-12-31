@@ -32,3 +32,18 @@ test('stays dark without rockets', () => {
   for (let i = 0; i < 600; i++) fireworks.update(1 / 60, VIEW, 0)
   expect(sparks(fireworks)).toEqual([])
 })
+
+test('a rocket of a player rises from the hand and lights up what is around', () => {
+  const heard: string[] = [],
+    fireworks = new Fireworks(Math.random, (what) => heard.push(what))
+  fireworks.launch(300, 400, VIEW)
+  fireworks.update(0.01, VIEW, 0)
+  expect(sparks(fireworks)[0].y).toBeCloseTo(400, -1)
+  expect(fireworks.lamps()).toHaveLength(1)
+  for (let i = 0; i < 60; i++) fireworks.update(1 / 60, VIEW, 0)
+  expect(heard).toEqual(['rocket', 'bang'])
+  expect(fireworks.lamps()[0].y).toBeLessThan(400 - 100)
+  for (let i = 0; i < 200; i++) fireworks.update(1 / 60, VIEW, 0)
+  expect(fireworks.lamps()).toEqual([])
+  expect(sparks(fireworks)).toEqual([])
+})

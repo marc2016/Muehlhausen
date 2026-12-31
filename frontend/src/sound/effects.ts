@@ -599,6 +599,14 @@ export const EFFECTS = {
       filter: 'highpass',
       hertz: [2500],
     }),
+  fuse: (kit) =>
+    hiss(kit, {
+      long: 0.85,
+      rise: 0.05,
+      volume: 0.2,
+      filter: 'highpass',
+      hertz: [4500, 6500],
+    }),
   sizzle: (kit) =>
     hiss(kit, {
       long: 0.09,
