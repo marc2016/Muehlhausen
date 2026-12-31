@@ -1,11 +1,16 @@
 const PREFIX = 'muehlhausen.'
 
-/** The browser's storage can be switched off; the game then goes on without. */
-export function remember(key: string, value: string) {
+/**
+ * The browser's storage can be switched off or full; the game then goes on without.
+ * Returns whether the value is kept.
+ */
+export function remember(key: string, value: string): boolean {
   try {
     localStorage.setItem(PREFIX + key, value)
+    return true
   } catch {
     // Nothing is kept in this browser.
+    return false
   }
 }
 

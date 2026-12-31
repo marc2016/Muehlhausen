@@ -302,6 +302,67 @@ export const EFFECTS = {
     )
   },
 
+  /* Devices */
+  switch: (kit) =>
+    hiss(kit, {
+      long: 0.025,
+      volume: 0.5,
+      filter: 'bandpass',
+      hertz: [3200],
+      sharp: 3,
+    }),
+  shutter: (kit) => {
+    for (const after of [0, 0.09])
+      hiss(kit, {
+        after,
+        long: 0.04,
+        volume: 0.5,
+        filter: 'bandpass',
+        hertz: [after ? 1800 : 3000],
+        sharp: 2,
+      })
+  },
+  beep: (kit) =>
+    tone(kit, { long: 0.09, rise: 0.005, volume: 0.16, pitch: [1250] }),
+  plop: (kit) => {
+    tone(kit, { long: 0.12, volume: 0.35, pitch: [260, 620] })
+    hiss(kit, { long: 0.12, volume: 0.15, filter: 'highpass', hertz: [2200] })
+  },
+  splash: (kit) => {
+    hiss(kit, {
+      long: 0.4,
+      rise: 0.02,
+      volume: 0.5,
+      filter: 'bandpass',
+      hertz: [2600, 900],
+    })
+    tone(kit, { long: 0.14, volume: 0.35, pitch: [420, 180] })
+  },
+  swish: (kit) =>
+    hiss(kit, {
+      long: 0.24,
+      rise: 0.1,
+      volume: 0.4,
+      filter: 'bandpass',
+      hertz: [700, 2600, 900],
+      sharp: 1.5,
+    }),
+  light: (kit) =>
+    hiss(kit, {
+      long: 0.7,
+      rise: 0.15,
+      volume: 0.35,
+      filter: 'highpass',
+      hertz: [2500],
+    }),
+  sizzle: (kit) =>
+    hiss(kit, {
+      long: 0.09,
+      volume: 0.16 * vary(0.6),
+      filter: 'highpass',
+      hertz: [5000 * vary(0.2)],
+    }),
+
   /* Father Christmas */
   jingle: (kit) => {
     for (const after of [0, 0.13, 0.26])

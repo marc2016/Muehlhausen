@@ -1,0 +1,212 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import { newGame, readGame } from '../play/game'
+import { Album, caption, MOST } from './album'
+import { type Catch, CATCHES } from './catches'
+import { frameOf } from './effects'
+import { beepEvery, castAt, Gear, RANGE, type Surroundings } from './gear'
+
+let stored: Map<string, string>
+let room: number
+beforeEach(() => {
+  stored = new Map()
+  room = Infinity
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      if (value.length > room) throw new DOMException('full')
+      stored.set(key, value)
+    },
+  })
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+const man = { x: 100, y: 100, side: 2 as const }
+/** A village with water from x = 130 on. */
+const village = (more: Partial<Surroundings> = {}) => ({
+  say: vi.fn(),
+  sound: vi.fn(),
+  water: (x: number) => x > 130,
+  find: () => Infinity,
+  insect: () => null as Catch | null,
+  winter: () => false,
+  keep: vi.fn(),
+  photograph: vi.fn(),
+  ...more,
+})
+const run = (gear: Gear, seconds: number, at = man, free = true) => {
+  for (let t = 0; t < seconds; t += 0.05) gear.update(0.05, at, free)
+}
+
+test('the torch stays on with another device in hand', () => {
+  const gear = new Gear(village())
+  expect(gear.label(false)).toBeNull()
+  expect(gear.label(true)).toBe('Licht an')
+  gear.use(man)
+  gear.take('rod')
+  expect(gear.seen).toEqual({ held: 4, lamp: true })
+  gear.take(null)
+  expect(gear.label(true)).toBeNull()
+  expect(gear.seen).toEqual({ lamp: true })
+})
+
+test('a sparkler burns down, and goes out in a vehicle', () => {
+  const gear = new Gear(village())
+  gear.take('sparkler')
+  gear.use(man)
+  run(gear, 29)
+  expect(gear.on).toBe(true)
+  run(gear, 2)
+  expect(gear.on).toBe(false)
+  gear.use(man)
+  run(gear, 0.1, man, false)
+  expect(gear.on).toBe(false)
+})
+
+test('the float lands in the water in front, or nowhere', () => {
+  const { water } = village()
+  expect(castAt(water, man)!.x).toBeGreaterThan(130)
+  expect(castAt(water, { ...man, side: 1 })).toBeNull()
+  const around = village(),
+    gear = new Gear(around)
+  gear.take('rod')
+  gear.use({ ...man, side: 1 })
+  expect(gear.on).toBe(false)
+  expect(around.say).toHaveBeenCalledOnce()
+})
+
+test('a fish is caught only while it bites', () => {
+  const around = village(),
+    gear = new Gear(around, () => 0)
+  gear.take('rod')
+  gear.use(man)
+  run(gear, 1)
+  gear.use(man)
+  expect(around.keep).not.toHaveBeenCalled()
+
+  gear.use(man)
+  run(gear, 3.1)
+  expect(gear.label(false)).toBe('Anziehen!')
+  gear.use(man)
+  expect(around.keep).toHaveBeenCalledWith('minnow')
+
+  gear.use(man)
+  run(gear, 5)
+  expect(gear.biting).toBe(false)
+  expect(gear.on).toBe(true)
+  run(gear, 0.1, { ...man, x: 110 })
+  expect(gear.on).toBe(false)
+})
+
+test('the detector beeps faster closer to a find and is silent far away', () => {
+  let far = 400
+  const around = village({ find: () => far }),
+    gear = new Gear(around)
+  gear.take('detector')
+  gear.use(man)
+  const beeps = () => {
+    const heard = vi.mocked(around.sound).mockClear()
+    run(gear, 6)
+    return heard.mock.calls.length
+  }
+  const slow = beeps()
+  far = 40
+  const fast = beeps()
+  expect(slow).toBeGreaterThan(3)
+  expect(fast).toBeGreaterThan(slow * 3)
+  far = RANGE + 1
+  expect(beepEvery(far)).toBe(Infinity)
+  expect(beeps()).toBe(0)
+  expect(around.say).toHaveBeenCalledOnce()
+})
+
+test('the net catches what is near, and in winter the game explains', () => {
+  const around = village({ insect: () => 'brimstone' }),
+    gear = new Gear(around)
+  gear.take('net')
+  gear.use(man)
+  gear.use(man)
+  expect(around.keep).toHaveBeenCalledExactlyOnceWith('brimstone')
+  run(gear, 0.5)
+  expect(gear.on).toBe(false)
+
+  const cold = village({ winter: () => true }),
+    other = new Gear(cold)
+  other.take('net')
+  other.use(man)
+  expect(cold.keep).not.toHaveBeenCalled()
+  expect(cold.say).toHaveBeenCalledOnce()
+})
+
+test('the binoculars look only so far', () => {
+  const gear = new Gear(village())
+  gear.take('binoculars')
+  gear.use(man)
+  for (let i = 0; i < 100; i++) gear.look(1, 1, 0.1)
+  expect(Math.hypot(gear.gaze.x, gear.gaze.y)).toBeCloseTo(400)
+  gear.use(man)
+  expect(gear.gaze).toEqual({ x: 0, y: 0 })
+})
+
+test('the frame of the camera is always in view', () => {
+  const view = { x: 0, y: 0, w: 195, h: 420 }
+  for (const side of [0, 1, 2, 3] as const) {
+    const part = frameOf({ x: 97, y: 210, side, step: 0 }, view)
+    expect(part.x).toBeGreaterThan(0)
+    expect(part.x + part.w).toBeLessThan(195)
+  }
+})
+
+test('every picture of a catch has rows of the same width', () => {
+  for (const { pixels, name } of Object.values(CATCHES))
+    expect(new Set(pixels.map((row) => row.length)).size, name).toBe(1)
+})
+
+test('a saved game keeps the device and what was caught, but no nonsense', () => {
+  const game = { ...newGame(), device: null, catches: { trout: 2 } }
+  expect(readGame(JSON.parse(JSON.stringify(game)))).toEqual(game)
+  expect(
+    readGame({ ...newGame(), device: 'saw', catches: { trout: -1, x: 3 } }),
+  ).toEqual({ ...newGame(), catches: {} })
+  expect(readGame(newGame())).toEqual(newGame())
+})
+
+const photo = (at: number) => ({
+  at,
+  text: 'Pferd',
+  src: `data:image/jpeg;base64,${'A'.repeat(100)}`,
+})
+
+test('the album keeps the newest pictures, each account its own', () => {
+  const album = new Album(7)
+  for (let i = 0; i < MOST + 5; i++) expect(album.add(photo(i))).toBe(true)
+  expect(new Album(7).photos).toHaveLength(MOST)
+  expect(new Album(7).photos[0].at).toBe(MOST + 4)
+  expect(new Album(null).photos).toEqual([])
+  album.remove(album.photos[0])
+  expect(new Album(7).photos[0].at).toBe(MOST + 3)
+})
+
+test('old pictures give way when the browser is full', () => {
+  const album = new Album(null)
+  album.add(photo(1))
+  album.add(photo(2))
+  room = 400
+  expect(album.add(photo(3))).toBe(true)
+  expect(new Album(null).photos.map(({ at }) => at)).toEqual([3, 2])
+  room = 0
+  expect(album.add(photo(4))).toBe(false)
+  expect(album.photos[0].at).toBe(4)
+})
+
+test('a caption names the animals once and the street', () => {
+  expect(
+    caption(
+      ['horse021false', 'horse110true', 'person3', 'doe21false'],
+      'Hellweg',
+    ),
+  ).toBe('Pferd, Reh, Hellweg')
+  expect(caption([], 'Hellweg')).toBe('Hellweg')
+})
