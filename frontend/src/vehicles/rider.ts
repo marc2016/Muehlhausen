@@ -150,10 +150,12 @@ const tones = (colour: string, top = shade(colour, 0.2)): Tones => [
 /** Dresses a rider like a figure on foot. */
 export function clothes(look: Look): Clothes {
   const { skin, hair, hl, shirt, pants, shoe, scarf = shirt, hat } = look,
+    { beard, moustache, whiskers, beardHair, eyes, mark, ears, glasses } = look,
+    face = [beard, moustache, whiskers, beardHair, eyes, mark, ears, glasses],
     bald = look.cut === 'bald',
     top = hat ?? (bald ? skin : hair)
   return {
-    key: [skin, hair, shirt, pants, shoe, scarf, hat, bald].join(),
+    key: [skin, hair, shirt, pants, shoe, scarf, hat, bald, ...face].join(),
     look,
     tones: {
       skin: tones(skin),
