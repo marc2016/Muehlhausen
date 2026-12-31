@@ -29,7 +29,8 @@ export function toast(text: string, bad = false) {
   // Above an open dialog, which covers everything else.
   const dialogs = document.querySelectorAll('dialog[open]')
   ;(dialogs[dialogs.length - 1] ?? document.body).append(box)
-  box.append(it)
+  // Only the newest, so that they never cover the page.
+  box.replaceChildren(it)
   setTimeout(() => it.remove(), bad ? 8000 : 4500)
 }
 

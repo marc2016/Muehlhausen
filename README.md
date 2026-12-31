@@ -87,15 +87,15 @@ Accounts, saved games and notes are in a PostgreSQL database. The backend finds 
 
 ### Accounts and roles
 
-Players register with a mail address, a nickname and a password and sign in before they play. A browser that
-finds no server, such as that of the preview, plays without an account. In their account
-players can add passkeys and then sign in without a password.
+Players register with a mail address, a nickname and a password and sign in
+before they play. A browser that finds no server, such as that of the preview, plays
+without an account.
 
-| Role      | May also                                                           |
-| --------- | ------------------------------------------------------------------ |
-| Player    |                                                                    |
-| Moderator | see the list of accounts and block players                         |
-| Admin     | everything in the admin area, leave notes and teleport in the game |
+| Role      | May also                                                                                  |
+| --------- | ----------------------------------------------------------------------------------------- |
+| Player    |                                                                                           |
+| Moderator | see the list of accounts and block players                                                |
+| Admin     | everything in the admin area, leave notes, teleport and see debug information in the game |
 
 The admin area at `/admin/` works without playing: accounts, mails to players, season and
 time, notes, settings and a log. In development it is at <http://localhost:5173/admin/>.
