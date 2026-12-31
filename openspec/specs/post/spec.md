@@ -41,3 +41,10 @@ The mini map and the map of the village SHALL show where the van and the postman
 #### Scenario: Look at the map
 - **WHEN** the post is out and the player opens the map of the village
 - **THEN** a yellow dot shows the van and another one the postman
+
+### Requirement: The post does not block itself
+When the van and the postman wait for each other, the postman SHALL pass the van after a few seconds.
+
+#### Scenario: Meet in a narrow street
+- **WHEN** the van and the postman meet where there is no room to go around
+- **THEN** both are on their way again within seconds
