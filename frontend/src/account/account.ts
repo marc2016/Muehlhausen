@@ -66,6 +66,12 @@ const REASONS: Record<string, string> = {
   'signed-out': 'Du bist nicht mehr angemeldet. Lade die Seite neu.',
   'too-often': 'Zu viele Versuche. Bitte warte eine Viertelstunde.',
   role: 'Das darfst du nicht.',
+  passkey: 'Der Passkey ließ sich nicht hinzufügen.',
+  passkeys:
+    'Mehr als 10 Passkeys gehen nicht. Entferne zuerst einen, den du nicht mehr brauchst.',
+  'passkey-time': 'Das hat zu lange gedauert. Versuche es noch einmal.',
+  'passkey-unknown':
+    'Diesen Passkey kennt Mühlhausen nicht. Melde dich mit deinem Passwort an.',
   time: 'Diese Zeit geht nicht. Möglich sind die Jahre 2000 bis 2099.',
   unknown: 'Dieses Konto gibt es nicht mehr.',
   address: 'Das ist keine gültige E-Mail-Adresse.',
@@ -111,7 +117,7 @@ export async function ask<T>(
   )
 }
 
-function enter(account: Account) {
+export function enter(account: Account) {
   session.account = account
   remember('account', JSON.stringify(account))
 }
@@ -184,7 +190,7 @@ export async function becomeAdmin(code: string) {
   )
 }
 
-const WRONG_PASSWORD = 'Dein jetziges Passwort stimmt nicht.'
+export const WRONG_PASSWORD = 'Dein jetziges Passwort stimmt nicht.'
 
 /** The player's own mail address. */
 export const contact = {
