@@ -189,13 +189,15 @@ export function house(b: Building, id: number, season: SeasonName) {
   R(g, ov, H - 5, w, 5, BRICK[b.wall] ? '#6f6a66' : '#8d8b88')
   R(g, ov, H - 5, w, 1, '#a5a29c')
   // Doors and windows, floor by floor.
-  const doors = b.wing
-      ? []
-      : front
-        ? [w / 2]
-        : b.doors === 2
-          ? [w / 2 - 13, w / 2 + 13]
-          : [w * 0.32],
+  const doors = b.door
+      ? b.door.map((d) => d * M_)
+      : b.wing
+        ? []
+        : front
+          ? [w / 2]
+          : b.doors === 2
+            ? [w / 2 - 13, w / 2 + 13]
+            : [w * 0.32],
     gap = 24
   for (let f = 0; f < b.floors; f++) {
     const y = H - 24 - f * 23,

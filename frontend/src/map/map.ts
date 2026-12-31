@@ -42,8 +42,11 @@ const RISE = 3
 
 /** An x and a y in metres. */
 type Point = [number, number]
-/** A thing on the map: kind, position and, for street signs, the names. */
-export type Thing = [string, number, number, string[]?]
+/**
+ * A thing on the map: kind and position, for street signs the names, and for
+ * traffic lights a number: lights with different numbers take turns.
+ */
+export type Thing = [string, number, number, (string[] | number)?]
 
 export interface Building {
   x: number
@@ -57,6 +60,8 @@ export interface Building {
   ridge: string
   floors: number
   doors?: number
+  /** Where the doors are, in metres from the left, if not in the usual place. */
+  door?: number[]
   wing?: number
   solar?: number
 }
@@ -520,16 +525,11 @@ export class GameMap {
             if (Math.abs(m) < 14 && Math.abs(n) < (wide * M) / 2 - 2)
               k = ((n % 8) + 8) % 8 < 4 && h > 0.05 ? as[2] : as[0]
           }
+          // A line on the right-hand lane, where the traffic waits.
           for (const [a, b, u, v, wide] of lights) {
             const m = (x - a * M) * u + (y - b * M) * v,
               n = (y - b * M) * u - (x - a * M) * v
-            if (
-              Math.abs(Math.abs(m) - 10) < 2 &&
-              m * n < 0 &&
-              Math.abs(n) > 2 &&
-              Math.abs(n) < (wide * M) / 2 - 3
-            )
-              k = as[2]
+            if (Math.abs(m) < 2 && n > 2 && n < (wide * M) / 2 - 3) k = as[2]
           }
           for (const [a, b, u, v] of drains) {
             const m = (x - a * M) * u + (y - b * M) * v,
@@ -1107,7 +1107,7 @@ export class GameMap {
       return house(b, i, this.season)
     })
   }
-  thing(kind: string, x: number, y: number, names_: string[] = []) {
+  thing(kind: string, x: number, y: number, more?: string[] | number) {
     const v = ((x * 7 + y) | 0) % 6,
       sn = this.season === 'winter',
       names: Record<string, string> = {
@@ -1167,12 +1167,13 @@ export class GameMap {
         },
       )
     if (kind === 'traffic_light') {
-      const t = (performance.now() / 1000 + (x < 300 ? 5 : 0)) % 14,
-        p = t < 6 ? 0 : t < 7 ? 1 : t < 12.5 ? 2 : 3
+      // Twenty seconds for both directions; in between all wait.
+      const t = (performance.now() / 1000 + Number(more) * 10) % 20,
+        p = t < 1 ? 1 : t < 7 ? 2 : t < 8.5 ? 3 : 0
       return this.sprite(kind + p, () => trafficLight(p, sn))
     }
     if (kind === 'street_sign')
-      return this.sprite(kind + names_, () => streetSign(names_))
+      return this.sprite(kind + more, () => streetSign(more as string[]))
     if (PROPS[kind] || SIGNS[kind])
       return this.sprite(kind, () => {
         const [c, g] = mk(60, 72),

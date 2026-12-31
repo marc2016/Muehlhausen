@@ -58,3 +58,14 @@ The game SHALL let the player walk through the map and stop at buildings, water 
 #### Scenario: Walk into a house
 - **WHEN** the player walks against the wall of a house
 - **THEN** the character stops in front of it
+
+### Requirement: Village is plausible
+Things on the map SHALL stand where they make sense: every house whose front is not hidden by another building SHALL have a free door with a path to the street wherever there is room for one, fences SHALL NOT cross each other, and traffic lights for opposing streets or for both sides of the railway bridge SHALL NOT be green at the same time.
+
+#### Scenario: Visit a house
+- **WHEN** a player follows the path from the street to a house
+- **THEN** it leads to the door, and neither a fence nor a tree is in the way
+
+#### Scenario: Wait at the railway bridge
+- **WHEN** the light on one side of the bridge is green
+- **THEN** the light on the other side is red

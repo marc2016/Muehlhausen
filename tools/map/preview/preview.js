@@ -96,7 +96,7 @@ function drawMap(map, g, cx, cy, w, h, extra) {
   const $ = id => document.getElementById(id), view = $('view'), out = view.getContext('2d');
   const pixels = async src => { const i = new Image(); i.src = src; await i.decode(); const [c, g] = raw(i.width, i.height); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
   const [world, land, edges, walks, heights] = await Promise.all([fetch('world.json').then(r => r.json()), pixels('land.png'), pixels('edges.png'), pixels('walks.png'), pixels('height.png')]);
-  const map = new GameMap(world, { land, edges, walks, heights }), start = { x: world.start.x * M, y: world.start.y * M };
+  const map = new GameMap(world, { land, edges, walks, heights }), start = { x: world.car.x * M, y: world.car.y * M };
   const car = { ...start, vx: 0, vy: 0, d: 0, f: 0 }, man = { x: 0, y: 0, d: 0, f: 0 }, puffs = [];
   let driving = true, zoom = 2, w = 0, h = 0, scene, g, small = overview(map);
   const seasons = Object.keys(SEASONS), touch = matchMedia('(pointer: coarse)').matches;

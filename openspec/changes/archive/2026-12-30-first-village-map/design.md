@@ -44,6 +44,10 @@ The ground rises by about 45 metres from north to south. The map stays flat for 
 
 All art is drawn in units of an eighth of a metre with two by two pixels each, so that the sizes of the drafts still hold and half units give the detail. The slowly changing values of the ground are computed for every second unit and blended, which keeps a 128-unit piece at about 17 ms.
 
+### Paths and traffic lights
+
+Buildings always show their front, whatever side the street is on. Slab paths therefore lead from each door around the house to the nearest street, and drives from the garages. Where a building hides a door, the door moves along the front. OpenStreetMap has several signal points for one way into a junction; one light is kept for each, on the right, and lights of opposing streets or of both sides of the railway bridge take turns.
+
 ### Collisions
 
 Buildings, fences, trunks and street furniture block whole square metres. Water blocks where no road crosses it. The server can use the same files later.

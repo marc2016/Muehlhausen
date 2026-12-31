@@ -4,6 +4,7 @@ import hashlib
 import unittest
 
 import numpy as np
+import shapely
 from PIL import Image
 from shapely.geometry import LineString, Point
 
@@ -66,6 +67,46 @@ class MapTest(unittest.TestCase):
         for _, x, y, names in signs:
             for name in names:
                 self.assertLess(min(LineString(l).distance(Point(x, y)) for l in streets[name] if len(l) > 1), 25, name)
+
+    def test_doors_are_free_and_have_a_path(self):
+        world, taken = self.map["world"], self.map["taken"]
+        walks = np.array(Image.open(build_map.OUT / "walks.png"))
+        lonely = 0
+        for b in world["buildings"]:
+            if b["form"] != "haus" or b.get("wing"):
+                continue
+            for door in build_map.doors_of(b):
+                x, y = b["x"] + door, b["y"] + b["h"]
+                if not (1 < x < WIDTH - 1 and y < HEIGHT - 4):
+                    continue
+                self.assertFalse(taken[y, int(x)], b)
+                self.assertEqual([], [t for t in world["things"] if abs(t[1] - x) < 0.9 and 0 < t[2] - y < 2.5], b)
+                lonely += walks[y:y + 3, int(x) - 1:int(x) + 2].min() > 128 and self.map["ground"][y, int(x)] == build_map.G["lawn"]
+        self.assertLess(lonely, 10)
+
+    def test_fences_do_not_cross(self):
+        lines = [LineString(line) for _, line in self.map["world"]["barriers"]]
+        tree = shapely.STRtree(lines)
+        self.assertEqual([], [line.wkt for i, line in enumerate(lines) for j in tree.query(line) if i < j and line.crosses(lines[j])])
+
+    def test_traffic_lights_take_turns(self):
+        lights = [t for t in self.map["world"]["things"] if t[0] == "traffic_light"]
+        # The railway bridge has one on each side, the junction with the Werler Straße four.
+        bridge = sorted((t for t in lights if t[1] > 700), key=lambda t: t[2])
+        self.assertEqual([0, 1], [t[3] for t in bridge])
+        self.assertEqual([0, 0, 1, 1], sorted(t[3] for t in lights if t[1] < 100))
+
+    def test_player_starts_on_a_pavement(self):
+        start = self.map["world"]["start"]
+        self.assertEqual(build_map.G["sidewalk"], self.map["ground"][start["y"], start["x"]])
+
+    def test_no_trees_on_sports_grounds(self):
+        pitch = self.map["ground"] == build_map.G["pitch"]
+        self.assertEqual([], [t for t in self.map["world"]["things"] if pitch[int(t[2]) - 1:int(t[2]) + 1, int(t[1])].all()])
+
+    def test_nothing_stands_on_the_railway(self):
+        rails = [LineString(r) for r in self.map["world"]["rails"]]
+        self.assertEqual([], [t for t in self.map["world"]["things"] if min(r.distance(Point(t[1], t[2])) for r in rails) < 3])
 
     def test_heights(self):
         image = np.array(Image.open(build_map.OUT / "height.png")).astype(float)

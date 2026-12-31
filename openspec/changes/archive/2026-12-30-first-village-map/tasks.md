@@ -16,6 +16,7 @@
 - [x] 2.2 Let the player walk with the keyboard and by touch, and verify that buildings, trees and water stop the character
 - [x] 2.3 Show the credit to OpenStreetMap in the map scene, and verify that it is visible on a desktop and a phone size
 - [x] 2.4 Run the map tests in CI, and verify that they fail when the committed map is out of date
+- [x] 2.5 Go through the whole village for things that make no sense, and verify with tests that doors are free, fences do not cross, traffic lights take turns and no tree stands on a sports ground
 
 ## Workflow follow-up
 
