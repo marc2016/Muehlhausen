@@ -161,3 +161,14 @@ test('nobody wears the clothes of the own figure', () => {
     expect(lookOf(id).scarf).toBeUndefined()
   }
 })
+
+test('others turn the short way round in their vehicle', () => {
+  const others = new Others(),
+    ride = (angle: number) => ({ vehicle: 3, angle })
+  others.receive([{ id: 2, ...at(0), ride: ride(3) }], 1, 1000)
+  others.receive([{ id: 2, ...at(8), ride: ride(-3) }], 1, 1100)
+  const { angle } = others.at(1200).get(2)!.ride!
+  expect(Math.abs(angle)).toBeCloseTo(Math.PI)
+  others.receive([{ id: 2, ...at(8) }], 1, 1200)
+  expect(others.at(1400).get(2)!.ride).toBeUndefined()
+})

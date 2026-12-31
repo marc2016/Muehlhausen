@@ -16,7 +16,7 @@ import { PX, type Zoom, zooms } from './map/zoom'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
 import { Connection } from './online/connection'
-import { lookOf, Others } from './online/others'
+import { type Guest, lookOf, Others } from './online/others'
 import { Play } from './play/play'
 import { FONT } from './TitleScene'
 import type { Drive } from './vehicles/drive'
@@ -49,7 +49,7 @@ export class MapScene extends Scene {
   private online?: Connection
   private readonly others = new Others()
   /** Where the others are in this frame. */
-  private walkers = new Map<number, Walker>()
+  private walkers = new Map<number, Guest>()
   private readonly guests = new Map<number, Shown>()
   private removeNotes?: () => void
   private readonly ground = new Map<string, Shown>()
@@ -182,7 +182,7 @@ export class MapScene extends Scene {
     )
     this.lookAtClock(time)
     this.play.update()
-    this.online!.send(this.man)
+    this.online!.send({ ...this.man, ride: this.fleet.ride })
     this.drawFigure(this.figure, P.du, this.man)
     this.figure.image.setVisible(!this.fleet.driven)
     this.walkers = this.others.at(performance.now())
@@ -537,7 +537,8 @@ export class MapScene extends Scene {
 
   /** Draws the other players and takes those who left out of the scene. */
   private drawGuests() {
-    const { walkers } = this
+    const { walkers } = this,
+      seated = this.fleet.lend(walkers, lookOf)
     for (const [id, man] of walkers) {
       const look = lookOf(id)
       let guest = this.guests.get(id)
@@ -546,6 +547,7 @@ export class MapScene extends Scene {
         this.guests.set(id, guest)
       }
       this.drawFigure(guest, look, man)
+      guest.image.setVisible(!seated.has(id))
     }
     for (const [id, guest] of this.guests)
       if (!walkers.has(id)) {

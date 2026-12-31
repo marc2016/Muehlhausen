@@ -1,16 +1,35 @@
 import type { Look } from '../map/art'
 import type { Walker } from '../map/player'
-import type { Player, Position } from './connection'
+import { wrap } from '../vehicles/drive'
+import type { Player, Position, Ride } from './connection'
 
 /** Others are shown this many milliseconds late, so that they move evenly. */
 const DELAY = 150
 /** Whoever is further away than this many units appears there at once. */
 const JUMP = 200
 
+/** Another player as they are to be shown. */
+export interface Guest extends Walker {
+  ride?: Ride
+}
+
 interface Track {
   /** What the server said and when, the oldest first. */
   heard: (Position & { time: number })[]
-  walker: Walker
+  walker: Guest
+}
+
+const between = (a = 0, b = 0, part: number) => a + wrap(b - a) * part
+
+/** What is driven on the way from one position to the next. */
+function riding(from: Position, to: Position, part: number) {
+  const a = from.ride,
+    b = to.ride
+  if (!a || !b || a.vehicle !== b.vehicle) return part > 0 ? b : a
+  const ride = { ...b, angle: between(a.angle, b.angle, part) }
+  if (b.trailer !== undefined && a.trailer === b.trailer)
+    ride.trailerAngle = between(a.trailerAngle, b.trailerAngle, part)
+  return ride
 }
 
 /** The other players between the positions that the server sends. */
@@ -21,25 +40,25 @@ export class Others {
   /** Takes the list of all players; `self` is the id of this one. */
   receive(players: Player[], self: number | null, time: number) {
     const gone = new Set(this.tracks.keys())
-    for (const { id, x, y, side } of players) {
+    for (const { id, x, y, side, ride } of players) {
       if (id === self) continue
       gone.delete(id)
       const track = this.tracks.get(id)
       if (!track)
         this.tracks.set(id, {
-          heard: [{ x, y, side, time }],
-          walker: { x, y, side, step: 0 },
+          heard: [{ x, y, side, ride, time }],
+          walker: { x, y, side, ride, step: 0 },
         })
-      else track.heard.push({ x, y, side, time })
+      else track.heard.push({ x, y, side, ride, time })
     }
     for (const id of gone) this.tracks.delete(id)
   }
 
   /** Where the others are to be shown at this time. */
-  at(time: number): Map<number, Walker> {
+  at(time: number): Map<number, Guest> {
     const shown = time - DELAY,
       seconds = Math.min(0.1, Math.max(0, time - this.last) / 1000),
-      walkers = new Map<number, Walker>()
+      walkers = new Map<number, Guest>()
     this.last = time
     for (const [id, { heard, walker }] of this.tracks) {
       while (heard.length > 1 && heard[1].time <= shown) heard.shift()
@@ -62,6 +81,7 @@ export class Others {
       walker.x = x
       walker.y = y
       walker.side = part > 0 ? to.side : from.side
+      walker.ride = riding(from, to, part)
       walkers.set(id, walker)
     }
     return walkers
