@@ -88,76 +88,66 @@ const day = (at: number) =>
     timeZone: 'UTC',
   })
 
-/** The small pictures of the album; a tap shows one in large. */
-export function albumButtons(album: Album, changed: () => void) {
-  return album.photos.map((photo) => {
-    const button = document.createElement('button'),
-      image = new Image()
-    button.type = 'button'
-    image.src = photo.src
-    image.alt = `${photo.text}, ${day(photo.at)}`
-    button.append(image)
-    button.onclick = () =>
-      show(photo, () => {
-        album.remove(photo)
-        changed()
-      })
-    return button
-  })
-}
-
-/** Shows all pictures on the phone. */
+/** Shows all pictures on the phone, and one of them in large after a tap. */
 export function showAlbum(album: Album) {
   const page = document.createElement('div'),
-    text = document.createElement('p'),
-    pictures = document.createElement('div')
+    button = (icon: string, label: string, run: () => void) => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.dataset.icon = icon
+      b.textContent = label
+      b.onclick = run
+      return b
+    }
   page.className = 'phone-page'
-  pictures.className = 'play-album'
-  page.append(text, pictures)
-  const fill = () => {
+  const all = () => {
+    const text = document.createElement('p'),
+      pictures = document.createElement('div')
+    pictures.className = 'play-album'
     text.textContent = album.photos.length
       ? 'Die Fotos liegen nur in diesem Browser.'
       : 'Noch leer. Nimm den Fotoapparat aus der Tasche in die Hand.'
-    pictures.replaceChildren(...albumButtons(album, fill))
+    pictures.append(
+      ...album.photos.map((photo) => {
+        const b = document.createElement('button'),
+          image = new Image()
+        b.type = 'button'
+        image.src = photo.src
+        image.alt = `${photo.text}, ${day(photo.at)}`
+        b.append(image)
+        b.onclick = () => one(photo)
+        return b
+      }),
+    )
+    page.replaceChildren(text, pictures)
   }
-  fill()
+  const one = (photo: Photo) => {
+    const box = document.createElement('div'),
+      image = new Image(),
+      text = document.createElement('p'),
+      row = document.createElement('div'),
+      save = document.createElement('a'),
+      back = button('back', 'Alle Fotos', all)
+    box.className = 'photo'
+    image.src = photo.src
+    image.alt = photo.text
+    text.textContent = `${photo.text}, ${day(photo.at)}`
+    save.href = photo.src
+    save.download = `muehlhausen-${new Date(photo.at).toISOString().slice(0, 10)}.jpg`
+    save.dataset.icon = 'save'
+    save.textContent = 'Speichern'
+    row.append(
+      save,
+      button('trash', 'Löschen', () => {
+        album.remove(photo)
+        all()
+      }),
+      back,
+    )
+    box.append(image, text, row)
+    page.replaceChildren(box)
+    back.focus({ preventScroll: true })
+  }
+  all()
   onPhone('Fotos', page)
-}
-
-function show(photo: Photo, remove: () => void) {
-  const dialog = document.createElement('dialog'),
-    image = new Image(),
-    text = document.createElement('p'),
-    row = document.createElement('div'),
-    save = document.createElement('a')
-  dialog.className = 'photo'
-  image.src = photo.src
-  image.alt = photo.text
-  text.textContent = `${photo.text}, ${day(photo.at)}`
-  save.href = photo.src
-  save.download = `muehlhausen-${new Date(photo.at).toISOString().slice(0, 10)}.jpg`
-  save.dataset.icon = 'save'
-  save.textContent = 'Speichern'
-  const button = (icon: string, label: string, run: () => void) => {
-    const b = document.createElement('button')
-    b.type = 'button'
-    b.dataset.icon = icon
-    b.textContent = label
-    b.onclick = () => {
-      run()
-      dialog.close()
-    }
-    return b
-  }
-  row.append(
-    save,
-    button('trash', 'Löschen', remove),
-    button('cross', 'Schließen', () => {}),
-  )
-  dialog.append(image, text, row)
-  dialog.onclose = () => dialog.remove()
-  // The keys are for the picture now, not for the game behind it.
-  dialog.addEventListener('keydown', (event) => event.stopPropagation())
-  document.body.append(dialog)
-  dialog.showModal()
 }

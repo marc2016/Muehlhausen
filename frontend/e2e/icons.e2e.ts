@@ -9,7 +9,7 @@ const bare = (page: Page) =>
       .filter(
         (b) =>
           b.checkVisibility({ visibilityProperty: true }) &&
-          !b.matches('[data-icon], .phone-home') &&
+          !b.matches('[data-icon], .phone-home, .avatar-colour') &&
           !b.querySelector('[data-icon], svg, canvas, img'),
       )
       .map((b) => b.outerHTML),
@@ -48,7 +48,14 @@ test('every button has an icon, and those that stand together are equally wide',
   ).toBe(1)
   await page.locator('.play-close').tap()
 
-  for (const app of ['Aufgaben', 'Rufen', 'Optionen', 'Karte']) {
+  for (const app of [
+    'Aufgaben',
+    'Rufen',
+    'Fotos',
+    'Figur',
+    'Optionen',
+    'Karte',
+  ]) {
     await page.locator('.phone-open').tap()
     await page
       .locator('.phone')

@@ -14,7 +14,7 @@ The house at Bruchstraße 1 SHALL be recognisable as a shop from outside, and th
 - **THEN** they stand in the shop, and leave it through the same door
 
 ### Requirement: Buy at the shelves
-In front of a shelf the player SHALL be able to see its goods with their prices and buy them. The goods of a shelf SHALL fit on every phone without scrolling. Walking away SHALL close the list.
+In front of a shelf the player SHALL be able to see its goods with their prices on the phone and buy them. Walking away SHALL close the list.
 
 #### Scenario: Buy food
 - **WHEN** the player buys milk and has enough Taler
