@@ -1,3 +1,4 @@
+import { showKey } from '../map/action-keys'
 import { addApp } from '../phone/apps'
 import { type Mode, sound } from './sound'
 
@@ -23,7 +24,7 @@ export function createSwitch(after: Element): () => void {
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'hud-sound'
-  button.title = 'Taste M'
+  showKey(button, 'M')
   button.innerHTML =
     '<svg viewBox="0 0 12 12" aria-hidden="true"><path/></svg><span></span>'
   const show = () => {

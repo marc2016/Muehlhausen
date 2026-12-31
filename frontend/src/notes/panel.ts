@@ -1,4 +1,5 @@
 import { session } from '../account/account'
+import { shortcut } from '../map/action-keys'
 import { addApp } from '../phone/apps'
 import { sheet } from '../sheet'
 import { newId, type Note, notesText, type Place, placeText } from './note'
@@ -35,7 +36,8 @@ export function createNotes(
 ): () => void {
   let removed = false,
     panel: HTMLElement | undefined,
-    removeApp: (() => void) | undefined
+    removeApp: (() => void) | undefined,
+    removeKey: (() => void) | undefined
   const button = document.createElement('button')
   button.className = 'notes-open'
   button.dataset.icon = 'note'
@@ -60,6 +62,7 @@ export function createNotes(
       show()
     }
     box.append(button)
+    removeKey = shortcut(button, 'B')
     removeApp = addApp({
       id: 'note',
       colour: '#a86a40',
@@ -74,6 +77,7 @@ export function createNotes(
     removed = true
     button.remove()
     removeApp?.()
+    removeKey?.()
     panel?.remove()
   }
 }
