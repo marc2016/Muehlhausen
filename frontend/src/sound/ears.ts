@@ -3,7 +3,7 @@ import { Bird, type BirdName } from '../map/birds'
 import type { Moment } from '../map/calendar'
 import type { Creature } from '../map/creatures'
 import { GameMap, M } from '../map/map'
-import type { Walker } from '../map/player'
+import { jumping, type Walker } from '../map/player'
 import type { Trains } from '../map/trains'
 import { Hen } from '../map/wildlife'
 import type { KindName } from '../vehicles/kinds'
@@ -81,6 +81,7 @@ export class Ears {
   private readonly map: GameMap
   private readonly random: () => number
   private foot = 0
+  private up = false
   private driven: Vehicle | null = null
   private speed = 0
   private jumping = false
@@ -154,10 +155,15 @@ export class Ears {
   }
 
   private walk(man: Walker, snow: boolean) {
-    const foot = footOf(man)
-    if (foot !== this.foot && foot)
-      this.sound.effect(ground(this.map, man.x, man.y, snow), 0.45)
+    const foot = footOf(man),
+      landed = this.up && !jumping(man)
+    if (landed || (foot !== this.foot && foot))
+      this.sound.effect(
+        ground(this.map, man.x, man.y, snow),
+        landed ? 0.9 : 0.45,
+      )
     this.foot = foot
+    this.up = jumping(man)
   }
 
   private ride(seconds: number, { driven, jumping }: Driven) {

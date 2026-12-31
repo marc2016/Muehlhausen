@@ -6,6 +6,7 @@ import { momentOf } from '../map/calendar'
 import { type Creature, HEART } from '../map/creatures'
 import { GameMap, M } from '../map/map'
 import { Hen } from '../map/wildlife'
+import { fall, jump, jumping, type Walker } from '../map/player'
 import type { Vehicle } from '../vehicles/parked'
 import { Ears, footOf, ground, streamAt } from './ears'
 import type { Sound } from './sound'
@@ -215,4 +216,16 @@ test('a train gets louder as it comes near, and whistles', () => {
   expect(loud[0]).toBe(0)
   expect(loud[2]).toBeGreaterThan(loud[1])
   expect(heard).toEqual(['whistle'])
+})
+
+test('a jump is heard when it ends, not in the air', () => {
+  const { heard, ears } = listen(),
+    walker: Walker = { ...man }
+  jump(walker)
+  for (let i = 0; i < 60; i++) {
+    if (jumping(walker)) expect(heard).toEqual([])
+    fall(walker, 1 / 60)
+    ears.update(1 / 60, walker, { driven: null, jumping: false }, [], summer)
+  }
+  expect(heard.filter((name) => name !== 'bird')).toEqual(['grass'])
 })
