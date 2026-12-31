@@ -145,7 +145,12 @@ export class Taproom {
         })
     }
     if (cellar.holds())
-      list.push({ label: 'Trinken', button: 'L2', run: () => cellar.drink() })
+      list.push({
+        label: 'Trinken',
+        key: 'T',
+        button: 'L2',
+        run: () => cellar.drink(),
+      })
     return list
   }
 

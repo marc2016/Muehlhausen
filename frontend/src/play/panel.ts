@@ -84,7 +84,7 @@ export function createPanel(actions: Actions): Panel {
   root.className = 'play'
   root.innerHTML = `
     <div class="play-side">
-      <button type="button" class="play-open" aria-expanded="false" aria-label="Tasche" aria-keyshortcuts="Q I" title="Tasche (Taste Q)">
+      <button type="button" class="play-open" aria-expanded="false" aria-label="Tasche" aria-keyshortcuts="Q I" data-key="Q">
         <span>Tasche</span>
         <svg viewBox="0 0 12 12" aria-hidden="true"><path fill-rule="evenodd" d="M4 1h4v1h1v2h2v7H1V4h2V2h1zM4 2v2h4V2zM4 6v1h4V6z"/></svg>
       </button>
@@ -97,12 +97,12 @@ export function createPanel(actions: Actions): Panel {
       <strong id="play-who"></strong>
       <p></p>
       <div class="play-answers">
-        <button type="button" class="play-yes" data-icon="check">Mache ich</button>
-        <button type="button" class="play-no" data-icon="cross">Nicht jetzt</button>
+        <button type="button" class="play-yes" data-key="Enter" data-icon="check">Mache ich</button>
+        <button type="button" class="play-no" data-key="Esc" data-icon="cross">Nicht jetzt</button>
       </div>
     </div>
     <div class="play-say" role="status" hidden></div>
-    <div class="play-bag" role="dialog" aria-label="Tasche" hidden>
+    <div class="play-bag" tabindex="-1" role="dialog" aria-label="Tasche" hidden>
       <div class="play-carried"></div>
       <p class="play-coins"></p>
       <strong>Geräte</strong>
@@ -152,7 +152,7 @@ export function createPanel(actions: Actions): Panel {
           <p role="status"></p>
         </form>
       </details>
-      <button type="button" class="play-close" data-icon="cross">Schließen</button>
+      <button type="button" class="play-close" data-key="Esc" data-icon="cross">Schließen</button>
     </div>`
   const get = <T extends HTMLElement>(selector: string) =>
       root.querySelector<T>(selector)!,
@@ -317,6 +317,8 @@ export function createPanel(actions: Actions): Panel {
     if (open) fill()
     bag.hidden = !open
     toggle.setAttribute('aria-expanded', String(open))
+    // From here the Tab key goes to what is in the bag.
+    if (open) bag.focus({ preventScroll: true })
   }
   const reply = (yes: boolean) => {
     const tell = answer
