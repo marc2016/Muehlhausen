@@ -53,6 +53,7 @@ import { type Brush, Fireworks } from './map/fireworks'
 import { type Action, createHud, type Hud } from './map/hud'
 import { Clearing } from './map/clearing'
 import { Horses } from './map/horses'
+import { type Deed as Loading, Freighter } from './vehicles/freight'
 import { Life, SAID } from './map/life'
 import { Gullies } from './map/gullies'
 import { GameMap, type Item, M, type World } from './map/map'
@@ -231,8 +232,6 @@ const LEVER = {
 /** What the button of a helicopter says. */
 const FLIGHT = { start: 'Abheben', land: 'Landen', full: 'Kein Platz' }
 const SIREN = '. L: Blaulicht. H: Martinshorn'
-const HORSE_TRAILER =
-  '. F: Pferdeanhänger an- und abhängen, rückwärts heranfahren. H: hupen'
 
 /** What the button for a trailer or for the bed of a tow truck says. */
 const COUPLING = {
@@ -254,6 +253,7 @@ export class MapScene extends Scene {
   private man!: Walker
   private life!: Life
   private horses!: Horses
+  private freight!: Freighter
   private undergrowth!: Undergrowth
   /** Where the player has picked flowers. */
   private readonly gaps = new Gaps()
@@ -623,6 +623,11 @@ export class MapScene extends Scene {
       },
       (text) => this.play.say(text),
     )
+    this.freight = new Freighter(
+      this.fleet,
+      () => this.play.game,
+      (carrier) => this.play.openHold(carrier),
+    )
     this.trains = new Trains(this.map)
     this.traffic = new Traffic(
       this.map,
@@ -845,6 +850,8 @@ export class MapScene extends Scene {
     this.offer()
     meter.mark('Bewegung')
     this.leadHorses(Math.min(0.1, delta / 1000))
+    this.freight.update(Math.min(0.1, delta / 1000), this.man, this.walkers)
+    if (!this.freight.reaches(this.man)) this.play.closeHold()
     const { rain, snow, storm, grey } = this.weather
     Object.assign(this.life.air, {
       season: this.moment.season,
@@ -1784,6 +1791,17 @@ export class MapScene extends Scene {
         list.push({ ...horseDeeds[0], button: free(), run: () => this.tend() })
     }
     if (this.horses.leading) horseFirst()
+    const loading = this.loadings(),
+      load = (first: boolean) => {
+        for (const deed of loading)
+          if (deed.first === first && free() !== 'B')
+            list.push({
+              label: deed.label,
+              button: free(),
+              run: () => this.stow(deed),
+            })
+      }
+    load(true)
     if (
       !this.sitting &&
       !fleet.flying &&
@@ -1804,6 +1822,7 @@ export class MapScene extends Scene {
         run: () => this.moveInto(door),
       })
     if (!this.horses.leading) horseFirst()
+    load(false)
     if (!fleet.ridden)
       this.camping.deeds().forEach(({ label }, n) => {
         const button = free()
@@ -2305,6 +2324,7 @@ export class MapScene extends Scene {
         jump: jumping(this.man) || undefined,
         aboard: this.fleet.aboard,
         horses: this.horses.news,
+        freight: this.freight.news,
       },
       now,
     )
@@ -2323,11 +2343,27 @@ export class MapScene extends Scene {
     this.hud!.help(this.help())
   }
 
+  /** What can be done with an open trailer here. */
+  private loadings(): Loading[] {
+    return this.sitting || this.camping.busy || this.horses.leading
+      ? []
+      : this.freight.deeds(this.man)
+  }
+
+  private stow(deed: Loading) {
+    if (deed.label !== 'Beladen') sound.effect('couple')
+    deed.run()
+  }
+
   private couple() {
     if (this.fleet.walkable) return this.liveIn(true)
     if (this.home) return this.moveInto(this.home)
     // On foot this key does the second thing: let go beside a trailer, or pet a horse.
     if (!this.fleet.ridden && !this.sitting && !this.camping.busy) {
+      // What the key E does not do here
+      const loading = this.loadings(),
+        other = loading[0]?.first ? loading[1] : loading[0]
+      if (other) return this.stow(other)
       if (this.horses.deeds(this.man).length > 1) this.tend(1)
       else if (!this.horses.leading) this.pet()
       return
@@ -2343,7 +2379,9 @@ export class MapScene extends Scene {
     else if (this.sitting) this.getUp()
     else if (this.jobs.deed) this.jobs.deed.run()
     else if (this.horses.leading) this.tend()
+    else if (this.loadings()[0]?.first) this.stow(this.loadings()[0])
     else if (this.regular || this.fleet.near(this.man)) this.getIn()
+    else if (this.loadings()[0]) this.stow(this.loadings()[0])
     else if (this.horses.deeds(this.man).length) this.tend()
     else if (this.camping.deeds()[0]) this.deed(0)
     else if (this.seat) this.sit()
@@ -2425,14 +2463,16 @@ export class MapScene extends Scene {
         ? 'Joystick zum Fliegen, A: abheben und landen. Aussteigen geht am Boden.'
         : 'Fliegen: Pfeiltasten oder WASD. Leertaste: abheben und landen. E: landen und aussteigen'
     if (driven) {
-      const { light } = KINDS[driven.kind].size as Drive
+      const { light, hitch } = KINDS[driven.kind].size as Drive,
+        pulls = hitch
+          ? touch
+            ? ' Anhänger: rückwärts heranfahren'
+            : '. F: Anhänger an- und abhängen, rückwärts heranfahren. H: hupen'
+          : ''
       const more = touch
         ? {
-            tractor: ' Anhänger: rückwärts heranfahren',
             giant: ' Geräte: rückwärts heranfahren',
             tow: ' Autos aufladen: rückwärts heranfahren und halten',
-            offroader: ' Pferdeanhänger: rückwärts heranfahren',
-            pickup: ' Pferdeanhänger: rückwärts heranfahren',
             bus: ' An einer Haltestelle halten: Leute steigen ein und aus',
             sweeper: ' Langsam über verstopfte Gullys fahren',
           }
@@ -2447,9 +2487,6 @@ export class MapScene extends Scene {
             skateboard: '. Leertaste: springen',
             skates: '. Leertaste: springen',
             bicycle: '. H: klingeln',
-            car: '. H: hupen',
-            offroader: HORSE_TRAILER,
-            pickup: HORSE_TRAILER,
             combine: '. G: Vorsatz heben und senken. H: hupen',
             bus: '. An einer Haltestelle halten: Leute steigen ein und aus. H: hupen',
             fire: SIREN,
@@ -2468,7 +2505,7 @@ export class MapScene extends Scene {
         (touch
           ? `Joystick zum Lenken, R2: Gas, L2: bremsen${light ? '' : ' und zurück'}.`
           : `Fahren: Pfeiltasten oder WASD.${light ? '' : ' Gegenrichtung: bremsen und zurück.'} E: ${this.verb().toLowerCase()}`) +
-        ((more as Record<string, string>)[driven.kind] ?? '')
+        ((more as Record<string, string>)[driven.kind] ?? pulls)
       )
     }
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'

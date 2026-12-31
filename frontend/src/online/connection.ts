@@ -42,6 +42,15 @@ export interface HorseNews {
   inside?: number[]
 }
 
+/** What a player has in open trailers. */
+export interface FreightNews {
+  /** What is seen of their things, by trailer; see `PILES`. */
+  loads?: { trailer: number; piles: number[] }[]
+  /** The trailer with a ramp behind them, or the one they loaded last, and what is on it. */
+  deck?: number
+  rides?: number[]
+}
+
 /** Where a player is, in the units of the map. */
 export interface Position {
   x: number
@@ -57,6 +66,7 @@ export interface Position {
   /** The id of the player in whose vehicle they ride along. */
   aboard?: number
   horses?: HorseNews
+  freight?: FreightNews
 }
 
 /** Another player, or this one, as the server knows them. */
@@ -141,8 +151,19 @@ export class Connection {
    * is for the last time before a break, which must not be left out.
    */
   send(position: Position, now = false) {
-    const { x, y, side, ride, gear, camp, pose, jump, aboard, horses } =
-      position
+    const {
+      x,
+      y,
+      side,
+      ride,
+      gear,
+      camp,
+      pose,
+      jump,
+      aboard,
+      horses,
+      freight,
+    } = position
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
     const time = performance.now()
     if (!now && time - this.sent.time < PAUSE) return
@@ -169,6 +190,7 @@ export class Connection {
         jump,
         aboard,
         horses,
+        freight,
       })
     if (text === this.sent.text) return
     this.socket.send(text)
