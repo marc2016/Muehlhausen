@@ -1,7 +1,9 @@
 import { LACK } from '../map/art'
+import { BICYCLE, bicycle, riding } from './bicycle'
 import { CAR, CAR_MODELS } from './car'
 import type { Drive } from './drive'
 import type { Model, Tones } from './model'
+import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
 import { TRACTOR, tractor } from './tractor'
 import { bales, tipper, TRAILER } from './trailer'
 
@@ -9,7 +11,12 @@ export interface Kind {
   size: Drive
   /** What the vehicle looks like alone and with the player in it. */
   empty: Model
-  driven: Model
+  /** Several pictures are shown in turn while it moves. */
+  driven: Model[]
+  /** The player sits or stands on it, not in it. */
+  open?: true
+  /** The pictures of a jump, if it can do one. */
+  jump?: Model[]
   colours: Record<string, Tones>[]
 }
 
@@ -27,7 +34,8 @@ const RED: Tones = ['#ee6a4a', '#c8402c', '#8f2a20'],
 export const KINDS = {
   car: {
     size: CAR,
-    ...CAR_MODELS,
+    empty: CAR_MODELS.empty,
+    driven: [CAR_MODELS.driven],
     colours: [
       ...LACK,
       { m: '#e4e4e0', r: '#fbfbf8', d: '#a9aaa8' },
@@ -38,7 +46,7 @@ export const KINDS = {
   tractor: {
     size: TRACTOR,
     empty: tractor(false),
-    driven: tractor(true),
+    driven: [tractor(true)],
     colours: [
       farm('#6fb04c', '#4a8f3a', '#2f652b', RED),
       farm('#ee6a4a', '#c8402c', '#8f2a20', CREAM),
@@ -48,7 +56,7 @@ export const KINDS = {
   tipper: {
     size: TRAILER,
     empty: tipper,
-    driven: tipper,
+    driven: [tipper],
     colours: [
       farm('#6fb04c', '#4a8f3a', '#2f652b', RED),
       farm('#ee6a4a', '#c8402c', '#8f2a20', CREAM),
@@ -57,8 +65,23 @@ export const KINDS = {
   bales: {
     size: TRAILER,
     empty: bales,
-    driven: bales,
+    driven: [bales],
     colours: [farm('#ee6a4a', '#b8372a', '#8f2a20', CREAM)],
+  },
+  bicycle: {
+    size: BICYCLE,
+    empty: bicycle,
+    driven: riding,
+    open: true,
+    colours: LACK.map(paint),
+  },
+  skateboard: {
+    size: SKATEBOARD,
+    empty: skateboard,
+    driven: skating,
+    jump: jumping,
+    open: true,
+    colours: LACK.map(paint),
   },
 } satisfies Record<string, Kind>
 
