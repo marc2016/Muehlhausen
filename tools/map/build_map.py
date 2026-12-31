@@ -1149,9 +1149,13 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
         blocked[int(y) - 4:int(y) + 4, int(x) - 4:int(x) + 5] = True
 
     no_go = ROAD | {G["water"], G["path"], G["planks"]}
+    stops = []
     for g, p in load("infrastructure"):
         c = g.centroid
         if p["class"] in ("parking", "wall", "retaining_wall", "hedge", "fence", "crossing", "traffic_signals", "gate", "dam", "generator") or not (0 <= c.x < WIDTH and 0 <= c.y < HEIGHT):
+            continue
+        if p["class"] == "bus_stop":
+            stops.append((c, p["name"]))
             continue
         spots = [(c.x + dx, c.y + dy) for dx in range(-8, 9) for dy in range(-8, 9)]
         spots = [(x, y) for x, y in spots if 1 <= x < WIDTH - 1 and 1 <= y < HEIGHT - 1 and not taken[int(y), int(x)]
@@ -1168,6 +1172,22 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
                     not {int(ground[int(b), int(a)]), int(ground[int(b - 0.1), int(a)])} & no_go:
                 return a, b
         return None
+
+    for c, name in stops:
+        # On its side of the street, at the kerb.
+        line, width = min(((line, ROADS[p["class"]][1]) for g, p in roads if p["class"] in PAVED for line in getattr(g, "geoms", [g])),
+                          key=lambda l: l[0].distance(c))
+        at = line.project(c)
+        a, b = line.interpolate(max(0, at - 0.5)), line.interpolate(min(line.length, at + 0.5))
+        d = a.distance(b)
+        u, v = (b.x - a.x) / d, (b.y - a.y) / d
+        side = 1 if (c.y - a.y) * u - (c.x - a.x) * v > 0 else -1
+        middle = line.interpolate(at)
+        spots = [t for along in range(-6, 7) if (t := beside(middle.x, middle.y, u * side, v * side, width, along))]
+        if spots:
+            x, y = min(spots, key=lambda t: math.dist(t, (c.x, c.y)))
+            things.append(["bus_stop", x, y, name])
+            blocked[int(y) - 1:int(y) + 2, int(x) - 1:int(x) + 2] = True
 
     for x, y, u, v, width, number in lights:
         # On the right, as near to the stop line as the junction leaves room.

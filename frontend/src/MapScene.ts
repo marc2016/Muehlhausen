@@ -92,6 +92,7 @@ import { FONT } from './TitleScene'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
 import { type Kind, KINDS } from './vehicles/kinds'
+import { Buses } from './vehicles/buses'
 import { type Being, HALT, HEARD, Traffic } from './vehicles/traffic'
 
 /** Things are put into the scene this many units before they come into view. */
@@ -186,6 +187,7 @@ export class MapScene extends Scene {
   private fleet!: Fleet
   private trains!: Trains
   private traffic!: Traffic
+  private buses!: Buses
   private post!: Post
   /** Who clears the streets, and the snow on them; only in winter. */
   private service?: Service
@@ -454,6 +456,8 @@ export class MapScene extends Scene {
         sound.effect('carDoor', 0.8)
       },
     )
+    this.buses = new Buses(this.map, this.fleet, this.traffic, this.life)
+    this.buses.onOpen = () => sound.effect('carDoor', 0.6)
     this.post = new Post(this.map)
     this.fleet.others = this.post
     this.life.visitors = this.post.couriers
@@ -617,6 +621,7 @@ export class MapScene extends Scene {
       [
         ...this.life.view(),
         ...this.traffic.view(this.man),
+        ...this.buses.view(),
         ...trains,
         ...service,
         ...this.post.view(this.view),
@@ -657,14 +662,17 @@ export class MapScene extends Scene {
   /** Moves the cars of the villagers on, and lets the player have one. */
   private runTraffic(seconds: number) {
     const { traffic, fleet, man, life } = this,
+      waiting = new Set<object>(this.buses.waiting),
       others: Being[] = life.creatures.filter(
-        (c) => c.girth && !c.gone && c.height < 10,
+        (c) => c.girth && !c.gone && c.height < 10 && !waiting.has(c),
       )
     for (const [id, { x, y, gear }] of this.walkers) {
       if (this.seated.has(id)) continue
       others.push({ x, y, player: true })
       if (gear?.on && DEVICES[gear.held!] === 'whistle') this.halt({ x, y })
     }
+    this.buses.update(seconds, this.view)
+    life.visitors = [...this.post.couriers, ...this.buses.waiting]
     traffic.update(
       seconds,
       fleet.driven ? null : man,
@@ -739,7 +747,8 @@ export class MapScene extends Scene {
           ...guests.map(([, guest]) => guest),
         ],
         walkers: life.creatures.filter(
-          (c) => c.girth && !c.gone && !life.visitors.includes(c),
+          (c) =>
+            c.girth && !c.gone && !(post.couriers as object[]).includes(c),
         ),
       },
     )
@@ -1588,6 +1597,7 @@ export class MapScene extends Scene {
             tractor: ' Anhänger: rückwärts heranfahren',
             giant: ' Geräte: rückwärts heranfahren',
             tow: ' Autos aufladen: rückwärts heranfahren und halten',
+            bus: ' An einer Haltestelle halten: Leute steigen ein und aus',
           }
         : {
             tractor:
@@ -1601,7 +1611,7 @@ export class MapScene extends Scene {
             bicycle: '. H: klingeln',
             car: '. H: hupen',
             combine: '. G: Vorsatz heben und senken. H: hupen',
-            bus: '. H: hupen',
+            bus: '. An einer Haltestelle halten: Leute steigen ein und aus. H: hupen',
             fire: SIREN,
             police: SIREN,
             policeVan: SIREN,
@@ -1879,6 +1889,10 @@ export class MapScene extends Scene {
         y,
       }))
     for (const { x, y } of this.post.out) signs.push({ kind: 'post', x, y })
+    for (const { x, y } of this.buses.out) signs.push({ kind: 'bus', x, y })
+    if (this.fleet.driven?.kind === 'bus')
+      for (const { stop } of this.buses.shelters)
+        signs.push({ kind: 'stop', x: stop.x, y: stop.y })
     const { own } = this.camping
     if (own) signs.push({ kind: 'camp', x: own.x, y: own.y })
     if (goal) signs.push({ kind: 'goal', x: goal.x, y: goal.y })

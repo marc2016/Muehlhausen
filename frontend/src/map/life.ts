@@ -152,6 +152,18 @@ export class Life {
     this.passers.push(passer)
   }
 
+  /** A passer-by who is near enough to go to a place; then no more one of these. */
+  recruit(at: { x: number; y: number }, far: number): Passer | undefined {
+    const i = this.passers.findIndex((p) => p.distance(at) < far)
+    return i < 0 ? undefined : this.passers.splice(i, 1)[0]
+  }
+
+  /** Somebody who is on this street, for a place that nobody has seen yet. */
+  stranger([from, to]: [Corner, Corner]) {
+    const person = Math.floor(this.random() * PEOPLE.length)
+    return new Passer(this.map, this.random, from, to, person, this.air)
+  }
+
   /** Lets new passers-by start at street corners, out of view once the map is open. */
   private invite(view: View) {
     const start = this.corners.filter((c) => {

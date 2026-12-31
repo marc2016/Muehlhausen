@@ -13,12 +13,14 @@ const WATER = '#4fa3d2',
   GUEST = '#28a0a0',
   GOAL = '#ffd23e',
   POST = '#ffcc00'
+/** The buses, and the stops for whoever drives one. */
+const COLOURS = { post: POST, guest: GUEST, bus: '#ff5a3c', stop: '#4fc463' }
 /** The button on the mini map, as in the style sheet. */
 const CORNER = 28
 
-/** Who or what else is on the map, in units: another player, the post, the player's camp or the goal of an errand. */
+/** Who or what else is on the map, in units: another player, the post, a bus, a bus stop, the player's camp or the goal of an errand. */
 export interface Sign {
-  kind: 'guest' | 'post' | 'camp' | 'goal'
+  kind: 'guest' | 'post' | 'bus' | 'stop' | 'camp' | 'goal'
   x: number
   y: number
 }
@@ -195,13 +197,20 @@ export function drawSigns(
   signs: readonly Sign[],
   view: View,
 ) {
-  for (const kind of ['post', 'camp', 'guest', 'goal'] as const)
+  for (const kind of [
+    'stop',
+    'post',
+    'bus',
+    'camp',
+    'guest',
+    'goal',
+  ] as const)
     for (const sign of signs) {
       const at = sign.kind === kind && place(sign, view)
       if (!at) continue
       if (kind === 'goal') arrow(c, at.x, at.y)
       else if (kind === 'camp') tent(c, at.x, at.y)
-      else mark(c, at.x, at.y, kind === 'post' ? POST : GUEST)
+      else mark(c, at.x, at.y, COLOURS[kind])
     }
 }
 

@@ -1,8 +1,8 @@
 import type { Look, SeasonName } from './art'
-import { Creature } from './creatures'
+import { type Car, Creature } from './creatures'
 import { footway, sides, type Spot } from './footway'
 import { type GameMap, M } from './map'
-import { SPEED, type Walker, walk } from './player'
+import { type Side, SPEED, type Walker, walk } from './player'
 import { pose } from './poses'
 import { sheltered, type Umbrella, UMBRELLAS } from './umbrella'
 import { dressed } from './wardrobe'
@@ -164,6 +164,8 @@ export class Passer extends Creature {
   private way: Spot[] = []
   private stuck = 0
   private pause = 0
+  /** Where this one waits, or walks to, such as at a bus stop. */
+  private place: (Spot & { side: Side; straight: boolean }) | null = null
   /** Seconds until this one greets again. */
   private shy = 0
   private readonly sky: Air
@@ -220,6 +222,53 @@ export class Passer extends Creature {
     this.shy = 25
   }
 
+  /** Goes to a place and stays there; `straight` if it is only a few steps. */
+  await(at: Spot, side: Side, straight = false) {
+    const { place } = this
+    if (place?.x === at.x && place.y === at.y) return
+    this.place = { x: at.x, y: at.y, side, straight }
+    this.way = straight
+      ? [at]
+      : (footway(this.map, this, [at]) ?? [{ x: at.x, y: at.y }])
+    this.stuck = 0
+  }
+
+  /** Is this one where it was to go? */
+  get arrived() {
+    return !!this.place && this.distance(this.place) < 2.5
+  }
+
+  /** Whoever waits for a bus does not jump away from it. */
+  override update(seconds: number, man: Walker, car: Car | null = null) {
+    super.update(seconds, man, this.place ? null : car)
+  }
+
+  /** On the way to the place, or there. */
+  private approach(seconds: number, place: NonNullable<Passer['place']>) {
+    if (this.arrived) {
+      this.step = 0
+      this.side = place.side
+      return
+    }
+    const goal = this.way[0] ?? place,
+      dx = goal.x - this.x,
+      dy = goal.y - this.y,
+      left = Math.hypot(dx, dy)
+    if (left < 2) return void this.way.shift()
+    const far = Math.min(left, SPEED * 0.5 * seconds),
+      { x, y } = this
+    // The last steps, or past something in the way, without looking around.
+    if (place.straight || this.stuck > 3) {
+      this.x += (dx / left) * far
+      this.y += (dy / left) * far
+      this.turn(dx, dy)
+      this.step += seconds * 5
+      return
+    }
+    walk(this.map, this, dx / left, dy / left, far / SPEED / 0.5, 0.5)
+    if (Math.hypot(this.x - x, this.y - y) < far / 3) this.stuck += seconds
+  }
+
   /** In the snow everybody dresses warmly, also when an admin made it snow in July. */
   private get clothes(): SeasonName {
     return this.sky.snow > 0.2 ? 'winter' : this.sky.season
@@ -271,6 +320,7 @@ export class Passer extends Creature {
       if (this.map.edge(1, this.x, this.y) > 0) this.pause = 2.5
       this.shy = 25
     }
+    if (this.place) return this.approach(seconds, this.place)
     if (this.pause > 0) {
       this.step = 0
       if (far > 1) this.turn(man.x - this.x, man.y - this.y)

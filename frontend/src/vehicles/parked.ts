@@ -100,6 +100,18 @@ export const spare = (): Vehicle[] =>
     }
   })
 
+/** The buses that drive the line through the village. */
+export const lineBuses = (): Vehicle[] =>
+  Array.from({ length: 4 }, (_, i) => ({
+    kind: 'bus',
+    size: KINDS.bus.size,
+    x: AWAY * (i + 50),
+    y: AWAY,
+    angle: 0,
+    speed: 0,
+    colour: 0,
+  }))
+
 /** Where the vehicles stand when the game starts, the same in every game. */
 export function parked(ground: Ground, world: World): Vehicle[] {
   const all: Vehicle[] = [],

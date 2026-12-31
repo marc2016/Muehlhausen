@@ -45,7 +45,7 @@ import { canLand, climb, fly, pad, ROTOR, rotor } from './helicopter'
 import { type Kind, KINDS } from './kinds'
 import { type Clothes, clothes } from './rider'
 import { HEADINGS, type Model, paint, type Picture, SHADOW } from './model'
-import { AWAY, parked, spare, type Vehicle } from './parked'
+import { AWAY, lineBuses, parked, spare, type Vehicle } from './parked'
 import { type Body, shove } from './shove'
 import { laden, loadTones, STEPS, towTruck, WINCH } from './towtruck'
 
@@ -133,6 +133,8 @@ export class Fleet implements Ground {
   readonly hired = new Map<Vehicle, Clothes>()
   /** Cars that are not on the map until a villager needs one. */
   private readonly spare: Vehicle[]
+  /** The buses of the line; see `Buses`. */
+  readonly buses: Vehicle[]
   /** What the player has just pushed, and how long the others still hear of it. */
   private readonly pushed = new Map<Vehicle, number>()
   /** What other players push at the moment. */
@@ -163,7 +165,8 @@ export class Fleet implements Ground {
     this.vehicles = []
     this.vehicles = parked(this, world)
     this.spare = spare()
-    this.vehicles.push(...this.spare)
+    this.buses = lineBuses()
+    this.vehicles.push(...this.spare, ...this.buses)
     this.pads = this.vehicles.flatMap(({ home }) => (home ? [{ ...home }] : []))
   }
 
