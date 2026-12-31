@@ -13,6 +13,7 @@ import { areaPart, closeArea } from './admin/area'
 import { LookAround, lookPart, RISE } from './admin/look'
 import { createAdminMenu } from './admin/menu'
 import { timePart } from './admin/time'
+import { giftPart } from './admin/gift'
 import { weatherPart } from './admin/weather'
 import { closeBuilder } from './avatar/builder'
 import { own } from './avatar/own'
@@ -936,6 +937,7 @@ export class MapScene extends Scene {
         news ? this.marks.hear(news) : this.marks.disconnect()
       this.online.onBalls = (news, self) =>
         this.football.hear(news, self, performance.now())
+      this.online.onGifts = (gifts) => this.play.receive(gifts)
       const chat = (this.chat = createChat(
         (text) => this.online?.say(text) ?? false,
         // The player may be in a house, which is a scene of its own.
@@ -1622,7 +1624,7 @@ export class MapScene extends Scene {
     )
     this.removeMenu = createAdminMenu([
       // Without an account there is no server to manage.
-      ...(session.account ? [areaPart] : []),
+      ...(session.account ? [areaPart, giftPart] : []),
       lookPart(() => this.beginLook()),
       weatherPart(this.clock, () => {
         this.nextLook = 0

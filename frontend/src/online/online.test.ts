@@ -104,6 +104,7 @@ test('passes on the chat, and says whether a message could go', () => {
   const connection = new Connection(vi.fn(), vi.fn()),
     heard = (connection.onChat = vi.fn()),
     [socket] = FakeSocket.all,
+    gifts = (connection.onGifts = vi.fn()),
     said = { type: 'said', account: 3, name: 'Anna', text: 'Hallo' }
   expect(connection.say('zu früh')).toBe(false)
   socket.hear({ type: 'welcome', id: 7 })
@@ -111,7 +112,9 @@ test('passes on the chat, and says whether a message could go', () => {
   expect(socket.sent).toEqual([{ type: 'say', text: 'Moin' }])
   socket.hear(said)
   socket.hear({ type: 'time' })
+  socket.hear({ type: 'gifts', gifts: 50 })
   expect(heard).toHaveBeenCalledExactlyOnceWith(said)
+  expect(gifts).toHaveBeenCalledExactlyOnceWith(50)
 })
 
 test('comes back after the server was gone and says again where it is', () => {

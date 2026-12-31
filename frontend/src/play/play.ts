@@ -28,6 +28,7 @@ import {
   goodsOn,
   nameOf,
   PAY,
+  receive,
   sell,
   type Shelf,
   takeBottle,
@@ -350,6 +351,19 @@ export class Play {
   /** What the shop sells only now. */
   get season(): string {
     return goodsOn('season', this.clock()).map(nameOf).join(', ')
+  }
+
+  /** Hears how many Taler admins ever gave the player. */
+  receive(gifts: number) {
+    const coins = receive(this.game, gifts)
+    if (!coins) return
+    this.keep()
+    sound.effect('thanks')
+    this.tell(
+      `Du hast ${coins.toLocaleString('de-DE')} Taler geschenkt bekommen!`,
+      picture(COIN),
+    )
+    this.shop.refresh()
   }
 
   /** Says something with a picture. */

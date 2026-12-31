@@ -71,3 +71,16 @@ test('a gully freed on both devices counts and pays once', () => {
     readGame({ ...newGame(), gullies: { freed: -1, last: [] } })?.gullies,
   ).toBeUndefined()
 })
+
+test('a gift that both devices heard of is there only once', () => {
+  const base = { ...newGame(), gifts: 10 },
+    merged = mergeGames({
+      base,
+      mine: { ...base, gifts: 60 },
+      theirs: { ...base, gifts: 60 },
+    })
+  expect(balance(merged)).toBe(60)
+  expect(
+    mergeGames({ base, mine: newGame(), theirs: { ...base, gifts: 30 } }).gifts,
+  ).toBe(30)
+})

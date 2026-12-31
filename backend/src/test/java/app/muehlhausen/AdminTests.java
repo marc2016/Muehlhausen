@@ -256,4 +256,31 @@ class AdminTests {
         send(HttpMethod.POST, "/api/admin/letters", chef, "{'subject':'A','text':'B','audience':'all'}")
             .andExpect(status().isConflict());
     }
+
+    @Test
+    void onlyAdminsGiveTaler() throws Exception {
+        String gifts = "/api/users/" + anna.id() + "/gifts";
+        send(HttpMethod.POST, gifts, mod, "{'coins':50}").andExpect(status().isForbidden());
+        send(HttpMethod.POST, gifts, new Cookie(AccountController.COOKIE, accounts.open(anna)), "{'coins':50}")
+            .andExpect(status().isForbidden());
+        for (String coins : new String[] { "0", "-5", "10001" }) {
+            send(HttpMethod.POST, gifts, chef, "{'coins':" + coins + "}").andExpect(status().isBadRequest());
+        }
+        send(HttpMethod.POST, "/api/users/0/gifts", chef, "{'coins':50}").andExpect(status().isNotFound());
+        assertThat(accounts.gifted(anna.id())).isZero();
+
+        send(HttpMethod.POST, gifts, chef, "{'coins':50}").andExpect(status().isNoContent());
+        send(HttpMethod.POST, gifts, chef, "{'coins':20}").andExpect(status().isNoContent());
+        get("/api/users?search=anna", chef).andExpect(jsonPath("$.users[0].gifted").value(70));
+        get("/api/users?search=anna", mod).andExpect(jsonPath("$.users[0].gifted").value(0));
+        get("/api/admin/log", chef).andExpect(jsonPath("$[0].action").value("gift"))
+            .andExpect(jsonPath("$[0].target").value("Anna")).andExpect(jsonPath("$[0].detail").value("20"));
+    }
+
+    @Test
+    void anAdminMayAlsoGiveThemselvesTaler() throws Exception {
+        long self = database.sql("select id from account where name = 'Chef'").query(Long.class).single();
+        send(HttpMethod.POST, "/api/users/" + self + "/gifts", chef, "{'coins':5}").andExpect(status().isNoContent());
+        assertThat(accounts.gifted(self)).isEqualTo(5);
+    }
 }

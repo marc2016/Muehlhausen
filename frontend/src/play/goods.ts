@@ -594,6 +594,7 @@ export function balance({
   jobs = {},
   shop = newShop(),
   gullies,
+  gifts = 0,
 }: Game): number {
   const done = errands.done.reduce((a, b) => a + b, 0),
     earned = Object.entries(jobs).reduce(
@@ -602,7 +603,8 @@ export function balance({
     )
   return Math.max(
     0,
-    done * PAY.errand +
+    gifts +
+      done * PAY.errand +
       earned +
       finds.length * PAY.find +
       shop.bottles * PAY.bottle +
@@ -647,6 +649,16 @@ export function sell(game: Game, beer: Beer): boolean {
   const shop = (game.shop ??= newShop())
   shop.sold = (shop.sold ?? 0) + 1
   return true
+}
+
+/**
+ * Hears how many Taler the player was ever given. Returns how many of them are new; the
+ * same number may come again, also from before.
+ */
+export function receive(game: Game, gifts: number): number {
+  const fresh = Math.max(0, gifts - (game.gifts ?? 0))
+  if (fresh) game.gifts = gifts
+  return fresh
 }
 
 /** The bottles of this day that are already gone. */

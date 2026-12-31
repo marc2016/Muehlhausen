@@ -44,6 +44,8 @@ export interface Game {
   rockets?: number
   presents?: PresentsSaved
   shop?: ShopSaved
+  /** How many Taler admins ever gave the player, as the server told last. */
+  gifts?: number
   /** Where horses graze that the player took to another meadow, by their numbers. */
   horses?: Partial<Record<string, readonly [x: number, y: number]>>
   /** What the player has in open trailers. */
@@ -213,6 +215,7 @@ export function readGame(value: unknown): Game | null {
         },
       }),
     ...(game.shop && { shop: readShop(game.shop) }),
+    ...(isCount(game.gifts) && { gifts: game.gifts }),
     ...(Array.isArray(game.brews) && { brews: game.brews.filter(isBrew) }),
     ...(isCount(game.sober) && { sober: game.sober }),
     ...(game.gullies &&

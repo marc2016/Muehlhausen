@@ -34,6 +34,8 @@ interface Actions {
 export interface ShopPanel {
   readonly shelf: Shelf | null
   show(shelf: Shelf | null): void
+  /** Shows how many Taler there are now. */
+  refresh(): void
   remove(): void
 }
 
@@ -151,6 +153,7 @@ export function createShopPanel({
       return open
     },
     show,
+    refresh,
     remove: () => leave(),
   }
 }

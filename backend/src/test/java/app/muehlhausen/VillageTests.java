@@ -592,4 +592,13 @@ class VillageTests {
             sender.join();
         }
     }
+
+    @Test
+    void aGiftArrivesAtOnceOrAtTheNextVisit() throws Exception {
+        accounts.give(account.id(), 30);
+        Client anna = connect();
+        anna.await(m -> m.equals("{\"type\":\"gifts\",\"gifts\":30}"));
+        village.give(account.id(), accounts.give(account.id(), 20));
+        anna.await(m -> m.equals("{\"type\":\"gifts\",\"gifts\":50}"));
+    }
 }

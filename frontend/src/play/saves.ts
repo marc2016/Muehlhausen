@@ -149,12 +149,19 @@ export class Saves {
     this.isNew = false
     this.game = {
       ...here.game,
+      ...this.gifts,
       revision: Math.max(this.game.revision, here.game.revision) + 1,
     }
     this.store()
     forget('game')
     forget('code')
     return true
+  }
+
+  /** They belong to the account and not to the game that replaces this one. */
+  private get gifts(): Pick<Game, 'gifts'> {
+    const { gifts } = this.game
+    return gifts === undefined ? {} : { gifts }
   }
 
   /** Goes on with a game from before there were accounts. */
@@ -167,7 +174,7 @@ export class Saves {
         const { game } = await fetchGame(account, code)
         if (!game) return 'unknown'
         const revision = Math.max(this.game.revision, game.revision) + 1
-        this.game = { ...game, revision }
+        this.game = { ...game, ...this.gifts, revision }
         this.sync = {
           version: this.sync.version,
           base: null,
