@@ -102,6 +102,7 @@ import {
   SMALL_GRITTER,
   smallGritter,
 } from './service'
+import { alcove, liner, type Living, LIVING, sleek } from './motorhomes'
 import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
 import { gliding, hopping, SKATES, skates } from './skates'
 import { SWEEPER, SWEEPER_LIGHTS, SWEEPER_TONES, SWEEPERS } from './sweeper'
@@ -132,6 +133,8 @@ export interface Kind {
   size: Drive
   /** What the vehicle looks like alone and with the player in it. */
   empty: Model
+  /** The player can walk around in it. */
+  living?: Living
   /** Several pictures are shown in turn while it moves. */
   driven: Model[]
   /** The player sits or stands on it, not in it. */
@@ -233,6 +236,9 @@ const car = (
   colours,
 })
 
+/** How motorhomes drive. */
+const MOTORHOME = { speed: 145, offroad: 65, power: 75, radius: 44 }
+
 type Stable = NonNullable<Kind['horses']>
 const stable = (room: number, model: Stable['model']) => {
   const empty = model([], false)
@@ -325,6 +331,45 @@ export const KINDS = {
     { speed: 155, offroad: 75, power: 85, radius: 40, hitch: -27 },
     [ORANGE, PETROL, MINT],
   ),
+  // Larger and heavier than cars; no tow truck takes them.
+  alcove: {
+    size: { ...CAR, length: 57, width: 22, ...MOTORHOME },
+    empty: alcove(false),
+    driven: [alcove(true)],
+    living: LIVING.alcove,
+    colours: [
+      { ...WHITE, band: ORANGE.paint },
+      { ...PETROL, band: PETROL.paint },
+    ],
+  },
+  sleek: {
+    size: { ...CAR, length: 56, width: 21, ...MOTORHOME, speed: 160 },
+    empty: sleek(false),
+    driven: [sleek(true)],
+    living: LIVING.sleek,
+    colours: [
+      { ...NIGHT, band: NIGHT.paint },
+      { ...SAND, band: POPPY.paint },
+    ],
+  },
+  liner: {
+    size: {
+      ...CAR,
+      length: 67,
+      width: 23,
+      ...MOTORHOME,
+      speed: 130,
+      power: 60,
+      radius: 48,
+    },
+    empty: liner(false),
+    driven: [liner(true)],
+    living: LIVING.liner,
+    colours: [
+      { ...WHITE, band: PETROL.paint },
+      { ...MINT, band: ORANGE.paint },
+    ],
+  },
   tractor: {
     size: TRACTOR,
     empty: tractor(false),

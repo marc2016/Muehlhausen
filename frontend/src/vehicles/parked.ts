@@ -340,5 +340,10 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     const behind = puller.size.hitch! - KINDS[trailer].size.eye!
     puller.tows = add(trailer, ...place(puller, behind, 0), angle, 0)
   }
+  // Motorhomes stand beside the streets around the start, on lawns
+  // and on a meadow.
+  add('alcove', 850.5 * M, 787 * M, 0, 0)
+  add('sleek', 777 * M, 701 * M, 0, 1)
+  add('liner', 942.5 * M, 700.5 * M, DOWN, 0)
   return all
 }
