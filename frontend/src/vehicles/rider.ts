@@ -32,7 +32,7 @@ const near = (
 }
 export { near }
 
-/** Drawn like the character on foot, with the same large head. */
+/** Drawn like the character on foot, with the same large head and a helmet on it. */
 export function rider(x: number, y: number, z: number, pose: Pose) {
   const b = Math.abs(y),
     h = z - pose.z,
@@ -42,13 +42,13 @@ export function rider(x: number, y: number, z: number, pose: Pose) {
     Math.max(0, h - 14) ** 2 +
     Math.max(0, Math.abs(a - 0.3) - 1.8) ** 2 +
     Math.max(0, b - 2.8) ** 2
+  // It sits a little wider than the head and comes down at the back.
+  if (h > (a < -1.4 ? 12 : 13.8) && h < 17.2 && over < 9.5)
+    return b < 0.8 || h < (a < -1.4 ? 12.6 : 14.4) ? 'white' : 'paint'
   if (h > 9 && h < 17 && over < 6) {
-    if (h > 14.6 || a < 0.3 || (b > 4 && h > 12.5 && a < 2.4))
-      return h > 15.8 && Math.abs(a) < 1 && b < 3
-        ? 'hair'
-        : h > 14.6
-          ? 'crown'
-          : 'locks'
+    // The strap
+    if (b > 4 && a > 0.4 && a < 1.6) return 'black'
+    if (a < 0.3 || (b > 4 && h > 12.5 && a < 2.4)) return 'locks'
     if (a > 3 && h > 11.4 && h < 13.4 && b > 1.4 && b < 2.6) return 'eye'
     return 'skin'
   }
