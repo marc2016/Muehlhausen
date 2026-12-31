@@ -5,6 +5,7 @@ import { openAccount } from '../account/panel'
 import { openBuilder } from '../avatar/builder'
 import { undress } from '../avatar/own'
 import { seatAt } from '../map/bench'
+import { FREED } from '../map/gullies'
 import { Album, type Photo } from '../gear/album'
 import { type Catch, CATCHES, isFish } from '../gear/catches'
 import type { Held } from '../gear/held'
@@ -310,8 +311,21 @@ export class Play {
     gullies.last = [...gullies.last, id].slice(-LATEST_GULLIES)
     this.keep()
     sound.effect('thanks')
-    this.panel.say(`Der Gully ist wieder frei! +${PAY.gully} Taler`, COIN)
+    this.panel.say(FREED, COIN)
     this.panel.refresh()
+  }
+
+  /** Counts a job that was done with a vehicle and returns what it pays. */
+  worked(trade: string): number {
+    const coins = PAY.jobs[trade] ?? 0
+    if (coins) {
+      const jobs = (this.game.jobs ??= {})
+      jobs[trade] = (jobs[trade] ?? 0) + 1
+      this.keep()
+      sound.effect('thanks')
+      this.panel.refresh()
+    }
+    return coins
   }
 
   photographed(photo: Photo) {

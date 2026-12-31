@@ -40,6 +40,8 @@ export interface Game {
   rockets?: number
   shop?: ShopSaved
   gullies?: GulliesSaved
+  /** How many jobs were done with each kind of vehicle. */
+  jobs?: Partial<Record<string, number>>
 }
 
 /** How many blocked gullies the player has freed, and the numbers of the latest. */
@@ -143,5 +145,10 @@ export function readGame(value: unknown): Game | null {
           last: game.gullies.last.filter(isCount).slice(-LATEST_GULLIES),
         },
       }),
+    ...(game.jobs && {
+      jobs: Object.fromEntries(
+        Object.entries(game.jobs).filter(([, count]) => isCount(count)),
+      ),
+    }),
   }
 }

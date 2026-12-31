@@ -28,6 +28,11 @@ import {
 import { carrying, FEET, TIPS } from './gear/look'
 import { Shoals } from './map/fish'
 import type { HouseScene, Visit } from './HouseScene'
+import { createJobButton } from './jobs/button'
+import { fireBrigade } from './jobs/fire'
+import { Jobs } from './jobs/jobs'
+import type { Village } from './jobs/places'
+import { police } from './jobs/police'
 import { type Canvas, type Look, SEASONS, shadow } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
 import { type Moment, VillageClock } from './map/calendar'
@@ -219,6 +224,9 @@ export class MapScene extends Scene {
   private sweepers!: Service
   private gullies!: Gullies
   private navigation!: Navigation
+  private jobs!: Jobs
+  private jobButton?: ReturnType<typeof createJobButton>
+  private readonly jobShown = new Map<object, Shown>()
   private trail!: GameObjects.Graphics
   /** What the player wants to see on the maps. */
   private layers: Set<MapLayer> = layers()
@@ -535,6 +543,7 @@ export class MapScene extends Scene {
         if (there) sound.effect('find')
       },
     )
+    this.employ()
     this.post = new Post(this.map)
     this.fleet.others = this.post
     this.life.visitors = this.post.couriers
@@ -686,6 +695,8 @@ export class MapScene extends Scene {
     this.lookAtClock(time)
     this.navigate(Math.min(0.1, delta / 1000))
     this.play.update()
+    this.jobs.update(Math.min(0.1, delta / 1000))
+    this.jobButton?.refresh()
     if (this.todo.update(time / 1000)) this.todoPanel?.refresh()
     this.ears.update(
       Math.min(0.1, delta / 1000),
@@ -743,6 +754,7 @@ export class MapScene extends Scene {
     )
     this.drawCamps(time / 1000)
     this.drawMarks()
+    this.drawMoving(this.jobItems(time / 1000), this.jobShown)
     this.drawSanta(delta)
     meter.mark('Tiere und Passanten')
     this.drawGround(delta)
@@ -770,6 +782,47 @@ export class MapScene extends Scene {
     meter.mark('Licht, Wasser, Schnee')
     this.hud.around(this.map, this.spot.x, this.spot.y, this.shows())
     meter.mark('Minikarte')
+  }
+
+  /** Everything the jobs of the vehicles need, and who has some. */
+  private employ() {
+    const { map, man, fleet, play, navigation } = this,
+      village: Village = {
+        map,
+        man,
+        doors: play.doors,
+        vehicles: fleet.vehicles,
+        walking: () => !fleet.driven,
+        free: (x, y) => this.campable(x, y),
+        sound: (effect, volume) => sound.effect(effect, volume),
+        say: (text) => play.say(text),
+        random: Math.random,
+      }
+    let led = ''
+    this.jobs = new Jobs({
+      man,
+      driven: () => fleet.driven?.kind ?? null,
+      lead: (job) => {
+        // Whoever has chosen another goal meanwhile keeps it.
+        if (!job && navigation.goal?.name === led) navigation.stop()
+        if (!job) return
+        led = job.title
+        navigation.start(job.title, job.at)
+      },
+      pay: (trade) => play.worked(trade),
+      // Otherwise the list would say that it has solved itself.
+      dropped: ({ id }) => this.todo.forget(id),
+      say: (text) => play.say(text),
+    })
+    this.jobs.add(fireBrigade(village))
+    this.jobs.add(police(village))
+    this.jobs.add({
+      name: 'sweeper',
+      kinds: ['sweeper'],
+      next: (from) => this.gullies.next(from),
+    })
+    this.jobButton?.remove()
+    this.jobButton = createJobButton(this.jobs)
   }
 
   /** Moves the cars of the villagers on, and lets the player have one. */
@@ -818,12 +871,19 @@ export class MapScene extends Scene {
       })
     this.todo = new Todo()
     this.todo.add(() => play.errands())
+    this.todo.add(() => {
+      const job = this.jobs.current
+      return job ? [{ ...job, cancel: () => this.jobs.cancel() }] : []
+    })
     this.todo.add(() => chores.tasks())
     this.todo.add(() =>
       partyTasks(this.moment.rockets, this.clock.now(), rocketsOf(play.game)),
     )
     this.todo.add(() => bottleTasks(this.clock.real(), play.bottlesLeft))
-    this.todo.add(() => gullies.tasks())
+    // The one that the player has a job for is in the list already.
+    this.todo.add(() =>
+      gullies.tasks().filter(({ id }) => id !== this.jobs.current?.id),
+    )
     this.todoPanel = createTodoPanel(document.querySelector('.play-side')!, {
       todo: this.todo,
       far: ({ x, y }) => Math.hypot(x - this.man.x, y - this.man.y) / M,
@@ -1153,6 +1213,9 @@ export class MapScene extends Scene {
       ...this.trains.lamps(),
       ...this.post.lamps(),
       ...this.crews.flatMap((crew) => crew.lamps()),
+      ...this.jobs.shown.flatMap(
+        (job) => job.lamps?.(performance.now() / 1000) ?? [],
+      ),
       ...this.campView.lamps(
         this.camps,
         this.campers(),
@@ -1455,6 +1518,10 @@ export class MapScene extends Scene {
       (['A', 'R1', 'L1'] as const).find((name) =>
         list.every(({ button }) => button !== name),
       ) ?? 'B'
+    // Before getting in: whoever does a job has just parked beside it.
+    const { deed } = this.jobs
+    if (deed && !this.sitting)
+      list.push({ label: deed.label, button: free(), run: () => deed.run() })
     if (
       !this.sitting &&
       !fleet.flying &&
@@ -1462,8 +1529,9 @@ export class MapScene extends Scene {
     )
       list.push({
         label: this.verb(),
-        button: fleet.driven ? 'B' : free(),
-        run: () => this.act(),
+        // R1 has no room for a long word next to R2.
+        button: fleet.driven ? 'B' : deed ? 'L1' : free(),
+        run: () => (fleet.driven ? this.act() : this.getIn()),
       })
     if (!fleet.driven)
       this.camping.deeds().forEach(({ label }, n) => {
@@ -1601,6 +1669,20 @@ export class MapScene extends Scene {
       ),
       this.marked,
     )
+  }
+
+  /** What belongs to the job of the player, as far as it is in view. */
+  private jobItems(time: number) {
+    const { view, jobs } = this
+    return jobs.shown
+      .flatMap((job) => job.items?.(time) ?? [])
+      .filter(
+        ({ x, y, c }) =>
+          x < view.x + view.w + MARGIN &&
+          y < view.y + view.h + MARGIN &&
+          x + c.w > view.x - MARGIN &&
+          y + c.h > view.y - MARGIN,
+      )
   }
 
   private drawCamps(time: number) {
@@ -1806,6 +1888,7 @@ export class MapScene extends Scene {
       ),
       this.aloft,
     )
+    for (const job of this.jobs.shown) job.paint?.(brush(lines), time)
     if (gear.on && gear.held === 'sparkler' && time > this.sizzled) {
       sound.effect('sizzle')
       this.sizzled = time + 0.07
@@ -1850,8 +1933,8 @@ export class MapScene extends Scene {
     else if (this.camping.asleep) this.camping.stop()
     else if (this.camping.busy) return
     else if (this.sitting) this.getUp()
-    else if (this.regular) this.loans.ask(this.regular)
-    else if (this.fleet.near(this.man)) this.enter()
+    else if (this.jobs.deed) this.jobs.deed.run()
+    else if (this.regular || this.fleet.near(this.man)) this.getIn()
     else if (this.camping.deeds()[0]) this.deed(0)
     else if (this.seat) this.sit()
     else this.pet()
@@ -1887,6 +1970,12 @@ export class MapScene extends Scene {
   /** What drives by timetable and stands or passes right here. */
   private get regular() {
     return this.loans.near(this.regulars, this.man)
+  }
+
+  /** Gets into what stands here, or asks whoever drives it by timetable. */
+  private getIn() {
+    if (this.regular) this.loans.ask(this.regular)
+    else this.enter()
   }
 
   private enter(near = this.fleet.near(this.man)) {
@@ -1949,7 +2038,7 @@ export class MapScene extends Scene {
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. J: Aufgaben. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. J: Aufgaben. K: Job übernehmen. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -2255,6 +2344,8 @@ export class MapScene extends Scene {
     const { own } = this.camping
     if (own) signs.push({ kind: 'camp', x: own.x, y: own.y })
     if (goal) signs.push({ kind: 'goal', x: goal.x, y: goal.y })
+    const { current } = this.jobs
+    if (current) signs.push({ kind: 'goal', x: current.at.x, y: current.at.y })
     return signs
   }
 
@@ -2670,6 +2761,9 @@ export class MapScene extends Scene {
     this.input.keyboard?.off('keydown-Z', this.openCamp, this)
     this.camping.close()
     this.campShown.clear()
+    this.jobShown.clear()
+    this.jobButton?.remove()
+    this.jobButton = undefined
     this.marked.clear()
     this.felled = 0
     this.trees = { version: -1, next: 0 }

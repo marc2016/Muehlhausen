@@ -73,7 +73,7 @@ test('some gullies are blocked at any time, the same ones in every game', () => 
 test('a blocked gully is a task until somebody has freed it', () => {
   const { gullies, at } = village(),
     [first] = gullies.blocked(),
-    id = `gully-${first.id}-${first.since}`,
+    id = gullies.next(first)!.id,
     open = () => gullies.tasks().map((task) => task.id)
   expect(open()).toHaveLength(gullies.blocked().length)
   expect(gullies.tasks()[0]).toMatchObject({

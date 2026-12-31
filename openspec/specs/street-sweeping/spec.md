@@ -43,3 +43,14 @@ Every blocked gully SHALL be in the to-do list with its street and its distance,
 #### Scenario: The sweeper was faster
 - **WHEN** a sweeper on its round frees a gully that is in the list
 - **THEN** the task is shown as solved and disappears later
+
+### Requirement: Jobs of the sweeper
+The driver of a sweeper SHALL be offered to free the nearest blocked gully, and SHALL be led there after taking the job on. The job SHALL pay no more than freeing a gully without one.
+
+#### Scenario: Take on a gully
+- **WHEN** the player gets into a sweeper and presses the button of the offered job
+- **THEN** the navigation leads to the nearest blocked gully, and the job is done once it is free
+
+#### Scenario: Someone else was faster
+- **WHEN** another sweeper frees that gully first
+- **THEN** the game says that it has solved itself, and nothing is paid

@@ -6,6 +6,7 @@ import type { View } from './life'
 import { type GameMap, type Item, M } from './map'
 import { GAP } from './rounds'
 import { KERB, type Service } from './service'
+import { PAY } from '../play/goods'
 import type { Task } from '../todo/todo'
 
 /** Every so many seconds another gully gets blocked. */
@@ -28,6 +29,7 @@ const WIDE = 15
 const SIZES = 8
 const HEAPS = 3
 const TITLE = 'Gully frei machen'
+export const FREED = `Der Gully ist wieder frei! +${PAY.gully} Taler`
 
 interface Place {
   x: number
@@ -48,6 +50,7 @@ export interface GullyJob {
   title: string
   text: string
   at: Place
+  thanks: string
   /** Done by the player, or gone because somebody else was there first. */
   state(): 'open' | 'done' | 'gone'
 }
@@ -107,10 +110,10 @@ export class Gullies {
     return this.open.map(({ id, x, y, since }) => ({ id, x, y, since }))
   }
 
-  /** All that are blocked now, for the to-do list. */
+  /** All that are blocked now, for the to-do list; each has the id of its job. */
   tasks(): Task[] {
-    return this.open.map(({ id, since, x, y }) => ({
-      id: `gully-${id}-${since}`,
+    return this.open.map(({ id, x, y }) => ({
+      id: `gully-${id}`,
       title: TITLE,
       text: this.text(x, y),
       at: { x, y },
@@ -137,6 +140,7 @@ export class Gullies {
       title: TITLE,
       text: this.text(best.x, best.y),
       at: { x: best.x, y: best.y },
+      thanks: FREED,
       state: () =>
         this.memory.freed().includes(id)
           ? 'done'
