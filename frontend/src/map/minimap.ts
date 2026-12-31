@@ -5,6 +5,8 @@ import { CROPS, type GameMap, M } from './map'
 export const SCALE = 2
 const WATER = '#4fa3d2',
   STREET = '#f3ead2',
+  /** Light streets would vanish in the snow. */
+  STREET_IN_SNOW = '#7f8a9e',
   RAIL = '#565260',
   ROOF = '#a8442f',
   MARK = '#e0261b'
@@ -31,7 +33,7 @@ export function overview(map: GameMap) {
   const ground = world.land.map((name) => rgb(cover[name] ?? g[0])),
     [water, street, dirt, rail, roof] = [
       WATER,
-      STREET,
+      snow ? STREET_IN_SNOW : STREET,
       path[0],
       RAIL,
       ROOF,
