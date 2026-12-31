@@ -100,20 +100,20 @@ class MapTest(unittest.TestCase):
         self.assertTrue((walks[1402:1412, 780:900] > 128).all())  # No paths and drives in the gardens.
 
         # Nobody is shut in or out: every terrace door can be reached from the start.
-        shut = taken.copy()
-        for kind, line in world["barriers"]:
-            shut |= build_map.raster(LineString(line).buffer(0.6))
-        x, y = world["start"]["x"], world["start"]["y"]
-        seen, todo = np.zeros_like(shut), [(y, x)]
-        seen[y, x] = True
-        while todo:
-            y, x = todo.pop()
-            for a, b in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
-                if 0 <= a < HEIGHT and 0 <= b < WIDTH and not shut[a, b] and not seen[a, b]:
-                    seen[a, b] = True
-                    todo.append((a, b))
+        start = world["start"]
+        seen = build_map.on_foot((start["x"], start["y"]), taken, world["barriers"])
         lost = [g for g in self.map["gardens"] for d in g["doors"] if g["y0"] + 2 < HEIGHT and not seen[g["y0"]:g["y0"] + 3, int(d)].any()]
         self.assertEqual([], lost)
+
+    def test_hill_has_a_lookout_that_one_can_reach(self):
+        world = self.map["world"]
+        [(_, x, y, names)] = [t for t in world["things"] if t[0] == "summit"]
+        self.assertEqual("Mühlhauser Berg", names[0])
+        metres = build_map.heights()
+        self.assertGreater(metres[y, x], metres[max(0, y - 160):y + 160, max(0, x - 160):x + 160].max() - 2)
+        self.assertIn(f"{metres[y, x]:.0f} m", names[1])
+        start = world["start"]
+        self.assertTrue(build_map.on_foot((start["x"], start["y"]), self.map["taken"], world["barriers"])[y + 2, x])
 
     def test_turning_circles_are_round(self):
         for x, y, r in build_map.islands():

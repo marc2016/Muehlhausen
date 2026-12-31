@@ -62,6 +62,8 @@ ROADS = {
 }
 WALK = 1.9  # width of the pavement
 LOW = 50  # metres above the sea, the zero of source/height.png
+# Hills with a name, and about where they are. The Mühlhauser Berg rises east of the street of that name.
+HILLS = [("Mühlhauser Berg", 1250, 680)]
 TRAFFIC_SIGNS = ("give_way", "priority", "zone30", "living_street", "crossing", "parking_sign")
 # Turning circles as the aerial images show them: the middle, the radius of the middle of the lane
 # and the ends of the loop in the data that they replace. The island is what the lane leaves free.
@@ -1349,6 +1351,55 @@ def tree_place(ground, taken, things, barriers, buildings, start):
             return [x, y]
 
 
+def reached(start, shut):
+    """The squares that one can walk to from a square."""
+    seen, todo = np.zeros_like(shut), [(start[1], start[0])]
+    seen[start[1], start[0]] = True
+    while todo:
+        y, x = todo.pop()
+        for a, b in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+            if 0 <= a < HEIGHT and 0 <= b < WIDTH and not shut[a, b] and not seen[a, b]:
+                seen[a, b] = True
+                todo.append((a, b))
+    return seen
+
+
+def on_foot(start, taken, barriers):
+    shut = taken.copy()
+    for _, line in barriers:
+        shut |= raster(LineString(line).buffer(0.6))
+    return reached(start, shut)
+
+
+def heights():
+    """Metres above the sea for every square metre."""
+    coarse = Image.fromarray(np.asarray(Image.open(HERE / "source" / "height.png")).astype(np.float32) / 256 + LOW)
+    return np.asarray(coarse.resize((coarse.width * 16, coarse.height * 16), Image.BICUBIC))[8:8 + HEIGHT, 8:8 + WIDTH]
+
+
+def lookouts(ground, taken, things, walked):
+    """A board with name and height, and a bench, on each hill, at the highest place beside a way."""
+    metres = heights()
+    ways = np.isin(ground, list(ROAD | {G["path"]}))
+    free = np.isin(ground, list(GREEN | {G[c] for c in CROPS[1:]} | {G["soil"]})) & walked & ~taken
+    beside = np.zeros_like(free)  # A few steps from a way
+    for d in ((0, 7), (0, -7), (7, 0), (-9, 0)):
+        beside |= np.roll(ways, d, (0, 1))
+    for name, x, y in HILLS:
+        near = np.zeros_like(free)
+        near[max(50, y - 160):min(HEIGHT - 50, y + 160), max(50, x - 160):min(WIDTH - 50, x + 160)] = True
+        spots = free & near & beside
+        for dy in range(-3, 7, 3):
+            for dx in range(-6, 7, 3):
+                spots &= np.roll(free, (dy, dx), (0, 1))
+        if not spots.any():
+            continue
+        y, x = np.unravel_index(np.where(spots, metres, 0).argmax(), metres.shape)
+        things[:] = [t for t in things if abs(t[1] - x) > 9 or not -6 < t[2] - y < 13]
+        things += [["summit", int(x), int(y), [name, f"{metres[y, x]:.0f} m ü. NHN"]], ["bench", int(x) - 1, int(y) + 5]]
+    things.sort(key=lambda t: (t[2], t[1]))
+
+
 def build():
     ground, village, roads, rails = build_ground()
     placed, taken, dropped = place_buildings(ground)
@@ -1385,6 +1436,7 @@ def build():
                  for x, y in [(x + car[0] - 30, y + car[1] - 30)] if all(math.dist((x, y), t[1:3]) > 5 for t in things)),
                 key=lambda c: math.dist(c, car))
 
+    lookouts(ground, taken, things, on_foot(start, taken, barriers))
     tree = tree_place(ground, taken, things, barriers, buildings, start)
 
     frame = shapely.box(-20, -20, WIDTH + 20, HEIGHT + 20)

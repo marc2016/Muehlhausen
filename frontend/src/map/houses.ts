@@ -1353,6 +1353,36 @@ export const SIGNS: Record<string, Draw> = {
     return [17, 35]
   },
 }
+/** A cairn and a board of wood with the name and the height of a hill. */
+export function summit(names: string[], sn: boolean) {
+  const w =
+      Math.max(...names.map((n) => letters(null, n, 0, 0, 6, '#ffffff'))) + 12,
+    [c, g] = mk(w + 26, 52),
+    m = w / 2
+  for (const x of [m - w * 0.32, m + w * 0.32]) {
+    R(g, x - 1.5, 4, 3, 44, '#7a5432')
+    R(g, x - 1.5, 4, 1, 44, '#a97c4e')
+  }
+  R(g, 1, 8, w - 2, names.length * 10 + 4, '#5f3f24')
+  R(g, 2, 9, w - 4, names.length * 10 + 2, '#a8743f')
+  for (let y = 12; y < names.length * 10 + 10; y += 5)
+    R(g, 3, y, w - 6, 0.5, '#8f6034')
+  names.forEach((n, i) => label(g, n, m, 15 + i * 10, 6, '#fff6dc'))
+  R(g, 0, 5, w, 3, sn ? '#fff' : '#6b4528')
+  // Stones that walkers have piled up
+  for (const [x, y, a, b, tone] of [
+    [6, 46, 6, 4, '#8c8a90'],
+    [17, 46, 7, 4.5, '#7d7b82'],
+    [11, 40, 6.5, 4, '#9a989e'],
+    [13, 34, 5, 3.5, '#85838a'],
+    [12, 29, 3.5, 2.5, '#a3a1a7'],
+  ] as const) {
+    disc(g, w + x, y + 0.5, a, b, '#4c4a52')
+    disc(g, w + x, y, a - 0.5, b - 0.5, tone)
+    disc(g, w + x - 1, y - 1, a * 0.5, b * 0.4, sn ? '#fff' : '#bcbac0')
+  }
+  return { c: outline(c, '#2f2220'), dx: m + 1 }
+}
 export function streetSign(names: string[]) {
   // white letters on blue, one board for each street
   const w =

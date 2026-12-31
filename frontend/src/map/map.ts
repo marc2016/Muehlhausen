@@ -36,6 +36,7 @@ import {
   PROPS,
   SIGNS,
   streetSign,
+  summit,
   trafficLight,
 } from './houses'
 // Draws the map from land.png, edges.png and world.json with the art of the drafts.
@@ -46,6 +47,8 @@ export const M = 8
 export const CHUNK = 128
 /** Metres of height between two banks. */
 const RISE = 3
+/** Ground without grass, on which no banks are drawn. */
+const BARE = new Set(['yard', 'gravel', 'sand', 'pitch'])
 
 /** An x and a y in metres. */
 type Point = [number, number]
@@ -333,6 +336,13 @@ export class GameMap {
       (z(i + n) * (1 - p) + z(i + n + 4) * p) * q
     )
   }
+  /** How bright a slope is in the light from the north-west, 1 on level ground. */
+  relief(x: number, y: number) {
+    if (!this.images.heights.length) return 1
+    const across = this.height(x + 64, y) - this.height(x - 64, y),
+      down = this.height(x, y + 64) - this.height(x, y - 64)
+    return 1 + Math.max(-0.32, Math.min(0.22, (across * 0.6 + down) * 0.22))
+  }
   water(x: number, y: number) {
     return (
       this.edge(0, x, y) +
@@ -517,6 +527,11 @@ export class GameMap {
           ? ['#8c8577', '#6d675e', '#aaa292']
           : ['#8a5f38', '#6a4526', '#a87c4c'],
       )
+    const rock = list(
+      win
+        ? ['#a9adb3', '#c6cbd2', '#8f949c', '#6b7079']
+        : ['#aea286', '#c8bd9f', '#92866b', '#675c48'],
+    )
     const as = list(
         win
           ? ['#7f8a9e', '#8a95a9', '#f4f7fb', '#a9b6c8', '#707b90']
@@ -605,7 +620,7 @@ export class GameMap {
     ]
     const Fl = field((x: number, y: number) => {
       const [a, b] = slope(x, y)
-      return Math.max(-0.2, Math.min(0.2, (a * 0.6 + b) * 14))
+      return Math.max(-0.26, Math.min(0.1, (a * 0.6 + b) * 20))
     })
     const Fg = field((x: number, y: number) => {
         const [a, b] = slope(x, y)
@@ -618,6 +633,13 @@ export class GameMap {
             (noise(x, y, 26, 72) - 0.5) * 0.05) /
           RISE,
       )
+    // How deep the face of a bank looks, and where the turf has slipped off it.
+    const Fv = field((x: number, y: number) => {
+        const [a, b] = slope(x, y),
+          long = Math.hypot(a, b) || 1
+        return 12 + (24 * Math.max(0, -b) + 13 * Math.abs(a)) / long
+      }),
+      Fo = field((x: number, y: number) => noise(x, y, 64, 77))
     let I = 0,
       p = 0,
       q = 0
@@ -652,7 +674,8 @@ export class GameMap {
           fx = i / 2 / CELL,
           fy = (j / 2 + TOP) / CELL
         let k = null,
-          light = 1
+          light = 1,
+          high = 0
         I = (fy | 0) * NX + (fx | 0)
         p = fx - (fx | 0)
         q = fy - (fy | 0)
@@ -947,7 +970,6 @@ export class GameMap {
           else {
             const c = v === 'forest' ? forest : G,
               blade = hash(X, ((Y + ((hash(X, 7) * 5) | 0)) / 5) | 0, 11),
-              z = at(Fg),
               n = Fn[I] + (hash(X >> 2, Y >> 2, 2) - 0.5) * 0.16
             k = edge
               ? c[3]
@@ -985,35 +1007,77 @@ export class GameMap {
                 else if (wet < 15) k = damp[1]
               }
             }
-            // Grassy banks step down the slope: a light upper edge, a face with blades, a dark foot.
-            if (z > 0.0028 && !edge) {
-              const f = at(Fz),
-                below = ((Math.ceil(f) - f) * RISE) / z,
-                room =
-                  Math.min(1, (z - 0.0028) * 900) *
-                  Math.min(1, (Math.min(w, r, s, e) - 1) / 14) *
-                  21
-              if (below < room) {
-                const t = below / room
+          }
+          // The heights are dry and pale, the low ground is lush.
+          if (!win && !crops[v]) high = at(Fz) * RISE - this.world.lowest - 20
+          // Banks step down the slopes, in steep fields as strips between the rows. The ground
+          // is bright at the upper edge of a bank and dark at its foot.
+          const steep = at(Fg),
+            from = crops[v] ? 0.0062 : 0.0026,
+            green = v === 'forest' ? forest : G,
+            clear = Math.min(1, (Math.min(w, r, s, e) - 1) / 14)
+          if (steep > from && !edge && !BARE.has(v)) {
+            const f = at(Fz),
+              up = Math.ceil(f) - f,
+              below = (up * RISE) / steep,
+              sure = Math.min(1, (steep - from) * 420),
+              // Seen from the south, a face that looks this way is the highest.
+              room = sure * clear * at(Fv)
+            if (below < room) {
+              const t = below / room,
+                bare =
+                  room > 11 && at(Fo) > 0.4 + hash(X >> 2, Y >> 2, 78) * 0.06,
+                lip = 0.12 + hash(X >> 1, 5, 79) * 0.12
+              if (t < 0.08) k = green[2]
+              else if (bare && t > lip && t < 0.92) {
+                // Blocks of pale stone, with grass in some of the joints
+                const row = Math.floor((Y + noise(x, y, 20, 83) * 9) / 7),
+                  u = X + row * 5 + ((hash(row, 1, 80) * 9) | 0),
+                  block = hash((u / 13) | 0, row, 81),
+                  v7 = (Y + noise(x, y, 20, 83) * 9) / 7 - row
                 k =
-                  t < 0.16
-                    ? c[2]
-                    : t > 0.84
-                      ? c[3]
-                      : (X + ((h * 2) | 0)) % 5 === 0 || h < 0.1
-                        ? c[3]
-                        : h > 0.85
-                          ? c[1]
-                          : c[0]
-                light *= t < 0.16 ? 1.06 : light > 1 ? 0.9 : 0.76
-              } else if (below < room + 3) light *= 0.93
+                  t < lip + 0.07
+                    ? rock[3]
+                    : v7 < 0.15 || u % 13 === 0
+                      ? block < 0.2
+                        ? green[3]
+                        : rock[3]
+                      : v7 < 0.32
+                        ? rock[1]
+                        : h < 0.08
+                          ? rock[2]
+                          : block > 0.7
+                            ? rock[1]
+                            : block < 0.35
+                              ? rock[2]
+                              : rock[0]
+                high = 0
+                light = light > 1 ? 1.04 : 0.86
+              } else {
+                k =
+                  t > 0.9
+                    ? green[3]
+                    : (X + ((h * 2) | 0)) % 5 === 0 || h < 0.1
+                      ? green[3]
+                      : h > 0.85
+                        ? green[1]
+                        : green[0]
+                light *= t < 0.08 ? 1.12 : light > 1 ? 0.9 : 0.74
+              }
+            } else {
+              light *= 1 + sure * clear * (up - 0.5) * 0.24
+              if (below < room + 8) light *= 0.8
             }
           }
-        } else if (w >= 0 || light === 1) light = 1 + at(Fl) * 0.45
-        const o = ((j / gap) * n + i / gap) * 4
-        D[o] = k[0] * light
-        D[o + 1] = k[1] * light
-        D[o + 2] = k[2] * light
+        } else if (w >= 0 || light === 1) light = 1 + at(Fl) * 0.6
+        // Snow is nearly white already.
+        if (win && light > 1) light = 1 + (light - 1) * 0.25
+        const o = ((j / gap) * n + i / gap) * 4,
+          pale = Math.max(0, Math.min(1, high / 45))
+        // Shade is a little blue.
+        D[o] = k[0] * light * (1 + pale * 0.16)
+        D[o + 1] = k[1] * light * (1 + pale * 0.03)
+        D[o + 2] = k[2] * (light < 1 ? light * 0.7 + 0.3 : light)
         D[o + 3] = 255
       }
     if (gap === coarse) g.putImageData(id, 0, 0)
@@ -1581,6 +1645,8 @@ export class GameMap {
         p = t < 1 ? 1 : t < 7 ? 2 : t < 8.5 ? 3 : 0
       return this.sprite(kind + p, () => trafficLight(p, sn))
     }
+    if (kind === 'summit')
+      return this.sprite(kind + more, () => summit(more as string[], sn))
     if (kind === 'street_sign')
       return this.sprite(kind + more, () => streetSign(more as string[]))
     if (PROPS[kind] || SIGNS[kind])
