@@ -1,0 +1,194 @@
+import { type Canvas, person } from '../map/art'
+import { sheet } from '../sheet'
+import {
+  ALL,
+  type Avatar,
+  lookFrom,
+  type Part,
+  PARTS,
+  randomAvatar,
+  USUAL,
+} from './avatar'
+import { own, saveAvatar } from './own'
+
+const TABS: [title: string, parts: Part[]][] = [
+  ['Gesicht', ['skin', 'beard', 'glasses']],
+  ['Haare', ['cut', 'hair']],
+  ['Kleidung', ['top', 'shirt', 'bottom', 'pants', 'shoes']],
+  ['Extras', ['hat', 'hatColour', 'scarf']],
+]
+
+const HTML = `
+  <h2>Deine Figur</h2>
+  <div class="avatar-stage">
+    <button type="button" class="avatar-left" aria-label="Nach links drehen">&lt;</button>
+    <canvas role="img" aria-label="Deine Figur"></canvas>
+    <button type="button" class="avatar-right" aria-label="Nach rechts drehen">&gt;</button>
+  </div>
+  <div class="avatar-tabs" role="group" aria-label="Was möchtest du ändern?"></div>
+  <div class="avatar-parts"></div>
+  <div class="avatar-end">
+    <p class="notes-state" role="status"></p>
+    <div class="notes-row">
+      <button type="button" class="avatar-done">Fertig</button>
+      <button type="button" class="avatar-random">Zufall</button>
+      <button type="button" class="notes-close"></button>
+    </div>
+  </div>`
+
+/** The room for a figure with a hat, in units, and what the pictures show of it. */
+const ROOM = { w: 20, h: 36 },
+  CROPS = { head: [0, 0, 20, 20], body: [0, 15, 20, 21] } as const
+/** The sides one after another when the figure turns to its left. */
+const TURN = [0, 2, 3, 1]
+
+/** Draws a part of the figure, its feet at the lower edge of the room. */
+function show(
+  canvas: HTMLCanvasElement,
+  figure: Canvas,
+  [x, y, w, h]: readonly number[] = [0, 0, ROOM.w, ROOM.h],
+) {
+  canvas.width = w * 2
+  canvas.height = h * 2
+  canvas
+    .getContext('2d')!
+    .drawImage(
+      figure,
+      ROOM.w - figure.width / 2 - x * 2,
+      ROOM.h * 2 - figure.height - y * 2,
+    )
+}
+
+let open: HTMLElement | undefined
+
+export function closeBuilder() {
+  open?.remove()
+  open = undefined
+}
+
+/**
+ * Lets the player build their figure. `later` is what the button says that leaves it as
+ * it is; `closed` is called in either case.
+ */
+export function openBuilder(later: string, closed: () => void = () => {}) {
+  closeBuilder()
+  const close = () => {
+    closeBuilder()
+    closed()
+  }
+  const { panel, say, find } = sheet('Deine Figur', HTML, close),
+    stage = find<HTMLCanvasElement>('canvas'),
+    tabs = find('.avatar-tabs'),
+    parts = find('.avatar-parts'),
+    done = find<HTMLButtonElement>('.avatar-done')
+  let avatar: Avatar = { ...(own.avatar ?? USUAL) },
+    side = 0
+  /** Brings what is on the page in line with the avatar. */
+  let updates: (() => void)[] = []
+  const update = () => {
+    show(stage, person(lookFrom(avatar), TURN[side], 0))
+    for (const one of updates) one()
+  }
+
+  const choice = (part: Part, n: number) => {
+    const { list, kind } = PARTS[part],
+      button = document.createElement('button')
+    button.type = 'button'
+    button.title = list[n][0]
+    button.setAttribute('aria-label', list[n][0])
+    button.onclick = () => {
+      avatar[part] = n
+      update()
+    }
+    updates.push(() =>
+      button.setAttribute('aria-pressed', String(avatar[part] === n)),
+    )
+    if (kind === 'colour') {
+      const colour = list[n][1]
+      button.className = 'avatar-colour'
+      if (colour) button.style.background = colour
+      else button.classList.add('avatar-none')
+    } else {
+      const canvas = document.createElement('canvas'),
+        crop = CROPS[PARTS[part].show]
+      button.className = 'avatar-style'
+      button.append(canvas)
+      updates.push(() => {
+        const tried = { ...avatar, [part]: n }
+        // Otherwise the hat would hide what the hair is like.
+        if (part === 'cut') tried.hat = 0
+        // And the scarf what is on the chest.
+        if (part === 'top') tried.scarf = 0
+        show(canvas, person(lookFrom(tried), 0, 0), crop)
+      })
+    }
+    return button
+  }
+
+  const turnTo = (tab: number) => {
+    updates = []
+    for (const [i, button] of [...tabs.children].entries())
+      button.setAttribute('aria-pressed', String(i === tab))
+    parts.replaceChildren(
+      ...TABS[tab][1].map((part) => {
+        const group = document.createElement('div'),
+          title = document.createElement('strong'),
+          row = document.createElement('div')
+        group.setAttribute('role', 'group')
+        group.setAttribute('aria-label', PARTS[part].title)
+        title.textContent = PARTS[part].title
+        row.className = 'avatar-choices'
+        row.append(...PARTS[part].list.map((_, n) => choice(part, n)))
+        group.append(title, row)
+        if (part === 'hatColour')
+          updates.push(() => (group.hidden = !avatar.hat))
+        return group
+      }),
+    )
+    parts.scrollTop = 0
+    update()
+  }
+
+  tabs.append(
+    ...TABS.map(([title], i) => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.textContent = title
+      button.onclick = () => turnTo(i)
+      return button
+    }),
+  )
+  const turn = (by: number) => {
+    side = (side + by + TURN.length) % TURN.length
+    update()
+  }
+  find('.avatar-left').onclick = () => turn(1)
+  find('.avatar-right').onclick = () => turn(-1)
+  stage.onclick = () => turn(1)
+  find('.avatar-random').onclick = () => {
+    avatar = randomAvatar()
+    side = 0
+    update()
+  }
+  find('.notes-close').textContent = later
+  done.onclick = async () => {
+    done.disabled = true
+    say('Einen Moment ...')
+    try {
+      await saveAvatar(avatar)
+      // Meanwhile it may have been closed.
+      if (panel.isConnected) close()
+    } catch (error) {
+      say((error as Error).message)
+      done.disabled = false
+    }
+  }
+  panel.classList.add('avatar')
+  turnTo(0)
+  open = panel
+  document.body.append(panel)
+  done.focus({ preventScroll: true })
+}
+
+if (TABS.flatMap(([, parts]) => parts).length !== ALL.length)
+  throw new Error('Every part needs its place in the builder')

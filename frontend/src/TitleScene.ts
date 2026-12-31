@@ -1,9 +1,18 @@
-import { type Cameras, type GameObjects, Scale, Scene, Scenes } from 'phaser'
+import {
+  type Cameras,
+  type GameObjects,
+  Scale,
+  Scene,
+  Scenes,
+  type Tweens,
+} from 'phaser'
 
 import { mustAsk, openGate } from './account/gate'
 import { session, whoPlays } from './account/account'
+import { openBuilder } from './avatar/builder'
+import { dress } from './avatar/own'
 import { fetchServerInfo, serverStatusText } from './server'
-import { artZoom } from './title/plan'
+import { artZoom, placeGate } from './title/plan'
 import { TitleVillage } from './title/village'
 
 /** The pixel font. Its grid is 8 pixels, so sizes are multiples of 8. */
@@ -13,6 +22,9 @@ export const FONT = '"Press Start 2P"'
 const TEXTS = 38
 /** Where the board with the way to start hangs below the upper edge of the sign. */
 const BOARD = 112
+/** The height of the sign in its picture, and how many milliseconds it slides. */
+const SIGN = 116
+const SLIDE = 450
 const DARK = '#2b2b3a'
 const LIGHT = '#fff6dc'
 /** Where the two chains start in the picture of the logo. */
@@ -31,8 +43,15 @@ export class TitleScene extends Scene {
   private front!: GameObjects.Layer
   private frontCamera!: Cameras.Scene2D.Camera
   private board: GameObjects.Rectangle[] = []
+  /** The line on the board. */
+  private start!: GameObjects.Text
   private logo?: GameObjects.Image
   private chains: GameObjects.TileSprite[] = []
+  /** The window for signing in, while it is open. */
+  private gate?: HTMLElement
+  /** Where the sign is while it is not in its place, in pixels of the picture. */
+  private slid?: number
+  private slide?: Tweens.Tween
 
   constructor() {
     super('title')
@@ -51,6 +70,8 @@ export class TitleScene extends Scene {
     this.frontCamera.ignore(this.village.layer)
 
     this.lines = []
+    this.gate = undefined
+    this.slid = undefined
     this.chains = []
     this.logo = undefined
     if (this.textures.exists('logo')) this.hangLogo()
@@ -60,7 +81,7 @@ export class TitleScene extends Scene {
       this.add.rectangle(0, 0, 1, 1, colour).setOrigin(0),
     )
     this.front.add(this.board)
-    this.write(
+    this.start = this.write(
       (height) => this.signTop(height) + BOARD + 7,
       matchMedia('(pointer: coarse)').matches
         ? 'Zum Spielen tippen'
@@ -95,10 +116,26 @@ export class TitleScene extends Scene {
     const play = async () => {
       if (going) return
       going = true
-      const enter = () => this.scene.start('map')
+      const start = () => this.scene.start('map')
+      // Whoever has no figure yet builds it first.
+      const enter = async (online = true) => {
+        if (await dress(online)) {
+          // The sign goes back to its place behind the builder.
+          this.follow()
+          openBuilder('Später', start)
+        } else start()
+      }
       // Whoever is not signed in does that first. Without a server nobody has to.
-      if ((await player) === 'offline' || !mustAsk()) enter()
-      else openGate(enter, () => (going = false))
+      const state = await player
+      if (state === 'offline' || !mustAsk()) void enter(state !== 'offline')
+      else {
+        this.follow(
+          openGate(enter, () => {
+            going = false
+            this.follow()
+          }),
+        )
+      }
     }
     this.input.on('pointerup', play)
     this.input.keyboard?.on('keydown-ENTER', play)
@@ -125,12 +162,77 @@ export class TitleScene extends Scene {
     this.front.add([...this.chains, this.logo])
   }
 
+  /** Makes room for the window and keeps it below the sign; without one, all is as before. */
+  private follow(gate?: HTMLElement) {
+    this.gate = gate
+    if (!gate) {
+      this.slideTo(this.restTop())
+      return
+    }
+    const place = () => this.placeGate(),
+      watcher = new ResizeObserver(() => {
+        // The window goes when the player enters or turns back.
+        if (gate.isConnected) return place()
+        watcher.disconnect()
+        window.visualViewport?.removeEventListener('resize', place)
+      })
+    // The form changes its height, and the keyboard of a phone takes room.
+    watcher.observe(gate)
+    window.visualViewport?.addEventListener('resize', place)
+    place()
+  }
+
+  private placeGate() {
+    const { gate } = this
+    if (!gate) return
+    const pixel = this.frontCamera.zoom / devicePixelRatio,
+      view = window.visualViewport,
+      // Whoever zooms into the page moves nothing.
+      height = view && view.scale < 1.01 ? view.height : innerHeight,
+      { sign, panel } = placeGate(
+        height,
+        this.restTop() * pixel,
+        SIGN * pixel,
+        gate.offsetHeight,
+      )
+    gate.style.top = `${panel}px`
+    gate.style.maxHeight = `${height - 24}px`
+    this.slideTo(sign / pixel)
+  }
+
+  private slideTo(to: number) {
+    this.slide?.stop()
+    const from = this.slid ?? this.restTop(),
+      still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    this.slide = this.tweens.addCounter({
+      from,
+      to,
+      duration: still ? 1 : SLIDE,
+      ease: 'Cubic.easeOut',
+      onUpdate: (tween) => {
+        this.slid = tween.getValue() ?? to
+        this.hang()
+      },
+      onComplete: () => {
+        this.slid = this.gate ? to : undefined
+        this.hang()
+      },
+    })
+  }
+
   /** The top of the sign, so that it hangs in the middle of the sky if there is room. */
-  private signTop(height: number) {
+  private restTop(height = this.scale.height / this.frontCamera.zoom) {
     const { zoom } = this.cameras.main,
       scale = zoom / this.frontCamera.zoom,
       roofs = TitleVillage.roofs(height / scale, TEXTS / scale) * scale
     return Math.max(8, Math.floor((roofs - BOARD - 22) / 2))
+  }
+
+  /** Where the top of the sign is now. */
+  private signTop(height: number) {
+    return this.slid === undefined
+      ? this.restTop(height)
+      : Math.round(this.slid)
   }
 
   /** Adds a centred line; `top` gives its place for the height of the screen. */
@@ -158,9 +260,7 @@ export class TitleScene extends Scene {
         1,
         Math.floor(Math.min(this.scale.width / 300, this.scale.height / 320)),
       ),
-      width = this.scale.width / zoom,
-      height = this.scale.height / zoom
-    const art = artZoom(this.scale.height, zoom)
+      art = artZoom(this.scale.height, zoom)
     this.cameras.main.setOrigin(0, 0).setZoom(art)
     this.frontCamera
       .setSize(this.scale.width, this.scale.height)
@@ -170,6 +270,15 @@ export class TitleScene extends Scene {
       w: (240 * zoom) / art,
       h: (TEXTS * zoom) / art,
     })
+    this.hang()
+    this.placeGate()
+  }
+
+  /** Puts the sign, its board and the texts in their places. */
+  private hang() {
+    const { zoom } = this.frontCamera,
+      width = this.scale.width / zoom,
+      height = this.scale.height / zoom
     this.board.forEach((part, i) => {
       const w = 236 - i * 2 - (i > 1 ? 2 : 0),
         h = 22 - i * 2 - (i > 1 ? 2 : 0)
@@ -179,6 +288,8 @@ export class TitleScene extends Scene {
           this.signTop(height) + BOARD + (22 - h) / 2,
         )
         .setSize(w, h)
+        // Whoever signs in has started already.
+        .setVisible(!this.gate)
     })
     if (this.logo) {
       const left = Math.floor((width - this.logo.width) / 2),
@@ -193,6 +304,7 @@ export class TitleScene extends Scene {
           .setVisible(links > 0),
       )
     }
+    this.start.setVisible(!this.gate)
     for (const { text, top } of this.lines)
       text.setPosition(Math.floor(width / 2), Math.floor(top(height)))
   }

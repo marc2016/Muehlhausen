@@ -131,6 +131,20 @@ export class Insects {
     this.drift(seconds, season, view)
   }
 
+  /** Takes a butterfly or dragonfly near this point out of the air and names it. */
+  catch(x: number, y: number, reach: number) {
+    const n = this.insects.findIndex(
+      (i) =>
+        i.name !== 'bee' && Math.hypot(i.x - x, i.y - i.height - y) < reach,
+    )
+    if (n < 0) return null
+    const [{ name, colours }] = this.insects.splice(n, 1)
+    if (name === 'dragonfly') return name
+    return (Object.keys(WINGS) as (keyof typeof WINGS)[]).find(
+      (wings) => WINGS[wings] === colours,
+    )!
+  }
+
   private pick<T>(list: readonly T[]): T {
     return list[Math.floor(this.random() * list.length)]
   }

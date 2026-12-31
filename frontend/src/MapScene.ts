@@ -2,13 +2,26 @@ import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
 import { session } from './account/account'
 import { closeAccount, wantsAdmin } from './account/panel'
+import { LookAround, lookPart, RISE } from './admin/look'
 import { createAdminMenu } from './admin/menu'
 import { timePart } from './admin/time'
+import { closeBuilder } from './avatar/builder'
+import { own } from './avatar/own'
 import { direction, held, moves, type Keys, walkKeys } from './controls'
 import { meter } from './debug/meter'
 import { createDebug, type Debug } from './debug/panel'
+import { caption } from './gear/album'
+import { castAt, DEVICES, Gear, type GearSeen } from './gear/gear'
+import {
+  frameOf,
+  GearEffects,
+  type Holder,
+  type Paint,
+  sparklerLight,
+} from './gear/effects'
+import { carrying, FEET } from './gear/look'
 import type { HouseScene, Visit } from './HouseScene'
-import { type Canvas, type Look, P, person, SEASONS, shadow } from './map/art'
+import { type Canvas, type Look, SEASONS, shadow } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
 import { type Moment, VillageClock } from './map/calendar'
 import { bubble } from './map/creatures'
@@ -27,6 +40,7 @@ import {
   type Walker,
   walk,
 } from './map/player'
+import { pose } from './map/poses'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
 import { Snow, snowfall } from './map/snow'
@@ -38,7 +52,7 @@ import { PX, type Zoom, zooms } from './map/zoom'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
 import { Connection } from './online/connection'
-import { type Guest, lookOf, Others } from './online/others'
+import { type Guest, Others } from './online/others'
 import { pedals } from './pad/pedals'
 import { Play } from './play/play'
 import { Ears, HORNS } from './sound/ears'
@@ -68,7 +82,7 @@ const BUDGET = 11
 const PINCH = 1.4
 const IMAGES = ['land', 'edges', 'walks', 'height'] as const
 
-/** What somebody on foot sees by: a little all around, more in front. */
+/** The light of a torch: a little all around, more in front. */
 const torch = ({ x, y, side }: Walker): Lamp[] => [
   { x, y: y - 8, size: 44, strength: 0.5 },
   {
@@ -138,13 +152,27 @@ export class MapScene extends Scene {
   private removeNotes?: () => void
   private removeMenu?: () => void
   private debug?: Debug
+  /** An admin looks around, away from the character. */
+  private look?: LookAround
   private readonly ground = new Map<string, Shown>()
   private readonly things = new Map<object, Shown>()
   /** Animals, passers-by and what they say. */
   private readonly living = new Map<object, Shown>()
-  private readonly poses = new Map<string, Canvas>()
+  /** Pictures of figures with a device in hand, by the one without. */
+  private readonly holding = new WeakMap<Canvas, Map<string, Canvas>>()
   private figure!: Shown
   private readonly shadow = shadow()
+  private gear!: Gear
+  private readonly gearEffects = new GearEffects()
+  /** Pictures of kites and floats, and what is painted under and above the night. */
+  private readonly aloft = new Map<object, Shown>()
+  private lines!: GameObjects.Graphics
+  private sparks!: GameObjects.Graphics
+  /** The round view through the binoculars. */
+  private lens?: HTMLElement
+  private sizzled = 0
+  /** Is a picture being taken? */
+  private shooting = false
   private stamina = new Stamina()
   private bar!: GameObjects.Graphics
   private overview!: Shown
@@ -223,9 +251,19 @@ export class MapScene extends Scene {
     )
     const { start } = this.map.world
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
-    this.play = new Play(this.map, this.man)
+    this.gear = new Gear({
+      say: (text, what) => this.play.say(text, what),
+      sound: (effect, volume) => sound.effect(effect, volume),
+      water: (x, y) => this.openWater(x, y),
+      find: () => this.play.nearestFind(),
+      insect: (x, y, reach) => this.undergrowth.catch(x, y, reach),
+      winter: () => this.moment.season === 'winter',
+      keep: (what) => this.play.caught(what),
+      photograph: () => this.photograph(),
+    })
+    this.play = new Play(this.map, this.man, (device) => this.gear.take(device))
     this.store = new TextureStore(this.textures)
-    this.figure = this.show(this.picture(P.du, this.man), 0, 0)
+    this.figure = this.show(this.picture(own.look, this.man), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
     this.current = this.add.graphics().setDepth(-0.5)
     this.showOverview()
@@ -246,6 +284,8 @@ export class MapScene extends Scene {
     // Above everything on the ground: the night and the lights in it.
     this.dark = new Darkness(this, 2e6)
     this.flakes = this.add.graphics().setDepth(2e6 + 0.5)
+    this.lines = this.add.graphics().setDepth(1.55e6)
+    this.sparks = this.add.graphics().setDepth(2e6 + 2)
     this.glow = this.add
       .graphics()
       .setDepth(2e6 + 1)
@@ -262,6 +302,7 @@ export class MapScene extends Scene {
     this.input.keyboard!.on('keydown-H', this.horn, this)
     this.input.keyboard!.on('keydown-L', this.flash, this)
     this.input.keyboard!.on('keydown-G', this.lever, this)
+    this.input.keyboard!.on('keydown-T', this.useGear, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
     this.hud = createHud(this.help(), (by) => this.zoom(by))
@@ -280,6 +321,7 @@ export class MapScene extends Scene {
           this.clock.hear(news)
           this.nextLook = 0
         },
+        (looks) => this.others.dress(looks),
       )
     if (wantsAdmin()) this.play.account()
     this.removeNotes = createNotes(
@@ -299,9 +341,14 @@ export class MapScene extends Scene {
     if (!this.hud) return
     this.until = performance.now() + BUDGET
     this.zoomFingers()
-    const [x, y] = direction(this.input, this.keys)
+    let [x, y] = this.lookAround(delta) ?? direction(this.input, this.keys)
     if (x || y || (this.fleet.driven && held.gas)) this.hud.hideHelp()
     this.settle()
+    this.gear.update(Math.min(0.1, delta / 1000), this.man, this.handsFree)
+    if (this.gear.looking) {
+      this.gear.look(x, y, Math.min(0.1, delta / 1000))
+      x = y = 0
+    }
     const pace = this.stamina.update(
       Math.min(0.1, delta / 1000),
       !this.fleet.driven && !this.sitting && moves(x, y),
@@ -338,11 +385,14 @@ export class MapScene extends Scene {
     this.online?.send({
       ...this.man,
       ride: this.fleet.ride,
+      gear: this.fleet.driven ? undefined : this.gear.seen,
       jump: jumping(this.man) || undefined,
     })
-    this.drawFigure(this.figure, P.du, this.man)
+    this.drawFigure(this.figure, own.look, this.man, this.gear.seen)
+    this.fleet.wear(own.look)
     this.drawStamina()
-    this.figure.image.setVisible(!this.fleet.driven)
+    // Whoever takes a picture is not in it.
+    this.figure.image.setVisible(!this.fleet.driven && !this.shooting)
     this.walkers = this.others.at(performance.now())
     this.drawGuests()
     this.follow()
@@ -372,9 +422,10 @@ export class MapScene extends Scene {
     )
     meter.mark('Häuser und Dinge')
     this.drawSnow(delta)
+    this.drawGear(time / 1000, Math.min(0.1, delta / 1000))
     this.drawLights(delta)
     meter.mark('Licht, Wasser, Schnee')
-    this.hud.around(this.map, this.man.x, this.man.y, this.signs())
+    this.hud.around(this.map, this.spot.x, this.spot.y, this.signs())
     meter.mark('Minikarte')
   }
 
@@ -406,9 +457,45 @@ export class MapScene extends Scene {
       this.running(),
     )
     this.removeMenu = createAdminMenu(document.querySelector('.hud-place')!, [
+      lookPart(() => this.beginLook()),
       timePart(this.clock, () => (this.nextLook = 0)),
       this.debug.part,
     ])
+  }
+
+  private beginLook() {
+    this.endLook()
+    this.leaveHouse()
+    this.look = new LookAround(
+      document.querySelector('.hud')!,
+      this.man,
+      this.endLook,
+    )
+  }
+
+  private readonly endLook = () => {
+    if (!this.look) return
+    this.look.remove()
+    this.look = undefined
+    this.cameras.main.fadeIn(200)
+  }
+
+  /** Moves the view of an admin who looks around; the character stands still then. */
+  private lookAround(delta: number): [number, number] | undefined {
+    this.look?.update(
+      this.input,
+      this.keys,
+      Math.min(0.1, delta / 1000),
+      this.cameras.main.zoom * PX,
+      this.view,
+      { w: this.map.W * M, h: this.map.H * M },
+    )
+    return this.look && [0, 0]
+  }
+
+  /** What the view shows: the character, or where an admin looks around. */
+  private get spot() {
+    return this.look ?? this.man
   }
 
   /** The village changes with the date, also while someone plays. */
@@ -419,7 +506,7 @@ export class MapScene extends Scene {
     this.moment = this.clock.moment()
     const { season, advent, greeting, time } = this.moment
     this.snowing = snowfall(this.clock.now(), season)
-    this.hud!.day(`${SEASONS[season].n} · ${time}`, greeting)
+    this.hud!.day(SEASONS[season].n, time, greeting)
     sound.play(season)
     if (season === before.season && advent === before.advent) return
     this.map.setSeason(season, advent)
@@ -487,7 +574,13 @@ export class MapScene extends Scene {
     ]
     for (const [id, walker] of [[null, man], ...this.walkers] as const) {
       if (id === null ? fleet.driven : this.seated.has(id)) continue
-      lamps.push(...torch(walker))
+      const gear = id === null ? this.gear.seen : (walker as Guest).gear
+      if (gear?.lamp) lamps.push(...torch(walker))
+      // Without a torch one still sees oneself.
+      else if (id === null)
+        lamps.push({ x: man.x, y: man.y - 12, size: 34, strength: 0.35 })
+      if (gear && this.handsOf(walker))
+        lamps.push(...sparklerLight(walker, gear, performance.now() / 1000))
     }
     return lamps.map((lamp) => ({
       ...lamp,
@@ -652,6 +745,9 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.pet(),
       })
+    const device = this.handsFree && this.gear.label(this.moment.night > 0.1)
+    if (device)
+      list.push({ label: device, button: 'L2', run: () => this.useGear() })
     // The stick alone flies a helicopter.
     this.hud!.actions(list, !!fleet.driven && !flight)
   }
@@ -677,6 +773,142 @@ export class MapScene extends Scene {
 
   private flash() {
     this.fleet.flash()
+  }
+
+  /** Nobody uses a device while driving or sitting. */
+  private get handsFree() {
+    return !this.fleet.driven && !this.sitting
+  }
+
+  private handsOf({ x, y }: Walker) {
+    return !seatAt(this.map.seats, x, y)
+  }
+
+  private useGear() {
+    if (this.handsFree) this.gear.use(this.man)
+  }
+
+  /** Water that is not under a bridge or a path. */
+  private openWater(x: number, y: number) {
+    const { map } = this
+    return (
+      map.water(x, y) < -2 &&
+      map.edge(1, x, y) > 5 &&
+      map.edge(2, x, y) > 4 &&
+      map.walk(x, y) > 5
+    )
+  }
+
+  /** Puts what the camera sees into the album. */
+  private photograph() {
+    const { man, view, life } = this,
+      zoom = this.cameras.main.zoom * PX,
+      part = frameOf(man, view),
+      seen = life.creatures.filter(
+        ({ x, y, gone }) =>
+          !gone &&
+          x > part.x &&
+          x < part.x + part.w &&
+          y > part.y + 4 &&
+          y < part.y + part.h + 6,
+      ),
+      text = caption(
+        seen.map((one) => one.look()),
+        this.map.street(man.x, man.y) || 'Mühlhausen',
+      )
+    this.shooting = true
+    this.game.renderer.snapshotArea(
+      Math.round((part.x - view.x) * zoom),
+      Math.round((part.y - view.y) * zoom),
+      Math.round(part.w * zoom),
+      Math.round(part.h * zoom),
+      (image) => {
+        this.shooting = false
+        // Only now, or the flash would be in the picture.
+        this.cameras.main.flash(140, 255, 255, 255)
+        if (!(image instanceof HTMLImageElement)) return
+        const canvas = document.createElement('canvas')
+        canvas.width = part.w * 4
+        canvas.height = part.h * 4
+        const g = canvas.getContext('2d')!
+        g.imageSmoothingEnabled = false
+        g.drawImage(image, 0, 0, canvas.width, canvas.height)
+        this.play.photographed({
+          at: this.clock.now().getTime(),
+          text,
+          src: canvas.toDataURL('image/jpeg', 0.85),
+        })
+      },
+    )
+  }
+
+  /** Kites, lines, rings and sparks, and what the player looks through. */
+  private drawGear(time: number, seconds: number) {
+    const { gear, man, fleet, lines, sparks, lens } = this,
+      holders = new Map<string, Holder>(),
+      brush =
+        (g: GameObjects.Graphics): Paint =>
+        (x, y, w, h, colour, alpha) =>
+          g
+            .fillStyle(colour, alpha)
+            .fillRect(this.snap(x), this.snap(y), w * PX, h * PX),
+      water = (x: number, y: number) => this.openWater(x, y),
+      up = (walker: Walker) => ({ ...walker, y: walker.y - height(walker) })
+    lines.clear()
+    sparks.clear()
+    if (!fleet.driven && gear.seen)
+      holders.set('', {
+        man: up(man),
+        gear: gear.seen,
+        float: gear.float,
+        biting: gear.biting,
+      })
+    for (const [id, guest] of this.walkers)
+      if (guest.gear?.on && !this.seated.has(id) && this.handsOf(guest))
+        holders.set(`${id}`, {
+          man: up(guest),
+          gear: guest.gear,
+          float:
+            DEVICES[guest.gear.held!] === 'rod' ? castAt(water, guest) : null,
+        })
+    this.drawMoving(
+      this.gearEffects.draw(
+        holders,
+        this.view,
+        time,
+        seconds,
+        brush(lines),
+        brush(sparks),
+      ),
+      this.aloft,
+    )
+    if (gear.on && gear.held === 'sparkler' && time > this.sizzled) {
+      sound.effect('sizzle')
+      this.sizzled = time + 0.07
+    }
+    if (gear.held === 'camera' && this.handsFree) this.drawFrame(brush(sparks))
+    if (gear.looking && !lens) {
+      this.lens = document.createElement('div')
+      this.lens.className = 'lens'
+      document.body.prepend(this.lens)
+    } else if (!gear.looking && lens) {
+      lens.remove()
+      this.lens = undefined
+    }
+  }
+
+  /** The corners around what the camera would take. */
+  private drawFrame(paint: Paint) {
+    const { x, y, w, h } = frameOf(this.man, this.view),
+      long = 9 * this.coarse,
+      thick = this.coarse
+    for (const right of [0, 1])
+      for (const low of [0, 1]) {
+        const a = right ? x + w : x - thick,
+          b = low ? y + h : y - thick
+        paint(right ? a - long + thick : a, b, long, thick, 0xffffff, 0.9)
+        paint(a, low ? b - long + thick : b, thick, long, 0xffffff, 0.9)
+      }
   }
 
   private horn() {
@@ -779,7 +1011,7 @@ export class MapScene extends Scene {
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. T: Gerät aus der Tasche. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -788,19 +1020,26 @@ export class MapScene extends Scene {
     if (this.fleet.driven || this.play.asking) return false
     const door = this.map.door(this.man.x, this.man.y)
     if (!door) return false
-    this.hud!.actions([
-      {
-        ...JUMP,
-        run: () => (this.scene.get('house') as HouseScene).jump(),
-      },
-      RUN,
-    ])
+    this.gear.stop()
+    this.lens?.remove()
+    this.lens = undefined
+    const offer = (more: Action[]) =>
+      this.hud!.actions([
+        {
+          ...JUMP,
+          run: () => (this.scene.get('house') as HouseScene).jump(),
+        },
+        RUN,
+        ...more,
+      ])
+    offer([])
     this.ears.leave()
     sound.effect('door')
     const visit: Visit = {
       ...door,
       night: this.moment.night > 0.5,
       stamina: this.stamina,
+      offer,
     }
     this.scene.launch('house', visit)
     this.scene.sleep()
@@ -910,35 +1149,39 @@ export class MapScene extends Scene {
     return Math.floor((units * PX) / this.coarse) * this.coarse
   }
 
-  /** Keeps the player in the middle, but shows nothing beyond the map. */
+  /** Keeps the player or the spot in view in the middle, but shows nothing beyond the map. */
   private follow() {
-    const { map, man, view } = this,
+    const { map, spot, view } = this,
+      { gaze } = this.gear,
       at = (middle: number, seen: number, all: number) =>
         this.snap(Math.max(0, Math.min(all - seen, middle - seen / 2))) / PX
-    view.x = at(man.x, view.w, map.W * M)
-    view.y = at(man.y - 12, view.h, map.H * M)
+    view.x = at(spot.x + gaze.x, view.w, map.W * M)
+    view.y = at(spot.y - RISE + gaze.y, view.h, map.H * M)
     this.cameras.main.setScroll(view.x * PX, view.y * PX)
   }
 
-  private picture(look: Look, man: Walker) {
-    const f = jumping(man) ? 1 : Math.floor(man.step) % 4,
-      sitting = !!seatAt(this.map.seats, man.x, man.y),
-      key = `${Object.values(look).join()}${sitting ? 'sitting' : `${man.side}${f}`}`
-    let c = this.poses.get(key)
-    if (!c)
-      this.poses.set(
-        key,
-        (c = person(look, sitting ? 0 : man.side, sitting ? 0 : f, sitting)),
-      )
+  private picture(look: Look, man: Walker, gear?: GearSeen): Canvas {
+    const sitting = !!seatAt(this.map.seats, man.x, man.y),
+      f = jumping(man) ? 1 : Math.floor(man.step) % 4,
+      plain = pose(look, man.side, f, sitting),
+      device = sitting ? undefined : DEVICES[gear?.held ?? -1]
+    if (!device) return plain
+    // The torch in hand is on when its light is.
+    const on = !!(device === 'torch' ? gear!.lamp : gear?.on),
+      key = `${device}${on}`
+    let held = this.holding.get(plain)
+    if (!held) this.holding.set(plain, (held = new Map()))
+    let c = held.get(key)
+    if (!c) held.set(key, (c = carrying(plain, look, man.side, device, on)))
     return c
   }
 
-  private drawFigure(figure: Shown, look: Look, man: Walker) {
-    const c = this.picture(look, man)
+  private drawFigure(figure: Shown, look: Look, man: Walker, gear?: GearSeen) {
+    const c = this.picture(look, man, gear)
     this.put(figure, {
       c,
       x: man.x - c.w / 2,
-      y: man.y + 1 - c.h - height(man),
+      y: man.y + 1 - Math.min(c.h, FEET) - height(man),
       base: man.y,
     })
   }
@@ -985,6 +1228,7 @@ export class MapScene extends Scene {
   /** Draws the other players and takes those who left out of the scene. */
   private drawGuests() {
     const { walkers } = this,
+      lookOf = (id: number) => this.others.look(id),
       seated = this.fleet.lend(walkers, lookOf)
     this.seated = seated
     for (const [id, man] of walkers) {
@@ -994,7 +1238,7 @@ export class MapScene extends Scene {
         guest = this.show(this.picture(look, man), 0, 0)
         this.guests.set(id, guest)
       }
-      this.drawFigure(guest, look, man)
+      this.drawFigure(guest, look, man, man.gear)
       guest.image.setVisible(!seated.has(id))
     }
     for (const [id, guest] of this.guests)
@@ -1153,30 +1397,34 @@ export class MapScene extends Scene {
       this.things.delete(id)
     }
     this.hud!.place(
-      map.street(this.man.x, this.man.y) || 'Mühlhausen',
-      map.height(this.man.x, this.man.y),
+      map.street(this.spot.x, this.spot.y) || 'Mühlhausen',
+      map.height(this.spot.x, this.spot.y),
     )
   }
 
-  /** Takes an admin to another place, out of a vehicle or a house. */
+  private leaveHouse() {
+    if (!this.scene.isActive('house')) return
+    this.scene.stop('house')
+    this.scene.wake()
+  }
+
+  /** Takes an admin to another place, out of a vehicle or a house, or only their view. */
   private teleport(x: number, y: number) {
-    if (this.scene.isActive('house')) {
-      this.scene.stop('house')
-      this.scene.wake()
-    }
-    Object.assign(this.man, { x, y, side: 0, step: 0 })
+    this.leaveHouse()
+    if (this.look) Object.assign(this.look, { x, y })
+    else Object.assign(this.man, { x, y, side: 0, step: 0 })
     this.cameras.main.fadeIn(200)
   }
 
-  /** Where the player stands, for a note. */
+  /** Where the player stands or looks around, for a note. */
   private here() {
-    const { map, man } = this
+    const { map, man, spot } = this
     return {
-      x: man.x / M,
-      y: man.y / M,
+      x: spot.x / M,
+      y: spot.y / M,
       street:
         (this.scene.isSleeping() ? 'Im Haus, ' : '') +
-        (map.street(man.x, man.y) || 'Mühlhausen'),
+        (map.street(spot.x, spot.y) || 'Mühlhausen'),
       facing: FACING[man.side],
     }
   }
@@ -1234,6 +1482,10 @@ export class MapScene extends Scene {
     this.input.keyboard?.off('keydown-H', this.horn, this)
     this.input.keyboard?.off('keydown-L', this.flash, this)
     this.input.keyboard?.off('keydown-G', this.lever, this)
+    this.input.keyboard?.off('keydown-T', this.useGear, this)
+    this.lens?.remove()
+    this.lens = undefined
+    this.aloft.clear()
     this.ears.leave()
     this.play.close()
     this.online?.close()
@@ -1246,8 +1498,11 @@ export class MapScene extends Scene {
     this.removeMenu = undefined
     this.debug?.remove()
     this.debug = undefined
+    this.look?.remove()
+    this.look = undefined
     this.dark.remove()
     closeAccount()
+    closeBuilder()
     this.input.keyboard?.off('keydown', this.zoomKey, this)
     this.input.off('wheel', this.zoomWheel, this)
     this.hud?.remove()

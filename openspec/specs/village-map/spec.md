@@ -195,3 +195,10 @@ The map SHALL have one pole with a stork nest on an open meadow near a stream.
 #### Scenario: Follow the stream
 - **WHEN** a player walks along the stream near the start
 - **THEN** a pole with a nest stands on the meadow
+
+### Requirement: The dairy farm looks like one
+The farm in the Heerener Straße SHALL have the buildings that its aerial image shows, among them a round slurry tank, bunker silos and a cow barn, and SHALL have things of a farm in its yard.
+
+#### Scenario: Walk onto the farm
+- **WHEN** the player walks onto the yard from the Heerener Straße
+- **THEN** barns, slurry tank, silos, dung heap and bales stand around a yard of concrete
