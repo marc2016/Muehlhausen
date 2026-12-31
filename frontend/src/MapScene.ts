@@ -48,8 +48,10 @@ import { pose } from './map/poses'
 import { drawStrike, Puddles, Rain, Splashes } from './map/rain'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
+import { Service, SPACING } from './map/service'
 import { type Brush as Pen, Snow } from './map/snow'
 import { Stamina } from './map/stamina'
+import { Fallen, StreetSnow } from './map/streetsnow'
 import { TextureStore } from './map/textures'
 import { Trains } from './map/trains'
 import { Undergrowth } from './map/undergrowth'
@@ -154,6 +156,10 @@ export class MapScene extends Scene {
   private store!: TextureStore
   private fleet!: Fleet
   private trains!: Trains
+  /** Who clears the streets, and the snow on them; only in winter. */
+  private service?: Service
+  private streets?: StreetSnow
+  private fallen!: Fallen
   private ears!: Ears
   private hud?: Hud
   private play!: Play
@@ -340,6 +346,9 @@ export class MapScene extends Scene {
     this.map.setNight(this.moment.night > 0.5)
     this.life = new Life(this.map, this.fleet)
     this.trains = new Trains(this.map)
+    this.fallen = new Fallen(this.clock)
+    this.streets = this.service = undefined
+    this.serve()
     this.ears = new Ears(sound, this.map)
     sound.play(this.moment.season)
     // Above everything on the ground: the night and the lights in it.
@@ -472,16 +481,19 @@ export class MapScene extends Scene {
     this.workFields(time)
     this.fleet.draw(this.view, this.coarse)
     // The pictures of the cars are drawn here when a train first comes into view.
-    const trains = this.trains.view(this.view)
+    const trains = this.trains.view(this.view),
+      service =
+        this.service?.view(this.view, this.fallen.cover(SPACING) > 0.15) ?? []
     meter.mark('Fahrzeuge')
     this.drawMoving(
-      [...this.life.view(), ...trains, ...this.shadows()],
+      [...this.life.view(), ...trains, ...service, ...this.shadows()],
       this.living,
     )
     this.drawCamps(time / 1000)
     this.drawSanta(delta)
     meter.mark('Tiere und Passanten')
     this.drawGround()
+    this.streets?.draw(this.view, this.coarse, this.fallen, time)
     meter.mark('Boden')
     this.drawCurrent(time)
     meter.mark('Licht, Wasser, Schnee')
@@ -508,18 +520,39 @@ export class MapScene extends Scene {
     // Nobody whistles at a helicopter in the air.
     trains.update(this.clock.real() / 1000, fleet.driven?.high ? null : man)
     fleet.makeWay(trains, seconds)
+    const { service } = this
+    if (service) {
+      const now = this.clock.real() / 1000
+      this.fallen.update(now)
+      service.update(now, fleet.driven?.high ? null : (fleet.driven ?? man))
+      fleet.makeWay(service, seconds)
+    }
     if (fleet.driven) ({ x: man.x, y: man.y } = fleet.driven)
     for (const who of fleet.driven
       ? life.creatures
       : [man, ...life.creatures]) {
       const ground = who === man ? fleet : this.map,
-        way = trains.aside([{ x: who.x, y: who.y }], seconds, (dx, dy) =>
+        part = who === man ? man : { x: who.x, y: who.y }
+      for (const danger of service ? [trains, service] : [trains]) {
+        const way = danger.aside([part], seconds, (dx, dy) =>
           fits(ground, who.x + dx, who.y + dy),
         )
-      if (!way) continue
-      who.x += way[0]
-      who.y += way[1]
+        if (!way) continue
+        who.x += way[0]
+        who.y += way[1]
+      }
     }
+  }
+
+  /** The winter service is there in winter only. */
+  private serve() {
+    const winter = this.moment.season === 'winter'
+    if (winter === !!this.service) return
+    this.streets?.clear()
+    this.streets = this.service = undefined
+    if (!winter) return
+    this.service = new Service(this.map, this.trains.closings())
+    this.streets = new StreetSnow(this, this.store, this.map, this.service)
   }
 
   /** An admin plays, who can do more than others. */
@@ -587,6 +620,7 @@ export class MapScene extends Scene {
     sound.play(season)
     if (season === before.season && advent === before.advent) return
     this.map.setSeason(season, advent)
+    this.serve()
     this.undergrowth.clear()
     this.hide(this.overview)
     this.showOverview()
@@ -649,6 +683,7 @@ export class MapScene extends Scene {
       ),
       ...fleet.headlights(),
       ...this.trains.lamps(),
+      ...(this.service?.lamps() ?? []),
       ...this.campView.lamps(
         this.camps,
         this.campers(),
@@ -791,11 +826,15 @@ export class MapScene extends Scene {
     // By day the sparks would vanish in the bright snow if they only added light.
     glow.setBlendMode(night > 0.5 ? BlendModes.ADD : BlendModes.NORMAL)
     this.fleet.tick(Math.min(0.1, delta / 1000))
-    for (const [x, y] of this.fleet.beacons())
-      for (const part of [1, 0.7, 0.4])
-        glow
-          .fillStyle(0x4f9cff, 0.07 + 0.1 * night)
-          .fillCircle(x * PX, y * PX, (26 + 30 * night) * part * PX)
+    for (const [colour, strong, lights] of [
+      [0x4f9cff, 1, this.fleet.beacons()],
+      [0xffa21c, 0.5, this.service?.beacons() ?? []],
+    ] as const)
+      for (const [x, y] of lights)
+        for (const part of [1, 0.7, 0.4])
+          glow
+            .fillStyle(colour, (0.07 + 0.1 * night) * strong)
+            .fillCircle(x * PX, y * PX, (26 + 30 * night * strong) * part * PX)
     this.fireworks.update(Math.min(0.1, delta / 1000), view, moment.rockets)
     const brush: Brush = (x, y, size, colour, alpha) =>
       glow
