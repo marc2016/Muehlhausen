@@ -29,6 +29,9 @@ export interface Home extends Point {
   /** Lived in however few animals there are. */
   always?: boolean
   make(random: () => number): Creature[]
+  /** A herd of horses, and the number of its first one. */
+  horses?: boolean
+  first?: number
 }
 
 /** Is there room for a body that reaches `r` units to both sides? */
@@ -208,6 +211,20 @@ export class Calf extends Animal {
 }
 
 export class Horse extends Grazer {
+  /** The same for this horse in every game; see `horseCoat`. */
+  readonly id: number
+
+  constructor(
+    map: GameMap,
+    random: () => number,
+    home: Point,
+    id: number,
+    at: Point = home,
+  ) {
+    super(map, random, home, id % HORSES.length, at)
+    this.id = id
+  }
+
   look() {
     return `horse${this.coat}${this.side}${this.frame}${this.grazing}`
   }
@@ -543,13 +560,14 @@ function herds(map: GameMap): Home[] {
     .sort((a, b) => fromStart(map, a) - fromStart(map, b))
     .map((home, i) => ({
       ...home,
-      make: herd(map, home, i % 4 === 1),
+      ...herd(map, home, i % 4 === 1),
       always: true,
     }))
 }
 
-const herd =
-  (map: GameMap, home: Point, horses: boolean) => (random: () => number) => {
+const herd = (map: GameMap, home: Point, horses: boolean) => ({
+  horses,
+  make(this: Home, random: () => number) {
     const herd: Grazer[] = [],
       breed = Math.floor(hash(home.x / M, home.y / M, 91) * COWS.length)
     for (let n = 0; n < 40 && herd.length < (horses ? 4 : 5); n++) {
@@ -558,7 +576,7 @@ const herd =
           y: home.y + (random() - 0.5) * 20 * M,
         },
         one = horses
-          ? new Horse(map, random, home, herd.length % HORSES.length, spot)
+          ? new Horse(map, random, home, (this.first ?? 0) + herd.length, spot)
           : new Cow(map, random, home, breed, spot)
       if (
         one.allowed(spot.x, spot.y) &&
@@ -567,7 +585,8 @@ const herd =
         herd.push(one)
     }
     return herd
-  }
+  },
+})
 
 const fromStart = ({ world: { start } }: GameMap, p: Point) =>
   Math.hypot(p.x - start.x * M, p.y - start.y * M)
@@ -696,7 +715,7 @@ function residents(map: GameMap): Home[] {
       return {
         ...home,
         always: true,
-        make: herd(map, home, kind === 'horse'),
+        ...herd(map, home, kind === 'horse'),
       }
     const Kind = kind === 'dog' ? Dog : Calf
     return {
@@ -708,12 +727,17 @@ function residents(map: GameMap): Home[] {
 }
 
 export function homes(map: GameMap): Home[] {
-  const cows = herds(map)
-  return [
-    ...residents(map),
-    ...cows,
-    ...families(map, cows),
-    ...pets(map),
-    ...frogs(map),
-  ]
+  const cows = herds(map),
+    all = [
+      ...residents(map),
+      ...cows,
+      ...families(map, cows),
+      ...pets(map),
+      ...frogs(map),
+    ]
+  // Every game counts the horses in the same way.
+  all
+    .filter(({ horses }) => horses)
+    .forEach((home, i) => (home.first = i * HORSES.length))
+  return all
 }
