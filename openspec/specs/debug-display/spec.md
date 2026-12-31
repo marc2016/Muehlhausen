@@ -12,7 +12,7 @@ The game SHALL let an admin open and close a display of the frames per second an
 
 #### Scenario: Open the display
 
-- **WHEN** an admin presses "Debug"
+- **WHEN** an admin presses "Anzeigen" under "Debug-Informationen" in the admin menu
 - **THEN** the frame rate appears above the map and the character can still walk
 
 #### Scenario: Reload the page
@@ -70,4 +70,4 @@ The game SHALL offer the display only to admins, and SHALL not measure anything 
 #### Scenario: Play without being an admin
 
 - **WHEN** a player who is no admin plays
-- **THEN** there is no button "Debug"
+- **THEN** there is no admin menu to open it from

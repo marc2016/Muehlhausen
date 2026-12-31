@@ -169,7 +169,7 @@ function drawMap(map, g, cx, cy, w, h, extra) {
     seen = { x: cx, y: cy, w, h };
     if (feasts[feast][3]) {
       g.fillStyle = 'rgba(11,19,56,.68)'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
-      for (const [x, y, size] of map.lamps(cx - 50, cy - 50, w + 100, h + 100)) for (const r of [1, .8, .6, .4, .2]) { g.fillStyle = 'rgba(255,197,106,.09)'; g.beginPath(); g.arc(x - cx, y - cy, size * r, 0, 7); g.fill(); }
+      for (const { x, y, size } of map.lamps(cx - 50, cy - 50, w + 100, h + 100)) for (const r of [1, .8, .6, .4, .2]) { g.fillStyle = 'rgba(255,197,106,.09)'; g.beginPath(); g.arc(x - cx, y - cy, size * r, 0, 7); g.fill(); }
       fireworks.draw((x, y, s, c, a) => { g.globalAlpha = a; g.fillStyle = '#' + c.toString(16).padStart(6, '0'); g.fillRect(half(x - s / 2 - cx), half(y - s / 2 - cy), s, s); });
       g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
     }

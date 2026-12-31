@@ -1,6 +1,7 @@
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 
-import { createClock, momentOf, wallClock } from './calendar'
+import { momentOf, VillageClock, wallClock } from './calendar'
+import { sunHeight } from './sun'
 
 const at = (time: string) => momentOf(new Date(`${time}Z`))
 
@@ -44,10 +45,76 @@ test('has most fireworks just after midnight on New Year', () => {
 })
 
 test('starts at another time if the address asks for it', () => {
-  const time = (search: string) => createClock(search)().toISOString()
+  const time = (search: string) => new VillageClock(search).now().toISOString()
   expect(time('?datum=2026-12-31T23:59')).toMatch(/^2026-12-31T23:59/)
   expect(time('?datum=2026-04-05')).toMatch(/^2026-04-05T12:00/)
   expect(time('?datum=bald').slice(0, 13)).toBe(
     wallClock(new Date()).toISOString().slice(0, 13),
   )
+})
+
+// Sunrise and sunset in Unna, as almanacs give them.
+test.each([
+  ['2026-12-31', '08:35', '16:27'],
+  ['2027-03-20', '06:31', '18:41'],
+  ['2027-06-21', '05:11', '21:50'],
+  ['2027-10-30', '08:14', '18:08'],
+])('on %s the sun rises at %s and sets at %s', (day, rise, set) => {
+  const height = (time: string, minutes: number) =>
+    sunHeight(new Date(Date.parse(`${day}T${time}Z`) + minutes * 6e4))
+  expect(height(rise, -12)).toBeLessThan(-0.8)
+  expect(height(rise, 12)).toBeGreaterThan(-0.8)
+  expect(height(set, -12)).toBeGreaterThan(-0.8)
+  expect(height(set, 12)).toBeLessThan(-0.8)
+})
+
+test('is dark at night, bright by day and between them at dusk', () => {
+  expect(at('2027-12-10T18:00').night).toBe(1)
+  expect(at('2027-06-10T20:00')).toMatchObject({
+    night: 0,
+    light: [255, 255, 255],
+    time: '20:00',
+  })
+  const dusk = at('2027-12-10T16:40')
+  expect(dusk.night).toBeGreaterThan(0)
+  expect(dusk.night).toBeLessThan(1)
+})
+
+afterEach(() => void vi.useRealTimers())
+
+test('lets days be shorter and goes by the clock of the server', () => {
+  vi.useFakeTimers({ now: new Date('2027-01-10T10:00Z') })
+  const clock = new VillageClock(),
+    now = Date.now() + 36e5
+  // This device is an hour late.
+  clock.hear({
+    now,
+    clock: { season: null, start: null, since: null, dayMinutes: 1440 },
+  })
+  expect(clock.moment().time).toBe('12:00')
+
+  clock.hear({
+    now,
+    clock: {
+      season: 'sommer',
+      start: Date.parse('2027-01-10T22:00Z'),
+      since: now - 60_000,
+      dayMinutes: 60,
+    },
+  })
+  expect(clock.moment()).toMatchObject({ time: '22:24', season: 'sommer' })
+  vi.advanceTimersByTime(10 * 60_000)
+  expect(clock.now().toISOString()).toBe('2027-01-11T02:24:00.000Z')
+})
+
+test('sets the time in this game only', () => {
+  vi.useFakeTimers({ now: new Date('2027-01-10T10:00Z') })
+  const clock = new VillageClock('?datum=2027-07-01')
+  clock.hear({
+    now: 0,
+    clock: { season: null, start: null, since: null, dayMinutes: 1440 },
+  })
+  expect(clock.moment().season).toBe('sommer')
+  clock.set('herbst', null, 1440)
+  expect(clock.moment()).toMatchObject({ season: 'herbst', time: '11:00' })
 })

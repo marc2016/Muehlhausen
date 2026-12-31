@@ -1,6 +1,7 @@
 import { Core, type Game, WEBGL } from 'phaser'
 
 import { session } from '../account/account'
+import type { Part } from '../admin/menu'
 import { fetchServerInfo } from '../server'
 import { recall, remember } from '../storage'
 import { errors } from './errors'
@@ -33,20 +34,19 @@ const HTML = `
     <button type="button">Kopieren</button>
   </details>`
 
-/**
- * Lets admins see how the game runs. Adds a button to `box` and returns a
- * function that takes everything away again.
- */
+export interface Debug {
+  /** Turns the display on and off in the menu for admins. */
+  part: Part
+  remove(): void
+}
+
+/** Lets admins see how the game runs, on a display in `hud`. */
 export function createDebug(
-  box: Element,
+  hud: Element,
   game: Game,
   village: () => Village,
-): () => void {
-  const button = document.createElement('button'),
-    panel = document.createElement('section')
-  button.type = 'button'
-  button.className = 'notes-open'
-  button.textContent = 'Debug'
+): Debug {
+  const panel = document.createElement('section')
   panel.className = 'debug'
   panel.setAttribute('aria-label', 'Debug-Informationen')
   panel.innerHTML = HTML
@@ -136,16 +136,34 @@ export function createDebug(
     timers = [setInterval(show, REFRESH), setInterval(ask, ASK)]
     void ask()
     show()
-    box.parentElement!.append(panel)
+    hud.append(panel)
   }
 
-  button.onclick = () => {
-    // Otherwise the space bar would press it again.
-    button.blur()
-    const isOpen = panel.isConnected
-    remember('debug', isOpen ? '' : 'open')
-    if (isOpen) close()
-    else open()
+  const part = () => {
+    const section = document.createElement('section'),
+      heading = document.createElement('h2'),
+      button = document.createElement('button')
+    heading.textContent = 'Debug-Informationen'
+    button.type = 'button'
+    const label = () =>
+      (button.textContent = panel.isConnected ? 'Ausblenden' : 'Anzeigen')
+    label()
+    button.onclick = () => {
+      const isOpen = panel.isConnected
+      remember('debug', isOpen ? '' : 'open')
+      if (isOpen) close()
+      else {
+        open()
+        // On a phone the menu would cover the display.
+        section
+          .closest('.notes')
+          ?.querySelector<HTMLElement>('.notes-close')
+          ?.click()
+      }
+      label()
+    }
+    section.append(heading, button)
+    return section
   }
   details.ontoggle = show
   find('summary').onclick = () => find('summary').blur()
@@ -160,10 +178,6 @@ export function createDebug(
       getSelection()?.selectAllChildren(figures)
     }
   }
-  box.append(button)
   if (recall('debug')) open()
-  return () => {
-    close()
-    button.remove()
-  }
+  return { part, remove: close }
 }

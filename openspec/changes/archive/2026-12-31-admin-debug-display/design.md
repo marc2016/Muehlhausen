@@ -20,9 +20,9 @@ The scene sets a mark after each part of its work, and the time since the last m
 
 `findings` turns the figures into sentences. It knows neither Phaser nor the page, so that tests can cover it. A steady 30 frames per second with little work is called a limit of the device, such as the power saving mode of an iPhone, and not blamed on the game.
 
-### Admins are found as for notes
+### Turned on in the admin menu
 
-The button appears when the notes find an admin, so it also works in the preview, which has no accounts. The figures come from the admin's own browser and hold no secrets, so the server need not guard them.
+The menu appears when the notes find an admin, so the display also works in the preview, which has no accounts. The figures come from the admin's own browser and hold no secrets, so the server need not guard them.
 
 ### Response time by a small request
 

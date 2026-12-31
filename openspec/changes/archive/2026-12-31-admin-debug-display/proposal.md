@@ -8,7 +8,7 @@ The owner wants to see as an admin how well the game runs: the frame rate, and w
 
 ## What Changes
 
-- Admins get a button "Debug" beside "Notiz". It opens a small display above the map, which stays open while they play.
+- The admin menu gets a part "Debug-Informationen". It opens a small display above the map, which stays open while they play.
 - It shows the frames per second and the longest frame of the last seconds, and says in plain German what may be wrong and what causes it.
 - Unfolded, it shows the figures: how long each part of a frame takes, the streets where the game stuttered, how much is in the scene, the graphics, the connection and errors of the program.
 - All of it can be copied as text, to send it to Claude.
@@ -30,4 +30,4 @@ None.
 
 ## Impact
 
-- **Code**: new folder `frontend/src/debug/`, marks between the parts of a frame in `MapScene.ts`, a count in `textures.ts`, the button beside that for notes. The server stays as it is.
+- **Code**: new folder `frontend/src/debug/`, marks between the parts of a frame in `MapScene.ts`, a count in `textures.ts`, a part of the admin menu. The server stays as it is.

@@ -45,7 +45,7 @@ const mirror = (c: Canvas) => {
 const swing = (f: number) => (f === 1 ? 1 : f === 3 ? -1 : 0)
 
 /** A picture for one side; the left one is the right one mirrored. */
-const sided = (
+export const sided = (
   w: number,
   h: number,
   side: Side,
@@ -564,6 +564,11 @@ export abstract class Creature implements Walker {
     this.random = random
     this.x = x
     this.y = y
+  }
+
+  /** How high it is above the ground, in units. */
+  get height() {
+    return 0
   }
 
   /** Names the picture to show, so that each is drawn only once. */

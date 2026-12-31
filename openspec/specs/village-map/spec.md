@@ -85,15 +85,23 @@ A stream SHALL NOT begin or end on open ground: it SHALL begin at a spring, or l
 - **THEN** there is a spring, a pipe, other water or the edge of the map
 
 ### Requirement: Season follows the date
-The village SHALL show the season of the current date in Germany, wherever the player is.
+
+The village SHALL show the season of the date in the village, which is the current date in Germany unless an admin set another, or the season that an admin chose.
 
 #### Scenario: Play in January
+
 - **WHEN** a player opens the game in January
 - **THEN** snow lies on the village and the place sign says "Winter"
 
 #### Scenario: The season changes during the game
+
 - **WHEN** the first of March begins in Germany while someone plays
 - **THEN** the village changes to spring and the player stays in place
+
+#### Scenario: An admin chose the season
+
+- **WHEN** an admin chose summer and a player opens the game in January
+- **THEN** the village looks like summer
 
 ### Requirement: Snow falls in winter
 In winter it SHALL snow in the village now and then, with pauses in between, and in the other seasons it SHALL NOT. All players SHALL see the same snowfall at the same time. The flakes SHALL be visible on snowy ground at every zoom.
@@ -162,3 +170,10 @@ Slopes SHALL be shown by banks and by light and shade, on meadows and fields and
 #### Scenario: Walk up the Mühlhauser Berg
 - **WHEN** a player walks up the slope of the Mühlhauser Berg
 - **THEN** the player crosses one bank after another, and a board at the top shows the name and the height of the hill
+
+### Requirement: Trees suit their place
+Broad-leaved trees SHALL be of different kinds that fit where they stand, such as alders at the water, beeches and oaks in woods and fruit trees in gardens, and SHALL show the season of their kind.
+
+#### Scenario: Walk along the Mühlbach
+- **WHEN** a player walks along the Mühlbach
+- **THEN** mostly alders and ashes stand beside the water
