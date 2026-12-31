@@ -1049,10 +1049,10 @@ canvas {
   .play-say {
     position: absolute;
     top: auto;
-    bottom: 32px;
+    bottom: 26px;
     left: 50%;
     width: max-content;
-    max-width: max(180px, calc(100vw - 480px));
+    max-width: max(180px, calc(100vw - 470px));
     transform: translateX(-50%);
   }
 
