@@ -2,11 +2,14 @@ import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
 import { session } from './account/account'
 import { closeAccount, wantsAdmin } from './account/panel'
+import { createAdminMenu } from './admin/menu'
+import { timePart } from './admin/time'
 import { direction, type Keys, walkKeys } from './controls'
 import type { Visit } from './HouseScene'
 import { type Canvas, type Look, P, person, SEASONS } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
-import { createClock, type Moment, momentOf } from './map/calendar'
+import { type Moment, VillageClock } from './map/calendar'
+import { Darkness, type Lamp } from './map/darkness'
 import { Fireworks } from './map/fireworks'
 import { createHud, type Hud } from './map/hud'
 import { Life, SAID } from './map/life'
@@ -37,6 +40,18 @@ const BUDGET = 11
 const PINCH = 1.4
 const IMAGES = ['land', 'edges', 'walks', 'height'] as const
 
+/** What somebody on foot sees by: a little all around, more in front. */
+const torch = ({ x, y, side }: Walker): Lamp[] => [
+  { x, y: y - 8, size: 44, strength: 0.5 },
+  {
+    x,
+    y: y - 8,
+    size: 120,
+    strength: 0.9,
+    angle: [Math.PI / 2, Math.PI, 0, -Math.PI / 2][side],
+  },
+]
+
 interface Shown {
   canvas: Canvas
   image: GameObjects.Image
@@ -63,8 +78,11 @@ export class MapScene extends Scene {
   private readonly others = new Others()
   /** Where the others are in this frame. */
   private walkers = new Map<number, Guest>()
+  /** Those of them who sit in a vehicle. */
+  private seated = new Set<number>()
   private readonly guests = new Map<number, Shown>()
   private removeNotes?: () => void
+  private removeMenu?: () => void
   private readonly ground = new Map<string, Shown>()
   private readonly things = new Map<object, Shown>()
   /** Animals, passers-by and what they say. */
@@ -79,14 +97,14 @@ export class MapScene extends Scene {
   /** Where the things were last put into the scene, and when to do it again. */
   private placed = { x: Infinity, y: 0, next: 0 }
   private frame = 0
-  private readonly clock = createClock(location.search)
+  private readonly clock = new VillageClock(location.search)
   private moment!: Moment
   /** When to look at the clock again. */
   private nextLook = 0
   private readonly fireworks = new Fireworks(Math.random, (what, x) =>
     sound.effect(what, 0.6, ((x - this.view.x) / this.view.w) * 1.4 - 0.7),
   )
-  private dark!: GameObjects.Rectangle
+  private dark!: Darkness
   private glow!: GameObjects.Graphics
   private current!: GameObjects.Graphics
   private steps: Zoom[] = [{ coarse: 1, size: 1 }]
@@ -122,7 +140,7 @@ export class MapScene extends Scene {
     const [land, edges, walks, heights] = IMAGES.map((name) =>
       this.pixels(name),
     )
-    this.moment = momentOf(this.clock())
+    this.moment = this.clock.moment()
     const world = this.cache.json.get('world') as World
     this.map = new GameMap(
       // Parked cars can be driven, so they are not part of the map.
@@ -144,11 +162,7 @@ export class MapScene extends Scene {
     this.ears = new Ears(sound, this.map)
     sound.play(this.moment.season)
     // Above everything on the ground: the night and the lights in it.
-    this.dark = this.add
-      .rectangle(0, 0, 1, 1, 0x0b1338)
-      .setOrigin(0)
-      .setScrollFactor(0)
-      .setDepth(2e6)
+    this.dark = new Darkness(this, 2e6)
     this.glow = this.add
       .graphics()
       .setDepth(2e6 + 1)
@@ -174,12 +188,16 @@ export class MapScene extends Scene {
           this.others.receive(players ?? [], self, performance.now())
         },
         () => location.reload(),
+        (news) => {
+          this.clock.hear(news)
+          this.nextLook = 0
+        },
       )
     if (wantsAdmin()) this.play.account()
     this.removeNotes = createNotes(
       document.querySelector('.hud-place')!,
       () => this.here(),
-      () => this.hud?.teleport((x, y) => this.teleport(x, y)),
+      () => this.admin(),
     )
     this.placed.x = Infinity
     this.resize()
@@ -232,14 +250,23 @@ export class MapScene extends Scene {
     this.hud.around(this.map, this.man.x, this.man.y, this.signs())
   }
 
+  /** An admin plays, who can do more than others. */
+  private admin() {
+    if (!this.hud) return
+    this.hud.teleport((x, y) => this.teleport(x, y))
+    this.removeMenu = createAdminMenu(document.querySelector('.hud-place')!, [
+      timePart(this.clock, () => (this.nextLook = 0)),
+    ])
+  }
+
   /** The village changes with the date, also while someone plays. */
-  private lookAtClock(time: number) {
-    if (time < this.nextLook) return
-    this.nextLook = time + 1000
+  private lookAtClock(at: number) {
+    if (at < this.nextLook) return
+    this.nextLook = at + 200
     const before = this.moment
-    this.moment = momentOf(this.clock())
-    const { season, advent, greeting } = this.moment
-    this.hud!.day(SEASONS[season].n, greeting)
+    this.moment = this.clock.moment()
+    const { season, advent, greeting, time } = this.moment
+    this.hud!.day(`${SEASONS[season].n} · ${time}`, greeting)
     sound.play(season)
     if (season === before.season && advent === before.advent) return
     this.map.setSeason(season, advent)
@@ -277,29 +304,40 @@ export class MapScene extends Scene {
     )
   }
 
+  /** All that shines in the dark. */
+  private lamps(): Lamp[] {
+    const { view, moment, fleet, man } = this
+    if (!moment.night) return []
+    const lamps = [
+      // Under a street lamp, but above what is in view.
+      ...this.map.lamps(
+        view.x - 100,
+        view.y - 50,
+        view.w + 200,
+        view.h + 150,
+        this.coarse <= 2,
+      ),
+      ...fleet.headlights(),
+    ]
+    for (const [id, walker] of [[null, man], ...this.walkers] as const) {
+      if (id === null ? fleet.driven : this.seated.has(id)) continue
+      lamps.push(...torch(walker))
+    }
+    return lamps.map((lamp) => ({
+      ...lamp,
+      strength: (lamp.strength ?? 1) * moment.night,
+    }))
+  }
+
   /** Night, street lamps and fireworks. */
   private drawLights(delta: number) {
     const { view, glow, moment } = this,
       { night } = moment
-    this.dark
-      .setSize(view.w * PX, view.h * PX)
-      .setAlpha(night * 0.68)
-      .setVisible(night > 0)
+    this.dark.draw(view, moment.light, this.lamps())
     this.map.setNight(night > 0.5)
     glow.clear()
     // By day the sparks would vanish in the bright snow if they only added light.
     glow.setBlendMode(night > 0.5 ? BlendModes.ADD : BlendModes.NORMAL)
-    if (night > 0)
-      for (const [x, y, size] of this.map.lamps(
-        view.x - 50,
-        view.y - 50,
-        view.w + 100,
-        view.h + 100,
-      ))
-        for (const part of [1, 0.8, 0.6, 0.4, 0.2])
-          glow
-            .fillStyle(0xffc56a, 0.09 * night)
-            .fillCircle(x * PX, y * PX, size * part * PX)
     this.fleet.tick(Math.min(0.1, delta / 1000))
     for (const [x, y] of this.fleet.beacons())
       for (const part of [1, 0.7, 0.4])
@@ -655,6 +693,7 @@ export class MapScene extends Scene {
   private drawGuests() {
     const { walkers } = this,
       seated = this.fleet.lend(walkers, lookOf)
+    this.seated = seated
     for (const [id, man] of walkers) {
       const look = lookOf(id)
       let guest = this.guests.get(id)
@@ -871,6 +910,9 @@ export class MapScene extends Scene {
     this.others.receive([], null, 0)
     this.guests.clear()
     this.removeNotes?.()
+    this.removeMenu?.()
+    this.removeMenu = undefined
+    this.dark.remove()
     closeAccount()
     this.input.keyboard?.off('keydown', this.zoomKey, this)
     this.input.off('wheel', this.zoomWheel, this)

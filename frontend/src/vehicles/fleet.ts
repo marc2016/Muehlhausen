@@ -1,6 +1,7 @@
 import type { GameObjects, Scene } from 'phaser'
 
 import type { Canvas, Look } from '../map/art'
+import type { Lamp } from '../map/darkness'
 import type { GameMap, World } from '../map/map'
 import { fits, type Walker } from '../map/player'
 import type { Ride } from '../online/connection'
@@ -222,6 +223,31 @@ export class Fleet implements Ground {
           [x, y] = place(v, along, across)
         return [x, y - BEACON_HEIGHT]
       })
+  }
+
+  /** The headlights of all vehicles that somebody drives. */
+  headlights(): Lamp[] {
+    const out: Lamp[] = []
+    for (const v of this.vehicles) {
+      // A trailer has none.
+      if (v.size.eye || (v !== this.driven && !this.lent.has(v))) continue
+      const front = v.size.length / 2 - 2,
+        { light } = v.size,
+        side = light ? 0 : v.size.width / 2 - 3
+      for (const across of light ? [0] : [-side, side]) {
+        const [x, y] = place(v, front, across)
+        out.push({
+          x,
+          y: y - 6,
+          size: light ? 130 : 210,
+          strength: light ? 0.9 : 0.7,
+          angle: v.angle,
+        })
+      }
+      // Enough to see the vehicle itself.
+      out.push({ x: v.x, y: v.y - 8, size: 50, strength: 0.4 })
+    }
+    return out
   }
 
   /** The vehicle brakes, and the player gets out as soon as it stands. */

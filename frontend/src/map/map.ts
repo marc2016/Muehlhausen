@@ -1,4 +1,5 @@
 import { type Seat, seatsOf } from './bench'
+import type { Lamp } from './darkness'
 import { reduce } from './reduce'
 import {
   mk,
@@ -39,6 +40,7 @@ import {
   streetSign,
   summit,
   trafficLight,
+  windowsOf,
 } from './houses'
 // Draws the map from land.png, edges.png and world.json with the art of the drafts.
 // One metre is eight units of two pixels. The ground is drawn in chunks when they come into view.
@@ -148,6 +150,12 @@ export interface Item {
 let NOTHING: Canvas | undefined
 const LATE = { x: 0, y: 0, dx: 0, ov: 0 }
 
+/** Does it have the windows of a house? Sheds and most barns do not. */
+const isHouse = ({ form, w, wing }: Building) =>
+  form !== 'garage' &&
+  form !== 'halle' &&
+  !(form === 'scheune' && w * M >= 92 && w * M < 190 && !wing)
+
 export class GameMap {
   readonly world: World
   /** The size in metres. */
@@ -172,6 +180,7 @@ export class GameMap {
   private coarse = 1
   private until = Infinity
   private deck: Item[] | null = null
+  private readonly windows = new Map<Building, [number, number][]>()
 
   constructor(
     world: World,
@@ -1495,20 +1504,44 @@ export class GameMap {
         y < b.y + b.h + 9,
     )
   }
-  /** The lights in view: their middle and their size in units. */
-  lamps(x: number, y: number, w: number, h: number) {
-    const out: [x: number, y: number, size: number][] = []
+  /** The lights in this part of the map; those of the windows only up close. */
+  lamps(x: number, y: number, w: number, h: number, windows = false): Lamp[] {
+    const out: Lamp[] = []
     for (const o of this.between(y, y + h))
-      if ('t' in o) {
+      if ('b' in o) {
+        const { b, i } = o,
+          left = b.x * M
+        if (!windows || left > x + w || left + b.w * M < x) continue
+        for (const [at, up] of this.lit(b, i))
+          out.push({ x: left + at, y: o.base - up, size: 24, strength: 0.8 })
+      } else if ('t' in o) {
         const [kind, tx, ty] = o.t,
           at = tx * M
         if (at < x || at > x + w) continue
-        if (kind === 'street_lamp') out.push([at, o.base - 30, 44])
-        else if (kind === 'christmas_tree') out.push([at, o.base - 45, 80])
+        if (kind === 'street_lamp') {
+          // The bright lamp, and what it throws on the ground.
+          out.push({ x: at, y: o.base - 28, size: 22 })
+          out.push({ x: at, y: o.base - 4, size: 92, strength: 0.85 })
+        } else if (kind === 'christmas_tree')
+          out.push({ x: at, y: o.base - 45, size: 90 })
         else if (kind === 'spruce' && this.advent && this.inGarden(tx, ty))
-          out.push([at, o.base - 32, 40])
+          out.push({ x: at, y: o.base - 32, size: 48 })
       }
     return out
+  }
+
+  /** The middle of each lit window: from the left of the house and above the ground. */
+  private lit(b: Building, id: number): [number, number][] {
+    let all = this.windows.get(b)
+    if (!all) {
+      all = isHouse(b)
+        ? windowsOf(b, id)
+            .filter(({ lit }) => lit)
+            .map(({ x, f }) => [x, 13 + f * 23])
+        : []
+      this.windows.set(b, all)
+    }
+    return all
   }
 
   /* What stands on the ground */
@@ -1559,7 +1592,7 @@ export class GameMap {
         }
       if (b.form === 'garage' || b.form === 'halle')
         return shed(b, w, h, solid, sn)
-      if (b.form === 'scheune' && w >= 92 && w < 190 && !b.wing) {
+      if (!isHouse(b)) {
         const gh = Math.round(w * 0.36)
         return giebel({
           ...o,

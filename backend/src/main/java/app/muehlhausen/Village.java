@@ -97,13 +97,15 @@ class Village extends TextWebSocketHandler {
 
     private final JsonMapper json;
     private final int maxPlayers;
+    private final VillageTime time;
     private final Map<String, Player> players = new ConcurrentHashMap<>();
     private final AtomicInteger lastId = new AtomicInteger();
     /** The list that was sent last. Only the scheduler's thread uses it. */
     private List<Position> sent = List.of();
 
-    Village(JsonMapper json, @Value("${muehlhausen.max-players}") int maxPlayers) {
+    Village(JsonMapper json, VillageTime time, @Value("${muehlhausen.max-players}") int maxPlayers) {
         this.json = json;
+        this.time = time;
         this.maxPlayers = maxPlayers;
     }
 
@@ -123,6 +125,7 @@ class Village extends TextWebSocketHandler {
             return;
         }
         send(player, new TextMessage(json.writeValueAsString(new Welcome("welcome", player.id))));
+        send(player, timeMessage());
     }
 
     @Override
@@ -204,6 +207,22 @@ class Village extends TextWebSocketHandler {
                 send(player, new PingMessage());
             }
         }
+    }
+
+    /**
+     * Tells everybody the time in the village: at once when it was changed, and now and
+     * then for clocks that run differently and for whoever joined during a change.
+     */
+    @Scheduled(fixedRate = 20_000)
+    void sendTime() {
+        TextMessage message = timeMessage();
+        for (Player player : players.values()) {
+            send(player, message);
+        }
+    }
+
+    private TextMessage timeMessage() {
+        return new TextMessage(json.writeValueAsString(time.news()));
     }
 
     private void send(Player player, WebSocketMessage<?> message) {

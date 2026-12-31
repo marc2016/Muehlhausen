@@ -193,6 +193,29 @@ export function doorsOf(b: Building): number[] {
   if (b.ridge === 'front' && b.shape !== 'flat') return [w / 2]
   return b.doors === 2 ? [w / 2 - 13, w / 2 + 13] : [w * 0.32]
 }
+/** Windows are this far apart. */
+const GAP = 24
+
+/**
+ * The windows below the roof: their middle, counted from the left of the wall, their
+ * lower edge above the ground, their width and whether somebody is at home behind them.
+ */
+export function windowsOf(b: Building, id: number) {
+  const w = b.w * 8,
+    r = (n: number) => hash(id, n, 77),
+    doors = doorsOf(b),
+    n = Math.max(1, Math.floor((w - 8) / GAP)),
+    out: { i: number; f: number; x: number; wide: number; lit: boolean }[] = []
+  for (let f = 0; f < b.floors; f++)
+    for (let i = 0; i < n; i++) {
+      const x = Math.round(((i + 0.5) * w) / n),
+        wide = f === 0 && r(i + 9) < 0.3 && w / n > 26 ? 18 : 12
+      if (f === 0 && doors.some((d) => Math.abs(d - x) < 11 + wide / 2))
+        continue
+      out.push({ i, f, x, wide, lit: r(i + f * 9 + 120) < 0.55 })
+    }
+  return out
+}
 /** The glass door to the terrace, on the side of a house that faces its garden. */
 function terraceDoor(g: Ctx, x: number, y: number, sn: boolean) {
   R(g, x - 10, y - 22, 20, 21, '#4a4540')
@@ -249,31 +272,24 @@ export function house(
   R(g, ov, H - 5, w, 5, BRICK[b.wall] ? '#6f6a66' : '#8d8b88')
   R(g, ov, H - 5, w, 1, '#a5a29c')
   // Doors and windows, floor by floor.
-  const doors = doorsOf(b),
-    gap = 24
-  for (let f = 0; f < b.floors; f++) {
-    const y = H - 24 - f * 23,
-      n = Math.max(1, Math.floor((w - 8) / gap))
-    for (let i = 0; i < n; i++) {
-      const x = ov + Math.round(((i + 0.5) * w) / n),
-        wide = f === 0 && r(i + 9) < 0.3 && w / n > 26 ? 18 : 12
-      if (f === 0 && doors.some((d) => Math.abs(ov + d - x) < 11 + wide / 2))
-        continue
-      pane(g, x - (wide >> 1), y, wide, 13, sn, shutter(i + f * 9))
-      if (night && r(i + f * 9 + 120) < 0.55) {
-        // Someone is at home.
-        const top = shutter(i + f * 9)
-        g.globalCompositeOperation = 'multiply'
-        R(g, x - (wide >> 1), y + top, wide, 13 - top, '#ffb63c')
-        g.globalCompositeOperation = 'lighter'
-        R(g, x - (wide >> 1), y + top, wide, 13 - top, '#b07a28')
-        g.globalCompositeOperation = 'source-over'
-      }
-      if (advent && r(i + f * 9 + 90) < 0.3)
-        candleArch(g, x - (wide > 12 ? 5 : 0.5), y + 12.5)
-      if (f === 0 && !sn && r(i + 60) < 0.16)
-        flowers(g, x - 7, y + 14, 14, SEASONS[season].fl!)
+  const doors = doorsOf(b)
+  for (const { i, f, x: middle, wide, lit } of windowsOf(b, id)) {
+    const x = ov + middle,
+      y = H - 24 - f * 23
+    pane(g, x - (wide >> 1), y, wide, 13, sn, shutter(i + f * 9))
+    if (night && lit) {
+      // Someone is at home.
+      const top = shutter(i + f * 9)
+      g.globalCompositeOperation = 'multiply'
+      R(g, x - (wide >> 1), y + top, wide, 13 - top, '#ffb63c')
+      g.globalCompositeOperation = 'lighter'
+      R(g, x - (wide >> 1), y + top, wide, 13 - top, '#b07a28')
+      g.globalCompositeOperation = 'source-over'
     }
+    if (advent && r(i + f * 9 + 90) < 0.3)
+      candleArch(g, x - (wide > 12 ? 5 : 0.5), y + 12.5)
+    if (f === 0 && !sn && r(i + 60) < 0.16)
+      flowers(g, x - 7, y + 14, 14, SEASONS[season].fl!)
   }
   if (b.floors > 1 && BRICK[b.wall])
     for (let f = 1; f < b.floors; f++)

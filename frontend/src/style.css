@@ -502,8 +502,7 @@ canvas {
 }
 
 .notes-open {
-  display: block;
-  margin-top: 8px;
+  margin: 8px 8px 0 0;
 }
 
 .notes-open:focus-visible,
@@ -555,6 +554,7 @@ canvas {
 
 /* Below 16 pixels, iPhones zoom into the field. */
 .notes input,
+.notes select,
 .notes textarea {
   display: block;
   width: 100%;
@@ -624,7 +624,8 @@ canvas {
   white-space: normal;
 }
 
-.notes label > input {
+.notes label > input,
+.notes label > select {
   margin-top: 6px;
 }
 
