@@ -357,6 +357,18 @@ test('the player cannot stand in a cow', () => {
   expect(herd[0].distance(man)).toBeGreaterThan(herd[0].girth - 1)
 })
 
+test('a cow does not push the player out of a helicopter above it', () => {
+  const map = village({ barriers: [['pasture', fence]] }),
+    { life, man } = live(map, 1, 41, 58),
+    cow = life.creatures.find((c) => c instanceof Cow)!,
+    above = { x: cow.x + 2, y: cow.y }
+  Object.assign(man, above)
+  const view = { x: 0, y: 0, w: 96 * M, h: 96 * M }
+  life.update(1 / 30, man, view, null, false)
+
+  expect(man).toMatchObject(above)
+})
+
 /** Drives a car to the east for some seconds, whoever is in the way. */
 function driveAt(
   one: { x: number; y: number },

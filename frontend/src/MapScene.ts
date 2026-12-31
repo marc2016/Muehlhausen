@@ -1067,10 +1067,11 @@ export class MapScene extends Scene {
     })
     this.life.update(
       Math.min(0.1, delta / 1000),
-      // Nobody pushes someone off a bench.
-      this.sitting || this.trip ? { ...this.man } : this.man,
+      this.man,
       this.view,
       this.fleet.flying ? null : this.fleet.ridden,
+      // Off a bench, or out of a helicopter that flies over them.
+      !this.sitting && !this.trip && !this.fleet.ridden,
     )
     meter.mark('Tiere und Passanten')
     this.lookAtClock(time)
@@ -2901,6 +2902,8 @@ export class MapScene extends Scene {
       fleet.stop()
       fleet.leave(man)
     }
+    // Whoever flies over it stays in the air.
+    if (fleet.ridden) return
     Object.assign(man, shore, { step: 0 })
   }
 
