@@ -1,7 +1,7 @@
 import { onLog } from '../camp/camp'
 import { foodIcon } from '../camp/food'
 import { session } from '../account/account'
-import { openAccount } from '../account/panel'
+import { openAccount, openNoAccount } from '../account/panel'
 import { openBuilder } from '../avatar/builder'
 import { undress } from '../avatar/own'
 import { type Beer, drink, isBeer } from '../brew/beer'
@@ -121,10 +121,9 @@ export class Play {
     this.panel = createPanel({
       contents: () => this.contents(),
       giveBack: () => this.giveBack(),
-      open: (code) => this.open(code),
       camp: () => this.camp(),
       account: () => this.account(),
-      avatar: () => openBuilder('Abbrechen'),
+      avatar: () => openBuilder(),
       take: (held) => this.hold(held),
       unwrap: () => this.unwrap(),
       bind: () => this.bind(),
@@ -632,7 +631,6 @@ export class Play {
       game,
       coins: balance(game),
       errands: done.reduce((a, b) => a + b, 0),
-      player: session.account?.name ?? null,
       season: this.season,
       device: game.device === undefined ? 'torch' : game.device,
       catches: game.catches ?? {},
@@ -650,8 +648,9 @@ export class Play {
 
   /** Shows the player's account, where they can also sign out. */
   account() {
-    if (!session.account) return
+    if (!session.account) return openNoAccount()
     openAccount(session.account, {
+      load: (code) => this.open(code),
       save: async () => {
         this.keep()
         await this.saves.send(performance.now(), true)

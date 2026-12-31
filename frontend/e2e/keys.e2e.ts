@@ -22,7 +22,7 @@ test('on a computer buttons show their keys, and each key does one thing', async
           .map((it) => (it as HTMLElement).dataset.key),
       )
   const keys = await shown()
-  expect(keys).toEqual(expect.arrayContaining(['P', 'Q', 'M', '1']))
+  expect(keys).toEqual(expect.arrayContaining(['P', 'Q', 'N', '1']))
   expect(new Set(keys).size).toBe(keys.length)
   const badge = await page
     .locator('.play-open')
@@ -34,6 +34,24 @@ test('on a computer buttons show their keys, and each key does one thing', async
   await expect(map).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(map).toHaveCount(0)
+
+  // The apps have keys too, and no button for them stands on the page.
+  const phone = page.locator('.phone')
+  await page.keyboard.press('j')
+  await expect(page.getByRole('dialog', { name: 'Aufgaben' })).toBeVisible()
+  await page.keyboard.press('j')
+  await expect(phone).toHaveCount(0)
+  await page.keyboard.press('m')
+  await expect(page.locator('.phone-open span')).toHaveText('Ohne Musik')
+  await expect(phone).toHaveCount(0)
+  await page.keyboard.press('p')
+  const sound = page.locator('[data-app=sound]')
+  await expect(sound).toContainText('Ohne Musik')
+  await expect(sound).toHaveAttribute('data-key', 'M')
+  await page.keyboard.press('m')
+  await expect(sound).toContainText('Ton aus')
+  await page.keyboard.press('p')
+  await expect(page.locator('.hud-place button, .hud-sound')).toHaveCount(0)
 
   await page.keyboard.press('1')
   await expect(page.getByRole('dialog', { name: 'Aufgaben' })).toBeVisible()

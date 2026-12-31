@@ -26,7 +26,8 @@ export function setUp(start: () => void, time: () => string) {
   clock = time
 }
 
-export const phoneShown = () => !!shown
+/** What is on the screen now: another object for everything that was opened. */
+export const onScreen = (): object | undefined => shown
 
 /** Puts the phone away, whatever it shows. */
 export function putAway() {
@@ -82,6 +83,9 @@ export function onPhone(
   phone.setAttribute('aria-label', title)
   phone.classList.toggle('phone-start', start)
   find('h2').textContent = title
+  // The phone is the window now, and has the name.
+  content.removeAttribute('role')
+  content.removeAttribute('aria-label')
   find('.phone-screen').append(content)
   find('.phone-back').hidden = start
   const back = () => (start ? putAway() : home?.())

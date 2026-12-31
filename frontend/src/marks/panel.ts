@@ -12,6 +12,7 @@ export function choosePlant(
   const { find, close } = dialog(
     'Einpflanzen',
     '<div class="camp-dishes camp-plants"></div>',
+    true,
   )
   find('.camp-plants').append(
     ...plantsFor(season).map((what) => {

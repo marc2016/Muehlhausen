@@ -2,6 +2,7 @@ import { Core, type Game, WEBGL } from 'phaser'
 
 import { session } from '../account/account'
 import type { Part } from '../admin/menu'
+import { putAway } from '../phone/case'
 import { fetchServerInfo } from '../server'
 import { recall, remember } from '../storage'
 import { errors } from './errors'
@@ -162,10 +163,7 @@ export function createDebug(
       else {
         open()
         // On a phone the menu would cover the display.
-        section
-          .closest('.notes')
-          ?.querySelector<HTMLElement>('.notes-close')
-          ?.click()
+        putAway()
       }
       label()
     }

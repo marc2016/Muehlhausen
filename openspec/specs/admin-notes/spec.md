@@ -10,7 +10,7 @@ Defines how admins leave notes at a place in the village, who may do it, where t
 The game SHALL let an admin write a note while walking through the village, and SHALL keep with it the position on the map in metres, the street, the direction the player faces, the time and the version of the game.
 
 #### Scenario: Something is missing
-- **WHEN** an admin presses "Notiz", writes "Hier fehlt eine Bank" and saves
+- **WHEN** an admin opens "Notiz" on the phone, writes "Hier fehlt eine Bank" and saves
 - **THEN** the note is kept with the place where the player stood when the panel was opened
 
 #### Scenario: Typing letters that also steer

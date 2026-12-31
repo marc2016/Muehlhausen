@@ -95,6 +95,7 @@ import {
 } from './map/player'
 import { FELLABLE } from './marks/kinds'
 import { Marks, stageAt, type Stage } from './marks/marks'
+import { choosing } from './camp/panel'
 import { choosePlant } from './marks/panel'
 import { chooseToy } from './toys/panel'
 import { firstOf, reachOf, type ToyKind, Toys } from './toys/toys'
@@ -834,7 +835,6 @@ export class MapScene extends Scene {
     this.input.keyboard!.on('keyup-T', this.letGo, this)
     // Whoever leaves the page may let go of the key unseen.
     addEventListener('blur', this.letGo)
-    this.input.keyboard!.on('keydown-Z', this.openCamp, this)
     this.input.keyboard!.on('keydown', this.doKey, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
@@ -883,7 +883,6 @@ export class MapScene extends Scene {
       this.online.onBalls = (news, self) =>
         this.football.hear(news, self, performance.now())
       const chat = (this.chat = createChat(
-        document.querySelector('.hud-place')!,
         (text) => this.online?.say(text) ?? false,
         // The player may be in a house, which is a scene of its own.
         () => {
@@ -914,7 +913,6 @@ export class MapScene extends Scene {
     }
     if (wantsAdmin()) this.play.account()
     this.removeNotes = createNotes(
-      document.querySelector('.hud-place')!,
       () => this.here(),
       () => this.admin(),
     )
@@ -972,6 +970,7 @@ export class MapScene extends Scene {
       this.fleet.flying ? null : this.fleet.driven,
     )
     if (!this.freight.reaches(this.man)) this.play.closeHold()
+    choosing(this.man)
     const { rain, snow, storm, grey } = this.weather
     Object.assign(this.life.air, {
       season: this.moment.season,
@@ -1468,7 +1467,7 @@ export class MapScene extends Scene {
       () => this.running(),
       () => this.hidden !== undefined,
     )
-    this.removeMenu = createAdminMenu(document.querySelector('.hud-place')!, [
+    this.removeMenu = createAdminMenu([
       // Without an account there is no server to manage.
       ...(session.account ? [areaPart] : []),
       lookPart(() => this.beginLook()),
@@ -4003,7 +4002,6 @@ export class MapScene extends Scene {
     this.input.keyboard?.off('keydown-T', this.grip, this)
     this.input.keyboard?.off('keyup-T', this.letGo, this)
     removeEventListener('blur', this.letGo)
-    this.input.keyboard?.off('keydown-Z', this.openCamp, this)
     this.camping.close()
     this.brewing.close()
     this.campShown.clear()

@@ -8,6 +8,8 @@ export interface App {
   /** The path of its icon, on a grid of 12 by 12. */
   icon: () => string
   colour: string
+  /** Opens it from the keyboard. The app hears a key with a longer name itself. */
+  key?: string
   run: () => void
   /** How much is new or open in it. */
   count?: () => number

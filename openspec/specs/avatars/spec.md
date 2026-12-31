@@ -37,7 +37,7 @@ The server SHALL keep one avatar for each account and SHALL delete it with the a
 - **THEN** the server refuses it with 400 and keeps the former one
 
 ### Requirement: The figure can be changed
-The game SHALL offer the builder in the bag.
+The game SHALL offer the builder on the phone.
 
 #### Scenario: Change in the game
 - **WHEN** a player changes the figure while others are online

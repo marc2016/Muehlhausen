@@ -29,7 +29,7 @@ Signing in on another device SHALL bring the same game there. A game with a secr
 - **THEN** the game goes on where it was saved last
 
 #### Scenario: Old code
-- **WHEN** a player enters the code of an old saved game in the bag
+- **WHEN** a player enters the code of an old saved game in the account on the phone
 - **THEN** that game replaces the present one of the account
 
 #### Scenario: Unknown code

@@ -1,4 +1,5 @@
 import { type Canvas, person } from '../map/art'
+import { onPhone } from '../phone/case'
 import { sheet } from '../sheet'
 import {
   ALL,
@@ -59,23 +60,17 @@ function show(
     )
 }
 
-let open: HTMLElement | undefined
-
-export function closeBuilder() {
-  open?.remove()
-  open = undefined
-}
+let leave = () => {}
+export const closeBuilder = () => leave()
 
 /**
- * Lets the player build their figure. `later` is what the button says that leaves it as
- * it is; `closed` is called in either case.
+ * Lets the player build their figure, in the game on the phone. Before the game there is
+ * no phone: then `before` has what the button says that leaves the figure as it is, and
+ * what comes after it in either case.
  */
-export function openBuilder(later: string, closed: () => void = () => {}) {
+export function openBuilder(before?: { later: string; closed(): void }) {
   closeBuilder()
-  const close = () => {
-    closeBuilder()
-    closed()
-  }
+  const close = () => leave()
   const { panel, say, find } = sheet('Deine Figur', HTML, close),
     stage = find<HTMLCanvasElement>('canvas'),
     tabs = find('.avatar-tabs'),
@@ -171,7 +166,6 @@ export function openBuilder(later: string, closed: () => void = () => {}) {
     side = 0
     update()
   }
-  find('.notes-close').textContent = later
   done.onclick = async () => {
     done.disabled = true
     say('Einen Moment ...')
@@ -186,7 +180,18 @@ export function openBuilder(later: string, closed: () => void = () => {}) {
   }
   panel.classList.add('avatar')
   turnTo(0)
-  open = panel
+  const cancel = find('.notes-close')
+  if (!before) {
+    cancel.remove()
+    leave = onPhone('Figur', panel)
+    return
+  }
+  cancel.textContent = before.later
+  leave = () => {
+    leave = () => {}
+    panel.remove()
+    before.closed()
+  }
   document.body.append(panel)
   done.focus({ preventScroll: true })
 }

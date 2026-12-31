@@ -1,10 +1,10 @@
 import { type Button, createPad } from '../pad/pad'
 import { addApp } from '../phone/apps'
 import { createPhone } from '../phone/phone'
-import { createSwitch } from '../sound/switch'
+import { addSound } from '../sound/switch'
 import type { GameMap } from './map'
 import { actionIcon } from './action-icons'
-import { actionKeys, notForGame, shortcut, showKey } from './action-keys'
+import { actionKeys, notForGame, showKey } from './action-keys'
 import { MiniMap, type Shows } from './minimap'
 import { type Guide, VillageMap } from './village'
 
@@ -106,12 +106,13 @@ export function createHud(
   )
   showKey(zooms[0], '+')
   showKey(zooms[1], '-')
-  const removeKey = shortcut(hud.querySelector('.hud-map')!, 'N')
-  const removeSwitch = createSwitch(hud.querySelector('.hud-map')!)
+  showKey(hud.querySelector('.hud-map')!, 'N')
+  const removeSound = addSound()
   const pad = createPad(hud)
   const removeApp = addApp({
       id: 'map',
       colour: '#3f7fc0',
+      key: 'N',
       order: 1,
       label: () => 'Karte',
       icon: () => 'M1 2h3v8H1zM5 3h2v8H5zM8 2h3v8H8z',
@@ -191,8 +192,7 @@ export function createHud(
       clearTimeout(read)
       removePhone()
       removeApp()
-      removeSwitch()
-      removeKey()
+      removeSound()
       pad.remove()
       village.remove()
       hud.remove()

@@ -1,6 +1,7 @@
 import { foodIcon } from '../camp/food'
 import { type Beer, BEER_NAMES } from '../brew/beer'
 import { copy } from '../gear/panel'
+import { onPhone } from '../phone/case'
 import type { Game } from './game'
 import {
   balance,
@@ -48,24 +49,21 @@ export function createShopPanel({
   sell,
 }: Actions): ShopPanel {
   const root = document.createElement('div')
-  root.className = 'play'
+  root.className = 'phone-page shop'
   root.innerHTML = `
-    <div class="play-bag shop" tabindex="-1" role="dialog" aria-labelledby="shop-shelf" hidden>
-      <header><strong id="shop-shelf"></strong><span class="shop-coins"></span></header>
-      <div class="shop-goods"></div>
-      <footer><span role="status"></span><button type="button" class="shop-close" data-key="Esc" data-icon="check">Fertig</button></footer>
-    </div>`
+    <header><span role="status"></span><span class="shop-coins"></span></header>
+    <div class="shop-goods"></div>`
   const get = (selector: string) => root.querySelector<HTMLElement>(selector)!,
-    dialog = get('.shop'),
     status = get('[role=status]'),
     list = get('.shop-goods')
-  let open: Shelf | null = null
+  let open: Shelf | null = null,
+    leave = () => {}
 
   /** A tap changes the buttons and does not replace them, so that the focus stays. */
   const buttons = new Map<GoodName, HTMLButtonElement>()
   const refresh = () => {
     const coins = balance(game())
-    get('.shop-coins').replaceChildren(String(coins), copy(picture(COIN), 2))
+    get('.shop-coins').replaceChildren(String(coins), copy(picture(COIN), 1.5))
     get('.shop-coins').setAttribute('aria-label', `${coins} Taler`)
     for (const [name, button] of buttons) {
       const [price] = GOODS[name],
@@ -117,10 +115,8 @@ export function createShopPanel({
   }
   const show = (shelf: Shelf | null) => {
     if (shelf === open) return
-    open = shelf
-    dialog.hidden = !shelf
+    leave()
     if (!shelf) return
-    get('strong').textContent = SHELVES[shelf]
     status.textContent =
       shelf === 'brewing'
         ? 'Antippen zum Kaufen. Bier nehmen wir auch!'
@@ -142,29 +138,19 @@ export function createShopPanel({
       ...(shelf === 'brewing' ? offers() : []),
     )
     refresh()
-    dialog.scrollTop = 0
-    // From here the Tab key goes to the goods.
-    dialog.focus({ preventScroll: true })
+    leave = onPhone(SHELVES[shelf], root, () => (open = null))
+    open = shelf
   }
   // Otherwise the space bar would buy once more instead of jumping.
   root.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest('button')
     if (event.detail) button?.blur()
   })
-  const onKey = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') show(null)
-  }
-  get('.shop-close').onclick = () => show(null)
-  addEventListener('keydown', onKey)
-  document.body.append(root)
   return {
     get shelf() {
       return open
     },
     show,
-    remove() {
-      removeEventListener('keydown', onKey)
-      root.remove()
-    },
+    remove: () => leave(),
   }
 }

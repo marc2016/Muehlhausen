@@ -2,6 +2,7 @@ import type { Input } from 'phaser'
 
 import { type Keys, pressed } from '../controls'
 import { showKey } from '../map/action-keys'
+import { putAway } from '../phone/case'
 import type { Part } from './menu'
 
 /** The arrow keys take so many seconds across the longer side of the view. */
@@ -112,10 +113,7 @@ export const lookPart =
       <p>Die ganze Karte ansehen, ohne zu laufen. Deine Figur bleibt stehen.</p>
       <button type="button" data-icon="eye">Umsehen</button>`
     part.querySelector('button')!.onclick = () => {
-      part
-        .closest('.notes')
-        ?.querySelector<HTMLElement>('.notes-close')
-        ?.click()
+      putAway()
       begin()
     }
     return part
