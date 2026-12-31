@@ -5,7 +5,7 @@
 - [x] 3. Add the choices to the builder
 - [x] 4. Cover older figures, the colour of the beard and riders with tests
 - [x] 5. Look at the builder on phones of all sizes and at the game in the browser
-- [ ] 6. Marc's answer to the pictures
+- [x] 6. Marc's answer to the pictures
 
 ## Workflow follow-up
 
