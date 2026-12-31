@@ -156,6 +156,11 @@ const AHEAD = 20 * M
 export class Passer extends Creature {
   override girth = 9
   readonly person: number
+  /** What this one wears at work, whatever the weather. */
+  private readonly uniform: Look | null
+  /** Where to go before anything else, and how that is going. */
+  private errand: Spot | null = null
+  state: 'walks' | 'there' | 'lost' = 'walks'
   /** The way from one corner to the next, and how far along it the goal is. */
   private from: Corner
   private to: Corner
@@ -181,13 +186,14 @@ export class Passer extends Creature {
     random: () => number,
     from: Corner,
     to: Corner,
-    person: number,
+    person: number | Look,
     air: Air = FAIR,
   ) {
     super(map, random, 0, 0)
     this.from = from
     this.to = to
-    this.person = person
+    this.person = typeof person === 'number' ? person : 0
+    this.uniform = typeof person === 'number' ? null : person
     this.sky = air
     // Dark clouds are a warning too.
     this.raincoat = (air.rain > 0 || air.grey > 0.4) && random() < 0.35
@@ -220,6 +226,36 @@ export class Passer extends Creature {
     this.shy = 25
   }
 
+  /** Is this one on the way to do something? */
+  get busy() {
+    return !!this.errand
+  }
+
+  /** Is this one free to do something for others? */
+  get idle() {
+    return !this.errand && !this.gone && !this.uniform
+  }
+
+  /** Goes to a place, with a word about it. False if there is no way. */
+  send(to: Spot, words: string): boolean {
+    const way = footway(this.map, this, [to])
+    if (!way) return false
+    this.errand = to
+    this.state = 'walks'
+    this.way = [...way, to]
+    this.stuck = 0
+    this.pause = 0
+    this.say(words, 3)
+    return true
+  }
+
+  /** What was to be done there is no longer needed. */
+  release() {
+    this.errand = null
+    this.way = []
+    this.stuck = 0
+  }
+
   /** In the snow everybody dresses warmly, also when an admin made it snow in July. */
   private get clothes(): SeasonName {
     return this.sky.snow > 0.2 ? 'winter' : this.sky.season
@@ -233,17 +269,15 @@ export class Passer extends Creature {
   }
 
   look() {
-    const { person, side, frame, clothes, raincoat, shelter, umbrella } = this
-    return `person${person}${side}${frame}${clothes}${raincoat}${shelter && shelter + umbrella}`
+    const { person, side, frame, clothes, raincoat, shelter, umbrella } = this,
+      { uniform } = this
+    return `person${uniform ? uniform.shirt + uniform.pants : person}${side}${frame}${clothes}${raincoat}${shelter && shelter + umbrella}`
   }
   draw() {
     const { shelter, side, frame } = this,
-      look = dressed(
-        PEOPLE[this.person],
-        this.person,
-        this.clothes,
-        this.raincoat,
-      )
+      look =
+        this.uniform ??
+        dressed(PEOPLE[this.person], this.person, this.clothes, this.raincoat)
     return shelter
       ? sheltered(look, side, frame, this.umbrella!, shelter === 'blown')
       : pose(look, side, frame)
@@ -265,7 +299,7 @@ export class Passer extends Creature {
     this.shy -= seconds
     this.pause -= seconds
     const far = this.distance(man)
-    if (far < 3.5 * M && this.shy <= 0) {
+    if (far < 3.5 * M && this.shy <= 0 && !this.errand) {
       this.say(this.greeting(), 2.5)
       // Nobody stops for a chat in the middle of the street.
       if (this.map.edge(1, this.x, this.y) > 0) this.pause = 2.5
@@ -277,7 +311,12 @@ export class Passer extends Creature {
       return
     }
     const [goal] = this.way
-    if (!goal) return this.advance()
+    if (!goal) {
+      if (!this.errand) return this.advance()
+      this.state = this.distance(this.errand) < 12 ? 'there' : 'lost'
+      this.step = 0
+      return
+    }
     const dx = goal.x - this.x,
       dy = goal.y - this.y,
       left = Math.hypot(dx, dy)
@@ -297,6 +336,11 @@ export class Passer extends Creature {
     // Something has been put in the way: look for another one, and in the end turn back.
     const before = this.stuck
     this.stuck += seconds
+    if (this.errand) {
+      // Near enough to reach the door is good enough.
+      if (this.stuck > 1.5) this.way = []
+      return
+    }
     if (this.stuck > 5) this.back()
     else if (Math.floor(before) < Math.floor(this.stuck)) this.find()
   }

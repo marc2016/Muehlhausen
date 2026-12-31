@@ -302,3 +302,29 @@ test('the weather that an admin chose lies on the streets, too', () => {
   fallen.update(time + 1000)
   expect(fallen.cover(SPACING)).toBe(0)
 })
+
+test('what somebody has taken clears nothing until it is back', () => {
+  const { service, at } = onTheWay(),
+    [v] = service.vehicles
+  service.update(at, null)
+  const count = service.out.length,
+    here = indices.reduce(
+      (best, i) =>
+        Math.hypot(round.x[i] - v.spot.x, round.y[i] - v.spot.y) <
+        Math.hypot(round.x[best] - v.spot.x, round.y[best] - v.spot.y)
+          ? i
+          : best,
+      0,
+    )
+  v.away = true
+  expect(service.out).toHaveLength(count - 1)
+  for (let t = 0; t < 20; t++) service.update(at + t, null)
+  // Ten seconds further on it would have been by now.
+  const ahead = round.time[here] + 10
+  expect(service.age(ahead)).toBeGreaterThan(60)
+  v.away = false
+  expect(service.out).toHaveLength(count)
+  expect(service.age(ahead)).toBeGreaterThan(60)
+  for (let t = 20; t < 30; t++) service.update(at + t, null)
+  expect(service.age(round.time[here] + 25)).toBeLessThan(10)
+})

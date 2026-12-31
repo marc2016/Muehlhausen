@@ -1,5 +1,5 @@
 import { Animal, type Home, homes } from './animals'
-import type { Canvas } from './art'
+import type { Canvas, Look } from './art'
 import { fewer } from './crowd'
 import { bubble, type Car, Creature, seenFrom } from './creatures'
 import { type GameMap, type Item, M } from './map'
@@ -20,9 +20,14 @@ const AWAKE = 20 * M
 const PASSERS = 14
 const NEAR = 5 * M
 const FAR = 50 * M
+/** From so far away somebody comes to help. */
+const HELP = 45 * M
 
 const outside = (view: View, { x, y }: { x: number; y: number }) =>
   Math.max(view.x - x, x - view.x - view.w, view.y - y, y - view.y - view.h)
+
+const far = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+  Math.hypot(a.x - b.x, a.y - b.y)
 
 const nearest = (cars: Car[], { x, y }: Creature) => {
   let best: Car | undefined,
@@ -116,8 +121,11 @@ export class Life {
     this.passers = this.passers.filter((p) => outside(view, p) < FAR * 1.5)
     this.invite(view)
     const cars = car ? [car, ...this.traffic] : this.traffic
-    for (const c of this.creatures)
-      c.update(seconds, man, nearest(cars, c) ?? null)
+    for (const c of this.creatures) {
+      // Whoever comes to help is not scared by those who wait and honk.
+      const all = c instanceof Passer && c.busy ? (car ? [car] : []) : cars
+      c.update(seconds, man, nearest(all, c) ?? null)
+    }
     if (car) this.halt(car)
     else this.pushAside(man)
   }
@@ -142,7 +150,7 @@ export class Life {
 
   /** Somebody gets out of a car and goes on along the street on foot. */
   alight(
-    person: number,
+    person: number | Look,
     at: { x: number; y: number },
     [from, to]: [Corner, Corner],
     words: string,
@@ -150,6 +158,32 @@ export class Life {
     const passer = new Passer(this.map, this.random, from, to, person, this.air)
     passer.start(at, words)
     this.passers.push(passer)
+  }
+
+  /**
+   * Finds somebody nearby who walks to a place, or who comes along out of view.
+   * Null if nobody can get there.
+   */
+  help(to: { x: number; y: number }, view: View, words: string): Passer | null {
+    const near = this.passers
+      .filter((p) => p.idle && p.distance(to) < HELP)
+      .sort((a, b) => a.distance(to) - b.distance(to))
+    for (const p of near.slice(0, 2)) if (p.send(to, words)) return p
+    const from = this.corners
+      .filter((c) => outside(view, c) > NEAR && far(c, to) < 2 * HELP)
+      .sort((a, b) => far(a, to) - far(b, to))[0]
+    if (!from) return null
+    const next = from.next.find((c) => c.lively) ?? from.next[0],
+      person = Math.floor(this.random() * PEOPLE.length),
+      passer = new Passer(this.map, this.random, from, next, person, this.air)
+    if (!passer.send(to, words)) return null
+    this.passers.push(passer)
+    return passer
+  }
+
+  /** Somebody is no longer on foot. */
+  board(passer: Passer) {
+    this.passers = this.passers.filter((p) => p !== passer)
   }
 
   /** Lets new passers-by start at street corners, out of view once the map is open. */

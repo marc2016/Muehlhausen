@@ -44,6 +44,10 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   beet: 'deepHorn',
   telehandler: 'horn',
   bicycle: 'bell',
+  postBike: 'bell',
+  parcelVan: 'horn',
+  gritter: 'deepHorn',
+  smallGritter: 'deepHorn',
 }
 
 /** What the ears need of the weather. */
@@ -194,8 +198,7 @@ export class Ears {
   private ride(seconds: number, { driven, jumping }: Driven) {
     const { sound } = this
     if (driven !== this.driven) {
-      const kind = (driven ?? this.driven)!.kind,
-        light = kind === 'bicycle' || kind === 'skateboard'
+      const { light } = (driven ?? this.driven)!.size
       sound.effect(light ? 'mount' : 'carDoor', 0.8)
       if (!driven) sound.motor(null)
     } else if (driven) {
@@ -216,7 +219,7 @@ export class Ears {
       ? 0.4 + (0.6 * pace) / driven.size.speed
       : pace / driven.size.speed
     sound.motor(driven.kind, jumping ? 0 : work)
-    if (driven.kind !== 'bicycle') return
+    if (driven.kind !== 'bicycle' && driven.kind !== 'postBike') return
     this.way += pace * seconds
     if (this.way < TICK) return
     this.way %= TICK
