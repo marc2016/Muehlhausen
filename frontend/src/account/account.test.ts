@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { session, signIn, signOut, whoPlays } from './account'
 
-const ANNA = { id: 7, name: 'Anna', role: 'player' }
+const ANNA = { id: 7, name: 'Anna', role: 'player', hasAddress: true }
 
 let stored: Map<string, string>
 beforeEach(() => {
@@ -24,10 +24,13 @@ const answer = (status: number, text: string | null) =>
 test('the server says who plays', async () => {
   answer(200, JSON.stringify({ account: null, registration: true }))
   expect(await whoPlays()).toBe('out')
-  expect(session).toEqual({ account: null, registration: true })
-  answer(200, JSON.stringify({ account: ANNA, registration: false }))
+  expect(session).toEqual({ account: null, registration: true, mail: false })
+  answer(
+    200,
+    JSON.stringify({ account: ANNA, registration: false, mail: true }),
+  )
   expect(await whoPlays()).toBe('in')
-  expect(session).toEqual({ account: ANNA, registration: false })
+  expect(session).toEqual({ account: ANNA, registration: false, mail: true })
 })
 
 test.each([
@@ -57,7 +60,7 @@ test('who was signed in goes on with their game while the server is away', async
 
 test('a refusal becomes a sentence', async () => {
   answer(401, '{"error":"wrong"}')
-  await expect(signIn('Anna', 'x')).rejects.toThrow('Name oder Passwort')
+  await expect(signIn('Anna', 'x')).rejects.toThrow('Anmeldung stimmt nicht')
   answer(403, '{"error":"blocked"}')
   await expect(signIn('Anna', 'x')).rejects.toThrow('gesperrt')
   answer(502, '<html>')

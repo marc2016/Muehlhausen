@@ -11,6 +11,10 @@ export default defineConfig({
     proxy: { '/api': { target: 'http://localhost:8080', ws: true } },
   },
   build: {
+    // The game, the area for admins, and the page for links in mails.
+    rolldownOptions: {
+      input: ['index.html', 'admin/index.html', 'konto/index.html'],
+    },
     // Phaser alone is larger than Vite's default warning limit.
     chunkSizeWarningLimit: 2000,
   },

@@ -28,3 +28,18 @@ muehlhausen:
   # Whoever is signed in and enters this code becomes an admin. Requests for notes may
   # also carry it instead of a session. Empty: neither is possible.
   admin-code: ${MUEHLHAUSEN_ADMIN_CODE:}
+  # Mails: links for forgotten passwords and what admins write. Without the first two there
+  # are none. These are not Spring's own settings, because those would report the server as
+  # unhealthy whenever the mail server is away.
+  mail:
+    # The address of the game as players type it. Links in mails begin with it.
+    public-url: ${MUEHLHAUSEN_PUBLIC_URL:}
+    host: ${MUEHLHAUSEN_MAIL_HOST:}
+    # 465 encrypts from the start, every other port with STARTTLS.
+    port: ${MUEHLHAUSEN_MAIL_PORT:587}
+    # Only for a mail server on the same machine or for trying it out.
+    tls: ${MUEHLHAUSEN_MAIL_TLS:true}
+    user: ${MUEHLHAUSEN_MAIL_USER:}
+    password: ${MUEHLHAUSEN_MAIL_PASSWORD:}
+    # The sender. Empty: the user, if that is an address.
+    from: ${MUEHLHAUSEN_MAIL_FROM:}
