@@ -40,6 +40,5 @@ test('buses stop at the station in both directions, off the railway', () => {
           expect(track.locate(x, y).far).toBeGreaterThan(5 * M)
       }
     }
-    console.log(stops.map(({ stop }) => stop.name).join(', '))
   }
 })
