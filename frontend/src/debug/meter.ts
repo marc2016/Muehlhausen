@@ -6,6 +6,7 @@ export const PARTS = [
   'Boden',
   'Häuser und Dinge',
   'Licht, Wasser, Schnee',
+  'Namen',
   'Minikarte',
   'Übriges Spiel',
   'Ausgabe',
