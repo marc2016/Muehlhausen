@@ -3725,6 +3725,27 @@ body:has(.play-bag:not([hidden])) .chat-new {
   }
 }
 
+/* Without their text, the icons of these buttons stand in the middle. */
+@media (pointer: coarse),
+  (max-width: 600px),
+  (max-height: 480px) and (orientation: landscape) {
+  .play .phone-open,
+  .play .play-open,
+  .play .quick-open {
+    justify-content: center;
+  }
+
+  /* The key goes into the corner, so that it does not push the icon aside. */
+  .play .phone-open::after,
+  .play .play-open::after,
+  .play .quick-open::after {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    padding: 1px 2px 0;
+  }
+}
+
 /* The smallest phones. */
 @media (max-width: 340px) {
   .avatar .avatar-end button,
