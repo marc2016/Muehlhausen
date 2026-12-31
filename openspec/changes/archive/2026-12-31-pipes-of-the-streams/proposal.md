@@ -20,5 +20,5 @@ The wall with the pipe at the Mühlbach stood beside the water and always faced 
 
 ## Impact
 
-- `tools/map/build_map.py`: pipes are barriers of the kind `culvert` instead of things; the map is built again, and some reeds stand in other places.
+- `tools/map/build_map.py`: pipes are barriers of the kind `culvert` instead of things; the map is built again.
 - `frontend/src/map/`: `walls.ts` draws the wall and its opening, `map.ts` lets the water end at it, the old pictures leave `houses.ts`.

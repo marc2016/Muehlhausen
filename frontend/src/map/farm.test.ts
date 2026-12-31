@@ -24,7 +24,9 @@ function reached() {
 }
 
 test('the farm has what its aerial image shows', () => {
-  const looks = world.buildings.flatMap(({ look }) => look ?? []).sort()
+  const looks = world.buildings
+    .flatMap(({ look }) => (look && look !== 'station' ? look : []))
+    .sort()
   expect(looks).toEqual([
     'cows',
     'dung',
