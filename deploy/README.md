@@ -62,7 +62,7 @@ This also helps if no admin knows their password. In the game, the app "Konto" o
 the phone has a field for the code, too.
 
 In the admin area, admins see who plays, make others moderators or admins, rename, block or
-delete accounts, help with forgotten passwords, write mails to players, set the season and
+delete accounts, help with forgotten passwords, write mails to players, give them Taler, set the season and
 the time, read the notes from the game, and stop or allow new accounts. A log shows who
 changed what (kept for 180 days), and when players signed in, changed their account or were
 in the village and for how long (kept for 30 days). Moderators see the players and can only mute and block them.

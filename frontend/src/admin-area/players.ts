@@ -1,4 +1,11 @@
-import { type Role, ROLES, session, type User, users } from '../account/account'
+import {
+  MOST_COINS,
+  type Role,
+  ROLES,
+  session,
+  type User,
+  users,
+} from '../account/account'
 import {
   attempt,
   button,
@@ -173,6 +180,7 @@ function openPlayer(user: User, changed: () => void) {
           ? [
               fact('E-Mail', addressOf(user)),
               fact('Neuigkeiten', user.news ? 'ja' : 'nein'),
+              fact('Geschenkt', count(user.gifted, 'Taler', 'Taler')),
             ]
           : []),
       ),
@@ -183,8 +191,52 @@ function openPlayer(user: User, changed: () => void) {
               { className: 'empty' },
               'Das bist du. Dein eigenes Konto änderst du unter Einstellungen.',
             ),
+            ...(self.role === 'admin' ? [gift()] : []),
           ]
         : actions()),
+    )
+  }
+
+  const gift = () => {
+    const coins = h('input', {
+        type: 'number',
+        inputMode: 'numeric',
+        min: '1',
+        max: String(MOST_COINS),
+        step: '1',
+        value: '50',
+        required: true,
+      }),
+      give = h('button', { 'data-icon': 'coin' }, 'Schenken')
+    return h(
+      'section',
+      {},
+      h('h3', {}, 'Taler schenken'),
+      h(
+        'p',
+        {},
+        'Wer gerade im Dorf ist, bekommt sie sofort, sonst beim nächsten Besuch.',
+      ),
+      h(
+        'form',
+        {
+          className: 'inline',
+          onsubmit: (event: Event) => {
+            event.preventDefault()
+            const n = +coins.value
+            void change(
+              give,
+              async () => {
+                await users.give(user.id, n)
+                user.gifted += n
+              },
+              `${user.name} bekommt ${count(n, 'Taler', 'Taler')}.`,
+            )
+          },
+        },
+        field('Wie viele', coins),
+        give,
+      ),
     )
   }
 
@@ -320,6 +372,7 @@ function openPlayer(user: User, changed: () => void) {
           rename,
         ),
       ),
+      gift(),
       h(
         'section',
         {},

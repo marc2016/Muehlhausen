@@ -170,6 +170,10 @@ class Village extends TextWebSocketHandler {
     record Welcome(String type, int id) {
     }
 
+    /** How many Taler admins ever gave the player. Whoever knows of fewer has just been given some. */
+    record Gifts(String type, long gifts) {
+    }
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Position(int id, double x, double y, int side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses, Inside inside, Freight freight) {
     }
@@ -261,6 +265,7 @@ class Village extends TextWebSocketHandler {
     private final Chat chat;
     private final Friends friends;
     private final Balls balls;
+    private final Accounts accounts;
     private final Map<String, Player> players = new ConcurrentHashMap<>();
     private final AtomicInteger lastId = new AtomicInteger();
     /** The list that was sent last. Only the scheduler's thread uses it. */
@@ -268,6 +273,7 @@ class Village extends TextWebSocketHandler {
     private List<Look> sentLooks = List.of();
 
     Village(JsonMapper json, VillageTime time, Avatars avatars, Marks marks, Chat chat, Friends friends, Balls balls,
+        Accounts accounts,
         @Value("${muehlhausen.max-players}") int maxPlayers) {
         this.json = json;
         this.time = time;
@@ -276,6 +282,7 @@ class Village extends TextWebSocketHandler {
         this.chat = chat;
         this.friends = friends;
         this.balls = balls;
+        this.accounts = accounts;
         this.maxPlayers = maxPlayers;
     }
 
@@ -317,6 +324,10 @@ class Village extends TextWebSocketHandler {
         send(player, new TextMessage(json.writeValueAsString(new Welcome("welcome", player.id))));
         send(player, timeMessage());
         send(player, new TextMessage(json.writeValueAsString(balls.all())));
+        long gifts = accounts.gifted(accountOf(player));
+        if (gifts > 0) {
+            send(player, giftsMessage(gifts));
+        }
         for (Marks.News news : marks.all()) {
             send(player, new TextMessage(json.writeValueAsString(news)));
         }
@@ -518,6 +529,20 @@ class Village extends TextWebSocketHandler {
                 player.name = name;
             }
         }
+    }
+
+    /** An admin gave a player Taler; they have this many gifts now. */
+    void give(long account, long gifts) {
+        TextMessage message = giftsMessage(gifts);
+        for (Player player : players.values()) {
+            if (accountOf(player) == account) {
+                send(player, message);
+            }
+        }
+    }
+
+    private TextMessage giftsMessage(long gifts) {
+        return new TextMessage(json.writeValueAsString(new Gifts("gifts", gifts)));
     }
 
     private static long accountOf(Player player) {

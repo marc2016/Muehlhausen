@@ -92,6 +92,18 @@ class Accounts {
         return database.sql("select registration_open from setting").query(Boolean.class).single();
     }
 
+    /** Gives the player Taler and returns how many they were ever given. */
+    long give(long id, int coins) {
+        return database.sql("update account set gifted = gifted + ? where id = ? returning gifted").param(coins)
+            .param(id).query(Long.class).optional()
+            .orElseThrow(() -> new Refusal(HttpStatus.NOT_FOUND, "unknown"));
+    }
+
+    /** How many Taler the player was ever given. */
+    long gifted(long id) {
+        return database.sql("select gifted from account where id = ?").param(id).query(Long.class).optional().orElse(0L);
+    }
+
     void setRegistrationOpen(boolean open) {
         database.sql("update setting set registration_open = ?").param(open).update();
     }

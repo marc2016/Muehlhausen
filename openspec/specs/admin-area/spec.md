@@ -72,3 +72,14 @@ Admins and moderators SHALL be able to open the admin area over the running game
 
 - **WHEN** a player who is neither admin nor moderator opens the account
 - **THEN** there is no way to the admin area
+
+### Requirement: Give Taler
+Admins SHALL be able to give a player between 1 and 10,000 Taler at once, from the admin menu of the game and from the admin area. Moderators and players SHALL NOT be able to. The log SHALL say who gave how many to whom.
+
+#### Scenario: From the admin menu
+- **WHEN** an admin chooses Anna and 50 Taler in the admin menu
+- **THEN** Anna has 50 Taler more, and the log names the admin, Anna and the 50 Taler
+
+#### Scenario: Moderator
+- **WHEN** a moderator asks the server to give Taler
+- **THEN** it refuses

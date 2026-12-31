@@ -128,6 +128,8 @@ export class Connection {
   onMarks?: (news: MarkNews | null) => void
   /** Hears who has kicked which ball. */
   onBalls?: (news: BallNews, self: number | null) => void
+  /** Hears how many Taler admins ever gave the player. */
+  onGifts?: (gifts: number) => void
   /** Hears the chat. */
   onChat?: (news: ChatNews) => void
   private socket?: WebSocket
@@ -319,11 +321,13 @@ export class Connection {
       | { type: string; id?: number; players?: Player[]; looks?: Dressed[] }
       | (MarkNews & { type: 'marks' })
       | (BallNews & { type: 'balls' })
+      | { type: 'gifts'; gifts: number }
       | ChatNews
       | News,
   ) {
     if (isTime(message)) this.time?.(message)
     else if (isChat(message)) this.onChat?.(message)
+    else if ('gifts' in message) this.onGifts?.(message.gifts)
     else if ('balls' in message) this.onBalls?.(message, this.self)
     else if ('marks' in message) this.onMarks?.(message)
     else if (message.type === 'welcome') {
