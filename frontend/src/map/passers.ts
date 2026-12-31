@@ -70,6 +70,7 @@ export const PEOPLE: Look[] = [
     apron: true,
   },
 ]
+const WARNINGS = ['Hömma!', 'Vorsicht!', 'Ey, langsam!']
 const GREETINGS = [
   'Moin!',
   'Tach!',
@@ -186,6 +187,11 @@ export class Passer extends Creature {
   }
   draw() {
     return person(PEOPLE[this.person], this.side, this.frame)
+  }
+
+  protected override startled() {
+    if (this.words) return
+    this.say(WARNINGS[Math.floor(this.random() * WARNINGS.length)], 2)
   }
 
   protected live(seconds: number, man: Walker) {

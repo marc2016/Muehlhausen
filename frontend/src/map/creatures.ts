@@ -1,6 +1,6 @@
 import { type Canvas, type Ctx, disc, mk, outline, put, R } from './art'
 import type { GameMap } from './map'
-import type { Side, Walker } from './player'
+import { fits, type Side, type Walker } from './player'
 
 // Pixel art of the animals and of the bubbles in which they and passers-by speak.
 
@@ -243,6 +243,32 @@ export function bubble(text: string): Canvas {
   return outline(c)
 }
 
+/** The vehicle that the player drives; only what creatures need to know of it. */
+export interface Car {
+  x: number
+  y: number
+  angle: number
+  speed: number
+  size: { length: number; width: number }
+}
+/** So fast creatures get out of the way, in units per second. */
+const LEAP = 120
+
+/** Where someone is from a car: how far before its front and beside its middle. */
+export function seenFrom(car: Car, { x, y }: { x: number; y: number }) {
+  const way = car.speed < 0 ? -1 : 1,
+    c = Math.cos(car.angle) * way,
+    s = Math.sin(car.angle) * way,
+    dx = x - car.x,
+    dy = y - car.y
+  return {
+    ahead: dx * c + dy * s - car.size.length / 2,
+    beside: dy * c - dx * s,
+    /** The direction in which `beside` grows. */
+    aside: { x: -s, y: c },
+  }
+}
+
 /** Something that lives on the map and moves by itself. */
 export abstract class Creature implements Walker {
   readonly map: GameMap
@@ -271,12 +297,48 @@ export abstract class Creature implements Walker {
   abstract draw(): Canvas
   /** Moves on by `seconds`; the player stands at `man`. */
   protected abstract live(seconds: number, man: Walker): void
+  /** May it stand here? */
+  allowed(x: number, y: number) {
+    return fits(this.map, x, y)
+  }
+  /** What it says when a car comes. */
+  protected startled() {}
 
-  update(seconds: number, man: Walker) {
+  update(seconds: number, man: Walker, car: Car | null = null) {
     if (this.gone) return
     this.speaking -= seconds
     if (this.speaking <= 0) this.words = ''
-    this.live(seconds, man)
+    if (!car || !this.beware(seconds, car)) this.live(seconds, man)
+  }
+  /** Leaps out of the way of a car, or waits until it has passed. */
+  private beware(seconds: number, car: Car) {
+    const pace = Math.abs(car.speed)
+    if (pace < 15) return false
+    const { ahead, beside, aside } = seenFrom(car, this),
+      lane = car.size.width / 2 + 10
+    if (
+      ahead < -car.size.length ||
+      ahead > pace * 0.8 + 10 ||
+      Math.abs(beside) > lane + 6
+    )
+      return false
+    this.step = 0
+    if (Math.abs(beside) > lane) return true
+    this.startled()
+    const near = beside < 0 ? -1 : 1
+    for (const side of [near, -near]) {
+      const dx = aside.x * side,
+        dy = aside.y * side,
+        x = this.x + dx * LEAP * seconds,
+        y = this.y + dy * LEAP * seconds
+      if (!this.allowed(x, y)) continue
+      this.x = x
+      this.y = y
+      this.turn(dx, dy)
+      this.step = 1
+      break
+    }
+    return true
   }
   say(words: string, seconds: number) {
     this.words = words

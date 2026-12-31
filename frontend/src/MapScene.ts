@@ -144,7 +144,7 @@ export class MapScene extends Scene {
       Math.min(0.1, delta / 1000),
       this.man,
       this.view,
-      !!this.fleet.driven,
+      this.fleet.driven,
     )
     this.lookAtClock(time)
     this.play.update()
