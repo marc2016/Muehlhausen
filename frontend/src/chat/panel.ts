@@ -31,13 +31,13 @@ const CIRCLES: Record<
   all: {
     label: 'Alle',
     icon: 'chat',
-    hint: 'Nachricht an alle',
+    hint: 'An alle',
     none: 'Alle im Dorf lesen mit. Gespeichert wird nichts.',
   },
   friends: {
     label: 'Freunde',
     icon: 'friend',
-    hint: 'Nachricht an Freunde',
+    hint: 'An Freunde',
     none: 'Hier lesen nur deine Freunde mit: alle, die du in deinen Kontakten hast und die dich auch in ihren haben. Gespeichert wird nichts.',
   },
 }

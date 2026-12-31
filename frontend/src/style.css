@@ -3463,6 +3463,38 @@ body:has(.play-bag:not([hidden])) .chat-new {
   display: none;
 }
 
+/* The keyboard leaves little room, and the tab still says who reads. */
+.phone-typing .chat .chat-readers {
+  display: none;
+}
+
+/* Held sideways there is only room for the open tab, beside the field. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .phone-typing .chat {
+    display: grid;
+    grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
+    padding-block: 6px;
+  }
+
+  .phone-typing .chat > * {
+    grid-column: 1 / -1;
+  }
+
+  .phone-typing .chat .chat-tabs {
+    grid-row: 4;
+    grid-column: 1;
+  }
+
+  .phone-typing .chat form {
+    grid-row: 4;
+    grid-column: 2;
+  }
+
+  .phone-typing .chat .chat-tabs [aria-pressed='false'] {
+    display: none;
+  }
+}
+
 @media (pointer: coarse),
   (max-width: 600px),
   (max-height: 480px) and (orientation: landscape) {
