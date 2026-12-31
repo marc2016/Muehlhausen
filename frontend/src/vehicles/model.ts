@@ -27,6 +27,7 @@ export const MATERIALS: Record<string, Tones> = {
   rear: ['#ee6a4a', '#d2342c', '#9c221f'],
   white: ['#ffffff', '#ecece4', '#bfc3c4'],
   tube: ['#5a5866', '#3a3844', '#2a2832'],
+  neon: ['#f2f05a', '#e0dc3a', '#b4b024'],
   spray: ['#d8f2fa', '#c4eaf6', '#a8dcec'],
   dung: ['#7a5232', '#60402a', '#46301f'],
   grass: ['#8cc152', '#6fa53f', '#4f8230'],
@@ -93,6 +94,9 @@ function bake(model: Model): Grid {
 
 const grids = new WeakMap<Model, Grid>()
 
+/** How far a shadow moves to the east and south per unit of height. */
+export const SHADOW = [0.35, 0.2]
+
 /** A picture of a vehicle and where the middle of its ground is in it. */
 export interface Picture {
   canvas: Canvas
@@ -102,12 +106,14 @@ export interface Picture {
 
 /**
  * Draws a vehicle that points to one of the headings. As everywhere on the map
- * the ground is seen from above and heights point up the screen.
+ * the ground is seen from above and heights point up the screen. For what flies
+ * the body and its shadow are drawn one by one.
  */
 export function paint(
   model: Model,
   heading: number,
   colours: Record<string, Tones>,
+  only?: 'body' | 'shadow',
 ): Picture {
   let grid = grids.get(model)
   if (!grid) grids.set(model, (grid = bake(model)))
@@ -185,7 +191,7 @@ export function paint(
   q.putImageData(dark, 0, 0)
   const drawn = outline(body, '#241a24'),
     [canvas, p] = mk(drawn.w, drawn.h)
-  p.drawImage(shade, 1, 1, w / 2, h / 2)
-  put(p, drawn, 0, 0)
+  if (only !== 'body') p.drawImage(shade, 1, 1, w / 2, h / 2)
+  if (only !== 'shadow') put(p, drawn, 0, 0)
   return { canvas, dx: reach / 2 + 1, dy: (reach + nz) / 2 + 1 }
 }

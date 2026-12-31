@@ -13,17 +13,36 @@ interface Sort {
   rollAt: number
 }
 
+const CAR: Sort = {
+  idle: 42,
+  full: 125,
+  beat: 0.15,
+  volume: 0.13,
+  dull: 520,
+  roll: 0.05,
+  rollAt: 700,
+}
+const VAN: Sort = { ...CAR, idle: 32, full: 100, beat: 0.3, volume: 0.15 }
+/** The blades beat the air, a dozen times a second. */
+const ROTOR: Sort = {
+  idle: 9,
+  full: 15,
+  beat: 0.95,
+  volume: 0.24,
+  dull: 380,
+  roll: 0.2,
+  rollAt: 900,
+}
+
 /** What runs or rolls. A bicycle only ticks, see Ears. */
 const SORTS: Partial<Record<KindName, Sort>> = {
-  car: {
-    idle: 42,
-    full: 125,
-    beat: 0.15,
-    volume: 0.13,
-    dull: 520,
-    roll: 0.05,
-    rollAt: 700,
-  },
+  car: CAR,
+  police: CAR,
+  doctor: CAR,
+  policeVan: VAN,
+  ambulance: VAN,
+  policeHelicopter: ROTOR,
+  rescueHelicopter: ROTOR,
   tractor: {
     idle: 15,
     full: 34,
