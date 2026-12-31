@@ -155,6 +155,17 @@ Where a path or street crosses a stream with room on both sides, the bridge SHAL
 - **WHEN** a player walks along a path over the Mühlbach
 - **THEN** the player gets across between two handrails
 
+### Requirement: Bridges can be crossed
+Every way that crosses a stream SHALL be passable on foot in both directions. Its sides and the water beside it SHALL still stop the character.
+
+#### Scenario: Follow the Mühlpfad across the Mühlbach
+- **WHEN** the player follows the Mühlpfad across a footbridge
+- **THEN** the character reaches the other side without getting stuck
+
+#### Scenario: Walk against the handrail
+- **WHEN** the player walks against the side of a bridge
+- **THEN** the character stays on the bridge
+
 ### Requirement: Buildings face their street
 Drives, parked cars and front paths SHALL be on the side of a building where its street is, and the other side SHALL face a garden that a player can enter.
 
@@ -267,3 +278,14 @@ Most houses SHALL have bins beside them, and gardens SHALL be decorated with thi
 #### Scenario: Walk past a garden lantern at night
 - **WHEN** a player passes a garden with a lantern at night
 - **THEN** the lantern lights its surroundings
+
+### Requirement: Trees and hedges look leafy
+The crowns of trees and the hedges SHALL consist of overlapping tufts of leaves or needles with light from the top left and shade below, without a visible grid. Trunks SHALL show the bark of their kind.
+
+#### Scenario: Stand below an oak
+- **WHEN** a player stands beside an oak in summer
+- **THEN** its crown has light and dark parts with an edge of leaves, and its trunk has furrowed bark
+
+#### Scenario: Look at a spruce in winter
+- **WHEN** a player looks at a spruce in winter
+- **THEN** snow lies on its boughs, and green needles show below it

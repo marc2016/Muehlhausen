@@ -46,11 +46,15 @@ Buildings, fences, trees, water and the edge of the map SHALL stop a car, and so
 - **THEN** it stops there and can go back
 
 ### Requirement: Cars stand in the village
-Cars SHALL stand in car parks, in front of garages and near the place where the game starts, without blocking the streets. Where a larger model has no room, a small car SHALL stand instead.
+Cars SHALL stand in car parks, in front of garages and near the place where the game starts, without blocking the streets. Where a larger model has no room, a small car SHALL stand instead. Every vehicle with a place of its own, such as the tow trucks and the emergency vehicles, SHALL find room there.
 
 #### Scenario: Start the game
 - **WHEN** a player starts the game
 - **THEN** a car is only a few steps away
+
+#### Scenario: Something new is put on the map
+- **WHEN** a new thing on the map takes the place of a tow truck, a bus or an emergency vehicle
+- **THEN** a test on the real map fails, instead of the vehicle silently missing
 
 ### Requirement: There are many models of cars
 Besides the small car the game SHALL have city cars, estates, saloons, off-roaders, pick-ups, tradesmen's vans, convertibles, sports cars, classic cars and camper vans, each in several colours and without real brands. The player SHALL be able to drive each of them, and they SHALL differ in size, speed and handling. Everyday models SHALL be more common than convertibles, sports cars, classic cars and camper vans.

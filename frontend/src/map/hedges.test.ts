@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 
+import { tufts } from './art'
 import { grow, HEDGES } from './hedges'
 
 const heights = (clumps: { y: number; r: number; low: boolean }[]) =>
@@ -59,4 +60,14 @@ test('hedges that meet are one plant, others differ', () => {
   expect(new Set(apart.map(([p]) => p.plant.kind)).size).toBe(
     Object.keys(HEDGES).length,
   )
+})
+
+test('the leaves of boxes side by side fit together', () => {
+  const whole = tufts(-20, 7, 60, 30, 5, 3),
+    right = tufts(10, 7, 30, 30, 5, 3)
+
+  for (let y = 0; y < 30; y++)
+    expect(right.shade.slice(y * 30, y * 30 + 30)).toEqual(
+      whole.shade.slice(y * 60 + 30, y * 60 + 60),
+    )
 })

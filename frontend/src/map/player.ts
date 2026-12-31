@@ -4,6 +4,11 @@ export const SPEED = 78
 /** What stops the character: the map, and more if the game adds it. */
 export interface Obstacles {
   blocked(x: number, y: number): boolean
+  /**
+   * The same, for many questions about places at most `far` from this one, so that
+   * not each of them has to look at every vehicle.
+   */
+  around?(x: number, y: number, far: number): Obstacles
 }
 
 /** The side the character shows: front, left, right or back. */

@@ -170,6 +170,21 @@ type Placed =
   | { base: number; goal: Goal }
   | { base: number; span: Span }
 
+/** One part of the side of a bridge, from one point to another in units. */
+type Rail = [ax: number, ay: number, bx: number, by: number]
+/** So far from its line the side of a bridge stops everyone, in units. */
+const THICK = 2
+/** So far beside a footbridge one does not fall into the water yet, in units. */
+const DECK = 3
+
+function distanceTo([ax, ay, bx, by]: Rail, x: number, y: number) {
+  const u = bx - ax,
+    v = by - ay,
+    part = ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1),
+    t = Math.max(0, Math.min(1, part))
+  return Math.hypot(ax + u * t - x, ay + v * t - y)
+}
+
 /** From where to where a thing may reach from left to right, in units. */
 function extent(o: Placed): [number, number] {
   if ('f' in o) return [o.f[1] - 20, o.f[1] + 20]
@@ -260,6 +275,8 @@ export class GameMap {
   private readonly changing: Placed[] = []
   /** Square metres that cannot be entered. */
   private readonly solids = new Set<number>()
+  /** The sides of bridges, by the square metres that they touch. */
+  private readonly rails = new Map<number, Rail[]>()
   /** Squares of four metres around the houses, where people mow and plant. */
   private readonly gardens = new Set<number>()
   private laid?: Gardens
@@ -423,7 +440,13 @@ export class GameMap {
               { f: [kind, x, y, dx, dy], base: Math.max(y, y + dy) },
               Math.max(y, y + dy) / M,
             )
-          this.solids.add(Math.floor((y - 2) / M) * this.W + Math.floor(x / M))
+          // A square metre on both sides would close a narrow bridge.
+          if (kind === 'handrail' || kind === 'parapet')
+            this.addRail([x, y, x + dx, y + dy])
+          else
+            this.solids.add(
+              Math.floor((y - 2) / M) * this.W + Math.floor(x / M),
+            )
         }
       }
     const hedges = world.barriers
@@ -2258,6 +2281,23 @@ export class GameMap {
     this.camps = camps
     this.seats = [...this.benches, ...camps.flatMap(seatsAt)]
   }
+  private addRail(rail: Rail) {
+    const [ax, ay, bx, by] = rail,
+      square = (n: number) => Math.floor(n / M)
+    for (
+      let j = square(Math.min(ay, by) - THICK);
+      j <= square(Math.max(ay, by) + THICK);
+      j++
+    )
+      for (
+        let i = square(Math.min(ax, bx) - THICK);
+        i <= square(Math.max(ax, bx) + THICK);
+        i++
+      ) {
+        const key = j * this.W + i
+        this.rails.set(key, [...(this.rails.get(key) ?? []), rail])
+      }
+  }
   blocked(x: number, y: number) {
     // in pixels
     const i = Math.floor(x / M),
@@ -2268,6 +2308,9 @@ export class GameMap {
       i >= this.W ||
       j >= this.H ||
       this.solids.has(j * this.W + i) ||
+      this.rails
+        .get(j * this.W + i)
+        ?.some((rail) => distanceTo(rail, x, y) < THICK) ||
       this.camps.some((camp) => covers(camp, x, y))
     )
       return true
@@ -2277,7 +2320,9 @@ export class GameMap {
     return (
       this.edge(0, x, y) < -2 &&
       this.edge(1, x, y) > 0 &&
-      this.edge(2, x, y) > 1
+      // Narrow footbridges are a little wider for the feet than they look.
+      this.edge(2, x, y) > DECK &&
+      this.walk(x, y) > DECK
     )
   }
   /** The roofs on which presents can be delivered in a part of the map. */

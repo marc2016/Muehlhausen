@@ -138,6 +138,11 @@ canvas {
   font-size: 8px;
 }
 
+/* In one line with the clock. */
+.hud-place .hud-height > span {
+  display: inline;
+}
+
 .hud-place em {
   margin-top: 4px;
   font-size: 8px;
@@ -153,6 +158,8 @@ canvas {
   position: absolute;
   left: 12px;
   bottom: 40px;
+  /* The buttons for what can be done here are on the right. */
+  max-width: calc(var(--wide) - 280px);
   font-size: 8px;
 }
 
@@ -328,6 +335,12 @@ canvas {
   pointer-events: auto;
 }
 
+/* A question comes first. What else is told waits behind it. */
+.play:has(.play-ask:not([hidden])) .play-say,
+body:has(.play-ask:not([hidden])) .notice {
+  display: none;
+}
+
 /* Above the messages of the game, so that neither covers the other. */
 .notice {
   position: fixed;
@@ -338,6 +351,7 @@ canvas {
   width: max-content;
   max-width: min(420px, calc(100vw - 24px));
   padding: 8px 12px;
+  text-align: left;
   transform: translateX(-50%);
   font:
     8px/1.8 'Press Start 2P',
@@ -359,7 +373,8 @@ canvas {
   top: 50%;
   left: 50%;
   width: min(440px, calc(var(--wide) - 24px));
-  max-height: calc(var(--high) - 48px);
+  /* On phones it covers the displays at the top whole and not in part. */
+  max-height: calc(var(--high) - 24px);
   overflow-y: auto;
   transform: translate(-50%, -50%);
   pointer-events: auto;
@@ -516,6 +531,7 @@ canvas {
 }
 
 .village-bar {
+  min-width: min(280px, calc(var(--wide) - 56px));
   display: grid;
   align-self: stretch;
   gap: 8px;
@@ -575,6 +591,63 @@ canvas {
   cursor: pointer;
 }
 
+.village button svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+  shape-rendering: crispEdges;
+}
+
+.village .village-filter,
+.village .village-close {
+  flex: none;
+  padding: 7px;
+}
+
+/* What the maps show; it lies over the map while it is open. */
+.village-layers {
+  position: absolute;
+  z-index: 1;
+  right: 12px;
+  top: 64px;
+  box-sizing: border-box;
+  width: min(300px, calc(100% - 24px));
+  max-height: calc(100% - 76px);
+  overflow-y: auto;
+  padding: 0 10px;
+  background: #f7d592;
+  border: 4px solid #8a4b20;
+  outline: 2px solid #4a2410;
+}
+
+.village-layers[hidden] {
+  display: none;
+}
+
+.village .village-layers button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-top: 2px solid #d9a35a;
+  outline: 0;
+}
+
+.village .village-layers button:first-child {
+  border-top: 0;
+}
+
+.village .village-layers button:focus-visible {
+  outline: 2px solid #4a2410;
+}
+
 .village select {
   flex: 1;
   width: 0;
@@ -596,6 +669,36 @@ canvas {
   outline-color: #fff;
 }
 
+.village .village-size {
+  display: none;
+}
+
+/* A large screen shows a part of the map at its full width; the rest is a scroll away. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .village .village-size {
+    display: block;
+    flex: none;
+  }
+
+  .village:not(.village-whole) .village-map {
+    width: min(1100px, calc(var(--wide) - 56px));
+    height: calc(var(--high) - 198px);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+
+  .village:not(.village-whole) canvas {
+    width: 100%;
+    max-width: none;
+    max-height: none;
+  }
+
+  .village:not(.village-whole) canvas + canvas {
+    inset: 0 0 auto;
+    touch-action: pan-y;
+  }
+}
+
 /* On a phone held sideways the controls stand beside the map. */
 @media (max-height: 480px) and (orientation: landscape) {
   .village {
@@ -606,17 +709,13 @@ canvas {
 
   .village-bar {
     align-content: start;
+    min-width: 0;
     width: 190px;
   }
 
-  .village-bar > div {
+  .village-bar > .village-do {
     flex-direction: column;
     align-items: stretch;
-  }
-
-  .village select {
-    flex: none;
-    width: 100%;
   }
 
   .village canvas {
@@ -1099,6 +1198,8 @@ canvas {
   .pad-right {
     flex-direction: row;
     align-items: flex-end;
+    /* The names below the buttons are wider than the buttons. */
+    gap: 26px;
   }
 
   .pad-shoulder {
@@ -1108,7 +1209,8 @@ canvas {
 }
 
 /* Small screens show only what is needed all the time. The rest is in the menu. */
-.hud-menu {
+.hud-menu,
+.play-open svg {
   display: none;
 }
 
@@ -1121,7 +1223,7 @@ canvas {
   .hud-place .hud-online,
   .hud-place .hud-height > span,
   .hud-credit span,
-  .play .play-open {
+  .play-open span {
     display: none;
   }
 
@@ -1129,6 +1231,10 @@ canvas {
     position: absolute;
     top: 12px;
     right: 12px;
+  }
+
+  .hud-menu,
+  .play .play-open {
     display: grid;
     place-items: center;
     width: 48px;
@@ -1147,7 +1253,9 @@ canvas {
     outline-color: #fff;
   }
 
-  .hud-menu svg {
+  .hud-menu svg,
+  .play-open svg {
+    display: block;
     width: 24px;
     height: 24px;
     fill: currentColor;
@@ -1195,13 +1303,16 @@ canvas {
     font-size: 10px;
   }
 
+  /* The bag is right below the menu, and the way to the errand beside it. */
   .play .play-side {
     top: 72px;
+    flex-direction: row-reverse;
+    align-items: center;
   }
 
   .play .play-way {
     gap: 8px;
-    max-width: calc(var(--wide) - 134px);
+    max-width: calc(var(--wide) - 192px);
     padding: 6px 8px;
     cursor: pointer;
     pointer-events: auto;
@@ -1210,6 +1321,15 @@ canvas {
   .play-arrow {
     width: 16px;
     height: 16px;
+  }
+
+  /* The whole name needs the room of the mini map until the next tap. */
+  .play .play-way.play-wide {
+    position: absolute;
+    top: 0;
+    right: 58px;
+    width: max-content;
+    max-width: calc(var(--wide) - 82px);
   }
 
   /* Only screen readers get it until the player taps the distance. */
@@ -1232,13 +1352,24 @@ canvas {
   }
 
   .notice {
-    top: 228px;
+    top: 154px;
     bottom: auto;
+  }
+
+  /* There is one place for texts. The notice stays, so it waits for the others. */
+  body:has(.play-say:not([hidden])) .notice,
+  body:has(.hud-help:not([hidden])) .notice {
+    display: none;
   }
 
   .play-ask {
     top: 66px;
     bottom: auto;
+  }
+
+  /* They would look out from behind the question. */
+  .play:has(.play-ask:not([hidden])) .play-side {
+    display: none;
   }
 
   .no-map .hud-map,
@@ -1306,6 +1437,13 @@ canvas {
 
 /* Held sideways there is room between the mini map and the errand. */
 @media (max-height: 480px) and (orientation: landscape) {
+  .notice {
+    top: calc(56px + var(--safe-top));
+    left: calc(114px + var(--safe-left));
+    max-width: calc(var(--wide) - 236px);
+    transform: none;
+  }
+
   .hud-help,
   .play-say {
     position: absolute;
@@ -1319,7 +1457,22 @@ canvas {
 
   .hud-place {
     flex-wrap: nowrap;
+    max-width: calc(var(--wide) - 146px);
     white-space: nowrap;
+  }
+
+  /* The bag stands beside the menu, and the way to the errand below both. */
+  .play .play-side {
+    top: 12px;
+    right: 70px;
+  }
+
+  .play .play-way,
+  .play .play-way.play-wide {
+    position: absolute;
+    top: 60px;
+    right: -58px;
+    width: max-content;
   }
 
   /* The answers stand beside the question. */
@@ -1352,6 +1505,17 @@ canvas {
 
 /* The lowest phones have no room below the mini map, so texts go over it. */
 @media (max-height: 500px) and (max-width: 480px) and (orientation: portrait) {
+  .play:has(.play-say:not([hidden])) .play-way {
+    display: none;
+  }
+
+  .notice {
+    top: 12px;
+    left: 12px;
+    max-width: calc(var(--wide) - 88px);
+    transform: none;
+  }
+
   .hud-help,
   .play-say {
     position: absolute;
@@ -1413,6 +1577,12 @@ canvas {
   padding: 4px 0;
 }
 
+/* A long name takes two lines instead of running over the edge. */
+.menu-tiles span {
+  line-height: 1.4;
+  text-align: center;
+}
+
 .menu-shown {
   margin-top: 12px;
 }
@@ -1437,7 +1607,9 @@ canvas {
 }
 
 /* The knob is on the right when the display is shown. */
-.menu-shown button::after {
+.menu-shown button::after,
+.village-layers button::after {
+  flex: none;
   width: 18px;
   height: 18px;
   content: '';
@@ -1447,7 +1619,8 @@ canvas {
   margin-left: 18px;
 }
 
-.menu-shown button[aria-checked='false']::after {
+.menu-shown button[aria-checked='false']::after,
+.village-layers button[aria-checked='false']::after {
   margin: 0 18px 0 0;
   box-shadow: 18px 0 #b98f5a;
 }
@@ -1464,7 +1637,7 @@ canvas {
 @media (max-height: 480px) and (orientation: landscape) {
   .menu {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 3fr 2fr;
     gap: 0 16px;
     width: min(660px, calc(var(--wide) - 20px));
     padding: 8px 12px;
@@ -1478,6 +1651,11 @@ canvas {
 
   .menu .menu-about {
     margin: 0 0 6px;
+  }
+
+  /* With all its tiles the menu still fits without scrolling. */
+  .menu-tiles {
+    grid-template-columns: repeat(4, 1fr);
   }
 
   .menu-shown {
@@ -1635,7 +1813,7 @@ canvas {
 }
 
 /* Held sideways, the figure stands beside the choices. */
-@media (max-height: 480px) {
+@media (max-height: 480px) and (orientation: landscape) {
   .avatar {
     display: grid;
     grid-template: auto auto 1fr auto / 192px 1fr;
@@ -1857,8 +2035,8 @@ canvas {
   overflow-wrap: anywhere;
 }
 
-/* The longest names just fit on the narrowest phones. */
-@media (max-width: 374px) {
+/* The longest names just fit on narrow phones. */
+@media (max-width: 400px) {
   .play .play-devices button {
     gap: 4px;
     padding: 4px;
@@ -1871,7 +2049,7 @@ canvas {
 }
 
 /* On a phone held sideways the buttons stand beside the picture. */
-@media (max-height: 480px) {
+@media (max-height: 480px) and (orientation: landscape) {
   .photo {
     width: max-content;
   }
@@ -2171,5 +2349,13 @@ canvas {
 
   .camp .notes-row {
     margin: 8px 0 0;
+  }
+}
+
+/* Large screens have room for more of the surroundings. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .hud-map canvas {
+    width: 240px;
+    height: 170px;
   }
 }

@@ -4,6 +4,7 @@ import type { Game } from './game'
 import {
   balance,
   COIN,
+  countOf,
   GOODS,
   type GoodName,
   goodsOn,
@@ -18,6 +19,8 @@ import { picture } from './things'
 
 interface Actions {
   game(): Game
+  /** The time in the village, in the UTC fields. */
+  clock(): Date
   /** Buys one piece. Returns whether that was possible. */
   buy(name: GoodName): boolean
 }
@@ -34,7 +37,7 @@ const image = (name: GoodName) =>
     ? copy(foodIcon(name), 2)
     : copy(picture({ name, pixels: PIXELS[name] }), 2.6)
 
-export function createShopPanel({ game, buy }: Actions): ShopPanel {
+export function createShopPanel({ game, clock, buy }: Actions): ShopPanel {
   const root = document.createElement('div')
   root.className = 'play'
   root.innerHTML = `
@@ -72,7 +75,7 @@ export function createShopPanel({ game, buy }: Actions): ShopPanel {
       missing = price - balance(game())
     if (owns(game(), name)) status.textContent = 'Das hast du schon.'
     else if (buy(name)) {
-      const count = isFood(name) ? game().pantry?.[name] : undefined
+      const count = countOf(game(), name)
       status.textContent = `${nameOf(name)} gekauft.${count ? ` Du hast ${count}.` : ''}`
     } else status.textContent = `Dir fehlen noch ${missing} Taler.`
     refresh()
@@ -85,7 +88,7 @@ export function createShopPanel({ game, buy }: Actions): ShopPanel {
     get('strong').textContent = SHELVES[shelf]
     status.textContent = 'Antippen zum Kaufen'
     buttons.clear()
-    for (const name of goodsOn(shelf)) {
+    for (const name of goodsOn(shelf, clock())) {
       const button = document.createElement('button'),
         label = document.createElement('span'),
         price = document.createElement('span')

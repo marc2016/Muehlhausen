@@ -1,5 +1,7 @@
 import {
+  type Bark,
   blob,
+  branches,
   type Canvas,
   type Ctx,
   disc,
@@ -15,6 +17,7 @@ import {
   R,
   type SeasonName,
   tree,
+  trunk,
 } from './art'
 
 // The kinds of broad-leaved trees that grow around Mühlhausen, and the pine.
@@ -28,7 +31,7 @@ interface Kind {
   h: number
   /** Width of the trunk and where it goes into the crown. */
   trunk: [width: number, top: number]
-  bark: [main: string, light: string, dark: string]
+  bark: Bark
   /** Balls of leaves: middle and radius. */
   crown: number[][]
   summer: Leaves
@@ -209,83 +212,6 @@ const coloursOf = (kind: Kind, season: SeasonName): Leaves =>
       ? (kind.summer.map((c) => mix(c, '#cbe56a', 0.32)) as Leaves)
       : kind.summer
 
-function trunk(g: Ctx, k: Kind, seed: number) {
-  const [wide, top] = k.trunk,
-    [main, light, dark] = k.bark,
-    foot = k.h - 1
-  for (let y = top; y < foot; y += 0.5) {
-    const near = Math.max(0, y - foot + 7),
-      w = wide + near * near * 0.12,
-      x = k.w / 2 - w / 2
-    R(g, x, y, w, 0.5, main)
-    R(g, x, y, w * 0.25, 0.5, light)
-    R(g, x + w * 0.72, y, w * 0.28, 0.5, dark)
-  }
-  for (let i = 0; i < wide * 5; i++)
-    R(
-      g,
-      k.w / 2 - wide / 2 + hash(i, seed, 41) * (wide - 1),
-      top + hash(seed, i, 42) * (foot - top - 3),
-      0.5,
-      1 + hash(i, 5, 43) * 2.5,
-      hash(i, 6, 44) < 0.6 ? dark : light,
-    )
-}
-
-/** Bare branches with snow on them. */
-function branches(g: Ctx, k: Kind, seed: number) {
-  const [wide, top] = k.trunk,
-    twig = mix(k.bark[0], '#9a7a68', 0.35)
-  const grow = (x: number, y: number, a: number, l: number, w: number) => {
-    const X = x + Math.cos(a) * l,
-      Y = y + Math.sin(a) * l
-    line(g, x, y, X, Y, w, w > 1.5 ? k.bark[0] : twig)
-    if (w > 2) line(g, x, y, X, Y, 0.5, k.bark[1])
-    if (Math.abs(Math.cos(a)) > 0.35)
-      for (let i = 0; i < l; i += 1.5)
-        R(
-          g,
-          x + Math.cos(a) * i,
-          y + Math.sin(a) * i - 0.5,
-          1.5,
-          0.5,
-          '#f4f9ff',
-        )
-    if (l < 4) return
-    const spread = 0.62 - k.rise * 0.3,
-      next = w > 1 ? w * 0.68 : 0.5
-    grow(X, Y, a - spread * (0.7 + hash(l * 9, x, seed) * 0.6), l * 0.74, next)
-    grow(X, Y, a + spread * (0.7 + hash(x, l * 9, seed) * 0.6), l * 0.72, next)
-  }
-  const mid = k.w / 2,
-    tall = top - 4,
-    up = -Math.PI / 2
-  // The branches of a crown get shorter by about a quarter each time.
-  line(
-    g,
-    mid - wide / 4,
-    top + 4,
-    mid - wide / 4,
-    top * 0.55,
-    wide / 2,
-    k.bark[0],
-  )
-  grow(mid, top * 0.6, up, tall * 0.18, wide * 0.36)
-  const levels = k.rise === 1 ? 6 : 3
-  for (let i = 0; i < levels; i++)
-    for (const side of [-1, 1]) {
-      const lean = 1.15 - k.rise * 0.72 - i * 0.12,
-        y = top + 1 - (i * top * 0.42) / levels - (side > 0 ? 2 : 0)
-      grow(
-        mid,
-        y,
-        up + side * Math.max(0.2, lean),
-        Math.min(tall * 0.27, k.w * 0.23) * (1 - i * 0.08),
-        wide * 0.3,
-      )
-    }
-}
-
 /** Something in the crown: flowers or fruit, only where there are leaves. */
 function dots(
   c: Canvas,
@@ -314,9 +240,12 @@ export function species(
   if (name === 'pine') return pine(season, seed)
   const k: Kind = KINDS[name],
     [c, g] = mk(k.w, k.h)
-  trunk(g, k, seed)
+  trunk(g, k.w / 2, k.trunk[1], k.h - 1, k.trunk[0], k.bark, seed, {
+    smooth: name === 'beech',
+    shaded: season !== 'winter',
+  })
   if (season === 'winter') {
-    branches(g, k, seed)
+    branches(g, k.w, k.trunk, k.bark, k.rise, seed)
     return outline(c, mix(k.bark[2], '#201818', 0.4))
   }
   const leaves = coloursOf(k, season),
@@ -358,7 +287,8 @@ function pine(season: SeasonName, seed: number): Canvas {
   for (let y = 14; y < 91; y += 0.5) {
     const w = 3 + (y / 91) * 3.5 + Math.max(0, y - 87) * 0.6,
       x = 28 + bow(y) - bow(90) - w / 2,
-      low = y > 58
+      // The rough bark of the foot ends in flakes.
+      low = y > 58 + (hash(y * 2, seed, 47) - 0.5) * 9
     R(g, x, y, w, 0.5, low ? '#6d4c38' : '#b06a3e')
     R(g, x, y, 1, 0.5, low ? '#8b6750' : '#d08a55')
     R(g, x + w - 1, y, 1, 0.5, low ? '#4b3427' : '#874c2c')
@@ -372,7 +302,7 @@ function pine(season: SeasonName, seed: number): Canvas {
         low ? '#4b3427' : '#874c2c',
       )
   }
-  const p = ['#1d4a38', '#2c6245', '#467f50', snow ? '#f4f9ff' : '#76a563']
+  const p = ['#1d4a38', '#2c6245', '#467f50', '#76a563']
   for (const [x, y, rx, ry] of [
     [42, 41, 11, 5],
     [14, 35, 12, 5.5],
@@ -381,17 +311,33 @@ function pine(season: SeasonName, seed: number): Canvas {
     [30, 11, 13, 7],
   ]) {
     line(g, 28, y + 9, x, y + 2, 1.5, '#874c2c')
-    pixels(g, x - rx - 2, y - ry - 2, rx * 2 + 4, ry * 2 + 4, (X, Y) => {
-      const dx = (X / 2 - rx - 2) / rx,
-        dy = (Y / 2 - ry - 2) / ry,
-        rag =
-          (noise(X, Y, 5, seed + x) - 0.5) * 0.7 +
-          (hash(X >> 1, Y, y) - 0.5) * 0.3
-      if (dx * dx + dy * dy > 1 + rag) return null
-      const l =
-        1.5 - dy * 1.5 - dx * 0.4 + (hash(X >> 1, Y >> 1, seed) - 0.5) * 1.3
-      return p[Math.max(0, Math.min(3, Math.round(l)))]
-    })
+    const w = rx * 2 + 6,
+      h = ry * 2 + 6,
+      mid = w / 2,
+      cloud = blob(
+        w,
+        h,
+        [
+          [mid - rx * 0.55, h / 2 + 1, ry * 0.85],
+          [mid + rx * 0.55, h / 2 + 1, ry * 0.8],
+          [mid, h / 2, ry * 1.1],
+        ],
+        p,
+        seed + x,
+      )
+    if (snow) {
+      // The snow lies on top, and the needles look out below it.
+      const q = cloud.getContext('2d')!,
+        { data } = q.getImageData(0, 0, cloud.width, cloud.height)
+      pixels(q, 0, 0, w, h, (X, Y) => {
+        const at = (Y: number) =>
+          Y >= 0 && data[(Y * cloud.width + X) * 4 + 3] > 0
+        if (!at(Y)) return null
+        const deep = 4 + Math.round(noise(X, y, 5, seed + x) * 6)
+        return !at(Y - deep) ? '#f8fbff' : !at(Y - deep - 1) ? '#c3d5e8' : null
+      })
+    }
+    put(g, cloud, x - mid, y - h / 2)
   }
   return outline(c, '#17332c')
 }

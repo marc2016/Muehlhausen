@@ -1,10 +1,12 @@
 import { expect, test } from 'vitest'
 
 import { newGame, readGame } from './game'
+import { eat, unwrap } from './pantry'
 import {
   balance,
   bottlesTaken,
   buy,
+  countOf,
   GOODS,
   goodsOn,
   PIXELS,
@@ -61,8 +63,42 @@ test('what a saved game holds of the shop is checked', () => {
 })
 
 test('every good has its place and a picture with rows of one width', () => {
-  const shelves = Object.keys(SHELVES) as Shelf[]
-  expect(shelves.flatMap(goodsOn).sort()).toEqual(Object.keys(GOODS).sort())
+  const always = (Object.keys(SHELVES) as Shelf[])
+      .filter((shelf) => shelf !== 'season')
+      .flatMap((shelf) => goodsOn(shelf, new Date('2027-02-01Z'))),
+    seasonal = new Set<string>()
+  for (let day = 0; day < 1500; day++) {
+    const goods = goodsOn('season', new Date(Date.UTC(2026, 0, 1 + day)))
+    // There is always something, and it fits on the small table.
+    expect(goods.length).toBeGreaterThan(0)
+    expect(goods.length).toBeLessThan(4)
+    for (const name of goods) seasonal.add(name)
+  }
+  expect([...always, ...seasonal].sort()).toEqual(Object.keys(GOODS).sort())
   for (const [name, rows] of Object.entries(PIXELS))
     expect(new Set(rows.map((row) => row.length)).size, name).toBe(1)
+})
+
+test.each([
+  ['2026-12-31', ['rocket', 'gingerbread', 'doughnuts']],
+  ['2027-01-01', ['rocket', 'gingerbread', 'doughnuts']],
+  ['2027-01-20', ['doughnuts']],
+  ['2026-12-24', ['presents', 'gingerbread']],
+  ['2027-03-28', ['easterEggs']],
+  ['2027-06-15', ['strawberries']],
+  ['2027-10-31', ['pumpkins']],
+])('on %s the shop has %s', (day, goods) => {
+  expect(goodsOn('season', new Date(`${day}T12:00Z`))).toEqual(goods)
+})
+
+test('presents hold sweets, and food is eaten piece by piece', () => {
+  const game = rich(1)
+  expect(unwrap(game)).toBeNull()
+  buy(game, 'presents')
+  expect(countOf(game, 'presents')).toBe(1)
+  expect(unwrap(game, () => 0)).toEqual(['chocolate', 3])
+  expect(game.supplies).toEqual({ presents: 0 })
+  expect([eat(game, 'chocolate'), eat(game, 'chocolate')]).toEqual([2, 1])
+  expect([eat(game, 'chocolate'), eat(game, 'chocolate')]).toEqual([0, null])
+  expect(readGame(JSON.parse(JSON.stringify(game)))).toEqual(game)
 })
