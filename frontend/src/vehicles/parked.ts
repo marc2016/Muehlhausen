@@ -1,0 +1,100 @@
+import { hash } from '../map/art'
+import { M, type World } from '../map/map'
+import {
+  distance,
+  type Drive,
+  follow,
+  type Ground,
+  hasRoom,
+  type Motion,
+  rim,
+} from './drive'
+import { type KindName, KINDS } from './kinds'
+
+const DOWN = Math.PI / 2
+
+export interface Vehicle extends Motion {
+  readonly kind: KindName
+  readonly size: Drive
+  /** Which of the colours of its kind. */
+  colour: number
+  /** The trailer it pulls. */
+  tows?: Vehicle
+}
+
+const apart = (a: Vehicle, b: Vehicle) =>
+  rim(a, a.size).every(([x, y]) => distance(b, b.size, x, y) > 3) &&
+  rim(b, b.size).every(([x, y]) => distance(a, a.size, x, y) > 3)
+
+/** Where the vehicles stand when the game starts, the same in every game. */
+export function parked(ground: Ground, world: World): Vehicle[] {
+  const all: Vehicle[] = []
+  /** Adds a vehicle if there is room; the position is in units. */
+  const add = (
+    kind: KindName,
+    x: number,
+    y: number,
+    angle: number,
+    colour: number,
+  ): Vehicle | undefined => {
+    const { size } = KINDS[kind],
+      v: Vehicle = { kind, size, x, y, angle, speed: 0, colour }
+    if (!hasRoom(ground, v, v.size)) return undefined
+    if (!all.every((other) => apart(v, other))) return undefined
+    all.push(v)
+    return v
+  }
+  // At the kerb on the right-hand side, a few steps from the player.
+  if (world.car)
+    add('car', (world.car.x + 1) * M, (world.car.y + 1) * M, -DOWN, 0)
+  // Close to the start stands a tractor that already has its trailer.
+  const first = add('tractor', 827 * M, 756 * M, DOWN, 0)
+  if (first) first.tows = add('tipper', first.x, first.y - 55, DOWN, 0)
+  for (const [kind, x, y] of world.things)
+    if (kind === 'car')
+      add(
+        'car',
+        x * M,
+        (y - 3) * M,
+        (y * 10) & 1 ? DOWN : -DOWN,
+        ((x * 3 + y * 7) | 0) % 6,
+      )
+  const long = KINDS.car.size.length
+  for (const { form, x, y, w, h, back } of world.buildings) {
+    const luck = hash(x, y, 90),
+      front = (y + h) * M
+    if (form === 'garage' && luck < 0.6) {
+      const left = (x + w / 2) * M,
+        // Behind the building where the street is, clear of its roof.
+        top = back ? y * M - long / 2 - 14 : front + long / 2 + 4
+      // A car in front of a garage does not stand on the street.
+      if (!ground.road(left, back ? top - long / 2 : top + long / 2))
+        add('car', left, top, luck < 0.3 ? -DOWN : DOWN, ((luck * 60) % 6) | 0)
+    }
+    if (form === 'scheune' && w >= 13) {
+      const kind = luck < 0.5 ? 'tipper' : 'bales',
+        colour = luck < 0.25 ? 1 : 0,
+        left = (x + w * 0.3) * M
+      // In front of a barn stand a tractor and, hitched or beside it, a trailer.
+      const tractor = add('tractor', left, front + 26, 0, ((luck * 30) % 3) | 0)
+      if (!tractor) continue
+      const trailer: Vehicle = {
+        kind,
+        size: KINDS[kind].size,
+        x: left - 60,
+        y: tractor.y,
+        angle: 0,
+        speed: 0,
+        colour,
+      }
+      const behind = follow(tractor, tractor.size, {
+        at: trailer,
+        size: trailer.size,
+      })
+      tractor.tows =
+        luck < 0.4 ? add(kind, behind.x, behind.y, 0, colour) : undefined
+      if (!tractor.tows) add(kind, left + 70, front + 30, 0, colour)
+    }
+  }
+  return all
+}

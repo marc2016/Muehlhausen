@@ -137,10 +137,17 @@ canvas {
   outline-color: #fff;
 }
 
-.hud-action {
+.hud-actions {
   position: absolute;
   right: 12px;
   bottom: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.hud-action {
   min-height: 48px;
   padding: 8px 14px;
   font: inherit;
@@ -154,10 +161,6 @@ canvas {
 
 .hud-action:focus-visible {
   outline-color: #fff;
-}
-
-.hud-action[hidden] {
-  display: none;
 }
 
 .hud-credit {

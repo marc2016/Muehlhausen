@@ -133,6 +133,7 @@ export class MapScene extends Scene {
     this.input.addPointer(1)
     this.keys = walkKeys(this.input)
     this.input.keyboard!.on('keydown-E', this.act, this)
+    this.input.keyboard!.on('keydown-F', this.couple, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
     this.hud = createHud(this.help(), (by) => this.zoom(by))
@@ -276,7 +277,18 @@ export class MapScene extends Scene {
       fleet.driven = null
       this.hud!.help(this.help())
     }
-    if (!fleet.driven && !fits(fleet, man.x, man.y)) this.enter()
+    if (fleet.driven || fits(fleet, man.x, man.y)) return
+    this.enter()
+    // In something that nobody drives, such as a trailer: out beside it.
+    for (let far = 8; !fleet.driven && far < 200; far += 8)
+      for (let turn = 0; turn < 8; turn++) {
+        const x = man.x + far * Math.cos((turn * Math.PI) / 4),
+          y = man.y + far * Math.sin((turn * Math.PI) / 4)
+        if (!fits(fleet, x, y)) continue
+        man.x = x
+        man.y = y
+        return
+      }
   }
 
   private move(x: number, y: number, seconds: number) {
@@ -287,13 +299,26 @@ export class MapScene extends Scene {
     else ({ x: man.x, y: man.y } = fleet.driven)
   }
 
-  /** The button shows what the key E does here. */
+  /** The buttons do the same as the keys E and F. */
   private offer() {
-    const { fleet, man } = this
-    this.hud!.action(
-      fleet.driven ? 'Aussteigen' : fleet.near(man) ? 'Einsteigen' : null,
-      () => this.act(),
-    )
+    const { fleet, man } = this,
+      list = [],
+      { coupling } = fleet
+    if (coupling)
+      list.push({
+        label: coupling === 'hitch' ? 'Anhängen' : 'Abhängen',
+        run: () => fleet.couple(),
+      })
+    if (fleet.driven || fleet.near(man))
+      list.push({
+        label: fleet.driven ? 'Aussteigen' : 'Einsteigen',
+        run: () => this.act(),
+      })
+    this.hud!.actions(list)
+  }
+
+  private couple() {
+    this.fleet.couple()
   }
 
   private act() {
@@ -312,13 +337,16 @@ export class MapScene extends Scene {
 
   private help() {
     const touch = matchMedia('(pointer: coarse)').matches
-    if (this.fleet.driven)
+    const { driven } = this.fleet
+    if (driven) {
+      const trailer = driven.kind === 'tractor'
       return touch
-        ? 'Finger ziehen zum Fahren, entgegen der Fahrt: bremsen und zurück'
-        : 'Fahren: Pfeiltasten oder WASD. Gegenrichtung: bremsen und zurück. E: aussteigen'
+        ? `Finger ziehen zum Fahren, entgegen der Fahrt: bremsen und zurück.${trailer ? ' Anhänger: rückwärts heranfahren' : ''}`
+        : `Fahren: Pfeiltasten oder WASD. Gegenrichtung: bremsen und zurück. E: aussteigen${trailer ? '. F: Anhänger an- und abhängen, rückwärts heranfahren' : ''}`
+    }
     return touch
       ? 'Finger ziehen zum Laufen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. E: am Auto einsteigen. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. E: einsteigen. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -327,7 +355,7 @@ export class MapScene extends Scene {
     if (this.fleet.driven || this.play.asking) return false
     const door = this.map.door(this.man.x, this.man.y)
     if (!door) return false
-    this.hud!.action(null)
+    this.hud!.actions([])
     const visit: Visit = { ...door, night: this.moment.night > 0.5 }
     this.scene.launch('house', visit)
     this.scene.sleep()
@@ -661,6 +689,7 @@ export class MapScene extends Scene {
     this.events.off(Scenes.Events.WAKE, this.comeOut, this)
     this.scale.off(Scale.Events.RESIZE, this.resize, this)
     this.input.keyboard?.off('keydown-E', this.act, this)
+    this.input.keyboard?.off('keydown-F', this.couple, this)
     this.play.close()
     this.online?.close()
     this.online = undefined

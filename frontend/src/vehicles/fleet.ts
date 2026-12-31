@@ -1,80 +1,32 @@
 import type { GameObjects, Scene } from 'phaser'
 
-import { type Canvas, hash, LACK } from '../map/art'
-import { type GameMap, M, type World } from '../map/map'
+import type { Canvas } from '../map/art'
+import type { GameMap, World } from '../map/map'
 import { fits, type Walker } from '../map/player'
 import { reduce } from '../map/reduce'
 import type { TextureStore } from '../map/textures'
 import { PX } from '../map/zoom'
-import { CAR, CAR_MODELS } from './car'
 import {
   distance,
   drive,
-  type Drive,
+  folded,
+  follow,
   type Ground,
   hasRoom,
-  type Motion,
   place,
+  type Towed,
 } from './drive'
-import { HEADINGS, paint, type Picture, type Tones } from './model'
+import { type Kind, KINDS } from './kinds'
+import { HEADINGS, paint, type Picture } from './model'
+import { parked, type Vehicle } from './parked'
 
 /** From this far away the player can get in, in units. */
 const REACH = 20
 /** Slower than this the player can get out. */
 const SLOW = 25
-const DOWN = Math.PI / 2
 
-const PAINTS = [
-  ...LACK,
-  { m: '#e4e4e0', r: '#fbfbf8', d: '#a9aaa8' },
-  { m: '#9aa0a8', r: '#c0c5cc', d: '#666c76' },
-  { m: '#3c4250', r: '#5a6274', d: '#23272f' },
-].map(({ m, r, d }): Record<string, Tones> => ({
-  paint: [r, m, d],
-  seam: [d, d, d],
-}))
-
-export interface Vehicle extends Motion {
-  size: Drive
-  colour: number
-}
-
-/** Where cars stand when the game starts: car parks, garages and the start. */
-export function parked(ground: Ground, world: World): Vehicle[] {
-  const cars: Vehicle[] = []
-  const add = (x: number, y: number, up: boolean, colour: number) => {
-    const car: Vehicle = {
-      x,
-      y,
-      angle: up ? -DOWN : DOWN,
-      speed: 0,
-      size: CAR,
-      colour,
-    }
-    const free = cars.every(
-      (other) => Math.hypot(other.x - x, other.y - y) > CAR.length + 4,
-    )
-    if (free && hasRoom(ground, car, CAR)) cars.push(car)
-    return car
-  }
-  // At the kerb on the right-hand side, a few steps from the player.
-  if (world.car) add((world.car.x + 1) * M, (world.car.y + 1) * M, true, 0)
-  for (const [kind, x, y] of world.things)
-    if (kind === 'car')
-      add(x * M, (y - 3) * M, !((y * 10) & 1), ((x * 3 + y * 7) | 0) % 6)
-  for (const { form, x, y, w, h, back } of world.buildings) {
-    const luck = hash(x, y, 90),
-      half = CAR.length / 2
-    if (form !== 'garage' || luck > 0.6) continue
-    // On the side of the street; behind the garage clear of its roof.
-    const left = (x + w / 2) * M,
-      top = back ? y * M - half - 14 : (y + h) * M + half + 4
-    // A car in front of a garage does not stand on the street.
-    if (!ground.road(left, back ? top - half : top + half))
-      add(left, top, luck < 0.3, ((luck * 60) % 6) | 0)
-  }
-  return cars
-}
+/** The eye of a trailer has to be this close to the hitch. */
+const COUPLING = 28
 
 /** All vehicles on the map, and the one that the player drives. */
 export class Fleet implements Ground {
@@ -98,12 +50,16 @@ export class Fleet implements Ground {
     this.vehicles = parked(this, world)
   }
 
-  /** Obstacles for everyone else: the map and all vehicles but the driven one. */
+  /** Obstacles for everyone else: the map and all vehicles but those that
+   * the player moves. */
   blocked(x: number, y: number) {
     return (
       this.map.blocked(x, y) ||
       this.vehicles.some(
-        (v) => v !== this.driven && distance(v, v.size, x, y) <= 0,
+        (v) =>
+          v !== this.driven &&
+          v !== this.driven?.tows &&
+          distance(v, v.size, x, y) <= 0,
       )
     )
   }
@@ -116,6 +72,8 @@ export class Fleet implements Ground {
     let best: Vehicle | undefined,
       least = REACH
     for (const v of this.vehicles) {
+      // Nobody can ride in a trailer.
+      if (v.size.eye) continue
       const d = distance(v, v.size, x, y)
       if (d < least) {
         least = d
@@ -141,8 +99,49 @@ export class Fleet implements Ground {
       const brake = 400 * seconds
       v.speed =
         Math.abs(v.speed) <= brake ? 0 : v.speed - Math.sign(v.speed) * brake
-      drive(this, v, v.size, 0, 0, seconds)
-    } else drive(this, v, v.size, x, y, seconds)
+      drive(this, v, v.size, 0, 0, seconds, this.towed)
+    } else drive(this, v, v.size, x, y, seconds, this.towed)
+  }
+
+  private get towed(): Towed | undefined {
+    const at = this.driven?.tows
+    return at && { at, size: at.size }
+  }
+
+  /** What the player can do with a trailer here. */
+  get coupling(): 'hitch' | 'unhitch' | null {
+    const v = this.driven
+    if (!v || Math.abs(v.speed) > SLOW) return null
+    return v.tows ? 'unhitch' : this.trailer() ? 'hitch' : null
+  }
+
+  /** A trailer whose drawbar is at the hitch of the driven vehicle. */
+  private trailer() {
+    const v = this.driven!,
+      { hitch } = v.size
+    if (!hitch) return undefined
+    const [x, y] = place(v, hitch, 0)
+    return this.vehicles.find((t) => {
+      const { eye } = t.size
+      if (!eye || folded(v, t)) return false
+      const [a, b] = place(t, eye, 0)
+      return Math.hypot(a - x, b - y) < COUPLING
+    })
+  }
+
+  couple() {
+    const v = this.driven
+    if (!v || !this.coupling) return
+    if (v.tows) {
+      v.tows = undefined
+      return
+    }
+    // The last bit to the hitch the trailer is pulled by hand.
+    const trailer = this.trailer()!
+    v.tows = trailer
+    const at = follow(v, v.size, this.towed!)
+    if (hasRoom(this, at, trailer.size)) Object.assign(trailer, at)
+    else v.tows = undefined
   }
 
   /** Puts the player beside the vehicle, on the driver's side if there is room. */
@@ -214,13 +213,14 @@ export class Fleet implements Ground {
         ((Math.round((v.angle / Math.PI / 2) * HEADINGS) % HEADINGS) +
           HEADINGS) %
         HEADINGS,
+      kind: Kind = KINDS[v.kind],
       model = v === this.driven ? 'driven' : 'empty',
-      key = `${model},${v.colour},${heading}`
+      key = `${v.kind},${model},${v.colour},${heading}`
     let p = this.pictures.get(key)
     if (!p)
       this.pictures.set(
         key,
-        (p = paint(CAR_MODELS[model], heading, PAINTS[v.colour])),
+        (p = paint(kind[model], heading, kind.colours[v.colour])),
       )
     return p
   }

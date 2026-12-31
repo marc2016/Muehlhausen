@@ -18,7 +18,20 @@ export interface Drive {
   power: number
   /** The radius of its tightest circle. */
   radius: number
+  /** Where a trailer is hitched, along the middle; negative is at the rear. */
+  hitch?: number
+  /** For a trailer: how far its drawbar reaches in front of the axle. */
+  eye?: number
 }
+
+/** A trailer has no speed of its own. */
+export interface Towed {
+  at: Motion
+  size: Drive
+}
+
+/** The sharpest angle between a vehicle and its trailer. */
+const FOLD = 1.15
 
 /** Where a vehicle is and how it moves; all that others need to show it. */
 export interface Motion {
@@ -83,10 +96,28 @@ export function rim(at: Motion, size: Drive): [number, number][] {
 export const hasRoom = (ground: Ground, at: Motion, size: Drive) =>
   rim(at, size).every(([x, y]) => !ground.blocked(x, y))
 
+/** Where the trailer is once the vehicle is at `ahead`: its axle is pulled along. */
+export function follow(ahead: Motion, size: Drive, { at, size: own }: Towed) {
+  const [x, y] = place(ahead, size.hitch!, 0),
+    angle = Math.atan2(y - at.y, x - at.x),
+    eye = own.eye!
+  return {
+    ...at,
+    angle,
+    x: x - Math.cos(angle) * eye,
+    y: y - Math.sin(angle) * eye,
+  }
+}
+
+export const folded = (ahead: Motion, trailer: Motion) =>
+  Math.abs(wrap(ahead.angle - trailer.angle)) > FOLD
+
 /**
  * Drives for `seconds` towards the direction (dx, dy), whose length is at most
  * 1. The vehicle steers there in a curve. A direction behind it means braking
- * and then going backwards. Along an obstacle it slides.
+ * and then going backwards. Along an obstacle it slides. With a trailer the
+ * direction backwards is that of the trailer: the vehicle steers so that it
+ * gets there, which is hard to do by hand.
  */
 export function drive(
   ground: Ground,
@@ -95,6 +126,7 @@ export function drive(
   dx: number,
   dy: number,
   seconds: number,
+  towed?: Towed,
 ) {
   const push = Math.min(1, Math.hypot(dx, dy)),
     top = ground.road(at.x, at.y) ? size.speed : size.offroad
@@ -106,6 +138,11 @@ export function drive(
     const back = Math.abs(off) > (at.speed < -1 ? 1.4 : 2.3)
     if (back) {
       off = wrap(off + Math.PI)
+      if (towed) {
+        const wrong = wrap(Math.atan2(-dy, -dx) - towed.at.angle),
+          bend = Math.max(-0.6, Math.min(0.6, wrong * 1.5))
+        off = wrap(towed.at.angle - bend - at.angle)
+      }
       goal = -0.35 * top * push
     } else goal = top * push * Math.max(0.4, Math.cos(off))
     // While it still rolls the other way, it only brakes.
@@ -132,10 +169,18 @@ export function drive(
       x: at.x + Math.cos(angle) * way,
       y: at.y + Math.sin(angle) * way,
     }
-  if (hasRoom(ground, ahead, size)) {
-    Object.assign(at, ahead)
-    return
+  const go = (next: Motion) => {
+    if (!hasRoom(ground, next, size)) return false
+    if (towed) {
+      const behind = follow(next, size, towed)
+      if (folded(next, behind) && way < 0) return false
+      if (!hasRoom(ground, behind, towed.size)) return false
+      Object.assign(towed.at, behind)
+    }
+    Object.assign(at, next)
+    return true
   }
+  if (go(ahead)) return
   // Slides along what is in the way: a little to one side or turned away.
   const step = Math.abs(way)
   for (const [turn, side] of [
@@ -148,8 +193,7 @@ export function drive(
   ]) {
     const [x, y] = place({ ...at, angle }, way * 0.5, side),
       slid = { ...at, x, y, angle: wrap(at.angle + turn) }
-    if (hasRoom(ground, slid, size)) {
-      Object.assign(at, slid)
+    if (go(slid)) {
       at.speed *= 1 - 2.5 * seconds
       return
     }

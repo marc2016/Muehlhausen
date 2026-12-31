@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import type { World } from '../map/map'
 import { CAR } from './car'
 import { distance, drive, type Ground, hasRoom, type Motion } from './drive'
-import { parked } from './fleet'
+import { parked } from './parked'
 
 const open: Ground = { blocked: () => false, road: () => true }
 const start = (): Motion => ({ x: 0, y: 0, angle: 0, speed: 0 })
