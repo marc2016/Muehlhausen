@@ -67,7 +67,7 @@ the time, read the notes from the game, and stop or allow new accounts. A log sh
 changed what (kept for 180 days), and when players signed in, changed their account or were
 in the village and for how long (kept for 30 days). Moderators see the players and can only mute and block them.
 
-Players can write to each other in the game. Moderators and admins mute somebody for an
+Players can write to each other in the game, to all or only to friends. Moderators and admins mute somebody for an
 hour, a day or 30 days, by a tap on the name in the chat or in the admin area; there they
 also end it early. Messages are not stored, so nobody can read them later.
 
