@@ -11,6 +11,7 @@ import {
   goodsOn,
   PIXELS,
   readShop,
+  receive,
   SHELVES,
   type Shelf,
   takeBottle,
@@ -100,5 +101,16 @@ test('presents hold sweets, and food is eaten piece by piece', () => {
   expect(game.supplies).toEqual({ presents: 0 })
   expect([eat(game, 'chocolate'), eat(game, 'chocolate')]).toEqual([2, 1])
   expect([eat(game, 'chocolate'), eat(game, 'chocolate')]).toEqual([0, null])
+  expect(readGame(JSON.parse(JSON.stringify(game)))).toEqual(game)
+})
+
+test('a gift counts once, however often the server tells of it', () => {
+  const game = rich(1)
+  expect(receive(game, 50)).toBe(50)
+  expect(receive(game, 50)).toBe(0)
+  expect(receive(game, 70)).toBe(20)
+  // A late message from before.
+  expect(receive(game, 50)).toBe(0)
+  expect(balance(game)).toBe(80)
   expect(readGame(JSON.parse(JSON.stringify(game)))).toEqual(game)
 })

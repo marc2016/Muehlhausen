@@ -27,14 +27,15 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * What moderators and admins do with the accounts of others. Moderators block and mute players;
  * everything else is for admins. Nobody can change their own account here, so there is
- * always an admin left.
+ * always an admin left; only Taler they may give to themselves.
  */
 @RestController
 class UserController {
 
     /** Moderators do not see the address. A mute that is over may still stand here. */
     record User(long id, String name, String role, boolean blocked, Instant mutedUntil, Instant createdAt, Instant seenAt,
-        String address, boolean confirmed, boolean news, boolean present, int devices, Instant savedAt) {
+        String address, boolean confirmed, boolean news, boolean present, int devices, Instant savedAt,
+        long gifted) {
     }
 
     record Users(long total, List<User> users) {
@@ -53,6 +54,9 @@ class UserController {
     record Muted(int minutes) {
     }
 
+    record Gift(int coins) {
+    }
+
     record Open(boolean open) {
     }
 
@@ -61,6 +65,7 @@ class UserController {
 
     /** Whoever shall be silent for longer is blocked. */
     private static final int LONGEST_MUTE = 30 * 24 * 60;
+    private static final int MOST_COINS = 10_000;
     private static final int PAGE = 50;
     private static final Map<String, String> ORDERS = Map.of(
         "name", "name_key", "new", "created_at desc, id desc", "seen", "seen_at desc, id desc");
@@ -109,7 +114,8 @@ class UserController {
                 instant(row, "created_at"), instant(row, "seen_at"),
                 isAdmin ? row.getString("mail") : null, isAdmin && row.getBoolean("mail_confirmed"),
                 isAdmin && row.getBoolean("news"),
-                present.contains(row.getLong("id")), row.getInt("devices"), instant(row, "saved_at")))
+                present.contains(row.getLong("id")), row.getInt("devices"), instant(row, "saved_at"),
+                isAdmin ? row.getLong("gifted") : 0))
             .list();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Users(total, users));
     }
@@ -173,6 +179,19 @@ class UserController {
         other(self, id);
         village.rename(id, accounts.rename(id, given.name()));
         log.add(self, "name", id, null);
+    }
+
+    /** Gives a player Taler: at once if they are in the village, or else when they come next. */
+    @PostMapping("/api/users/{id}/gifts")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void give(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @PathVariable long id, @RequestBody Gift given) {
+        Account self = accounts.require(token, Role.ADMIN);
+        if (given.coins() < 1 || given.coins() > MOST_COINS) {
+            throw new Refusal(HttpStatus.BAD_REQUEST, "coins");
+        }
+        village.give(id, accounts.give(id, given.coins()));
+        log.add(self, "gift", id, String.valueOf(given.coins()));
     }
 
     /** Signs the player out on all devices. */

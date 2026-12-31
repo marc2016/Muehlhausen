@@ -55,6 +55,8 @@ export function sentence({ actor, action, target, detail }: Entry): string {
       return `${who} lässt ${them} wieder im Chat schreiben.`
     case 'role':
       return `${who} hat ${whom} die Rolle ${ROLES[detail as Role] ?? detail} gegeben.`
+    case 'gift':
+      return `${who} hat ${actor && actor === target ? 'sich selbst' : whom} ${(+detail!).toLocaleString('de-DE')} Taler geschenkt.`
     case 'name':
       return `${who} hat ${them} umbenannt.`
     case 'password':

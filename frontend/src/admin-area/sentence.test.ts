@@ -24,6 +24,12 @@ test('the log speaks in sentences', () => {
   expect(sentence({ ...entry, action: 'weather', detail: 'regen' })).toBe(
     'Marc hat das Wetter im Dorf auf „Regen“ gestellt.',
   )
+  expect(sentence({ ...entry, action: 'gift', detail: '1500' })).toBe(
+    'Marc hat Anna 1.500 Taler geschenkt.',
+  )
+  expect(
+    sentence({ ...entry, action: 'gift', detail: '5', target: 'Marc' }),
+  ).toBe('Marc hat sich selbst 5 Taler geschenkt.')
   expect(
     sentence({ ...entry, action: 'letter', target: null, detail: 'Fest' }),
   ).toBe('Marc hat die E-Mail „Fest“ verschickt.')

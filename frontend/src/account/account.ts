@@ -26,6 +26,8 @@ export interface User extends Account {
   present: boolean
   devices: number
   savedAt: string | null
+  /** How many Taler admins ever gave the player. Only admins see it. */
+  gifted: number
 }
 
 /** What the server knows about reaching the player by mail. */
@@ -56,6 +58,8 @@ export const session: {
 }
 
 const PATIENCE = 10_000
+/** So many Taler can be given at once. */
+export const MOST_COINS = 10_000
 
 const REASONS: Record<string, string> = {
   name: 'Der Spitzname braucht 3 bis 20 Zeichen: Buchstaben und Ziffern, dazwischen einzelne Leerzeichen, Punkte oder Striche.',
@@ -83,6 +87,7 @@ const REASONS: Record<string, string> = {
   'no-address': 'Zu diesem Konto gibt es keine bestätigte E-Mail-Adresse.',
   'no-mail': 'Der Server kann gerade keine E-Mails verschicken.',
   link: 'Dieser Link gilt nicht mehr. Er wurde schon benutzt oder ist zu alt.',
+  coins: `Möglich sind 1 bis ${MOST_COINS.toLocaleString('de-DE')} ganze Taler auf einmal.`,
   letter: 'Betreff oder Text fehlt oder ist zu lang.',
   nobody: 'Es gibt niemanden, der diese E-Mail bekommen würde.',
 }
@@ -306,6 +311,8 @@ export const users = {
   /** Keeps somebody from writing in the chat; 0 minutes end it. */
   mute: (id: number, minutes: number) =>
     ask<void>('PUT', `users/${id}/muted`, { minutes }),
+  give: (id: number, coins: number) =>
+    ask<void>('POST', `users/${id}/gifts`, { coins }),
   setRole: (id: number, role: Role) =>
     ask<void>('PUT', `users/${id}/role`, { role }),
   newPassword: async (id: number) =>

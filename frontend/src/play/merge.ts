@@ -317,6 +317,9 @@ const RULES: Rules = {
   supplies: counts,
   camp: mergeCamp,
   shop: mergeShop,
+  // The server only counts up, so the higher number is the later one.
+  gifts: ({ mine, theirs }) =>
+    mine === undefined ? theirs : Math.max(mine, theirs ?? 0),
   treasures: mergeTreasures,
   worms: mergeWorms,
   rockets: mergeRockets,
