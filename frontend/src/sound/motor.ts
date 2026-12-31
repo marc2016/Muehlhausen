@@ -37,6 +37,16 @@ const ROTOR: Sort = {
 /** What runs or rolls. A bicycle only ticks, see Ears. */
 const SORTS: Partial<Record<KindName, Sort>> = {
   car: CAR,
+  tiny: { ...CAR, idle: 48, full: 140, volume: 0.11 },
+  estate: CAR,
+  saloon: CAR,
+  offroader: VAN,
+  pickup: VAN,
+  van: VAN,
+  cabrio: CAR,
+  sport: { ...CAR, idle: 36, full: 165, beat: 0.22, volume: 0.17, dull: 760 },
+  classic: { ...CAR, idle: 26, full: 90, beat: 0.45 },
+  camper: { ...VAN, beat: 0.4 },
   police: CAR,
   doctor: CAR,
   policeVan: VAN,
