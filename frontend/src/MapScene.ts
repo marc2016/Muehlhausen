@@ -21,6 +21,7 @@ import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
 import { Snow, snowfall } from './map/snow'
 import { TextureStore } from './map/textures'
+import { Undergrowth } from './map/undergrowth'
 import { PX, type Zoom, zooms } from './map/zoom'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
@@ -78,6 +79,14 @@ const LEVER = {
 const FLIGHT = { start: 'Abheben', land: 'Landen', full: 'Kein Platz' }
 const SIREN = '. L: Blaulicht. H: Martinshorn'
 
+/** What the button for a trailer or for the bed of a tow truck says. */
+const COUPLING = {
+  hitch: 'Anhängen',
+  unhitch: 'Abhängen',
+  load: 'Aufladen',
+  unload: 'Abladen',
+}
+
 /** What the button for the horn says where it is not a horn. */
 const HORN_LABELS: Partial<Record<Effect, string>> = {
   bell: 'Klingeln',
@@ -89,6 +98,7 @@ export class MapScene extends Scene {
   private map!: GameMap
   private man!: Walker
   private life!: Life
+  private undergrowth!: Undergrowth
   private store!: TextureStore
   private fleet!: Fleet
   private ears!: Ears
@@ -191,6 +201,12 @@ export class MapScene extends Scene {
     for (const d of this.map.bridge()) this.showItem(d)
     this.current = this.add.graphics().setDepth(-0.5)
     this.showOverview()
+    this.undergrowth = new Undergrowth(
+      this,
+      this.store,
+      this.map,
+      (x, y) => this.fields.at(x, y).soil !== 'none',
+    )
     this.fleet = new Fleet(this, this.store, this.map, world)
     this.fields = new Fields(this.map)
     this.fieldsView = new FieldsView(this, this.store, this.fields)
@@ -286,6 +302,13 @@ export class MapScene extends Scene {
     this.drawGround()
     this.drawCurrent(time)
     this.drawThings(time)
+    this.undergrowth.update(
+      time,
+      Math.min(0.1, delta / 1000),
+      this.view,
+      this.coarse,
+      this.man,
+    )
     this.drawSnow(delta)
     this.drawLights(delta)
     this.hud.around(this.map, this.man.x, this.man.y, this.signs())
@@ -312,6 +335,7 @@ export class MapScene extends Scene {
     sound.play(season)
     if (season === before.season && advent === before.advent) return
     this.map.setSeason(season, advent)
+    this.undergrowth.clear()
     this.hide(this.overview)
     this.showOverview()
     for (const shown of [...this.ground.values(), ...this.things.values()])
@@ -473,7 +497,7 @@ export class MapScene extends Scene {
       { coupling } = fleet
     if (coupling)
       list.push({
-        label: coupling === 'hitch' ? 'Anhängen' : 'Abhängen',
+        label: COUPLING[coupling],
         button: 'L1',
         run: () => this.couple(),
       })
@@ -627,6 +651,7 @@ export class MapScene extends Scene {
         ? {
             tractor: ' Anhänger: rückwärts heranfahren',
             giant: ' Geräte: rückwärts heranfahren',
+            tow: ' Autos aufladen: rückwärts heranfahren und halten',
           }
         : {
             tractor:
@@ -646,6 +671,8 @@ export class MapScene extends Scene {
             policeVan: SIREN,
             ambulance: SIREN,
             doctor: SIREN,
+            tow: '. F: Auto auf- und abladen, rückwärts heranfahren und halten. H: hupen',
+            kart: '. H: hupen',
           }
       return (
         (touch

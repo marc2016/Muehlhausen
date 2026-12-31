@@ -50,6 +50,7 @@ import {
   wagon,
 } from './implements'
 import { BEACONS, FIRE, fireEngine, FLASHES } from './fire'
+import { KART, kart } from './kart'
 import type { Model, Tones } from './model'
 import { HELICOPTER, helicopter } from './helicopter'
 import {
@@ -63,6 +64,7 @@ import {
   policeVan,
 } from './rescue'
 import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
+import { TOW, towTruck } from './towtruck'
 import { TRACTOR, tractor } from './tractor'
 import { bales, tipper, TRAILER } from './trailer'
 
@@ -91,6 +93,10 @@ export interface Kind {
   up?: Model
   /** What it looks like down while it stands still. */
   rest?: Model
+  /** It has a bed that takes a car. */
+  bed?: true
+  /** A tow truck can take it. */
+  towable?: true
   /** The tones of its blue lights, which flash in turn; the last are off. */
   blue?: Record<string, Tones>[]
   /** Where the two blue lights are: along, across and above the middle. */
@@ -130,6 +136,7 @@ export const KINDS = {
     size: CAR,
     empty: CAR_MODELS.empty,
     driven: [CAR_MODELS.driven],
+    towable: true,
     colours: [
       ...LACK,
       { m: '#e4e4e0', r: '#fbfbf8', d: '#a9aaa8' },
@@ -302,6 +309,24 @@ export const KINDS = {
     beacons: BEACONS,
     colours: [paint({ r: '#f0533c', m: '#cc2a22', d: '#8f1a18' })],
   },
+  tow: {
+    size: TOW,
+    empty: towTruck(false),
+    driven: [towTruck(true)],
+    bed: true,
+    colours: [farm('#ffc24a', '#f09a1c', '#b46c10', RED)],
+  },
+  kart: {
+    size: KART,
+    empty: kart(false),
+    driven: [kart(true)],
+    towable: true,
+    colours: [
+      paint({ r: '#66a8e0', m: '#3f7fc0', d: '#2a5690' }),
+      paint({ r: '#ffffff', m: '#f0eee8', d: '#c8c6c0' }),
+      paint({ r: '#ee6a4a', m: '#d2342c', d: '#9c221f' }),
+    ],
+  },
   bicycle: {
     size: BICYCLE,
     empty: bicycle,
@@ -321,6 +346,7 @@ export const KINDS = {
     size: POLICE,
     empty: policeCar(false),
     driven: [policeCar(true)],
+    towable: true,
     blue: FLASHES,
     beacons: pair(-2, 18),
     colours: [service(SILVER, '#9aa2ae', BLUE)],

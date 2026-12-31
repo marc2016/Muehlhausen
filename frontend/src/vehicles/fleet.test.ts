@@ -311,3 +311,131 @@ test('only what somebody drives has headlights, and they turn with it', () => {
   car.angle = 1
   expect(beams().map((l) => l.angle)).toEqual([1, 1])
 })
+
+/** A tow truck at (500, 500) that points east, and a car behind it. */
+function yard(car: Partial<Vehicle>, wall?: (x: number, y: number) => boolean) {
+  const fleet = meadow(wall),
+    truck: Vehicle = {
+      kind: 'tow',
+      size: KINDS.tow.size,
+      colour: 0,
+      angle: 0,
+      speed: 0,
+      x: 500,
+      y: 500,
+    }
+  Object.assign(fleet.vehicles[0], { x: 420, y: 500, angle: 0, ...car })
+  fleet.vehicles.push(truck)
+  fleet.enter(truck)
+  return { fleet, truck, car: fleet.vehicles[0] }
+}
+const wait = (fleet: Fleet, seconds: number) => {
+  for (let i = 0; i < seconds * 60; i++) {
+    fleet.drive(1, 0, 1 / 60)
+    fleet.tick(1 / 60)
+  }
+}
+
+test('a tow truck pulls a car up, takes it away and puts it down', () => {
+  const { fleet, truck, car } = yard({ y: 515, angle: -1 }),
+    man = walker(0, 0)
+  expect(fleet.coupling).toBe('load')
+  fleet.couple()
+  // The truck stands and nobody gets out until the car is up.
+  wait(fleet, 3)
+  expect(truck.x).toBe(500)
+  expect(car.x).toBeGreaterThan(420)
+  expect(fleet.coupling).toBeNull()
+  fleet.stop()
+  expect(fleet.leave(man)).toBe(false)
+  fleet.enter(truck)
+
+  wait(fleet, 5)
+  expect(truck.x).toBeGreaterThan(550)
+  expect(car.x).toBeCloseTo(truck.x - 14)
+  expect(car.y).toBeCloseTo(truck.y)
+  expect(fleet.near(walker(car.x, car.y + 15))).toBe(truck)
+
+  fleet.stop()
+  for (let i = 0; i < 120; i++) fleet.drive(0, 0, 1 / 60)
+  expect(fleet.leave(man)).toBe(true)
+  expect(fleet.blocked(car.x, car.y)).toBe(true)
+  fleet.enter(truck)
+  expect(fleet.coupling).toBe('unload')
+  fleet.couple()
+  wait(fleet, 4.9)
+  const { x } = truck
+  wait(fleet, 1)
+  expect(truck.x).toBeGreaterThan(x)
+  expect(car.x).toBeCloseTo(x - 84)
+  expect(fleet.near(walker(car.x, car.y + 15))).toBe(car)
+})
+
+test('a tow truck takes no car that is too far away or behind a wall', () => {
+  expect(yard({ x: 300 }).fleet.coupling).toBeNull()
+  expect(yard({ x: 500, y: 440 }).fleet.coupling).toBeNull()
+  expect(yard({}, (x) => Math.abs(x - 446) < 4).fleet.coupling).toBeNull()
+  expect(yard({ kind: 'tractor' }).fleet.coupling).toBeNull()
+})
+
+test('a car that points to the truck backwards stays that way round', () => {
+  const { fleet, truck, car } = yard({ angle: Math.PI })
+  fleet.couple()
+  wait(fleet, 5.1)
+  expect(Math.abs(car.angle - truck.angle)).toBeCloseTo(Math.PI)
+  expect(fleet.ride).toMatchObject({
+    load: { vehicle: 0, part: 1, turned: true },
+  })
+})
+
+test('others see the car go up, away and down again', () => {
+  const a = yard({ y: 510 }),
+    b = yard({ y: 510 })
+  b.fleet.driven = null
+  const show = () => {
+    const { ride, driven } = a.fleet,
+      { x, y } = driven!
+    b.fleet.lend(new Map([[5, { ...walker(x, y), ride }]]), lookOf)
+    expect(b.car.x).toBeCloseTo(a.car.x, 0)
+    expect(b.car.y).toBeCloseTo(a.car.y, 0)
+  }
+  a.fleet.couple()
+  for (let i = 0; i < 12; i++) {
+    wait(a.fleet, 0.5)
+    show()
+  }
+  a.truck.speed = 0
+  a.fleet.couple()
+  for (let i = 0; i < 12; i++) {
+    wait(a.fleet, 0.5)
+    show()
+  }
+  expect(a.truck.load).toBeUndefined()
+  expect(b.truck.load).toBeUndefined()
+  // Who gets into the car has it.
+  expect(b.fleet.near(walker(b.car.x, b.car.y + 15))).toBe(b.car)
+})
+
+test('a truck whose driver is gone finishes on its own', () => {
+  const { fleet, truck, car } = yard({})
+  fleet.driven = null
+  const load = { vehicle: 0, part: 0.7 },
+    guest = { ...walker(500, 500), ride: { vehicle: 1, angle: 0, load } }
+  fleet.lend(new Map([[5, guest]]), lookOf)
+  fleet.lend(new Map(), lookOf)
+  for (let i = 0; i < 180; i++) fleet.tick(1 / 60)
+  expect(truck.load).toMatchObject({ car, part: 1 })
+  // Someone else drives that car in their game.
+  fleet.lend(
+    new Map([[6, { ...walker(300, 300), ride: { vehicle: 0, angle: 0 } }]]),
+    lookOf,
+  )
+  expect(truck.load).toBeUndefined()
+  expect(car.x).toBe(300)
+})
+
+test('a go-kart turns more tightly than a car and is slow on grass', () => {
+  const { kart, car } = KINDS
+  expect(kart.size.radius).toBeLessThan(car.size.radius)
+  expect(kart.size.offroad).toBeLessThan(car.size.offroad)
+})

@@ -170,3 +170,10 @@ Slopes SHALL be shown by banks and by light and shade, on meadows and fields and
 #### Scenario: Walk up the Mühlhauser Berg
 - **WHEN** a player walks up the slope of the Mühlhauser Berg
 - **THEN** the player crosses one bank after another, and a board at the top shows the name and the height of the hill
+
+### Requirement: Trees suit their place
+Broad-leaved trees SHALL be of different kinds that fit where they stand, such as alders at the water, beeches and oaks in woods and fruit trees in gardens, and SHALL show the season of their kind.
+
+#### Scenario: Walk along the Mühlbach
+- **WHEN** a player walks along the Mühlbach
+- **THEN** mostly alders and ashes stand beside the water

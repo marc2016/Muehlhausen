@@ -1,5 +1,7 @@
 import { type Seat, seatsOf } from './bench'
 import type { Lamp } from './darkness'
+import { isPine, treeAt } from './flora'
+import { species } from './foliage'
 import { reduce } from './reduce'
 import {
   mk,
@@ -24,6 +26,7 @@ import {
   auto,
   LACK,
   type Canvas,
+  type Ctx,
   type Rgb,
   type SeasonName,
 } from './art'
@@ -173,6 +176,8 @@ export class GameMap {
   private readonly rows = new Map<number, Placed[]>()
   /** Square metres that cannot be entered. */
   private readonly solids = new Set<number>()
+  /** Squares of four metres around the houses, where people mow and plant. */
+  private readonly gardens = new Set<number>()
   /** Where one can sit. */
   readonly seats: readonly Seat[]
   private sprites = new Map<string, { c: Canvas }>()
@@ -207,6 +212,10 @@ export class GameMap {
     }
     world.buildings.forEach((b, i) => {
       block(b.x, b.y, b.w, b.h)
+      if (b.form === 'haus')
+        for (let v = (b.y - 12) >> 2; v <= (b.y + b.h + 12) >> 2; v++)
+          for (let u = (b.x - 10) >> 2; u <= (b.x + b.w + 10) >> 2; u++)
+            this.gardens.add(v * this.W + u)
       add({ b, i, base: (b.y + b.h) * M }, b.y + b.h)
     })
     if (world.tree)
@@ -1173,7 +1182,7 @@ export class GameMap {
     // Tufts, flowers, stones and leaves, on a grid of the world so that chunks fit together.
     g.save()
     g.translate(-ox, -oy)
-    const step = 15
+    const step = 12
     // They are too small to be seen from far away.
     for (
       let v = Math.floor((oy - 8) / step);
@@ -1236,6 +1245,7 @@ export class GameMap {
           R(g, x + 1, y - 1, 1, 1, S.leaf![0][1])
         }
       }
+    if (coarse < 4) this.litter(g, ox, oy)
     // Manhole covers, drains and cracks on the streets.
     for (let v = Math.floor(oy / 90) - 1; v * 90 < oy + CHUNK + 90; v++)
       for (let u = Math.floor(ox / 90) - 1; u * 90 < ox + CHUNK + 90; u++) {
@@ -1313,6 +1323,45 @@ export class GameMap {
     if (kept.size > (coarse > 2 ? 1500 : coarse > 1 ? 500 : 160))
       kept.delete(kept.keys().next().value!)
     return c
+  }
+  /** Leaves in autumn and petals in spring lie below the trees. */
+  private litter(g: Ctx, ox: number, oy: number) {
+    const { season } = this
+    if (season !== 'herbst' && season !== 'fruehling') return
+    for (const o of this.between(oy - 40, oy + CHUNK + 40)) {
+      if (!('t' in o)) continue
+      const [kind, tx, ty] = o.t,
+        x = tx * M,
+        autumn = season === 'herbst'
+      if (x < ox - 50 || x > ox + CHUNK + 50) continue
+      const name = kind === 'tree' ? treeAt(this, tx, ty) : kind
+      if (
+        autumn
+          ? !['tree', 'blossom'].includes(kind)
+          : !['blossom', 'fruit'].includes(name)
+      )
+        continue
+      const colours = autumn
+        ? (FALLEN[name] ?? FALLEN.maple)
+        : ['#ffe0ea', '#f6b6cb', '#fff6f4']
+      for (let i = 0; i < 46; i++) {
+        const a = hash(i, tx * 10, 121) * 6.28,
+          r = Math.sqrt(hash(ty * 10, i, 122)) * 32,
+          px = half(x + Math.cos(a) * r),
+          py = half(o.base + Math.sin(a) * r * 0.6)
+        // Streets are swept, and the water carries leaves away.
+        if (this.water(px, py) < 1 || (this.paved(px, py) < 0 && i % 4))
+          continue
+        R(
+          g,
+          px,
+          py,
+          i % 3 ? 1 : 1.5,
+          i % 2 ? 0.5 : 1,
+          colours[i % colours.length],
+        )
+      }
+    }
   }
   /** The whole map in plain colours, a pixel for every second metre. */
   overview(): Canvas {
@@ -1496,6 +1545,17 @@ export class GameMap {
     return (this.deck = out)
   }
 
+  /** Is this place, in metres, near a house? */
+  homely(x: number, y: number) {
+    return this.gardens.has((y >> 2) * this.W + (x >> 2))
+  }
+  /** Tells for places in a part of the map whether they are on the railway. */
+  railsNear(x: number, y: number, w: number, h: number) {
+    const rails = this.near(this.world.rails, x, y, w, h, 30)
+    return (px: number, py: number) =>
+      rails.length > 0 && GameMap.along(rails, px, py)[0] < 26
+  }
+
   /** Is there a house nearby? Only there someone puts lights on a fir. */
   private inGarden(x: number, y: number) {
     return this.world.buildings.some(
@@ -1611,7 +1671,6 @@ export class GameMap {
     const v = ((x * 7 + y) | 0) % 6,
       sn = this.season === 'winter',
       names: Record<string, string> = {
-        tree: 'laub',
         spruce: 'tanne',
         willow: 'weide',
         pollard: 'kopfweide',
@@ -1635,13 +1694,16 @@ export class GameMap {
         c: litFir(this.season, v, phase),
         dx: 30,
       }))
+    if (kind === 'tree' || (kind === 'spruce' && isPine(this, x, y))) {
+      const name = kind === 'tree' ? treeAt(this, x, y) : 'pine'
+      return this.sprite(name + v, () => {
+        const c = species(this.season, name, v)
+        return { c, dx: c.w / 2 }
+      })
+    }
     if (names[kind])
       return this.sprite(kind + v, () => ({
-        c: tree(
-          this.season,
-          kind === 'tree' && v === 4 ? 'birke' : names[kind],
-          v,
-        ),
+        c: tree(this.season, names[kind], v),
         dx: 30,
       }))
     if (kind === 'bush')
@@ -1827,7 +1889,7 @@ export class GameMap {
         })
       } else {
         const [k, x, y, names] = o.t
-        if (x * M < cx - 40 || x * M > cx + w + 40 || o.base > cy + h + 80)
+        if (x * M < cx - 40 || x * M > cx + w + 40 || o.base > cy + h + 110)
           continue
         const s = this.thing(k, x, y, names)
         list.push({
@@ -1911,6 +1973,17 @@ export class GameMap {
         }
     return name
   }
+}
+/** Leaves on the ground in autumn */
+const FALLEN: Record<string, string[]> = {
+  maple: ['#c9561f', '#ea8429', '#9c3b1e', '#ffb845'],
+  oak: ['#8f5a26', '#b37c34', '#6b3d1c'],
+  beech: ['#b8621f', '#d98a2f', '#8c3f18'],
+  chestnut: ['#a56a24', '#cc9434', '#5a2a18'],
+  lime: ['#caa82a', '#e8ce48', '#a0801c'],
+  birch: ['#d2912a', '#edb93b', '#ffe06a'],
+  ash: ['#a7a838', '#c9c652', '#84872c'],
+  poplar: ['#c9a62c', '#e6cc4a', '#a3821e'],
 }
 const PAINT = [
   ...LACK,
