@@ -95,6 +95,7 @@ import {
   smallGritter,
 } from './service'
 import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
+import { gliding, hopping, SKATES, skates } from './skates'
 import { SWEEPER, SWEEPER_LIGHTS, SWEEPER_TONES, SWEEPERS } from './sweeper'
 import { TOW, towTruck } from './towtruck'
 import { TRACTOR, tractor } from './tractor'
@@ -453,6 +454,14 @@ export const KINDS = {
     empty: skateboard,
     driven: skating,
     jump: jumping,
+    open: true,
+    colours: LACK.map(paint),
+  },
+  skates: {
+    size: SKATES,
+    empty: skates,
+    driven: gliding,
+    jump: hopping,
     open: true,
     colours: LACK.map(paint),
   },

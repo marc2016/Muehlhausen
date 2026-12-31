@@ -96,8 +96,12 @@ import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
 import { FieldsView } from './farm/view'
 import { FONT } from './TitleScene'
+import { createTodoPanel, type TodoPanel } from './todo/panel'
+import { bottleTasks, Chores, partyTasks } from './todo/chores'
+import { Todo } from './todo/todo'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
+import type { Pocket } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
 import { Loans, type Regular } from './vehicles/loans'
 import { along, Navigation, type Traveller } from './navigation/navigation'
@@ -278,6 +282,9 @@ export class MapScene extends Scene {
   /** The trees that can be felled, by their place in units. */
   private fellable = new Map<string, World['things'][number]>()
   private closePlants?: () => void
+  /** What there is to do now, and the list that shows it. */
+  private todo!: Todo
+  private todoPanel?: TodoPanel
   private felled = 0
   /** What was last looked at, and when to look again. */
   private trees = { version: -1, next: 0 }
@@ -420,6 +427,7 @@ export class MapScene extends Scene {
         this.play.keep()
         this.launch(this.man)
       },
+      ride: (what) => this.rideOff(what),
     })
     this.play = new Play(
       this.map,
@@ -585,6 +593,7 @@ export class MapScene extends Scene {
       layers: () => this.layers,
       setLayer: (name, shown) => (this.layers = setLayer(name, shown)),
     })
+    this.listTasks()
     this.nextLook = 0
     this.hud.online(null)
     // Without an account there is no server, or it would not let the player in.
@@ -672,6 +681,7 @@ export class MapScene extends Scene {
     this.lookAtClock(time)
     this.navigate(Math.min(0.1, delta / 1000))
     this.play.update()
+    if (this.todo.update(time / 1000)) this.todoPanel?.refresh()
     this.ears.update(
       Math.min(0.1, delta / 1000),
       this.man,
@@ -787,6 +797,33 @@ export class MapScene extends Scene {
   /** All who work on the round through the streets. */
   private get crews(): Service[] {
     return this.service ? [this.service, this.sweepers] : [this.sweepers]
+  }
+
+  /** Every part of the village that has tasks tells the to-do list about them here. */
+  private listTasks() {
+    const { map, marks, treasures, fields, play, navigation, gullies } = this,
+      chores = new Chores({
+        map,
+        marks,
+        treasures,
+        fields,
+        doors: play.doors,
+        season: () => this.moment.season,
+        now: () => this.clock.real() / 1000,
+      })
+    this.todo = new Todo()
+    this.todo.add(() => play.errands())
+    this.todo.add(() => chores.tasks())
+    this.todo.add(() =>
+      partyTasks(this.moment.rockets, this.clock.now(), rocketsOf(play.game)),
+    )
+    this.todo.add(() => bottleTasks(this.clock.real(), play.bottlesLeft))
+    this.todo.add(() => gullies.tasks())
+    this.todoPanel = createTodoPanel(document.querySelector('.play-side')!, {
+      todo: this.todo,
+      far: ({ x, y }) => Math.hypot(x - this.man.x, y - this.man.y) / M,
+      lead: ({ title, at }) => navigation.start(title, at!),
+    })
   }
 
   /** All that drives by timetable and can be lent. */
@@ -1594,6 +1631,7 @@ export class MapScene extends Scene {
       { regular } = this,
       { kind } = (driven ??
         (regular ? fleet.regulars.get(regular.name) : fleet.near(man)))!
+    if (driven && kind === 'skates') return 'Ausziehen'
     if ((KINDS[kind] as Kind).open) return driven ? 'Absteigen' : 'Aufsteigen'
     return driven ? 'Aussteigen' : 'Einsteigen'
   }
@@ -1627,7 +1665,20 @@ export class MapScene extends Scene {
     return !seatAt(this.map.seats, x, y)
   }
 
+  /** Puts what is in the bag under the player's feet. */
+  private rideOff(what: Pocket) {
+    const { fleet, man } = this
+    if (!fleet.unpack(what, man)) {
+      this.play.say('Hier ist zu wenig Platz. Geh ein paar Schritte weiter.')
+      return
+    }
+    man.air = 0
+    this.hud!.help(this.help())
+  }
+
   private useGear() {
+    // The same key packs it up again.
+    if (this.fleet.unpacked) this.fleet.stop()
     if (this.handsFree) this.gear.use(this.man)
   }
 
@@ -1861,6 +1912,7 @@ export class MapScene extends Scene {
             beet: '. G: Vorsatz heben und senken. H: hupen',
             telehandler: '. H: hupen',
             skateboard: '. Leertaste: springen',
+            skates: '. Leertaste: springen',
             bicycle: '. H: klingeln',
             car: '. H: hupen',
             combine: '. G: Vorsatz heben und senken. H: hupen',
@@ -1884,7 +1936,7 @@ export class MapScene extends Scene {
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. J: Aufgaben. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -2613,6 +2665,8 @@ export class MapScene extends Scene {
     this.lens = undefined
     this.aloft.clear()
     this.ears.leave()
+    this.todoPanel?.remove()
+    this.todoPanel = undefined
     this.play.close()
     this.online?.close()
     this.online = undefined

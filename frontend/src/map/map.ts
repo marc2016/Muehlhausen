@@ -108,6 +108,11 @@ export interface Building {
   /** The village shop is in here. */
   shop?: number
   solar?: number
+  /**
+   * A garage stands right in front of this one and hides its wall. The map
+   * works this out itself; it is not in world.json.
+   */
+  rear?: boolean
   /** What it is on the farm, if it does not look like others of its form. */
   look?: FarmLook
 }
@@ -325,6 +330,14 @@ export class GameMap {
         for (let i = Math.floor(x); i < x + w; i++)
           this.solids.add(j * this.W + i)
     }
+    const garages = world.buildings.filter((b) => b.form === 'garage')
+    for (const b of garages)
+      b.rear = garages.some(
+        (front) =>
+          front.y === b.y + b.h &&
+          front.x <= b.x &&
+          front.x + front.w >= b.x + b.w,
+      )
     world.buildings.forEach((b, i) => {
       block(b.x, b.y, b.w, b.h)
       if (b.form === 'haus')
@@ -2467,6 +2480,8 @@ function shed(b: Building, w: number, h: number, mat: string, sn: boolean) {
   } else {
     const a = Math.min(24, w - 6),
       n = Math.max(1, Math.floor(w / 32))
+    // In a row from north to south the gates are at the sides.
+    if (b.rear) return { c: outline(c), ov }
     if (b.back) {
       // The gates are on the other side, so this one has a small window.
       if (w > 18) {

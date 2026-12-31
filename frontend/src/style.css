@@ -435,6 +435,62 @@ body:has(.play-ask:not([hidden])) .notice {
   gap: 10px;
 }
 
+/* What there is to do. */
+.play .todo-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.todo-open b {
+  box-sizing: border-box;
+  min-width: 20px;
+  padding: 3px 4px;
+  font-weight: normal;
+  line-height: 10px;
+  text-align: center;
+  color: #4a2410;
+  background: #ffd24a;
+  border: 2px solid #4a2410;
+}
+
+.play .todo-list {
+  display: block;
+}
+
+.todo-list li {
+  padding: 10px 0;
+  border-top: 2px solid #d9a860;
+}
+
+.todo-list div {
+  flex: 1;
+  min-width: 0;
+}
+
+.todo-list div > * {
+  display: block;
+  font-weight: normal;
+}
+
+.todo-list b,
+.todo-list s {
+  font-size: 10px;
+}
+
+.todo-list i {
+  font-style: normal;
+  color: #8a3a1c;
+}
+
+.play .todo-list button {
+  flex: none;
+}
+
+.todo-over {
+  opacity: 0.6;
+}
+
 /* A shelf of the village shop. */
 .play .shop {
   width: min(660px, calc(var(--wide) - 24px));
@@ -1210,7 +1266,8 @@ body:has(.play-ask:not([hidden])) .notice {
 
 /* Small screens show only what is needed all the time. The rest is in the menu. */
 .hud-menu,
-.play-open svg {
+.play-open svg,
+.todo-open svg {
   display: none;
 }
 
@@ -1223,7 +1280,8 @@ body:has(.play-ask:not([hidden])) .notice {
   .hud-place .hud-online,
   .hud-place .hud-height > span,
   .hud-credit span,
-  .play-open span {
+  .play-open span,
+  .todo-open span {
     display: none;
   }
 
@@ -1234,7 +1292,8 @@ body:has(.play-ask:not([hidden])) .notice {
   }
 
   .hud-menu,
-  .play .play-open {
+  .play .play-open,
+  .play .todo-open {
     display: grid;
     place-items: center;
     width: 48px;
@@ -1254,7 +1313,8 @@ body:has(.play-ask:not([hidden])) .notice {
   }
 
   .hud-menu svg,
-  .play-open svg {
+  .play-open svg,
+  .todo-open svg {
     display: block;
     width: 24px;
     height: 24px;
@@ -1293,9 +1353,10 @@ body:has(.play-ask:not([hidden])) .notice {
     padding: 3px;
   }
 
+  /* The to-do list is on the right. */
   .hud-help {
     position: static;
-    max-width: 100%;
+    max-width: calc(100% - 64px);
   }
 
   .hud-credit {
@@ -1308,6 +1369,19 @@ body:has(.play-ask:not([hidden])) .notice {
     top: 72px;
     flex-direction: row-reverse;
     align-items: center;
+  }
+
+  /* What there is to do is right below the bag. */
+  .play .todo-open {
+    position: absolute;
+    top: 58px;
+    right: 0;
+  }
+
+  .todo-open b {
+    position: absolute;
+    top: -8px;
+    left: -10px;
   }
 
   .play .play-way {
@@ -1349,11 +1423,17 @@ body:has(.play-ask:not([hidden])) .notice {
   .play-say {
     top: 154px;
     bottom: auto;
+    left: 12px;
+    max-width: calc(var(--wide) - 88px);
+    transform: none;
   }
 
   .notice {
-    top: 154px;
+    top: calc(154px + var(--safe-top));
     bottom: auto;
+    left: calc(12px + var(--safe-left));
+    max-width: calc(var(--wide) - 88px);
+    transform: none;
   }
 
   /* There is one place for texts. The notice stays, so it waits for the others. */
@@ -1471,8 +1551,15 @@ body:has(.play-ask:not([hidden])) .notice {
   .play .play-way.play-wide {
     position: absolute;
     top: 60px;
-    right: -58px;
+    right: 58px;
     width: max-content;
+    max-width: calc(var(--wide) - 250px);
+  }
+
+  /* There is one place for texts and the way to the errand. */
+  .play:has(.play-say:not([hidden])) .play-way,
+  body:has(.hud-help:not([hidden])) .play .play-way {
+    display: none;
   }
 
   /* The answers stand beside the question. */

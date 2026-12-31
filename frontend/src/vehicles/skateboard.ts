@@ -5,9 +5,9 @@ import { lifted, rider } from './rider'
 export const SKATEBOARD: Drive = {
   length: 20,
   width: 8,
-  speed: 115,
+  speed: 155,
   offroad: 45,
-  power: 70,
+  power: 90,
   radius: 16,
   light: true,
 }

@@ -36,3 +36,10 @@ Round covers SHALL lie at junctions and at regular distances in the paved street
 #### Scenario: Walk along a street
 - **WHEN** the player walks along a street of the village
 - **THEN** there is a round cover about every 45 metres
+
+### Requirement: Blocked gullies are tasks
+Every blocked gully SHALL be in the to-do list with its street and its distance, and SHALL leave the open tasks as soon as it is free, whoever freed it.
+
+#### Scenario: The sweeper was faster
+- **WHEN** a sweeper on its round frees a gully that is in the list
+- **THEN** the task is shown as solved and disappears later

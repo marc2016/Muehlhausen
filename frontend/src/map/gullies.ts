@@ -6,6 +6,7 @@ import type { View } from './life'
 import { type GameMap, type Item, M } from './map'
 import { GAP } from './rounds'
 import { KERB, type Service } from './service'
+import type { Task } from '../todo/todo'
 
 /** Every so many seconds another gully gets blocked. */
 export const SLOT = 180
@@ -26,6 +27,7 @@ const WIDE = 15
 /** The puddles are drawn in so many sizes, and the leaves in so many steps. */
 const SIZES = 8
 const HEAPS = 3
+const TITLE = 'Gully frei machen'
 
 interface Place {
   x: number
@@ -105,6 +107,21 @@ export class Gullies {
     return this.open.map(({ id, x, y, since }) => ({ id, x, y, since }))
   }
 
+  /** All that are blocked now, for the to-do list. */
+  tasks(): Task[] {
+    return this.open.map(({ id, since, x, y }) => ({
+      id: `gully-${id}-${since}`,
+      title: TITLE,
+      text: this.text(x, y),
+      at: { x, y },
+    }))
+  }
+
+  private text(x: number, y: number): string {
+    const street = this.map.street(x, y)
+    return `${street ? `${street}. ` : ''}Fahr mit der Kehrmaschine langsam darüber.`
+  }
+
   /** The nearest one as something to do. */
   next({ x, y }: Place): GullyJob | null {
     let best: Blockage | null = null,
@@ -114,12 +131,11 @@ export class Gullies {
       if (far < least) [best, least] = [gully, far]
     }
     if (!best) return null
-    const { id } = best,
-      street = this.map.street(best.x, best.y)
+    const { id } = best
     return {
       id: `gully-${id}`,
-      title: 'Gully frei machen',
-      text: `${street ? `${street}. ` : ''}Fahr mit der Kehrmaschine langsam darüber.`,
+      title: TITLE,
+      text: this.text(best.x, best.y),
       at: { x: best.x, y: best.y },
       state: () =>
         this.memory.freed().includes(id)

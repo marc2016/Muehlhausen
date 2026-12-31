@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="de" data-zeit="sommer">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Mühlhausen, das Pixelspiel</title>
+    <meta
+      name="description"
+      content="Ein 2D-Pixelspiel für den Browser, das im echten Unna-Mühlhausen spielt. Lauf durchs Dorf, fahr Auto, Traktor und Feuerwehr, allein oder zusammen."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="de_DE" />
+    <meta property="og:title" content="Mühlhausen, das Pixelspiel" />
+    <meta
+      property="og:description"
+      content="Das echte Dorf als 2D-Pixelspiel für den Browser, am Computer und am Handy."
+    />
+    <meta property="og:url" content="https://marc2016.github.io/Muehlhausen/" />
+    <meta
+      property="og:image"
+      content="https://marc2016.github.io/Muehlhausen/images/vorschau.jpg"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#3a2118" />
+    <link rel="icon" href="images/icon.png" />
+    <link rel="apple-touch-icon" href="images/icon-apple.png" />
+    <link
+      rel="preload"
+      href="fonts/press-start-2p-latin-400-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script>
+      // The village shows the season outside, as in the game, before anything is drawn.
+      {
+        const now = new Date(),
+          day = (now.getMonth() + 1) * 100 + now.getDate()
+        document.documentElement.dataset.zeit =
+          day === 1231 || day === 101
+            ? 'silvester'
+            : day < 301 || day >= 1201
+              ? 'winter'
+              : day < 601
+                ? 'fruehling'
+                : day < 901
+                  ? 'sommer'
+                  : 'herbst'
+      }
+    </script>
+  </head>
+  <body>
+    <header>
+      <nav aria-label="Auf dieser Seite">
+        <a href="#teaser">Teaser</a>
+        <a href="#fahrzeuge">Fahrzeuge</a>
+        <a href="#jahreszeiten">Jahreszeiten</a>
+        <a href="#karte">Karte</a>
+        <a href="#steuerung">Steuerung</a>
+        <a href="#installieren">Installieren</a>
+        <a href="https://github.com/marc2016/Muehlhausen">GitHub</a>
+      </nav>
+      <div
+        class="dorf"
+        role="img"
+        aria-label="Die Dorfstraße mit Fachwerkhäusern, Mühlrad, Leuten und Tieren"
+      >
+        <img
+          class="schild"
+          src="images/logo.png"
+          width="278"
+          height="112"
+          alt="Unna Mühlhausen"
+        />
+        <div class="zeiten" role="group" aria-label="Jahreszeit im Bild" hidden>
+          <button type="button" value="fruehling">Frühling</button>
+          <button type="button" value="sommer">Sommer</button>
+          <button type="button" value="herbst">Herbst</button>
+          <button type="button" value="winter">Winter</button>
+          <button type="button" value="silvester">Silvester</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="band holz start">
+        <h1>Dein Dorf als Pixelspiel</h1>
+        <div>
+          <p>
+            Mühlhausen ist ein 2D-Spiel für den Browser und spielt im echten
+            Unna-Mühlhausen. Straßen, Häuser, Felder und der Mühlbach liegen
+            dort, wo sie wirklich sind. Du läufst und fährst durchs Dorf, allein
+            oder zusammen mit anderen.
+          </p>
+          <p class="knoepfe">
+            <a class="knopf rot" href="#teaser">Teaser ansehen</a>
+            <a class="knopf" href="#installieren">Installieren</a>
+          </p>
+        </div>
+      </section>
+
+      <section id="teaser" class="band nacht">
+        <h2>15 Sekunden durchs Jahr</h2>
+        <video
+          controls
+          playsinline
+          preload="none"
+          width="1280"
+          height="720"
+          poster="images/teaser.webp"
+          aria-label="Teaser: ein Lauf durchs Dorf, Pferde, Auto, Traktor, Feuerwehr und Silvester"
+        >
+          <source src="teaser.mp4" type="video/mp4" />
+        </video>
+      </section>
+
+      <section id="fahrzeuge" class="wiese">
+        <div class="band">
+          <div>
+            <h2>Steig ein und fahr los</h2>
+            <p>
+              Im Dorf stehen 28 verschiedene Fahrzeuge, vom Go-Kart bis zum
+              Mähdrescher. Die Feuerwehr hat Blaulicht, der Abschleppwagen nimmt
+              andere Autos mit, und der Hubschrauber fliegt über die Dächer.
+              Hinter den Traktor passen Anhänger, Pflug, Ballenpresse und
+              anderes Gerät, das auf den Feldern Spuren hinterlässt.
+            </p>
+          </div>
+          <img
+            src="images/hubschrauber.webp"
+            width="179"
+            height="155"
+            alt="Polizeihubschrauber"
+            loading="lazy"
+          />
+        </div>
+        <div
+          class="strasse"
+          role="img"
+          aria-label="Straße mit fahrenden Autos, Traktoren, Bussen und Einsatzwagen"
+        >
+          <div class="spur links"></div>
+          <div class="spur rechts"></div>
+        </div>
+      </section>
+
+      <section id="jahreszeiten" class="schnee">
+        <div class="band">
+          <h2>Draußen Herbst, im Spiel Herbst</h2>
+          <p>
+            Datum, Uhrzeit und Jahreszeit laufen wie in Deutschland. Es regnet,
+            gewittert und schneit, abends gehen die Laternen an, im Dezember
+            kommt der Weihnachtsmann, und an Silvester steigen Raketen.
+          </p>
+        </div>
+        <div class="jahr">
+          <div
+            style="--i: 0; background-image: url(images/strasse-fruehling.webp)"
+          >
+            <span>Frühling</span>
+          </div>
+          <div
+            style="--i: 1; background-image: url(images/strasse-sommer.webp)"
+          >
+            <span>Sommer</span>
+          </div>
+          <div
+            style="--i: 2; background-image: url(images/strasse-herbst.webp)"
+          >
+            <span>Herbst</span>
+          </div>
+          <div
+            style="--i: 3; background-image: url(images/strasse-winter.webp)"
+          >
+            <span>Winter</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="karte" class="band himmel karte">
+        <figure>
+          <div class="plan">
+            <img
+              src="images/karte.webp"
+              width="704"
+              height="1280"
+              alt="Karte des Spiels vom Dorf im Norden bis zur Autobahn im Süden"
+              loading="lazy"
+            />
+            <b class="nach-links" style="left: 46.5%; top: 23%">Dorfladen</b>
+            <b style="left: 53.8%; top: 32.6%">Storchennest</b>
+            <b class="nach-links" style="left: 83.7%; top: 80.2%"
+              >Gut Bimberg</b
+            >
+          </div>
+        </figure>
+        <div>
+          <h2>Gebaut aus echten Karten</h2>
+          <p>
+            Die Spielkarte entsteht aus den Daten von OpenStreetMap. Wer
+            Mühlhausen kennt, findet den Weg. Wer ihn nicht findet, tippt auf
+            der Karte einen Ort an und folgt den Pfeilen auf dem Boden.
+          </p>
+          <dl>
+            <div>
+              <dt>Gebäude</dt>
+              <dd>904</dd>
+            </div>
+            <div>
+              <dt>benannte Straßen und Wege</dt>
+              <dd>36</dd>
+            </div>
+            <div>
+              <dt>Kilometer von Nord nach Süd</dt>
+              <dd>2,5</dd>
+            </div>
+          </dl>
+          <img
+            src="images/hof.webp"
+            width="1600"
+            height="900"
+            alt="Der Milchhof an der Heerener Straße im Spiel"
+            loading="lazy"
+          />
+        </div>
+      </section>
+
+      <section id="drinnen" class="drinnen">
+        <div class="band">
+          <h2>Viele Türen stehen offen</h2>
+          <div class="raeume">
+            <figure>
+              <img
+                src="images/wohnung.webp"
+                width="792"
+                height="384"
+                alt="Wohnung mit drei Zimmern"
+                loading="lazy"
+              />
+              <figcaption>
+                <b>Zu Hause.</b> Du kannst die Wohnhäuser betreten. Die Zimmer
+                sind erfunden.
+              </figcaption>
+            </figure>
+            <figure>
+              <img
+                src="images/dorfladen.webp"
+                width="752"
+                height="744"
+                alt="Der Dorfladen von innen"
+                loading="lazy"
+              />
+              <figcaption>
+                <b>Im Dorfladen.</b> Brot, Obst, ein Zelt oder ein Campingkocher
+                für deine Taler.
+              </figcaption>
+            </figure>
+            <figure>
+              <img
+                src="images/kuhstall.webp"
+                width="712"
+                height="640"
+                alt="Kuhstall mit Kühen"
+                loading="lazy"
+              />
+              <figcaption>
+                <b>Im Kuhstall.</b> Die Kühe lassen sich streicheln.
+              </figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <section id="leute" class="stroh">
+        <div class="band">
+          <h2>Such dir aus, wer du bist</h2>
+          <div
+            class="figuren"
+            role="img"
+            aria-label="Zehn Spielfiguren mit verschiedenen Frisuren und Kleidern"
+          >
+            <span></span><span></span>
+          </div>
+          <div class="drei">
+            <p>
+              <b>Zusammen im Dorf</b>
+              Ihr seht euch gegenseitig, eure Fahrzeuge und die Arbeit auf den
+              Feldern. Bis zu 50 Leute können gleichzeitig spielen.
+            </p>
+            <p>
+              <b>Botengänge</b>
+              Die Leute im Dorf brauchen Hilfe. Was du für sie holst oder
+              unterwegs findest, kommt in deine Tasche.
+            </p>
+            <p>
+              <b>Nachbarn mit Fell und Federn</b>
+              Du triffst Kühe, Pferde, Hunde und Katzen. Die Rehe laufen weg,
+              wenn du zu nah kommst.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section id="steuerung" class="band asphalt steuerung">
+        <div>
+          <h2>Am Handy und am Computer</h2>
+          <p>
+            Zum Spielen reicht der Browser. Auf dem Handy erscheinen ein
+            Joystick und Knöpfe, hochkant und quer. Am Computer spielst du mit
+            der Tastatur:
+          </p>
+          <dl class="tasten">
+            <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt>
+            <dd>laufen und fahren, auch mit den Pfeiltasten</dd>
+            <dt><kbd>Umschalt</kbd></dt>
+            <dd>sprinten</dd>
+            <dt><kbd>Leertaste</kbd></dt>
+            <dd>springen</dd>
+            <dt><kbd>E</kbd></dt>
+            <dd>ein- und aussteigen, hinsetzen, streicheln</dd>
+            <dt><kbd>F</kbd></dt>
+            <dd>Anhänger ankuppeln, Auto aufladen</dd>
+            <dt><kbd>G</kbd></dt>
+            <dd>Feldarbeit starten</dd>
+            <dt><kbd>H</kbd><kbd>L</kbd></dt>
+            <dd>Hupe und Blaulicht</dd>
+            <dt><kbd>+</kbd><kbd>-</kbd></dt>
+            <dd>zoomen, auch mit dem Mausrad</dd>
+          </dl>
+        </div>
+        <div class="handys">
+          <img
+            class="quer"
+            src="images/handy-quer.webp"
+            width="1560"
+            height="720"
+            alt="Das Spiel auf einem quer gehaltenen Handy: ein Weg am Mühlbach"
+            loading="lazy"
+          />
+          <img
+            class="hoch"
+            src="images/handy-hoch.webp"
+            width="786"
+            height="1480"
+            alt="Das Spiel auf einem hochkant gehaltenen Handy: Autofahrt auf der Heerener Straße"
+            loading="lazy"
+          />
+        </div>
+      </section>
+
+      <section id="installieren" class="band holz installieren">
+        <div>
+          <h2>Hol das Dorf auf deinen Server</h2>
+          <p>
+            Du brauchst einen Server mit Docker und Compose. Das Skript fragt
+            nach Ordner, Version und Port und startet dann das Spiel mit seiner
+            Datenbank. Später machst du damit auch Updates und Sicherungen.
+          </p>
+        </div>
+        <div>
+          <pre
+            id="befehl"
+          ><code>curl -fsSLO https://raw.githubusercontent.com/marc2016/Muehlhausen/main/deploy/install.sh
+sh install.sh</code></pre>
+          <p class="knoepfe">
+            <button type="button" class="knopf rot" id="kopieren" hidden>
+              Befehle kopieren
+            </button>
+            <a
+              class="knopf"
+              href="https://github.com/marc2016/Muehlhausen/blob/main/deploy/README.md"
+              >Anleitung lesen</a
+            >
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="band">
+      <p>
+        <a href="https://github.com/marc2016/Muehlhausen"
+          >Quellcode auf GitHub</a
+        >
+        <a href="https://github.com/marc2016/Muehlhausen/issues"
+          >Fehler und Ideen</a
+        >
+      </p>
+      <p>
+        Bilder aus dem Spiel. Kartendaten ©
+        <a href="https://www.openstreetmap.org/copyright"
+          >OpenStreetMap-Mitwirkende</a
+        >, Geobasis NRW, EU-DEM, SRTM. Diese Seite setzt keine Cookies und lädt
+        nichts von anderen Anbietern.
+      </p>
+    </footer>
+
+    <script>
+      {
+        const root = document.documentElement,
+          group = document.querySelector('.zeiten'),
+          buttons = [...group.children],
+          show = (season) => {
+            root.dataset.zeit = season
+            for (const button of buttons)
+              button.setAttribute('aria-pressed', button.value === season)
+          }
+        for (const button of buttons)
+          button.addEventListener('click', () => show(button.value))
+        show(root.dataset.zeit)
+        group.hidden = false
+
+        const copy = document.getElementById('kopieren')
+        copy.hidden = !navigator.clipboard
+        copy.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(
+              document.getElementById('befehl').textContent,
+            )
+            copy.textContent = 'Kopiert'
+          } catch {
+            getSelection().selectAllChildren(document.getElementById('befehl'))
+            copy.textContent = 'Bitte selbst kopieren'
+          }
+          setTimeout(() => (copy.textContent = 'Befehle kopieren'), 2500)
+        })
+      }
+    </script>
+  </body>
+</html>

@@ -70,6 +70,21 @@ test('some gullies are blocked at any time, the same ones in every game', () => 
   expect(round).toBeLessThan(seen.size / 3)
 })
 
+test('a blocked gully is a task until somebody has freed it', () => {
+  const { gullies, at } = village(),
+    [first] = gullies.blocked(),
+    id = `gully-${first.id}-${first.since}`,
+    open = () => gullies.tasks().map((task) => task.id)
+  expect(open()).toHaveLength(gullies.blocked().length)
+  expect(gullies.tasks()[0]).toMatchObject({
+    id,
+    title: 'Gully frei machen',
+    at: { x: first.x, y: first.y },
+  })
+  for (let t = 0; t < WORK + 0.5; t += 0.1) at(NOW + t, null, [sweeper(first)])
+  expect(open()).not.toContain(id)
+})
+
 test('the sweeper on its round frees every gully in the end', () => {
   const { gullies, at } = village(),
     [first] = gullies.blocked()
