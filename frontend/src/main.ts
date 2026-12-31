@@ -3,6 +3,7 @@ import './style.css'
 
 import { AUTO, Game, Scale } from 'phaser'
 
+import { HouseScene } from './HouseScene'
 import { MapScene } from './MapScene'
 import { FONT, TitleScene } from './TitleScene'
 
@@ -22,7 +23,7 @@ const game = new Game({
   parent: 'game',
   pixelArt: true,
   scale: { mode: Scale.NONE, ...size() },
-  scene: [TitleScene, MapScene],
+  scene: [TitleScene, MapScene, HouseScene],
 })
 
 addEventListener('resize', () => {

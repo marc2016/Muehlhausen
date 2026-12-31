@@ -1,12 +1,7 @@
-import {
-  BlendModes,
-  type GameObjects,
-  Scale,
-  Scene,
-  Scenes,
-  type Types,
-} from 'phaser'
+import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
+import { direction, type Keys, walkKeys } from './controls'
+import type { Visit } from './HouseScene'
 import { type Canvas, type Look, P, person, SEASONS } from './map/art'
 import { createClock, type Moment, momentOf } from './map/calendar'
 import { Fireworks } from './map/fireworks'
@@ -50,7 +45,7 @@ export class MapScene extends Scene {
   private readonly living = new Map<object, Shown>()
   private readonly steps = new Map<string, Canvas>()
   private figure!: Shown
-  private keys!: Record<string, { isDown: boolean }>
+  private keys!: Keys
   private failed = false
   /** The part of the map in view, in units. */
   private view = { x: 0, y: 0, w: 0, h: 0 }
@@ -118,9 +113,7 @@ export class MapScene extends Scene {
       .setBlendMode(BlendModes.ADD)
 
     this.input.addPointer(1)
-    this.keys = this.input.keyboard!.addKeys(
-      'UP,DOWN,LEFT,RIGHT,W,A,S,D',
-    ) as Types.Input.Keyboard.CursorKeys & Record<string, { isDown: boolean }>
+    this.keys = walkKeys(this.input)
     this.input.keyboard!.on('keydown-E', this.act, this)
     this.hud = createHud(this.help())
     this.nextLook = 0
@@ -133,17 +126,19 @@ export class MapScene extends Scene {
     this.resize()
     this.follow()
     this.scale.on(Scale.Events.RESIZE, this.resize, this)
+    this.events.on(Scenes.Events.WAKE, this.comeOut, this)
     this.events.once(Scenes.Events.SHUTDOWN, this.close, this)
   }
 
   update(time: number, delta: number) {
     if (!this.hud) return
-    const [x, y] = this.direction()
+    const [x, y] = direction(this.input, this.keys)
     if (x || y) this.hud.hideHelp()
     this.settle()
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
       this.move(x, y, Math.min(left, 1 / 60))
+    if (y < -Math.abs(x) && this.goIn()) return
     this.offer()
     this.life.update(
       Math.min(0.1, delta / 1000),
@@ -268,8 +263,31 @@ export class MapScene extends Scene {
         ? 'Finger ziehen zum Fahren, entgegen der Fahrt: bremsen und zurück'
         : 'Fahren: Pfeiltasten oder WASD. Gegenrichtung: bremsen und zurück. E: aussteigen'
     return touch
-      ? 'Finger ziehen zum Laufen'
-      : 'Laufen: Pfeiltasten oder WASD. E: am Auto einsteigen'
+      ? 'Finger ziehen zum Laufen. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. E: am Auto einsteigen. Durch Haustüren geht es hinein.'
+  }
+
+  /** Goes into the house if the player stands at its door. */
+  private goIn() {
+    // Whoever asks for help at the door gets an answer first.
+    if (this.fleet.driven || this.play.asking) return false
+    const door = this.map.door(this.man.x, this.man.y)
+    if (!door) return false
+    this.hud!.action(null)
+    const visit: Visit = { ...door, night: this.moment.night > 0.5 }
+    this.scene.launch('house', visit)
+    this.scene.sleep()
+    return true
+  }
+
+  /** Back in front of the door the player went in through. */
+  private comeOut() {
+    // Keys released inside the house would still count as held down.
+    this.input.keyboard?.resetKeys()
+    this.man.side = 0
+    this.man.step = 0
+    this.placed.next = 0
+    this.cameras.main.fadeIn(200)
   }
 
   /** Reads the colours of a loaded picture, which is then no longer needed. */
@@ -294,25 +312,6 @@ export class MapScene extends Scene {
         color: '#f7d592',
       })
       .setOrigin(0.5)
-  }
-
-  /** The direction from the keys or from the finger; at most 1 long. */
-  private direction(): [number, number] {
-    const down = (...names: string[]) =>
-      names.some((name) => this.keys[name].isDown) ? 1 : 0
-    let x = down('RIGHT', 'D') - down('LEFT', 'A'),
-      y = down('DOWN', 'S') - down('UP', 'W')
-    const finger = [this.input.mousePointer, this.input.pointer1].find(
-      (p) => p?.isDown,
-    )
-    if (!x && !y && finger) {
-      // Fifty pixels of the page are full speed.
-      const reach = 50 * devicePixelRatio
-      x = (finger.x - finger.downX) / reach
-      y = (finger.y - finger.downY) / reach
-    }
-    const length = Math.max(1, Math.hypot(x, y))
-    return [x / length, y / length]
   }
 
   /** Pixels stay whole: one pixel of the art is a whole number of the screen's. */
@@ -496,6 +495,7 @@ export class MapScene extends Scene {
   }
 
   private close() {
+    this.events.off(Scenes.Events.WAKE, this.comeOut, this)
     this.scale.off(Scale.Events.RESIZE, this.resize, this)
     this.input.keyboard?.off('keydown-E', this.act, this)
     this.play.close()
