@@ -1,6 +1,7 @@
 import { type CampSaved, MOST_WOOD, newCamp } from '../camp/camp'
 import { type Game, MOST_WORMS } from './game'
 import { GOODS, newShop, type ShopSaved } from './goods'
+import { rocketsOf } from './rockets'
 
 /**
  * Puts two copies of a game together that went on apart, so that neither loses anything.
@@ -75,6 +76,21 @@ function mergeWorms({
     MOST_WORMS,
     count({ mine, theirs, base: base === null ? null : (base ?? 0) }),
   )
+}
+
+function mergeRockets({
+  mine,
+  theirs,
+  base,
+}: Copies<number | undefined>): number | undefined {
+  if (mine === undefined && theirs === undefined) return undefined
+  const all = (rockets?: number) => rocketsOf({ rockets })
+  // Both began with the same present, so it is there only once.
+  return count({
+    mine: all(mine),
+    theirs: all(theirs),
+    base: base === null ? null : all(base),
+  })
 }
 
 function mergeErrands(
@@ -200,6 +216,7 @@ const RULES: Rules = {
   shop: mergeShop,
   treasures: mergeTreasures,
   worms: mergeWorms,
+  rockets: mergeRockets,
 }
 
 /** Does this version of the game know what this part of a saved game means? */

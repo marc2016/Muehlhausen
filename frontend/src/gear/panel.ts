@@ -22,9 +22,16 @@ export function copy(from: Canvas, scale: number): HTMLCanvasElement {
 export function deviceButtons(
   held: Held | null,
   take: (held: Held | null) => void,
+  rockets: number,
 ): HTMLElement[] {
   return DEVICES.map((device) =>
-    holdButton(device, held, icon(device), NAMES[device], take),
+    holdButton(
+      device,
+      held,
+      icon(device),
+      device === 'rocket' ? `${NAMES.rocket} ${rockets}` : NAMES[device],
+      take,
+    ),
   )
 }
 

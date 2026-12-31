@@ -4,13 +4,14 @@ import { newGame, readGame } from '../play/game'
 import { Album, caption, MOST } from './album'
 import { type Catch, CATCHES } from './catches'
 import { type Food, FOODS } from '../play/pantry'
-import { frameOf, sparklerLight } from './effects'
+import { Fuses, frameOf, sparklerLight } from './effects'
 import { heldOf, type Held, numberOf } from './held'
 import {
   beepEvery,
   castAt,
   DEVICES,
   Gear,
+  type GearSeen,
   RANGE,
   type Surroundings,
 } from './gear'
@@ -48,6 +49,8 @@ const village = (more: Partial<Surroundings> = {}) => ({
   buried: () => false,
   bait: () => false,
   eat: vi.fn(),
+  rockets: () => 3,
+  launch: vi.fn(),
   ...more,
 })
 const run = (gear: Gear, seconds: number, at = man, free = true) => {
@@ -314,4 +317,45 @@ test('messages name everything in hand by its own number', () => {
   // The server takes no more.
   expect(Math.max(...numbers)).toBeLessThan(100)
   expect([-1, 49, 99, undefined].map(heldOf)).toEqual(Array(4).fill(undefined))
+})
+
+test('a rocket flies when its fuse has burned down, but not from a vehicle', () => {
+  const around = village(),
+    gear = new Gear(around)
+  gear.take('rocket')
+  expect(gear.label(false)).toBe('Abfeuern (3)')
+  gear.use(man)
+  gear.use(man)
+  run(gear, 0.5)
+  expect(gear.seen).toEqual({ held: DEVICES.indexOf('rocket'), on: true })
+  expect(around.launch).not.toHaveBeenCalled()
+  run(gear, 0.5)
+  expect(around.launch).toHaveBeenCalledTimes(1)
+  expect(gear.on).toBe(false)
+  gear.use(man)
+  run(gear, 1, man, false)
+  expect(around.launch).toHaveBeenCalledTimes(1)
+})
+
+test('without rockets there is nothing to light', () => {
+  const around = village({ rockets: () => 0 }),
+    gear = new Gear(around)
+  gear.take('rocket')
+  gear.use(man)
+  expect(gear.on).toBe(false)
+  expect(around.say).toHaveBeenCalledTimes(1)
+})
+
+test('the rocket of another player is seen when their fuse is out', () => {
+  const fuses = new Fuses(),
+    held = DEVICES.indexOf('rocket'),
+    now = (gear?: GearSeen) => fuses.out(new Map([[7, { gear }]]))
+  expect(now({ held })).toEqual([])
+  expect(now({ held, on: true })).toEqual([])
+  expect(now({ held })).toEqual([7])
+  expect(now({ held })).toEqual([])
+  // Getting into a car puts it out.
+  now({ held, on: true })
+  expect(now()).toEqual([])
+  expect(now({ held })).toEqual([])
 })

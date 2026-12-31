@@ -59,6 +59,10 @@ export function sparklerLight(
         strength: 0.9,
       },
     ]
+  if (on && what === 'rocket') {
+    const [dx, dy] = TIPS.fuse[side]
+    return [{ x: x + dx, y: y + dy, size: 40, strength: 0.7 }]
+  }
   if (!on || what !== 'sparkler') return []
   const [dx, dy] = TIPS.sparkler[side]
   return [
@@ -69,6 +73,26 @@ export function sparklerLight(
       strength: 0.95,
     },
   ]
+}
+
+/** Knows whose rocket flies: only the burning fuse of others is told. */
+export class Fuses {
+  private readonly lit = new Set<number>()
+
+  /** The players whose fuse has just burned down. Call it for every frame. */
+  out(players: Map<number, { gear?: GearSeen }>): number[] {
+    const flying: number[] = []
+    for (const id of this.lit) {
+      const gear = players.get(id)?.gear,
+        rocket = heldOf(gear?.held) === 'rocket'
+      if (rocket && gear!.on) continue
+      this.lit.delete(id)
+      if (rocket) flying.push(id)
+    }
+    for (const [id, { gear }] of players)
+      if (gear?.on && heldOf(gear.held) === 'rocket') this.lit.add(id)
+    return flying
+  }
 }
 
 /** What the devices do outside the hand: the kite, lines, rings and sparks. */
@@ -98,6 +122,7 @@ export class GearEffects {
       else this.floats.delete(key)
       if (device === 'detector') rings(man, time, paint)
       if (device === 'sparkler') spray(man, time, sparks)
+      if (device === 'rocket') fuse(man, time, sparks)
     }
     for (const kept of [this.kites, this.floats])
       for (const key of kept.keys()) if (!holders.has(key)) kept.delete(key)
@@ -233,4 +258,23 @@ function spray({ x, y, side }: Walker, time: number, paint: Paint) {
     paint(at.x + Math.cos(a) * far, at.y + Math.sin(a) * far, 1, 1, 0xfff6c8, 1)
   }
   paint(at.x - 1, at.y - 1, 2.5, 2.5, 0xffffff, 1)
+}
+
+/** A few sparks that fall from the fuse of a rocket. */
+function fuse({ x, y, side }: Walker, time: number, paint: Paint) {
+  const [dx, dy] = TIPS.fuse[side],
+    now = Math.floor(time * 16)
+  for (let i = 0; i < 12; i++) {
+    const part = hash(i, now, 1),
+      aside = (hash(i, now, 2) - 0.5) * 9 * part
+    paint(
+      x + dx + aside,
+      y + dy + part * 9,
+      1,
+      1,
+      part > 0.5 ? 0xffb03a : 0xfff6c8,
+      1 - part * 0.5,
+    )
+  }
+  paint(x + dx - 0.75, y + dy - 0.5, 2, 2, 0xffffff, 1)
 }

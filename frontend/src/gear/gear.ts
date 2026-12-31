@@ -17,6 +17,7 @@ export const DEVICES = [
   'whistle',
   'shovel',
   'axe',
+  'rocket',
 ] as const
 export type Device = (typeof DEVICES)[number]
 
@@ -32,6 +33,7 @@ export const NAMES: Record<Device, string> = {
   whistle: 'Trillerpfeife',
   shovel: 'Schaufel',
   axe: 'Axt',
+  rocket: 'Rakete',
 }
 
 /** What others see of a player's devices. */
@@ -76,6 +78,10 @@ export interface Surroundings {
   eat(food: Food): void
   /** Puts a worm on the hook, if there is one. */
   bait(): boolean
+  /** How many rockets are in the bag. */
+  rockets(): number
+  /** Sends one up from the player's hand. */
+  launch(): void
 }
 
 /** The detector notices things from so many units away: 60 metres. */
@@ -92,6 +98,8 @@ const BITE = 1.6
 const BLOW = 0.8
 /** Seconds that a piece of food takes. */
 const MEAL = 1.6
+/** Seconds that a fuse burns, which is also how long others see it. */
+const FUSE = 0.8
 /** With a worm on the hook, only this part of the time passes. */
 const BAIT = 0.4
 
@@ -181,6 +189,8 @@ export class Gear {
       case 'shovel':
       case 'axe':
         return this.around.work(held).label
+      case 'rocket':
+        return `Abfeuern (${this.around.rockets()})`
       default:
         return null
     }
@@ -228,6 +238,18 @@ export class Gear {
         this.on = true
         this.wait = STROKE
         around.work(held).run()
+        break
+      case 'rocket':
+        if (this.on) break
+        if (!around.rockets()) {
+          around.say(
+            'Du hast keine Raketen mehr. Um Silvester verkauft sie der Dorfladen.',
+          )
+          break
+        }
+        this.on = true
+        this.wait = FUSE
+        around.sound('fuse')
         break
       case 'binoculars':
       case 'kite':
@@ -279,6 +301,10 @@ export class Gear {
       return this.around.eat(held)
     }
     if (this.held === 'sparkler' && this.wait <= 0) this.stop()
+    if (this.held === 'rocket' && this.wait <= 0) {
+      this.on = false
+      this.around.launch()
+    }
     if (
       ['net', 'whistle', 'shovel', 'axe'].includes(this.held!) &&
       this.wait <= 0

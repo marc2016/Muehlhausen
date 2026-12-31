@@ -15,6 +15,7 @@ import { addTile } from '../menu/tiles'
 import { COIN } from './goods'
 import type { Game } from './game'
 import { type Food, FOODS, SNACKS } from './pantry'
+import { rocketsOf } from './rockets'
 import { TREASURES, unearthed } from '../marks/treasures'
 import { EACH } from './spots'
 import { FINDS, picture, type Thing } from './things'
@@ -194,7 +195,9 @@ export function createPanel(actions: Actions): Panel {
       actions.take(chosen)
       show(false)
     }
-    get('.play-devices').replaceChildren(...deviceButtons(device, take))
+    get('.play-devices').replaceChildren(
+      ...deviceButtons(device, take, rocketsOf(game)),
+    )
     const { presents = 0, pumpkins = 0 } = game.supplies ?? {},
       items = (Object.keys(SNACKS) as Food[])
         .filter((food) => game.pantry?.[food])
