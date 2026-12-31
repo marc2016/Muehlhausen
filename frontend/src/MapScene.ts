@@ -937,11 +937,15 @@ export class MapScene extends Scene {
       this.online.onBalls = (news, self) =>
         this.football.hear(news, self, performance.now())
       const chat = (this.chat = createChat(
-        (text) => this.online?.say(text) ?? false,
+        (circle, text) => this.online?.say(circle, text) ?? false,
         // The player may be in a house, which is a scene of its own.
         () => {
           for (const { input } of this.scene.manager.getScenes(true))
             input.keyboard?.resetKeys()
+        },
+        {
+          friends: () => this.friends?.circle() ?? { here: [], waiting: [] },
+          load: async () => this.friends?.load(),
         },
       ))
       this.online.onChat = (news) => chat.hear(news)

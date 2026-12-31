@@ -26,6 +26,10 @@ interface Guide {
 export interface FriendsPanel {
   /** Is this account a friend? */
   has(account: number | undefined): boolean
+  /** Who in the village reads what the player writes to friends, and who has not added the player. */
+  circle(): { here: string[]; waiting: string[] }
+  /** Asks the server for the list again. */
+  load(): Promise<void>
   /** Is there a connection to the others? */
   online(connected: boolean): void
   remove(): void
@@ -270,6 +274,8 @@ export function createFriends(guide: Guide): FriendsPanel {
 
   return {
     has: (account) => friends.has(account),
+    circle: () => friends.circle(guide.present()),
+    load,
     online(now) {
       if (now === connected) return
       connected = now

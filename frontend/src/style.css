@@ -2595,6 +2595,38 @@ body:has(.play-ask:not([hidden])) .notice {
   overflow: hidden;
 }
 
+.chat-tabs {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.chat .chat-tabs button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 4px;
+  color: inherit;
+  background: #e9b970;
+  border-width: 2px;
+  outline: 0;
+}
+
+.chat .chat-tabs button[aria-pressed='true'] {
+  color: #fff6dc;
+  background: #8a4b20;
+}
+
+.chat .chat-tabs button:focus-visible {
+  outline: 2px solid #4a2410;
+}
+
+.chat .chat-readers {
+  flex: none;
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 .chat-view {
   flex: 1;
   min-height: 0;

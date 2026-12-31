@@ -2,6 +2,7 @@ package app.muehlhausen;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -13,8 +14,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 class Friends {
 
-    /** A friend as they are called and look now; whoever has not built a figure has none. */
-    record Friend(long account, String name, Map<String, Integer> avatar) {
+    /** A friend as they are called and look now, and whether they have added this player, too; whoever has not built a figure has none. */
+    record Friend(long account, String name, Map<String, Integer> avatar, boolean mutual) {
     }
 
     static final int MOST = 100;
@@ -33,15 +34,26 @@ class Friends {
 
     List<Friend> of(long account) {
         return database.sql("""
-            select a.id, a.name, v.parts from friend f join account a on a.id = f.friend_id
+            select a.id, a.name, v.parts,
+                exists (select 1 from friend b where b.account_id = f.friend_id and b.friend_id = f.account_id) as mutual
+            from friend f join account a on a.id = f.friend_id
                 left join avatar v on v.account_id = a.id
             where f.account_id = ? order by a.name_key
             """).param(account)
             .query((row, number) -> {
                 String parts = row.getString("parts");
                 return new Friend(row.getLong("id"), row.getString("name"),
-                    parts == null ? null : json.readValue(parts, PARTS));
+                    parts == null ? null : json.readValue(parts, PARTS), row.getBoolean("mutual"));
             }).list();
+    }
+
+    /** Those who are friends both ways. Only they read what this account writes to friends. */
+    Set<Long> mutual(long account) {
+        return database.sql("""
+            select f.friend_id from friend f
+                join friend b on b.account_id = f.friend_id and b.friend_id = f.account_id
+            where f.account_id = ?
+            """).param(account).query(Long.class).set();
     }
 
     /** Adding somebody twice changes nothing. */
