@@ -37,8 +37,10 @@ class PasskeyController {
     private final Accounts accounts;
     private final Passkeys passkeys;
     private final AccountController sessions;
+    private final AdminLog log;
 
-    PasskeyController(Accounts accounts, Passkeys passkeys, AccountController sessions) {
+    PasskeyController(Accounts accounts, Passkeys passkeys, AccountController sessions, AdminLog log) {
+        this.log = log;
         this.accounts = accounts;
         this.passkeys = passkeys;
         this.sessions = sessions;
@@ -64,6 +66,7 @@ class PasskeyController {
         @RequestBody Answer given, HttpServletRequest request) {
         Account account = accounts.require(token, Role.PLAYER);
         passkeys.add(account, request.getServerName(), given.ticket(), given.name(), String.valueOf(given.credential()));
+        log.player(account, "passkey", null);
         return answer(passkeys.of(account));
     }
 
@@ -71,7 +74,9 @@ class PasskeyController {
     ResponseEntity<List<Passkey>> remove(
         @CookieValue(name = AccountController.COOKIE, defaultValue = "") String token, @PathVariable long id) {
         Account account = accounts.require(token, Role.PLAYER);
-        passkeys.remove(account, id);
+        if (passkeys.remove(account, id)) {
+            log.player(account, "no-passkey", null);
+        }
         return answer(passkeys.of(account));
     }
 
@@ -82,8 +87,9 @@ class PasskeyController {
 
     @PostMapping("/api/session/passkey")
     ResponseEntity<Me> signIn(@RequestBody Answer given, HttpServletRequest request) {
-        return sessions.enter(passkeys.signIn(request.getServerName(), given.ticket(),
-            String.valueOf(given.credential())), request);
+        Account account = passkeys.signIn(request.getServerName(), given.ticket(), String.valueOf(given.credential()));
+        log.player(account, "sign-in", "passkey");
+        return sessions.enter(account, request);
     }
 
     private static ResponseEntity<Ask> ask(Question question) {

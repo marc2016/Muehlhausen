@@ -5,16 +5,25 @@ const PERSON = ['skin', 'hair', 'shirt', 'helmet']
 /** The same for the second person in a vehicle. */
 const second = (material: string) => `${material}2`
 
+/** What else is seen of somebody in a boat. */
+const REST = ['locks', 'jeans', 'scarf', 'shoe']
+
 /** The colours of whoever rides along, from their clothes. */
 export const secondTones = (tones: Record<string, Tones>) =>
   Object.fromEntries(
-    PERSON.map((one) => [second(one), tones[one] ?? MATERIALS[one]]),
+    [...PERSON, ...REST].map((one) => [
+      second(one),
+      tones[one] ?? MATERIALS[one],
+    ]),
   )
 
 /** So far two people move apart where one sits in the middle, in units. */
 const APART = 3.2
 
 const models = new WeakMap<Model, Model>()
+
+/** For a model that looks different with two people in it, not only behind its windows. */
+export const share = (alone: Model, both: Model) => models.set(alone, both)
 
 /** Does the driver sit in the middle? */
 function central({ length, height, at }: Model) {

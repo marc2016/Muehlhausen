@@ -218,6 +218,13 @@ The game SHALL show what other players have put into open trailers, and the vehi
 - **WHEN** another player puts pumpkins into a trailer
 - **THEN** the player sees pumpkins in it but does not find them in the panel for loading
 
+### Requirement: Players see the boats of others
+The game SHALL show the boats that other players steer, with those who ride along, and the boats that they launch or pull up.
+
+#### Scenario: Another player launches a boat
+- **WHEN** another player launches a boat and goes out on the lake
+- **THEN** the player sees the boat leave the trailer and move over the water
+
 ### Requirement: Players share the footballs
 
 All players SHALL see the same balls in the same places and SHALL be able to kick each of them. Whoever joins later SHALL see where the balls are. The server SHALL leave out kicks far from the player and kicks that come too often, and SHALL let nobody pick up the ball of another player.

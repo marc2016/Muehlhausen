@@ -17,7 +17,7 @@ The phone is the menu of the game, but notes, the admin menu, the tents, the fig
 
 ### Modified Capabilities
 
-- `phone`, `admin-notes`, `sound`, `devices`, `village-shop`
+- `phone`, `admin-notes`, `sound`, `devices`, `village-shop`, `avatars`, `saved-games`
 
 ## Impact
 

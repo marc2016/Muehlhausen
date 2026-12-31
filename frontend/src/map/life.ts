@@ -86,7 +86,9 @@ export class Life {
     obstacles: Obstacles = map,
     random: () => number = Math.random,
   ) {
-    this.all = this.obstacles = obstacles
+    this.all = obstacles
+    // The homes ask for thousands of places.
+    this.obstacles = obstacles.sorted?.() ?? obstacles
     // The same map, only that more is in the way.
     this.map = Object.create(map, {
       blocked: {

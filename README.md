@@ -33,6 +33,8 @@ EU-DEM, SRTM.</sub>
   and leave their traces on the ground. Combine harvesters reap the corn.
 - **Take the horses along.** Lead them into a horse trailer and out again on another meadow.
 - **Load a trailer.** Cars pull open trailers for firewood, pumpkins, a go-kart or bicycles.
+- **Go out in a boat.** Tow a motorboat or a dinghy to the water, launch it and take a friend
+  along. In winter the boats stand on land under a cover.
 - **Play together.** Players see each other, their vehicles and their work in the fields.
 - **Run errands and find things.** Villagers ask for help, and what you find goes into
   your bag. The game is saved with your account.
@@ -65,6 +67,9 @@ It runs on computers and phones. On touch screens a joystick and buttons appear.
 | Mouse wheel, + and -     | zoom                                                                     |
 
 On computers each button shows its key.
+
+In the options of the phone, players on a computer can choose tank controls for vehicles:
+then W and S drive forwards and backwards, and A and D steer as seen from the driver.
 
 ## Install it on your own server
 

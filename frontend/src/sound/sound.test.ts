@@ -314,6 +314,16 @@ test('tyres squeal in a fast bend on the street, not on grass or when slow', () 
   expect(bend(180, 90)).toBe(false)
 })
 
+test('boats have no tyres and no doors', () => {
+  const bend = (kind: KindName) =>
+    ride(kind, [
+      ...times(1, () => ({ speed: 170 })),
+      ...times(20, (i) => ({ speed: 170, angle: i * 0.05 })),
+    ]).heard
+  expect(bend('motorboat')).toEqual(['mount', 'bigStart'])
+  expect(bend('sailboat')).toEqual(['mount'])
+})
+
 test('a bus lets off air when it stops and warns when it goes backwards', () => {
   expect(
     ride(

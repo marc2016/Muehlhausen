@@ -1,5 +1,6 @@
 package app.muehlhausen;
 
+import app.muehlhausen.Accounts.Account;
 import app.muehlhausen.Accounts.Role;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -8,6 +9,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -40,6 +42,11 @@ class NoteController {
                 && isShort(street) && isShort(facing) && at != null && isShort(version);
         }
 
+        /** Is it at the same place with the same text? */
+        boolean says(Note other) {
+            return text.equals(other.text) && x == other.x && y == other.y;
+        }
+
         private static boolean isShort(String value) {
             return value != null && value.length() <= 100 && value.indexOf(0) < 0;
         }
@@ -53,8 +60,10 @@ class NoteController {
     private final JdbcClient database;
     private final AdminCode adminCode;
     private final Accounts accounts;
+    private final AdminLog log;
 
-    NoteController(JdbcClient database, AdminCode adminCode, Accounts accounts) {
+    NoteController(JdbcClient database, AdminCode adminCode, Accounts accounts, AdminLog log) {
+        this.log = log;
         this.database = database;
         this.adminCode = adminCode;
         this.accounts = accounts;
@@ -72,10 +81,11 @@ class NoteController {
     ResponseEntity<Void> save(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
         @RequestHeader(name = "Admin-Code", defaultValue = "") String code,
         @PathVariable String id, @RequestBody Note note) {
-        check(token, code);
+        Account self = check(token, code);
         if (!note.isValid() || !note.id().equals(id)) {
             return ResponseEntity.badRequest().build();
         }
+        Optional<Note> before = find(id);
         int saved = database.sql("""
             insert into note (id, text, x, y, street, facing, at, version)
             select :id, :text, :x, :y, :street, :facing, :at, :version
@@ -88,6 +98,10 @@ class NoteController {
             .param("at", note.at().atOffset(ZoneOffset.UTC)).param("version", note.version())
             .param("max", MAX_NOTES)
             .update();
+        // A game that got no answer sends the same note again.
+        if (saved == 1 && before.filter(note::says).isEmpty()) {
+            log.add(self, before.isEmpty() ? "note" : "note-changed", null, note.street());
+        }
         return ResponseEntity.status(saved == 1 ? HttpStatus.NO_CONTENT : HttpStatus.INSUFFICIENT_STORAGE).build();
     }
 
@@ -95,12 +109,17 @@ class NoteController {
     ResponseEntity<Void> delete(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
         @RequestHeader(name = "Admin-Code", defaultValue = "") String code,
         @PathVariable String id) {
-        check(token, code);
+        Account self = check(token, code);
         if (!ID.matcher(id).matches()) {
             return ResponseEntity.badRequest().build();
         }
-        database.sql("delete from note where id = ?").param(id).update();
+        database.sql("delete from note where id = ? returning street").param(id).query(String.class).optional()
+            .ifPresent(street -> log.add(self, "note-deleted", null, street));
         return ResponseEntity.noContent().build();
+    }
+
+    private Optional<Note> find(String id) {
+        return database.sql("select * from note where id = ?").param(id).query(NoteController::read).optional();
     }
 
     private static Note read(ResultSet row, int number) throws SQLException {
@@ -109,14 +128,16 @@ class NoteController {
             row.getObject("at", OffsetDateTime.class).toInstant(), row.getString("version"));
     }
 
-    private void check(String token, String code) {
-        if (accounts.signedIn(token).filter(account -> account.role() == Role.ADMIN).isPresent()) {
-            return;
+    /** Returns the admin, or null for a script with the code. */
+    private Account check(String token, String code) {
+        Optional<Account> admin = accounts.signedIn(token).filter(account -> account.role() == Role.ADMIN);
+        if (admin.isPresent()) {
+            return admin.get();
         }
         if (!code.isEmpty()) {
             wrongCodes.check("");
             if (adminCode.matches(code)) {
-                return;
+                return null;
             }
             wrongCodes.count("");
         }

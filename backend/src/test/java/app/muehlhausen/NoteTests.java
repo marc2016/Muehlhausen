@@ -35,6 +35,9 @@ class NoteTests {
     @Autowired
     Accounts accounts;
 
+    @Autowired
+    AdminLog log;
+
     MockMvc mvc;
 
     @BeforeEach
@@ -45,7 +48,7 @@ class NoteTests {
 
     private MockMvc server(String code) {
         return MockMvcBuilders
-            .standaloneSetup(new NoteController(database, new AdminCode(code), accounts))
+            .standaloneSetup(new NoteController(database, new AdminCode(code), accounts, log))
             .setControllerAdvice(new Refusal.Answer())
             .build();
     }

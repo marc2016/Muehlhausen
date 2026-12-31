@@ -52,12 +52,15 @@ const known = new Map<KindName, Tyres | null>()
 /** The tyres of a kind of vehicle, or null if none touch the ground. */
 export function tyresOf(
   name: KindName,
-  { size }: Pick<Kind, 'size'>,
+  { size, boat }: Pick<Kind, 'size' | 'boat'>,
 ): Tyres | null {
   let tyres = known.get(name)
   if (tyres === undefined) {
     const own = OWN[name]
-    known.set(name, (tyres = own === undefined ? usual(size) : own))
+    known.set(
+      name,
+      (tyres = own ?? (boat || own === null ? null : usual(size))),
+    )
   }
   return tyres
 }

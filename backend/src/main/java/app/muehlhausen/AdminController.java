@@ -103,15 +103,17 @@ class AdminController {
     @PostMapping("/api/admin/mail/test")
     ResponseEntity<Result> test(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
         @RequestBody Test given) {
-        accounts.require(token, Role.ADMIN);
+        Account self = accounts.require(token, Role.ADMIN);
         String address = Addresses.checked(given.address());
         mailer.requireReady();
         try {
             mailer.send(new Mail(address, "Testmail aus Mühlhausen",
                 "Hallo,\n\nwenn du das liest, kann dein Server Mails verschicken.", null,
                 "Diese Mail wurde im Admin-Bereich ausgelöst.", null));
+            log.add(self, "test-mail", null, null);
             return answer(new Result(null));
         } catch (MailException e) {
+            log.add(self, "test-mail", null, "failed");
             return answer(new Result(Mailer.reason(e)));
         }
     }
@@ -143,16 +145,18 @@ class AdminController {
     @PostMapping("/api/admin/letters/{id}/retry")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void retry(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token, @PathVariable long id) {
-        accounts.require(token, Role.ADMIN);
+        Account self = accounts.require(token, Role.ADMIN);
         letters.retry(id);
+        log.add(self, "retry", null, letters.subject(id));
     }
 
     @GetMapping("/api/admin/log")
     ResponseEntity<List<AdminLog.Entry>> log(
         @CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
-        @RequestParam(defaultValue = "" + Long.MAX_VALUE) long before) {
+        @RequestParam(defaultValue = "" + Long.MAX_VALUE) long before,
+        @RequestParam(defaultValue = "") String area, @RequestParam(defaultValue = "") String search) {
         accounts.require(token, Role.ADMIN);
-        return answer(log.before(before, PAGE));
+        return answer(log.before(before, area, search, PAGE));
     }
 
     private static <T> ResponseEntity<T> answer(T body) {

@@ -45,9 +45,18 @@ export interface Letter {
   failed: number
 }
 
+/** What the log tells apart. */
+export const AREAS = {
+  admin: 'Admins und Moderatoren',
+  account: 'Konten',
+  village: 'Besuche im Dorf',
+  server: 'Server',
+}
+
 export interface Entry {
   id: number
   at: string
+  area: keyof typeof AREAS
   actor: string | null
   action: string
   target: string | null
@@ -83,5 +92,9 @@ export const api = {
       `admin/letters/${id}/troubles`,
     ),
   retry: (id: number) => ask<void>('POST', `admin/letters/${id}/retry`),
-  log: (id?: number) => ask<Entry[]>('GET', `admin/log${before(id)}`),
+  log: (filter: { area: string; search: string }, id?: number) =>
+    ask<Entry[]>(
+      'GET',
+      `admin/log?${new URLSearchParams({ ...filter, ...(id && { before: `${id}` }) })}`,
+    ),
 }
