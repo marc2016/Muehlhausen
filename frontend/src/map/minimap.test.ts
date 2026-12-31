@@ -3,6 +3,8 @@ import { expect, test } from 'vitest'
 import { rgb } from './art'
 import { type Building, GameMap, M, type World } from './map'
 import { begin, overview, place, SCALE } from './minimap'
+import { fits } from './player'
+import { landing } from './village'
 
 const SIZE = 32
 
@@ -81,4 +83,20 @@ test('others show only in the view, the goal also at its edge', () => {
   expect(
     place({ kind: 'goal', x: 900 * SCALE * M, y: 0 }, { ...view, corner: 28 }),
   ).toEqual({ x: 83, y: 38 })
+})
+
+test('teleporting ends at the nearest free place', () => {
+  const map = village(),
+    at = (x: number, y: number) => landing(map, { x: x * M, y: y * M })
+  expect(at(5, 5)).toEqual({ x: 5 * M, y: 5 * M })
+  // In the house, close to its left wall.
+  const beside = at(5, 19)!
+  expect(fits(map, beside.x, beside.y)).toBe(true)
+  expect(beside.x).toBeLessThan(4 * M)
+  expect(Math.hypot(beside.x - 5 * M, beside.y - 19 * M)).toBeLessThan(3 * M)
+  // In the stream.
+  const bank = at(22, 25)!
+  expect(fits(map, bank.x, bank.y)).toBe(true)
+  // Far away from the map.
+  expect(at(500, 500)).toBeNull()
 })

@@ -49,6 +49,7 @@ function village(changes: Partial<World> = {}, cover = 'meadow') {
       zebras: [],
       lights: [],
       drains: [],
+      streams: [],
       pitches: [],
       goals: [],
       places: [],

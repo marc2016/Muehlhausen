@@ -1,10 +1,30 @@
 import { type GameMap, M } from './map'
 import { drawSigns, mark, picture, SCALE, type Sign, trace } from './minimap'
+import { fits } from './player'
+
+/** Nobody lands further than this many units from the place they chose. */
+const REACH = 60 * M
 
 /** A place on the map, in units. */
 interface Spot {
   x: number
   y: number
+}
+
+/** The free place nearest to a point, or null if there is none around. */
+export function landing(map: GameMap, { x, y }: Spot): Spot | null {
+  for (let r = 0; r <= REACH; r += 4) {
+    const n = Math.max(1, Math.round((r * 2 * Math.PI) / 4))
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 2 * Math.PI,
+        spot = {
+          x: Math.round(x + Math.cos(a) * r),
+          y: Math.round(y + Math.sin(a) * r),
+        }
+      if (fits(map, spot.x, spot.y)) return spot
+    }
+  }
+  return null
 }
 
 /** Opens the map of the whole village with the button of the mini map. */
@@ -15,6 +35,8 @@ export class VillageMap {
   /** Draws the open map again, and the signs it shows. */
   private show?: () => void
   private shown = ''
+  /** Takes an admin to the chosen place; others only look at the map. */
+  go?: (x: number, y: number) => void
 
   constructor(
     button: HTMLButtonElement,
@@ -50,13 +72,14 @@ export class VillageMap {
   }
 
   private open(map: GameMap, here: Spot) {
+    const { go } = this
     const sheet = document.createElement('section')
     sheet.className = 'village'
     sheet.setAttribute('role', 'dialog')
     sheet.setAttribute('aria-label', 'Karte von Mühlhausen')
     sheet.innerHTML = `
       <div>
-        <strong>Dorfkarte</strong>
+        <strong>${go ? 'Wohin?' : 'Dorfkarte'}</strong>
         <p role="status"></p>
         <button type="button">Schließen</button>
       </div>`
@@ -82,7 +105,9 @@ export class VillageMap {
       if (spot) dot(spot, '#2456c8')
       text.textContent = spot
         ? map.street(spot.x, spot.y) || 'Mühlhausen'
-        : 'Du bist beim roten Punkt'
+        : go
+          ? 'Stelle antippen'
+          : 'Du bist beim roten Punkt'
     }
     const aim = (event: PointerEvent) => {
       const box = canvas.getBoundingClientRect(),
@@ -92,6 +117,7 @@ export class VillageMap {
         u >= 0 && v >= 0 && u < 1 && v < 1
           ? { x: u * map.W * M, y: v * map.H * M }
           : null
+      if (go && spot) spot = landing(map, spot)
       show()
     }
     // The name of the street follows a finger that slides over the map.
@@ -100,6 +126,19 @@ export class VillageMap {
       aim(event)
     }
     canvas.onpointermove = aim
+    if (go) {
+      canvas.onpointercancel = () => {
+        spot = null
+        show()
+      }
+      // Letting go decides.
+      canvas.onpointerup = (event) => {
+        aim(event)
+        if (!spot) return
+        this.close()
+        go(spot.x, spot.y)
+      }
+    }
     sheet.querySelector('button')!.onclick = this.close
     // Keys and touches are not for the game below.
     for (const type of ['keydown', 'mousedown', 'pointerdown', 'touchstart'])

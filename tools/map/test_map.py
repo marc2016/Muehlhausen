@@ -7,6 +7,7 @@ import unittest
 import numpy as np
 import shapely
 from PIL import Image
+from shapely.ops import unary_union
 from shapely.geometry import LineString, Point
 
 import build_map
@@ -115,6 +116,23 @@ class MapTest(unittest.TestCase):
             box = LineString([(x, y), (x + 2 * u, y + 2 * v)]).buffer(3.7, cap_style="flat")
             self.assertEqual([], [o.wkt for o in solid if o.intersects(box)])
             self.assertFalse(self.map["taken"][int(y), int(x)])
+
+    def test_bridges_have_two_sides_beside_the_way(self):
+        rails = [LineString(line) for kind, line in self.map["world"]["barriers"] if kind in ("handrail", "parapet")]
+        self.assertGreater(len(rails), 3)
+        self.assertEqual(0, len(rails) % 2)
+        ways = unary_union([g.buffer(build_map.ROADS[p["class"]][1] / 2) for g, p in build_map.load("segment")
+                            if p["subtype"] == "road" and p["class"] in build_map.ROADS])
+        for rail in rails:
+            self.assertFalse(rail.intersects(ways), rail.wkt)
+            self.assertTrue(any(line.distance(rail) < 1.5 for line, _ in build_map.streams()), rail.wkt)
+
+    def test_muehlenbach_is_a_stream_with_old_willows(self):
+        brook = unary_union([line for line, half in build_map.streams() if half > 1.5])
+        self.assertGreater(brook.length, 1000)
+        willows = [Point(t[1], t[2]) for t in self.map["world"]["things"] if t[0] == "pollard"]
+        self.assertGreater(len(willows), 20)
+        self.assertTrue(all(brook.distance(w) < 7 for w in willows))
 
     def test_christmas_tree_stands_near_the_start(self):
         world = self.map["world"]

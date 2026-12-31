@@ -474,6 +474,8 @@ const BARRIERS: Record<string, number> = {
   low_wall: 8,
   stone: 12,
   noise: 26,
+  parapet: 9,
+  handrail: 10,
 }
 export function barrier(
   kind: string,
@@ -556,6 +558,30 @@ export function barrier(
         R(g, x - 1.5, y - 2.5, 0.5, 1, '#c9b9a5')
       }
       R(g, x - 3, y - 8, 5, 2, sn ? '#fff' : '#cfcabd')
+    } else if (kind === 'parapet') {
+      // The wall of a bridge: sandstone blocks under a flat cover
+      R(g, x - 2, y - 8, 4, 9, '#a89f8c')
+      for (const m of [6, 3, 0]) R(g, x - 2, y - m, 4, 0.5, '#7d7564')
+      if (i % 6 === 0) R(g, x, y - 6, 0.5, 3, '#7d7564')
+      if (i % 6 === 3) {
+        R(g, x, y - 9, 0.5, 3, '#7d7564')
+        R(g, x, y - 3, 0.5, 3, '#7d7564')
+      }
+      if (hash(i, dx, 8) < 0.2) R(g, x, y - 1, 1.5, 1.5, '#6f8a4c')
+      R(g, x - 3, y - 9, 6, 2, sn ? '#fff' : '#cdc5b2')
+    } else if (kind === 'handrail') {
+      // Three rails of old steel on the beam that carries the bridge
+      const t = flat ? 1 : 1.5
+      R(g, x, y - 1, t, 3, i % 11 === 5 ? '#4b5040' : '#646955')
+      R(g, x, y - 1, t, 0.5, '#8d927a')
+      R(g, x, y - 10, t, 1.5, sn ? '#fff' : '#7b8270')
+      R(g, x, y - 9.5, t, 1, '#5b6152')
+      R(g, x, y - 7.5, t, 0.5, '#838a76')
+      R(g, x, y - 4.5, t, 1, '#7b8270')
+      if (i % 10 === 0 || i === n) {
+        R(g, x, y - 10, 1.5, 11, '#565b4c')
+        R(g, x, y - 10, 0.5, 11, '#9aa08c')
+      }
     } else if (kind === 'stone') {
       R(g, x - 2, y - 10, 4, 11, i % 7 === 0 ? '#6f6c68' : '#96928b')
       R(g, x - 2, y - 11, 4, 2, '#c4c0b6')
@@ -568,7 +594,9 @@ export function barrier(
   return {
     c: outline(
       c,
-      kind === 'mesh' || kind === 'pasture' ? 'rgba(40,40,30,.25)' : '#2f2a20',
+      kind === 'mesh' || kind === 'pasture' || kind === 'handrail'
+        ? 'rgba(40,40,30,.25)'
+        : '#2f2a20',
     ),
     x: X(0) + 1,
     y: Y(0) + 1,
@@ -632,6 +660,112 @@ export const PROPS: Record<string, Draw> = {
         R(g, x, y - 1, 1, 1, '#ffe88a')
       }
     return [28, 16]
+  },
+  iris(g: Ctx, S: Season, sn: boolean) {
+    const col = sn
+      ? ['#b09a70', '#8f7a52']
+      : S.n === 'Herbst'
+        ? ['#a8893c', '#7f6a30']
+        : ['#4f9a44', '#2f7038']
+    for (let i = 0; i < 9; i++) {
+      const x = 2 + i * 1.5,
+        h = sn ? 4 + hash(i, 4) * 4 : 9 + hash(i, 4) * 6
+      line(g, 8 + (x - 8) * 0.4, 17, x, 17 - h, 1, col[i % 2])
+    }
+    if (S.n === 'Frühling' || S.n === 'Sommer')
+      for (const [x, y] of [
+        [4, 3],
+        [10, 1],
+        [13, 6],
+      ]) {
+        R(g, x, y + 2, 0.5, 8, '#3f8a3c')
+        R(g, x - 1.5, y + 0.5, 3.5, 1.5, '#ffd92e')
+        R(g, x - 0.5, y - 0.5, 1.5, 3.5, '#ffe768')
+        R(g, x, y + 1, 0.5, 1, '#c77a12')
+      }
+    return [17, 18]
+  },
+  butterbur(g: Ctx, S: Season, sn: boolean) {
+    // Big round leaves, as they cover the banks of the streams
+    const col = sn
+      ? ['#8f7f62', '#a8987a', '#fff']
+      : S.n === 'Herbst'
+        ? ['#7f7a34', '#a59a48', '#c4b862']
+        : ['#2f7238', '#4a9446', '#79b95c']
+    for (const [x, y, w] of [
+      [5, 6, 4.5],
+      [15, 5, 4.5],
+      [10, 4, 4],
+      [7, 11, 5],
+      [15, 11, 5],
+    ]) {
+      const s = sn ? w * 0.55 : w
+      disc(g, x, y + 0.5, s, s * 0.62, col[0])
+      disc(g, x, y, s - 0.5, s * 0.55, col[1])
+      R(g, x - s * 0.6, y - 1.5, s, 0.5, col[2])
+      R(g, x, y - 1, 0.5, s * 0.6, col[0])
+    }
+    return [21, 15]
+  },
+  fern(g: Ctx, S: Season, sn: boolean) {
+    const col = sn
+      ? ['#9a8560', '#b59f76']
+      : S.n === 'Herbst'
+        ? ['#a8702a', '#c98f3e']
+        : ['#3a8240', '#66ab4e']
+    for (let i = -3; i <= 3; i++)
+      for (let t = 0; t < 1; t += 0.09) {
+        const x = 9 + i * 2.7 * t,
+          y = 13 - (11 - Math.abs(i) * 1.4) * Math.sin(t * 2.1)
+        R(g, half(x), half(y), 0.5, 1, col[0])
+        R(g, half(x - 1), half(y), 2.5 * (1 - t * 0.6), 0.5, col[i & 1])
+      }
+    return [19, 14]
+  },
+  boulder(g: Ctx, _: Season, sn: boolean) {
+    disc(g, 7, 6, 6, 4, '#73747a')
+    disc(g, 6, 5, 5, 3, '#96979d')
+    disc(g, 5, 4, 3, 1.5, sn ? '#fff' : '#b9babf')
+    disc(g, 14, 8, 3, 2, '#808188')
+    R(g, 12.5, 6.5, 2, 0.5, sn ? '#fff' : '#b0b1b7')
+    if (!sn) {
+      R(g, 8, 4, 3, 1, '#6f8f4c')
+      R(g, 9, 5, 2, 0.5, '#86a85c')
+    }
+    return [18, 11]
+  },
+  hollow_tree(g: Ctx, _: Season, sn: boolean) {
+    // The stump of an old willow, open to the front
+    for (let y = 0; y < 30; y++) {
+      const w = 9 + (y > 22 ? (y - 22) * 0.7 : 0) + Math.sin(y * 0.5) * 0.6
+      R(g, 13 - w, y + 2, w * 2, 1, '#75604a')
+      for (let x = -w; x < w; x += 1.5)
+        R(
+          g,
+          13 + x,
+          y + 2,
+          0.5,
+          1,
+          hash(x | 0, y >> 2, 3) < 0.5 ? '#574534' : '#8f7a60',
+        )
+      if (y > 4) {
+        const o = Math.min(5.5, 1.5 + (y - 4) * 0.35)
+        R(g, 12 - o, y + 2, o * 2, 1, '#4a2a1a')
+        R(g, 12 - o, y + 2, 1.5, 1, '#c99a5c')
+        R(g, 12 + o - 1.5, y + 2, 1, 1, '#a8703c')
+        R(g, 11, y + 2, 2, 1, '#33190f')
+      }
+    }
+    for (const [x, h] of [
+      [5, 3],
+      [9, 0],
+      [16, 1],
+      [20, 4],
+    ])
+      R(g, x, h, 2.5, 5, '#75604a')
+    if (sn) for (const x of [4.5, 9, 15.5, 19.5]) R(g, x, 1, 3, 1, '#fff')
+    disc(g, 12, 31, 7, 1.5, '#5a2f1c')
+    return [27, 34]
   },
   spring(g, _, sn) {
     // Stones around the pool, which is part of the ground

@@ -71,6 +71,28 @@ def load(kind):
     return [(shapely.transform(shape(f["geometry"]), to_tiles), f["properties"]) for f in data["features"]]
 
 
+def half_width(p):
+    """Half of the width of a stream in metres. The Mühlenbach gave the village its name and is the widest."""
+    return 1.7 if p.get("name") == "Mühlenbach" else STREAM[p["class"]]
+
+
+def rounded(line):
+    """The line without its corners; water does not turn on the spot. Its ends stay."""
+    at = np.array(line.coords)[:, :2]
+    for _ in range(3):
+        if len(at) < 3:
+            break
+        a, b = at[:-1], at[1:]
+        at = np.vstack([at[:1], np.stack([a * 0.75 + b * 0.25, a * 0.25 + b * 0.75], 1).reshape(-1, 2)[1:-1], at[-1:]])
+    return LineString(at)
+
+
+def streams():
+    """Every stream as (line in the direction of its water, half of its width)."""
+    return [(rounded(line), half_width(p)) for g, p in load("water") if not polygons(g) and p["class"] in STREAM
+            for line in getattr(g, "geoms", [g])]
+
+
 def loose_ends():
     """Where a stream begins or ends on land, as [kind, x, y, direction of its water].
 
@@ -97,7 +119,8 @@ def loose_ends():
 def load_water():
     """The waters of the data and a small pool at every spring."""
     pools = [(Point(x, y).buffer(2.2), {"class": "spring"}) for kind, x, y, *_ in loose_ends() if kind == "spring"]
-    return load("water") + pools
+    lakes = [(g, p) for g, p in load("water") if polygons(g)]
+    return lakes + [(line, {"class": "stream", "half": half}) for line, half in streams()] + pools
 
 
 def polygons(geometry):
@@ -179,7 +202,7 @@ def build_ground():
         if polygons(geometry):
             ground[raster(geometry)] = G["water"]
         elif p["class"] in STREAM:
-            ground[raster(geometry.buffer(STREAM[p["class"]]))] = G["water"]
+            ground[raster(geometry.buffer(p["half"]))] = G["water"]
     water = ground == G["water"]
 
     segments = load("segment")
@@ -710,6 +733,52 @@ def pitches():
     return out
 
 
+def bridge_rails(roads, ground):
+    """Walls beside the streets and handrails beside the paths where they cross a stream."""
+    out = []
+    for line, half in streams():
+        for g, p in roads:
+            _, width, pavement = ROADS[p["class"]]
+            street = surface_of(p) == "asphalt"
+            off = width / 2 + (WALK if pavement else 0) + 0.3
+            others = unary_union([o.buffer(ROADS[q["class"]][1] / 2 + (0.8 if surface_of(q) == "asphalt" else 0)) for o, q in roads if o is not g and o.distance(line) < 30]) \
+                if g.intersects(line) else None
+            cross = g.intersection(line)
+            for at in getattr(cross, "geoms", [cross]):
+                if at.is_empty or at.geom_type != "Point":
+                    continue
+                (ux, uy), (vx, vy) = (direction(o, at) for o in (g, line))
+                sine = abs(ux * vy - uy * vx)
+                if sine < 0.5:
+                    continue
+                reach = half / sine + 1
+                pair = []
+                own = g.buffer(width / 2 + (0.8 if street else 0.1))
+                for side in (-1, 1):
+                    for more in (0, 0.5, 1, 1.5):  # Beside a way that bends, a straight rail needs more room.
+                        out_by = side * (off + more)
+                        # On a crossing at an angle the water leaves the bridge a bit further along.
+                        lean = out_by * (ux * vx + uy * vy) / (ux * vy - uy * vx)
+                        x, y = at.x - uy * out_by + ux * lean, at.y + ux * out_by + uy * lean
+                        rail = LineString([(x - ux * reach, y - uy * reach), (x + ux * reach, y + uy * reach)])
+                        cells = [rail.interpolate(k / 16, normalized=True) for k in range(17)]
+                        inside = [c for c in cells if 0 <= c.x < WIDTH and 0 <= c.y < HEIGHT]
+                        if not rail.intersects(own) and not any(ground[int(c.y), int(c.x)] in ROAD for c in inside):
+                            if not rail.intersects(others):
+                                pair.append(["parapet" if street else "handrail", points(rail)])
+                            break
+                if len(pair) == 2:  # At a junction there is no room for a bridge with two sides.
+                    out += pair
+    return out
+
+
+def direction(line, at):
+    s = line.project(at)
+    a, b = line.interpolate(max(0, s - 1)), line.interpolate(min(line.length, s + 1))
+    d = a.distance(b) or 1
+    return (b.x - a.x) / d, (b.y - a.y) / d
+
+
 def goals(grounds):
     """Two goals for every football pitch: middle of the goal line and direction out of the pitch."""
     out = []
@@ -750,10 +819,10 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
             return False
         if blocked[cy - room:cy + room + 1, cx - room:cx + room + 1].any() or blocked[max(0, int(y - 0.1)), cx]:
             return False
-        if kind in ("tree", "spruce", "willow", "blossom") and \
+        if kind in ("tree", "spruce", "willow", "pollard", "ivy_tree", "blossom") and \
                 any(abs(t[1] - x) < 4.5 and 0 < y - t[2] < 8 for t in things if t[0] in ("place_sign", "traffic_light", "street_sign", *TRAFFIC_SIGNS)):
             return False  # It would hide the sign behind it.
-        if kind in ("tree", "spruce", "willow", "blossom") and any(abs(g[0] - x) < 7 and 0 < y - g[1] < 9 for g in frames):
+        if kind in ("tree", "spruce", "willow", "pollard", "ivy_tree", "blossom") and any(abs(g[0] - x) < 7 and 0 < y - g[1] < 9 for g in frames):
             return False  # Or the goal.
         blocked[cy, cx] = True
         things.append([kind, round(float(x), 2), round(float(y), 2)])
@@ -937,9 +1006,20 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
                 if luck < 0.05:
                     put("bush", px, py)
     near_water = neighbours(ground == G["water"]) > 0
+    brook = raster(unary_union([line for line, half in streams() if half > 1.5]).buffer(5))
     for y, x in zip(*np.nonzero(near_water & np.isin(ground, list(GREEN)))):
         luck = rng.random()
-        if luck < 0.12:
+        if brook[y, x]:  # Plants of one kind stand together along the Mühlenbach.
+            kind = ("reeds", "iris", "butterbur", "reeds", "fern", "iris")[int(x // 9 * 7 + y // 9 * 5) % 6]
+            if luck < 0.3:
+                put(kind, x + 0.5, y + 0.9)
+            elif luck < 0.36:
+                put("boulder", x + 0.5, y + 0.9)
+            elif luck < 0.4:
+                put(rng.choice(("pollard", "pollard", "ivy_tree", "tree")), x + 0.5, y + 0.9)
+            elif luck < 0.407:
+                put("hollow_tree", x + 0.5, y + 0.9)
+        elif luck < 0.12:
             put("reeds", x + 0.5, y + 0.9)
         elif luck < 0.128:
             put("willow", x + 0.5, y + 0.9)
@@ -1089,7 +1169,7 @@ def points(line):
 
 def tree_place(ground, taken, things, barriers, buildings, start):
     """The nearest place to the start with room for a big Christmas tree. Bushes and small trees make way."""
-    plants = ("tree", "blossom", "bush", "hydrangea", "flowerbed", "reeds")
+    plants = ("tree", "blossom", "bush", "hydrangea", "flowerbed", "reeds", "iris", "butterbur", "fern")
     free = np.isin(ground, [G["grass"], G["meadow"], G["lawn"]]) & ~taken
     for _, line in barriers:
         free &= ~raster(LineString(line).buffer(1))
@@ -1114,11 +1194,12 @@ def build():
     walks, drives, driven = door_paths(ground, taken, buildings)
     paths = [(line, 1.4) for line in walks] + [(line, 2.4) for line in drives]
     barriers = untangle(off_road(walls(ground, taken, paths) + garden_fences(ground, taken, roads, buildings, paths), ground))
+    barriers += bridge_rails(roads, ground)
     bridges = rail_bridges(roads, rails)
     zebras, lights = road_marks(roads, bridges)
 
     parking = [(g, 0) for g, p in load("infrastructure") if p["class"] == "parking"]
-    water = [(g, 0 if polygons(g) else STREAM[p["class"]]) for g, p in load_water() if polygons(g) or p["class"] in STREAM]
+    water = [(g, 0 if polygons(g) else p["half"]) for g, p in load_water()]
     kinds = {"asphalt": parking, "slabs": [(line, 0.8) for line in walks] + [(line, 1.6) for line in drives], "dirt": []}
     for g, p in roads:
         kinds[surface_of(p)].append((g, ROADS[p["class"]][1] / 2))
@@ -1150,7 +1231,7 @@ def build():
     tracks = [points(line) for g, _ in rails for line in getattr(g.intersection(frame), "geoms", [g.intersection(frame)])]
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
-        "start": {"x": start[0], "y": start[1]}, "tree": tree, "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "railBridges": bridges,
+        "start": {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "railBridges": bridges,
         "mainRoads": main, "throughRoads": through, "zebras": zebras, "drains": drains(roads), "lowest": LOW, "lights": lights, "pitches": pitches(), "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things,
     }
     OUT.mkdir(parents=True, exist_ok=True)

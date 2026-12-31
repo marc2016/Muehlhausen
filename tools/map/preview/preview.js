@@ -90,6 +90,11 @@ function overview(map) {
 function drawMap(map, g, cx, cy, w, h, extra) {
   for (let v = Math.max(0, Math.floor(cy / CHUNK)); v * CHUNK < Math.min(cy + h, map.H * M); v++)
     for (let u = Math.max(0, Math.floor(cx / CHUNK)); u * CHUNK < Math.min(cx + w, map.W * M); u++) put(g, map.chunk(u, v), u * CHUNK - cx, v * CHUNK - cy);
+  map.ripples(performance.now() / 1000, cx, cy, w, h, (x, y, dx, dy, a) => {
+    g.globalAlpha = a * .75;
+    for (let i = 0; i < 6; i++) R(g, half(x + dx * i) - cx, half(y + dy * i) - cy, i === 2 || i === 3 ? 1.5 : 1, .5, '#e6f7fc');
+    g.globalAlpha = 1;
+  });
   const list = [...map.view(cx, cy, w, h), ...extra].sort((a, b) => a.base - b.base);
   for (const o of [...list, ...map.bridge()]) put(g, o.c, half(o.x) - cx, half(o.y) - cy);
 }
