@@ -47,7 +47,7 @@ function registration() {
 
 function mailCard(state: MailState) {
   const address = h('input', { type: 'email', required: true }),
-    send = h('button', {}, 'Testmail senden'),
+    send = h('button', { 'data-icon': 'send' }, 'Testmail senden'),
     result = h('p', { className: 'result', role: 'status' }),
     fact = (label: string, value: string) =>
       h('div', {}, h('dt', {}, label), h('dd', {}, value))
@@ -105,7 +105,11 @@ function account() {
       minLength: 8,
       required: true,
     }),
-    send = h('button', { className: 'plain' }, 'Passwort ändern')
+    send = h(
+      'button',
+      { className: 'plain', 'data-icon': 'key' },
+      'Passwort ändern',
+    )
   return h(
     'div',
     { className: 'two' },

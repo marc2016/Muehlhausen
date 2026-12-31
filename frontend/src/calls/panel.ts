@@ -21,7 +21,7 @@ interface Row {
   text: string
   /** It is on its way or stands ready. */
   now?: boolean
-  button?: { label: string; name: string; run(): void }
+  button?: { icon: string; label: string; name: string; run(): void }
 }
 
 const metres = (far: number) => `${Math.max(1, Math.round(far / 10)) * 10} m`
@@ -75,12 +75,14 @@ export function createCallPanel(calls: Calls, guide: Guide): () => void {
                 : 'Gleich da',
           button: there
             ? {
+                icon: 'pin',
                 label: 'Hin',
                 name: `Zu deinem ${name}`,
                 run: () => lead(`Dein ${name}`, vehicle),
               }
             : open
               ? {
+                  icon: 'cross',
                   label: 'Stopp',
                   name: `${name} abbestellen`,
                   run: () => {
@@ -106,6 +108,7 @@ export function createCallPanel(calls: Calls, guide: Guide): () => void {
             : 'gerade keiner frei',
         button: free
           ? {
+              icon: 'phone',
               label: 'Rufen',
               name: `${order.name} rufen`,
               run: () => {
@@ -116,6 +119,7 @@ export function createCallPanel(calls: Calls, guide: Guide): () => void {
             }
           : near && !mine
             ? {
+                icon: 'pin',
                 label: 'Hin',
                 name: `Zum ${order.name}`,
                 run: () => lead(order.name, near),
@@ -138,6 +142,7 @@ export function createCallPanel(calls: Calls, guide: Guide): () => void {
               ? `nächster in ${minutes} min`
               : 'nächster kommt gleich',
         button: {
+          icon: 'pin',
           label: 'Hin',
           name: `Zur Haltestelle ${stop.name}`,
           run: () => lead(`Haltestelle ${stop.name}`, stop),
@@ -163,6 +168,7 @@ export function createCallPanel(calls: Calls, guide: Guide): () => void {
     if (button) {
       const b = document.createElement('button')
       b.type = 'button'
+      b.dataset.icon = button.icon
       b.textContent = button.label
       b.setAttribute('aria-label', button.name)
       row.append(b)

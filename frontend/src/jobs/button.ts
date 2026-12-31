@@ -35,6 +35,7 @@ export function createJobButton(jobs: Jobs) {
       title.hidden = !!current
       if (title.textContent !== job.title) title.textContent = job.title
       if (label.textContent !== says) label.textContent = says
+      label.dataset.icon = current ? 'cross' : 'check'
       button.classList.toggle('play-running', !!current)
     },
     remove() {

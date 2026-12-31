@@ -24,6 +24,7 @@ export const showLog: Page = (place) => {
     more.hidden = entries.length < PAGE
   }
   const more = button(
+    'down',
     'Ältere zeigen',
     () => attempt(more, async () => add(await api.log(last))),
     'plain',

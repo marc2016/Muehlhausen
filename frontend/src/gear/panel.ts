@@ -136,10 +136,12 @@ function show(photo: Photo, remove: () => void) {
   text.textContent = `${photo.text}, ${day(photo.at)}`
   save.href = photo.src
   save.download = `muehlhausen-${new Date(photo.at).toISOString().slice(0, 10)}.jpg`
+  save.dataset.icon = 'save'
   save.textContent = 'Speichern'
-  const button = (label: string, run: () => void) => {
+  const button = (icon: string, label: string, run: () => void) => {
     const b = document.createElement('button')
     b.type = 'button'
+    b.dataset.icon = icon
     b.textContent = label
     b.onclick = () => {
       run()
@@ -149,8 +151,8 @@ function show(photo: Photo, remove: () => void) {
   }
   row.append(
     save,
-    button('Löschen', remove),
-    button('Schließen', () => {}),
+    button('trash', 'Löschen', remove),
+    button('cross', 'Schließen', () => {}),
   )
   dialog.append(image, text, row)
   dialog.onclose = () => dialog.remove()
