@@ -97,3 +97,22 @@ test('bends that come from rounding are taken out, real ones stay', () => {
     [24, 12],
   ])
 })
+
+test('the opening of a pipe is in the middle of its wall, on the side of the water', () => {
+  const at = (line: Point[], x: number, y: number) => {
+    const { wall } = build('culvert', [line])[0],
+      hit = look(wall.kind, wall.segments, x, y)!
+    return wall.kind.front(hit.u, hit.z!, x, y, hit.across > 0)
+  }
+  // Eastwards the left side is the one that the player sees, westwards the far one.
+  const east: Point[] = [
+      [0, 0],
+      [16, 0],
+      [32, 0],
+    ],
+    dark = '#12181f'
+
+  expect(at(east, 16.25, -2.25)).toBe(dark)
+  expect(at(east, 6.25, -2.25)).not.toBe(dark)
+  expect(at([...east].reverse(), 16.25, -2.25)).not.toBe(dark)
+})

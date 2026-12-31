@@ -84,7 +84,23 @@ def load(kind):
     if kind == "water":  # A pipe takes the water through the dam.
         out = [(g if polygons(g) else longest(g.difference(pipe())), p) for g, p in out]
         out = [(g, p) for g, p in out if not g.is_empty]
+        out = [(g if polygons(g) or p["class"] not in STREAM else below_paths(g, tuple(o for o, _ in out if o is not g)), p) for g, p in out]
     return with_east(kind, out)
+
+
+@lru_cache
+def below_paths(stream, waters):
+    """The stream without an end that lies at a footpath or a house: there the water still runs in its pipe."""
+    if stream.geom_type != "LineString":
+        return stream
+    for x, y, *_ in (stream.coords[0], stream.coords[-1]):
+        end = Point(x, y)
+        near = [g.intersection(end.buffer(6)).buffer(ROADS[p["class"]][1] / 2 + 0.9) for g, p in load("segment")
+                if p["subtype"] == "road" and p["class"] in ("footway", "path") and g.distance(end) < 2]
+        near += [g.buffer(4) for g, _ in load("building") if g.distance(end) < 4]
+        if near and all(o.distance(end) > 1.5 for o in waters):
+            stream = longest(stream.difference(unary_union(near)))
+    return stream
 
 
 @lru_cache
@@ -262,11 +278,42 @@ def loose_ends():
     return out
 
 
+def mouths():
+    """Where a pipe ends in a stream: [x, y, direction of the pipe, direction away from it along the stream, half of the stream's width].
+
+    Unless the stream runs north, the pipe is turned to the south, so that its opening can be seen.
+    """
+    out = []
+    for kind, x, y, u, v in loose_ends():
+        if kind == "culvert":
+            half = max(h for line, h in streams() if min(Point(q).distance(Point(x, y)) for q in (line.coords[0], line.coords[-1])) < 0.1)
+            a, b = (u, v + 1.3) if v > -0.6 else (u, v)
+            long = math.hypot(a, b)
+            out.append([x, y, a / long, b / long, u, v, half])
+    return out
+
+
+def pipe_walls():
+    """The wall across the end of every pipe and its wings along the banks. The water lies to its left."""
+    out = []
+    for x, y, a, b, u, v, half in mouths():
+        def at(across, along=0, out_by=0):
+            return [round(x - b * across + u * along - v * out_by, 2), round(y + a * across + v * along + u * out_by, 2)]
+        wide = half + 0.6
+        out.append(["culvert", [at(wide, 1, 0.4), at(wide), at(-wide), at(-wide, 1, -0.4)]])
+    return out
+
+
 def load_water():
     """The waters of the data and a small pool at every spring."""
     pools = [(Point(x, y).buffer(2.2), {"class": "spring"}) for kind, x, y, *_ in loose_ends() if kind == "spring"]
     lakes = [(g, p) for g, p in load("water") if polygons(g)]
-    return lakes + [(line, {"class": "stream", "half": half}) for line, half in streams()] + pools
+    # The water does not go round the back of the wall that it comes out of.
+    behind = unary_union([LineString([(x - 5 * u, y - 5 * v), (x, y)]).buffer(5, cap_style="flat") for x, y, u, v, *_ in mouths()])
+    ends = [Point(x, y).buffer(0.1) for x, y, *_ in mouths()]
+    flat = [(line.buffer(half).difference(behind), {"class": "stream"}) if any(line.intersects(e) for e in ends) else (line, {"class": "stream", "half": half})
+            for line, half in streams()]
+    return lakes + flat + pools
 
 
 def polygons(geometry):
@@ -1228,14 +1275,6 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
     for kind, x, y, u, v in loose_ends():
         if kind == "spring":
             things.append([kind, round(x, 2), round(y + 2.6, 2)])
-        else:  # The wall stands behind the end; from its back only the top shows.
-            # Where a path passes, it stands a bit further back, so that nobody is stopped.
-            for _ in range(6):
-                foot = ground[int(y - 0.8):int(y) + 1, int(x - 1.6):int(x + 1.6) + 1]
-                if not np.isin(foot, [G["path"], G["planks"]]).any():
-                    break
-                x, y = x - u * 0.5, y - v * 0.5
-            things.append([kind if v > -0.5 else "culvert_back", round(x - u * 0.6, 2), round(y - v * 0.6 + 0.3, 2)])
         blocked[int(y) - 4:int(y) + 4, int(x) - 4:int(x) + 5] = True
 
     no_go = ROAD | {G["water"], G["path"], G["planks"]}
@@ -1945,7 +1984,7 @@ def build():
     barriers = untangle(off_road(walls(ground, taken, paths) + garden_fences(ground, taken, roads, buildings, paths + [(t, 0.6) for t, _ in terraces]) + borders, ground))
     rails_of_bridges = bridge_rails(roads, ground)
     crossed = shapely.STRtree([LineString(line) for _, line in rails_of_bridges])
-    barriers = [b for b in barriers if not len(crossed.query(LineString(b[1]), "crosses"))] + rails_of_bridges
+    barriers = [b for b in barriers if not len(crossed.query(LineString(b[1]), "crosses"))] + rails_of_bridges + pipe_walls()
     bridges = rail_bridges(roads, rails)
     zebras, lights = road_marks(roads, bridges)
 

@@ -349,6 +349,8 @@ export class GameMap {
   private readonly lakes: number[][]
   /** The sides of bridges, by the square metres that they touch. */
   private readonly rails = new Map<number, Rail[]>()
+  /** Where pipes end in streams: middle of the wall, the way out of it, half its width, slant of the stream. */
+  private readonly mouths: number[][]
   /** Squares of four metres around the houses, where people mow and plant. */
   private readonly gardens = new Set<number>()
   private laid?: Gardens
@@ -379,6 +381,24 @@ export class GameMap {
     this.W = world.width
     this.H = world.height
     this.lakes = (world.lakes ?? []).map((l) => l.map((v) => v * M))
+    this.mouths = world.barriers
+      .filter(([kind]) => kind === 'culvert')
+      .map(([, [[px, py], [ax, ay], [bx, by], [qx, qy]]]) => {
+        const long = Math.hypot(bx - ax, by - ay),
+          u = (ay - by) / long,
+          v = (bx - ax) / long,
+          // The wings follow the stream.
+          su = px + qx - ax - bx,
+          sv = py + qy - ay - by
+        return [
+          ((ax + bx) / 2) * M,
+          ((ay + by) / 2) * M,
+          u,
+          v,
+          (long / 2) * M,
+          (su * v - sv * u) / (su * u + sv * v),
+        ]
+      })
     this.seats = this.benches = seatsOf(world, M)
     const add = (o: Placed, y: number) => {
       const r = Math.floor(y / 32)
@@ -445,8 +465,6 @@ export class GameMap {
         garden_bench: [1.4, 0.6],
         canopy_swing: [2, 1.2],
         fire_bowl: [0.9, 0.7],
-        culvert: [1.6, 0.8],
-        culvert_back: [1.6, 0.8],
         bench: [1.8, 0.6],
         crates: [2, 1.2],
         barrels: [2.6, 1],
@@ -565,7 +583,10 @@ export class GameMap {
               Math.max(y, y + dy) / M,
             )
           // A square metre on both sides would close a narrow bridge.
-          if (kind === 'handrail' || kind === 'parapet' || kind in FENCES)
+          if (
+            ['handrail', 'parapet', 'culvert'].includes(kind) ||
+            kind in FENCES
+          )
             this.addRail([x, y, x + dx, y + dy])
           else
             this.solids.add(
@@ -687,11 +708,21 @@ export class GameMap {
     return 1 + Math.max(-0.32, Math.min(0.22, (across * 0.6 + down) * 0.22))
   }
   water(x: number, y: number) {
-    return (
+    const w =
       this.edge(0, x, y) +
       (noise(x, y, 14, 5) - 0.5) * 5 +
       (noise(x, y, 60, 6) - 0.5) * 6
-    )
+    for (const [a, b, u, v, wide, skew] of this.mouths) {
+      const dx = x - a,
+        dy = y - b
+      if (Math.abs(dx) > 40 || Math.abs(dy) > 40) continue
+      // It ends straight at the wall, which hides its last bit, and fills the room between the wings.
+      const down = dx * u + dy * v + 1 + 4 * Math.max(0, v)
+      if (down < 0) return Math.max(w, 3 - down)
+      const side = Math.abs(dx * v - dy * u - skew * down)
+      return Math.min(w, side - wide - 2 + Math.max(0, down - 17))
+    }
+    return w
   }
   /** Water that is not under a bridge or a path. With `thawed` as if there were no ice. */
   openWater(x: number, y: number, thawed = false) {
