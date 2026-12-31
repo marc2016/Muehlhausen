@@ -114,15 +114,17 @@ class TimeTests {
 
     @Test
     void anAdminSetsTheWeather() throws Exception {
+        long before = System.currentTimeMillis();
         sendWeather("{'kind':'gewitter'}").andExpect(status().isOk())
             .andExpect(jsonPath("$.weather.kind").value("gewitter"))
             .andExpect(jsonPath("$.weather.until").doesNotExist());
         // Setting the time does not touch the weather, also after a restart.
         send(REAL).andExpect(jsonPath("$.weather.kind").value("gewitter"));
-        assertThat(new VillageTime(database).news().weather())
-            .isEqualTo(new VillageTime.Weather("gewitter", null));
+        VillageTime.Weather storm = new VillageTime(database).news().weather();
+        assertThat(storm).isEqualTo(time.news().weather());
+        assertThat(storm.since()).isBetween(before, System.currentTimeMillis());
 
-        long before = System.currentTimeMillis();
+        before = System.currentTimeMillis();
         sendWeather("{'kind':'regen','minutes':10}").andExpect(status().isOk());
         assertThat(time.news().weather().until()).isBetween(before + 600_000, System.currentTimeMillis() + 600_000);
         database.sql("update setting set weather_until = 1").update();

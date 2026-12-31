@@ -126,17 +126,24 @@ test('the weather that was chosen comes from the server and ends', () => {
       now: Date.now(),
       clock: { season: null, start: null, since: null, dayMinutes: 1440 },
     }
-  clock.hear({ ...news, weather: { kind: 'regen', until: Date.now() + 5000 } })
+  clock.hear({
+    ...news,
+    weather: { kind: 'regen', since: 0, until: Date.now() + 5000 },
+  })
   expect(clock.chosen?.kind).toBe('regen')
   vi.advanceTimersByTime(5000)
   expect(clock.chosen).toBeNull()
   clock.choose('gewitter', null)
-  expect(clock.chosen?.kind).toBe('gewitter')
+  expect(clock.chosen).toEqual({
+    kind: 'gewitter',
+    since: clock.real(),
+    until: null,
+  })
   clock.hear(news)
   expect(clock.chosen).toBeNull()
 
   const trial = new VillageClock('?wetter=schnee')
-  trial.hear({ ...news, weather: { kind: 'regen', until: null } })
+  trial.hear({ ...news, weather: { kind: 'regen', since: 0, until: null } })
   expect(trial.chosen?.kind).toBe('schnee')
 })
 

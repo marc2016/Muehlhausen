@@ -136,6 +136,7 @@ export class VillageClock {
     this.ownWeather = false
     this.weather = kind && {
       kind,
+      since: this.real(),
       until: minutes === null ? null : this.real() + minutes * 60_000,
     }
   }

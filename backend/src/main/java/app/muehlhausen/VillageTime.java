@@ -15,8 +15,8 @@ class VillageTime {
     record Clock(String season, Long start, Long since, int dayMinutes) {
     }
 
-    /** The weather that an admin chose, and until when; null: until it is changed. */
-    record Weather(String kind, Long until) {
+    /** The weather that an admin chose, and from when until when; null: until it is changed. */
+    record Weather(String kind, long since, Long until) {
     }
 
     /**
@@ -45,8 +45,9 @@ class VillageTime {
             .query((row, number) -> new Clock(row.getString("season"), row.getObject("clock_start", Long.class),
                 row.getObject("clock_since", Long.class), row.getInt("day_minutes")))
             .single();
-        weather = database.sql("select weather, weather_until from setting where weather is not null")
-            .query((row, number) -> new Weather(row.getString("weather"), row.getObject("weather_until", Long.class)))
+        weather = database.sql("select weather, weather_since, weather_until from setting where weather is not null")
+            .query((row, number) -> new Weather(row.getString("weather"),
+                row.getLong("weather_since"), row.getObject("weather_until", Long.class)))
             .optional().orElse(null);
     }
 
@@ -79,10 +80,11 @@ class VillageTime {
 
     /** Without a kind the weather changes by itself again. */
     synchronized void setWeather(String kind, Integer minutes) {
+        long now = System.currentTimeMillis();
         Weather next = kind == null ? null
-            : new Weather(kind, minutes == null ? null : System.currentTimeMillis() + minutes * 60_000L);
-        database.sql("update setting set weather = ?, weather_until = ?")
-            .param(kind).param(next == null ? null : next.until()).update();
+            : new Weather(kind, now, minutes == null ? null : now + minutes * 60_000L);
+        database.sql("update setting set weather = ?, weather_since = ?, weather_until = ?")
+            .param(kind).param(next == null ? null : next.since()).param(next == null ? null : next.until()).update();
         weather = next;
     }
 }

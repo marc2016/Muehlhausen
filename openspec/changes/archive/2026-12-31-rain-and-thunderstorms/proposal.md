@@ -33,4 +33,4 @@ The owner saw pictures of this and chose to have all of it built.
 ## Impact
 
 - **Frontend**: new `map/weather.ts`, `map/rain.ts` and `admin/weather.ts`; `MapScene.ts`, `map/calendar.ts` and `sound/`.
-- **Backend**: `PUT /api/weather`, two columns in the table `setting`, and the weather in the message about the time.
+- **Backend**: `PUT /api/weather`, three columns in the table `setting`, and the weather in the message about the time.
