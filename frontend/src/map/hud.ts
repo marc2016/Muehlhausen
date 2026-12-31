@@ -1,7 +1,12 @@
+import type { GameMap } from './map'
+import { MiniMap } from './minimap'
+
 /** Texts above the map. They are HTML, so that the credit is a real link. */
 export interface Hud {
   /** Where the player is: the street and the height above the sea. */
   place(street: string, height: number): void
+  /** Shows the surroundings of a place, in units, on the mini map. */
+  around(map: GameMap, x: number, y: number): void
   help(text: string): void
   /** The season and, on a special day, a greeting. */
   day(season: string, greeting: string): void
@@ -18,6 +23,7 @@ export function createHud(help: string): Hud {
   hud.className = 'hud'
   hud.innerHTML = `
     <div class="hud-place"><strong aria-live="polite"></strong><span class="hud-height"></span><span class="hud-online"></span><em hidden></em></div>
+    <canvas class="hud-map" role="img" aria-label="Minikarte"></canvas>
     <div class="hud-help"></div>
     <button class="hud-action" type="button" hidden></button>
     <div class="hud-credit">
@@ -31,6 +37,7 @@ export function createHud(help: string): Hud {
     'em',
     '.hud-help',
   ].map((selector) => hud.querySelector<HTMLElement>(selector)!)
+  const mini = new MiniMap(hud.querySelector('canvas')!)
   tip.textContent = help
   const button = hud.querySelector<HTMLButtonElement>('.hud-action')!
   let act: (() => void) | undefined
@@ -55,6 +62,7 @@ export function createHud(help: string): Hud {
       tip.textContent = text
       tip.hidden = false
     },
+    around: (map, x, y) => mini.show(map, x, y),
     online(players) {
       const text = players === null ? 'Offline' : `${players} online`
       if (online.textContent !== text) online.textContent = text
