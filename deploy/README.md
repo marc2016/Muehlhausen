@@ -35,7 +35,9 @@ existing installation; passwords, data and other lines in `.env` are kept.
 ## Reverse proxy
 
 The game answers on port 8081. Put your reverse proxy with TLS in front of it. It must let
-WebSocket connections through; without them the game says "Offline". For nginx:
+WebSocket connections through; without them the game runs, but everybody plays alone, and a
+message in the game says so. In Nginx Proxy Manager, switch on _Websockets Support_ for the
+host. For nginx:
 
 ```nginx
 location / {
