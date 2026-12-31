@@ -193,7 +193,7 @@ class VillageTests {
         anna.send(move(13, 23, 2));
         ben.await(shows(annaId, 13, 23, 2));
 
-        String gear = "\"gear\":{\"held\":7,\"on\":true,\"lamp\":true,\"flowers\":[6,7,6]}}";
+        String gear = "\"gear\":{\"held\":7,\"on\":true,\"lamp\":true,\"flowers\":[6,7,6],\"toy\":3}}";
         anna.send(move(14, 24, 2).replace("}", "," + gear));
         ben.await(m -> m.contains(gear));
 
@@ -304,6 +304,16 @@ class VillageTests {
             assertThat(marks.add(account.id(), "hole", 0, 5000 + 50 * i, 5000).gone()).isEmpty();
         }
         assertThat(marks.add(account.id(), "hole", 0, 5500, 5000).gone()).containsExactly(first);
+    }
+
+    @Test
+    void manyToysStartInOnePlace() {
+        Marks marks = new Marks(database);
+        long first = marks.add(account.id(), "toy", 0, 6000, 6000).marks().getFirst().id();
+        for (int i = 1; i < 8; i++) {
+            assertThat(marks.add(account.id(), "toy", i, 6000, 6000).gone()).isEmpty();
+        }
+        assertThat(marks.add(account.id(), "toy", 9, 6000, 6000).gone()).containsExactly(first);
     }
 
     @Test
@@ -421,6 +431,7 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"camp\":{\"x\":1,\"y\":1}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"gear\":{\"held\":-1}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"gear\":{\"held\":1,\"flowers\":[-1]}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"gear\":{\"held\":1,\"toy\":100}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":-1,\"angle\":0}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":\"NaN\"}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"trailer\":2}}",

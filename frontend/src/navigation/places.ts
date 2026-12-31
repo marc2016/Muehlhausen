@@ -1,5 +1,6 @@
 import { doorsOf } from '../map/houses'
 import { type GameMap, M } from '../map/map'
+import { hasRace, RACE_AT } from '../toys/toys'
 import type { RideKind } from './filter'
 
 /** What a place is; it decides about its sign on the maps. */
@@ -79,6 +80,8 @@ export function placesOf(map: GameMap): Place[] {
   }
   for (const [sport, x, y] of world.pitches ?? [])
     if (PITCHES[sport]) add('sport', PITCHES[sport], x, y)
+  // The race is only where the Mühlbach is.
+  if (hasRace(map)) add('sport', 'Bötchenrennen', RACE_AT[0], RACE_AT[1])
   if (map.advent && world.tree)
     add('fir', 'Weihnachtsbaum', world.tree[0], world.tree[1] + 2)
   // Two bus stops of the same name are told apart by their street or by where they lie.

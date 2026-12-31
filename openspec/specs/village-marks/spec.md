@@ -56,3 +56,12 @@ Beside a place that was cleared with the shovel SHALL lie heaps of snow that sta
 
 - **WHEN** a player clears snow with the shovel
 - **THEN** bare ground shows there, with shaded heaps of snow beside it
+
+### Requirement: Toys as marks
+
+Toys on the water SHALL be kept like other changes for 15 minutes, with at most eight for each account. Several SHALL be able to start in the same place.
+
+#### Scenario: Two toys from one place
+
+- **WHEN** a player puts in a second toy at the same spot
+- **THEN** both float, and with the ninth the first one is gone

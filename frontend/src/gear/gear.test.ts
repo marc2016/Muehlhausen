@@ -55,6 +55,8 @@ const village = (more: Partial<Surroundings> = {}) => ({
   launch: vi.fn(),
   ride: vi.fn(),
   bouquet: () => [],
+  toy: (kind: 'duck' | 'boat') => (kind === 'duck' ? 3 : 10),
+  float: vi.fn(),
   ...more,
 })
 const run = (gear: Gear, seconds: number, at = man, free = true) => {
@@ -392,4 +394,16 @@ test('skateboard and skates ride off, and nothing stays in use', () => {
   gear.use(man)
   expect(ride.mock.calls).toEqual([['skateboard'], ['skates']])
   expect(gear.on).toBe(false)
+})
+
+test('a paper boat goes on the water, and others see which one is in hand', () => {
+  const around = village(),
+    gear = new Gear(around)
+  gear.take('boat')
+  expect(gear.label(false)).toBe('Ins Wasser setzen')
+  expect(gear.seen).toEqual({ held: numberOf('boat'), toy: 10 })
+  gear.use(man)
+  expect(around.float).toHaveBeenCalledWith('boat', man)
+  gear.take('duck')
+  expect(gear.seen!.toy).toBe(3)
 })

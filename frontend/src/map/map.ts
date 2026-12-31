@@ -642,6 +642,40 @@ export class GameMap {
         }
       }
   }
+  /** The stones that lie in the streams around a place, up to `far` units away. */
+  stones(x: number, y: number, far: number) {
+    return this.stonesIn(
+      this.near(
+        this.world.streams.map((s) => s[1]),
+        x,
+        y,
+        0,
+        0,
+        far,
+      ),
+    )
+  }
+  private *stonesIn(streams: number[][]) {
+    for (const [a, b, u, v, len, s] of streams)
+      for (let n = Math.ceil(s / 13); n * 13 < s + len; n++) {
+        const c = hash(n, 1, 95)
+        if (c > 0.42) continue
+        const t = n * 13 - s,
+          side = (hash(n, 2, 95) - 0.5) * 18,
+          x = half(a + u * t - v * side),
+          y = half(b + v * t + u * side)
+        if (
+          this.water(x, y) > -3 ||
+          this.water(x, y - 9) > 0 ||
+          this.paved(x, y) < 6 ||
+          this.dirt(x, y) < 6 ||
+          this.walk(x, y) < 6
+        )
+          continue
+        const big = 1.5 + hash(n, 3, 95) * 2.5
+        yield { x, y, u, v, big, mossy: c < 0.15 }
+      }
+  }
   paved(x: number, y: number) {
     return this.edge(1, x, y) + (noise(x, y, 9, 2) - 0.5) * 0.8
   }
@@ -1413,41 +1447,25 @@ export class GameMap {
         }
       }
     // Stones in the streams, with foam behind them
-    for (const [a, b, u, v, len, s] of streams)
-      for (let n = Math.ceil(s / 13); n * 13 < s + len; n++) {
-        const c = hash(n, 1, 95)
-        if (c > 0.42) continue
-        const t = n * 13 - s,
-          side = (hash(n, 2, 95) - 0.5) * 18,
-          x = half(a + u * t - v * side),
-          y = half(b + v * t + u * side),
-          big = 1.5 + hash(n, 3, 95) * 2.5
-        if (
-          this.water(x, y) > -3 ||
-          this.water(x, y - 9) > 0 ||
-          this.paved(x, y) < 6 ||
-          this.dirt(x, y) < 6 ||
-          this.walk(x, y) < 6
-        )
-          continue
-        g.save()
-        g.translate(x - ox, y - oy)
-        for (let i = 0; i < 7; i++)
-          for (const m of [-1, 1])
-            R(
-              g,
-              half(u * i * 1.4 - v * m * (big * 0.8 + i * 0.35)),
-              half(v * i * 1.4 + u * m * (big * 0.8 + i * 0.35)),
-              i < 3 ? 1.5 : 1,
-              0.5,
-              i < 4 ? '#eaf7fb' : win ? '#d3e8f3' : '#a4dcea',
-            )
-        disc(g, 0, 0.5, big + 0.5, big * 0.7 + 0.5, '#4a5a66')
-        disc(g, 0, 0, big, big * 0.7, '#80828a')
-        disc(g, -0.5, -0.5, big * 0.6, big * 0.35, win ? '#fff' : '#b4b6bc')
-        if (!win && c < 0.15) R(g, 0, -1, 1.5, 0.5, '#6f8f4c')
-        g.restore()
-      }
+    for (const { x, y, u, v, big, mossy } of this.stonesIn(streams)) {
+      g.save()
+      g.translate(x - ox, y - oy)
+      for (let i = 0; i < 7; i++)
+        for (const m of [-1, 1])
+          R(
+            g,
+            half(u * i * 1.4 - v * m * (big * 0.8 + i * 0.35)),
+            half(v * i * 1.4 + u * m * (big * 0.8 + i * 0.35)),
+            i < 3 ? 1.5 : 1,
+            0.5,
+            i < 4 ? '#eaf7fb' : win ? '#d3e8f3' : '#a4dcea',
+          )
+      disc(g, 0, 0.5, big + 0.5, big * 0.7 + 0.5, '#4a5a66')
+      disc(g, 0, 0, big, big * 0.7, '#80828a')
+      disc(g, -0.5, -0.5, big * 0.6, big * 0.35, win ? '#fff' : '#b4b6bc')
+      if (!win && mossy) R(g, 0, -1, 1.5, 0.5, '#6f8f4c')
+      g.restore()
+    }
     // Tufts, flowers, stones and leaves, on a grid of the world so that chunks fit together.
     g.save()
     g.translate(-ox, -oy)
