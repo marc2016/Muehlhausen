@@ -150,6 +150,19 @@ export class Santa {
     if (this.gone(view)) this.end()
   }
 
+  /** He takes his sleigh back from this place on the ground and flies away. */
+  depart(x: number, y: number, way: 1 | -1) {
+    this.end()
+    this.way = way
+    this.run = this.ring = this.high = 0
+    this.speed = FLY * 2
+    this.x = x
+    this.y = y
+    this.from = { x, y }
+    this.next('leave')
+    this.greet()
+  }
+
   private end() {
     this.phase = null
     this.visit = this.man = this.gift = null
@@ -268,6 +281,8 @@ export class Santa {
         this.greet()
       return
     }
+    if (this.phase === 'leave')
+      return this.rise(seconds, visit?.manner !== 'land' && !!visit)
     if (!visit) return
     const { stop, goal, manner } = visit,
       land = manner === 'land'
@@ -318,14 +333,16 @@ export class Santa {
         if (this.age < 1) return
         this.from = { x: this.x, y: this.y }
         return this.next('leave')
-      case 'leave': {
-        const t = this.age
-        this.run += seconds * Math.min(9, 4 + t * 4)
-        this.x += way * Math.min(this.speed * 1.5, t * 45) * seconds
-        this.y = this.from.y - Math.min(t * 14, t * t * 7)
-        this.high = (land ? 0 : HOVER) + this.from.y - this.y
-      }
     }
+  }
+
+  /** Flies away, from the ground or from above a roof. */
+  private rise(seconds: number, hovers: boolean) {
+    const t = this.age
+    this.run += seconds * Math.min(9, 4 + t * 4)
+    this.x += this.way * Math.min(this.speed * 1.5, t * 45) * seconds
+    this.y = this.from.y - Math.min(t * 14, t * t * 7)
+    this.high = (hovers ? HOVER : 0) + this.from.y - this.y
   }
 
   /** In the air the sleigh goes gently up and down while it waits. */

@@ -45,6 +45,7 @@ const OWN: Partial<Record<KindName, Tyres | null>> = {
   // It stands on skids.
   policeHelicopter: null,
   rescueHelicopter: null,
+  sleigh: null,
 }
 
 const known = new Map<KindName, Tyres | null>()

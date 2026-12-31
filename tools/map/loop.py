@@ -50,6 +50,9 @@ def lay(track):
         run = bend(a, (x, y), c, r)
         assert not new or math.dist(new[-1], (x, y)) > math.dist(run[0], (x, y)), f"The bend at {x}, {y} leaves no room for the one before."
         new += run
+    # A bend is even, so simplify often finds two points equally far off. The last digits, which
+    # depend on the processor, must not decide between them.
+    new = np.round(new, 6)
     new = [[round(float(x), 2), round(float(y), 2)] for x, y in LineString(new).simplify(0.03).coords]
     shared = [p for p in track if new[0][0] < p[0] < new[-1][0]]
     return new, new + shared

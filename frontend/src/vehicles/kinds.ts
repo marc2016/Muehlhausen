@@ -100,7 +100,8 @@ import {
 } from './horsetrailer'
 import { KART, kart } from './kart'
 import type { Model, Tones } from './model'
-import { HELICOPTER, helicopter } from './helicopter'
+import { COPTER, type Craft, HELICOPTER, helicopter } from './helicopter'
+import { SLEIGH, SLEIGH_CRAFT } from './sleigh'
 import {
   AMBULANCE,
   ambulance,
@@ -200,8 +201,10 @@ export interface Kind {
   snow?: { model: Model; blade: number; disc: number }
   /** Where its two yellow lights are: along and above the middle. */
   amber?: [number, number]
-  /** It has a rotor and can fly. */
-  flies?: true
+  /** It can fly. */
+  flies?: Craft
+  /** It is drawn from the side, not as a model; see `Fleet`. */
+  drawn?: true
   colours: Record<string, Tones>[]
 }
 
@@ -280,6 +283,8 @@ const carrier = (
   }
 }
 const BARE = rampTrailer([], false)
+/** The model of what is drawn from the side. */
+const NOTHING: Model = { length: 1, width: 1, height: 1, at: () => undefined }
 
 const boat = (
   size: Drive,
@@ -726,7 +731,7 @@ export const KINDS = {
     size: HELICOPTER,
     empty: helicopter(false, 'POLIZEI'),
     driven: [helicopter(true, 'POLIZEI')],
-    flies: true,
+    flies: COPTER,
     colours: [
       {
         ...service(['#5a8ad8', '#2f62b4', '#214a8c'], '#214a8c', SILVER),
@@ -738,7 +743,7 @@ export const KINDS = {
     size: HELICOPTER,
     empty: helicopter(false, 'NOTARZT'),
     driven: [helicopter(true, 'NOTARZT')],
-    flies: true,
+    flies: COPTER,
     colours: [service(['#ffe566', '#f6cf24', '#c49e16'], '#b09412', SIGNAL)],
   },
   gritter: {
@@ -782,6 +787,15 @@ export const KINDS = {
     jump: leaping,
     open: true,
     colours: LACK.map(paint),
+  },
+  sleigh: {
+    size: SLEIGH,
+    empty: NOTHING,
+    driven: [NOTHING],
+    single: true,
+    flies: SLEIGH_CRAFT,
+    drawn: true,
+    colours: [{}],
   },
 } satisfies Record<string, Kind>
 

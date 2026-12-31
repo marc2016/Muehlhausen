@@ -42,6 +42,7 @@ export interface Game {
   worms?: number
   /** Rockets to fire; missing before the first one is fired or bought. */
   rockets?: number
+  presents?: PresentsSaved
   shop?: ShopSaved
   /** Where horses graze that the player took to another meadow, by their numbers. */
   horses?: Partial<Record<string, readonly [x: number, y: number]>>
@@ -64,6 +65,19 @@ export interface GulliesSaved {
   freed: number
   last: number[]
 }
+
+/** The presents that Father Christmas lost, and the flight with his sleigh. */
+export interface PresentsSaved {
+  /** Every Christmas Eve it begins anew. */
+  year: number
+  /** The numbers of those that the player has found. */
+  found: number[]
+  /** For how many seconds the player has flown. */
+  flown: number
+}
+
+/** So many presents are lost each year. */
+export const PRESENTS = 10
 
 /** So many numbers are kept; older ones have been cleared by the sweeper anyway. */
 export const LATEST_GULLIES = 40
@@ -186,6 +200,18 @@ export function readGame(value: unknown): Game | null {
     ...(Array.isArray(game.bouquet) && {
       bouquet: game.bouquet.filter(isFlower).slice(0, MOST),
     }),
+    ...(game.presents &&
+      isCount(game.presents.year) &&
+      Array.isArray(game.presents.found) &&
+      Number.isFinite(game.presents.flown) && {
+        presents: {
+          year: game.presents.year,
+          found: [...new Set(game.presents.found)].filter(
+            (n) => isCount(n) && n < PRESENTS,
+          ),
+          flown: Math.max(0, game.presents.flown),
+        },
+      }),
     ...(game.shop && { shop: readShop(game.shop) }),
     ...(Array.isArray(game.brews) && { brews: game.brews.filter(isBrew) }),
     ...(isCount(game.sober) && { sober: game.sober }),
