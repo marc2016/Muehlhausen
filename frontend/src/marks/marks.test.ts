@@ -213,3 +213,51 @@ test('a saved game keeps treasures and worms, but nothing odd', () => {
     readGame({ ...newGame(), treasures: [1], worms: -1 }),
   ).not.toHaveProperty('treasures')
 })
+
+test('the saw fells a tree in a second and then saws up its trunk', () => {
+  const { around, marks, game, stages, man, said } = village(),
+    tools = new Tools(around),
+    saw = (seconds: number) => {
+      for (let t = 0; t < seconds - 0.01; t += 0.1) {
+        now += 100
+        tools.saw.cut(0.1)
+        tools.update(0.1)
+      }
+    }
+  expect(tools.saw.label()).toBe('Fällen')
+  saw(0.8)
+  expect(marks.all()).toHaveLength(0)
+  expect(man.side).toBe(3)
+  tools.saw.release()
+  expect(said.at(-1)).toContain('gedrückt')
+  saw(1.1)
+  expect(places(marks)).toEqual([['felled', 80, 80]])
+  expect(game.camp!.wood).toBe(9)
+  stages.set('10,10', 'stump')
+  saw(0.7)
+  expect(places(marks)).toEqual([
+    ['felled', 80, 80],
+    ['trunk', 80, 80],
+  ])
+  // It has to be down first.
+  expect(tools.saw.label()).toBe('Sägen')
+  now += 1000
+  // Also from the far end.
+  man.x = 140
+  expect(tools.saw.label()).toBe('Zersägen')
+  saw(1.1)
+  expect(places(marks)).toEqual([
+    ['felled', 80, 80],
+    ['sawdust', 80, 80],
+  ])
+  expect(game.camp!.wood).toBe(15)
+})
+
+test('the saw says so once when there is nothing to saw', () => {
+  const { around, man, said } = village(),
+    tools = new Tools(around)
+  man.x = 300
+  tools.saw.cut(0.1)
+  tools.saw.cut(0.1)
+  expect(said).toEqual(['Stell dich neben einen Baum, um ihn zu fällen.'])
+})
