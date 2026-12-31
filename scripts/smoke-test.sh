@@ -85,17 +85,23 @@ if [[ -n "${SMOKE_VERSION:-}" ]]; then
   check "the backend has version $SMOKE_VERSION" "$(field version)" "${SMOKE_VERSION//./\\.}"
 fi
 check "an unknown API path answers 404" "$(status /api/unknown)" "404"
-check "/api/notes refuses without the admin code" "$(status /api/notes)" "403"
+check "/api/notes refuses who is no admin" "$(status /api/notes)" "403"
 check "/healthz answers 200" "$(status /healthz)" "200"
+player=(curl --silent --noproxy 127.0.0.1 --max-time 15 --cookie "$work/cookies" --cookie-jar "$work/cookies")
+check "a player can register" "$("${player[@]}" -H 'Content-Type: application/json' \
+  -d '{"name":"Smoke","password":"smoke-test"}' -o /dev/null -w '%{http_code}' "$base/api/account")" "200"
+play=(-H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13'
+  -H 'Sec-WebSocket-Key: bXVlaGxoYXVzZW4tdGVzdA==' "$base/api/play")
+check "/api/play refuses who is not signed in" \
+  "$(curl --silent --noproxy 127.0.0.1 --max-time 3 --http1.1 -o /dev/null -w '%{http_code}' "${play[@]}" || true)" "401"
 # curl keeps the accepted connection open, so --max-time ends it.
 greeting="$(curl --silent --noproxy 127.0.0.1 --max-time 3 --http1.1 --include --output - \
-  -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
-  -H 'Sec-WebSocket-Key: bXVlaGxoYXVzZW4tdGVzdA==' "$base/api/play" | tr -d '\0' || true)"
+  --cookie "$work/cookies" "${play[@]}" | tr -d '\0' || true)"
 check "/api/play opens a WebSocket" "$(head -1 <<<"$greeting" | cut -d' ' -f2)" "101"
 check "/api/play greets the player" "$(grep -ac '"type":"welcome"' <<<"$greeting" || true)" "1"
 
 echo "Saved games"
-save=(curl --silent --noproxy 127.0.0.1 --max-time 15 -H 'Save-Code: SMKETESTSMKETEST' "$base/api/save")
+save=("${player[@]}" "$base/api/save")
 check "a game can be saved" "$("${save[@]}" -X PUT -H 'Content-Type: application/json' -d '{"smoke":"yes"}' -o /dev/null -w '%{http_code}')" "204"
 "${compose[@]}" up --detach --wait --no-build --force-recreate database backend >/dev/null 2>&1 || true
 # The frontend may remember the old container's address for ten seconds.

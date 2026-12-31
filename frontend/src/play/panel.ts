@@ -8,13 +8,15 @@ export interface Contents {
   /** How many of each kind were found. */
   finds: number[]
   errands: number
-  code: string
+  /** The name of who is signed in. */
+  player: string | null
 }
 
 interface Actions {
   contents(): Contents
   giveBack(): void
-  /** Loads the game with this code and returns what to tell the player. */
+  account(): void
+  /** Loads the game with this old code and returns what to tell the player. */
   open(code: string): Promise<string>
 }
 
@@ -23,6 +25,8 @@ export interface Panel {
   /** Points the way: `angle` is in radians, 0 is to the right. */
   way(text: string, metres: number, angle: number): void
   ask(who: string, text: string, answer: (yes: boolean) => void): void
+  /** Answers the question, if there is one. */
+  reply(yes: boolean): void
   /** Takes the question away without an answer. */
   unask(): void
   say(text: string, thing?: Thing): void
@@ -67,15 +71,19 @@ export function createPanel(actions: Actions): Panel {
       <ul></ul>
       <p class="play-errands"></p>
       <strong>Spielstand</strong>
-      <p>Mit diesem geheimen Code spielst du auf einem anderen Gerät weiter:</p>
-      <p class="play-code"></p>
-      <form>
-        <label>Anderen Code laden
-          <input name="code" autocomplete="off" spellcheck="false" maxlength="24" required>
-        </label>
-        <button>Laden</button>
-        <p role="status"></p>
-      </form>
+      <p class="play-player"></p>
+      <button type="button" class="play-account">Konto</button>
+      <details>
+        <summary>Spielstand mit altem Code laden</summary>
+        <form>
+          <p>Er ersetzt deinen jetzigen Spielstand.</p>
+          <label>Geheimer Code
+            <input name="code" autocomplete="off" spellcheck="false" maxlength="24" required>
+          </label>
+          <button>Laden</button>
+          <p role="status"></p>
+        </form>
+      </details>
       <button type="button" class="play-close">Schließen</button>
     </div>`
   const get = <T extends HTMLElement>(selector: string) =>
@@ -92,7 +100,7 @@ export function createPanel(actions: Actions): Panel {
   let silence: ReturnType<typeof setTimeout> | undefined
 
   const fill = () => {
-    const { carried, finds, errands, code } = actions.contents(),
+    const { carried, finds, errands, player } = actions.contents(),
       hands = get('.play-carried')
     hands.replaceChildren()
     if (carried) {
@@ -120,7 +128,10 @@ export function createPanel(actions: Actions): Panel {
       }),
     )
     get('.play-errands').textContent = `Erledigte Botengänge: ${errands}`
-    get('.play-code').textContent = code
+    get('.play-player').textContent = player
+      ? `Angemeldet als ${player}. Du kannst auf jedem Gerät weiterspielen.`
+      : 'Du spielst ohne Konto. Der Spielstand liegt nur in diesem Browser.'
+    get('.play-account').hidden = get('details').hidden = !player
   }
   const show = (open: boolean) => {
     if (open) fill()
@@ -157,12 +168,16 @@ export function createPanel(actions: Actions): Panel {
     if (event.target instanceof HTMLButtonElement) event.target.blur()
   })
   toggle.onclick = () => show(!!bag.hidden)
+  get('.play-account').onclick = () => {
+    show(false)
+    actions.account()
+  }
   get('.play-close').onclick = () => show(false)
   get('.play-yes').onclick = () => reply(true)
   get('.play-no').onclick = () => reply(false)
   form.onsubmit = (event) => {
     event.preventDefault()
-    const status = form.querySelector('p')!
+    const status = form.querySelector('[role=status]')!
     status.textContent = 'Wird geladen ...'
     void actions.open(field.value).then((text) => {
       status.textContent = text
@@ -185,6 +200,7 @@ export function createPanel(actions: Actions): Panel {
       answer = tell
       question.hidden = false
     },
+    reply,
     unask() {
       answer = undefined
       question.hidden = true

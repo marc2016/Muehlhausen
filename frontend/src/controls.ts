@@ -3,10 +3,13 @@ import type { Input, Types } from 'phaser'
 export type Keys = Types.Input.Keyboard.CursorKeys &
   Record<string, { isDown: boolean }>
 
+/** What is held on the controller of touch screens. */
+export const held = { x: 0, y: 0, gas: false, brake: false }
+
 export const walkKeys = (input: Input.InputPlugin) =>
   input.keyboard!.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D') as Keys
 
-/** The direction from the keys or from the finger; at most 1 long. */
+/** The direction from the keys, the joystick or the finger; at most 1 long. */
 export function direction(
   input: Input.InputPlugin,
   keys: Keys,
@@ -15,6 +18,7 @@ export function direction(
     names.some((name) => keys[name].isDown) ? 1 : 0
   let x = down('RIGHT', 'D') - down('LEFT', 'A'),
     y = down('DOWN', 'S') - down('UP', 'W')
+  if (!x && !y && (held.x || held.y)) return [held.x, held.y]
   // Two fingers zoom.
   if (input.pointer1?.isDown && input.pointer2?.isDown) return [0, 0]
   const finger = [input.mousePointer, input.pointer1].find((p) => p?.isDown)

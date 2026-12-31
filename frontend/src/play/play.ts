@@ -1,9 +1,11 @@
+import { session } from '../account/account'
+import { openAccount } from '../account/panel'
 import { seatAt } from '../map/bench'
 import { type GameMap, type Item, M } from '../map/map'
 import { fits, type Walker } from '../map/player'
 import { sound } from '../sound/sound'
 import { type Contents, createPanel, type Panel } from './panel'
-import { Saves, showCode } from './saves'
+import { Saves } from './saves'
 import {
   type Door,
   type Errand,
@@ -26,7 +28,7 @@ const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y)
 export class Play {
   private readonly map: GameMap
   private readonly man: Walker
-  private readonly saves = new Saves()
+  private readonly saves = new Saves(session.account)
   private readonly panel: Panel
   private readonly spots: Spot[]
   private readonly doors: Door[]
@@ -48,6 +50,7 @@ export class Play {
       contents: () => this.contents(),
       giveBack: () => this.giveBack(),
       open: (code) => this.open(code),
+      account: () => this.account(),
     })
     this.resume()
     void this.saves.refresh().then((newer) => {
@@ -76,6 +79,10 @@ export class Play {
   /** Is there a question the player has not answered yet? */
   get asking() {
     return this.asked !== null
+  }
+
+  answer(yes: boolean) {
+    this.panel.reply(yes)
   }
 
   /** The things and marks in a part of the map. */
@@ -244,7 +251,7 @@ export class Play {
   }
 
   private contents(): Contents {
-    const { game, code } = this.saves,
+    const { game } = this.saves,
       { active, done } = game.errands,
       errand = active === null ? null : this.offers[active],
       finds = Array<number>(FINDS.length).fill(0)
@@ -256,18 +263,31 @@ export class Play {
       },
       finds,
       errands: done.reduce((a, b) => a + b, 0),
-      code: showCode(code),
+      player: session.account?.name ?? null,
     }
   }
 
   private async open(code: string) {
-    // What was played so far stays on the server under its own code.
-    this.keep()
-    await this.saves.send(performance.now(), true)
     const result = await this.saves.open(code)
     if (result === 'offline') return 'Der Server ist gerade nicht erreichbar.'
     if (result === 'unknown') return 'Zu diesem Code gibt es keinen Spielstand.'
     this.resume()
     return 'Spielstand geladen.'
+  }
+
+  /** Shows the player's account, where they can also sign out. */
+  account() {
+    if (!session.account) return
+    openAccount(session.account, {
+      save: async () => {
+        this.keep()
+        await this.saves.send(performance.now(), true)
+        if (!this.saves.isSent)
+          throw new Error(
+            'Dein Spielstand ist noch nicht gespeichert. Bitte versuche es gleich noch einmal.',
+          )
+      },
+      end: () => this.saves.end(),
+    })
   }
 }

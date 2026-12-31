@@ -1,12 +1,14 @@
 import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
-import { direction, type Keys, walkKeys } from './controls'
+import { session } from './account/account'
+import { closeAccount, wantsAdmin } from './account/panel'
+import { direction, held, type Keys, walkKeys } from './controls'
 import type { Visit } from './HouseScene'
 import { type Canvas, type Look, P, person, SEASONS } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
 import { createClock, type Moment, momentOf } from './map/calendar'
 import { Fireworks } from './map/fireworks'
-import { createHud, type Hud } from './map/hud'
+import { type Action, createHud, type Hud } from './map/hud'
 import { Life, SAID } from './map/life'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import type { Sign } from './map/minimap'
@@ -18,6 +20,7 @@ import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
 import { Connection } from './online/connection'
 import { type Guest, lookOf, Others } from './online/others'
+import { pedals } from './pad/pedals'
 import { Play } from './play/play'
 import { Ears, HORNS } from './sound/ears'
 import type { Effect } from './sound/effects'
@@ -181,10 +184,16 @@ export class MapScene extends Scene {
     this.hud = createHud(this.help(), (by) => this.zoom(by))
     this.nextLook = 0
     this.hud.online(null)
-    this.online = new Connection((players, self) => {
-      this.hud?.online(players && players.length)
-      this.others.receive(players ?? [], self, performance.now())
-    })
+    // Without an account there is no server, or it would not let the player in.
+    if (session.account)
+      this.online = new Connection(
+        (players, self) => {
+          this.hud?.online(players && players.length)
+          this.others.receive(players ?? [], self, performance.now())
+        },
+        () => location.reload(),
+      )
+    if (wantsAdmin()) this.play.account()
     this.removeNotes = createNotes(
       document.querySelector('.hud-place')!,
       () => this.here(),
@@ -203,7 +212,7 @@ export class MapScene extends Scene {
     this.until = performance.now() + BUDGET
     this.zoomFingers()
     const [x, y] = direction(this.input, this.keys)
-    if (x || y) this.hud.hideHelp()
+    if (x || y || (this.fleet.driven && held.gas)) this.hud.hideHelp()
     this.settle()
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
@@ -226,7 +235,7 @@ export class MapScene extends Scene {
       this.life.creatures,
       this.moment,
     )
-    this.online!.send({ ...this.man, ride: this.fleet.ride })
+    this.online?.send({ ...this.man, ride: this.fleet.ride })
     this.drawFigure(this.figure, P.du, this.man)
     this.figure.image.setVisible(!this.fleet.driven)
     this.walkers = this.others.at(performance.now())
@@ -372,19 +381,22 @@ export class MapScene extends Scene {
       this.getUp()
     }
     if (!fleet.driven) return walk(fleet, man, x, y, seconds)
-    fleet.drive(x, y, seconds)
+    const { driven } = fleet,
+      light = !!(driven.size as Drive).light
+    fleet.drive(...pedals(driven, light, x, y, held.gas, held.brake), seconds)
     if (fleet.leave(man)) this.hud!.help(this.help())
     else ({ x: man.x, y: man.y } = fleet.driven)
   }
 
-  /** The buttons do the same as the keys E and F. */
+  /** The buttons do the same as the keys. */
   private offer() {
     const { fleet, man } = this,
-      list = [],
+      list: Action[] = [],
       { coupling } = fleet
     if (coupling)
       list.push({
         label: coupling === 'hitch' ? 'Anhängen' : 'Abhängen',
+        button: 'L1',
         run: () => this.couple(),
       })
     const { lever } = fleet
@@ -393,24 +405,51 @@ export class MapScene extends Scene {
     if (horn)
       list.push({
         label: HORN_LABELS[horn] ?? 'Hupen',
+        button: 'R1',
         run: () => this.horn(),
       })
     if (fleet.canFlash)
       list.push({
         label: fleet.driven!.blue ? 'Blaulicht aus' : 'Blaulicht an',
+        button: 'A',
         run: () => fleet.flash(),
       })
-    if (fleet.canJump) list.push({ label: 'Springen', run: () => fleet.jump() })
+    if (fleet.canJump)
+      list.push({ label: 'Springen', button: 'A', run: () => fleet.jump() })
+    if (!fleet.driven && this.play.asking)
+      for (const yes of [true, false])
+        list.push({
+          label: yes ? 'Mache ich' : 'Nicht jetzt',
+          button: yes ? 'A' : 'B',
+          elsewhere: true,
+          run: () => this.play.answer(yes),
+        })
+    // On foot the first thing to do is on A, as on the key E; the next follow.
+    const free = () =>
+      (['A', 'R1', 'L1'] as const).find((name) =>
+        list.every(({ button }) => button !== name),
+      ) ?? 'B'
     if (!this.sitting && (fleet.driven || fleet.near(man)))
       list.push({
         label: this.verb(),
+        button: fleet.driven ? 'B' : free(),
         run: () => this.act(),
       })
-    if (this.sitting) list.push({ label: 'Aufstehen', run: () => this.getUp() })
-    else if (this.seat) list.push({ label: 'Hinsetzen', run: () => this.sit() })
+    if (this.sitting)
+      list.push({
+        label: 'Aufstehen',
+        button: free(),
+        run: () => this.getUp(),
+      })
+    else if (this.seat)
+      list.push({ label: 'Hinsetzen', button: free(), run: () => this.sit() })
     if (!fleet.driven && this.life.pettable(man))
-      list.push({ label: 'Streicheln', run: () => this.pet() })
-    this.hud!.actions(list)
+      list.push({
+        label: 'Streicheln',
+        button: free(),
+        run: () => this.pet(),
+      })
+    this.hud!.actions(list, !!fleet.driven)
   }
 
   private verb() {
@@ -513,14 +552,14 @@ export class MapScene extends Scene {
           }
       return (
         (touch
-          ? `Finger ziehen zum Fahren${light ? '' : ', entgegen der Fahrt: bremsen und zurück'}.`
+          ? `Joystick zum Lenken, R2: Gas, L2: bremsen${light ? '' : ' und zurück'}.`
           : `Fahren: Pfeiltasten oder WASD.${light ? '' : ' Gegenrichtung: bremsen und zurück.'} E: ${this.verb().toLowerCase()}`) +
         ((more as Record<string, string>)[driven.kind] ?? '')
       )
     }
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
-      ? 'Finger ziehen zum Laufen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
+      ? 'Joystick zum Laufen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
       : 'Laufen: Pfeiltasten oder WASD. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
@@ -907,6 +946,7 @@ export class MapScene extends Scene {
     this.others.receive([], null, 0)
     this.guests.clear()
     this.removeNotes?.()
+    closeAccount()
     this.input.keyboard?.off('keydown', this.zoomKey, this)
     this.input.off('wheel', this.zoomWheel, this)
     this.hud?.remove()
