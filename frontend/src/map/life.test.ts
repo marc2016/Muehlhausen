@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 
 import { Cat, Cow, Dog, Frog, homes } from './animals'
+import type { Car } from './creatures'
 import { Life } from './life'
 import { corners, Passer } from './passers'
 import { GameMap, M, type Thing, type World } from './map'
@@ -302,4 +303,71 @@ test('the player cannot stand in a cow', () => {
   life.update(1 / 30, man, { x: 0, y: 0, w: 96 * M, h: 96 * M })
 
   expect(herd[0].distance(man)).toBeGreaterThan(herd[0].girth - 1)
+})
+
+/** Drives a car to the east for some seconds, whoever is in the way. */
+function driveAt(
+  one: { x: number; y: number },
+  creature: { update(s: number, man: Walker, car: Car): void },
+) {
+  const car: Car = {
+      x: one.x - 120,
+      y: one.y + 2,
+      angle: 0,
+      speed: 150,
+      size: { length: 42, width: 19 },
+    },
+    hits: number[] = []
+  for (let i = 0; i < 60; i++) {
+    car.x += car.speed / 30
+    creature.update(1 / 30, { ...nobody, x: car.x, y: car.y }, car)
+    if (
+      Math.abs(one.x - car.x) < car.size.length / 2 &&
+      Math.abs(one.y - car.y) < car.size.width / 2
+    )
+      hits.push(i)
+  }
+  return hits
+}
+
+test('a passer-by leaps out of the way of a car and complains', () => {
+  const { one } = passer()
+  pass(one, 5)
+
+  expect(driveAt(one, one)).toEqual([])
+  expect(one.words).not.toBe('')
+})
+
+test('a cow, a dog and a cat get out of the way of a car', () => {
+  const map = village()
+  for (const Kind of [Cow, Dog, Cat]) {
+    const one = new Kind(map, numbers(), at(40, 55), 0)
+    expect(driveAt(one, one)).toEqual([])
+  }
+})
+
+test('a car stops in front of a cow that cannot get away', () => {
+  const map = village({ barriers: [['pasture', fence]] }),
+    { life, man } = live(map, 1, 41, 58),
+    cow = life.creatures.find((c) => c instanceof Cow)!
+  cow.allowed = () => false
+  const car: Car = {
+    x: cow.x - 100,
+    y: cow.y,
+    angle: 0,
+    speed: 100,
+    size: { length: 42, width: 19 },
+  }
+  for (let i = 0; i < 90; i++) {
+    car.x += car.speed / 30
+    life.update(1 / 30, man, { x: 0, y: 0, w: 96 * M, h: 96 * M }, car)
+  }
+
+  expect(car.speed).toBe(0)
+  expect(car.x + 21).toBeLessThanOrEqual(cow.x)
+
+  // Backwards it can leave.
+  car.speed = -50
+  life.update(1 / 30, man, { x: 0, y: 0, w: 96 * M, h: 96 * M }, car)
+  expect(car.speed).toBe(-50)
 })

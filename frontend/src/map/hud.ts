@@ -1,5 +1,6 @@
 import type { GameMap } from './map'
 import { MiniMap } from './minimap'
+import { VillageMap } from './village'
 
 /** Texts above the map. They are HTML, so that the credit is a real link. */
 export interface Hud {
@@ -23,7 +24,10 @@ export function createHud(help: string): Hud {
   hud.className = 'hud'
   hud.innerHTML = `
     <div class="hud-place"><strong aria-live="polite"></strong><span class="hud-height"></span><span class="hud-online"></span><em hidden></em></div>
-    <canvas class="hud-map" role="img" aria-label="Minikarte"></canvas>
+    <button class="hud-map" type="button" aria-label="Dorfkarte öffnen">
+      <canvas></canvas>
+      <svg viewBox="0 0 9 9" aria-hidden="true"><path d="M5 0h4v4H8V2H7v1H6V2h1V1H5zM0 5h1v2h1V6h1v1H2v1h2v1H0z"/></svg>
+    </button>
     <div class="hud-help"></div>
     <button class="hud-action" type="button" hidden></button>
     <div class="hud-credit">
@@ -38,6 +42,12 @@ export function createHud(help: string): Hud {
     '.hud-help',
   ].map((selector) => hud.querySelector<HTMLElement>(selector)!)
   const mini = new MiniMap(hud.querySelector('canvas')!)
+  let around: [map: GameMap, x: number, y: number]
+  const village = new VillageMap(
+    hud.querySelector('.hud-map')!,
+    () => around[0],
+    () => ({ x: around[1], y: around[2] }),
+  )
   tip.textContent = help
   const button = hud.querySelector<HTMLButtonElement>('.hud-action')!
   let act: (() => void) | undefined
@@ -62,7 +72,10 @@ export function createHud(help: string): Hud {
       tip.textContent = text
       tip.hidden = false
     },
-    around: (map, x, y) => mini.show(map, x, y),
+    around(...place) {
+      around = place
+      mini.show(...place)
+    },
     online(players) {
       const text = players === null ? 'Offline' : `${players} online`
       if (online.textContent !== text) online.textContent = text
@@ -73,6 +86,9 @@ export function createHud(help: string): Hud {
       button.hidden = !label
     },
     hideHelp: () => (tip.hidden = true),
-    remove: () => hud.remove(),
+    remove() {
+      village.remove()
+      hud.remove()
+    },
   }
 }
