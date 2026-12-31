@@ -228,6 +228,32 @@ export const EFFECTS = {
       pitch: [520, 860, 800, 480],
       dull: 1900,
     }),
+  neigh: (kit) => {
+    // Falls while it trembles
+    const high = vary(0.08),
+      pitch = Array.from(
+        { length: 22 },
+        (_, i) => (1150 - i * 32) * (i % 2 ? 1.09 : 0.93) * high,
+      )
+    tone(kit, {
+      long: 1.1,
+      rise: 0.06,
+      volume: 0.13,
+      type: 'sawtooth',
+      pitch,
+      dull: 2200,
+    })
+  },
+  squeak: (kit) => {
+    for (const after of [0, 0.11])
+      tone(kit, {
+        after,
+        long: 0.07,
+        rise: 0.01,
+        volume: 0.08,
+        pitch: [2900, 3700, 3100],
+      })
+  },
   bird: (kit) => {
     const high = 2600 + Math.random() * 1500,
       times = 2 + Math.floor(Math.random() * 4),
