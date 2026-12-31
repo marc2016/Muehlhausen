@@ -84,6 +84,12 @@ export class Undergrowth {
     )
   }
 
+  /** Takes an insect out of the air, see `Insects`. */
+  catch(x: number, y: number, reach: number) {
+    // From further away none are shown.
+    return this.last.coarse > NEAR ? null : this.insects.catch(x, y, reach)
+  }
+
   /** The season has changed. */
   clear() {
     this.hide()
