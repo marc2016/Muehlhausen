@@ -12,12 +12,13 @@ import { createClock, type Moment, momentOf } from './map/calendar'
 import { Fireworks } from './map/fireworks'
 import { createHud, type Hud } from './map/hud'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
-import { type Walker, walk } from './map/player'
+import { fits, type Walker, walk } from './map/player'
 import { TextureStore } from './map/textures'
 import { Connection } from './online/connection'
 import { lookOf, Others } from './online/others'
 import { Play } from './play/play'
 import { FONT } from './TitleScene'
+import { Fleet } from './vehicles/fleet'
 
 /** The map is drawn with two pixels per unit. */
 const PX = 2
@@ -35,6 +36,7 @@ export class MapScene extends Scene {
   private map!: GameMap
   private man!: Walker
   private store!: TextureStore
+  private fleet!: Fleet
   private hud?: Hud
   private play!: Play
   private online?: Connection
@@ -84,8 +86,10 @@ export class MapScene extends Scene {
       this.pixels(name),
     )
     this.moment = momentOf(this.clock())
+    const world = this.cache.json.get('world') as World
     this.map = new GameMap(
-      this.cache.json.get('world') as World,
+      // Parked cars can be driven, so they are not part of the map.
+      { ...world, things: world.things.filter(([kind]) => kind !== 'car') },
       { land, edges, walks, heights },
       this.moment.season,
       this.moment.advent,
@@ -96,6 +100,7 @@ export class MapScene extends Scene {
     this.store = new TextureStore(this.textures)
     this.figure = this.show(this.picture(P.du, this.man), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
+    this.fleet = new Fleet(this, this.store, this.map, world)
     // Above everything on the ground: the night and the lights in it.
     this.dark = this.add
       .rectangle(0, 0, 1, 1, 0x0b1338)
@@ -111,11 +116,8 @@ export class MapScene extends Scene {
     this.keys = this.input.keyboard!.addKeys(
       'UP,DOWN,LEFT,RIGHT,W,A,S,D',
     ) as Types.Input.Keyboard.CursorKeys & Record<string, { isDown: boolean }>
-    this.hud = createHud(
-      matchMedia('(pointer: coarse)').matches
-        ? 'Finger ziehen zum Laufen'
-        : 'Laufen: Pfeiltasten oder WASD',
-    )
+    this.input.keyboard!.on('keydown-E', this.act, this)
+    this.hud = createHud(this.help())
     this.nextLook = 0
     this.hud.online(null)
     this.online = new Connection((players, self) => {
@@ -132,15 +134,19 @@ export class MapScene extends Scene {
     if (!this.hud) return
     const [x, y] = this.direction()
     if (x || y) this.hud.hideHelp()
+    this.settle()
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
-      walk(this.map, this.man, x, y, Math.min(left, 1 / 60))
+      this.move(x, y, Math.min(left, 1 / 60))
+    this.offer()
     this.lookAtClock(time)
     this.play.update()
     this.online!.send(this.man)
     this.drawFigure(this.figure, P.du, this.man)
+    this.figure.image.setVisible(!this.fleet.driven)
     this.drawGuests()
     this.follow()
+    this.fleet.draw(this.view)
     this.drawGround()
     this.drawThings(time)
     this.drawLights(delta)
@@ -197,6 +203,60 @@ export class MapScene extends Scene {
           size * PX,
         ),
     )
+  }
+
+  /** A loaded game may have put the player elsewhere, also inside a vehicle. */
+  private settle() {
+    const { fleet, man } = this,
+      { driven } = fleet
+    if (driven && (man.x !== driven.x || man.y !== driven.y)) {
+      driven.speed = 0
+      fleet.driven = null
+      this.hud!.help(this.help())
+    }
+    if (!fleet.driven && !fits(fleet, man.x, man.y)) this.enter()
+  }
+
+  private move(x: number, y: number, seconds: number) {
+    const { fleet, man } = this
+    if (!fleet.driven) return walk(fleet, man, x, y, seconds)
+    fleet.drive(x, y, seconds)
+    if (fleet.leave(man)) this.hud!.help(this.help())
+    else ({ x: man.x, y: man.y } = fleet.driven)
+  }
+
+  /** The button shows what the key E does here. */
+  private offer() {
+    const { fleet, man } = this
+    this.hud!.action(
+      fleet.driven ? 'Aussteigen' : fleet.near(man) ? 'Einsteigen' : null,
+      () => this.act(),
+    )
+  }
+
+  private act() {
+    if (this.fleet.driven) this.fleet.stop()
+    else this.enter()
+  }
+
+  private enter() {
+    const { fleet, man } = this,
+      near = fleet.near(man)
+    if (!near) return
+    fleet.enter(near)
+    ;({ x: man.x, y: man.y } = near)
+    this.hud!.help(this.help())
+  }
+
+  private help() {
+    const touch = matchMedia('(pointer: coarse)').matches
+    if (this.fleet.driven)
+      return touch
+        ? 'Finger ziehen zum Fahren, entgegen der Fahrt: bremsen und zurück'
+        : 'Fahren: Pfeiltasten oder WASD. Gegenrichtung: bremsen und zurück. E: aussteigen'
+    return touch
+      ? 'Finger ziehen zum Laufen'
+      : 'Laufen: Pfeiltasten oder WASD. E: am Auto einsteigen'
   }
 
   /** Reads the colours of a loaded picture, which is then no longer needed. */
@@ -404,6 +464,7 @@ export class MapScene extends Scene {
 
   private close() {
     this.scale.off(Scale.Events.RESIZE, this.resize, this)
+    this.input.keyboard?.off('keydown-E', this.act, this)
     this.play.close()
     this.online?.close()
     this.online = undefined

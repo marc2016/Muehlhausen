@@ -79,6 +79,8 @@ export interface World {
   height: number
   lowest: number
   start: { x: number; y: number }
+  /** Where the first car stands, beside the start. */
+  car?: { x: number; y: number }
   /** Where the Christmas tree stands in its season. */
   tree?: Point
   land: string[]

@@ -2,11 +2,14 @@
 export interface Hud {
   /** Where the player is: the street and the height above the sea. */
   place(street: string, height: number): void
+  help(text: string): void
   /** The season and, on a special day, a greeting. */
   day(season: string, greeting: string): void
   /** How many players are online, or null when there is no connection. */
   online(players: number | null): void
   hideHelp(): void
+  /** Shows a button for what the player can do here, or none. */
+  action(label: string | null, run?: () => void): void
   remove(): void
 }
 
@@ -16,6 +19,7 @@ export function createHud(help: string): Hud {
   hud.innerHTML = `
     <div class="hud-place"><strong aria-live="polite"></strong><span class="hud-height"></span><span class="hud-online"></span><em hidden></em></div>
     <div class="hud-help"></div>
+    <button class="hud-action" type="button" hidden></button>
     <div class="hud-credit">
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
       · Geobasis NRW · EU-DEM, SRTM
@@ -28,6 +32,13 @@ export function createHud(help: string): Hud {
     '.hud-help',
   ].map((selector) => hud.querySelector<HTMLElement>(selector)!)
   tip.textContent = help
+  const button = hud.querySelector<HTMLButtonElement>('.hud-action')!
+  let act: (() => void) | undefined
+  button.addEventListener('click', () => {
+    act?.()
+    // Otherwise the space bar would press it again.
+    button.blur()
+  })
   document.body.append(hud)
   let time = ''
   return {
@@ -40,9 +51,18 @@ export function createHud(help: string): Hud {
       feast.textContent = greeting
       feast.hidden = !greeting
     },
+    help(text) {
+      tip.textContent = text
+      tip.hidden = false
+    },
     online(players) {
       const text = players === null ? 'Offline' : `${players} online`
       if (online.textContent !== text) online.textContent = text
+    },
+    action(label, run) {
+      act = run
+      if (label && button.textContent !== label) button.textContent = label
+      button.hidden = !label
     },
     hideHelp: () => (tip.hidden = true),
     remove: () => hud.remove(),
