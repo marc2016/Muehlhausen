@@ -44,10 +44,28 @@ test('everything that has a place of its own finds room on the real map', () => 
     ]
   for (const kind of twice) expect(count(kind), kind).toBe(2)
   for (const kind of once) expect(count(kind), kind).toBe(1)
+  // One is near the start and one at the lake.
+  for (const kind of ['smallBoatTrailer', 'largeBoatTrailer'] as const)
+    expect(count(kind), kind).toBe(2)
+  for (const kind of ['swan', 'rowboat', 'sailboat'] as const)
+    expect(count(kind), kind).toBe(1)
+  for (const kind of ['pedalo', 'dinghy'] as const)
+    expect(count(kind), kind).toBe(2)
+  expect(count('motorboat')).toBe(3)
   expect(count('kart')).toBe(5)
   // Two more are on their round.
   expect(vehicles.filter((v) => v.kind === 'sweeper' && v.x > 0)).toHaveLength(
     1,
   )
   expect(count('combine')).toBe(4)
+})
+
+test('a game that starts in winter has the same vehicles', () => {
+  const kinds = () =>
+      new Fleet({} as Scene, {} as TextureStore, map, world).vehicles.map(
+        ({ kind }) => kind,
+      ),
+    summer = kinds()
+  map.setSeason('winter', false)
+  expect(kinds()).toEqual(summer)
 })

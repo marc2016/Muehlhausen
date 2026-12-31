@@ -64,7 +64,9 @@ import {
   type Vehicle,
 } from './parked'
 import { made, nameOf, type Pocket, unpacked } from './pocket'
+import { slidingSpot } from './boattrailer'
 import { riderTones, type Stowed, stowedSpot } from './opentrailer'
+import { type Berthed, harbour, type Shore } from './harbour'
 import { type Body, shove } from './shove'
 import { laden, loadTones, STEPS, towTruck, WINCH } from './towtruck'
 
@@ -103,6 +105,16 @@ const gentle = ({ size, tows }: Vehicle): Drive =>
     : size
 const flies = (v: Vehicle) => !!(KINDS[v.kind] as Kind).flies
 const hasBlue = (v: Vehicle) => !!(KINDS[v.kind] as Kind).blue
+
+const boatOf = (v: Vehicle) => (KINDS[v.kind] as Kind).boat
+/** From this far away one can get into a boat, and out of it onto land. */
+const ASHORE = 34
+
+/** Where something is on its way onto a trailer or off it. */
+export const onTheWay = (v: Vehicle, stowed: Stowed) => {
+  const boat = boatOf(v)
+  return boat ? slidingSpot(stowed, boat.draft) : stowedSpot(stowed, v.size)
+}
 
 /** What can be done with a machine: some hang, some unfold, some only run. */
 export type Lever = 'lower' | 'raise' | 'unfold' | 'fold' | 'on' | 'off'
@@ -220,6 +232,20 @@ export class Fleet implements Ground {
   /** Where the others stand at first, and those that wait to be put back there. */
   private readonly starts = new Map<Vehicle, Motion>()
   private readonly lost = new Set<Vehicle>()
+  /** Where boats go: on open water, as long as it is not frozen. */
+  readonly water: Ground = {
+    blocked: (x, y) =>
+      this.frozen ||
+      !this.map.openWater(x, y, true) ||
+      this.occupied(this.vehicles, x, y),
+    road: () => true,
+  }
+  /** Is the lake frozen? See `freeze`. */
+  private frozen = false
+  /** How hard the wind blows, from 0 to 1. */
+  wind = 0
+  /** Where the boats are in winter. */
+  private readonly berths: Map<Vehicle, Berthed>
   /** Do blades push snow at the moment? */
   snowy = false
   /** What the player has just pushed, and how long the others still hear of it. */
@@ -253,6 +279,8 @@ export class Fleet implements Ground {
     this.vehicles = parked(this, world)
     this.spare = spare()
     for (const v of this.vehicles) this.starts.set(v, { ...v })
+    this.berths = harbour(this, world as Shore)
+    this.vehicles.push(...this.berths.keys())
     this.buses = lineBuses()
     this.vehicles.push(...this.spare, ...this.buses, ...this.regulars.values())
     this.pads = this.vehicles.flatMap(({ home }) => (home ? [{ ...home }] : []))
@@ -309,16 +337,21 @@ export class Fleet implements Ground {
     return (
       this.map.blocked(x, y, swims) ||
       !!this.others?.covers(x, y) ||
-      vehicles.some(
-        (v) =>
-          // First, because it rules out nearly all of them at once
-          covers(v, v.size, x, y) &&
-          !v.high &&
-          v !== this.driven &&
-          v !== this.driven?.tows &&
-          !this.lent.has(v) &&
-          !this.carried(v),
-      )
+      this.occupied(vehicles, x, y)
+    )
+  }
+
+  /** Does one of the vehicles stand here that nobody moves? */
+  private occupied(vehicles: Vehicle[], x: number, y: number) {
+    return vehicles.some(
+      (v) =>
+        // First, because it rules out nearly all of them at once
+        covers(v, v.size, x, y) &&
+        !v.high &&
+        v !== this.driven &&
+        v !== this.driven?.tows &&
+        !this.lent.has(v) &&
+        !this.carried(v),
     )
   }
 
@@ -500,7 +533,8 @@ export class Fleet implements Ground {
       !v.size.eye &&
       !v.tows &&
       !v.load &&
-      !flies(v)
+      !flies(v) &&
+      !boatOf(v)
     )
   }
 
@@ -838,12 +872,18 @@ export class Fleet implements Ground {
     for (const v of this.vehicles) {
       // Nobody can ride in a trailer.
       if (v.size.eye || this.carried(v)) continue
+      const boat = boatOf(v)
+      if (boat && this.frozen) continue
       // It is only passing overhead.
       if (v.high && this.hired.has(v)) continue
       const lent = this.lent.has(v)
       if (lent && !this.joinable(v)) continue
       // To ride along comes first, however close the next car stands.
-      const d = distance(v, v.size, x, y) - (lent ? REACH : 0)
+      const d =
+        distance(v, v.size, x, y) -
+        (lent ? REACH : 0) -
+        // Between a boat and the shore there is a bit of water.
+        (boat ? ASHORE - REACH : 0)
       if (d < least && (!lent || d < 0)) {
         least = d
         best = v
@@ -952,6 +992,60 @@ export class Fleet implements Ground {
     this.leaving = false
     this.pack()
     if (flies(v)) this.rest(v)
+    // Nobody could get to it out there.
+    if (boatOf(v) && !this.beside(v)) this.berth(v)
+  }
+
+  /** A boat is back where it belongs in this season. */
+  private berth(v: Vehicle) {
+    const { afloat, ashore } = this.berths.get(v) ?? {},
+      at = this.frozen ? ashore : afloat
+    if (at) Object.assign(v, at, { speed: 0 })
+  }
+
+  /** In winter nobody can use a boat, and those outside stand on land. */
+  freeze(frozen: boolean) {
+    if (frozen === this.frozen) return
+    this.frozen = frozen
+    for (const v of this.berths.keys()) {
+      // Also one that was just on its way into the water or out of it
+      const stowed = this.stowed.get(v)
+      if (stowed) Object.assign(stowed, { part: 1, up: true })
+      else if (boatOf(v)) {
+        if (v === this.ridden) this.abandon()
+        this.berth(v)
+      }
+    }
+  }
+
+  /** Does this boat lie in the water? */
+  floats(v: Vehicle) {
+    return !this.frozen && !!boatOf(v) && this.map.openWater(v.x, v.y, true)
+  }
+
+  /** The boats that move, for their wakes. */
+  sailing(): { at: Motion; size: Drive; pace: number }[] {
+    const { driven } = this
+    return [...(driven ? [driven] : []), ...this.lent.keys()]
+      .filter(boatOf)
+      .map((at) => ({
+        at,
+        size: at.size,
+        pace: this.lent.get(at)?.pace ?? Math.abs(at.speed),
+      }))
+  }
+
+  /** The player has pulled the boat onto a trailer and stands at `at` now. */
+  land(man: Walker, at: { x: number; y: number }) {
+    this.driven = null
+    this.leaving = false
+    Object.assign(man, { x: at.x, y: at.y, step: 0 })
+  }
+
+  /** Is it a boat that is too far out for the player to get out? */
+  get adrift() {
+    const v = this.ridden
+    return !!v && !!boatOf(v) && !this.beside(v)
   }
 
   /** Is the vehicle in which the player sits above the ground? */
@@ -1061,9 +1155,23 @@ export class Fleet implements Ground {
       const brake = 400 * seconds
       v.speed =
         Math.abs(v.speed) <= brake ? 0 : v.speed - Math.sign(v.speed) * brake
-      drive(this, v, v.size, 0, 0, seconds, this.towed)
-    } else drive(this, v, gentle(v), x, y, seconds, this.towed, wheel)
+      drive(this.groundOf(v), v, v.size, 0, 0, seconds, this.towed)
+    } else {
+      const ground = this.groundOf(v)
+      drive(ground, v, this.paced(v), x, y, seconds, this.towed, wheel)
+    }
     if (v.load) carry(v, v.load)
+  }
+
+  private groundOf(v: Vehicle): Ground {
+    return boatOf(v) ? this.water : this
+  }
+
+  /** The wind takes a sailing boat along, and horses make a car slower. */
+  private paced(v: Vehicle): Drive {
+    if (v.kind !== 'sailboat') return gentle(v)
+    const speed = v.size.speed * (0.6 + 0.4 * this.wind)
+    return { ...v.size, speed, offroad: speed }
   }
 
   /** The driven vehicle pushes others aside; see `Ground`. */
@@ -1083,11 +1191,12 @@ export class Fleet implements Ground {
           !this.lent.has(v) &&
           Math.abs(v.x - next.x) + Math.abs(v.y - next.y) < 400,
       ),
-      // A helicopter stays where it is.
-      still = near.filter((v) => flies(v) && !v.high),
+      // A helicopter or a boat on land stays where it is.
+      stays = (v: Vehicle) => flies(v) || !!boatOf(v),
+      still = near.filter((v) => stays(v) && !v.high),
       groups = new Map(
         near
-          .filter((v) => !flies(v))
+          .filter((v) => !stays(v))
           .map((v) => {
             const all = [v, v.tows, v.load?.car].filter((one) => !!one),
               body: Body = {
@@ -1331,6 +1440,8 @@ export class Fleet implements Ground {
     }
     // No room at all: the player stays inside.
     this.driven = v
+    // A boat goes on to the shore.
+    this.leaving = !boatOf(v)
     return false
   }
 
@@ -1389,7 +1500,27 @@ export class Fleet implements Ground {
       const [x, y] = place(v, along, across)
       if (fits(this, x, y)) return { x, y }
     }
-    return null
+    return boatOf(v) ? this.shore(v) : null
+  }
+
+  /** The land that is nearest to a boat. */
+  private shore(v: Vehicle) {
+    let best: { x: number; y: number } | null = null,
+      least = ASHORE
+    const { length, width } = v.size
+    for (let far = 8; far <= ASHORE + 6; far += 6)
+      for (const [x, y] of rim(v, {
+        ...v.size,
+        length: length + far * 2,
+        width: width + far * 2,
+      })) {
+        const away = distance(v, v.size, x, y)
+        if (away < least && fits(this, x, y)) {
+          best = { x, y }
+          least = away
+        }
+      }
+    return best
   }
 
   /** Shows the vehicles in this part of the map, in units. */
@@ -1496,7 +1627,7 @@ export class Fleet implements Ground {
       // Up there it is part of the picture of the trailer.
       if (stowed.part === 1) return []
       const depth = Math.max(v.y, stowed.trailer.y + 0.2),
-        y = v.y - stowedSpot(stowed, v.size).high
+        y = v.y - onTheWay(v, stowed).high
       return [{ picture: this.picture(v), x: v.x, y, depth }]
     }
     if (!flies(v))
@@ -1670,6 +1801,8 @@ export class Fleet implements Ground {
       lent = this.lent.get(v),
       hired = this.hired.has(v),
       own = v === this.driven || v === this.driven?.tows
+    if (kind.boat && this.frozen && !this.stowed.has(v))
+      return ['stored', kind.boat.stored]
     if (kind.bed) return this.truck(v, own || !!lent || hired)
     if (kind.horses) return this.stable(v, kind.horses.model)
     if (kind.piles) return this.piled(v, kind.piles.model)
@@ -1712,17 +1845,24 @@ export class Fleet implements Ground {
   ): [string, Model] {
     const on = this.ridersOn(v),
       open = !!v.open,
-      key = `${v.kind},${open},${on.map(([{ kind }, { slot }]) => kind + slot).join()}`
+      { frozen } = this,
+      key = `${v.kind},${open},${frozen},${on.map(([{ kind }, { slot }]) => kind + slot).join()}`
     let model = this.shapes.get(key)
     if (!model) {
       const riders = on.map(([{ kind }, { slot }]) => ({
-        shape: KINDS[kind].empty,
+        shape: this.shapeOn(kind),
         slot,
         own: (KINDS[kind] as Kind).colours[0],
       }))
       this.shapes.set(key, (model = build(riders, open)))
     }
     return [`${key},${on.map(([{ colour }]) => colour).join()}`, model]
+  }
+
+  /** What a vehicle looks like on a trailer; a boat shows its keel there. */
+  private shapeOn(kind: Vehicle['kind']): Model {
+    const { empty, boat }: Kind = KINDS[kind]
+    return boat ? (this.frozen ? boat.covered : boat.dry) : empty
   }
 
   /** A horse trailer with those horses that are in it. */

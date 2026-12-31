@@ -33,6 +33,8 @@ EU-DEM, SRTM.</sub>
   and leave their traces on the ground. Combine harvesters reap the corn.
 - **Take the horses along.** Lead them into a horse trailer and out again on another meadow.
 - **Load a trailer.** Cars pull open trailers for firewood, pumpkins, a go-kart or bicycles.
+- **Go out in a boat.** Tow a motorboat or a dinghy to the water, launch it and take a friend
+  along. In winter the boats stand on land under a cover.
 - **Play together.** Players see each other, their vehicles and their work in the fields.
 - **Run errands and find things.** Villagers ask for help, and what you find goes into
   your bag. The game is saved with your account.
@@ -41,8 +43,8 @@ EU-DEM, SRTM.</sub>
 - **Take out your phone.** It holds the map, the tasks, the chat and more. You choose which
   apps and things from your bag get a quick button.
 - **Watch the seasons.** Date, daylight and season follow the real time in Germany, with
-  snow in winter that keeps tyre tracks and footprints for a while, Father Christmas in
-  December and fireworks on New Year's Eve.
+  snow in winter that keeps tyre tracks and footprints for a while, Father Christmas on
+  Christmas Eve and fireworks on New Year's Eve.
 - **Meet the neighbours.** Passers-by, cows, horses, dogs and cats, shy deer, and trains
   that run on the railway line.
 
