@@ -169,6 +169,10 @@ export class Passer extends Creature {
   /** Seconds until this one greets again. */
   private shy = 0
   private readonly sky: Air
+  /** How many ways may still be looked for in this picture, by all together. */
+  private readonly looks: { left: number }
+  /** How often no way was found from here. */
+  private failed = 0
   /** Put on before leaving the house, so it stays on after the rain. */
   private readonly raincoat: boolean
   /** Not everybody has one along. */
@@ -185,12 +189,14 @@ export class Passer extends Creature {
     to: Corner,
     person: number,
     air: Air = FAIR,
+    looks = { left: Infinity },
   ) {
     super(map, random, 0, 0)
     this.from = from
     this.to = to
     this.person = person
     this.sky = air
+    this.looks = looks
     // Dark clouds are a warning too.
     this.raincoat = (air.rain > 0 || air.grey > 0.4) && random() < 0.35
     this.umbrella =
@@ -200,13 +206,16 @@ export class Passer extends Creature {
     this.patience = 0.02 + 0.35 * random()
     this.unlucky = random() < 0.4
     this.further(3 * M)
-    // Not behind the fence of a garden, from where nobody gets away.
-    const street = [this.middle()],
-      places = this.goals()
-    if (random() < 0.5) places.reverse()
-    const place = places.find((p) => footway(map, p, street)) ?? street[0]
+    const places = this.goals(),
+      place = places.at(random() < 0.5 ? -1 : 0) ?? this.middle()
     this.x = place.x
     this.y = place.y
+  }
+
+  /** Can this one get to the street, or is it behind the fence of a garden? */
+  free() {
+    this.looks.left--
+    return footway(this.map, this, [this.middle()]) !== null
   }
 
   /** Begins somewhere on the way, with a word to the player. */
@@ -348,30 +357,31 @@ export class Passer extends Creature {
     const before = this.stuck
     this.stuck += seconds
     if (this.stuck > 5) this.back()
-    else if (Math.floor(before) < Math.floor(this.stuck)) this.find()
+    else if (Math.floor(before) < Math.floor(this.stuck)) this.way = []
   }
 
-  /** Goes on along the streets, on whichever side is easier to reach. */
+  /**
+   * Goes on along the streets, on whichever side is easier to reach. If there is no
+   * way, the next pictures try a nearer goal and then the middle of the street.
+   */
   private advance() {
-    const { from, to, along } = this
-    for (const step of [AHEAD, AHEAD, AHEAD / 3]) {
-      this.further(step)
-      if (this.find()) return
-      Object.assign(this, { from, to, along })
+    if (this.looks.left <= 0) return
+    this.looks.left--
+    const { from, to, along, failed } = this
+    this.further(failed ? AHEAD / 3 : AHEAD)
+    const goals = failed < 2 ? this.goals() : [this.middle()]
+    this.way = footway(this.map, this, goals) ?? []
+    if (this.way.length) {
+      this.failed = 0
+      return
     }
+    Object.assign(this, { from, to, along })
+    this.failed++
+    if (this.failed < 3) return
     // Searching all the time would slow down the game.
+    this.failed = 0
     this.pause = 1
     this.back()
-  }
-
-  /** Looks for the way to the goal, if need be to the middle of the street. */
-  private find() {
-    const { map } = this
-    this.way =
-      footway(map, this, this.goals()) ??
-      footway(map, this, [this.middle()]) ??
-      []
-    return this.way.length > 0
   }
 
   /** Moves the goal along the streets. */

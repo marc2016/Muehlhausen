@@ -1,4 +1,5 @@
 import { rgb, SEASONS } from './art'
+import type { Ride } from '../navigation/filter'
 import { badge, BADGE, type Place } from '../navigation/places'
 import { CROPS, type GameMap, M } from './map'
 
@@ -13,20 +14,20 @@ const WATER = '#4fa3d2',
   MARK = '#e0261b',
   GUEST = '#28a0a0',
   GOAL = '#ffd23e',
-  POST = '#ffcc00',
   /** Where the player is led, and the way there. */
   AIM = '#4aa3ff',
-  WAY = '#2456c8'
-const COLOURS = { post: POST, guest: GUEST, bus: '#ff5a3c' }
+  WAY = '#2456c8',
+  CAR = '#ff9ad5',
+  BIKE = '#7af0d0'
 /** The button on the mini map, as in the style sheet. */
 const CORNER = 28
 
 /**
- * Who or what else is on the map, in units: another player, the post, a bus, the player's camp,
+ * Who or what else is on the map, in units: another player, the player's camp,
  * the goal of an errand or the place to which the player is led.
  */
 export interface Sign {
-  kind: 'guest' | 'post' | 'bus' | 'camp' | 'goal' | 'aim'
+  kind: 'guest' | 'camp' | 'goal' | 'aim'
   x: number
   y: number
 }
@@ -35,6 +36,7 @@ export interface Sign {
 export interface Shows {
   signs: readonly Sign[]
   places: readonly Place[]
+  rides: readonly Ride[]
   /** The rest of the way on which the player is led. */
   way: readonly { x: number; y: number }[]
 }
@@ -220,10 +222,10 @@ export function place(sign: Sign, view: View) {
   return at
 }
 
-/** Draws the way, the places and the signs, the players above the post and goals above all. */
+/** Draws the way, the places and the signs, the goals above all. */
 export function drawSigns(
   c: CanvasRenderingContext2D,
-  { signs, places, way }: Shows,
+  { signs, places, rides, way }: Shows,
   view: View,
 ) {
   if (way.length > 1) {
@@ -247,25 +249,44 @@ export function drawSigns(
     if (u > -BADGE && v > -BADGE && u < view.w + BADGE && v < view.h + BADGE)
       c.drawImage(badge(p.kind), u - BADGE / 2, v - BADGE / 2)
   }
-  for (const kind of ['post', 'bus', 'camp', 'guest', 'goal', 'aim'] as const)
+  const dots = rides.filter((r) => r.kind === 'car' || r.kind === 'bike')
+  for (const p of [...dots, ...rides.filter((r) => !dots.includes(r))]) {
+    const { u, v } = inView(p, view)
+    if (u < -BADGE || v < -BADGE || u > view.w + BADGE || v > view.h + BADGE)
+      continue
+    if (p.kind !== 'car' && p.kind !== 'bike') {
+      c.drawImage(badge(p.kind, '#fff'), u - BADGE / 2, v - BADGE / 2)
+      continue
+    }
+    // There are so many of these that a dot has to do.
+    c.fillStyle = '#4a2410'
+    c.fillRect(u - 2, v - 2, 5, 5)
+    c.fillStyle = p.kind === 'car' ? CAR : BIKE
+    c.fillRect(u - 1, v - 1, 3, 3)
+  }
+  for (const kind of ['camp', 'guest', 'goal', 'aim'] as const)
     for (const sign of signs) {
       const at = sign.kind === kind && place(sign, view)
       if (!at) continue
       if (kind === 'goal') arrow(c, at.x, at.y, GOAL)
       else if (kind === 'aim') arrow(c, at.x, at.y, AIM)
       else if (kind === 'camp') tent(c, at.x, at.y)
-      else mark(c, at.x, at.y, COLOURS[kind])
+      else mark(c, at.x, at.y, GUEST)
     }
 }
 
 /** Tells whether signs or the way have changed on the map. */
-export const trace = ({ signs, way }: Shows) =>
-  [...signs, ...way.slice(0, 1).map((p) => ({ kind: way.length, ...p }))]
+export const trace = ({ signs, places, rides, way }: Shows) =>
+  [
+    ...signs,
+    ...rides,
+    ...way.slice(0, 1).map((p) => ({ kind: way.length, ...p })),
+  ]
     .map(
       ({ kind, x, y }) =>
         `${kind}${Math.floor(x / M / SCALE)},${Math.floor(y / M / SCALE)}`,
     )
-    .join()
+    .join() + places.length
 
 /** Where a view of `size` pixels begins, so that `at` is in its middle but nothing beyond `all` shows. */
 export function begin(at: number, size: number, all: number) {

@@ -1,6 +1,7 @@
 import { type GameMap, M } from './map'
 import { drawSigns, mark, picture, SCALE, type Shows, trace } from './minimap'
-import { fits } from './player'
+import { type MapLayer, LAYERS } from '../navigation/filter'
+import { fits, type Obstacles } from './player'
 
 /** Nobody lands further than this many units from the place they chose. */
 const REACH = 60 * M
@@ -12,7 +13,7 @@ interface Spot {
 }
 
 /** The free place nearest to a point, or null if there is none around. */
-export function landing(map: GameMap, { x, y }: Spot): Spot | null {
+export function landing(map: Obstacles, { x, y }: Spot): Spot | null {
   for (let r = 0; r <= REACH; r += 4) {
     const n = Math.max(1, Math.round((r * 2 * Math.PI) / 4))
     for (let i = 0; i < n; i++) {
@@ -27,18 +28,33 @@ export function landing(map: GameMap, { x, y }: Spot): Spot | null {
   return null
 }
 
+/** What the player has chosen on the map; a vehicle has its number. */
+interface Chosen extends Spot {
+  name: string
+  id?: unknown
+}
+
 /** Leads the player to places. */
 export interface Guide {
   /** The name of the place to which the player is led now. */
   to(): string | null
-  start(name: string, spot: Spot): void
+  /** The number of a vehicle tells that the goal can move. */
+  start(name: string, spot: Spot, id?: unknown): void
   stop(): void
+  /** All points of interest, also while the maps do not show them. */
+  places(): readonly Chosen[]
+  /** What the maps show, and how to change it. */
+  layers(): Set<MapLayer>
+  setLayer(name: MapLayer, shown: boolean): void
 }
 
 /** A place that was touched so many pixels away is meant. */
 const TOUCH = 14
 /** What can be chosen from the list besides the points of interest. */
 const OWN = { goal: 'Ziel des Botengangs', camp: 'Mein Zelt' }
+
+const icon = (path: string) =>
+  `<svg viewBox="0 0 12 12" aria-hidden="true"><path fill-rule="evenodd" d="${path}"/></svg>`
 
 /** Opens the map of the whole village with the button of the mini map. */
 export class VillageMap {
@@ -94,25 +110,24 @@ export class VillageMap {
 
   private open(map: GameMap, here: () => Spot) {
     const { go, guide } = this,
-      { places, signs } = this.shows(),
-      named: (Spot & { name: string })[] = [
-        ...signs.flatMap(({ kind, x, y }) =>
-          kind === 'goal' || kind === 'camp' ? [{ name: OWN[kind], x, y }] : [],
-        ),
-        ...places,
-      ]
+      own = this.shows().signs.flatMap(({ kind, x, y }): Chosen[] =>
+        kind === 'goal' || kind === 'camp' ? [{ name: OWN[kind], x, y }] : [],
+      ),
+      named: Chosen[] = [...own, ...guide.places()]
     const sheet = document.createElement('section')
     sheet.className = 'village'
     sheet.setAttribute('role', 'dialog')
     sheet.setAttribute('aria-label', 'Karte von Mühlhausen')
     sheet.innerHTML = `
       <div class="village-map"><canvas></canvas></div>
+      <div class="village-layers" role="group" aria-label="Auf der Karte zeigen" hidden></div>
       <div class="village-bar">
         <div>
           <select aria-label="Ort aussuchen"><option value="">Ort suchen</option></select>
-          <button type="button" class="village-close">Schließen</button>
+          <button type="button" class="village-filter" aria-label="Filter" aria-expanded="false">${icon('M1 2h10v2H9v2H7v5H5V6H3V4H1z')}</button>
+          <button type="button" class="village-close" aria-label="Schließen">${icon('M1 1h2v1h1v1h1v1h2V3h1V2h1V1h2v2h-1v1H9v1H8v2h1v1h1v1h1v2H9v-1H8V9H7V8H5v1H4v1H3v1H1V9h1V8h1V7h1V5H3V4H2V3H1z')}</button>
         </div>
-        <div>
+        <div class="village-do">
           <p role="status"></p>
           <button type="button" class="village-jump" hidden>Springen</button>
           <button type="button" class="village-lead" hidden></button>
@@ -130,13 +145,38 @@ export class VillageMap {
       jump = get('.village-jump')
     get('.village-map').prepend(ground)
     list.append(...named.map(({ name }, i) => new Option(name, String(i))))
-    let spot: (Spot & { name: string }) | null = null
+    let spot: Chosen | null = null
+    const filter = get('.village-filter'),
+      choices = get('.village-layers')
+    filter.onclick = () => {
+      choices.hidden = !choices.hidden
+      filter.setAttribute('aria-expanded', String(!choices.hidden))
+    }
+    choices.append(
+      ...(Object.keys(LAYERS) as MapLayer[]).map((name) => {
+        const b = document.createElement('button')
+        b.type = 'button'
+        b.setAttribute('role', 'switch')
+        b.textContent = LAYERS[name][0]
+        b.setAttribute('aria-checked', String(guide.layers().has(name)))
+        b.onclick = () => {
+          const shown = !guide.layers().has(name)
+          guide.setLayer(name, shown)
+          b.setAttribute('aria-checked', String(shown))
+        }
+        return b
+      }),
+    )
     const show = () => {
       const shows = this.shows(),
         w = ground.clientWidth,
         h = ground.clientHeight,
         scale = w / ground.width
       this.shown = trace(shows)
+      // The mark stays with a vehicle that drives on.
+      const ride = shows.rides.find(({ id }) => spot && id === spot.id)
+      if (spot && ride) Object.assign(spot, { x: ride.x, y: ride.y })
+      else if (spot?.id !== undefined) spot = null
       canvas.width = w
       canvas.height = h
       // The chosen place has the arrow until the player decides.
@@ -168,7 +208,15 @@ export class VillageMap {
         const at = { x: u * map.W * M, y: v * map.H * M },
           far = (p: Spot) =>
             (Math.hypot(p.x - at.x, p.y - at.y) / (map.W * M)) * box.width,
-          near = named.reduce<(typeof named)[number] | null>(
+          { places, rides } = this.shows(),
+          near = [
+            ...own,
+            ...places,
+            ...rides.map((ride): Chosen => ({
+              ...ride,
+              name: LAYERS[ride.kind][1],
+            })),
+          ].reduce<Chosen | null>(
             (a, b) => (far(b) < (a ? far(a) : TOUCH) ? b : a),
             null,
           )
@@ -194,7 +242,7 @@ export class VillageMap {
       show()
     }
     lead.onclick = () => {
-      if (spot) guide.start(spot.name, spot)
+      if (spot) guide.start(spot.name, spot, spot.id)
       else guide.stop()
       this.close()
     }

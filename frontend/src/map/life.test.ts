@@ -580,3 +580,17 @@ test('people cross at a corner and otherwise keep off the street', () => {
   }
   expect(street / all).toBeLessThan(0.05)
 })
+
+test('passers-by wait their turn to look for a way', () => {
+  const { map } = passer(),
+    [from, to] = corners(map),
+    looks = { left: 0 },
+    one = new Passer(map, numbers(), from, to, 0, FAIR, looks),
+    { x } = one
+  pass(one, 1)
+  expect(one.x).toBe(x)
+  looks.left = 1
+  pass(one, 1)
+  expect(one.x).not.toBe(x)
+  expect(looks.left).toBe(0)
+})
