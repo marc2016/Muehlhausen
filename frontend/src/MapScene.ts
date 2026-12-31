@@ -7,13 +7,15 @@ import type { Visit } from './HouseScene'
 import { type Canvas, type Look, P, person, SEASONS } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
 import { createClock, type Moment, momentOf } from './map/calendar'
-import { Fireworks } from './map/fireworks'
+import { bubble } from './map/creatures'
+import { type Brush, Fireworks } from './map/fireworks'
 import { type Action, createHud, type Hud } from './map/hud'
 import { Life, SAID } from './map/life'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import type { Sign } from './map/minimap'
 import { fits, type Walker, walk } from './map/player'
 import { reduce } from './map/reduce'
+import { Santa } from './map/santa'
 import { Snow, snowfall } from './map/snow'
 import { TextureStore } from './map/textures'
 import { Trains } from './map/trains'
@@ -57,6 +59,10 @@ const LEVER = {
   on: 'Einschalten',
   off: 'Ausschalten',
 }
+
+/** What the button of a helicopter says. */
+const FLIGHT = { start: 'Abheben', land: 'Landen', full: 'Kein Platz' }
+const SIREN = '. L: Blaulicht. H: Martinshorn'
 
 /** What the button for the horn says where it is not a horn. */
 const HORN_LABELS: Partial<Record<Effect, string>> = {
@@ -102,6 +108,15 @@ export class MapScene extends Scene {
   private readonly fireworks = new Fireworks(Math.random, (what, x) =>
     sound.effect(what, 0.6, ((x - this.view.x) / this.view.w) * 1.4 - 0.7),
   )
+  private readonly santa = new Santa(Math.random, (what, x) =>
+    sound.effect(
+      what,
+      what === 'jingle' ? 0.4 : 0.6,
+      ((x - this.view.x) / this.view.w) * 1.4 - 0.7,
+    ),
+  )
+  private readonly flying = new Map<object, Shown>()
+  private readonly said = new Map<string, Canvas>()
   private readonly snow = new Snow()
   private snowing = 0
   private flakes!: GameObjects.Graphics
@@ -233,7 +248,7 @@ export class MapScene extends Scene {
       // Nobody pushes someone off a bench.
       this.sitting ? { ...this.man } : this.man,
       this.view,
-      this.fleet.driven,
+      this.fleet.flying ? null : this.fleet.driven,
     )
     this.lookAtClock(time)
     this.play.update()
@@ -253,7 +268,11 @@ export class MapScene extends Scene {
     this.follow()
     this.workFields(time)
     this.fleet.draw(this.view, this.coarse)
-    this.drawLiving([...this.life.view(), ...this.trains.view(this.view)])
+    this.drawMoving(
+      [...this.life.view(), ...this.trains.view(this.view)],
+      this.living,
+    )
+    this.drawSanta(delta)
     this.drawGround()
     this.drawCurrent(time)
     this.drawThings(time)
@@ -265,7 +284,8 @@ export class MapScene extends Scene {
   /** Moves the trains on, and everyone else off their tracks. */
   private runTrains(seconds: number) {
     const { trains, fleet, man, life } = this
-    trains.update(Date.now() / 1000, man)
+    // Nobody whistles at a helicopter in the air.
+    trains.update(Date.now() / 1000, fleet.driven?.high ? null : man)
     fleet.makeWay(trains, seconds)
     if (fleet.driven) ({ x: man.x, y: man.y } = fleet.driven)
     for (const who of fleet.driven
@@ -307,7 +327,7 @@ export class MapScene extends Scene {
   private workFields(time: number) {
     const { fields, fleet } = this
     fields.update(fleet.working())
-    if (fleet.driven) {
+    if (fleet.driven && !fleet.flying) {
       const { size } = fleet.driven
       fields.push(fleet.driven, size.length, size.width)
     }
@@ -386,7 +406,7 @@ export class MapScene extends Scene {
           .fillStyle(0x4f9cff, 0.07 + 0.1 * night)
           .fillCircle(x * PX, y * PX, (26 + 30 * night) * part * PX)
     this.fireworks.update(Math.min(0.1, delta / 1000), view, moment.rockets)
-    this.fireworks.draw((x, y, size, colour, alpha) =>
+    const brush: Brush = (x, y, size, colour, alpha) =>
       glow
         .fillStyle(colour, alpha)
         .fillRect(
@@ -394,8 +414,9 @@ export class MapScene extends Scene {
           Math.round((y - size / 2) * PX),
           size * PX,
           size * PX,
-        ),
-    )
+        )
+    this.fireworks.draw(brush)
+    this.santa.draw(brush)
   }
 
   /** A loaded game or an admin may have put the player elsewhere, also inside a vehicle. */
@@ -403,8 +424,7 @@ export class MapScene extends Scene {
     const { fleet, man } = this,
       { driven } = fleet
     if (driven && (man.x !== driven.x || man.y !== driven.y)) {
-      driven.speed = 0
-      fleet.driven = null
+      fleet.abandon()
       this.hud!.help(this.help())
     }
     if (fleet.driven || this.sitting || fits(fleet, man.x, man.y)) return
@@ -464,6 +484,13 @@ export class MapScene extends Scene {
         button: 'A',
         run: () => fleet.flash(),
       })
+    const { flight } = fleet
+    if (flight)
+      list.push({
+        label: FLIGHT[flight],
+        button: 'A',
+        run: () => this.jump(),
+      })
     if (fleet.canJump)
       list.push({ label: 'Springen', button: 'A', run: () => fleet.jump() })
     if (!fleet.driven && this.play.asking)
@@ -479,7 +506,7 @@ export class MapScene extends Scene {
       (['A', 'R1', 'L1'] as const).find((name) =>
         list.every(({ button }) => button !== name),
       ) ?? 'B'
-    if (!this.sitting && (fleet.driven || fleet.near(man)))
+    if (!this.sitting && !fleet.flying && (fleet.driven || fleet.near(man)))
       list.push({
         label: this.verb(),
         button: fleet.driven ? 'B' : free(),
@@ -499,7 +526,8 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.pet(),
       })
-    this.hud!.actions(list, !!fleet.driven)
+    // The stick alone flies a helicopter.
+    this.hud!.actions(list, !!fleet.driven && !flight)
   }
 
   private verb() {
@@ -510,8 +538,10 @@ export class MapScene extends Scene {
     return driven ? 'Aussteigen' : 'Einsteigen'
   }
 
+  /** What can fly takes off or lands instead. */
   private jump() {
-    this.fleet.jump()
+    if (this.fleet.flight) this.fleet.lift()
+    else this.fleet.jump()
   }
 
   private lever() {
@@ -578,6 +608,10 @@ export class MapScene extends Scene {
   private help() {
     const touch = matchMedia('(pointer: coarse)').matches
     const { driven } = this.fleet
+    if (driven && (KINDS[driven.kind] as Kind).flies)
+      return touch
+        ? 'Joystick zum Fliegen, A: abheben und landen. Aussteigen geht am Boden.'
+        : 'Fliegen: Pfeiltasten oder WASD. Leertaste: abheben und landen. E: landen und aussteigen'
     if (driven) {
       const { light } = KINDS[driven.kind].size as Drive
       const more = touch
@@ -598,7 +632,11 @@ export class MapScene extends Scene {
             car: '. H: hupen',
             combine: '. G: Vorsatz heben und senken. H: hupen',
             bus: '. H: hupen',
-            fire: '. L: Blaulicht. H: Martinshorn',
+            fire: SIREN,
+            police: SIREN,
+            policeVan: SIREN,
+            ambulance: SIREN,
+            doctor: SIREN,
           }
       return (
         (touch
@@ -796,19 +834,42 @@ export class MapScene extends Scene {
       }
   }
 
-  private drawLiving(items: Item[]) {
-    const gone = new Map(this.living)
+  /** Father Christmas and his sleigh, up in the air or on a roof. */
+  private drawSanta(delta: number) {
+    const { santa, flying, map, said, moment } = this
+    santa.update(
+      Math.min(0.1, delta / 1000),
+      this.view,
+      moment.advent,
+      (...part) => map.roofs(...part),
+    )
+    const items = santa.view((words) => {
+      if (!said.has(words)) said.set(words, bubble(words))
+      return said.get(words)!
+    })
+    this.drawMoving(items, flying)
+    for (const { id, alpha } of items)
+      flying
+        .get(id)
+        ?.image.setAlpha(alpha)
+        // He is above the darkness, so the night only turns him a little blue.
+        .setTint(moment.night > 0.5 ? 0xb4bce6 : 0xffffff)
+  }
+
+  /** Shows these pictures and takes those out of the scene that are gone. */
+  private drawMoving(items: Item[], kept: Map<object, Shown>) {
+    const gone = new Map(kept)
     for (const item of items) {
       // Too small to read from further away.
       if (this.coarse > 1 && item.base === SAID) continue
-      let shown = this.living.get(item.id)
-      if (!shown) this.living.set(item.id, (shown = this.showItem(item)))
+      let shown = kept.get(item.id)
+      if (!shown) kept.set(item.id, (shown = this.showItem(item)))
       this.put(shown, item)
       gone.delete(item.id)
     }
     for (const [id, shown] of gone) {
       this.hide(shown)
-      this.living.delete(id)
+      kept.delete(id)
     }
   }
 
@@ -1004,6 +1065,7 @@ export class MapScene extends Scene {
     this.ground.clear()
     this.things.clear()
     this.living.clear()
+    this.flying.clear()
     this.store.clear()
   }
 }

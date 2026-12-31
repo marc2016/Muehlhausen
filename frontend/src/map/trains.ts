@@ -157,7 +157,7 @@ export class Trains {
   }
 
   /** `time` is in seconds and the same for all players. */
-  update(time: number, player: Part) {
+  update(time: number, player: Part | null) {
     const passed = time - this.time,
       before = new Map(this.running.map((r) => [r.key, r]))
     this.time = time
@@ -179,7 +179,7 @@ export class Trains {
       let whistle = this.crossings[n].some(
         (c) => last.head < c - soon && head >= c - soon,
       )
-      if (!run.warned && !this.below(player)) {
+      if (player && !run.warned && !this.below(player)) {
         const { at: on, far } = track.locate(player.x, player.y)
         if (far < SIDE + 4 && on > head && on < head + soon)
           whistle = run.warned = true

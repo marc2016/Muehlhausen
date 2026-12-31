@@ -1,8 +1,8 @@
 import type { GameObjects, Scene } from 'phaser'
 
 import type { Working } from '../farm/fields'
-import type { Canvas, Look } from '../map/art'
-import type { GameMap, World } from '../map/map'
+import { type Canvas, hash, type Look, mk } from '../map/art'
+import { type GameMap, M, type World } from '../map/map'
 import type { Trains } from '../map/trains'
 import { fits, type Walker } from '../map/player'
 import type { Ride } from '../online/connection'
@@ -20,10 +20,10 @@ import {
   place,
   type Towed,
 } from './drive'
-import { BEACON_HEIGHT, BEACONS } from './fire'
+import { canLand, climb, fly, pad, ROTOR, rotor } from './helicopter'
 import { type Kind, KINDS } from './kinds'
 import { type Clothes, clothes } from './rider'
-import { HEADINGS, type Model, paint, type Picture } from './model'
+import { HEADINGS, type Model, paint, type Picture, SHADOW } from './model'
 import { parked, type Vehicle } from './parked'
 
 /** From this far away the player can get in, in units. */
@@ -47,10 +47,28 @@ function lower(v: Vehicle, down: boolean) {
   v.down = down
   v.size = down && wide ? wide : size
 }
+const flies = (v: Vehicle) => !!(KINDS[v.kind] as Kind).flies
 const hasBlue = (v: Vehicle) => !!(KINDS[v.kind] as Kind).blue
 
 /** What can be done with a machine: some hang, some unfold, some only run. */
 export type Lever = 'lower' | 'raise' | 'unfold' | 'fold' | 'on' | 'off'
+
+/** What the flight button does now; without room below, nothing. */
+export type FlightStep = 'start' | 'land' | 'full'
+
+/** The turning rotor goes on by so many headings after so many seconds. */
+const SPIN = 3
+const BLINK = 0.04
+/** What flies is above everything on the ground, but below the night. */
+const SKY = 1e6
+
+/** One picture on the map, its ground at (x, y). */
+interface Part {
+  picture: Picture
+  x: number
+  y: number
+  depth: number
+}
 
 /** A vehicle that another player moves. */
 interface Lent {
@@ -74,9 +92,13 @@ export class Fleet implements Ground {
   private time = 0
   private readonly pictures = new Map<string, Picture>()
   private readonly shown = new Map<
-    Vehicle,
-    { image: GameObjects.Image; canvas: Canvas }
+    object,
+    { image: GameObjects.Image; canvas: Canvas }[]
   >()
+  /** Where helicopters stand. */
+  private readonly pads: { x: number; y: number }[]
+  /** The direction was let go since the helicopter stands on the ground. */
+  private still = false
   private readonly scene: Scene
   private readonly store: TextureStore
   private readonly map: GameMap
@@ -87,6 +109,7 @@ export class Fleet implements Ground {
     this.map = map
     this.vehicles = []
     this.vehicles = parked(this, world)
+    this.pads = this.vehicles.flatMap(({ home }) => (home ? [{ ...home }] : []))
   }
 
   /** Obstacles for everyone else: the map and all vehicles but those that
@@ -116,6 +139,7 @@ export class Fleet implements Ground {
       vehicle: this.vehicles.indexOf(v),
       angle: v.angle,
       ...(v.blue && { blue: true }),
+      ...(v.aloft && { air: true }),
       ...(this.tool?.down && { work: true }),
       ...(v.tows && {
         trailer: this.vehicles.indexOf(v.tows),
@@ -149,6 +173,7 @@ export class Fleet implements Ground {
         speed: 0,
         blue: hasBlue(v) && !!ride!.blue,
       })
+      if (flies(v)) v.aloft = !!ride!.air
       this.lent.set(v, { way, clothes: wears })
       if (workOf(v)) lower(v, !!ride!.work)
       seated.add(id)
@@ -198,6 +223,7 @@ export class Fleet implements Ground {
     this.leaving = false
     if (workOf(vehicle)) lower(vehicle, true)
     this.air = 0
+    this.still = false
   }
 
   get canJump() {
@@ -252,6 +278,42 @@ export class Fleet implements Ground {
   /** A machine that nobody uses takes no more room than it needs. */
   private rest(v?: Vehicle) {
     if (v && workOf(v)) lower(v, false)
+    if (!v || !flies(v)) return
+    // Nobody is left in it: from the air it goes back to its place.
+    if (v.aloft) Object.assign(v, v.home)
+    v.aloft = false
+    v.high = 0
+  }
+
+  /** The player is suddenly somewhere else. */
+  abandon() {
+    const v = this.driven
+    if (!v) return
+    v.speed = 0
+    this.driven = null
+    this.leaving = false
+    if (flies(v)) this.rest(v)
+  }
+
+  /** Is the driven vehicle above the ground? */
+  get flying() {
+    return !!this.driven?.high
+  }
+
+  get flight(): FlightStep | null {
+    const v = this.driven
+    if (!v || !flies(v)) return null
+    if (!v.aloft) return 'start'
+    return canLand(this, v) ? 'land' : 'full'
+  }
+
+  /** Takes off or lands. Returns whether that is possible here. */
+  lift(): boolean {
+    const { flight } = this
+    if (!flight || flight === 'full') return false
+    this.driven!.aloft = flight === 'start'
+    this.leaving = false
+    return true
   }
 
   get canFlash() {
@@ -265,6 +327,7 @@ export class Fleet implements Ground {
 
   tick(seconds: number) {
     this.time += seconds
+    for (const v of this.lent.keys()) if (flies(v)) climb(v, seconds)
   }
 
   private get phase() {
@@ -276,9 +339,11 @@ export class Fleet implements Ground {
     return this.vehicles
       .filter((v) => v.blue)
       .map((v) => {
-        const [along, across] = BEACONS[this.phase],
+        const [along, across, height] = (KINDS[v.kind] as Kind).beacons![
+            this.phase
+          ],
           [x, y] = place(v, along, across)
-        return [x, y - BEACON_HEIGHT]
+        return [x, y - height]
       })
   }
 
@@ -289,6 +354,7 @@ export class Fleet implements Ground {
 
   drive(x: number, y: number, seconds: number) {
     const v = this.driven!
+    if (flies(v)) return this.steer(v, x, y, seconds)
     this.air = Math.max(0, this.air - seconds)
     this.way += Math.abs(v.speed) * seconds
     if (this.leaving) {
@@ -303,7 +369,8 @@ export class Fleet implements Ground {
   makeWay(trains: Trains, seconds: number) {
     const towed = new Set(this.vehicles.map((v) => v.tows))
     for (const v of this.vehicles) {
-      if (this.lent.has(v) || towed.has(v)) continue
+      // A helicopter in the air is above it all.
+      if (this.lent.has(v) || towed.has(v) || v.high) continue
       const all = v.tows ? [v, v.tows] : [v],
         // Its own old place does not count as taken.
         ground: Ground = {
@@ -322,6 +389,20 @@ export class Fleet implements Ground {
         one.y += way[1]
       }
     }
+  }
+
+  /** Pushing a direction takes off as well. */
+  private steer(v: Vehicle, x: number, y: number, seconds: number) {
+    if (this.leaving) v.aloft = false
+    else if (v.high) this.still = false
+    else if (Math.hypot(x, y) < 0.15) this.still = true
+    else if (this.still) v.aloft = true
+    const { width, height } = this.map.world,
+      inside = (a: number, b: number) =>
+        a > 40 && b > 60 && a < width * M - 40 && b < height * M - 40
+    fly(this, inside, v, x, y, seconds)
+    // There was no room to land.
+    if (v.aloft) this.leaving = false
   }
 
   private get towed(): Towed | undefined {
@@ -374,7 +455,7 @@ export class Fleet implements Ground {
   /** Puts the player beside the vehicle, on the driver's side if there is room. */
   leave(man: Walker): boolean {
     const v = this.driven
-    if (!v || !this.leaving || Math.abs(v.speed) > SLOW || this.air)
+    if (!v || !this.leaving || Math.abs(v.speed) > SLOW || this.air || v.high)
       return false
     v.speed = 0
     this.leaving = false
@@ -403,42 +484,120 @@ export class Fleet implements Ground {
 
   /** Shows the vehicles in this part of the map, in units. */
   draw(view: { x: number; y: number; w: number; h: number }, coarse: number) {
-    const snap = (units: number) => Math.floor((units * PX) / coarse) * coarse
-    const border = 95
-    for (const v of this.vehicles) {
-      const shown = this.shown.get(v),
-        seen =
-          v.x > view.x - border &&
-          v.y > view.y - border &&
-          v.x < view.x + view.w + border &&
-          v.y < view.y + view.h + border
-      if (!seen) {
-        if (shown) {
-          shown.image.destroy()
-          this.store.release(shown.canvas)
-          this.shown.delete(v)
-        }
-        continue
-      }
-      const picture = this.picture(v),
+    const seen = (x: number, y: number, border: number) =>
+      x > view.x - border &&
+      y > view.y - border &&
+      x < view.x + view.w + border &&
+      y < view.y + view.h + border
+    for (const at of this.pads)
+      this.show(
+        at,
+        seen(at.x, at.y, 70)
+          ? [{ picture: this.pad(), ...at, depth: -0.8 }]
+          : [],
+        coarse,
+      )
+    for (const v of this.vehicles)
+      this.show(
+        v,
+        seen(v.x, v.y, 95 + (v.high ?? 0)) ? this.parts(v) : [],
+        coarse,
+      )
+  }
+
+  private show(what: object, parts: Part[], coarse: number) {
+    const snap = (units: number) => Math.floor((units * PX) / coarse) * coarse,
+      before = this.shown.get(what) ?? []
+    if (!parts.length && !before.length) return
+    const now = parts.map(({ picture, x, y, depth }, i) => {
+      const old = before[i],
         canvas = reduce(picture.canvas, coarse)
-      let image = shown?.image
-      if (canvas !== shown?.canvas) {
+      let image = old?.image
+      if (canvas !== old?.canvas) {
         const key = this.store.take(canvas)
         image = image
           ? image.setTexture(key)
           : this.scene.add.image(0, 0, key).setOrigin(0, 0)
-        if (shown) this.store.release(shown.canvas)
-        this.shown.set(v, { image, canvas })
+        if (old) this.store.release(old.canvas)
       }
-      image!
+      image
         .setScale(coarse)
-        .setPosition(snap(v.x - picture.dx), snap(v.y - picture.dy))
-        .setDepth(v.y)
+        .setPosition(snap(x - picture.dx), snap(y - picture.dy))
+        .setDepth(depth)
+      return { image, canvas }
+    })
+    for (const { image, canvas } of before.slice(now.length)) {
+      image.destroy()
+      this.store.release(canvas)
     }
+    if (now.length) this.shown.set(what, now)
+    else this.shown.delete(what)
   }
 
-  private picture(v: Vehicle) {
+  /** Most vehicles are one picture; what flies is apart from its shadow. */
+  private parts(v: Vehicle): Part[] {
+    if (!flies(v))
+      return [{ picture: this.picture(v), x: v.x, y: v.y, depth: v.y }]
+    const high = v.high ?? 0,
+      runs = v === this.driven || this.lent.has(v),
+      depth = high ? SKY + v.y : v.y,
+      [rx, ry] = place(v, ROTOR.along, 0),
+      top = high + ROTOR.height,
+      turn = runs
+        ? Math.floor(this.time / BLINK) * SPIN
+        : Math.round((v.angle / Math.PI / 2) * HEADINGS),
+      quarter = HEADINGS / 4,
+      heading = ((turn % quarter) + quarter) % quarter,
+      blades = (only: 'body' | 'shadow') =>
+        this.keep(`rotor,${heading},${only}`, () =>
+          paint(rotor, heading, {}, only),
+        ),
+      parts: Part[] = [
+        {
+          picture: this.picture(v, 'shadow'),
+          x: v.x + SHADOW[0] * high,
+          y: v.y + SHADOW[1] * high,
+          depth: depth - 0.02,
+        },
+        { picture: this.picture(v, 'body'), x: v.x, y: v.y - high, depth },
+        { picture: blades('body'), x: rx, y: ry - top, depth: depth + 0.01 },
+      ]
+    // Blades that turn are too fast for a shadow.
+    if (!runs)
+      parts.push({
+        picture: blades('shadow'),
+        x: rx + SHADOW[0] * top,
+        y: ry + SHADOW[1] * top,
+        depth: depth - 0.01,
+      })
+    return parts
+  }
+
+  private keep(key: string, draw: () => Picture) {
+    let p = this.pictures.get(key)
+    if (!p) this.pictures.set(key, (p = draw()))
+    return p
+  }
+
+  private pad() {
+    return this.keep('pad', () => {
+      const size = 126,
+        [canvas, g] = mk(size, size)
+      for (let j = 0; j < size * PX; j++)
+        for (let i = 0; i < size * PX; i++) {
+          const what = pad((i + 0.5) / PX - size / 2, (j + 0.5) / PX - size / 2)
+          if (!what) continue
+          g.fillStyle =
+            what === 'line'
+              ? '#f4f1e4'
+              : ['#7c7b86', '#83828d', '#8a8994'][(hash(i, j, 5) * 3) | 0]
+          g.fillRect(i / PX, j / PX, 1 / PX, 1 / PX)
+        }
+      return { canvas, dx: size / 2, dy: size / 2 }
+    })
+  }
+
+  private picture(v: Vehicle, only?: 'body' | 'shadow') {
     const heading =
         ((Math.round((v.angle / Math.PI / 2) * HEADINGS) % HEADINGS) +
           HEADINGS) %
@@ -447,18 +606,19 @@ export class Fleet implements Ground {
       [name, model] = this.pose(v, kind),
       worn = this.lent.get(v)?.clothes,
       light = kind.blue && (v.blue ? this.phase : kind.blue.length - 1),
-      key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''},${light}`
-    let p = this.pictures.get(key)
-    if (!p)
-      this.pictures.set(
-        key,
-        (p = paint(model, heading, {
+      key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''},${light},${only}`
+    return this.keep(key, () =>
+      paint(
+        model,
+        heading,
+        {
           ...kind.colours[v.colour],
           ...worn?.tones,
           ...(light !== undefined && kind.blue![light]),
-        })),
-      )
-    return p
+        },
+        only,
+      ),
+    )
   }
 
   private pose(v: Vehicle, kind: Kind): [string, Model] {
