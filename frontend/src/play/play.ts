@@ -460,7 +460,7 @@ export class Play {
     // The map may have changed since: nobody shall be stuck in a wall.
     const { x, y } =
       place &&
-      (fits(this.map, place.x, place.y) ||
+      (fits(this.map.forSwimmers, place.x, place.y) ||
         seatAt(this.map.seats, place.x, place.y) ||
         // On a log at the camp, which is not on the map yet.
         (game.camp?.at && onLog(game.camp.at, place)))

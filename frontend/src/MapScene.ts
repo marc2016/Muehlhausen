@@ -88,6 +88,7 @@ import { MarksView } from './marks/view'
 import { Passer } from './map/passers'
 import { Courier, Post } from './map/post'
 import { pose } from './map/poses'
+import { depthAt, SLOW, SUNK, swimmer } from './map/swim'
 import { drawStrike, Puddles, Rain, Splashes } from './map/rain'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
@@ -1429,7 +1430,7 @@ export class MapScene extends Scene {
     sound.play(season)
     if (season === before.season && advent === before.advent) return
     this.map.setSeason(season, advent)
-    this.thaw()
+    if (before.season === 'winter') this.thaw()
     this.serve()
     this.undergrowth.clear()
     this.hide(this.overview)
@@ -1609,7 +1610,9 @@ export class MapScene extends Scene {
 
   private inPuddle(x: number, y: number) {
     return (
-      this.gullies.at(x, y) || (this.weather.wet > 0.3 && this.puddles.at(x, y))
+      this.map.swimmable(x, y) ||
+      this.gullies.at(x, y) ||
+      (this.weather.wet > 0.3 && this.puddles.at(x, y))
     )
   }
 
@@ -1775,7 +1778,7 @@ export class MapScene extends Scene {
       fleet.abandon()
       this.hud!.help(this.help())
     }
-    if (fleet.ridden || this.sitting || fits(fleet, man.x, man.y)) return
+    if (fleet.ridden || this.sitting || fits(fleet.afoot, man.x, man.y)) return
     const near = fleet.near(man)
     // Nobody gets into a car because it was pushed against them.
     if (
@@ -1812,12 +1815,35 @@ export class MapScene extends Scene {
     }
     // Whoever rides along moves with the vehicle; see drawGuests.
     if (fleet.ridden && !fleet.driven) return
-    if (!fleet.driven) return walk(fleet, man, x, y, seconds, pace)
+    if (!fleet.driven) return this.go(x, y, seconds, pace)
     const { driven } = fleet,
       light = !!(driven.size as Drive).light
     fleet.drive(...pedals(driven, light, x, y, held.gas, held.brake), seconds)
     if (fleet.leave(man)) this.hud!.help(this.help())
     else ({ x: man.x, y: man.y } = fleet.driven)
+  }
+
+  /** Walks, or swims in the lake. */
+  private go(x: number, y: number, seconds: number, pace: number) {
+    const { fleet, man } = this,
+      swam = this.swimming,
+      // A horse does not go into the water.
+      ground = this.horses.leading ? fleet : fleet.afoot
+    walk(ground, man, x, y, seconds, swam ? pace * SLOW : pace)
+    if (this.swimming === swam) return
+    if (!swam) {
+      // Nobody jumps out of the water, and what is in the hand goes into the bag.
+      man.air = 0
+      this.gear.stop()
+      sound.effect('splash', 0.8)
+      this.splashes.burst(man.x, man.y, 1)
+    }
+    this.hud!.help(this.help())
+  }
+
+  /** Is the player in the water of the lake? Others see it by the place, too. */
+  private get swimming() {
+    return !this.fleet.ridden && this.map.swimmable(this.man.x, this.man.y)
   }
 
   /** Does one of the things that can be done at a camp. */
@@ -1830,6 +1856,7 @@ export class MapScene extends Scene {
 
   /** What can be done here at a camp, and for beer. */
   private get deeds() {
+    if (this.swimming) return []
     return [
       ...this.camping.deeds(),
       ...(this.handsFree ? this.gathering.deeds() : []),
@@ -1908,7 +1935,7 @@ export class MapScene extends Scene {
           elsewhere: true,
           run: () => this.play.answer(yes),
         })
-    else if (!fleet.ridden && !this.sitting)
+    else if (!fleet.ridden && !this.sitting && !this.swimming)
       list.push({ ...JUMP, run: () => this.jump() })
     if (!fleet.ridden && !this.sitting) list.push(RUN)
     // On foot the first thing to do is on A, as on the key E; the next follow.
@@ -1920,7 +1947,8 @@ export class MapScene extends Scene {
     const { deed } = this.jobs
     if (deed && !this.sitting)
       list.push({ label: deed.label, button: free(), run: () => deed.run() })
-    const horseDeeds = this.sitting ? [] : this.horses.deeds(man)
+    const horseDeeds =
+      this.sitting || this.swimming ? [] : this.horses.deeds(man)
     // With a horse in hand that comes first; else getting in does.
     const horseFirst = () => {
       if (horseDeeds.length)
@@ -1974,7 +2002,12 @@ export class MapScene extends Scene {
       })
     else if (this.seat && free() !== 'B')
       list.push({ label: 'Hinsetzen', button: free(), run: () => this.sit() })
-    if (!fleet.ridden && free() !== 'B' && this.life.pettable(man))
+    if (
+      !fleet.ridden &&
+      !this.swimming &&
+      free() !== 'B' &&
+      this.life.pettable(man)
+    )
       list.push({
         label: 'Streicheln',
         button: free(),
@@ -2028,7 +2061,12 @@ export class MapScene extends Scene {
 
   private openCamp() {
     if (this.brewing.busy) return
-    if (!this.fleet.ridden && !this.sitting && !this.scene.isSleeping())
+    if (
+      !this.fleet.ridden &&
+      !this.sitting &&
+      !this.swimming &&
+      !this.scene.isSleeping()
+    )
       this.camping.open()
     else this.play.tell('Zum Zelten musst du draußen zu Fuß unterwegs sein.')
   }
@@ -2250,11 +2288,12 @@ export class MapScene extends Scene {
     if (this.fleet.pullLever()) sound.effect('couple')
   }
 
-  /** Nobody uses a device while driving or sitting. */
+  /** Nobody uses a device while driving, sitting or swimming. */
   private get handsFree() {
     return (
       !this.fleet.ridden &&
       !this.sitting &&
+      !this.swimming &&
       !this.camping.busy &&
       !this.brewing.busy
     )
@@ -2262,7 +2301,9 @@ export class MapScene extends Scene {
 
   /** What others see in the player's hands. */
   private get gearSeen() {
-    return this.fleet.ridden || this.doing ? undefined : this.gear.seen
+    return this.fleet.ridden || this.doing || this.swimming
+      ? undefined
+      : this.gear.seen
   }
 
   private handsOf({ x, y }: Walker) {
@@ -2336,6 +2377,8 @@ export class MapScene extends Scene {
     // The same key packs it up again.
     if (this.fleet.unpacked) this.fleet.stop()
     if (this.handsFree) this.gear.use(this.man)
+    else if (this.swimming && this.gear.held)
+      this.play.say('Beim Schwimmen geht das nicht. Schwimm erst ans Ufer.')
   }
 
   /** Water that is not under a bridge or a path. */
@@ -2538,7 +2581,10 @@ export class MapScene extends Scene {
 
   /** What can be done with an open trailer here. */
   private loadings(): Loading[] {
-    return this.sitting || this.camping.busy || this.horses.leading
+    return this.sitting ||
+      this.swimming ||
+      this.camping.busy ||
+      this.horses.leading
       ? []
       : this.freight.deeds(this.man)
   }
@@ -2709,6 +2755,10 @@ export class MapScene extends Scene {
       )
     }
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
+    if (this.swimming)
+      return touch
+        ? 'Joystick zum Schwimmen, R2: schneller. Am Ufer oder am Steg kommst du wieder heraus.'
+        : 'Schwimmen: Pfeiltasten oder WASD. Umschalttaste: schneller. Am Ufer oder am Steg kommst du wieder heraus.'
     if (this.horses.leading)
       return touch
         ? 'Das Pferd läuft mit. Geh hinten an einen Pferdeanhänger, um es einzuladen.'
@@ -3055,6 +3105,15 @@ export class MapScene extends Scene {
   }
 
   private picture(look: Look, man: Walker, gear?: GearSeen): Canvas {
+    const deep = depthAt(this.map, man.x, man.y)
+    // Pictures of others go by twice as fast, because they count whole steps.
+    if (deep)
+      return swimmer(
+        look,
+        man.side,
+        man.step / (man === this.man ? 1 : 2),
+        deep,
+      )
     const sitting = !!seatAt(this.map.seats, man.x, man.y),
       f = jumping(man) ? 1 : Math.floor(man.step) % 4,
       plain = pose(look, man.side, f, sitting),
@@ -3094,6 +3153,11 @@ export class MapScene extends Scene {
     })
   }
 
+  /** How much lower the head of somebody is who swims, in units. */
+  private sunk({ x, y }: Walker) {
+    return SUNK[depthAt(this.map, x, y)]
+  }
+
   /** Above the head, so that it takes no room from the displays on phones. */
   private drawStamina() {
     const { bar, man, coarse, gear } = this,
@@ -3102,7 +3166,7 @@ export class MapScene extends Scene {
     if (this.fleet.ridden) return
     this.stamina.bar(
       man.x,
-      man.y - 32 - roof - 4 * coarse - height(man),
+      man.y - 32 + this.sunk(man) - roof - 4 * coarse - height(man),
       coarse,
       (x, y, w, h, colour) =>
         bar
@@ -3267,7 +3331,7 @@ export class MapScene extends Scene {
         more = 0,
       ) => {
         if (!name || walker.inside) return
-        let rise = overhead(walker) + more
+        let rise = overhead(walker) - this.sunk(walker) + more
         if (vehicle) {
           // Pictures of a vehicle that turns differ in height: the name glides.
           const top = fleet.rise(vehicle),
