@@ -25,6 +25,7 @@ None.
 ### Modified Capabilities
 
 - `saved-games`: the server keeps them in a database.
+- `admin-notes`: the server keeps them in the same database.
 
 ## Impact
 
