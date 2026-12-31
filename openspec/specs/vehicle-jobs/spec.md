@@ -1,0 +1,63 @@
+# vehicle-jobs Specification
+
+## Purpose
+
+Defines the jobs that drivers of service vehicles can take on, and how they are offered, cancelled and done.
+
+## Requirements
+
+### Requirement: Jobs are taken on by button
+
+While a player drives a vehicle that has jobs, the game SHALL offer the next one with a small button that names it. No job SHALL begin without the button. Farm machinery SHALL have no jobs.
+
+#### Scenario: Get into a fire engine
+
+- **WHEN** the player gets into a fire engine
+- **THEN** a button offers a job, and the player can drive around without taking it on
+
+#### Scenario: Take on a job
+
+- **WHEN** the player presses the button
+- **THEN** the game says what to do and leads the player to the place
+
+#### Scenario: Get into a tractor
+
+- **WHEN** the player gets into a tractor
+- **THEN** no job is offered
+
+### Requirement: Jobs can be cancelled
+
+The player SHALL be able to cancel a running job at any time, in the vehicle and on foot. A cancelled job SHALL not be paid.
+
+#### Scenario: Cancel
+
+- **WHEN** the player cancels a job
+- **THEN** its navigation ends and what belonged to it disappears
+
+### Requirement: Jobs of the fire brigade
+
+The driver of a fire engine SHALL be offered to rescue a cat from a tree and to put out a small fire. Both SHALL need the fire engine nearby. No house SHALL burn.
+
+#### Scenario: Rescue the cat
+
+- **WHEN** the player stands at the tree with the fire engine nearby and puts up the ladder
+- **THEN** they can fetch the cat, which climbs down unharmed
+
+#### Scenario: Put out the fire
+
+- **WHEN** the player sprays water on the fire several times
+- **THEN** the flames get smaller each time until the fire is out
+
+#### Scenario: The engine is too far away
+
+- **WHEN** the player is at the tree or the fire without a fire engine nearby
+- **THEN** the game says that it has to come closer
+
+### Requirement: Jobs of the police
+
+The driver of a police car SHALL be offered to bring home a dog that ran away, to ask for quiet where music is too loud, and to return a lost purse.
+
+#### Scenario: Bring the dog home
+
+- **WHEN** the player has put the dog on the lead
+- **THEN** it follows them, rides along in the car, and the game leads to the door of its home
