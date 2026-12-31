@@ -8,6 +8,7 @@ import { Fireworks } from './map/fireworks'
 import { createHud, type Hud } from './map/hud'
 import { Life, SAID } from './map/life'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
+import type { Sign } from './map/minimap'
 import { fits, type Walker, walk } from './map/player'
 import { reduce } from './map/reduce'
 import { TextureStore } from './map/textures'
@@ -45,6 +46,8 @@ export class MapScene extends Scene {
   private play!: Play
   private online?: Connection
   private readonly others = new Others()
+  /** Where the others are in this frame. */
+  private walkers = new Map<number, Walker>()
   private readonly guests = new Map<number, Shown>()
   private removeNotes?: () => void
   private readonly ground = new Map<string, Shown>()
@@ -174,6 +177,7 @@ export class MapScene extends Scene {
     this.online!.send(this.man)
     this.drawFigure(this.figure, P.du, this.man)
     this.figure.image.setVisible(!this.fleet.driven)
+    this.walkers = this.others.at(performance.now())
     this.drawGuests()
     this.follow()
     this.fleet.draw(this.view, this.coarse)
@@ -181,7 +185,7 @@ export class MapScene extends Scene {
     this.drawGround()
     this.drawThings(time)
     this.drawLights(delta)
-    this.hud.around(this.map, this.man.x, this.man.y)
+    this.hud.around(this.map, this.man.x, this.man.y, this.signs())
   }
 
   /** The village changes with the date, also while someone plays. */
@@ -436,9 +440,21 @@ export class MapScene extends Scene {
     })
   }
 
+  /** The other players and the goal of the errand, for the mini map. */
+  private signs(): Sign[] {
+    const { goal } = this.play,
+      signs = [...this.walkers.values()].map(({ x, y }): Sign => ({
+        kind: 'guest',
+        x,
+        y,
+      }))
+    if (goal) signs.push({ kind: 'goal', x: goal.x, y: goal.y })
+    return signs
+  }
+
   /** Draws the other players and takes those who left out of the scene. */
   private drawGuests() {
-    const walkers = this.others.at(performance.now())
+    const { walkers } = this
     for (const [id, man] of walkers) {
       const look = lookOf(id)
       let guest = this.guests.get(id)

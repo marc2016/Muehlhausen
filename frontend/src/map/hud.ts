@@ -1,13 +1,13 @@
 import type { GameMap } from './map'
-import { MiniMap } from './minimap'
+import { MiniMap, type Sign } from './minimap'
 import { VillageMap } from './village'
 
 /** Texts above the map. They are HTML, so that the credit is a real link. */
 export interface Hud {
   /** Where the player is: the street and the height above the sea. */
   place(street: string, height: number): void
-  /** Shows the surroundings of a place, in units, on the mini map. */
-  around(map: GameMap, x: number, y: number): void
+  /** Shows the surroundings of a place, in units, and what else is there on the mini map. */
+  around(map: GameMap, x: number, y: number, signs: readonly Sign[]): void
   help(text: string): void
   /** The season and, on a special day, a greeting. */
   day(season: string, greeting: string): void
@@ -48,11 +48,12 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
     '.hud-help',
   ].map((selector) => hud.querySelector<HTMLElement>(selector)!)
   const mini = new MiniMap(hud.querySelector('canvas')!)
-  let around: [map: GameMap, x: number, y: number]
+  let around: [map: GameMap, x: number, y: number, signs: readonly Sign[]]
   const village = new VillageMap(
     hud.querySelector('.hud-map')!,
     () => around[0],
     () => ({ x: around[1], y: around[2] }),
+    () => around[3],
   )
   tip.textContent = help
   const button = hud.querySelector<HTMLButtonElement>('.hud-action')!
@@ -88,6 +89,7 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
     around(...place) {
       around = place
       mini.show(...place)
+      village.refresh()
     },
     online(players) {
       const text = players === null ? 'Offline' : `${players} online`

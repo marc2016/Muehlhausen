@@ -1,5 +1,5 @@
 import { type GameMap, M } from './map'
-import { mark, picture, SCALE } from './minimap'
+import { drawSigns, mark, picture, SCALE, type Sign, trace } from './minimap'
 
 /** A place on the map, in units. */
 interface Spot {
@@ -10,10 +10,20 @@ interface Spot {
 /** Opens the map of the whole village with the button of the mini map. */
 export class VillageMap {
   private readonly button: HTMLButtonElement
+  private readonly signs: () => readonly Sign[]
   private sheet?: HTMLElement
+  /** Draws the open map again, and the signs it shows. */
+  private show?: () => void
+  private shown = ''
 
-  constructor(button: HTMLButtonElement, map: () => GameMap, here: () => Spot) {
+  constructor(
+    button: HTMLButtonElement,
+    map: () => GameMap,
+    here: () => Spot,
+    signs: () => readonly Sign[],
+  ) {
     this.button = button
+    this.signs = signs
     button.onclick = () => {
       // Otherwise the space bar would open it again later.
       button.blur()
@@ -29,9 +39,14 @@ export class VillageMap {
     this.button.onclick = null
   }
 
+  /** Call it often: other players move on while the map is open. */
+  refresh() {
+    if (this.show && trace(this.signs()) !== this.shown) this.show()
+  }
+
   private readonly close = () => {
     this.sheet?.remove()
-    this.sheet = undefined
+    this.sheet = this.show = undefined
   }
 
   private open(map: GameMap, here: Spot) {
@@ -54,7 +69,15 @@ export class VillageMap {
         mark(c, Math.floor(x / unit), Math.floor(y / unit), colour)
     let spot: Spot | null = null
     const show = () => {
+      const signs = this.signs()
+      this.shown = trace(signs)
       c.putImageData(plain, 0, 0)
+      drawSigns(c, signs, {
+        left: 0,
+        top: 0,
+        w: canvas.width,
+        h: canvas.height,
+      })
       dot(here)
       if (spot) dot(spot, '#2456c8')
       text.textContent = spot
@@ -85,6 +108,7 @@ export class VillageMap {
         if ((event as KeyboardEvent).key === 'Escape') this.close()
       })
     sheet.prepend(canvas)
+    this.show = show
     show()
     return sheet
   }
