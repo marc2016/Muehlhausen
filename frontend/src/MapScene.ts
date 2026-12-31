@@ -28,6 +28,7 @@ import {
 import { carrying, FEET, icon, TIPS } from './gear/look'
 import { copy, SHOWN } from './gear/panel'
 import { addHandy } from './phone/quick'
+import { Shoals } from './map/fish'
 import type { HouseScene, Visit } from './HouseScene'
 import { createJobButton } from './jobs/button'
 import { fireBrigade } from './jobs/fire'
@@ -298,6 +299,7 @@ export class MapScene extends Scene {
   /** What was last looked at, and when to look again. */
   private trees = { version: -1, next: 0 }
   private gear!: Gear
+  private shoals!: Shoals
   private readonly gearEffects = new GearEffects()
   private readonly fuses = new Fuses()
   /** Pictures of kites and floats, and what is painted under and above the night. */
@@ -411,6 +413,7 @@ export class MapScene extends Scene {
     )
     const { start } = this.map.world
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
+    this.shoals = new Shoals(this.map)
     this.gear = new Gear({
       say: (text, what) => this.play.say(text, what),
       sound: (effect, volume) => sound.effect(effect, volume),
@@ -420,6 +423,8 @@ export class MapScene extends Scene {
       buried: () => this.treasures.nearest(this.man).far < 14,
       work: (tool) => this.tools.work(tool),
       bait: () => this.tools.bait(),
+      lure: (at) => this.shoals.lure(at),
+      release: (caught) => this.shoals.release(caught),
       eat: (food) => {
         if (this.play.eat(food)) this.stamina.rest(SNACK)
       },
@@ -749,7 +754,7 @@ export class MapScene extends Scene {
     this.drawGround(delta)
     this.streets?.draw(this.view, this.coarse, this.fallen, time)
     meter.mark('Boden')
-    this.drawCurrent(time)
+    this.drawCurrent(time, Math.min(0.1, delta / 1000))
     this.drawTrail(time)
     meter.mark('Licht, Wasser, Schnee')
     this.drawThings(time)
@@ -836,23 +841,6 @@ export class MapScene extends Scene {
       this.enter(car)
   }
 
-  /** All that drives by timetable and can be lent. */
-  private get regulars(): Regular[] {
-    return [...this.post.deliveries, ...(this.service?.vehicles ?? [])]
-  }
-
-  /** Lets the player have what drives by timetable, and clear the snow with it. */
-  private lendRegulars(seconds: number) {
-    const { loans, fleet, man } = this
-    loans.update(this.regulars, seconds, fleet.driven ? null : man, this.view)
-    const v = loans.handed()
-    if (v && !fleet.driven && !this.sitting && fleet.reaches(v, man))
-      this.enter(v)
-    this.clearing.update(fleet, this.clock.real() / 1000)
-    fleet.snowy =
-      !!this.service && this.fallen.cover(this.service.spacing) > 0.15
-  }
-
   /** Every part of the village that has tasks tells the to-do list about them here. */
   private listTasks() {
     const { map, marks, treasures, fields, play, navigation } = this,
@@ -881,6 +869,23 @@ export class MapScene extends Scene {
       far: ({ x, y }) => Math.hypot(x - this.man.x, y - this.man.y) / M,
       lead: ({ title, at }) => navigation.start(title, at!),
     })
+  }
+
+  /** All that drives by timetable and can be lent. */
+  private get regulars(): Regular[] {
+    return [...this.post.deliveries, ...(this.service?.vehicles ?? [])]
+  }
+
+  /** Lets the player have what drives by timetable, and clear the snow with it. */
+  private lendRegulars(seconds: number) {
+    const { loans, fleet, man } = this
+    loans.update(this.regulars, seconds, fleet.driven ? null : man, this.view)
+    const v = loans.handed()
+    if (v && !fleet.driven && !this.sitting && fleet.reaches(v, man))
+      this.enter(v)
+    this.clearing.update(fleet, this.clock.real() / 1000)
+    fleet.snowy =
+      !!this.service && this.fallen.cover(this.service.spacing) > 0.15
   }
 
   /** Whoever drives by and hears the whistle stops. */
@@ -1052,7 +1057,6 @@ export class MapScene extends Scene {
     this.fieldsView.draw(this.view, this.coarse, this.moment.season, time)
   }
 
-  /** The light that moves with the water of the streams. */
   /** Leads the player on, and says so on the signpost. */
   private navigate(seconds: number) {
     const { navigation, man, play } = this,
@@ -1115,11 +1119,20 @@ export class MapScene extends Scene {
     }
   }
 
-  private drawCurrent(time: number) {
+  /** The fish, and the light that moves with the water of the streams. */
+  private drawCurrent(time: number, seconds: number) {
     const { view, current } = this
     current.clear()
     // From far away the strokes are too fine to see.
     if (this.coarse > 1) return
+    this.shoals.update(seconds, view, this.gear.biting)
+    this.shoals.draw(
+      (x, y, w, h, colour, alpha) =>
+        current
+          .fillStyle(colour, alpha)
+          .fillRect(Math.round(x * PX), Math.round(y * PX), w * PX, h * PX),
+      view,
+    )
     this.map.ripples(
       time / 1000,
       view.x,

@@ -67,6 +67,9 @@ export class Life {
   /** The identity of each bubble, as long as its speaker lives. */
   private readonly bubbles = new WeakMap<Creature, object>()
   private opened = false
+  /** What is in the way, and the same as it is in this picture. */
+  private readonly all: Obstacles
+  private obstacles: Obstacles
   /** Looking for a way takes long, so only one of them does it in each picture. */
   private readonly looks = { left: 0 }
   /** How many in a row found no way to where help is needed. */
@@ -78,10 +81,12 @@ export class Life {
     obstacles: Obstacles = map,
     random: () => number = Math.random,
   ) {
+    this.all = this.obstacles = obstacles
     // The same map, only that more is in the way.
     this.map = Object.create(map, {
-      blocked: { value: (x: number, y: number) => obstacles.blocked(x, y) },
-      around: { value: obstacles.around?.bind(obstacles) },
+      blocked: {
+        value: (x: number, y: number) => this.obstacles.blocked(x, y),
+      },
     }) as GameMap
     this.random = random
     this.net = corners(map)
@@ -102,6 +107,7 @@ export class Life {
 
   /** Moves everything on by `seconds`. The player may sit in `car`. */
   update(seconds: number, man: Walker, view: View, car: Car | null = null) {
+    this.obstacles = this.all.sorted?.() ?? this.all
     const time = `${this.map.season}${this.map.dark}`
     if (time !== this.time) {
       this.time = time
