@@ -80,6 +80,7 @@ if [[ -n "${SMOKE_VERSION:-}" ]]; then
   check "the backend has version $SMOKE_VERSION" "$(field version)" "${SMOKE_VERSION//./\\.}"
 fi
 check "an unknown API path answers 404" "$(status /api/unknown)" "404"
+check "/api/notes refuses without the admin code" "$(status /api/notes)" "403"
 check "/healthz answers 200" "$(status /healthz)" "200"
 
 echo "With the backend stopped"
