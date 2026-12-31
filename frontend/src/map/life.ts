@@ -23,6 +23,12 @@ const FAR = 50 * M
 const outside = (view: View, { x, y }: { x: number; y: number }) =>
   Math.max(view.x - x, x - view.x - view.w, view.y - y, y - view.y - view.h)
 
+const nearest = (cars: Car[], c: Creature) =>
+  cars.reduce<Car | undefined>(
+    (best, car) => (best && c.distance(best) <= c.distance(car) ? best : car),
+    undefined,
+  )
+
 /** How far in front words are drawn: before everything else. */
 export const SAID = 1e7
 
@@ -36,6 +42,10 @@ export class Life {
   readonly net: Corner[]
   private readonly awake = new Map<Home, Creature[]>()
   private passers: Passer[] = []
+  /** Those who come from elsewhere, such as the postman. */
+  visitors: Creature[] = []
+  /** What drives through the village by itself. */
+  traffic: Car[] = []
   private readonly pictures = new Map<string, Canvas>()
   /** The identity of each bubble, as long as its speaker lives. */
   private readonly bubbles = new WeakMap<Creature, object>()
@@ -60,7 +70,11 @@ export class Life {
   }
 
   get creatures(): Creature[] {
-    return [...[...this.awake.values()].flat(), ...this.passers]
+    return [
+      ...[...this.awake.values()].flat(),
+      ...this.passers,
+      ...this.visitors,
+    ]
   }
 
   /** Moves everything on by `seconds`. The player may sit in `car`. */
@@ -73,7 +87,9 @@ export class Life {
     }
     this.passers = this.passers.filter((p) => outside(view, p) < FAR * 1.5)
     this.invite(view)
-    for (const c of this.creatures) c.update(seconds, man, car)
+    const cars = car ? [car, ...this.traffic] : this.traffic
+    for (const c of this.creatures)
+      c.update(seconds, man, nearest(cars, c) ?? null)
     if (car) this.halt(car)
     else this.pushAside(man)
   }

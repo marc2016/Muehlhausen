@@ -27,6 +27,7 @@ import {
   type Walker,
   walk,
 } from './map/player'
+import { Post } from './map/post'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
 import { Snow, snowfall } from './map/snow'
@@ -125,6 +126,7 @@ export class MapScene extends Scene {
   private fleet!: Fleet
   private trains!: Trains
   private traffic!: Traffic
+  private post!: Post
   private ears!: Ears
   private hud?: Hud
   private play!: Play
@@ -251,6 +253,9 @@ export class MapScene extends Scene {
         sound.effect('carDoor', 0.8)
       },
     )
+    this.post = new Post(this.map)
+    this.fleet.others = this.post
+    this.life.visitors = this.post.couriers
     this.ears = new Ears(sound, this.map)
     sound.play(this.moment.season)
     // Above everything on the ground: the night and the lights in it.
@@ -324,6 +329,7 @@ export class MapScene extends Scene {
     meter.mark('Bewegung')
     this.runTraffic(Math.min(0.1, delta / 1000))
     this.runTrains(Math.min(0.1, delta / 1000))
+    this.runPost(Math.min(0.1, delta / 1000))
     meter.mark('Fahrzeuge')
     if (y < -Math.abs(x) && this.goIn()) return
     this.offer()
@@ -346,6 +352,7 @@ export class MapScene extends Scene {
       this.moment,
     )
     this.ears.rail(this.trains, this.man)
+    this.ears.post(this.post.deliveries, this.man)
     this.online?.send({
       ...this.man,
       ride: this.fleet.ride,
@@ -368,6 +375,7 @@ export class MapScene extends Scene {
         ...this.life.view(),
         ...this.traffic.view(this.man),
         ...trains,
+        ...this.post.view(this.view),
         ...this.shadows(),
       ],
       this.living,
@@ -408,6 +416,8 @@ export class MapScene extends Scene {
       others,
       this.view,
       this.moment.night,
+      this.trains,
+      this.post.out,
     )
     const car = traffic.handed()
     // Whoever has walked away meanwhile finds the car where it stands.
@@ -433,6 +443,30 @@ export class MapScene extends Scene {
       who.x += way[0]
       who.y += way[1]
     }
+  }
+
+  /** Moves the parcel van and the postman on. */
+  private runPost(seconds: number) {
+    const { post, fleet, life, trains, man } = this,
+      guests = [...this.walkers].filter(([id]) => !this.seated.has(id))
+    post.update(
+      seconds,
+      this.clock.real() / 1000,
+      this.clock.now().getUTCHours(),
+      this.view,
+      {
+        taken: (x, y) => fleet.taken(x, y),
+        closed: (x, y) => trains.closed(x, y),
+        players: [
+          ...(fleet.driven ? [] : [man]),
+          ...guests.map(([, guest]) => guest),
+        ],
+        walkers: life.creatures.filter(
+          (c) => c.girth && !c.gone && !life.visitors.includes(c),
+        ),
+      },
+    )
+    life.traffic = [...post.out, ...this.traffic.pushing]
   }
 
   /** An admin plays, who can do more than others. */
@@ -521,6 +555,7 @@ export class MapScene extends Scene {
       ),
       ...fleet.headlights(),
       ...this.trains.lamps(),
+      ...this.post.lamps(),
     ]
     for (const [id, walker] of [[null, man], ...this.walkers] as const) {
       if (id === null ? fleet.driven : this.seated.has(id)) continue
@@ -1017,6 +1052,7 @@ export class MapScene extends Scene {
         x,
         y,
       }))
+    for (const { x, y } of this.post.out) signs.push({ kind: 'post', x, y })
     if (goal) signs.push({ kind: 'goal', x: goal.x, y: goal.y })
     return signs
   }

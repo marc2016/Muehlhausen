@@ -119,9 +119,10 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     all.push(v)
     return v
   }
-  // At the kerb on the right-hand side, a few steps from the player.
+  // Half on the pavement on the right-hand side, a few steps from the player, so
+  // that others can pass.
   if (world.car)
-    add('car', (world.car.x + 1) * M, (world.car.y + 1) * M, -DOWN, 0)
+    add('car', (world.car.x + 3.1) * M, (world.car.y + 1) * M, -DOWN, 0)
   // Close to the start stands a tractor that already has its trailer.
   const first = add('tractor', 827 * M, 756 * M, DOWN, 0)
   if (first) first.tows = add('tipper', first.x, first.y - 55, DOWN, 0)
@@ -199,7 +200,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   // of the volunteers, and one of each in the streets near the start.
   add('bus', 1084 * M, 1413.6 * M, Math.PI - 0.07, 0)
   add('fire', 157.5 * M, 656 * M, DOWN, 0)
-  add('bus', 871 * M, 824 * M, DOWN - 0.12, 1)
+  add('bus', 869.7 * M, 824 * M, DOWN - 0.12, 1)
   add('fire', 903 * M, 734.3 * M, Math.PI + 0.2, 0)
   // The emergency vehicles are spread over the village.
   for (const [kind, x, y, angle] of SERVICES) {
@@ -209,7 +210,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   // A tow truck stands near the start, another between the cars of the car park
   // on the Hellweg. Go-karts wait near the start and at the sports ground, where
   // the large car park is empty.
-  add('tow', 865.6 * M, 806 * M, DOWN - 0.17, 0)
+  add('tow', 863.3 * M, 806 * M, DOWN - 0.17, 0)
   add('tow', 338.8 * M, 1513.5 * M, -DOWN, 0)
   add('kart', 835 * M, 780.4 * M, 0, 0)
   add('kart', 830 * M, 780 * M, 0, 2)

@@ -1,8 +1,8 @@
-import { bubble } from '../map/creatures'
+import { bubble, type Car } from '../map/creatures'
 import { SAID, type View } from '../map/life'
 import { type GameMap, type Item, lightOf, M } from '../map/map'
 import { type Corner, PEOPLE } from '../map/passers'
-import { covers, distance, type Ground, hasRoom } from './drive'
+import { distance, type Ground, hasRoom } from './drive'
 import type { Fleet } from './fleet'
 import type { Vehicle } from './parked'
 import { clothes } from './rider'
@@ -24,8 +24,16 @@ const WHEEL = 24
 /** The way ahead is looked at in steps, as far as this. */
 const STEP = 8
 const SIGHT = 15
+/** Others on their way are seen from further off. */
+const WIDE = 26
+/** The other lane has to be free as far as this. */
+const CLEAR = 45
+/** So far before an obstacle they wait until they can drive around it. */
+const SWING = 40
 /** After so many seconds cars look again for a way around what stands there. */
 const LOOK = 0.2
+/** How fast a car changes to the side, for each unit on its way. */
+const DRIFT = 0.45
 /** How far aside they drive around it, what is best first. */
 const ASIDE = [0, -7, 7, -14, -21, -28]
 /** A driver waits so long after the last one has left the street. */
@@ -38,6 +46,14 @@ const HALT = 9
 /** The driver answers, gets out, and then the player gets in. */
 const ANSWER = 1.3
 const HANDOVER = 0.8
+/** Whoever is held up so long honks, and drives around a player's vehicle. */
+const HONK = 3.5
+/** Of two that wait for each other one goes on for so many seconds. */
+const PUSH = 4
+/** Room for someone who has to get back into the other lane. */
+const MEET = 120
+/** Where others are after so many seconds counts, too. */
+const SOON = 0.6
 /** Out of sight, whoever is stuck for so long is gone. */
 const STUCK = 12
 
@@ -47,6 +63,7 @@ const YES = [
   'Na sicher, viel Spaß!',
   'Mach, ich lauf ein Stück!',
 ]
+const TOOT = 'Tuut!'
 const FULL = 'Hier kann ich nicht raus!'
 const WAITING = ['Na, willste mit?', 'Alles klar bei dir?', 'Lass dir Zeit!']
 
@@ -70,10 +87,15 @@ interface Trip {
   wanted: number
   /** How far the street is free of what stands there, from the wheel on. */
   free: number
+  /** For whom it waits or slows down at the moment. */
+  behind: Car | null
   look: number
   /** Seconds that the driver still waits, and has been standing. */
   halt: number
   stood: number
+  /** Seconds left of not giving way to other cars, and of going round. */
+  push: number
+  pass: number
   /** The player asked for the car; counts the seconds since it stands. */
   asked: number | null
   words: string
@@ -99,6 +121,8 @@ export class Traffic {
   /** The car that was handed over, and how long the player still waits. */
   private given: { car: Vehicle; wait: number } | null = null
   private request = { words: '', left: 0 }
+  /** What drives by itself, but is not one of the vehicles: the post. */
+  private post: Car[] = []
   private readonly pictures = new Map<string, ReturnType<typeof bubble>>()
   private readonly map: GameMap
   private readonly fleet: Fleet
@@ -120,6 +144,17 @@ export class Traffic {
     this.corners = net.filter((c) => this.roads.next.get(c)!.length)
   }
 
+  /** What people and animals look out for; those held up honk at them. */
+  get pushing(): Car[] {
+    return this.trips.map(({ car, stood, halt }) => ({
+      x: car.x,
+      y: car.y,
+      angle: car.angle,
+      size: car.size,
+      speed: stood > HONK && halt <= 0 ? 40 : car.speed,
+    }))
+  }
+
   /** The cars that are on their way. */
   get cars(): Vehicle[] {
     return this.trips.map(({ car }) => car)
@@ -132,7 +167,9 @@ export class Traffic {
     view: View,
     night: number,
     trains?: Crossing,
+    post: Car[] = [],
   ) {
+    this.post = post
     const { fleet } = this,
       beings = man ? [{ x: man.x, y: man.y, player: true }, ...others] : others
     this.request.left -= seconds
@@ -244,9 +281,12 @@ export class Traffic {
           aside: 0,
           wanted: 0,
           free: 0,
+          behind: null,
           look: 0,
           halt: 0,
           stood: 0,
+          push: 0,
+          pass: 0,
           asked: null,
           words: '',
           speaking: 0,
@@ -263,6 +303,8 @@ export class Traffic {
     trip.look -= seconds
     trip.halt -= seconds
     trip.speaking -= seconds
+    trip.push -= seconds
+    trip.pass -= seconds
     if (trip.look <= 0) {
       trip.look = LOOK
       this.plan(trip)
@@ -286,7 +328,10 @@ export class Traffic {
     if (goal < 1.5 && car.speed < 1.5) car.speed = 0
     if (car.speed && !this.roll(trip, seconds, beings)) car.speed = 0
     if (car.speed) trip.stood = 0
-    else trip.stood += seconds
+    else {
+      trip.stood += seconds
+      if (trip.stood > HONK) trip.pass = 6
+    }
     if (trip.asked === null || car.speed) return
     trip.asked += seconds
     if (trip.asked > ANSWER) this.handOver(trip)
@@ -295,7 +340,7 @@ export class Traffic {
   private roll(trip: Trip, seconds: number, beings: Being[]): boolean {
     const { car, way } = trip,
       far = car.speed * seconds,
-      drift = Math.min(Math.abs(trip.wanted - trip.aside), far * 0.45),
+      drift = Math.min(Math.abs(trip.wanted - trip.aside), far * DRIFT),
       aside = trip.aside + Math.sign(trip.wanted - trip.aside) * drift
     // The wheel stays ahead of the car, which is drawn behind it.
     let by = 0,
@@ -329,6 +374,7 @@ export class Traffic {
     car.y = next.y
     car.angle = angle
     trip.aside = aside
+    trip.free -= far
     way.go(by)
     return true
   }
@@ -349,58 +395,61 @@ export class Traffic {
   private plan(trip: Trip) {
     const { map, fleet, roads } = this,
       { car } = trip,
-      still = fleet.vehicles.filter(
-        (v) =>
-          Math.abs(v.x - car.x) < 260 &&
-          Math.abs(v.y - car.y) < 260 &&
-          !fleet.moved(v),
+      still: Car[] = [...fleet.vehicles, ...this.post].filter(
+        (v) => close(car, v, 260) && v !== car && !this.moves(trip, v),
       ),
       ground: Ground = {
         road: () => true,
         blocked: (x, y) =>
           (roads.inside({ x, y }) && map.blocked(x, y)) ||
-          still.some((v) => covers(v, v.size, x, y)),
+          still.some((v) => distance(v, v.size, x, y) <= 0),
       },
-      size = { ...car.size, width: car.size.width + 4 }
+      wide = { ...car.size, width: car.size.width + 4 },
+      /** How many steps along this way there is room; all are `SIGHT`. */
+      steps = (to: number) => {
+        const pose = { ...car }
+        let { aside } = trip
+        for (let k = 0; k < SIGHT; k++) {
+          const left = to - aside
+          aside += Math.sign(left) * Math.min(Math.abs(left), STEP * DRIFT)
+          const wheel = this.spot(trip, k + 1, aside)
+          if (!wheel) break
+          // The car is pulled behind its wheel, as in `roll`.
+          pose.angle = Math.atan2(wheel.y - pose.y, wheel.x - pose.x)
+          pose.x = wheel.x - Math.cos(pose.angle) * WHEEL
+          pose.y = wheel.y - Math.sin(pose.angle) * WHEEL
+          if (!hasRoom(ground, pose, k < 4 ? car.size : wide)) return k
+        }
+        return SIGHT
+      }
     let best = 0,
-      most = -1
+      most = -1,
+      waits = false
     for (const aside of ASIDE) {
-      let k = -2
-      for (; k < SIGHT; k++) {
-        const at = this.spot(trip, k, aside)
-        if (!at) break
-        const pose = { ...at, angle: Math.atan2(at.v, at.u), speed: 0 }
-        if (!hasRoom(ground, pose, size)) break
+      const k = steps(aside)
+      if (k <= most) continue
+      // Into the other lane only if nobody comes there.
+      if (aside < -10 && trip.aside > -10 && this.oncoming(trip)) {
+        waits = true
+        continue
       }
-      const all = k === SIGHT || !this.spot(trip, k, aside),
-        // Into the other lane only if nobody comes there.
-        clear = aside > -10 || trip.aside < -10 || !this.oncoming(trip)
-      if (!clear) continue
-      if (all) {
-        best = aside
-        most = SIGHT * 10
-        break
-      }
-      if (k > most) {
-        most = k
-        best = aside
-      }
+      best = aside
+      most = k
+      if (k === SIGHT) break
     }
     trip.wanted = best
-    // Half of the car is in front of its middle, which may come so far.
-    trip.free = most * STEP + WHEEL - 14
+    trip.free = most === SIGHT ? Infinity : most * STEP - (waits ? SWING : STEP)
   }
 
   /** Does somebody come on the other lane? */
   private oncoming(trip: Trip) {
-    const { fleet } = this
-    for (let k = 3; k < SIGHT * 2; k++) {
+    const others = this.moving(trip)
+    for (let k = 3; k < CLEAR; k++) {
       const at = this.spot(trip, k, -24)
       if (!at) return false
       if (
-        this.moving(trip.car).some(
+        others.some(
           (v) =>
-            fleet.moved(v) &&
             Math.cos(v.angle) * at.u + Math.sin(v.angle) * at.v < 0 &&
             distance(v, v.size, at.x, at.y) < 10,
         )
@@ -410,16 +459,23 @@ export class Traffic {
     return false
   }
 
-  /** All other vehicles that somebody drives near this one. */
-  private moving(car: Vehicle) {
+  /** Is it on its way, or does it only stand there? */
+  private moves(trip: Trip, v: Car | Vehicle) {
     const { fleet } = this
-    return fleet.vehicles.filter(
+    if (!('kind' in v)) return v.speed > 0
+    if (fleet.hired.has(v)) return true
+    return trip.pass <= 0 && fleet.moved(v)
+  }
+
+  /** All others that are on their way near this one. */
+  private moving(trip: Trip): Car[] {
+    const { car } = trip
+    return [...this.fleet.vehicles, ...this.post].filter(
       (v) =>
         v !== car &&
-        Math.abs(v.x - car.x) < 320 &&
-        Math.abs(v.y - car.y) < 320 &&
-        !v.high &&
-        fleet.moved(v),
+        close(car, v, 400) &&
+        !('high' in v && v.high) &&
+        this.moves(trip, v),
     )
   }
 
@@ -428,7 +484,7 @@ export class Traffic {
     const { car } = trip,
       half = car.size.length / 2,
       wide = car.size.width / 2,
-      others = this.moving(car),
+      others = this.moving(trip),
       near = beings
         .filter((b) => Math.hypot(b.x - car.x, b.y - car.y) < 200)
         .map((b) => ({
@@ -437,8 +493,9 @@ export class Traffic {
             b.player && this.map.edge(1, b.x, b.y) < 0 ? 3.2 * M : wide + 5,
         })),
       stop = (k: number, gap: number) => WHEEL + k * STEP - half - gap
-    let best = trip.free
-    for (let k = 0; k < SIGHT; k++) {
+    let best = trip.free,
+      behind: Car | null = null
+    for (let k = 0; k < WIDE; k++) {
       const at = this.spot(trip, k, trip.wanted)
       if (!at || stop(k, 0) > best) break
       // What is next to the car or behind it is not in its way.
@@ -450,12 +507,19 @@ export class Traffic {
         if (Math.hypot(b.x - at.x, b.y - at.y) > b.reach) continue
         best = Math.min(best, stop(k, 2))
         if (b.player && car.speed < 5) this.wait(trip)
+        else if (trip.stood > HONK && trip.speaking < -6)
+          this.say(trip, TOOT, 1.5)
       }
       for (const v of others) {
-        const far = distance(v, v.size, at.x, at.y)
-        if (far > wide + 3 || !this.yields(trip, v)) continue
-        const meets = Math.cos(car.angle - v.angle) < -0.5
-        best = Math.min(best, stop(k, meets ? 26 : 8))
+        if (!this.crosses(trip, v, at, wide + 3)) continue
+        if (!this.yields(trip, v)) continue
+        // It has to get back into its lane first, if it can still do so.
+        const meets =
+          Math.cos(car.angle - v.angle) < -0.5 && Math.abs(trip.wanted) < 10
+        const room = stop(k, meets ? MEET : 8)
+        if (room >= best) continue
+        best = room
+        behind = v
       }
       // On the crossing itself it only gets off as fast as it can.
       if (stop(k, 0) > 0) {
@@ -470,15 +534,43 @@ export class Traffic {
             best = Math.min(best, stop(k, 4))
       }
     }
+    trip.behind = behind
     return best
   }
 
-  /** Two that wait for each other: the one that set out first goes on. */
-  private yields(trip: Trip, other: Vehicle) {
+  /** Is the other here, or is it soon? Of two only one looks ahead. */
+  private crosses(trip: Trip, v: Car, at: Spot, reach: number) {
+    if (distance(v, v.size, at.x, at.y) <= reach) return true
+    const { trips } = this,
+      i = trips.findIndex((t) => t.car === v)
+    if (i > trips.indexOf(trip) || v.speed < 20) return false
+    const soon = {
+      angle: v.angle,
+      x: v.x + Math.cos(v.angle) * v.speed * SOON,
+      y: v.y + Math.sin(v.angle) * v.speed * SOON,
+    }
+    return distance(soon, v.size, at.x, at.y) <= reach
+  }
+
+  /** Where all wait for each other in a circle, one goes on. */
+  private yields(trip: Trip, other: Car) {
+    if (trip.push > 0) return false
     if (trip.stood < 2.5) return true
-    const i = this.trips.findIndex((t) => t.car === other),
-      its = this.trips[i]
-    return !its || its.stood < 2.5 || i < this.trips.indexOf(trip)
+    const { trips } = this,
+      circle = [trip]
+    let next: Car | null = other
+    for (let i = 0; i < 8; i++) {
+      const its = trips.find((t) => t.car === next)
+      if (!its || its.stood < 2.5) return true
+      if (its === trip) {
+        const first = Math.min(...circle.map((t) => trips.indexOf(t)))
+        if (trips[first] === trip) trip.push = PUSH
+        return trip.push <= 0
+      }
+      circle.push(its)
+      next = its.behind
+    }
+    return true
   }
 
   /** The player stands in the way. */
@@ -502,6 +594,9 @@ export class Traffic {
     this.alight(trip.person, at, trip.way.street, this.pick(YES))
   }
 }
+
+const close = (a: Spot, b: Spot, far: number) =>
+  Math.abs(a.x - b.x) < far && Math.abs(a.y - b.y) < far
 
 const outside = (view: View, { x, y }: Spot) =>
   Math.max(view.x - x, x - view.x - view.w, view.y - y, y - view.y - view.h)
