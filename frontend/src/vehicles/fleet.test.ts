@@ -7,11 +7,11 @@ import { lookOf } from '../online/others'
 import type { TextureStore } from '../map/textures'
 import { PERIOD, Trains } from '../map/trains'
 import { covers, rim } from './drive'
-import { KINDS } from './kinds'
+import { type Kind, type KindName, KINDS } from './kinds'
 import { TRACTOR } from './tractor'
 import { TRAILER } from './trailer'
 import { Fleet } from './fleet'
-import { parked, type Vehicle } from './parked'
+import { parked, spare, type Vehicle } from './parked'
 
 /** An open meadow, blocked where `wall` says so, with a car at (108, 108). */
 function meadow(wall: (x: number, y: number) => boolean = () => false) {
@@ -602,4 +602,62 @@ test('around a place the same is in the way as when all are asked', () => {
       expect(near.blocked(a, b)).toBe(fleet.blocked(a, b))
   // Those far away are left out.
   expect(near.blocked(2000, 2000)).toBe(false)
+})
+
+const MODELS: KindName[] = [
+  'tiny',
+  'estate',
+  'saloon',
+  'offroader',
+  'pickup',
+  'van',
+  'cabrio',
+  'sport',
+  'classic',
+  'camper',
+]
+
+test('every model of car stands in the village and is driven by villagers', () => {
+  const open = { blocked: () => false, road: () => false },
+    world = {
+      things: Array.from({ length: 200 }, (_, i) => ['car', 10 + i * 9, 50]),
+      buildings: [],
+    } as unknown as World,
+    seen = (list: Vehicle[]) => new Set(list.map(({ kind }) => kind))
+  expect([...seen(parked(open, world))]).toEqual(expect.arrayContaining(MODELS))
+  expect([...seen(spare())]).toEqual(expect.arrayContaining(MODELS))
+})
+
+test('where a model has no room stands a small car', () => {
+  const open = { blocked: () => false, road: () => false },
+    world = {
+      things: Array.from({ length: 40 }, (_, i) => ['car', 10 + i * 4.6, 50]),
+      buildings: [],
+    } as unknown as World,
+    cars = parked(open, world).filter(({ y }) => Math.abs(y - 47 * 8) < 1)
+  expect(cars).toHaveLength(40)
+})
+
+test('shapes end on whole units and are as large as their cars', () => {
+  for (const [name, kind] of Object.entries(KINDS)) {
+    const { empty, driven, size }: Kind = kind
+    for (const { length, width } of [empty, ...driven])
+      expect([length, width].every(Number.isInteger), name).toBe(true)
+    if (!MODELS.includes(name as KindName)) continue
+    expect(empty.length, name).toBeGreaterThanOrEqual(size.length)
+    expect(empty.width, name).toBeGreaterThanOrEqual(size.width)
+  }
+})
+
+test('a tow truck puts a long car down clear of its bed', () => {
+  const { size } = KINDS.van,
+    { fleet, truck, car } = yard({ kind: 'van', size, x: 415 })
+  expect(fleet.coupling).toBe('load')
+  fleet.couple()
+  wait(fleet, 5.1)
+  truck.speed = 0
+  fleet.couple()
+  wait(fleet, 4.9)
+  // The bed ends 60 units behind the middle of the truck.
+  expect(truck.x - car.x - size.length / 2).toBeGreaterThan(60)
 })

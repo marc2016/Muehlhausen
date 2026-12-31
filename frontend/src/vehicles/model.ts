@@ -53,6 +53,13 @@ export const MATERIALS: Record<string, Tones> = {
   husk: ['#d9ae48', '#b88a30', '#94702a'],
   straw: ['#f0d88a', '#dcbf68', '#b89a4a'],
   skin: ['#f8caa2', '#f2b88c', '#d99a70'],
+  leather: ['#c98a5a', '#a86a40', '#7c4a2c'],
+  pane: ['#d8f2fa', '#b4e2f0', '#8fd0e6'],
+  cream: ['#fff6e2', '#f0e2c0', '#c8b48a'],
+  log: ['#9a6a40', '#7c5230', '#5a3a20'],
+  cloth: ['#ffb070', '#f08a4a', '#c0662e'],
+  clothDark: ['#e8904a', '#d07434', '#a45420'],
+  curtain: ['#fff3dc', '#f6d9a0', '#d8b070'],
   hair: ['#b86d35', '#8a4a24', '#6c3719'],
 }
 

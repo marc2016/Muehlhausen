@@ -13,6 +13,10 @@ Near the player villagers SHALL drive cars along the streets on the right-hand s
 - **WHEN** a car comes up to a parked one and nobody comes the other way
 - **THEN** it drives around it
 
+#### Scenario: Cars from both sides
+- **WHEN** a long car waits in front of a parked one while another comes the other way
+- **THEN** the other one goes first, and then the long car drives around the parked one
+
 ### Requirement: Cars stop for people
 Cars SHALL stop for people and animals in their way without touching them, and SHALL wait as long as a player stands on the street in front of them.
 
