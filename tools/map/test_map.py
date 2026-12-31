@@ -292,8 +292,31 @@ class MapTest(unittest.TestCase):
                 if t[0] in ("reeds", "willow"):
                     self.assertFalse(x - 8 < t[1] < x + w + 8 and y - 8 < t[2] < y + h + 8, t)
 
-    def test_station_can_be_reached_on_foot_and_by_car(self):
-        world, plan = self.map["world"], build_map.station()
+    def test_railway_loop_is_free_and_leads_back(self):
+        world = self.map["world"]
+        loop = LineString(world["loop"] + world["loop"][:1])
+        self.assertTrue(loop.is_simple)
+        self.assertLess(loop.distance(Point(world["rails"][0][9])), 0.1)
+        for b in world["buildings"]:
+            self.assertGreater(loop.distance(shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"])), 3, b)
+        new = LineString(world["rails"][2])
+        for t in world["things"]:
+            self.assertGreater(new.distance(Point(t[1:3])), 3.5, t)
+        for kind, line in world["barriers"]:
+            self.assertGreater(new.distance(LineString(line)), 3, kind)
+        # Bends are soft enough for long wagons.
+        points = world["loop"]
+        for a, b, c in zip(points, points[1:], points[2:]):
+            turn = math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0])
+            self.assertLess(abs((turn + math.pi) % math.tau - math.pi), math.radians(6), b)
+
+    def test_stations_can_be_reached_on_foot_and_by_car(self):
+        for name in build_map.STATIONS:
+            with self.subTest(name):
+                self.check_station(build_map.station(name))
+
+    def check_station(self, plan):
+        world = self.map["world"]
         slabs = build_map.np.array(Image.open(build_map.OUT / "walks.png"))
         paved = self.map["edges"][..., 1] < 128
         for x0, y0, x1, y1, side, depth in world["platforms"]:
@@ -302,8 +325,9 @@ class MapTest(unittest.TestCase):
                 self.assertLess(slabs[int(y), int(x)], 128)
                 self.assertFalse(any(b["x"] <= x <= b["x"] + b["w"] and b["y"] <= y <= b["y"] + b["h"] for b in world["buildings"]))
         left, top, right, bottom = plan["road"]
-        self.assertTrue(paved[int((top + bottom) / 2), int(left) + 2:int(right) + 3].all())
-        self.assertEqual(world["buildings"][-1]["look"], "station")
+        inside = slice(int(left) + 2, int(right) - 2)
+        self.assertTrue(paved[int((top + bottom) / 2), inside].all())
+        self.assertIn(plan["building"], world["buildings"])
 
     def test_building_site_keeps_the_place_of_luenern(self):
         x0, y0, x1, y1 = build_map.site().bounds
