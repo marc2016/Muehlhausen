@@ -1085,6 +1085,14 @@ export class Fleet implements Ground {
     }
   }
 
+  /** How far a vehicle reaches above its place, in units. */
+  rise(v: Vehicle): number {
+    return Math.max(
+      0,
+      ...this.parts(v).map(({ picture, y }) => v.y - y + (picture.rise ?? 0)),
+    )
+  }
+
   private show(what: object, parts: Part[], coarse: number) {
     const snap = (units: number) => Math.floor((units * PX) / coarse) * coarse,
       before = this.shown.get(what) ?? []
