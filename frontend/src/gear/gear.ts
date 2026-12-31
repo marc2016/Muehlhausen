@@ -12,6 +12,7 @@ export const DEVICES = [
   'net',
   'kite',
   'sparkler',
+  'whistle',
 ] as const
 export type Device = (typeof DEVICES)[number]
 
@@ -24,6 +25,7 @@ export const NAMES: Record<Device, string> = {
   net: 'Kescher',
   kite: 'Drachen',
   sparkler: 'Wunderkerze',
+  whistle: 'Trillerpfeife',
 }
 
 /** What others see of a player's devices. */
@@ -58,6 +60,8 @@ export interface Surroundings {
   /** Keeps something that was caught. */
   keep(what: Catch): void
   photograph(): void
+  /** Stops the traffic around the player. */
+  halt(): void
 }
 
 /** The detector notices things from so many units away: 60 metres. */
@@ -69,6 +73,8 @@ const PAN = 260
 const BURN = 30
 const SWING = 0.35
 const BITE = 1.6
+/** Seconds that one blows the whistle. */
+const BLOW = 0.8
 
 /** The direction in which a side looks. */
 export const AHEAD: Record<Side, readonly [number, number]> = {
@@ -145,6 +151,8 @@ export class Gear {
         return on ? 'Einholen' : 'Steigen'
       case 'sparkler':
         return on ? 'Löschen' : 'Anzünden'
+      case 'whistle':
+        return 'Pfeifen'
       default:
         return null
     }
@@ -167,6 +175,13 @@ export class Gear {
         break
       case 'net':
         if (!this.on) this.swing(man)
+        break
+      case 'whistle':
+        if (this.on) break
+        this.on = true
+        this.wait = BLOW
+        around.sound('trill')
+        around.halt()
         break
       case 'binoculars':
       case 'kite':
@@ -212,7 +227,8 @@ export class Gear {
     if (!free) return this.stop()
     this.wait -= seconds
     if (this.held === 'sparkler' && this.wait <= 0) this.stop()
-    if (this.held === 'net' && this.wait <= 0) this.on = false
+    if ((this.held === 'net' || this.held === 'whistle') && this.wait <= 0)
+      this.on = false
     if (this.held === 'detector') this.search()
     if (this.held === 'rod') this.fish(man)
   }

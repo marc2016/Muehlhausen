@@ -1,7 +1,11 @@
-import { type Look, person } from './art'
+import type { Look, SeasonName } from './art'
 import { Creature } from './creatures'
 import { type GameMap, M } from './map'
 import { fits, type Walker, walk } from './player'
+import { pose } from './poses'
+import { sheltered, type Umbrella, UMBRELLAS } from './umbrella'
+import { dressed } from './wardrobe'
+import type { Weather } from './weather'
 
 /** Invented people; none of them is a resident of the village. */
 export const PEOPLE: Look[] = [
@@ -80,6 +84,25 @@ const GREETINGS = [
   'Na, wie isset?',
   'Schön hier, ne?',
 ]
+const WET_GREETINGS = [
+  'So ein Sauwetter!',
+  'Regnet wie aus Eimern!',
+  'Moin, Schirm vergessen?',
+  'Gut für den Garten!',
+]
+const STORMY_GREETINGS = ['Schnell nach Hause!', 'Hömma, dat donnert!']
+
+/** What the passers-by notice of the time of year and the weather. */
+export type Air = Pick<Weather, 'rain' | 'snow' | 'storm' | 'grey'> & {
+  season: SeasonName
+}
+export const FAIR: Air = {
+  season: 'sommer',
+  rain: 0,
+  snow: 0,
+  storm: 0,
+  grey: 0,
+}
 
 /** A point of the net of streets, in units. */
 export interface Corner {
@@ -165,6 +188,15 @@ export class Passer extends Creature {
   private pause = 0
   /** Seconds until this one greets again. */
   private shy = 0
+  private readonly sky: Air
+  /** Put on before leaving the house, so it stays on after the rain. */
+  private readonly raincoat: boolean
+  /** Not everybody has one along. */
+  private readonly umbrella: Umbrella | null
+  /** Some open their umbrella at the first drops, others later. */
+  private readonly patience: number
+  /** The storm turns this one's umbrella inside out. */
+  private readonly unlucky: boolean
 
   constructor(
     map: GameMap,
@@ -172,21 +204,74 @@ export class Passer extends Creature {
     from: Corner,
     to: Corner,
     person: number,
+    air: Air = FAIR,
   ) {
     super(map, random, 0, 0)
     this.from = from
     this.to = to
     this.person = person
+    this.sky = air
+    // Dark clouds are a warning too.
+    this.raincoat = (air.rain > 0 || air.grey > 0.4) && random() < 0.35
+    this.umbrella =
+      !this.raincoat && random() < 0.8
+        ? UMBRELLAS[Math.floor(random() * UMBRELLAS.length)]
+        : null
+    this.patience = 0.02 + 0.35 * random()
+    this.unlucky = random() < 0.4
     this.advance()
     this.x = this.goal.x
     this.y = this.goal.y
   }
 
+  /** Begins somewhere on the way, with a word to the player. */
+  start({ x, y }: { x: number; y: number }, words: string) {
+    const { from, to } = this,
+      long = Math.hypot(to.x - from.x, to.y - from.y) || 1,
+      along =
+        ((x - from.x) * (to.x - from.x) + (y - from.y) * (to.y - from.y)) / long
+    this.along = Math.max(0, Math.min(long, along))
+    this.advance()
+    Object.assign(this, { x, y })
+    this.say(words, 3)
+    this.pause = 1.6
+    this.shy = 25
+  }
+
+  /** In the snow everybody dresses warmly, also when an admin made it snow in July. */
+  private get clothes(): SeasonName {
+    return this.sky.snow > 0.2 ? 'winter' : this.sky.season
+  }
+
+  /** How the umbrella is held, if it is open. */
+  private get shelter() {
+    const { sky, umbrella, patience, unlucky } = this
+    if (!umbrella || sky.rain <= patience) return ''
+    return unlucky && sky.storm > 0.6 ? 'blown' : 'open'
+  }
+
   look() {
-    return `person${this.person}${this.side}${this.frame}`
+    const { person, side, frame, clothes, raincoat, shelter, umbrella } = this
+    return `person${person}${side}${frame}${clothes}${raincoat}${shelter && shelter + umbrella}`
   }
   draw() {
-    return person(PEOPLE[this.person], this.side, this.frame)
+    const { shelter, side, frame } = this,
+      look = dressed(
+        PEOPLE[this.person],
+        this.person,
+        this.clothes,
+        this.raincoat,
+      )
+    return shelter
+      ? sheltered(look, side, frame, this.umbrella!, shelter === 'blown')
+      : pose(look, side, frame)
+  }
+
+  private greeting() {
+    const { rain, storm } = this.sky,
+      list =
+        storm > 0.5 ? STORMY_GREETINGS : rain > 0.4 ? WET_GREETINGS : GREETINGS
+    return list[Math.floor(this.random() * list.length)]
   }
 
   protected override startled() {
@@ -199,7 +284,7 @@ export class Passer extends Creature {
     this.pause -= seconds
     const far = this.distance(man)
     if (far < 3.5 * M && this.shy <= 0) {
-      this.say(GREETINGS[Math.floor(this.random() * GREETINGS.length)], 2.5)
+      this.say(this.greeting(), 2.5)
       this.pause = 2.5
       this.shy = 25
     }
@@ -219,15 +304,16 @@ export class Passer extends Creature {
     this.dodge -= seconds
     const aside = this.dodge > 0 ? this.hand : 0,
       ahead = aside ? 0.6 : 1
-    // Less than half as fast as the player, with steps to match.
+    // Less than half as fast as the player, with steps to match. In a storm they run.
+    const pace = 1 + 0.9 * this.sky.storm + 0.25 * this.sky.rain
     walk(
       this.map,
       this,
-      (u * ahead - v * aside * 0.8) * 0.42,
-      (v * ahead + u * aside * 0.8) * 0.42,
+      (u * ahead - v * aside * 0.8) * 0.42 * pace,
+      (v * ahead + u * aside * 0.8) * 0.42 * pace,
       seconds,
     )
-    this.step = step + seconds * 5
+    this.step = step + seconds * 5 * pace
     if ((this.x - x) * u + (this.y - y) * v > seconds * 12) {
       this.stuck = Math.max(0, this.stuck - seconds)
       return

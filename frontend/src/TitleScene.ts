@@ -12,6 +12,7 @@ import { session, whoPlays } from './account/account'
 import { openBuilder } from './avatar/builder'
 import { dress } from './avatar/own'
 import { fetchServerInfo, serverStatusText } from './server'
+import { safeArea } from './screen'
 import { artZoom, placeGate } from './title/plan'
 import { TitleVillage } from './title/village'
 
@@ -49,6 +50,8 @@ export class TitleScene extends Scene {
   private chains: GameObjects.TileSprite[] = []
   /** The window for signing in, while it is open. */
   private gate?: HTMLElement
+  /** What the notch and the home indicator take, in pixels of the title. */
+  private free = { top: 0, bottom: 0 }
   /** Where the sign is while it is not in its place, in pixels of the picture. */
   private slid?: number
   private slide?: Tweens.Tween
@@ -89,9 +92,13 @@ export class TitleScene extends Scene {
       8,
       LIGHT,
     )
-    this.write((height) => height - 34, `Version ${__APP_VERSION__}`, 8)
+    this.write(
+      (height) => height - this.free.bottom - 34,
+      `Version ${__APP_VERSION__}`,
+      8,
+    )
     const status = this.write(
-      (height) => height - 18,
+      (height) => height - this.free.bottom - 18,
       'Verbinde mit Server ...',
       8,
     )
@@ -186,20 +193,22 @@ export class TitleScene extends Scene {
     const { gate } = this
     if (!gate) return
     const pixel = this.frontCamera.zoom / devicePixelRatio,
+      safe = safeArea(),
+      whole = this.scale.height / devicePixelRatio,
       view = window.visualViewport,
       // Whoever zooms into the page moves nothing.
-      height =
-        view && view.scale < 1.01
-          ? view.height
-          : this.scale.height / devicePixelRatio,
-      { sign, panel } = placeGate(
-        height,
-        this.restTop() * pixel,
-        SIGN * pixel,
-        gate.offsetHeight,
-      )
+      height = view && view.scale < 1.01 ? view.height : whole
+    // The keyboard covers the home indicator.
+    safe.bottom = Math.max(0, safe.bottom - (whole - height))
+    const { sign, panel } = placeGate(
+      height,
+      this.restTop() * pixel,
+      SIGN * pixel,
+      gate.offsetHeight,
+      safe,
+    )
     gate.style.top = `${panel}px`
-    gate.style.maxHeight = `${height - 24}px`
+    gate.style.maxHeight = `${height - safe.top - safe.bottom - 24}px`
     this.slideTo(sign / pixel)
   }
 
@@ -227,8 +236,10 @@ export class TitleScene extends Scene {
   private restTop(height = this.scale.height / this.frontCamera.zoom) {
     const { zoom } = this.cameras.main,
       scale = zoom / this.frontCamera.zoom,
-      roofs = TitleVillage.roofs(height / scale, TEXTS / scale) * scale
-    return Math.max(8, Math.floor((roofs - BOARD - 22) / 2))
+      roofs =
+        TitleVillage.roofs(height / scale, (TEXTS + this.free.bottom) / scale) *
+        scale
+    return Math.max(8 + this.free.top, Math.floor((roofs - BOARD - 22) / 2))
   }
 
   /** Where the top of the sign is now. */
@@ -263,7 +274,12 @@ export class TitleScene extends Scene {
         1,
         Math.floor(Math.min(this.scale.width / 300, this.scale.height / 320)),
       ),
-      art = artZoom(this.scale.height, zoom)
+      art = artZoom(this.scale.height, zoom),
+      { top, bottom } = safeArea()
+    this.free = {
+      top: Math.ceil((top * devicePixelRatio) / zoom),
+      bottom: Math.ceil((bottom * devicePixelRatio) / zoom),
+    }
     this.cameras.main.setOrigin(0, 0).setZoom(art)
     this.frontCamera
       .setSize(this.scale.width, this.scale.height)
@@ -271,7 +287,7 @@ export class TitleScene extends Scene {
       .setZoom(zoom)
     this.village.resize(this.scale.width / art, this.scale.height / art, {
       w: (240 * zoom) / art,
-      h: (TEXTS * zoom) / art,
+      h: ((TEXTS + this.free.bottom) * zoom) / art,
     })
     this.hang()
     this.placeGate()

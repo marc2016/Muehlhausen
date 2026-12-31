@@ -2,7 +2,7 @@ import { Animal, type Home, homes } from './animals'
 import type { Canvas } from './art'
 import { bubble, type Car, Creature, seenFrom } from './creatures'
 import { type GameMap, type Item, M } from './map'
-import { type Corner, corners, Passer, PEOPLE } from './passers'
+import { type Air, type Corner, corners, FAIR, Passer, PEOPLE } from './passers'
 import { fits, type Obstacles, type Walker } from './player'
 import { wildlife } from './wildlife'
 
@@ -23,6 +23,12 @@ const FAR = 50 * M
 const outside = (view: View, { x, y }: { x: number; y: number }) =>
   Math.max(view.x - x, x - view.x - view.w, view.y - y, y - view.y - view.h)
 
+const nearest = (cars: Car[], c: Creature) =>
+  cars.reduce<Car | undefined>(
+    (best, car) => (best && c.distance(best) <= c.distance(car) ? best : car),
+    undefined,
+  )
+
 /** How far in front words are drawn: before everything else. */
 export const SAID = 1e7
 
@@ -37,8 +43,16 @@ export class Life {
   private readonly late = new Set<Home>()
   private time = ''
   private readonly corners: Corner[]
+  /** All streets, also those where nobody lives. */
+  readonly net: Corner[]
   private readonly awake = new Map<Home, Creature[]>()
   private passers: Passer[] = []
+  /** Those who come from elsewhere, such as the postman. */
+  visitors: Creature[] = []
+  /** What drives through the village by itself. */
+  traffic: Car[] = []
+  /** The time of year and the weather; the game keeps them up to date. */
+  readonly air: Air = { ...FAIR }
   private readonly pictures = new Map<string, Canvas>()
   /** The identity of each bubble, as long as its speaker lives. */
   private readonly bubbles = new WeakMap<Creature, object>()
@@ -55,15 +69,20 @@ export class Life {
       blocked: { value: (x: number, y: number) => obstacles.blocked(x, y) },
     }) as GameMap
     this.random = random
+    this.net = corners(map)
     this.wild = new Set(wildlife(this.map))
     this.homes = [...homes(this.map), ...this.wild]
-    this.corners = corners(map).filter(
+    this.corners = this.net.filter(
       (c) => c.lively && c.next.some((n) => n.lively),
     )
   }
 
   get creatures(): Creature[] {
-    return [...[...this.awake.values()].flat(), ...this.passers]
+    return [
+      ...[...this.awake.values()].flat(),
+      ...this.passers,
+      ...this.visitors,
+    ]
   }
 
   /** Moves everything on by `seconds`. The player may sit in `car`. */
@@ -91,7 +110,9 @@ export class Life {
     }
     this.passers = this.passers.filter((p) => outside(view, p) < FAR * 1.5)
     this.invite(view)
-    for (const c of this.creatures) c.update(seconds, man, car)
+    const cars = car ? [car, ...this.traffic] : this.traffic
+    for (const c of this.creatures)
+      c.update(seconds, man, nearest(cars, c) ?? null)
     if (car) this.halt(car)
     else this.pushAside(man)
   }
@@ -114,20 +135,40 @@ export class Life {
     return best
   }
 
+  /** Somebody gets out of a car and goes on along the street on foot. */
+  alight(
+    person: number,
+    at: { x: number; y: number },
+    [from, to]: [Corner, Corner],
+    words: string,
+  ) {
+    const passer = new Passer(this.map, this.random, from, to, person, this.air)
+    passer.start(at, words)
+    this.passers.push(passer)
+  }
+
   /** Lets new passers-by start at street corners, out of view once the map is open. */
   private invite(view: View) {
-    if (this.passers.length >= PASSERS) return
     const start = this.corners.filter((c) => {
       const far = outside(view, c)
       return far < FAR && (!this.opened || far > NEAR)
     })
-    // Few corners mean few houses, and there fewer people walk.
-    const wanted = Math.min(PASSERS, Math.ceil(start.length / 2))
+    // Few corners mean few houses, and there fewer people walk. Bad weather keeps
+    // most at home.
+    const { rain, storm } = this.air,
+      wanted = Math.ceil(
+        Math.min(PASSERS, start.length / 2) * (1 - 0.3 * rain - 0.4 * storm),
+      )
+    if (this.passers.length > wanted) {
+      // Who is out of view is home already, one after the other.
+      const home = this.passers.findIndex((p) => outside(view, p) > NEAR)
+      if (home >= 0 && storm > 0.5) this.passers.splice(home, 1)
+    }
     while (this.passers.length < wanted) {
       const from = this.pick(start),
         to = this.pick(from.next.filter((c) => c.lively)),
         person = Math.floor(this.random() * PEOPLE.length),
-        passer = new Passer(this.map, this.random, from, to, person)
+        passer = new Passer(this.map, this.random, from, to, person, this.air)
       // Off the corner the start may be in view or blocked; the next picture tries again.
       if (
         !fits(this.map, passer.x, passer.y) ||

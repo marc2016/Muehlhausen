@@ -76,7 +76,7 @@ Whoever is signed in and enters the server's admin code SHALL become an admin.
 
 #### Scenario: Wrong or missing code
 - **WHEN** the code is wrong, or the server has none
-- **THEN** the server refuses, and after ten wrong codes it accepts none for 15 minutes
+- **THEN** the server refuses, and after ten wrong codes of an account it accepts none from this account for 15 minutes
 
 ### Requirement: Secrets stay secret
 The server SHALL store passwords and sessions only as hashes, and pages of other sites SHALL NOT be able to act for a player.
@@ -136,3 +136,14 @@ When a player starts the game and has to sign in, the logo SHALL slide up and th
 #### Scenario: Phone held sideways
 - **WHEN** the window opens on a screen that is too low for the logo and the window
 - **THEN** the logo slides out of view and the window can be used in full
+
+### Requirement: Attempts of others do not shut a player out
+The server SHALL accept ten wrong passwords for an account within 15 minutes and SHALL count them apart for browsers in which somebody has signed in to it before, for whoever is signed in, and for all others.
+
+#### Scenario: Somebody guesses
+- **WHEN** ten wrong passwords for an account come from an unknown browser
+- **THEN** unknown browsers have to wait, and the player can still sign in with a browser used before
+
+#### Scenario: Guessing in a known browser
+- **WHEN** ten wrong passwords come from browsers used before
+- **THEN** these have to wait as well
