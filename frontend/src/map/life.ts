@@ -1,6 +1,6 @@
 import { Frog, type Home, homes } from './animals'
 import type { Canvas } from './art'
-import { bubble, Creature } from './creatures'
+import { bubble, type Car, Creature, seenFrom } from './creatures'
 import { type GameMap, type Item, M } from './map'
 import { type Corner, corners, Passer, PEOPLE } from './passers'
 import { fits, type Obstacles, type Walker } from './player'
@@ -56,8 +56,8 @@ export class Life {
     return [...[...this.awake.values()].flat(), ...this.passers]
   }
 
-  /** Moves everything on by `seconds`. The player may sit in a car. */
-  update(seconds: number, man: Walker, view: View, driving = false) {
+  /** Moves everything on by `seconds`. The player may sit in `car`. */
+  update(seconds: number, man: Walker, view: View, car: Car | null = null) {
     for (const home of this.homes) {
       const far = outside(view, home)
       if (far > AWAKE * 2) this.awake.delete(home)
@@ -66,8 +66,9 @@ export class Life {
     }
     this.passers = this.passers.filter((p) => outside(view, p) < FAR * 1.5)
     this.invite(view)
-    for (const c of this.creatures) c.update(seconds, man)
-    if (!driving) this.pushAside(man)
+    for (const c of this.creatures) c.update(seconds, man, car)
+    if (car) this.halt(car)
+    else this.pushAside(man)
   }
 
   /** The pictures of all who are awake, and of what they say. */
@@ -101,6 +102,28 @@ export class Life {
   }
   private pick<T>(list: T[]): T {
     return list[Math.floor(this.random() * list.length)]
+  }
+
+  /** A car stops in front of those who did not get away, or pushes them aside. */
+  private halt(car: Car) {
+    for (const c of this.creatures) {
+      if (c.gone || !c.girth) continue
+      const { ahead, beside, aside } = seenFrom(car, c),
+        room = car.size.width / 2 + c.girth / 2 - Math.abs(beside)
+      if (room <= 0 || ahead > c.girth || ahead < -car.size.length) continue
+      const near = beside < 0 ? -1 : 1,
+        free = [near, -near]
+          .map((side) => {
+            const way = side === near ? room : car.size.width + c.girth - room
+            return {
+              x: c.x + aside.x * side * way,
+              y: c.y + aside.y * side * way,
+            }
+          })
+          .find(({ x, y }) => c.allowed(x, y))
+      if (ahead < 0 && free) Object.assign(c, free)
+      else if (ahead > -car.size.length / 2) car.speed = 0
+    }
   }
 
   /** Nobody walks through a cow or a passer-by. */

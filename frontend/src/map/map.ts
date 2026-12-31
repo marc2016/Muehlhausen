@@ -330,6 +330,12 @@ export class GameMap {
       )
     return this.world.land[this.images.land[(j * this.W * 2 + i) * 4]]
   }
+  /** What covers a place, as a number in `world.land`, without the frayed edges of `cover`. */
+  land(x: number, y: number) {
+    const i = Math.max(0, Math.min(this.W * 2 - 1, (x / 4) | 0)),
+      j = Math.max(0, Math.min(this.H * 2 - 1, (y / 4) | 0))
+    return this.images.land[(j * this.W * 2 + i) * 4]
+  }
   near(
     lines: Point[][],
     x: number,

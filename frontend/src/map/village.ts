@@ -1,0 +1,91 @@
+import { type GameMap, M } from './map'
+import { mark, picture, SCALE } from './minimap'
+
+/** A place on the map, in units. */
+interface Spot {
+  x: number
+  y: number
+}
+
+/** Opens the map of the whole village with the button of the mini map. */
+export class VillageMap {
+  private readonly button: HTMLButtonElement
+  private sheet?: HTMLElement
+
+  constructor(button: HTMLButtonElement, map: () => GameMap, here: () => Spot) {
+    this.button = button
+    button.onclick = () => {
+      // Otherwise the space bar would open it again later.
+      button.blur()
+      this.close()
+      this.sheet = this.open(map(), here())
+      document.body.append(this.sheet)
+      this.sheet.querySelector('button')!.focus()
+    }
+  }
+
+  remove() {
+    this.close()
+    this.button.onclick = null
+  }
+
+  private readonly close = () => {
+    this.sheet?.remove()
+    this.sheet = undefined
+  }
+
+  private open(map: GameMap, here: Spot) {
+    const sheet = document.createElement('section')
+    sheet.className = 'village'
+    sheet.setAttribute('role', 'dialog')
+    sheet.setAttribute('aria-label', 'Karte von Mühlhausen')
+    sheet.innerHTML = `
+      <div>
+        <strong>Dorfkarte</strong>
+        <p role="status"></p>
+        <button type="button">Schließen</button>
+      </div>`
+    const canvas = picture(map),
+      c = canvas.getContext('2d')!,
+      plain = c.getImageData(0, 0, canvas.width, canvas.height),
+      text = sheet.querySelector('p')!,
+      unit = SCALE * M,
+      dot = ({ x, y }: Spot, colour?: string) =>
+        mark(c, Math.floor(x / unit), Math.floor(y / unit), colour)
+    let spot: Spot | null = null
+    const show = () => {
+      c.putImageData(plain, 0, 0)
+      dot(here)
+      if (spot) dot(spot, '#2456c8')
+      text.textContent = spot
+        ? map.street(spot.x, spot.y) || 'Mühlhausen'
+        : 'Du bist beim roten Punkt'
+    }
+    const aim = (event: PointerEvent) => {
+      const box = canvas.getBoundingClientRect(),
+        u = (event.clientX - box.left) / box.width,
+        v = (event.clientY - box.top) / box.height
+      spot =
+        u >= 0 && v >= 0 && u < 1 && v < 1
+          ? { x: u * map.W * M, y: v * map.H * M }
+          : null
+      show()
+    }
+    // The name of the street follows a finger that slides over the map.
+    canvas.onpointerdown = (event) => {
+      canvas.setPointerCapture(event.pointerId)
+      aim(event)
+    }
+    canvas.onpointermove = aim
+    sheet.querySelector('button')!.onclick = this.close
+    // Keys and touches are not for the game below.
+    for (const type of ['keydown', 'mousedown', 'pointerdown', 'touchstart'])
+      sheet.addEventListener(type, (event) => {
+        event.stopPropagation()
+        if ((event as KeyboardEvent).key === 'Escape') this.close()
+      })
+    sheet.prepend(canvas)
+    show()
+    return sheet
+  }
+}

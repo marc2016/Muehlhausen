@@ -44,8 +44,7 @@ abstract class Animal extends Creature {
     this.side = random() < 0.5 ? 1 : 2
   }
 
-  /** May it stand here? */
-  allowed(x: number, y: number) {
+  override allowed(x: number, y: number) {
     return (
       room(this.map, x, y, this.wide) &&
       Math.hypot(x - this.home.x, y - this.home.y) < this.range
