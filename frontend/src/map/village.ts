@@ -1,5 +1,13 @@
 import { type GameMap, M } from './map'
-import { drawSigns, mark, picture, SCALE, type Shows, trace } from './minimap'
+import {
+  drawFriends,
+  drawSigns,
+  mark,
+  picture,
+  SCALE,
+  type Shows,
+  trace,
+} from './minimap'
 import { onPhone } from '../phone/case'
 import { type MapLayer, LAYERS } from '../navigation/filter'
 import { fits, type Obstacles } from './player'
@@ -29,17 +37,23 @@ export function landing(map: Obstacles, { x, y }: Spot): Spot | null {
   return null
 }
 
-/** What the player has chosen on the map; a vehicle has its number. */
+/** What the player has chosen on the map; a vehicle or a friend has a number. */
 interface Chosen extends Spot {
   name: string
   id?: unknown
 }
 
+/** The friends on the map, who can be chosen like a place. */
+const friends = ({ signs }: Shows) =>
+  signs.flatMap(({ kind, name, id, x, y }): Chosen[] =>
+    kind === 'friend' ? [{ name: name!, id, x, y }] : [],
+  )
+
 /** Leads the player to places. */
 export interface Guide {
   /** The name of the place to which the player is led now. */
   to(): string | null
-  /** The number of a vehicle tells that the goal can move. */
+  /** The number of a vehicle or a friend tells that the goal can move. */
   start(name: string, spot: Spot, id?: unknown): void
   stop(): void
   /** All points of interest, also while the maps do not show them. */
@@ -193,9 +207,11 @@ export class VillageMap {
         h = ground.clientHeight,
         scale = w / ground.width
       this.shown = trace(shows)
-      // The mark stays with a vehicle that drives on.
-      const ride = shows.rides.find(({ id }) => spot && id === spot.id)
-      if (spot && ride) Object.assign(spot, { x: ride.x, y: ride.y })
+      // The mark stays with a vehicle that drives on, or a friend.
+      const moved = [...friends(shows), ...shows.rides].find(
+        ({ id }) => spot && id === spot.id,
+      )
+      if (spot && moved) Object.assign(spot, { x: moved.x, y: moved.y })
       else if (spot?.id !== undefined) spot = null
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w
@@ -214,6 +230,7 @@ export class VillageMap {
         unit = (M * SCALE) / scale
       drawSigns(c, { ...shows, signs }, { left: 0, top: 0, w, h, scale })
       mark(c, Math.floor(x / unit), Math.floor(y / unit))
+      drawFriends(c, signs, { left: 0, top: 0, w, h, scale })
       text.textContent = spot
         ? spot.name
         : guide.to()
@@ -232,8 +249,10 @@ export class VillageMap {
         const at = { x: u * map.W * M, y: v * map.H * M },
           far = (p: Spot) =>
             (Math.hypot(p.x - at.x, p.y - at.y) / (map.W * M)) * box.width,
-          { places, rides } = this.shows(),
+          shows = this.shows(),
+          { places, rides } = shows,
           near = [
+            ...friends(shows),
             ...own,
             ...places,
             ...rides.map((ride): Chosen => ({

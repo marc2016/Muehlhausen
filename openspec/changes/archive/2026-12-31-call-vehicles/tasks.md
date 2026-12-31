@@ -1,0 +1,6 @@
+- [x] 1. Way to the player on the streets, and the drive there
+- [x] 2. Helicopter that lands nearby
+- [x] 3. Tow truck that brings the last car
+- [x] 4. Next bus at the nearest stop
+- [x] 5. App on the phone
+- [x] 6. Tests, and a check on phone sizes upright and sideways and on a computer
