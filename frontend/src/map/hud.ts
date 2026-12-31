@@ -1,6 +1,6 @@
-import { createMenu } from '../menu/menu'
-import { addTile } from '../menu/tiles'
 import { type Button, createPad } from '../pad/pad'
+import { addApp } from '../phone/apps'
+import { createPhone } from '../phone/phone'
 import { createSwitch } from '../sound/switch'
 import type { GameMap } from './map'
 import { MiniMap, type Shows } from './minimap'
@@ -99,17 +99,20 @@ export function createHud(
   )
   const removeSwitch = createSwitch(hud.querySelector('.hud-map')!)
   const pad = createPad(hud)
-  const removeTile = addTile({
+  const removeApp = addApp({
+      id: 'map',
+      colour: '#3f7fc0',
       order: 1,
       label: () => 'Karte',
       icon: () => 'M1 2h3v8H1zM5 3h2v8H5zM8 2h3v8H8z',
       run: () => hud.querySelector<HTMLElement>('.hud-map')!.click(),
     }),
-    closeMenu = createMenu(
-      hud,
-      () => `${height.textContent}${clock.textContent} · ${online.textContent}`,
-      CREDIT,
-    )
+    removePhone = createPhone(document.querySelector('.play-side')!, {
+      place: () => street.textContent!,
+      time: () => clock.textContent!,
+      about: () => `${height.textContent}${online.textContent}`,
+      credit: CREDIT,
+    })
   document.body.append(hud)
   let season = ''
   return {
@@ -164,8 +167,8 @@ export function createHud(
     hideHelp: () => (tip.hidden = true),
     remove() {
       clearTimeout(read)
-      closeMenu()
-      removeTile()
+      removePhone()
+      removeApp()
       removeSwitch()
       pad.remove()
       village.remove()

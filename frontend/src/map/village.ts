@@ -1,5 +1,6 @@
 import { type GameMap, M } from './map'
 import { drawSigns, mark, picture, SCALE, type Shows, trace } from './minimap'
+import { onPhone } from '../phone/case'
 import { type MapLayer, LAYERS } from '../navigation/filter'
 import { fits, type Obstacles } from './player'
 
@@ -48,6 +49,8 @@ export interface Guide {
   setLayer(name: MapLayer, shown: boolean): void
 }
 
+/** Such screens show more of the map than fits on the phone of the player. */
+const LARGE = '(min-width: 900px) and (min-height: 600px)'
 /** A place that was touched so many pixels away is meant. */
 const TOUCH = 14
 /** From so many pixels on, the mouse moves the map and chooses nothing. */
@@ -64,6 +67,8 @@ export class VillageMap {
   private readonly shows: () => Shows
   private readonly guide: Guide
   private sheet?: HTMLElement
+  /** Puts the phone with the map away. */
+  private leave?: () => void
   /** Draws what is on the open map again. */
   private show?: () => void
   private shown = ''
@@ -85,9 +90,17 @@ export class VillageMap {
       button.blur()
       this.close()
       this.sheet = this.open(map(), here)
-      document.body.append(this.sheet)
+      if (matchMedia(LARGE).matches) {
+        document.body.append(this.sheet)
+        this.sheet.querySelector<HTMLElement>('.village-close')!.focus()
+      } else {
+        this.sheet.removeAttribute('role')
+        this.leave = onPhone('Karte', this.sheet, () => {
+          this.leave = undefined
+          this.close()
+        })
+      }
       this.show!()
-      this.sheet.querySelector<HTMLElement>('.village-close')!.focus()
     }
     addEventListener('resize', this.resize)
   }
@@ -106,6 +119,8 @@ export class VillageMap {
   private readonly resize = () => this.show?.()
 
   private readonly close = () => {
+    // The phone calls this again once it is away.
+    if (this.leave) return this.leave()
     this.sheet?.remove()
     this.sheet = this.show = undefined
   }

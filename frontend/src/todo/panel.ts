@@ -1,3 +1,5 @@
+import { addApp } from '../phone/apps'
+import { onPhone } from '../phone/case'
 import type { Task, Todo } from './todo'
 
 interface Guide {
@@ -14,33 +16,18 @@ export interface TodoPanel {
   remove(): void
 }
 
-/** The list of what there is to do, with its button below the one of the bag. */
-export function createTodoPanel(side: Element, guide: Guide): TodoPanel {
+/** The list of what there is to do, as an app on the phone. The key J opens it as well. */
+export function createTodoPanel(guide: Guide): TodoPanel {
   const { todo } = guide,
-    toggle = document.createElement('button'),
     panel = document.createElement('div')
-  toggle.type = 'button'
-  toggle.className = 'todo-open'
-  toggle.title = 'Aufgaben (Taste J)'
-  toggle.setAttribute('aria-expanded', 'false')
-  toggle.setAttribute('aria-keyshortcuts', 'J')
-  toggle.innerHTML = `
-    <span>Aufgaben</span>
-    <svg viewBox="0 0 12 12" aria-hidden="true"><path fill-rule="evenodd" d="M1 1h3v3H1zM2 2v1h1V2zM5 2h6v1H5zM1 5h3v3H1zM5 6h6v1H5zM1 9h3v2H1zM5 9h6v1H5z"/></svg>
-    <b></b>`
-  panel.className = 'play-bag todo'
-  panel.setAttribute('role', 'dialog')
-  panel.setAttribute('aria-label', 'Aufgaben')
-  panel.hidden = true
+  let open = false,
+    /** Puts the phone with the list away. */
+    leave = () => {}
+  panel.className = 'todo phone-page'
   panel.innerHTML = `
-    <strong>Aufgaben</strong>
-    <p class="todo-about">Das steht im Dorf gerade an. Manches erledigt sich auch von allein.</p>
-    <ul class="todo-list"></ul>
-    <button type="button" class="play-close">Schließen</button>`
-  side.querySelector('.play-open')!.after(toggle)
-  side.parentElement!.append(panel)
-  const count = toggle.querySelector('b')!,
-    list = panel.querySelector('.todo-list')!,
+    <p class="todo-about"></p>
+    <ul class="todo-list"></ul>`
+  const list = panel.querySelector('.todo-list')!,
     rows = new Map<string, { row: HTMLElement; far: HTMLElement; is: string }>()
 
   const cancel = (task: Task) => {
@@ -71,7 +58,7 @@ export function createTodoPanel(side: Element, guide: Guide): TodoPanel {
         button('Hinführen', () => {
           // Where it is may have changed since the row was made.
           guide.lead(todo.open.find(({ id }) => id === task.id) ?? task)
-          show(false)
+          leave()
         }),
       )
     if (task.cancel) row.append(button('Abbrechen', () => cancel(task)))
@@ -109,47 +96,36 @@ export function createTodoPanel(side: Element, guide: Guide): TodoPanel {
       : 'Gerade ist nichts zu tun. Schau später noch einmal nach.'
   }
   const refresh = () => {
-    const { length } = todo.open
-    count.textContent = `${length}`
-    count.hidden = !length
-    toggle.setAttribute('aria-label', `Aufgaben, ${length} offen`)
-    if (!panel.hidden) fill()
-  }
-  const show = (open: boolean) => {
     if (open) fill()
-    panel.hidden = !open
-    toggle.setAttribute('aria-expanded', String(open))
   }
-
-  toggle.onclick = () => show(!!panel.hidden)
-  panel.querySelector<HTMLElement>('.play-close')!.onclick = () => show(false)
+  const show = () => {
+    fill()
+    leave = onPhone('Aufgaben', panel, () => (open = false))
+    open = true
+  }
   const onKey = (event: KeyboardEvent) => {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
-    const key = event.key.toLowerCase()
-    if (key === 'j') show(!!panel.hidden)
-    // The bag opens in the same place.
-    else if (['escape', 'q', 'i'].includes(key)) show(false)
-  }
-  // As with the bag, a tap beside the list closes it.
-  const onTouch = ({ target }: Event) => {
-    if (
-      !panel.hidden &&
-      target instanceof Element &&
-      !panel.contains(target) &&
-      !target.closest('.todo-open, dialog')
-    )
-      show(false)
+    if (event.key.toLowerCase() !== 'j') return
+    if (open) leave()
+    else show()
   }
   addEventListener('keydown', onKey)
-  addEventListener('pointerdown', onTouch, true)
-  refresh()
+  const removeApp = addApp({
+    id: 'todo',
+    order: 2,
+    label: () => 'Aufgaben',
+    icon: () =>
+      'M1 1h3v3H1zM2 2v1h1V2zM5 2h6v1H5zM1 5h3v3H1zM5 6h6v1H5zM1 9h3v2H1zM5 9h6v1H5z',
+    colour: '#e07a22',
+    run: show,
+    count: () => todo.open.length,
+  })
   return {
     refresh,
     remove() {
       removeEventListener('keydown', onKey)
-      removeEventListener('pointerdown', onTouch, true)
-      toggle.remove()
-      panel.remove()
+      leave()
+      removeApp()
     },
   }
 }

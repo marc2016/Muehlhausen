@@ -16,7 +16,7 @@ import { Camping } from './camp/camping'
 import { type Camper, CampView } from './camp/view'
 import { caption } from './gear/album'
 import { fromNumbers, Gaps, toNumbers } from './flowers/flowers'
-import { castAt, Gear, type GearSeen } from './gear/gear'
+import { castAt, Gear, type GearSeen, NAMES } from './gear/gear'
 import { heldOf } from './gear/held'
 import {
   frameOf,
@@ -26,7 +26,9 @@ import {
   type Paint,
   sparklerLight,
 } from './gear/effects'
-import { carrying, FEET, TIPS } from './gear/look'
+import { carrying, FEET, icon, TIPS } from './gear/look'
+import { copy, SHOWN } from './gear/panel'
+import { addHandy } from './phone/quick'
 import { Shoals } from './map/fish'
 import type { Home, House, HouseScene, Visit } from './HouseScene'
 import { createJobButton } from './jobs/button'
@@ -113,7 +115,7 @@ import { Todo } from './todo/todo'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
 import type { Vehicle } from './vehicles/parked'
-import type { Pocket } from './vehicles/pocket'
+import { type Pocket, POCKETS } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
 import type { MotorhomeKind } from './vehicles/motorhomes'
 import { Buses } from './vehicles/buses'
@@ -329,6 +331,7 @@ export class MapScene extends Scene {
   /** What there is to do now, and the list that shows it. */
   private todo!: Todo
   private todoPanel?: TodoPanel
+  private removeQuick: (() => void)[] = []
   private felled = 0
   /** What was last looked at, and when to look again. */
   private trees = { version: -1, next: 0 }
@@ -683,6 +686,7 @@ export class MapScene extends Scene {
       setLayer: (name, shown) => (this.layers = setLayer(name, shown)),
     })
     this.listTasks()
+    this.offerQuick()
     this.nextLook = 0
     this.hud.online(null)
     // Without an account there is no server, or it would not let the player in.
@@ -1018,7 +1022,7 @@ export class MapScene extends Scene {
     this.todo.add(() =>
       gullies.tasks().filter(({ id }) => id !== this.jobs.current?.id),
     )
-    this.todoPanel = createTodoPanel(document.querySelector('.play-side')!, {
+    this.todoPanel = createTodoPanel({
       todo: this.todo,
       far: ({ x, y }) => Math.hypot(x - this.man.x, y - this.man.y) / M,
       lead: ({ title, at }) => navigation.start(title, at!),
@@ -1944,6 +1948,27 @@ export class MapScene extends Scene {
     this.hud!.help(this.help())
   }
 
+  /** What is in the bag can have a button beside the map. */
+  private offerQuick() {
+    const { gear, fleet, play } = this
+    this.removeQuick = SHOWN.map((device) =>
+      addHandy({
+        id: device,
+        label: NAMES[device],
+        picture: () => copy(icon(device), 1),
+        on: () => gear.held === device,
+        run: () => {
+          if (!(POCKETS as readonly string[]).includes(device))
+            return play.hold(gear.held === device ? null : device)
+          // One tap to ride off, and one to pack it up again.
+          if (fleet.unpacked) return this.useGear()
+          play.hold(device)
+          this.useGear()
+        },
+      }),
+    )
+  }
+
   private grip() {
     this.gripping = true
     this.useGear()
@@ -2309,7 +2334,7 @@ export class MapScene extends Scene {
         : 'Das Pferd läuft mit. E: loslassen, hinten an einem Pferdeanhänger einladen'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. J: Aufgaben. K: Job übernehmen. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln, Blumen pflücken. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. P: Handy. J: Aufgaben. K: Job übernehmen. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln, Blumen pflücken. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -3171,6 +3196,7 @@ export class MapScene extends Scene {
     this.lens = undefined
     this.aloft.clear()
     this.ears.leave()
+    this.removeQuick.forEach((remove) => remove())
     this.todoPanel?.remove()
     this.todoPanel = undefined
     this.play.close()

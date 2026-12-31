@@ -942,6 +942,7 @@ test('nobody walks into a motorhome that another player has', () => {
     ride = { vehicle: fleet.vehicles.indexOf(home), angle: 0 }
   fleet.lend(new Map([[2, { ...walker(home.x, home.y), ride }]]), lookOf)
   expect(fleet.home(door)).toBeUndefined()
+})
 
 test('an off-roader pulls a small horse trailer, but nothing heavier', () => {
   const fleet = meadow(),
