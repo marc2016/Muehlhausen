@@ -2,6 +2,7 @@ import { type GameObjects, Scale, Scene, Scenes, type Types } from 'phaser'
 
 import { type Canvas, P, person } from './map/art'
 import { createHud, type Hud } from './map/hud'
+import { Life } from './map/life'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import { type Walker, walk } from './map/player'
 import { TextureStore } from './map/textures'
@@ -22,10 +23,13 @@ interface Shown {
 export class MapScene extends Scene {
   private map!: GameMap
   private man!: Walker
+  private life!: Life
   private store!: TextureStore
   private hud?: Hud
   private readonly ground = new Map<string, Shown>()
   private readonly things = new Map<object, Shown>()
+  /** Animals, passers-by and what they say. */
+  private readonly living = new Map<object, Shown>()
   private readonly steps = new Map<string, Canvas>()
   private figure!: Shown
   private keys!: Record<string, { isDown: boolean }>
@@ -68,6 +72,7 @@ export class MapScene extends Scene {
     })
     const { start } = this.map.world
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
+    this.life = new Life(this.map)
     this.store = new TextureStore(this.textures)
     this.figure = this.show(this.picture(), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
@@ -83,6 +88,7 @@ export class MapScene extends Scene {
     )
     this.placed.x = Infinity
     this.resize()
+    this.follow()
     this.scale.on(Scale.Events.RESIZE, this.resize, this)
     this.events.once(Scenes.Events.SHUTDOWN, this.close, this)
   }
@@ -94,8 +100,10 @@ export class MapScene extends Scene {
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
       walk(this.map, this.man, x, y, Math.min(left, 1 / 60))
+    this.life.update(Math.min(0.1, delta / 1000), this.man, this.view)
     this.drawFigure()
     this.follow()
+    this.drawLiving(this.life.view())
     this.drawGround()
     this.drawThings(time)
   }
@@ -173,19 +181,39 @@ export class MapScene extends Scene {
   }
 
   private drawFigure() {
-    const c = this.picture(),
-      { image } = this.figure
-    if (c !== this.figure.canvas) {
-      image.setTexture(this.store.take(c))
-      this.store.release(this.figure.canvas)
-      this.figure.canvas = c
+    const c = this.picture()
+    this.move(this.figure, {
+      c,
+      x: this.man.x - c.w / 2,
+      y: this.man.y + 1 - c.h,
+      base: this.man.y,
+    })
+  }
+
+  private drawLiving(items: Item[]) {
+    const gone = new Map(this.living)
+    for (const item of items) {
+      let shown = this.living.get(item.id)
+      if (!shown) this.living.set(item.id, (shown = this.showItem(item)))
+      this.move(shown, item)
+      gone.delete(item.id)
     }
-    image
-      .setPosition(
-        Math.floor((this.man.x - c.w / 2) * PX),
-        Math.floor((this.man.y + 1 - c.h) * PX),
-      )
-      .setDepth(this.man.y)
+    for (const [id, shown] of gone) {
+      this.hide(shown)
+      this.living.delete(id)
+    }
+  }
+
+  /** Gives something that moves its new place and picture. */
+  private move(shown: Shown, { c, x, y, base }: Omit<Item, 'id'>) {
+    if (c !== shown.canvas) {
+      shown.image.setTexture(this.store.take(c))
+      this.store.release(shown.canvas)
+      shown.canvas = c
+    }
+    shown.image
+      .setPosition(Math.floor(x * PX), Math.floor(y * PX))
+      .setDepth(base)
   }
 
   private drawGround() {
@@ -289,6 +317,7 @@ export class MapScene extends Scene {
     this.hud = undefined
     this.ground.clear()
     this.things.clear()
+    this.living.clear()
     this.store.clear()
   }
 }

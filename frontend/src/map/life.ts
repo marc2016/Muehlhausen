@@ -1,0 +1,143 @@
+import { Frog, type Home, homes } from './animals'
+import type { Canvas } from './art'
+import { bubble, Creature } from './creatures'
+import { type GameMap, type Item, M } from './map'
+import { type Corner, corners, Passer, PEOPLE } from './passers'
+import { fits, type Walker } from './player'
+
+/** A part of the map in units. */
+export interface View {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+/** So far outside the view animals wake up, and twice as far they are dropped. */
+const AWAKE = 20 * M
+/** How many passers-by there are, and how far outside the view they start and end. */
+const PASSERS = 14
+const NEAR = 5 * M
+const FAR = 50 * M
+
+const outside = (view: View, { x, y }: { x: number; y: number }) =>
+  Math.max(view.x - x, x - view.x - view.w, view.y - y, y - view.y - view.h)
+
+/** Everything that moves by itself near the player: animals and passers-by. */
+export class Life {
+  private readonly map: GameMap
+  private readonly random: () => number
+  private readonly homes: Home[]
+  private readonly corners: Corner[]
+  private readonly awake = new Map<Home, Creature[]>()
+  private passers: Passer[] = []
+  private readonly pictures = new Map<string, Canvas>()
+  /** The identity of each bubble, as long as its speaker lives. */
+  private readonly bubbles = new WeakMap<Creature, object>()
+  private opened = false
+
+  constructor(map: GameMap, random: () => number = Math.random) {
+    this.map = map
+    this.random = random
+    this.homes = homes(map)
+    this.corners = corners(map).filter(
+      (c) => c.lively && c.next.some((n) => n.lively),
+    )
+  }
+
+  get creatures(): Creature[] {
+    return [...[...this.awake.values()].flat(), ...this.passers]
+  }
+
+  /** Moves everything on by `seconds`. */
+  update(seconds: number, man: Walker, view: View) {
+    for (const home of this.homes) {
+      const far = outside(view, home)
+      if (far > AWAKE * 2) this.awake.delete(home)
+      else if (far < AWAKE && !this.awake.has(home))
+        this.awake.set(home, home.make(this.random))
+    }
+    this.passers = this.passers.filter((p) => outside(view, p) < FAR * 1.5)
+    this.invite(view)
+    for (const c of this.creatures) c.update(seconds, man)
+    this.pushAside(man)
+  }
+
+  /** The pictures of all who are awake, and of what they say. */
+  view(): Item[] {
+    return this.creatures.flatMap((c) => (c.gone ? [] : this.items(c)))
+  }
+
+  /** Lets new passers-by start at street corners, out of view once the map is open. */
+  private invite(view: View) {
+    if (this.passers.length >= PASSERS) return
+    const start = this.corners.filter((c) => {
+      const far = outside(view, c)
+      return far < FAR && (!this.opened || far > NEAR)
+    })
+    // Few corners mean few houses, and there fewer people walk.
+    const wanted = Math.min(PASSERS, Math.ceil(start.length / 2))
+    while (this.passers.length < wanted) {
+      const from = this.pick(start),
+        to = this.pick(from.next.filter((c) => c.lively)),
+        person = Math.floor(this.random() * PEOPLE.length),
+        passer = new Passer(this.map, this.random, from, to, person)
+      // Off the corner the start may be in view or blocked; the next picture tries again.
+      if (
+        !fits(this.map, passer.x, passer.y) ||
+        (this.opened && outside(view, passer) < NEAR)
+      )
+        break
+      this.passers.push(passer)
+    }
+    this.opened = true
+  }
+  private pick<T>(list: T[]): T {
+    return list[Math.floor(this.random() * list.length)]
+  }
+
+  /** Nobody walks through a cow or a passer-by. */
+  private pushAside(man: Walker) {
+    for (const c of this.creatures) {
+      const far = c.distance(man)
+      if (far >= c.girth) continue
+      const dx = far ? (man.x - c.x) / far : 1,
+        dy = far ? (man.y - c.y) / far : 0,
+        x = c.x + dx * c.girth,
+        y = c.y + dy * c.girth
+      if (fits(this.map, x, man.y)) man.x = x
+      if (fits(this.map, man.x, y)) man.y = y
+    }
+  }
+
+  private items(c: Creature): Item[] {
+    const picture = this.picture(c.look(), () => c.draw()),
+      up = c instanceof Frog ? c.height : 0,
+      list: Item[] = [
+        {
+          id: c,
+          c: picture,
+          x: c.x - picture.w / 2,
+          y: c.y + 1 - picture.h - up,
+          base: c.y,
+        },
+      ]
+    if (c.words) {
+      const words = this.picture(`"${c.words}`, () => bubble(c.words))
+      let id = this.bubbles.get(c)
+      if (!id) this.bubbles.set(c, (id = {}))
+      list.push({
+        id,
+        c: words,
+        x: c.x - words.w / 2,
+        y: c.y - picture.h - words.h,
+        base: 1e7,
+      })
+    }
+    return list
+  }
+  private picture(key: string, draw: () => Canvas) {
+    let c = this.pictures.get(key)
+    if (!c) this.pictures.set(key, (c = draw()))
+    return c
+  }
+}
