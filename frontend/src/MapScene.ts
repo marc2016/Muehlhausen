@@ -6,10 +6,12 @@ import { type Canvas, type Look, P, person, SEASONS } from './map/art'
 import { createClock, type Moment, momentOf } from './map/calendar'
 import { Fireworks } from './map/fireworks'
 import { createHud, type Hud } from './map/hud'
-import { Life } from './map/life'
+import { Life, SAID } from './map/life'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import { fits, type Walker, walk } from './map/player'
+import { reduce } from './map/reduce'
 import { TextureStore } from './map/textures'
+import { PX, type Zoom, zooms } from './map/zoom'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
 import { Connection } from './online/connection'
@@ -18,15 +20,18 @@ import { Play } from './play/play'
 import { FONT } from './TitleScene'
 import { Fleet } from './vehicles/fleet'
 
-/** The map is drawn with two pixels per unit. */
-const PX = 2
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
+/** Milliseconds of each picture for drawing what a wide view still lacks. */
+const BUDGET = 11
+/** Two fingers have to move this much apart or together for the next step. */
+const PINCH = 1.4
 const IMAGES = ['land', 'edges', 'walks', 'height'] as const
 
 interface Shown {
   canvas: Canvas
   image: GameObjects.Image
+  coarse: number
 }
 
 /** The village: the player walks through the map by keyboard or touch. */
@@ -46,8 +51,9 @@ export class MapScene extends Scene {
   private readonly things = new Map<object, Shown>()
   /** Animals, passers-by and what they say. */
   private readonly living = new Map<object, Shown>()
-  private readonly steps = new Map<string, Canvas>()
+  private readonly poses = new Map<string, Canvas>()
   private figure!: Shown
+  private overview!: Shown
   private keys!: Keys
   private failed = false
   /** The part of the map in view, in units. */
@@ -63,6 +69,12 @@ export class MapScene extends Scene {
   private dark!: GameObjects.Rectangle
   private glow!: GameObjects.Graphics
   private current!: GameObjects.Graphics
+  private steps: Zoom[] = [{ coarse: 1, size: 1 }]
+  /** Which of the steps is shown; 0 is the nearest. */
+  private step = 0
+  private pinch = 0
+  private wheel = { sum: 0, at: 0 }
+  private until = 0
 
   constructor() {
     super('map')
@@ -104,6 +116,7 @@ export class MapScene extends Scene {
     this.figure = this.show(this.picture(P.du, this.man), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
     this.current = this.add.graphics().setDepth(-0.5)
+    this.showOverview()
     this.fleet = new Fleet(this, this.store, this.map, world)
     this.life = new Life(this.map, this.fleet)
     // Above everything on the ground: the night and the lights in it.
@@ -120,7 +133,9 @@ export class MapScene extends Scene {
     this.input.addPointer(1)
     this.keys = walkKeys(this.input)
     this.input.keyboard!.on('keydown-E', this.act, this)
-    this.hud = createHud(this.help())
+    this.input.keyboard!.on('keydown', this.zoomKey, this)
+    this.input.on('wheel', this.zoomWheel, this)
+    this.hud = createHud(this.help(), (by) => this.zoom(by))
     this.nextLook = 0
     this.hud.online(null)
     this.online = new Connection((players, self) => {
@@ -140,6 +155,8 @@ export class MapScene extends Scene {
 
   update(time: number, delta: number) {
     if (!this.hud) return
+    this.until = performance.now() + BUDGET
+    this.zoomFingers()
     const [x, y] = direction(this.input, this.keys)
     if (x || y) this.hud.hideHelp()
     this.settle()
@@ -161,7 +178,7 @@ export class MapScene extends Scene {
     this.figure.image.setVisible(!this.fleet.driven)
     this.drawGuests()
     this.follow()
-    this.fleet.draw(this.view)
+    this.fleet.draw(this.view, this.coarse)
     this.drawLiving(this.life.view())
     this.drawGround()
     this.drawCurrent(time)
@@ -180,6 +197,8 @@ export class MapScene extends Scene {
     this.hud!.day(SEASONS[season].n, greeting)
     if (season === before.season && advent === before.advent) return
     this.map.setSeason(season, advent)
+    this.hide(this.overview)
+    this.showOverview()
     for (const shown of [...this.ground.values(), ...this.things.values()])
       this.hide(shown)
     this.ground.clear()
@@ -191,6 +210,8 @@ export class MapScene extends Scene {
   private drawCurrent(time: number) {
     const { view, current } = this
     current.clear()
+    // From far away the strokes are too fine to see.
+    if (this.coarse > 1) return
     this.map.ripples(
       time / 1000,
       view.x,
@@ -296,8 +317,8 @@ export class MapScene extends Scene {
         ? 'Finger ziehen zum Fahren, entgegen der Fahrt: bremsen und zurück'
         : 'Fahren: Pfeiltasten oder WASD. Gegenrichtung: bremsen und zurück. E: aussteigen'
     return touch
-      ? 'Finger ziehen zum Laufen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. E: am Auto einsteigen. Durch Haustüren geht es hinein.'
+      ? 'Finger ziehen zum Laufen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. E: am Auto einsteigen. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -347,22 +368,79 @@ export class MapScene extends Scene {
       .setOrigin(0.5)
   }
 
-  /** Pixels stay whole: one pixel of the art is a whole number of the screen's. */
+  private get coarse() {
+    return this.steps[this.step].coarse
+  }
+
   private resize() {
+    const { width, height } = this.scale
+    this.steps = zooms(width, height, devicePixelRatio)
+    this.zoom(0)
+  }
+
+  /** Goes so many steps out, or in if negative. */
+  private zoom(by: number) {
     const { width, height } = this.scale,
-      zoom = Math.max(1, Math.round(Math.max(width / 640, height / 420) / PX))
+      last = this.steps.length - 1
+    this.step = Math.max(0, Math.min(last, this.step + by))
+    const { coarse, size } = this.steps[this.step],
+      zoom = size / coarse
     this.cameras.main.setOrigin(0, 0).setZoom(zoom)
     this.view.w = Math.ceil(width / zoom / PX)
     this.view.h = Math.ceil(height / zoom / PX)
     this.placed.x = Infinity
+    this.hud?.zoom(this.step > 0, this.step < last)
+  }
+
+  private zoomKey({ key, ctrlKey, metaKey }: KeyboardEvent) {
+    // With these the browser zooms the page.
+    if (ctrlKey || metaKey) return
+    if (key === '+' || key === '=') this.zoom(-1)
+    if (key === '-') this.zoom(1)
+  }
+
+  /** A notch of a wheel is one step; a touchpad sends many small ones. */
+  private zoomWheel(
+    _pointer: unknown,
+    _over: unknown,
+    _dx: number,
+    dy: number,
+  ) {
+    const { wheel } = this,
+      now = performance.now()
+    if (now - wheel.at > 250) wheel.sum = 0
+    wheel.at = now
+    wheel.sum += dy
+    if (Math.abs(wheel.sum) < 60) return
+    this.zoom(Math.sign(wheel.sum))
+    // The rest of the same swipe has to come this far again.
+    wheel.sum = -Math.sign(wheel.sum) * 60
+  }
+
+  private zoomFingers() {
+    const { pointer1: a, pointer2: b } = this.input
+    if (!a?.isDown || !b?.isDown) {
+      this.pinch = 0
+      return
+    }
+    const apart = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y))
+    if (!this.pinch) this.pinch = apart
+    const by = apart / this.pinch
+    if (by < PINCH && by > 1 / PINCH) return
+    this.zoom(by > 1 ? -1 : 1)
+    this.pinch = apart
+  }
+
+  /** The nearest whole pixel of the picture, in pixels of the art. */
+  private snap(units: number) {
+    return Math.floor((units * PX) / this.coarse) * this.coarse
   }
 
   /** Keeps the player in the middle, but shows nothing beyond the map. */
   private follow() {
     const { map, man, view } = this,
       at = (middle: number, seen: number, all: number) =>
-        Math.floor(Math.max(0, Math.min(all - seen, middle - seen / 2)) * PX) /
-        PX
+        this.snap(Math.max(0, Math.min(all - seen, middle - seen / 2))) / PX
     view.x = at(man.x, view.w, map.W * M)
     view.y = at(man.y - 12, view.h, map.H * M)
     this.cameras.main.setScroll(view.x * PX, view.y * PX)
@@ -371,8 +449,8 @@ export class MapScene extends Scene {
   private picture(look: Look, man: Walker) {
     const f = Math.floor(man.step) % 4,
       key = `${Object.values(look).join()}${man.side}${f}`
-    let c = this.steps.get(key)
-    if (!c) this.steps.set(key, (c = person(look, man.side, f)))
+    let c = this.poses.get(key)
+    if (!c) this.poses.set(key, (c = person(look, man.side, f)))
     return c
   }
 
@@ -408,6 +486,8 @@ export class MapScene extends Scene {
   private drawLiving(items: Item[]) {
     const gone = new Map(this.living)
     for (const item of items) {
+      // Too small to read from further away.
+      if (this.coarse > 1 && item.base === SAID) continue
       let shown = this.living.get(item.id)
       if (!shown) this.living.set(item.id, (shown = this.showItem(item)))
       this.put(shown, item)
@@ -421,13 +501,15 @@ export class MapScene extends Scene {
 
   /** Gives something that moves its new place and picture. */
   private put(shown: Shown, { c, x, y, base }: Omit<Item, 'id'>) {
-    if (c !== shown.canvas) {
-      shown.image.setTexture(this.store.take(c))
+    const small = reduce(c, this.coarse)
+    if (small !== shown.canvas) {
+      shown.image.setTexture(this.store.take(small))
       this.store.release(shown.canvas)
-      shown.canvas = c
+      shown.canvas = small
     }
     shown.image
-      .setPosition(Math.floor(x * PX), Math.floor(y * PX))
+      .setScale(this.coarse)
+      .setPosition(this.snap(x), this.snap(y))
       .setDepth(base)
   }
 
@@ -440,27 +522,41 @@ export class MapScene extends Scene {
         v0 = Math.max(0, Math.floor(view.y / CHUNK) - border),
         u1 = Math.min(columns, Math.ceil((view.x + view.w) / CHUNK) + border),
         v1 = Math.min(rows, Math.ceil((view.y + view.h) / CHUNK) + border)
+      const all: [number, number][] = []
       for (let v = v0; v < v1; v++)
-        for (let u = u0; u < u1; u++) if (visit(u, v)) return
+        for (let u = u0; u < u1; u++) all.push([u, v])
+      // From the middle, where the player is, to the edges.
+      const x = (view.x + view.w / 2) / CHUNK - 0.5,
+        y = (view.y + view.h / 2) / CHUNK - 0.5,
+        far = ([u, v]: [number, number]) => Math.hypot(u - x, v - y)
+      all.sort((a, b) => far(a) - far(b))
+      for (const [u, v] of all) if (visit(u, v)) return
     }
+    const { coarse } = this
     const add = (u: number, v: number) => {
-      const key = `${u},${v}`
+      const key = `${u},${v},${coarse}`
       if (this.ground.has(key)) return false
-      const shown = this.show(map.chunk(u, v), u * CHUNK, v * CHUNK)
+      const shown = this.show(map.chunk(u, v, coarse), u * CHUNK, v * CHUNK)
       shown.image.setDepth(-1)
       this.ground.set(key, shown)
       return true
     }
+    let whole = true,
+      drawn = false
     each(0, (u, v) => {
-      add(u, v)
-      return false
+      // A wide view fills up over some pictures, by one piece each at the least.
+      whole = coarse === 1 || !drawn || performance.now() < this.until
+      if (whole && add(u, v)) drawn = true
+      return !whole
     })
     // What comes next is drawn ahead, one piece every few frames.
-    if (++this.frame % 4 === 0) each(1, add)
+    if (whole && ++this.frame % 4 === 0) each(1, add)
     for (const [key, shown] of this.ground) {
       const [u, v] = key.split(',').map((n) => +n * CHUNK),
         far = 3 * CHUNK
+      if (shown.coarse !== coarse) shown.image.setDepth(-2)
       if (
+        (whole && shown.coarse !== coarse) ||
         u < view.x - far ||
         v < view.y - far ||
         u > view.x + view.w + far ||
@@ -474,30 +570,39 @@ export class MapScene extends Scene {
 
   /** Puts what stands near the view into the scene and takes the rest out. */
   private drawThings(time: number) {
-    const { view, placed, map } = this
+    const { view, placed, map, coarse } = this,
+      margin = MARGIN * coarse
     if (
       time < placed.next &&
-      Math.abs(view.x - placed.x) < MARGIN / 2 &&
-      Math.abs(view.y - placed.y) < MARGIN / 2
+      Math.abs(view.x - placed.x) < margin / 2 &&
+      Math.abs(view.y - placed.y) < margin / 2
     )
       return
     this.placed = { x: view.x, y: view.y, next: time + 250 }
     const gone = new Map(this.things)
     const part = [
-      view.x - MARGIN,
-      view.y - MARGIN,
-      view.w + MARGIN * 2,
-      view.h + MARGIN * 2,
+      view.x - margin,
+      view.y - margin,
+      view.w + margin * 2,
+      view.h + margin * 2,
     ] as const
-    for (const item of [...map.view(...part), ...this.play.items(...part)]) {
+    const until = Math.max(this.until, performance.now() + 2)
+    for (const item of [
+      ...map.view(...part, coarse, until),
+      ...this.play
+        .items(...part)
+        .map((item) => ({ ...item, c: reduce(item.c, coarse) })),
+    ]) {
       const shown = this.things.get(item.id)
-      // Traffic lights change their picture.
-      if (shown?.canvas === item.c) gone.delete(item.id)
-      else {
-        if (shown) this.hide(shown)
-        gone.delete(item.id)
-        this.things.set(item.id, this.showItem(item))
+      gone.delete(item.id)
+      if (item.late) {
+        this.placed.next = 0
+        continue
       }
+      // Traffic lights change their picture.
+      if (shown?.canvas === item.c) continue
+      if (shown) this.hide(shown)
+      this.things.set(item.id, this.showItem(item))
     }
     for (const [id, shown] of gone) {
       this.hide(shown)
@@ -522,6 +627,12 @@ export class MapScene extends Scene {
     }
   }
 
+  /** Seen for a moment where a wide view is not drawn yet. */
+  private showOverview() {
+    this.overview = this.show(this.map.overview(), 0, 0)
+    this.overview.image.setDepth(-3)
+  }
+
   private showItem(item: Item) {
     const shown = this.show(item.c, item.x, item.y)
     shown.image.setDepth(item.base)
@@ -529,10 +640,16 @@ export class MapScene extends Scene {
   }
 
   private show(canvas: Canvas, x: number, y: number): Shown {
-    const image = this.add
-      .image(x * PX, y * PX, this.store.take(canvas))
-      .setOrigin(0, 0)
-    return { canvas, image }
+    const coarse = Math.round((canvas.w * PX) / canvas.width),
+      image = this.add
+        .image(
+          Math.floor((x * PX) / coarse) * coarse,
+          Math.floor((y * PX) / coarse) * coarse,
+          this.store.take(canvas),
+        )
+        .setScale(coarse)
+        .setOrigin(0, 0)
+    return { canvas, image, coarse }
   }
 
   private hide({ canvas, image }: Shown) {
@@ -550,6 +667,8 @@ export class MapScene extends Scene {
     this.others.receive([], null, 0)
     this.guests.clear()
     this.removeNotes?.()
+    this.input.keyboard?.off('keydown', this.zoomKey, this)
+    this.input.off('wheel', this.zoomWheel, this)
     this.hud?.remove()
     this.hud = undefined
     this.ground.clear()

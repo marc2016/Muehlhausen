@@ -1,9 +1,11 @@
 import type { GameObjects, Scene } from 'phaser'
 
-import { hash, LACK } from '../map/art'
+import { type Canvas, hash, LACK } from '../map/art'
 import { type GameMap, M, type World } from '../map/map'
 import { fits, type Walker } from '../map/player'
+import { reduce } from '../map/reduce'
 import type { TextureStore } from '../map/textures'
+import { PX } from '../map/zoom'
 import { CAR, CAR_MODELS } from './car'
 import {
   distance,
@@ -16,7 +18,6 @@ import {
 } from './drive'
 import { HEADINGS, paint, type Picture, type Tones } from './model'
 
-const PX = 2
 /** From this far away the player can get in, in units. */
 const REACH = 20
 /** Slower than this the player can get out. */
@@ -83,7 +84,7 @@ export class Fleet implements Ground {
   private readonly pictures = new Map<string, Picture>()
   private readonly shown = new Map<
     Vehicle,
-    { image: GameObjects.Image; picture: Picture }
+    { image: GameObjects.Image; canvas: Canvas }
   >()
   private readonly scene: Scene
   private readonly store: TextureStore
@@ -172,7 +173,8 @@ export class Fleet implements Ground {
   }
 
   /** Shows the vehicles in this part of the map, in units. */
-  draw(view: { x: number; y: number; w: number; h: number }) {
+  draw(view: { x: number; y: number; w: number; h: number }, coarse: number) {
+    const snap = (units: number) => Math.floor((units * PX) / coarse) * coarse
     const border = 60
     for (const v of this.vehicles) {
       const shown = this.shown.get(v),
@@ -184,26 +186,25 @@ export class Fleet implements Ground {
       if (!seen) {
         if (shown) {
           shown.image.destroy()
-          this.store.release(shown.picture.canvas)
+          this.store.release(shown.canvas)
           this.shown.delete(v)
         }
         continue
       }
-      const picture = this.picture(v)
+      const picture = this.picture(v),
+        canvas = reduce(picture.canvas, coarse)
       let image = shown?.image
-      if (picture !== shown?.picture) {
-        const key = this.store.take(picture.canvas)
+      if (canvas !== shown?.canvas) {
+        const key = this.store.take(canvas)
         image = image
           ? image.setTexture(key)
           : this.scene.add.image(0, 0, key).setOrigin(0, 0)
-        if (shown) this.store.release(shown.picture.canvas)
-        this.shown.set(v, { image, picture })
+        if (shown) this.store.release(shown.canvas)
+        this.shown.set(v, { image, canvas })
       }
       image!
-        .setPosition(
-          Math.floor((v.x - picture.dx) * PX),
-          Math.floor((v.y - picture.dy) * PX),
-        )
+        .setScale(coarse)
+        .setPosition(snap(v.x - picture.dx), snap(v.y - picture.dy))
         .setDepth(v.y)
     }
   }
