@@ -6,4 +6,4 @@
 
 ## Workflow follow-up
 
-- Archive the change in the pull request. The issue stays open until the owner has measured on a real device.
+- Archive the change in the pull request that closes #320. Measuring on a real device is #365.

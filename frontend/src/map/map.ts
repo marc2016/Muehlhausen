@@ -2634,6 +2634,8 @@ export class GameMap {
     this.coarse = coarse
     this.until = until
     const found = new Map<Placed, Item>(),
+      // Many who move stand near the same things; each is looked up once.
+      seen = new Map<Placed, Item>(),
       // Those who move are somewhere else until this is worked out again.
       edge = coarse
     for (const { base, ...box } of boxes) {
@@ -2648,7 +2650,8 @@ export class GameMap {
             if (o.base <= base || topOf(o) > y + h) continue
             const [x0, x1] = extent(o)
             if (x1 < x || x0 > x + w || !this.shows(o)) continue
-            const item = found.get(o) ?? this.item(o)
+            let item = seen.get(o)
+            if (!item) seen.set(o, (item = this.item(o)))
             if (item.late) {
               found.set(o, item)
               continue
