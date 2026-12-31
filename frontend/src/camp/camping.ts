@@ -2,7 +2,7 @@ import type { Canvas } from '../map/art'
 import type { GameMap } from '../map/map'
 import { M } from '../map/map'
 import type { Walker } from '../map/player'
-import { campingGear, fillBasket, FOODS } from '../play/pantry'
+import { campingGear, FOODS } from '../play/pantry'
 import type { Game } from '../play/game'
 import type { Effect } from '../sound/effects'
 import {
@@ -114,6 +114,7 @@ export class Camping {
         tent,
         colour,
         ...(burns > this.now() && { fire: true as const }),
+        ...(!campingGear(this.around.game()).stove && { bare: true as const }),
       }
     )
   }
@@ -186,8 +187,14 @@ export class Camping {
           deeds.push({ label: 'Sterne', run: () => this.stars() })
         return deeds
       }
-      if (atStove(camp, man) && campingGear(around.game()).stove)
-        deeds.push({ label: 'Kochen', run: () => this.choose(false) })
+      if (atStove(camp, man) && (mine || !camp.bare))
+        deeds.push({
+          label: 'Kochen',
+          run: () =>
+            camp.bare
+              ? around.say('Einen Campingkocher bekommst du im Dorfladen.')
+              : this.choose(false),
+        })
       if (atTent(camp, man))
         deeds.push({ label: 'Schlafen', run: () => this.start(POSES.sleep) })
       if (atTent(camp, man) && mine)
@@ -203,7 +210,9 @@ export class Camping {
   open() {
     if (this.busy) return
     if (!campingGear(this.around.game()).tent)
-      return this.around.say('Du hast noch kein Zelt.')
+      return this.around.say(
+        'Du hast noch kein Zelt. Im Dorfladen in der Bruchstraße gibt es eins.',
+      )
     this.closeDialog?.()
     const { saved } = this
     this.closeDialog = chooseTent(
@@ -242,11 +251,10 @@ export class Camping {
     }
     saved.at = at
     delete saved.burns
-    fillBasket(around.game())
     Object.assign(around.man, yardOf(at), { side: 0, step: 0, air: 0 })
     around.keep()
     around.sound('pitch')
-    around.say('Dein Lager steht. Der Vorratskorb ist gefüllt.')
+    around.say('Dein Lager steht. Essen dafür gibt es im Dorfladen.')
   }
 
   private strike() {

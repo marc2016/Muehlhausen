@@ -5,6 +5,7 @@ import { mk } from './art'
 import type { Lamp } from './darkness'
 import type { View } from './life'
 import { type GameMap, type Item, M, type Point } from './map'
+import type { Closing } from './rounds'
 
 interface Train {
   wagons: Wagon[]
@@ -36,6 +37,8 @@ const SIDE = 13
 const JUMP = 0.12
 /** How fast people and vehicles are moved aside at the least. */
 const PUSH = 170
+/** A crossing is closed so many seconds before and after a train. */
+const LEEWAY = 1.5
 /** Bogies are so far from the ends of a wagon. */
 const BOGIE = 15
 /** A train whistles so many seconds before a crossing or the player. */
@@ -125,13 +128,35 @@ export interface Part {
 }
 
 /** Where a part reaches from its middle, seen in the direction (u, v). */
-function reach({ angle = 0, size }: Part, u: number, v: number) {
+export function reach({ angle = 0, size }: Part, u: number, v: number) {
   if (!size) return [6, 6]
   const c = Math.abs(Math.cos(angle) * u + Math.sin(angle) * v),
     s = Math.abs(Math.sin(angle) * u - Math.cos(angle) * v),
     a = size.length / 2,
     b = size.width / 2
   return [c * a + s * b, s * a + c * b]
+}
+
+/**
+ * A step to one of two sides, given as ways to the right of the direction
+ * (u, v). It goes to the nearer side where there is room.
+ */
+export function sidestep(
+  sides: [number, number],
+  u: number,
+  v: number,
+  seconds: number,
+  free: (dx: number, dy: number) => boolean,
+): [number, number] | null {
+  for (const way of sides.sort((a, b) => Math.abs(a) - Math.abs(b)))
+    for (let more = 0; more <= 64; more += 8) {
+      const whole = way + Math.sign(way) * more
+      if (!free(-v * whole, u * whole)) continue
+      const step = Math.max(PUSH, Math.abs(whole) / JUMP) * seconds,
+        now = Math.sign(whole) * Math.min(Math.abs(whole), step)
+      return [-v * now, u * now]
+    }
+  return null
 }
 
 /** Where the middle of each wagon is, if it is on the map. */
@@ -216,6 +241,32 @@ export class Trains {
     }
   }
 
+  /** When trains are at each level crossing, within the timetable. */
+  closings(): Closing[] {
+    const out: Closing[] = []
+    this.crossings.forEach((list, n) => {
+      for (const c of list) {
+        const [x, y] = this.tracks[n].point(c),
+          busy = TIMETABLE.filter(({ track }) => track === n).map(
+            ({ at, train }): [number, number] => [
+              at + c / train.speed - LEEWAY,
+              at + (c + train.long) / train.speed + LEEWAY,
+            ],
+          ),
+          // The other track of the same crossing
+          same = out.find((o) => Math.hypot(o.x - x, o.y - y) < 12 * M)
+        if (!same) {
+          out.push({ x, y, busy, period: PERIOD })
+          continue
+        }
+        same.x = (same.x + x) / 2
+        same.y = (same.y + y) / 2
+        same.busy.push(...busy)
+      }
+    })
+    return out
+  }
+
   /** How far the nearest train is, and in which direction along x. */
   near({ x, y }: Part): { far: number; dx: number } | null {
     let best: { far: number; dx: number } | null = null
@@ -264,17 +315,8 @@ export class Trains {
         right <= -SIDE
       )
         continue
-      const ways = [SIDE - left, -SIDE - right].sort(
-        (a, b) => Math.abs(a) - Math.abs(b),
-      )
-      for (const way of ways)
-        for (let more = 0; more <= 64; more += 8) {
-          const whole = way + Math.sign(way) * more
-          if (!free(-v * whole, u * whole)) continue
-          const step = Math.max(PUSH, Math.abs(whole) / JUMP) * seconds,
-            now = Math.sign(whole) * Math.min(Math.abs(whole), step)
-          return [-v * now, u * now]
-        }
+      const way = sidestep([SIDE - left, -SIDE - right], u, v, seconds, free)
+      if (way) return way
     }
     return null
   }
