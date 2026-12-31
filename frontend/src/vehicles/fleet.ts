@@ -487,6 +487,16 @@ export class Fleet implements Ground {
         yield v
   }
 
+  /** Everything that somebody else drives, and how fast. */
+  *running(): Iterable<{ vehicle: Vehicle; speed: number }> {
+    const { ridden } = this
+    for (const [vehicle, { driver, pace }] of this.lent)
+      if (driver !== undefined && vehicle !== ridden)
+        yield { vehicle, speed: pace }
+    for (const vehicle of this.hired.keys())
+      if (vehicle !== ridden) yield { vehicle, speed: vehicle.speed }
+  }
+
   /** The sweepers that other players drive. */
   get sweepersOfOthers(): Vehicle[] {
     return [...this.lent.keys()].filter(({ kind }) => kind === 'sweeper')
