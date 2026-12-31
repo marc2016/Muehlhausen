@@ -5,6 +5,8 @@ import { closeAccount, wantsAdmin } from './account/panel'
 import { createAdminMenu } from './admin/menu'
 import { timePart } from './admin/time'
 import { direction, held, type Keys, walkKeys } from './controls'
+import { meter } from './debug/meter'
+import { createDebug, type Debug } from './debug/panel'
 import type { Visit } from './HouseScene'
 import { type Canvas, type Look, P, person, SEASONS } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
@@ -107,6 +109,8 @@ export class MapScene extends Scene {
   private hud?: Hud
   private play!: Play
   private online?: Connection
+  /** How many are online, or null without a connection. */
+  private players: number | null = null
   private readonly others = new Others()
   /** Where the others are in this frame. */
   private walkers = new Map<number, Guest>()
@@ -115,6 +119,7 @@ export class MapScene extends Scene {
   private readonly guests = new Map<number, Shown>()
   private removeNotes?: () => void
   private removeMenu?: () => void
+  private debug?: Debug
   private readonly ground = new Map<string, Shown>()
   private readonly things = new Map<object, Shown>()
   /** Animals, passers-by and what they say. */
@@ -241,7 +246,8 @@ export class MapScene extends Scene {
     if (session.account)
       this.online = new Connection(
         (players, self) => {
-          this.hud?.online(players && players.length)
+          this.players = players && players.length
+          this.hud?.online(this.players)
           this.others.receive(players ?? [], self, performance.now())
         },
         () => location.reload(),
@@ -274,9 +280,12 @@ export class MapScene extends Scene {
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
       this.move(x, y, Math.min(left, 1 / 60))
+    meter.mark('Bewegung')
     this.runTrains(Math.min(0.1, delta / 1000))
+    meter.mark('Fahrzeuge')
     if (y < -Math.abs(x) && this.goIn()) return
     this.offer()
+    meter.mark('Bewegung')
     this.life.update(
       Math.min(0.1, delta / 1000),
       // Nobody pushes someone off a bench.
@@ -284,6 +293,7 @@ export class MapScene extends Scene {
       this.view,
       this.fleet.flying ? null : this.fleet.driven,
     )
+    meter.mark('Tiere und Passanten')
     this.lookAtClock(time)
     this.play.update()
     this.ears.update(
@@ -300,15 +310,19 @@ export class MapScene extends Scene {
     this.walkers = this.others.at(performance.now())
     this.drawGuests()
     this.follow()
+    meter.mark('Übriges Spiel')
     this.workFields(time)
     this.fleet.draw(this.view, this.coarse)
-    this.drawMoving(
-      [...this.life.view(), ...this.trains.view(this.view)],
-      this.living,
-    )
+    // The pictures of the cars are drawn here when a train first comes into view.
+    const trains = this.trains.view(this.view)
+    meter.mark('Fahrzeuge')
+    this.drawMoving([...this.life.view(), ...trains], this.living)
     this.drawSanta(delta)
+    meter.mark('Tiere und Passanten')
     this.drawGround()
+    meter.mark('Boden')
     this.drawCurrent(time)
+    meter.mark('Licht, Wasser, Schnee')
     this.drawThings(time)
     this.undergrowth.update(
       time,
@@ -317,9 +331,12 @@ export class MapScene extends Scene {
       this.coarse,
       this.man,
     )
+    meter.mark('Häuser und Dinge')
     this.drawSnow(delta)
     this.drawLights(delta)
+    meter.mark('Licht, Wasser, Schnee')
     this.hud.around(this.map, this.man.x, this.man.y, this.signs())
+    meter.mark('Minikarte')
   }
 
   /** Moves the trains on, and everyone else off their tracks. */
@@ -346,8 +363,12 @@ export class MapScene extends Scene {
   private admin() {
     if (!this.hud) return
     this.hud.teleport((x, y) => this.teleport(x, y))
+    this.debug = createDebug(document.querySelector('.hud')!, this.game, () =>
+      this.running(),
+    )
     this.removeMenu = createAdminMenu(document.querySelector('.hud-place')!, [
       timePart(this.clock, () => (this.nextLook = 0)),
+      this.debug.part,
     ])
   }
 
@@ -1077,6 +1098,20 @@ export class MapScene extends Scene {
     }
   }
 
+  /** What the debug display shows about the village. */
+  private running() {
+    const { street, x, y } = this.here(),
+      { count, bytes } = this.store.size
+    return {
+      street,
+      place: `${street}, x ${Math.round(x)} m, y ${Math.round(y)} m`,
+      textures: count,
+      memory: bytes,
+      zoom: `${this.step + 1} von ${this.steps.length}`,
+      players: this.players,
+    }
+  }
+
   /** Seen for a moment where a wide view is not drawn yet. */
   private showOverview() {
     this.overview = this.show(this.map.overview(), 0, 0)
@@ -1120,11 +1155,14 @@ export class MapScene extends Scene {
     this.play.close()
     this.online?.close()
     this.online = undefined
+    this.players = null
     this.others.receive([], null, 0)
     this.guests.clear()
     this.removeNotes?.()
     this.removeMenu?.()
     this.removeMenu = undefined
+    this.debug?.remove()
+    this.debug = undefined
     this.dark.remove()
     closeAccount()
     this.input.keyboard?.off('keydown', this.zoomKey, this)

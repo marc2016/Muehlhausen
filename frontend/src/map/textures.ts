@@ -37,6 +37,14 @@ export class TextureStore {
     this.textures.remove(entry.key)
   }
 
+  /** The pictures in use and what they take of the graphics memory. */
+  get size() {
+    let bytes = 0
+    for (const { width, height } of this.used.keys())
+      bytes += width * height * 4
+    return { count: this.used.size, bytes }
+  }
+
   clear() {
     for (const { key } of this.used.values()) this.textures.remove(key)
     this.used.clear()
