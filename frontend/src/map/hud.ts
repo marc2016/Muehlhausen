@@ -2,7 +2,10 @@
 export interface Hud {
   /** Where the player is: the street and the height above the sea. */
   place(street: string, height: number): void
+  help(text: string): void
   hideHelp(): void
+  /** Shows a button for what the player can do here, or none. */
+  action(label: string | null, run?: () => void): void
   remove(): void
 }
 
@@ -12,6 +15,7 @@ export function createHud(help: string): Hud {
   hud.innerHTML = `
     <div class="hud-place"><strong aria-live="polite"></strong><span></span></div>
     <div class="hud-help"></div>
+    <button class="hud-action" type="button" hidden></button>
     <div class="hud-credit">
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
       · Geobasis NRW · EU-DEM, SRTM
@@ -20,11 +24,27 @@ export function createHud(help: string): Hud {
     (selector) => hud.querySelector<HTMLElement>(selector)!,
   )
   tip.textContent = help
+  const button = hud.querySelector('button')!
+  let act: (() => void) | undefined
+  button.addEventListener('click', () => {
+    act?.()
+    // Otherwise the space bar would press it again.
+    button.blur()
+  })
   document.body.append(hud)
   return {
     place(name, metres) {
       if (street.textContent !== name) street.textContent = name
       height.textContent = `${Math.round(metres)} m ü. NHN`
+    },
+    help(text) {
+      tip.textContent = text
+      tip.hidden = false
+    },
+    action(label, run) {
+      act = run
+      if (label && button.textContent !== label) button.textContent = label
+      button.hidden = !label
     },
     hideHelp: () => (tip.hidden = true),
     remove: () => hud.remove(),

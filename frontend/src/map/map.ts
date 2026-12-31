@@ -72,6 +72,8 @@ export interface World {
   height: number
   lowest: number
   start: { x: number; y: number }
+  /** Where the first car stands, beside the start. */
+  car?: { x: number; y: number }
   land: string[]
   buildings: Building[]
   things: Thing[]

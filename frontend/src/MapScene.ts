@@ -6,6 +6,7 @@ import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import { type Walker, walk } from './map/player'
 import { TextureStore } from './map/textures'
 import { FONT } from './TitleScene'
+import { Fleet } from './vehicles/fleet'
 
 /** The map is drawn with two pixels per unit. */
 const PX = 2
@@ -23,6 +24,7 @@ export class MapScene extends Scene {
   private map!: GameMap
   private man!: Walker
   private store!: TextureStore
+  private fleet!: Fleet
   private hud?: Hud
   private readonly ground = new Map<string, Shown>()
   private readonly things = new Map<object, Shown>()
@@ -60,27 +62,25 @@ export class MapScene extends Scene {
     const [land, edges, walks, heights] = IMAGES.map((name) =>
       this.pixels(name),
     )
-    this.map = new GameMap(this.cache.json.get('world') as World, {
-      land,
-      edges,
-      walks,
-      heights,
-    })
+    const world = this.cache.json.get('world') as World
+    this.map = new GameMap(
+      // Parked cars can be driven, so they are not part of the map.
+      { ...world, things: world.things.filter(([kind]) => kind !== 'car') },
+      { land, edges, walks, heights },
+    )
     const { start } = this.map.world
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
     this.store = new TextureStore(this.textures)
     this.figure = this.show(this.picture(), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
+    this.fleet = new Fleet(this, this.store, this.map, world)
 
     this.input.addPointer(1)
     this.keys = this.input.keyboard!.addKeys(
       'UP,DOWN,LEFT,RIGHT,W,A,S,D',
     ) as Types.Input.Keyboard.CursorKeys & Record<string, { isDown: boolean }>
-    this.hud = createHud(
-      matchMedia('(pointer: coarse)').matches
-        ? 'Finger ziehen zum Laufen'
-        : 'Laufen: Pfeiltasten oder WASD',
-    )
+    this.input.keyboard!.on('keydown-E', this.act, this)
+    this.hud = createHud(this.help())
     this.placed.x = Infinity
     this.resize()
     this.scale.on(Scale.Events.RESIZE, this.resize, this)
@@ -93,11 +93,51 @@ export class MapScene extends Scene {
     if (x || y) this.hud.hideHelp()
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
-      walk(this.map, this.man, x, y, Math.min(left, 1 / 60))
+      this.move(x, y, Math.min(left, 1 / 60))
+    this.offer()
     this.drawFigure()
     this.follow()
+    this.fleet.draw(this.view)
     this.drawGround()
     this.drawThings(time)
+  }
+
+  private move(x: number, y: number, seconds: number) {
+    const { fleet, man } = this
+    if (!fleet.driven) return walk(fleet, man, x, y, seconds)
+    fleet.drive(x, y, seconds)
+    if (fleet.leave(man)) this.hud!.help(this.help())
+    else ({ x: man.x, y: man.y } = fleet.driven)
+  }
+
+  /** The button shows what the key E does here. */
+  private offer() {
+    const { fleet, man } = this
+    this.hud!.action(
+      fleet.driven ? 'Aussteigen' : fleet.near(man) ? 'Einsteigen' : null,
+      () => this.act(),
+    )
+  }
+
+  private act() {
+    const { fleet, man } = this,
+      near = fleet.near(man)
+    if (fleet.driven) fleet.stop()
+    else if (near) {
+      fleet.enter(near)
+      this.hud!.help(this.help())
+    }
+  }
+
+  private help() {
+    const touch = matchMedia('(pointer: coarse)').matches
+    if (this.fleet.driven)
+      return touch
+        ? 'Finger ziehen zum Fahren, entgegen der Fahrt: bremsen und zurück'
+        : 'Fahren: Pfeiltasten oder WASD. Gegenrichtung: bremsen und zurück. E: aussteigen'
+    return touch
+      ? 'Finger ziehen zum Laufen'
+      : 'Laufen: Pfeiltasten oder WASD. E: am Auto einsteigen'
   }
 
   /** Reads the colours of a loaded picture, which is then no longer needed. */
@@ -181,6 +221,7 @@ export class MapScene extends Scene {
       this.figure.canvas = c
     }
     image
+      .setVisible(!this.fleet.driven)
       .setPosition(
         Math.floor((this.man.x - c.w / 2) * PX),
         Math.floor((this.man.y + 1 - c.h) * PX),
@@ -285,6 +326,7 @@ export class MapScene extends Scene {
 
   private close() {
     this.scale.off(Scale.Events.RESIZE, this.resize, this)
+    this.input.keyboard?.off('keydown-E', this.act, this)
     this.hud?.remove()
     this.hud = undefined
     this.ground.clear()

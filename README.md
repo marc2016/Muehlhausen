@@ -2,7 +2,7 @@
 
 A 2D pixel game for the browser with the look of Stardew Valley, set in the village of
 Unna-Mühlhausen. It will be playable online. So far players can walk
-through the village, whose map is built from OpenStreetMap.
+and drive cars through the village, whose map is built from OpenStreetMap.
 
 | Folder      | What it is                                             |
 | ----------- | ------------------------------------------------------ |

@@ -1,0 +1,110 @@
+import { expect, test } from 'vitest'
+
+import { CAR } from './car'
+import { distance, drive, type Ground, hasRoom, type Motion } from './drive'
+
+const open: Ground = { blocked: () => false, road: () => true }
+const start = (): Motion => ({ x: 0, y: 0, angle: 0, speed: 0 })
+
+function go(
+  ground: Ground,
+  car: Motion,
+  dx: number,
+  dy: number,
+  seconds: number,
+) {
+  for (let i = 0; i < seconds * 60; i++) drive(ground, car, CAR, dx, dy, 1 / 60)
+}
+
+test('speeds up to its top speed and rolls to a stop', () => {
+  const car = start()
+
+  go(open, car, 1, 0, 4)
+  expect(car.speed).toBeCloseTo(CAR.speed)
+  expect(car.y).toBeCloseTo(0)
+
+  go(open, car, 0, 0, 3)
+  expect(car.speed).toBe(0)
+})
+
+test('is slower beside the streets', () => {
+  const car = start()
+
+  go({ ...open, road: () => false }, car, 1, 0, 4)
+
+  expect(car.speed).toBeCloseTo(CAR.offroad)
+})
+
+test('turns in a curve, not on the spot', () => {
+  const car = start()
+
+  drive(open, car, CAR, 0, 1, 1 / 60)
+  expect(car.angle).toBeLessThan(0.1)
+
+  go(open, car, 0, 1, 3)
+  expect(car.angle).toBeCloseTo(Math.PI / 2)
+  expect(car.x).toBeGreaterThan(CAR.radius / 2)
+})
+
+test('brakes in the opposite direction and then goes backwards', () => {
+  const car = start()
+  go(open, car, 1, 0, 2)
+
+  go(open, car, -1, 0, 0.2)
+  expect(car.speed).toBeGreaterThan(0)
+
+  go(open, car, -1, 0, 2)
+  expect(car.speed).toBeLessThan(0)
+  expect(car.angle).toBeCloseTo(0)
+})
+
+test('stops at a wall and gets away from it again', () => {
+  const car = start(),
+    wall: Ground = { ...open, blocked: (x) => x > 200 }
+
+  go(wall, car, 1, 0, 6)
+  expect(car.x + CAR.length / 2).toBeLessThanOrEqual(200)
+  expect(car.x).toBeGreaterThan(150)
+
+  go(wall, car, -1, 0, 3)
+  expect(car.x).toBeLessThan(100)
+})
+
+test('backs off when it is stuck and has to turn sharply', () => {
+  const car = { ...start(), x: 178, angle: -0.4 },
+    wall: Ground = { ...open, blocked: (x) => x > 202 }
+
+  go(wall, car, 0, 1, 5)
+
+  expect(car.y).toBeGreaterThan(300)
+})
+
+test('slides along a wall that it meets at an angle', () => {
+  const car = { ...start(), angle: 0.4 },
+    wall: Ground = { ...open, blocked: (_x, y) => y > 60 }
+
+  go(wall, car, Math.cos(0.4), Math.sin(0.4), 4)
+
+  expect(car.x).toBeGreaterThan(250)
+  expect(hasRoom(wall, car, CAR)).toBe(true)
+})
+
+test('does not pass over a post that is narrower than the car', () => {
+  const car = start(),
+    post: Ground = {
+      ...open,
+      blocked: (x, y) => x >= 96 && x < 104 && y >= -4 && y < 4,
+    }
+
+  go(post, car, 1, 0, 1.2)
+
+  expect(car.x + CAR.length / 2).toBeLessThanOrEqual(96)
+})
+
+test('measures the distance from its edge', () => {
+  const car = { ...start(), angle: Math.PI / 2 }
+
+  expect(distance(car, CAR, 0, CAR.length / 2 + 5)).toBeCloseTo(5)
+  expect(distance(car, CAR, CAR.width / 2 + 5, 0)).toBeCloseTo(5)
+  expect(distance(car, CAR, 3, 3)).toBeLessThan(0)
+})
