@@ -1,12 +1,12 @@
 import type { FreightNews } from '../online/connection'
-import type { Walker } from '../map/player'
+import { fits, type Walker } from '../map/player'
 import { type Carrier, isCarrier, pilesOf } from '../play/freight'
 import type { Game } from '../play/game'
 import { distance, hasRoom, place } from './drive'
-import type { Fleet } from './fleet'
-import { seen } from './haul'
+import { type Fleet, onTheWay } from './fleet'
+import { seen, type Spot } from './haul'
 import { type Kind, KINDS } from './kinds'
-import { behind, RAMP, stowedSpot } from './opentrailer'
+import { behind, RAMP } from './opentrailer'
 import type { Vehicle } from './parked'
 
 /** From this far beside a trailer the player reaches into it. */
@@ -17,6 +17,7 @@ const REACH = 44
 const ROUND = 52
 /** How long that takes, in seconds. */
 const TIME = 1.4
+const SLIDE = 2.4
 
 /** What the player can do with an open trailer here. */
 export interface Deed {
@@ -30,6 +31,24 @@ type Other = { freight?: FreightNews }
 type Point = { x: number; y: number }
 
 const placesOf = (v: Vehicle) => (KINDS[v.kind] as Kind).piles?.places ?? 0
+const berthOf = (v: Vehicle) => (KINDS[v.kind] as Kind).berth
+const boatOf = (v: Vehicle) => (KINDS[v.kind] as Kind).boat
+/** From this far away of a boat trailer the player reaches its winch. */
+const WINCH = 24
+/** The rope of the winch reaches a boat this far from where it would lie behind it. */
+const ROPE = 56
+/** Whoever is so far from a boat that they launched has left it. */
+const LEFT = 250
+/** Slower than this a car or a boat stands still enough. */
+const STILL = 12
+/** Does it belong on this deck at all? */
+const suits = (deck: Vehicle, ride: Vehicle) => {
+  const berth = berthOf(deck),
+    boat = boatOf(ride)
+  return berth
+    ? !!boat && (berth === 'large' || boat.berth === 'small')
+    : !!(KINDS[ride.kind] as Kind).stows
+}
 const isDeck = (v: Vehicle) => !!(KINDS[v.kind] as Kind).deck
 
 /**
@@ -68,6 +87,13 @@ export class Freighter {
       least = near ? distance(near, near.size, man.x, man.y) : Infinity,
       deck = this.deck(man),
       out: Deed[] = []
+    const trailer = fleet.vehicles.find(
+      (v) =>
+        berthOf(v) &&
+        !fleet.moved(v) &&
+        distance(v, v.size, man.x, man.y) < WINCH,
+    )
+    if (trailer) out.push(...this.boating(trailer))
     if (deck) {
       const ride = this.loadable(deck)
       if (ride)
@@ -97,6 +123,89 @@ export class Freighter {
     return out
   }
 
+  /**
+   * What can be done with a boat trailer from the seat of the car that pulls it, or
+   * from a boat behind one.
+   */
+  slip(man: Walker): Deed | null {
+    const { fleet } = this,
+      { driven } = fleet
+    if (!driven || Math.abs(driven.speed) > STILL) return null
+    if (boatOf(driven)) {
+      const deck = fleet.vehicles.find(
+          (v) =>
+            berthOf(v) &&
+            !fleet.moved(v) &&
+            suits(v, driven) &&
+            this.slot(v, driven) !== null &&
+            this.away(v, driven) < ROPE,
+        ),
+        at = deck && this.standing(deck)
+      return deck && at
+        ? {
+            label: 'Aufladen',
+            first: true,
+            run: () => {
+              fleet.land(man, at)
+              this.push(deck, driven)
+            },
+          }
+        : null
+    }
+    const { tows } = driven
+    return tows && berthOf(tows) ? (this.boating(tows)[0] ?? null) : null
+  }
+
+  /** Launching from this trailer, or pulling up onto it. */
+  private boating(deck: Vehicle): Deed[] {
+    const last = this.on(deck).at(-1)
+    if (last)
+      return this.clear(deck, last)
+        ? [
+            {
+              label: 'Abladen',
+              first: true,
+              run: () => this.letDown(deck, last),
+            },
+          ]
+        : []
+    const boat = this.loadable(deck)
+    return boat
+      ? [{ label: 'Aufladen', first: true, run: () => this.push(deck, boat) }]
+      : []
+  }
+
+  /** How far a boat is from where it would lie right behind the trailer. */
+  private away(deck: Vehicle, boat: Vehicle) {
+    const [x, y] = place(deck, -(deck.size.length + boat.size.length) / 2, 0)
+    return Math.hypot(boat.x - x, boat.y - y)
+  }
+
+  /** A place to stand beside a trailer, near its winch. */
+  private standing(deck: Vehicle): Point | null {
+    const { length, width } = deck.size
+    for (const along of [length / 2, length / 4, 0, length / 2 + 14])
+      for (const side of [-1, 1]) {
+        const [x, y] = place(deck, along, side * (width / 2 + 9))
+        if (fits(this.fleet, x, y)) return { x, y }
+      }
+    return null
+  }
+
+  /** The nearest water behind the trailer in which all of the boat floats. */
+  private launch(deck: Vehicle, boat: Vehicle): Spot | null {
+    const { water } = this.fleet,
+      first = (deck.size.length + boat.size.length) / 2
+    // The trailer itself may stand in the water by a little.
+    for (let far = first - 12; far < first + ROPE; far += 3) {
+      const [x, y] = place(deck, -far, 0),
+        at = { x, y, angle: deck.angle, speed: 0 }
+      if (hasRoom(water, at, boat.size))
+        return { along: -far, across: 0, turn: 0 }
+    }
+    return null
+  }
+
   /** Can the player still reach what they look into? */
   reaches(man: Walker) {
     return !!this.inside && this.beside(man) === this.inside
@@ -113,7 +222,7 @@ export class Freighter {
 
   private deck({ x, y }: Point) {
     return this.fleet.vehicles.find((v) => {
-      if (!isDeck(v) || this.fleet.moved(v)) return false
+      if (!isDeck(v) || berthOf(v) || this.fleet.moved(v)) return false
       const [a, b] = place(v, -v.size.length / 2 - RAMP / 2, 0)
       return Math.hypot(a - x, b - y) < REACH
     })
@@ -131,7 +240,7 @@ export class Freighter {
     const taken = [...this.fleet.stowed.values()]
       .filter(({ trailer }) => trailer === deck)
       .map(({ slot }) => slot)
-    if (ride.size.width > 10) return taken.length ? null : 0
+    if (ride.size.width > 10 || berthOf(deck)) return taken.length ? null : 0
     return taken.includes(0)
       ? null
       : ([1, 2].find((slot) => !taken.includes(slot)) ?? null)
@@ -139,12 +248,14 @@ export class Freighter {
 
   /** The closest vehicle at the ramp that fits. */
   private loadable(deck: Vehicle): Vehicle | undefined {
-    const [x, y] = place(deck, -deck.size.length / 2 - RAMP, 0)
+    const boats = !!berthOf(deck),
+      [x, y] = place(deck, -deck.size.length / 2 - RAMP, 0)
     let best: Vehicle | undefined,
-      least = ROUND
+      least = boats ? ROPE : ROUND
     for (const v of this.fleet.vehicles) {
-      if (!(KINDS[v.kind] as Kind).stows || v === this.fresh) continue
-      const away = Math.hypot(v.x - x, v.y - y)
+      if (!suits(deck, v) || v === this.fresh) continue
+      const away = boats ? this.away(deck, v) : Math.hypot(v.x - x, v.y - y)
+      if (boats && !this.fleet.floats(v)) continue
       if (away >= least || !this.fleet.waits(v) || this.fleet.carried(v))
         continue
       if (this.slot(deck, v) === null) continue
@@ -156,6 +267,7 @@ export class Freighter {
 
   /** Is there room behind the ramp? */
   private clear(deck: Vehicle, ride: Vehicle) {
+    if (boatOf(ride)) return !!this.launch(deck, ride)
     const { along, across } = behind(ride.size),
       [x, y] = place(deck, along, across)
     return hasRoom(this.fleet, { x, y, angle: deck.angle, speed: 0 }, ride.size)
@@ -183,26 +295,32 @@ export class Freighter {
   private lower(ride: Vehicle) {
     const stowed = this.fleet.stowed.get(ride)!
     stowed.up = false
-    stowed.ground = behind(ride.size)
+    stowed.ground = boatOf(ride)
+      ? (this.launch(stowed.trailer, ride) ?? {
+          along: -(stowed.trailer.size.length + ride.size.length) / 2,
+          across: 0,
+          turn: 0,
+        })
+      : behind(ride.size)
   }
 
   update(seconds: number, man: Walker, others: Map<number, Other>) {
     const { fleet, fresh } = this
     this.hear(others)
-    if (
-      fresh &&
-      (fleet.ridden ||
-        (!fleet.stowed.has(fresh) &&
-          Math.hypot(fresh.x - man.x, fresh.y - man.y) > ROUND))
-    )
+    if (fresh && !fleet.stowed.has(fresh) && this.isOver(fresh, man))
       this.fresh = null
     for (const [ride, stowed] of fleet.stowed) {
-      const by = fleet.moved(stowed.trailer) ? 1 : seconds / TIME
+      const { x: a, y: b } = stowed.trailer,
+        // A trailer that drives on does not wait for it.
+        went =
+          stowed.at && Math.hypot(a - stowed.at[0], b - stowed.at[1]) > 0.5,
+        by = went ? 1 : seconds / (boatOf(ride) ? SLIDE : TIME)
+      stowed.at = [a, b]
       stowed.part = Math.max(
         0,
         Math.min(1, stowed.part + (stowed.up ? by : -by)),
       )
-      const { along, across, turn } = stowedSpot(stowed, ride.size),
+      const { along, across, turn } = onTheWay(ride, stowed),
         [x, y] = place(stowed.trailer, along, across)
       Object.assign(ride, {
         x,
@@ -216,7 +334,7 @@ export class Freighter {
     for (const v of fleet.vehicles) {
       const places = placesOf(v)
       if (places) v.piles = this.pilesIn(v, places, others)
-      if (isDeck(v))
+      if (isDeck(v) && !berthOf(v))
         v.open =
           !fleet.moved(v) &&
           ((v === deck && (!!this.on(v).length || !!this.loadable(v))) ||
@@ -224,6 +342,19 @@ export class Freighter {
               ({ trailer, part }) => trailer === v && part < 1,
             ))
     }
+  }
+
+  /** Can what was let down be loaded again? Not while the player is still at it. */
+  private isOver(ride: Vehicle, man: Point) {
+    const { fleet, touched } = this,
+      gone = Math.hypot(ride.x - man.x, ride.y - man.y)
+    if (!boatOf(ride)) return !!fleet.ridden || gone > ROUND
+    return (
+      fleet.ridden === ride ||
+      gone > LEFT ||
+      !touched ||
+      this.away(touched, ride) > ROPE
+    )
   }
 
   /** What is seen in a trailer: the player's own things and those of others. */
@@ -266,25 +397,30 @@ export class Freighter {
     for (const [who, { freight }] of others) {
       const before = this.heard.get(who)
       if (!freight || freight === before) continue
-      this.heard.set(who, freight)
       const { deck, rides = [] } = freight
       if (
-        deck !== undefined &&
-        (deck !== before?.deck || rides.join() !== before.rides?.join())
-      )
+        deck === undefined ||
+        (deck === before?.deck && rides.join() === before.rides?.join()) ||
         this.fill(this.fleet.vehicles[deck], rides)
+      )
+        this.heard.set(who, freight)
     }
   }
 
-  private fill(deck: Vehicle | undefined, rides: readonly number[]) {
+  /** Returns false if it has to be tried again, because somebody still drives one. */
+  private fill(deck: Vehicle | undefined, rides: readonly number[]): boolean {
     const { fleet } = this
-    if (!deck || !isDeck(deck) || deck === fleet.driven?.tows) return
+    if (!deck || !isDeck(deck) || deck === fleet.driven?.tows) return true
+    let done = true
     if (this.touched === deck) this.touched = null
     const now = rides.map((n) => fleet.vehicles[n])
     for (const ride of this.on(deck)) if (!now.includes(ride)) this.lower(ride)
     for (const ride of now) {
-      if (!ride || !(KINDS[ride.kind] as Kind).stows || fleet.moved(ride))
+      if (!ride || !suits(deck, ride)) continue
+      if (fleet.moved(ride)) {
+        done = done && ride === fleet.driven
         continue
+      }
       const old = fleet.stowed.get(ride)
       if (old?.trailer === deck) {
         old.up = true
@@ -303,5 +439,6 @@ export class Freighter {
         ground,
       })
     }
+    return done
   }
 }

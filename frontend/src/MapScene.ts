@@ -149,6 +149,7 @@ import { Fleet } from './vehicles/fleet'
 import type { Vehicle } from './vehicles/parked'
 import { type Pocket, POCKETS } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
+import { Wakes } from './vehicles/wake'
 import type { MotorhomeKind } from './vehicles/motorhomes'
 import { Buses } from './vehicles/buses'
 import { Loans, type Regular } from './vehicles/loans'
@@ -456,6 +457,11 @@ export class MapScene extends Scene {
   /** How the player trod last, to spray water from puddles. */
   private tread = { foot: 0, up: false }
   private wetGround!: GameObjects.Graphics
+  /** Where the player was on land last. */
+  private ashore: { x: number; y: number } | null = null
+  /** The foam behind boats. */
+  private readonly wakes = new Wakes()
+  private foam!: GameObjects.Graphics
   private flakes!: GameObjects.Graphics
   private dark!: Darkness
   private glow!: GameObjects.Graphics
@@ -524,7 +530,7 @@ export class MapScene extends Scene {
     this.gear = new Gear({
       say: (text, what) => this.play.say(text, what),
       sound: (effect, volume) => sound.effect(effect, volume),
-      water: (x, y) => this.openWater(x, y),
+      water: (x, y) => this.map.openWater(x, y),
       find: () =>
         Math.min(this.play.nearestFind(), this.treasures.nearest(this.man).far),
       buried: () => this.treasures.nearest(this.man).far < 14,
@@ -671,6 +677,7 @@ export class MapScene extends Scene {
     for (const d of this.map.bridge()) this.showItem(d)
     this.current = this.add.graphics().setDepth(-0.5)
     this.wetGround = this.add.graphics().setDepth(-0.4)
+    this.foam = this.add.graphics().setDepth(-0.7)
     this.trail = this.add.graphics().setDepth(-0.3)
     this.puddles = new Puddles(this.map)
     this.showOverview()
@@ -950,6 +957,13 @@ export class MapScene extends Scene {
     meter.mark('Tiere und Passanten')
     this.lookAtClock(time)
     this.navigate(Math.min(0.1, delta / 1000))
+    // Loaded again, the game begins on land.
+    if (!this.onWater) this.ashore = { x: this.man.x, y: this.man.y }
+    this.play.ashore = this.onWater ? this.ashore : null
+    this.fleet.wind = Math.min(
+      1,
+      0.4 * this.weather.rain + 0.8 * this.weather.storm,
+    )
     this.play.update()
     this.jobs.update(Math.min(0.1, delta / 1000))
     this.jobButton?.refresh()
@@ -1521,6 +1535,9 @@ export class MapScene extends Scene {
     const { x, y } = this.man
     if (flying) return { x, y, means: 'air', u: 0, v: 0 }
     // Bicycles and skateboards go wherever people walk.
+    // Nor do boats follow the streets.
+    if (driven && (KINDS[driven.kind] as Kind).boat)
+      return { x, y, means: 'air', u: 0, v: 0 }
     if (!driven || (KINDS[driven.kind].size as Drive).light)
       return { x, y, means: 'foot', u: 0, v: 0 }
     return {
@@ -1681,6 +1698,9 @@ export class MapScene extends Scene {
     wetGround.clear()
     this.drawSnow(seconds, grain)
     this.drawPuddles()
+    this.foam.clear()
+    this.wakes.update(seconds, this.fleet.sailing())
+    this.wakes.draw(pixel, pen(this.foam))
     this.lighten()
     // At night the drops only catch a little light.
     const falling = pen(flakes, 1 - 0.45 * this.moment.night)
@@ -1821,8 +1841,9 @@ export class MapScene extends Scene {
 
   /** A loaded game or an admin may have put the player elsewhere, also inside a vehicle. */
   private settle() {
-    const { fleet, man } = this,
-      { ridden } = fleet
+    const { fleet, man } = this
+    fleet.freeze(this.moment.season === 'winter')
+    const { ridden } = fleet
     if (ridden && (man.x !== ridden.x || man.y !== ridden.y)) {
       fleet.abandon()
       this.hud!.help(this.help())
@@ -1836,7 +1857,8 @@ export class MapScene extends Scene {
     )
       this.enter()
     // In something that nobody drives, such as a trailer: out beside it.
-    for (let far = 8; !fleet.ridden && far < 200; far += 8)
+    // From the middle of the lake it is far to the shore.
+    for (let far = 8; !fleet.ridden && far < 4000; far += far < 200 ? 8 : 40)
       for (let turn = 0; turn < 8; turn++) {
         const x = man.x + far * Math.cos((turn * Math.PI) / 4),
           y = man.y + far * Math.sin((turn * Math.PI) / 4)
@@ -1928,8 +1950,16 @@ export class MapScene extends Scene {
     if (this.camping.busy) return this.offerCamp()
     const { fleet, man } = this,
       list: Action[] = [],
-      { coupling } = fleet
-    if (coupling)
+      { coupling } = fleet,
+      slip = this.freight.slip(man)
+    if (slip)
+      list.push({
+        label: slip.label,
+        key: 'F',
+        button: 'L1',
+        run: () => this.couple(),
+      })
+    else if (coupling)
       list.push({
         label: COUPLING[coupling],
         key: 'F',
@@ -2030,7 +2060,7 @@ export class MapScene extends Scene {
         // R1 has no room for a long word next to R2.
         button: fleet.ridden ? 'B' : deed ? 'L1' : free(),
         key: fleet.ridden ? 'E' : undefined,
-        run: () => (fleet.ridden ? fleet.stop() : this.getIn()),
+        run: () => (fleet.ridden ? this.getOut() : this.getIn()),
       })
     const ball = this.handsFree ? this.football.near(man) : undefined
     if (ball && free() !== 'B')
@@ -2265,7 +2295,11 @@ export class MapScene extends Scene {
   }
 
   private setAfloat(kind: ToyKind, man: Standing) {
-    const at = reachOf((x, y) => this.openWater(x, y), man, AHEAD[man.side]),
+    const at = reachOf(
+        (x, y) => this.map.openWater(x, y),
+        man,
+        AHEAD[man.side],
+      ),
       // A little to the side each time, so that each toy takes a way of its own.
       stir = (v: number) => Math.round((v + Math.random() * 4 - 2) * 10) / 10
     if (
@@ -2397,6 +2431,15 @@ export class MapScene extends Scene {
     return driven ? 'Aussteigen' : 'Einsteigen'
   }
 
+  /** Out on the lake there is nothing to step on. */
+  private getOut() {
+    if (this.fleet.adrift)
+      this.play.say(
+        'Hier ist kein Land. Fahr ans Ufer oder an den Steg, um auszusteigen.',
+      )
+    else this.fleet.stop()
+  }
+
   /** What can fly takes off or lands instead. */
   private jump() {
     if (this.fleet.flight) this.fleet.lift()
@@ -2501,18 +2544,6 @@ export class MapScene extends Scene {
       this.play.say('Beim Schwimmen geht das nicht. Schwimm erst ans Ufer.')
   }
 
-  /** Water that is not under a bridge or a path. */
-  private openWater(x: number, y: number) {
-    const { map } = this
-    return (
-      map.water(x, y) < -2 &&
-      !map.ice(x, y) &&
-      map.edge(1, x, y) > 5 &&
-      map.edge(2, x, y) > 4 &&
-      map.walk(x, y) > 5
-    )
-  }
-
   /** Puts what the camera sees into the album. */
   private photograph() {
     const { man, view, life } = this,
@@ -2581,7 +2612,7 @@ export class MapScene extends Scene {
           g
             .fillStyle(colour, alpha)
             .fillRect(this.snap(x), this.snap(y), w * PX, h * PX),
-      water = (x: number, y: number) => this.openWater(x, y),
+      water = (x: number, y: number) => this.map.openWater(x, y),
       up = (walker: Walker) => ({ ...walker, y: walker.y - height(walker) })
     for (const id of this.fuses.out(this.walkers))
       this.launch(this.walkers.get(id)!)
@@ -2715,6 +2746,11 @@ export class MapScene extends Scene {
   }
 
   private couple() {
+    const slip = this.freight.slip(this.man)
+    if (slip) {
+      this.stow(slip)
+      return this.hud!.help(this.help())
+    }
     if (this.fleet.coupling) sound.effect('couple')
     this.fleet.couple()
   }
@@ -2774,6 +2810,12 @@ export class MapScene extends Scene {
     return this.loans.near(this.regulars, this.man)
   }
 
+  /** Is the player in a boat? */
+  private get onWater() {
+    const { ridden } = this.fleet
+    return !!ridden && !!(KINDS[ridden.kind] as Kind).boat
+  }
+
   /** Whoever has drunk beer does not drive, and is told so. */
   private tipsy(): boolean {
     const left = unfit(this.play.game, Date.now())
@@ -2827,6 +2869,10 @@ export class MapScene extends Scene {
       return touch
         ? 'Joystick zum Fliegen, A: abheben und landen. Aussteigen geht am Boden.'
         : `Fliegen: ${tankKeys() ? WHEEL_KEYS : 'Pfeiltasten oder WASD'}. Leertaste: abheben und landen. E: landen und aussteigen`
+    if (driven && (KINDS[driven.kind] as Kind).boat)
+      return touch
+        ? 'Joystick zum Lenken, R2: Gas, L2: bremsen und zurück. Aussteigen am Ufer oder am Steg. Hinter einem Bootsanhänger kannst du das Boot aufladen.'
+        : `Boot fahren: ${tankKeys() ? WHEEL_KEYS : 'Pfeiltasten oder WASD. Gegenrichtung: bremsen und zurück'}. E: am Ufer oder am Steg aussteigen. F: hinter einem Bootsanhänger aufladen`
     if (driven) {
       const { light, hitch } = KINDS[driven.kind].size as Drive,
         pulls = hitch

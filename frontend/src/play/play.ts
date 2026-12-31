@@ -91,6 +91,8 @@ export class Play {
   /** The offer that was declined, until the player leaves its door. */
   private declined: number | null = null
   private asked: number | null = null
+  /** Where the player got into the boat in which they are now. */
+  ashore: { x: number; y: number } | null = null
   private saved = { x: 0, y: 0, next: 0 }
   private readonly album = new Album(session.account?.id ?? null)
   /** Hears which device is in hand. */
@@ -481,10 +483,14 @@ export class Play {
   }
 
   keep() {
-    const { x, y } = this.man
+    const { x, y } = this.ashore ?? this.man
     this.saves.game.place = { x: Math.round(x), y: Math.round(y) }
     this.saves.keep()
-    this.saved = { x, y, next: performance.now() + PAUSE }
+    this.saved = {
+      x: this.man.x,
+      y: this.man.y,
+      next: performance.now() + PAUSE,
+    }
   }
 
   private offer(offer: number) {
