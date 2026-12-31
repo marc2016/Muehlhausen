@@ -78,17 +78,21 @@ export function overview(map: GameMap) {
               : lit(ground[map.land(u, v)]),
       )
     }
-  for (const line of world.rails)
+  for (const [line, colour, wide] of [
+    ...(world.viaducts ?? []).flat().map((l) => [l, street, 5] as const),
+    ...world.rails.map((l) => [l, rail, 1] as const),
+  ])
     for (let i = 1; i < line.length; i++) {
       const [ax, ay] = line[i - 1],
         [bx, by] = line[i],
         n = Math.ceil(Math.hypot(bx - ax, by - ay) / SCALE) * 2 || 1
       for (let k = 0; k <= n; k++)
-        paint(
-          Math.floor((ax + ((bx - ax) * k) / n) / SCALE),
-          Math.floor((ay + ((by - ay) * k) / n) / SCALE),
-          rail,
-        )
+        for (let d = 0; d < wide; d++)
+          paint(
+            Math.floor((ax + ((bx - ax) * k) / n) / SCALE),
+            Math.floor((ay + ((by - ay) * k) / n) / SCALE) + d - (wide >> 1),
+            colour,
+          )
     }
   for (const b of world.buildings) {
     const x0 = Math.round(b.x / SCALE),
