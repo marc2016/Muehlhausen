@@ -40,7 +40,7 @@ function visit(roofs: Roof[], chance: number) {
   return { santa, heard, phases, manner, nearest, seconds }
 }
 
-test('only comes in the Christmas season', () => {
+test('only comes on his day', () => {
   const santa = new Santa()
   for (let i = 0; i < 6000; i++)
     santa.update(0.1, VIEW, false, () => [ROOFS.land])

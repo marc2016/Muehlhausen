@@ -166,3 +166,11 @@ test.each([
   expect(easter(+day.slice(0, 4)).toISOString().slice(0, 10)).toBe(day)
   expect(at(`${day}T12:00`).greeting).toBe('Frohe Ostern!')
 })
+
+test('sends Father Christmas out on Christmas Eve only', () => {
+  expect(at('2026-12-23T23:59').santa).toBe(false)
+  expect(at('2026-12-24T00:00').santa).toBe(true)
+  expect(at('2026-12-24T23:59').santa).toBe(true)
+  expect(at('2026-12-25T00:00').santa).toBe(false)
+  expect(at('2026-12-31T12:00').santa).toBe(false)
+})

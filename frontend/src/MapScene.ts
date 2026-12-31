@@ -3232,7 +3232,7 @@ export class MapScene extends Scene {
     santa.update(
       Math.min(0.1, delta / 1000),
       this.view,
-      moment.advent,
+      moment.santa,
       (...part) => map.roofs(...part),
     )
     const items = santa.view((words) => {
