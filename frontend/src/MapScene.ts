@@ -1271,6 +1271,7 @@ export class MapScene extends Scene {
     sound.play(season)
     if (season === before.season && advent === before.advent) return
     this.map.setSeason(season, advent)
+    this.thaw()
     this.serve()
     this.undergrowth.clear()
     this.hide(this.overview)
@@ -1956,7 +1957,8 @@ export class MapScene extends Scene {
         (regular ? fleet.regulars.get(regular.name) : fleet.near(man)))!,
       { kind } = vehicle
     if (!driven && fleet.joinable(vehicle)) return 'Mitfahren'
-    if (driven && kind === 'skates') return 'Ausziehen'
+    if (driven && (kind === 'skates' || kind === 'iceskates'))
+      return 'Ausziehen'
     if ((KINDS[kind] as Kind).open) return driven ? 'Absteigen' : 'Aufsteigen'
     return driven ? 'Aussteigen' : 'Einsteigen'
   }
@@ -1992,8 +1994,30 @@ export class MapScene extends Scene {
   }
 
   /** Puts what is in the bag under the player's feet. */
+  /** Whoever stood on the ice when it melted stands on the shore now. */
+  private thaw() {
+    const { fleet, man, map } = this,
+      shore = map.ashore(man.x, man.y)
+    if (!shore) return
+    if (fleet.driven?.kind === 'iceskates') {
+      Object.assign(fleet.driven, shore, { speed: 0 })
+      fleet.stop()
+      fleet.leave(man)
+    }
+    Object.assign(man, shore, { step: 0 })
+  }
+
   private rideOff(what: Pocket) {
-    const { fleet, man } = this
+    const { fleet, man, map } = this,
+      ice = map.ice(man.x, man.y)
+    if (ice !== (what === 'iceskates')) {
+      this.play.say(
+        ice
+          ? 'Auf dem Eis rutschst du damit weg. Nimm die Schlittschuhe.'
+          : 'Die Schlittschuhe sind für das Eis. Im Winter ist der See zugefroren.',
+      )
+      return
+    }
     if (!fleet.unpack(what, man)) {
       this.play.say('Hier ist zu wenig Platz. Geh ein paar Schritte weiter.')
       return
@@ -2043,6 +2067,7 @@ export class MapScene extends Scene {
     const { map } = this
     return (
       map.water(x, y) < -2 &&
+      !map.ice(x, y) &&
       map.edge(1, x, y) > 5 &&
       map.edge(2, x, y) > 4 &&
       map.walk(x, y) > 5
@@ -2356,6 +2381,7 @@ export class MapScene extends Scene {
             telehandler: '. H: hupen',
             skateboard: '. Leertaste: springen',
             skates: '. Leertaste: springen',
+            iceskates: '. Leertaste: springen',
             bicycle: '. H: klingeln',
             car: '. H: hupen',
             offroader: HORSE_TRAILER,

@@ -17,6 +17,8 @@ import {
   mouse,
 } from './creatures'
 import { calf } from './farm'
+import { Guard } from './guards'
+import { skaters } from './skaters'
 import { type GameMap, M } from './map'
 import type { Walker } from './player'
 
@@ -726,9 +728,23 @@ function residents(map: GameMap): Home[] {
   })
 }
 
+/** Those who stand at the closed streets. */
+function guards(map: GameMap): Home[] {
+  return (map.world.guards ?? []).map(([role, x, y], i) => {
+    const home = { x: x * M, y: y * M }
+    return {
+      ...home,
+      always: true,
+      make: (random) => [new Guard(map, random, home, role, i)],
+    }
+  })
+}
+
 export function homes(map: GameMap): Home[] {
   const cows = herds(map),
     all = [
+      ...guards(map),
+      ...skaters(map),
       ...residents(map),
       ...cows,
       ...families(map, cows),

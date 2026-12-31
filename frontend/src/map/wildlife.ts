@@ -30,6 +30,7 @@ export class Duck extends Wild {
     return (
       [-3, 3].every((d) => map.water(x + d, y) < -4) &&
       map.water(x, y - 5) < -1 &&
+      !map.ice(x, y) &&
       map.edge(1, x, y) > 8 &&
       map.edge(2, x, y) > 6 &&
       map.walk(x, y) > 6 &&

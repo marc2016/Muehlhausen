@@ -45,6 +45,7 @@ const RING = 1.6
 /** Is the water deep and open enough for a fish? */
 export const swims = (map: GameMap, x: number, y: number) =>
   map.water(x, y) < -4 &&
+  !map.ice(x, y) &&
   // Not where the northern bank hides the water.
   map.water(x, y - 8) < -1 &&
   map.edge(1, x, y) > 6 &&
