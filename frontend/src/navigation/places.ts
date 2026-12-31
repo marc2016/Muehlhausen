@@ -1,5 +1,6 @@
 import { doorsOf } from '../map/houses'
 import { type GameMap, M } from '../map/map'
+import type { RideKind } from './filter'
 
 /** What a place is; it decides about its sign on the maps. */
 export type PlaceKind =
@@ -93,8 +94,11 @@ export function placesOf(map: GameMap): Place[] {
   return list.sort((a, b) => a.name.localeCompare(b.name, 'de'))
 }
 
-/** The signs, eight by eight pixels each. */
-const SIGNS: Record<PlaceKind, [colour: string, rows: string[]]> = {
+/** The signs of places and vehicles, eight by eight pixels each. */
+const SIGNS: Record<
+  PlaceKind | Exclude<RideKind, 'car' | 'bike'>,
+  [colour: string, rows: string[]]
+> = {
   shop: [
     '#b8372a',
     [
@@ -238,21 +242,103 @@ const SIGNS: Record<PlaceKind, [colour: string, rows: string[]]> = {
       '...##...',
     ],
   ],
+  police: [
+    '#2458a8',
+    [
+      '...##...',
+      '########',
+      '.######.',
+      '.######.',
+      '.######.',
+      '..####..',
+      '...##...',
+      '........',
+    ],
+  ],
+  rescue: [
+    '#d8321f',
+    [
+      '...##...',
+      '...##...',
+      '...##...',
+      '########',
+      '########',
+      '...##...',
+      '...##...',
+      '...##...',
+    ],
+  ],
+  service: [
+    '#e87a2c',
+    [
+      '...#....',
+      '.#.#.#..',
+      '..###...',
+      '#######.',
+      '..###...',
+      '.#.#.#..',
+      '...#....',
+      '........',
+    ],
+  ],
+  tow: [
+    '#5a6478',
+    [
+      '.##.....',
+      '#..#....',
+      '...#....',
+      '...#....',
+      '..#.....',
+      '.#..#...',
+      '.#..#...',
+      '..##....',
+    ],
+  ],
+  air: [
+    '#2f7fb0',
+    [
+      '########',
+      '...##...',
+      '.#####..',
+      '#######.',
+      '##..####',
+      '#######.',
+      '..#..#..',
+      '.######.',
+    ],
+  ],
+  tractor: [
+    '#4a8f3a',
+    [
+      '.####...',
+      '.#..#.#.',
+      '.#..#.#.',
+      '.#######',
+      '########',
+      '##.##.##',
+      '#..#.##.',
+      '.##.....',
+    ],
+  ],
 }
 
-const drawn = new Map<PlaceKind, HTMLCanvasElement>()
+const drawn = new Map<string, HTMLCanvasElement>()
 /** The size of a sign in pixels. */
 export const BADGE = 12
 
-/** The sign of a place, white on a coloured ground. */
-export function badge(kind: PlaceKind): HTMLCanvasElement {
-  let canvas = drawn.get(kind)
+/** The sign of a place or a vehicle, white on a coloured ground. */
+export function badge(
+  kind: keyof typeof SIGNS,
+  /** Vehicles have a white rim, so that nobody takes them for a place. */
+  rim = '#4a2410',
+): HTMLCanvasElement {
+  let canvas = drawn.get(kind + rim)
   if (canvas) return canvas
   canvas = document.createElement('canvas')
   canvas.width = canvas.height = BADGE
   const c = canvas.getContext('2d')!,
     [colour, rows] = SIGNS[kind]
-  c.fillStyle = '#4a2410'
+  c.fillStyle = rim
   c.fillRect(1, 0, BADGE - 2, BADGE)
   c.fillRect(0, 1, BADGE, BADGE - 2)
   c.fillStyle = colour
@@ -263,6 +349,6 @@ export function badge(kind: PlaceKind): HTMLCanvasElement {
       if (dot === '#') c.fillRect(x + 2, y + 2, 1, 1)
     }),
   )
-  drawn.set(kind, canvas)
+  drawn.set(kind + rim, canvas)
   return canvas
 }

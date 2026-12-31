@@ -36,11 +36,11 @@ The vehicles of the post SHALL stop for players in their way as long as they sta
 - **THEN** the van drives past it
 
 ### Requirement: The post can be found
-The mini map and the map of the village SHALL show where the van and the postman are.
+The mini map and the map of the village SHALL show where the van and the postman are while the player has switched on the post in the filter of the map.
 
 #### Scenario: Look at the map
-- **WHEN** the post is out and the player opens the map of the village
-- **THEN** a yellow dot shows the van and another one the postman
+- **WHEN** the post is out and the player opens the map of the village and switches on "Post"
+- **THEN** one sign shows the van and another one the postman
 
 ### Requirement: The post does not block itself
 When the van and the postman wait for each other, the postman SHALL pass the van after a few seconds.
