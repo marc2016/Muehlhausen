@@ -6,8 +6,10 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 class Village extends TextWebSocketHandler {
 
     /** What a client sends when its player moved. */
-    record Move(String type, Double x, Double y, Integer side, Ride ride) {
+    record Move(String type, Double x, Double y, Integer side, Ride ride, Boolean jump) {
 
         boolean valid() {
             return "move".equals(type) && inRange(x) && inRange(y) && side != null && side >= 0 && side <= 3
@@ -75,7 +77,7 @@ class Village extends TextWebSocketHandler {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Position(int id, double x, double y, int side, Ride ride) {
+    record Position(int id, double x, double y, int side, Ride ride, Boolean jump) {
     }
 
     record Players(String type, List<Position> players) {
@@ -168,7 +170,7 @@ class Village extends TextWebSocketHandler {
             return;
         }
         player.lastHeard = System.nanoTime();
-        player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride());
+        player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride(), move.jump());
     }
 
     @Override
@@ -188,6 +190,16 @@ class Village extends TextWebSocketHandler {
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         players.remove(session.getId());
+    }
+
+    /** The accounts of all who are in the village. */
+    Set<Long> present() {
+        return players.values().stream().map(player -> (Long) player.session.getAttributes().get(ACCOUNT))
+            .collect(Collectors.toSet());
+    }
+
+    int maxPlayers() {
+        return maxPlayers;
     }
 
     /** Sends a player away whose account was blocked or deleted, or has a new password. */

@@ -1,13 +1,14 @@
 import { type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
-import { direction, type Keys, walkKeys } from './controls'
+import { direction, held, moves, type Keys, walkKeys } from './controls'
 import { own } from './avatar/own'
-import type { Canvas } from './map/art'
+import { type Canvas, shadow } from './map/art'
 import { EDGE, furniture, partition, shell } from './map/furniture'
 import { Interior, PARTITION, WALL } from './map/interior'
 import type { Building } from './map/map'
-import { type Walker, walk } from './map/player'
+import { fall, height, jump, jumping, type Walker, walk } from './map/player'
 import { pose } from './map/poses'
+import type { Stamina } from './map/stamina'
 import { TextureStore } from './map/textures'
 import { footOf } from './sound/ears'
 import { sound } from './sound/sound'
@@ -24,6 +25,8 @@ export interface Visit {
   door: number
   /** Is it dark outside? */
   night: boolean
+  /** It goes on inside. */
+  stamina: Stamina
 }
 
 /** The inside of a house. The map sleeps until the player goes out again. */
@@ -32,14 +35,18 @@ export class HouseScene extends Scene {
   private man!: Walker
   private store!: TextureStore
   private keys!: Keys
+  private stamina!: Stamina
+  private bar!: GameObjects.Graphics
   private figure!: GameObjects.Image
+  private shadow!: GameObjects.Image
   private readonly taken = new Map<Canvas, string>()
 
   constructor() {
     super('house')
   }
 
-  create({ building, id, door, night }: Visit) {
+  create({ building, id, door, night, stamina }: Visit) {
+    this.stamina = stamina
     this.house = new Interior(building, id, door)
     this.man = { x: this.house.door, y: this.house.h - 1, side: 3, step: 0 }
     this.store = new TextureStore(this.textures)
@@ -50,26 +57,43 @@ export class HouseScene extends Scene {
     for (const p of house.pieces)
       // The outline adds one unit on every side.
       this.show(furniture(p), p.x - 1, p.y - p.h - 1, p.y)
+    this.shadow = this.show(shadow(), 0, 0, 0).setVisible(false)
     this.figure = this.show(this.picture(), 0, 0, 0)
 
+    this.bar = this.add.graphics().setDepth(1e6)
     this.keys = walkKeys(this.input)
+    this.input.keyboard!.on('keydown-SPACE', this.jump, this)
     this.resize()
     this.cameras.main.fadeIn(200)
     this.scale.on(Scale.Events.RESIZE, this.resize, this)
     this.events.once(Scenes.Events.SHUTDOWN, () => {
+      this.input.keyboard?.off('keydown-SPACE', this.jump, this)
       this.scale.off(Scale.Events.RESIZE, this.resize, this)
       this.store.clear()
       this.taken.clear()
     })
   }
 
+  jump() {
+    if (this.man) jump(this.man)
+  }
+
   update(_time: number, delta: number) {
     const { house, man } = this,
       [x, y] = direction(this.input, this.keys),
-      foot = footOf(man)
+      foot = footOf(man),
+      up = jumping(man),
+      pace = this.stamina.update(
+        Math.min(0.1, delta / 1000),
+        moves(x, y),
+        this.keys.SHIFT.isDown,
+        held.gas,
+      )
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
-      walk(house, man, x, y, Math.min(left, 1 / 60))
-    if (footOf(man) && footOf(man) !== foot) sound.effect('wood', 0.5)
+      walk(house, man, x, y, Math.min(left, 1 / 60), pace)
+    fall(man, Math.min(0.1, delta / 1000))
+    if (up && !jumping(man)) sound.effect('wood', 0.9)
+    else if (footOf(man) && footOf(man) !== foot) sound.effect('wood', 0.5)
     if (man.y > house.h + 6) {
       sound.effect('door')
       this.scene.stop()
@@ -81,9 +105,19 @@ export class HouseScene extends Scene {
       .setTexture(this.key(c))
       .setPosition(
         Math.floor((man.x - c.w / 2) * PX),
-        Math.floor((man.y + 1 - c.h) * PX),
+        Math.floor((man.y + 1 - c.h - height(man)) * PX),
       )
       .setDepth(man.y)
+    this.shadow
+      .setVisible(jumping(man))
+      .setPosition(Math.floor((man.x - 6) * PX), Math.floor((man.y - 3) * PX))
+      .setDepth(man.y - 0.01)
+    this.bar.clear()
+    this.stamina.bar(man.x, man.y - 36 - height(man), 1, (x, y, w, h, colour) =>
+      this.bar
+        .fillStyle(colour)
+        .fillRect(Math.round(x * PX), Math.round(y * PX), w * PX, h * PX),
+    )
     this.follow()
   }
 
@@ -102,7 +136,8 @@ export class HouseScene extends Scene {
   }
 
   private picture() {
-    return pose(own.look, this.man.side, Math.floor(this.man.step) % 4)
+    const f = jumping(this.man) ? 1 : Math.floor(this.man.step) % 4
+    return pose(own.look, this.man.side, f)
   }
 
   private resize() {

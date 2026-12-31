@@ -1,6 +1,7 @@
 import { lookFrom, readAvatar } from '../avatar/avatar'
 import type { Look } from '../map/art'
-import type { Walker } from '../map/player'
+import { fall, jump, jumping, SPEED, type Walker } from '../map/player'
+import { SPRINT } from '../map/stamina'
 import { wrap } from '../vehicles/drive'
 import type { Dressed, Player, Position, Ride } from './connection'
 
@@ -18,6 +19,8 @@ interface Track {
   /** What the server said and when, the oldest first. */
   heard: (Position & { time: number })[]
   walker: Guest
+  /** Was the player in the air when last looked at? */
+  jumped?: boolean
 }
 
 const between = (a = 0, b = 0, part: number) => a + wrap(b - a) * part
@@ -72,16 +75,16 @@ export class Others {
   /** Takes the list of all players; `self` is the id of this one. */
   receive(players: Player[], self: number | null, time: number) {
     const gone = new Set(this.tracks.keys())
-    for (const { id, x, y, side, ride } of players) {
+    for (const { id, x, y, side, ride, jump } of players) {
       if (id === self) continue
       gone.delete(id)
       const track = this.tracks.get(id)
       if (!track)
         this.tracks.set(id, {
-          heard: [{ x, y, side, ride, time }],
+          heard: [{ x, y, side, ride, jump, time }],
           walker: { x, y, side, ride, step: 0 },
         })
-      else track.heard.push({ x, y, side, ride, time })
+      else track.heard.push({ x, y, side, ride, jump, time })
     }
     for (const id of gone) this.tracks.delete(id)
   }
@@ -92,7 +95,8 @@ export class Others {
       seconds = Math.min(0.1, Math.max(0, time - this.last) / 1000),
       walkers = new Map<number, Guest>()
     this.last = time
-    for (const [id, { heard, walker }] of this.tracks) {
+    for (const [id, track] of this.tracks) {
+      const { heard, walker } = track
       while (heard.length > 1 && heard[1].time <= shown) heard.shift()
       const [from, to = from] = heard,
         far = Math.hypot(to.x - from.x, to.y - from.y) > JUMP,
@@ -107,9 +111,17 @@ export class Others {
               ),
         x = from.x + (to.x - from.x) * part,
         y = from.y + (to.y - from.y) * part,
-        moved = Math.hypot(x - walker.x, y - walker.y) > 0.01
+        way = Math.hypot(x - walker.x, y - walker.y),
+        moved = way > 0.01,
+        // Between walking and sprinting: whoever sprints moves the legs faster.
+        pace = Math.max(1, Math.min(SPRINT, way / (seconds * SPEED || 1)))
+      // Only the start of a jump comes from the server: its messages are too rare.
+      fall(walker, seconds)
+      if (from.jump && !track.jumped) jump(walker)
+      track.jumped = !!from.jump
       // The legs move as fast as those of the player's own figure.
-      walker.step = moved ? walker.step + seconds * 8 : 0
+      if (!jumping(walker) || !moved)
+        walker.step = moved ? walker.step + seconds * 8 * pace : 0
       walker.x = x
       walker.y = y
       walker.side = part > 0 ? to.side : from.side

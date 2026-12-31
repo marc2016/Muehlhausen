@@ -14,7 +14,7 @@ beforeEach(() => {
     setItem: (key: string, value: string) => stored.set(key, value),
     removeItem: (key: string) => stored.delete(key),
   })
-  session.account = { id: 7, name: 'Anna', role: 'player' }
+  session.account = { id: 7, name: 'Anna', role: 'player', hasAddress: true }
 })
 afterEach(() => {
   vi.unstubAllGlobals()

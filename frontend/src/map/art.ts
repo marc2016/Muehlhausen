@@ -952,6 +952,15 @@ const INK = '#2b1a24',
   /** The body is one unit further in than the canvas. */
   X = 1
 
+/** What stays on the ground below someone who jumps. */
+export function shadow() {
+  const [c, g] = mk(12, 4)
+  R(g, 1.5, 0, 9, 4, 'rgba(40,15,30,.28)')
+  R(g, 0, 1, 1.5, 2, 'rgba(40,15,30,.28)')
+  R(g, 10.5, 1, 1.5, 2, 'rgba(40,15,30,.28)')
+  return c
+}
+
 /** The legs; whoever sits stretches them towards the viewer. */
 function legs(g: Ctx, p: Look, side: boolean, s: number, sitting: boolean) {
   const cloth = p.bottom === 'skirt' ? p.skin : p.pants,

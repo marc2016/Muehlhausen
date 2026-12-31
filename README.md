@@ -87,8 +87,9 @@ Accounts, saved games and notes are in a PostgreSQL database. The backend finds 
 
 ### Accounts and roles
 
-Players register with a name and a password and sign in before they play. A browser that
-finds no server, such as that of the preview, plays without an account.
+Players register with a mail address, a nickname and a password and sign in
+before they play. A browser that finds no server, such as that of the preview, plays
+without an account.
 
 Whoever has no figure yet builds one before the map opens: hair, face, clothes, hat and
 scarf. The bag has a button to change it. The server keeps it with the account and shows it
@@ -98,11 +99,19 @@ to everybody.
 | --------- | ----------------------------------------------------------------------------------------- |
 | Player    |                                                                                           |
 | Moderator | see the list of accounts and block players                                                |
-| Admin     | manage all accounts, set season and time, leave notes, teleport and see debug information |
+| Admin     | everything in the admin area, leave notes, teleport and see debug information in the game |
+
+The admin area at `/admin/` works without playing: accounts, mails to players, season and
+time, notes, settings and a log. In development it is at <http://localhost:5173/admin/>.
 
 To make the first admin, set `MUEHLHAUSEN_ADMIN_CODE` for the backend container to a secret
-of at least 12 characters. Then open the game with `#admin` at the end of its address, sign
-in and enter the code.
+of at least 12 characters. Then make an account in the game, sign in at `/admin/` and enter
+the code.
+
+Mails, for forgotten passwords and for what admins write, need `MUEHLHAUSEN_PUBLIC_URL`,
+`MUEHLHAUSEN_MAIL_HOST` and the other `MUEHLHAUSEN_MAIL_` settings, see
+[`deploy/README.md`](deploy/README.md#mail). To try them out without a real mail server, run
+one that only shows mails, such as Mailpit, and set `MUEHLHAUSEN_MAIL_TLS=false`.
 
 Under "Admin", the debug display shows admins how the game runs on their device: the frame rate, possible
 problems in plain words and, under "Alle Werte", what takes the time and in which streets

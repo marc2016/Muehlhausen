@@ -145,6 +145,16 @@ class VillageTests {
     }
 
     @Test
+    void playersSeeEachOtherJump() throws Exception {
+        Client anna = connect();
+        int id = anna.id();
+        anna.send(move(10, 20, 0).replace("}", ",\"jump\":true}"));
+        anna.await(m -> m.contains("{\"id\":%d,\"x\":10.0,\"y\":20.0,\"side\":0,\"jump\":true}".formatted(id)));
+        anna.send(move(10, 20, 0));
+        anna.await(shows(id, 10, 20, 0));
+    }
+
+    @Test
     void playersSeeEachOtherComeMoveAndLeave() throws Exception {
         Client anna = connect();
         int annaId = anna.id();
