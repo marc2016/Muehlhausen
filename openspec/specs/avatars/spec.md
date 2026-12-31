@@ -1,0 +1,44 @@
+# avatars Specification
+
+## Purpose
+
+Defines how players build their own figure, where it is kept and who sees it.
+
+## Requirements
+
+### Requirement: Players build their own figure
+The game SHALL let a signed-in player without an avatar build one before the map opens: skin, beard, glasses, hair, clothes, hat and scarf. It SHALL show the figure from all sides with every choice at once.
+
+#### Scenario: New account
+- **WHEN** somebody has registered
+- **THEN** the builder opens, and after "Fertig" the game starts with that figure
+
+#### Scenario: Not now
+- **WHEN** a player puts it off
+- **THEN** the game starts with the usual figure, and the builder opens again at the next visit
+
+#### Scenario: Random figure
+- **WHEN** a player presses the button for a random figure
+- **THEN** the figure changes, and every part of it can still be changed
+
+#### Scenario: Small phone
+- **WHEN** the builder is open on a phone, upright or sideways
+- **THEN** the figure and the buttons to finish are in view without scrolling
+
+### Requirement: The figure stays
+The server SHALL keep one avatar for each account and SHALL delete it with the account. The game SHALL show it on every device, on foot, in houses and in vehicles. Without a server the browser SHALL keep it.
+
+#### Scenario: Another device
+- **WHEN** a player signs in on another device
+- **THEN** they have the same figure and are not asked again
+
+#### Scenario: Unusable avatar
+- **WHEN** a client sends something that is no avatar
+- **THEN** the server refuses it with 400 and keeps the former one
+
+### Requirement: The figure can be changed
+The game SHALL offer the builder in the bag.
+
+#### Scenario: Change in the game
+- **WHEN** a player changes the figure while others are online
+- **THEN** the player and all others see the new one at once, without reloading

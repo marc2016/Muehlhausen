@@ -1,3 +1,4 @@
+import { addTile } from '../menu/tiles'
 import { type Mode, sound } from './sound'
 
 const SPEAKER = 'M0 4h2v4H0zM2 3h1v6H2zM3 2h1v8H3zM4 1h1v10H4z'
@@ -47,5 +48,15 @@ export function createSwitch(after: Element): () => void {
   addEventListener('keydown', onKey)
   show()
   after.after(button)
-  return () => removeEventListener('keydown', onKey)
+  const removeTile = addTile({
+    order: 3,
+    label: () => FACES[sound.mode].text,
+    icon: () => FACES[sound.mode].path,
+    run: next,
+    stays: true,
+  })
+  return () => {
+    removeTile()
+    removeEventListener('keydown', onKey)
+  }
 }

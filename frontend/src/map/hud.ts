@@ -1,3 +1,5 @@
+import { createMenu } from '../menu/menu'
+import { addTile } from '../menu/tiles'
 import { type Button, createPad } from '../pad/pad'
 import { createSwitch } from '../sound/switch'
 import type { GameMap } from './map'
@@ -21,8 +23,8 @@ export interface Hud {
   /** Shows the surroundings of a place, in units, and what else is there on the mini map. */
   around(map: GameMap, x: number, y: number, signs: readonly Sign[]): void
   help(text: string): void
-  /** The season and, on a special day, a greeting. */
-  day(season: string, greeting: string): void
+  /** The season, what the clocks show and, on a special day, a greeting. */
+  day(season: string, time: string, greeting: string): void
   /** How many players are online, or null when there is no connection. */
   online(players: number | null): void
   /** Which of the zoom buttons still lead further. */
@@ -35,11 +37,17 @@ export interface Hud {
   remove(): void
 }
 
+/** How long a help text stays, in milliseconds. */
+const READ = 9000
+const OSM =
+  '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>'
+const CREDIT = `${OSM}<span> · Geobasis NRW · EU-DEM, SRTM</span>`
+
 export function createHud(help: string, zoom: (by: number) => void): Hud {
   const hud = document.createElement('div')
   hud.className = 'hud'
   hud.innerHTML = `
-    <div class="hud-place"><strong aria-live="polite"></strong><span class="hud-height"></span><span class="hud-online"></span><em hidden></em></div>
+    <div class="hud-place"><strong aria-live="polite"></strong><span class="hud-height"><span></span><time></time></span><span class="hud-online"></span><em hidden></em></div>
     <button class="hud-map" type="button" aria-label="Dorfkarte öffnen">
       <canvas></canvas>
       <svg viewBox="0 0 9 9" aria-hidden="true"><path d="M5 0h4v4H8V2H7v1H6V2h1V1H5zM0 5h1v2h1V6h1v1H2v1h2v1H0z"/></svg>
@@ -50,13 +58,11 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
       <button type="button" aria-label="Weiter weg">-</button>
     </div>
     <div class="hud-actions"></div>
-    <div class="hud-credit">
-      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
-      · Geobasis NRW · EU-DEM, SRTM
-    </div>`
-  const [street, height, online, feast, tip] = [
+    <div class="hud-credit">${CREDIT}</div>`
+  const [street, height, clock, online, feast, tip] = [
     'strong',
-    '.hud-height',
+    '.hud-height span',
+    'time',
     '.hud-online',
     'em',
     '.hud-help',
@@ -69,7 +75,14 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
     () => ({ x: around[1], y: around[2] }),
     () => around[3],
   )
-  tip.textContent = help
+  let read: ReturnType<typeof setTimeout>
+  const tell = (text: string) => {
+    tip.textContent = text
+    tip.hidden = false
+    clearTimeout(read)
+    read = setTimeout(() => (tip.hidden = true), READ)
+  }
+  tell(help)
   const buttons = hud.querySelector('.hud-actions')!
   let offered: Action[] = []
   const zooms = [...hud.querySelectorAll<HTMLButtonElement>('.hud-zoom button')]
@@ -81,22 +94,31 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
   )
   const removeSwitch = createSwitch(hud.querySelector('.hud-map')!)
   const pad = createPad(hud)
+  const removeTile = addTile({
+      order: 1,
+      label: () => 'Karte',
+      icon: () => 'M1 2h3v8H1zM5 3h2v8H5zM8 2h3v8H8z',
+      run: () => hud.querySelector<HTMLElement>('.hud-map')!.click(),
+    }),
+    closeMenu = createMenu(
+      hud,
+      () => `${height.textContent}${clock.textContent} · ${online.textContent}`,
+      CREDIT,
+    )
   document.body.append(hud)
-  let time = ''
+  let season = ''
   return {
     place(name, metres) {
       if (street.textContent !== name) street.textContent = name
-      height.textContent = `${Math.round(metres)} m ü. NHN${time && ` · ${time}`}`
+      height.textContent = `${Math.round(metres)} m ü. NHN · ${season && `${season} · `}`
     },
-    day(season, greeting) {
-      time = season
+    day(name, time, greeting) {
+      season = name
+      clock.textContent = time
       feast.textContent = greeting
       feast.hidden = !greeting
     },
-    help(text) {
-      tip.textContent = text
-      tip.hidden = false
-    },
+    help: tell,
     around(...place) {
       around = place
       mini.show(...place)
@@ -136,6 +158,9 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
     teleport: (go) => (village.go = go),
     hideHelp: () => (tip.hidden = true),
     remove() {
+      clearTimeout(read)
+      closeMenu()
+      removeTile()
       removeSwitch()
       pad.remove()
       village.remove()
