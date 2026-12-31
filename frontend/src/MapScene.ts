@@ -9,7 +9,15 @@ import { timePart } from './admin/time'
 import { weatherPart } from './admin/weather'
 import { closeBuilder } from './avatar/builder'
 import { own } from './avatar/own'
-import { direction, held, moves, type Keys, walkKeys } from './controls'
+import {
+  direction,
+  held,
+  moves,
+  type Keys,
+  tankKeys,
+  walkKeys,
+  wheelOf,
+} from './controls'
 import { meter } from './debug/meter'
 import { createDebug, type Debug } from './debug/panel'
 import { type Camp, POSES } from './camp/camp'
@@ -182,6 +190,8 @@ const LIVED_IN = '. F: nach hinten ins Wohnmobil gehen. H: hupen'
 const FAR_SAW = 400
 /** How the button for a jump on foot looks; the space bar does the same. */
 const JUMP = { label: 'Springen', button: 'B', elsewhere: true } as const
+const WHEEL_KEYS = 'W und S vor und zurück, A und D lenken'
+
 /** On foot this button works while it is held, as the pedals do. */
 const RUN: Action = {
   label: 'Sprinten',
@@ -1852,7 +1862,12 @@ export class MapScene extends Scene {
     if (!fleet.driven) return this.go(x, y, seconds, pace)
     const { driven } = fleet,
       light = !!(driven.size as Drive).light
-    fleet.drive(...pedals(driven, light, x, y, held.gas, held.brake), seconds)
+    fleet.drive(
+      ...pedals(driven, light, x, y, held.gas, held.brake),
+      seconds,
+      // Without a direction the keys are needed for something else.
+      x || y ? wheelOf(this.keys) : undefined,
+    )
     if (fleet.leave(man)) this.hud!.help(this.help())
     else ({ x: man.x, y: man.y } = fleet.driven)
   }
@@ -2806,7 +2821,7 @@ export class MapScene extends Scene {
     if (driven && (KINDS[driven.kind] as Kind).flies)
       return touch
         ? 'Joystick zum Fliegen, A: abheben und landen. Aussteigen geht am Boden.'
-        : 'Fliegen: Pfeiltasten oder WASD. Leertaste: abheben und landen. E: landen und aussteigen'
+        : `Fliegen: ${tankKeys() ? WHEEL_KEYS : 'Pfeiltasten oder WASD'}. Leertaste: abheben und landen. E: landen und aussteigen`
     if (driven) {
       const { light, hitch } = KINDS[driven.kind].size as Drive,
         pulls = hitch
@@ -2850,7 +2865,7 @@ export class MapScene extends Scene {
       return (
         (touch
           ? `Joystick zum Lenken, R2: Gas, L2: bremsen${light ? '' : ' und zurück'}.`
-          : `Fahren: Pfeiltasten oder WASD.${light ? '' : ' Gegenrichtung: bremsen und zurück.'} E: ${this.verb().toLowerCase()}`) +
+          : `Fahren: ${tankKeys() ? `${WHEEL_KEYS}.` : `Pfeiltasten oder WASD.${light ? '' : ' Gegenrichtung: bremsen und zurück.'}`} E: ${this.verb().toLowerCase()}`) +
         ((more as Record<string, string>)[driven.kind] ?? pulls)
       )
     }
