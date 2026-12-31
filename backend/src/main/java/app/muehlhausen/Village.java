@@ -48,7 +48,7 @@ class Village extends TextWebSocketHandler {
         }
 
         /** The server knows no map, only that no map is larger than this. */
-        private static boolean inRange(Double value) {
+        static boolean inRange(Double value) {
             return value != null && value >= 0 && value <= 100_000;
         }
     }
@@ -199,6 +199,8 @@ class Village extends TextWebSocketHandler {
         /** The messages since then. Only the connection's own thread counts them. */
         long countedSince = lastHeard;
         int messages;
+        /** And the kicks among them. */
+        int kicks;
 
         Player(int id, WebSocketSession session) {
             this.id = id;
@@ -211,6 +213,7 @@ class Village extends TextWebSocketHandler {
             if (now - countedSince > COUNTED_NANOS) {
                 countedSince = now;
                 messages = 0;
+                kicks = 0;
             }
             return ++messages > MAX_MESSAGES;
         }
@@ -227,6 +230,8 @@ class Village extends TextWebSocketHandler {
     static final int MAX_PER_ACCOUNT = 5;
     /** A game sends ten messages a second at most. After a pause of the network many can come at once. */
     static final int MAX_MESSAGES = 1_000;
+    /** Whoever dribbles touches the ball a few times a second. */
+    static final int MAX_KICKS = 100;
     private static final long COUNTED_NANOS = Duration.ofSeconds(10).toNanos();
     /** The attribute of a connection that holds the id of the player's account. */
     static final String ACCOUNT = "account";
@@ -254,19 +259,21 @@ class Village extends TextWebSocketHandler {
     private final Avatars avatars;
     private final Marks marks;
     private final Chat chat;
+    private final Balls balls;
     private final Map<String, Player> players = new ConcurrentHashMap<>();
     private final AtomicInteger lastId = new AtomicInteger();
     /** The list that was sent last. Only the scheduler's thread uses it. */
     private List<Position> sent = List.of();
     private List<Look> sentLooks = List.of();
 
-    Village(JsonMapper json, VillageTime time, Avatars avatars, Marks marks, Chat chat,
+    Village(JsonMapper json, VillageTime time, Avatars avatars, Marks marks, Chat chat, Balls balls,
         @Value("${muehlhausen.max-players}") int maxPlayers) {
         this.json = json;
         this.time = time;
         this.avatars = avatars;
         this.marks = marks;
         this.chat = chat;
+        this.balls = balls;
         this.maxPlayers = maxPlayers;
     }
 
@@ -307,6 +314,7 @@ class Village extends TextWebSocketHandler {
         }
         send(player, new TextMessage(json.writeValueAsString(new Welcome("welcome", player.id))));
         send(player, timeMessage());
+        send(player, new TextMessage(json.writeValueAsString(balls.all())));
         for (Marks.News news : marks.all()) {
             send(player, new TextMessage(json.writeValueAsString(news)));
         }
@@ -325,12 +333,15 @@ class Village extends TextWebSocketHandler {
         Move move = null;
         Change change = null;
         Chat.Say say = null;
+        Balls.Kick kick = null;
         try {
             JsonNode content = json.readTree(message.getPayload());
             if ("mark".equals(content.path("type").asString(""))) {
                 change = json.treeToValue(content, Change.class);
             } else if ("say".equals(content.path("type").asString(""))) {
                 say = json.treeToValue(content, Chat.Say.class);
+            } else if ("kick".equals(content.path("type").asString(""))) {
+                kick = json.treeToValue(content, Balls.Kick.class);
             } else {
                 move = json.treeToValue(content, Move.class);
             }
@@ -345,6 +356,11 @@ class Village extends TextWebSocketHandler {
         if (say != null && say.valid()) {
             player.lastHeard = System.nanoTime();
             say(player, say.text());
+            return;
+        }
+        if (kick != null && kick.valid()) {
+            player.lastHeard = System.nanoTime();
+            kick(player, kick);
             return;
         }
         if (move == null || !move.valid()) {
@@ -370,6 +386,18 @@ class Village extends TextWebSocketHandler {
         TextMessage message = new TextMessage(json.writeValueAsString(news));
         for (Player other : players.values()) {
             send(other, message);
+        }
+    }
+
+    /** Tells everybody at once. What is too far away or too often is left out. */
+    private void kick(Player player, Balls.Kick kick) {
+        Position position = player.position;
+        if (++player.kicks > MAX_KICKS || position == null || !kick.near(position.x(), position.y())) {
+            return;
+        }
+        Balls.News news = balls.kick(accountOf(player), player.id, kick);
+        if (news != null) {
+            tellAll(news);
         }
     }
 

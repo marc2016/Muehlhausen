@@ -33,11 +33,13 @@ export interface Found {
  * and the way ends at the fence.
  */
 export function* onFoot(
-  map: GameMap,
+  village: GameMap,
   from: Spot,
   goal: Spot,
 ): Generator<void, Found> {
-  const { W, H } = map,
+  // Whoever swims in the lake is led ashore.
+  const map = village.forSwimmers,
+    { W, H } = map,
     wide = W + 1,
     size = wide * (H + 1),
     cost = new Float32Array(size).fill(Infinity),

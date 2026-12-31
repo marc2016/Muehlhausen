@@ -56,6 +56,10 @@ const village = (walls: (x: number, y: number) => boolean = () => false) =>
     edge: (channel: number, x: number, y: number) =>
       channel === 1 ? off(x, y) - 4 * M : 99,
     walk: (x: number, y: number) => off(x, y) - 7 * M,
+    swimmable: () => false,
+    get forSwimmers() {
+      return this
+    },
     blocked: (x: number, y: number) =>
       x < 0 ||
       y < 0 ||
