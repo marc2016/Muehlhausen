@@ -138,14 +138,23 @@ class VillageTests {
         avatars.set(account.id(), Map.of("skin", 4));
         Client anna = connect();
         int annaId = anna.id();
-        anna.await(m -> m.contains("\"looks\"") && m.contains("{\"id\":%d,\"avatar\":{\"skin\":4}}".formatted(annaId)));
+        anna.await(m -> m.contains("\"looks\"") && m.contains("{\"id\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":4}}".formatted(annaId)));
 
         Client ben = connect(accounts.register("Ben", "password"));
         int benId = ben.id();
-        ben.await(m -> m.contains("{\"id\":%d,\"avatar\":{\"skin\":4}},{\"id\":%d}".formatted(annaId, benId)));
+        ben.await(m -> m.contains("{\"id\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":4}},{\"id\":%d,\"name\":\"Ben\"}".formatted(annaId, benId)));
 
         village.dress(account.id(), Map.of("skin", 5));
-        ben.await(m -> m.contains("{\"id\":%d,\"avatar\":{\"skin\":5}}".formatted(annaId)));
+        ben.await(m -> m.contains("{\"id\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":5}}".formatted(annaId)));
+    }
+
+    @Test
+    void everybodyHearsANewName() throws Exception {
+        Client anna = connect();
+        int id = anna.id();
+        anna.await(m -> m.contains("{\"id\":%d,\"name\":\"Anna\"}".formatted(id)));
+        village.rename(account.id(), "Annä");
+        anna.await(m -> m.contains("{\"id\":%d,\"name\":\"Annä\"}".formatted(id)));
     }
 
     @Test

@@ -150,7 +150,7 @@ class UserController {
         @PathVariable long id, @RequestBody Name given) {
         Account self = accounts.require(token, Role.ADMIN);
         other(self, id);
-        accounts.rename(id, given.name());
+        village.rename(id, accounts.rename(id, given.name()));
         log.add(self, "name", id, null);
     }
 
