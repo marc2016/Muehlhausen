@@ -1,6 +1,7 @@
 import { Animal, type Home, Horse, homes } from './animals'
 import type { Canvas, Look } from './art'
 import { fewer } from './crowd'
+import { beneath } from './beneath'
 import { bubble, type Car, Creature, seenFrom } from './creatures'
 import { type GameMap, type Item, M } from './map'
 import { type Air, type Corner, corners, FAIR, Passer, PEOPLE } from './passers'
@@ -383,16 +384,20 @@ export class Life {
   private items(c: Creature): Item[] {
     const picture = this.picture(c.look(), () => c.draw()),
       up = c.height,
-      list: Item[] = [
-        {
-          id: c,
-          c: picture,
-          x: c.x - picture.w / 2,
-          y: c.y + 1 - picture.h - up,
-          // High in the air it is in front of the trees that it flies past.
-          base: up > 10 ? c.y + up * 2 : c.y,
-        },
-      ]
+      x = c.x - picture.w / 2,
+      y = c.y + 1 - picture.h - up,
+      shown = c.swims ? beneath(this.map, picture, x, y) : picture
+    if (!shown) return []
+    const list: Item[] = [
+      {
+        id: c,
+        c: shown,
+        x,
+        y,
+        // High in the air it is in front of the trees that it flies past.
+        base: up > 10 ? c.y + up * 2 : c.y,
+      },
+    ]
     if (c.words) {
       const words = this.picture(`"${c.words}`, () => bubble(c.words))
       let id = this.bubbles.get(c)

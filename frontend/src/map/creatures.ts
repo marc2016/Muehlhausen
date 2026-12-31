@@ -553,6 +553,8 @@ export abstract class Creature implements Walker {
   step = 0
   /** How close the player can come, in units; 0 lets the player through. */
   girth = 0
+  /** It passes below bridges. */
+  readonly swims: boolean = false
   /** Set when it has left for good. */
   gone = false
   /** What it says at the moment. */

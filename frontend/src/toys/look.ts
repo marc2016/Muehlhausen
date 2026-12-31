@@ -25,10 +25,9 @@ const WHITE = '#fff8ea',
 /** Where a toy looks: to the player, left, right or away, as a figure does. */
 export type Turn = 0 | 1 | 2 | 3
 
-/** The wide side of a toy, and how much of its picture is above the water. */
+/** The size of a large picture. */
 const W = 20,
   H = 18
-const SUNK = 16
 
 /** A hat for a duck that looks left, or one seen from the front or behind. */
 function hatOn(g: Ctx, hat: Hat, x: number, turn: Turn) {
@@ -113,12 +112,12 @@ function duck(g: Ctx, { colour, hat }: ToyLook, turn: Turn) {
   if (hat) hatOn(g, hat, 9.5, turn)
 }
 
-/** The candle of a paper boat seen from the side stands beside its peak. */
+/** The candle of a paper boat on the water stands beside its peak. */
 export const FLAME: Record<Turn, readonly [number, number]> = {
-  0: [0, -7],
-  1: [-4, -9],
-  2: [4, -9],
-  3: [0, -14],
+  0: [0, -5],
+  1: [-3, -5.5],
+  2: [3, -5.5],
+  3: [0, -8.5],
 }
 
 function boat(g: Ctx, look: ToyLook, turn: Turn, candle: boolean) {
@@ -246,13 +245,25 @@ const kept = (key: string, make: () => Canvas) => {
   return c
 }
 
+/** The two sizes of a toy: large for the bag, small for the water and the hand. */
+const SIZES = {
+  large: { w: W, h: H, duck, boat },
+  small: { w: 14, h: 12, duck: duckling, boat: skiff },
+}
+
 /** A toy without water, with an outline. */
-const dry = (n: number, turn: Turn, candle = false) =>
-  kept(`dry${n},${turn},${candle}`, () => {
-    const [c, g] = mk(W, H),
+const dry = (
+  n: number,
+  turn: Turn,
+  size: keyof typeof SIZES = 'small',
+  candle = false,
+) =>
+  kept(`dry${n},${turn},${size},${candle}`, () => {
+    const { w, h, duck, boat } = SIZES[size],
+      [c, g] = mk(w, h),
       look = TOYS[n]
     if (turn === 2) {
-      g.translate(W, 0)
+      g.translate(w, 0)
       g.scale(-1, 1)
     }
     const drawnAs = turn === 2 ? 1 : turn
@@ -261,31 +272,178 @@ const dry = (n: number, turn: Turn, candle = false) =>
     return outline(c)
   })
 
-/** The middle of the waterline in the picture of a floating toy. */
-export const LINE = { x: 13, y: 18 }
+/** The small hats, for a head whose middle is at x. */
+function capOn(g: Ctx, hat: Hat, x: number, turn: Turn) {
+  const aside = turn === 1
+  switch (hat) {
+    case 'captain':
+      R(g, x - 2, 2, 4, 1, WHITE)
+      R(g, x - 2, 3, 4, 0.5, NAVY)
+      if (aside) R(g, x - 3, 3.5, 2, 0.5, INK)
+      break
+    case 'crown':
+      R(g, x - 1.5, 2.5, 3, 1, GOLD)
+      for (const i of [-1.5, -0.5, 0.5]) R(g, x + i + 0.25, 1.5, 0.5, 1, GOLD)
+      break
+    case 'shades':
+      if (turn !== 3) R(g, x - 2, 4.5, aside ? 2 : 4, 1, INK)
+      if (aside) R(g, x, 4.5, 2, 0.5, INK)
+      break
+    case 'santa':
+      R(g, x - 1.5, 1.5, 3, 1.5, RED)
+      R(g, x - 0.5, 1, 2.5, 1, RED)
+      R(g, x - 2, 3, 4, 0.5, WHITE)
+      R(g, x + 2, 1.5, 1, 1, WHITE)
+  }
+}
 
-/** A toy on the water, with its shadow and a ring around it. */
-export const floating = (n: number, turn: Turn, candle: boolean) =>
-  kept(`wet${n},${turn},${candle}`, () => {
-    const [c, g] = mk(26, 22),
+/** A duck as small as it is on the water; the lowest line is at 11. */
+function duckling(g: Ctx, { colour, hat }: ToyLook, turn: Turn) {
+  const lit = mix(colour, '#ffffff', 0.5),
+    dark = mix(colour, '#a0401a', 0.32)
+  if (turn === 1) {
+    R(g, 10, 6.5, 1.5, 2, colour)
+    R(g, 11, 6, 1, 1.5, colour)
+    disc(g, 7.5, 9, 3.5, 2, colour)
+    R(g, 5, 10, 5.5, 1, dark)
+    R(g, 7, 8, 3, 0.5, lit)
+    R(g, 7.5, 8.5, 2.5, 0.5, dark)
+    disc(g, 5.5, 5, 2, 2, colour)
+    R(g, 5, 3.5, 1.5, 0.5, lit)
+    R(g, 2, 5, 2, 0.5, '#ff9a3c')
+    R(g, 2.5, 5.5, 1.5, 0.5, '#d9602a')
+    R(g, 4.5, 4.5, 0.5, 1, INK)
+    if (hat) capOn(g, hat, 5.5, turn)
+    return
+  }
+  disc(g, 7, 9, 3, 2, colour)
+  R(g, 5, 10, 4, 1, dark)
+  if (turn === 3) R(g, 6, 8, 2, 1.5, lit)
+  disc(g, 7, 5, 2, 2, colour)
+  R(g, 6.5, 3.5, 1.5, 0.5, lit)
+  if (!turn) {
+    for (const x of [5.5, 8]) R(g, x, 4.5, 0.5, 1, INK)
+    R(g, 6, 5.5, 2, 0.5, '#ff9a3c')
+    R(g, 6.5, 6, 1, 0.5, '#d9602a')
+  }
+  if (hat) capOn(g, hat, 7, turn)
+}
+
+/** A paper boat as small as it is on the water. */
+function skiff(g: Ctx, look: ToyLook, turn: Turn, candle: boolean) {
+  const { colour, printed, flag } = look,
+    dark = mix(colour, FOLD, 0.26),
+    mid = mix(colour, FOLD, 0.12),
+    aside = turn === 1,
+    top = flag ? 4 : 3
+  if (flag) {
+    R(g, 7, 0.5, 0.5, 4, INK)
+    R(g, 7.5, 0.5, aside ? 2.5 : 1.5, 1, RED)
+    R(g, 7.5, 1.5, aside ? 1.5 : 1, 0.5, RED)
+  }
+  // The peak, one half in the shade
+  for (let y = top; y < 9; y += 0.5) {
+    const wide = Math.floor((y - top) * (aside ? 1.3 : 0.9)) / 2 + 0.5
+    R(g, 7 - wide, y, wide, 0.5, colour)
+    R(g, 7, y, wide, 0.5, dark)
+  }
+  if (candle && turn !== 0)
+    R(g, aside ? 4 : 6.5, aside ? 5.5 : 2, 1, 2.5, WHITE)
+  // The hull: pointed at both ends, narrower at the water
+  for (let y = 6; y < 11; y += 0.5) {
+    const t = y - 6,
+      out = aside ? 6.5 - t * 0.55 : 3.5 - t * 0.3,
+      // Above the rim there are only the two points.
+      open = t < 2 ? (aside ? 6.5 - t * 1.6 : 3.5 - t * 1.4) : 0,
+      wide = out - Math.max(0, open - 0.5)
+    R(g, 7 - out, y, wide, 0.5, colour)
+    R(g, 7 + out - wide, y, wide, 0.5, mid)
+  }
+  R(g, 7 - (aside ? 3.5 : 1.5), 8, aside ? 7 : 3, 0.5, dark)
+  if (candle && !turn) R(g, 6.5, 6, 1, 2.5, WHITE)
+  if (!printed) return
+  for (const [x, y, w] of aside
+    ? [
+        [4, 9, 2],
+        [7.5, 9, 2.5],
+        [4.5, 10, 2],
+        [7.5, 10, 2],
+        [6, 6, 1],
+        [7.5, 7, 1.5],
+      ]
+    : [
+        [5, 9, 1.5],
+        [7.5, 9, 1.5],
+        [5.5, 10, 3],
+      ])
+    R(g, x, y, w, 0.5, '#77747c')
+}
+
+/** The middle of the waterline in the picture of a floating toy. */
+export const LINE = { x: 11, y: 13 }
+/** So much of a small toy is above the water, with the outline around it. */
+const ABOVE = 11.5
+
+/** A toy in the water: with its reflection, and the water that it moves. */
+export const floating = (
+  n: number,
+  turn: Turn,
+  candle: boolean,
+  wave: 0 | 1 = 0,
+) =>
+  kept(`wet${n},${turn},${candle},${wave}`, () => {
+    const [c, g] = mk(22, 18),
       { x, y } = LINE,
-      r = turn === 0 || turn === 3 ? 5 : TOYS[n].kind === 'duck' ? 6 : 8,
-      toy = dry(n, turn, candle)
-    disc(g, x + 0.5, y + 0.5, r + 1, 2.5, 'rgba(12,36,60,.35)')
-    put(g, toy, x - toy.w / 2, y - SUNK - 0.5)
-    R(g, x - r + 1, y + 1, r * 2 - 2, 0.5, FOAM)
-    R(g, x - r - 2, y, 2.5, 0.5, FOAM)
-    R(g, x + r, y, 2.5, 0.5, FOAM)
+      aside = turn === 1 || turn === 2,
+      r = !aside ? 3.5 : TOYS[n].kind === 'duck' ? 4 : 4.5,
+      toy = dry(n, turn, 'small', candle),
+      left = x - toy.w / 2
+    disc(g, x, y + 0.5, r + 1.5, 1.5, 'rgba(10,34,58,.4)')
+    // The reflection, broken by the waves
+    for (let i = 0; i < 8; i++) {
+      g.globalAlpha = 0.42 * (1 - i / 9)
+      g.drawImage(
+        toy,
+        0,
+        ABOVE * 2 - 2 - i * 2,
+        toy.width,
+        1,
+        left + ((i + wave) % 3 === 1 ? 0.5 : 0),
+        y + i / 2,
+        toy.w,
+        0.5,
+      )
+    }
+    g.globalAlpha = 1
+    g.drawImage(
+      toy,
+      0,
+      0,
+      toy.width,
+      ABOVE * 2,
+      left,
+      y - ABOVE + 0.5,
+      toy.w,
+      ABOVE,
+    )
+    // Water around it: brighter in front, open at the sides
+    const out = r + 1 + wave * 0.5
+    R(g, x - r + 1, y + 0.5, r * 2 - 2, 0.5, FOAM)
+    for (const hand of [-1, 1]) {
+      R(g, x + hand * out - (hand < 0 ? 0 : 1.5), y, 1.5, 0.5, FOAM)
+      R(g, x + hand * (out + 1) - 0.5, y - 0.5, 1, 0.5, 'rgba(216,242,248,.6)')
+    }
+    R(g, x - 2 + wave, y + 2, 2.5, 0.5, 'rgba(216,242,248,.4)')
     return c
   })
 
 /** The picture in the bag. */
-export const toyIcon = (n: number) => dry(n, 1)
+export const toyIcon = (n: number) => dry(n, 1, 'large')
 
 /** Draws a toy in the hand of a figure; (x, y) is its middle at the bottom. */
 export function inHand(g: Ctx, n: number, x: number, y: number) {
   const c = dry(n, 2)
-  put(g, c, x - c.w / 2, y - c.h + 3)
+  put(g, c, x - c.w / 2, y - c.h + 2)
 }
 
 /** Three by five points for each letter. */
