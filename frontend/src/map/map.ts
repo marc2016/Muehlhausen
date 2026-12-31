@@ -1,3 +1,4 @@
+import { type Seat, seatsOf } from './bench'
 import { reduce } from './reduce'
 import {
   mk,
@@ -158,6 +159,8 @@ export class GameMap {
   private readonly rows = new Map<number, Placed[]>()
   /** Square metres that cannot be entered. */
   private readonly solids = new Set<number>()
+  /** Where one can sit. */
+  readonly seats: readonly Seat[]
   private sprites = new Map<string, { c: Canvas }>()
   private chunks = new Map<string, Canvas>()
   /** Reduced pictures for a view from further away; they are small and all stay. */
@@ -177,6 +180,7 @@ export class GameMap {
     this.images = images
     this.W = world.width
     this.H = world.height
+    this.seats = seatsOf(world, M)
     const add = (o: Placed, y: number) => {
       const r = Math.floor(y / 32)
       ;(this.rows.get(r) ?? this.rows.set(r, []).get(r)!).push(o)
@@ -211,6 +215,7 @@ export class GameMap {
         bins: [2, 0.6],
         culvert: [1.6, 0.8],
         culvert_back: [1.6, 0.8],
+        bench: [1.8, 0.6],
       }[t[0]] || [0.3, 0.6]
       if (
         ![
