@@ -45,7 +45,8 @@ EU-DEM, SRTM.</sub>
 - **Watch the seasons.** Date, daylight and season follow the real time in Germany, with
   snow in winter that keeps tyre tracks and footprints for a while, neighbours who clear
   and grit the pavement, Father Christmas on Christmas Eve and fireworks on New Year's
-  Eve. Take the snow shovel and build a snowman.
+  Eve. Whoever finds the presents that he has lost may fly his sleigh. Take the snow
+  shovel and build a snowman.
 - **Meet the neighbours.** Passers-by, cows, horses, dogs and cats, shy deer, and trains
   that run on the railway line.
 

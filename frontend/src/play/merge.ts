@@ -269,6 +269,20 @@ function mergeGullies({
   }
 }
 
+/** What was found on either device is found, and nobody flies longer with two. */
+function mergePresents({
+  mine,
+  theirs,
+}: Copies<Game['presents']>): Game['presents'] {
+  if (!mine || !theirs) return mine ?? theirs
+  if (mine.year !== theirs.year) return mine.year > theirs.year ? mine : theirs
+  return {
+    year: mine.year,
+    found: [...new Set([...theirs.found, ...mine.found])],
+    flown: Math.max(mine.flown, theirs.flown),
+  }
+}
+
 /** A cask that was emptied on either device stays gone. */
 function mergeBrews({
   mine = [],
@@ -306,6 +320,7 @@ const RULES: Rules = {
   treasures: mergeTreasures,
   worms: mergeWorms,
   rockets: mergeRockets,
+  presents: mergePresents,
   gullies: mergeGullies,
   jobs: counts,
   horses: mergeHorses,
