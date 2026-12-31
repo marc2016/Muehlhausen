@@ -97,6 +97,7 @@ const ICONS: Record<string, string> = {
   Suchen: 'detector',
   Sägen: 'saw',
   Trinken: 'cup',
+  Wegstecken: 'bag',
   Zersägen: 'saw',
   Zuklappen: 'umbrella',
 }

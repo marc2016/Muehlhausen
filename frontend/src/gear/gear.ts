@@ -230,6 +230,12 @@ export class Gear {
     this.held = held
   }
 
+  /** Empties the hand. A torch that is put away goes out, or nobody could switch it off. */
+  putAway() {
+    if (this.held === 'torch') this.lamp = false
+    this.take(null)
+  }
+
   /** What the button says, or null if there is nothing to do. */
   label(dark: boolean): string | null {
     const { around, on, held } = this
