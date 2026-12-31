@@ -358,6 +358,8 @@ export class MapScene extends Scene {
       })
     if (this.sitting) list.push({ label: 'Aufstehen', run: () => this.getUp() })
     else if (this.seat) list.push({ label: 'Hinsetzen', run: () => this.sit() })
+    if (!fleet.driven && this.life.pettable(man))
+      list.push({ label: 'Streicheln', run: () => this.pet() })
     this.hud!.actions(list)
   }
 
@@ -386,7 +388,8 @@ export class MapScene extends Scene {
     if (this.fleet.driven) this.fleet.stop()
     else if (this.sitting) this.getUp()
     else if (this.fleet.near(this.man)) this.enter()
-    else this.sit()
+    else if (this.seat) this.sit()
+    else this.pet()
   }
 
   private get sitting() {
@@ -410,6 +413,10 @@ export class MapScene extends Scene {
   private getUp() {
     Object.assign(this.man, standUp(this.fleet, this.man))
     this.hud!.help(this.help())
+  }
+
+  private pet() {
+    this.life.pettable(this.man)?.pet(this.man)
   }
 
   private enter() {
@@ -446,7 +453,7 @@ export class MapScene extends Scene {
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
       ? 'Finger ziehen zum Laufen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. E: einsteigen, hinsetzen. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
