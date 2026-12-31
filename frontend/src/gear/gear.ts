@@ -30,6 +30,7 @@ export const DEVICES = [
   'scoop',
   'grit',
   'lantern',
+  'sled',
   'snowball',
 ] as const
 export type Device = (typeof DEVICES)[number]
@@ -59,6 +60,7 @@ export const NAMES: Record<Device, string> = {
   scoop: 'Schneeschippe',
   grit: 'Streueimer',
   lantern: 'Himmels\u00adlaterne',
+  sled: 'Schlitten',
   snowball: 'Schneeball',
 }
 
@@ -131,7 +133,7 @@ export interface Surroundings {
   /** Sends one up from the player's hand. */
   launch(): void
   /** Rides off on what is in the bag. */
-  ride(what: 'skateboard' | 'skates' | 'iceskates'): void
+  ride(what: 'skateboard' | 'skates' | 'iceskates' | 'sled'): void
   /** The numbers of the flowers in the player's bouquet. */
   bouquet(): number[]
   /** The number of the duck or boat that the player has chosen, or of the next lantern. */
@@ -290,6 +292,7 @@ export class Gear {
       case 'rocket':
         return `Abfeuern (${around.rockets()})`
       case 'skateboard':
+      case 'sled':
         return 'Aufsteigen'
       case 'skates':
       case 'iceskates':
@@ -378,6 +381,7 @@ export class Gear {
       case 'skateboard':
       case 'skates':
       case 'iceskates':
+      case 'sled':
         around.ride(held)
         break
       case 'duck':

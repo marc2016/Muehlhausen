@@ -39,6 +39,7 @@ const DRIVES: Record<string, string> = {
   postBike: 'fährt Postrad',
   skateboard: 'fährt Skateboard',
   skates: 'fährt Inliner',
+  sled: 'fährt Schlitten',
   police: 'fährt Polizeiauto',
   policeVan: 'fährt Polizeiauto',
   ambulance: 'fährt Rettungswagen',

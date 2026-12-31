@@ -2518,7 +2518,12 @@ export class GameMap {
         return { c: outline(d, '#2f2a20'), dx: (w >> 1) + 1 }
       })
     if (kind === 'summit')
-      return this.sprite(kind + more, () => summit(more as string[], sn))
+      return this.sprite(kind + more, () =>
+        summit(
+          sn ? [...(more as string[]), 'Rodelhang'] : (more as string[]),
+          sn,
+        ),
+      )
     if (kind === 'street_sign')
       return this.sprite(kind + more, () => streetSign(more as string[]))
     const placed = SITE[kind] ?? SHORE[kind]
@@ -2833,6 +2838,12 @@ export class GameMap {
     if (this.season !== 'winter' || !this.lakes.length) return null
     const hut = this.world.things.find(([kind]) => kind === 'boat_hut')
     return hut ? { x: hut[1] * M, y: hut[2] * M } : null
+  }
+  /** The top of the best slope for sledges, beside the board on the hill, in winter. */
+  get sledSlope(): { x: number; y: number } | null {
+    if (this.season !== 'winter') return null
+    const top = this.world.things.find(([kind]) => kind === 'summit')
+    return top ? { x: (top[1] - 4) * M, y: (top[2] - 28) * M } : null
   }
   /** Is there the ice of a lake that one can walk on? */
   ice(x: number, y: number) {

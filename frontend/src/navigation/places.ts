@@ -18,6 +18,7 @@ export type PlaceKind =
   | 'fir'
   | 'beer'
   | 'station'
+  | 'sled'
 
 /** A place worth going to, in units. */
 export interface Place {
@@ -93,6 +94,9 @@ export function placesOf(map: GameMap): Place[] {
   if (hasRace(map)) add('sport', 'Bötchenrennen', RACE_AT[0], RACE_AT[1])
   if (map.advent && world.tree)
     add('fir', 'Weihnachtsbaum', world.tree[0], world.tree[1] + 2)
+  const slope = map.sledSlope
+  if (slope)
+    add('sled', 'Rodelhang am Mühlhauser Berg', slope.x / M, slope.y / M)
   const hut = map.cocoaHut
   if (hut) add('shop', 'Kakaohütte am See', hut.x / M, hut.y / M + 1)
   // Two bus stops of the same name are told apart by their street or by where they lie.
@@ -267,6 +271,19 @@ const SIGNS: Record<
       '.#...###',
       '.#...#..',
       '.#####..',
+    ],
+  ],
+  sled: [
+    '#3f6fb0',
+    [
+      '........',
+      '......##',
+      '#######.',
+      '#######.',
+      '.#...#.#',
+      '.#...#.#',
+      '#######.',
+      '........',
     ],
   ],
   station: [
