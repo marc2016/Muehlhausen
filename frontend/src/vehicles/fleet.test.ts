@@ -350,6 +350,17 @@ test('nothing is parked on the railway tracks', () => {
   ).toBe(0)
 })
 
+test('only what somebody drives has headlights, and they turn with it', () => {
+  const fleet = meadow(),
+    [car] = fleet.vehicles,
+    beams = () => fleet.headlights().filter((l) => l.angle !== undefined)
+  expect(fleet.headlights()).toEqual([])
+  fleet.enter(car)
+  expect(beams()).toHaveLength(2)
+  car.angle = 1
+  expect(beams().map((l) => l.angle)).toEqual([1, 1])
+})
+
 /** A tow truck at (500, 500) that points east, and a car behind it. */
 function yard(car: Partial<Vehicle>, wall?: (x: number, y: number) => boolean) {
   const fleet = meadow(wall),

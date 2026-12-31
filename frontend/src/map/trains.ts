@@ -2,6 +2,7 @@ import type { Drive } from '../vehicles/drive'
 import { HEADINGS, paint, type Picture } from '../vehicles/model'
 import { FREIGHT, PASSENGER, type Wagon } from '../vehicles/train'
 import { mk } from './art'
+import type { Lamp } from './darkness'
 import type { View } from './life'
 import { type GameMap, type Item, M, type Point } from './map'
 
@@ -133,6 +134,30 @@ function reach({ angle = 0, size }: Part, u: number, v: number) {
   return [c * a + s * b, s * a + c * b]
 }
 
+/** Where the middle of each wagon is, if it is on the map. */
+function placed({
+  track,
+  head,
+  train,
+}: Pick<Running, 'track' | 'head' | 'train'>) {
+  let front = head
+  return train.wagons.flatMap((wagon, i) => {
+    const middle = front - wagon.long / 2,
+      bogie = wagon.long / 2 - BOGIE
+    front -= wagon.long
+    if (middle < 0 || middle > track.long) return []
+    const [a, b] = track.point(middle + bogie),
+      [c, d] = track.point(middle - bogie)
+    return {
+      i,
+      wagon,
+      x: (a + c) / 2,
+      y: (b + d) / 2,
+      angle: Math.atan2(b - d, a - c),
+    }
+  })
+}
+
 /**
  * The trains on the railway line. Where they are follows from the time alone,
  * so that all players see the same.
@@ -254,31 +279,47 @@ export class Trains {
     return null
   }
 
+  /** The headlights in front, and the light behind the windows. */
+  lamps(): Lamp[] {
+    return this.running.flatMap((run) =>
+      placed(run).flatMap(({ i, wagon, x, y, angle }): Lamp[] => {
+        const at = (along: number, up: number) => ({
+            x: x + Math.cos(angle) * along,
+            y: y + Math.sin(angle) * along - up,
+          }),
+          out: Lamp[] = []
+        if (i === 0)
+          out.push({
+            ...at(wagon.long / 2 - 4, 8),
+            size: 260,
+            strength: 1,
+            angle,
+          })
+        // Only people need light; coal does not.
+        if (PASSENGER.includes(wagon))
+          for (const along of [-42, -14, 14, 42])
+            out.push({ ...at(along, 8), size: 40, strength: 0.7 })
+        return out
+      }),
+    )
+  }
+
   /** The wagons in this part of the map. */
   view(view: View): Item[] {
     const items: Item[] = []
     let ready = true
     for (const { key, track, head, train } of this.running) {
-      let front = head
-      for (const [i, wagon] of train.wagons.entries()) {
-        const middle = front - wagon.long / 2,
-          bogie = wagon.long / 2 - BOGIE
-        front -= wagon.long
-        if (middle < 0 || middle > track.long) continue
-        const [a, b] = track.point(middle + bogie),
-          [c, d] = track.point(middle - bogie),
-          x = (a + c) / 2,
-          y = (b + d) / 2,
-          far =
-            Math.max(
-              view.x - x,
-              x - view.x - view.w,
-              view.y - y,
-              y - view.y - view.h,
-            ) - wagon.long
+      for (const { i, wagon, x, y, angle } of placed({ track, head, train })) {
+        const far =
+          Math.max(
+            view.x - x,
+            x - view.x - view.w,
+            view.y - y,
+            y - view.y - view.h,
+          ) - wagon.long
         if (far > AHEAD) continue
         const all = HEADINGS * FINE,
-          turn = Math.atan2(b - d, a - c) / (Math.PI * 2),
+          turn = angle / (Math.PI * 2),
           heading = (Math.round(turn * all) + all) % all
         // Those that only come later are drawn one by one.
         if (far > 0 && !ready) continue

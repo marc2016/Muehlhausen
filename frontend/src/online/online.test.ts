@@ -76,6 +76,14 @@ test('sends where the player is, but not too often and only news', () => {
   ])
 })
 
+test('passes on the time in the village', () => {
+  const time = vi.fn(),
+    news = { type: 'time', now: 1, clock: { season: 'winter' } }
+  new Connection(vi.fn(), vi.fn(), time)
+  FakeSocket.all[0].hear(news)
+  expect(time).toHaveBeenCalledExactlyOnceWith(news)
+})
+
 test('passes on the players and ignores messages it does not know', () => {
   const listen = vi.fn()
   new Connection(listen, vi.fn())

@@ -18,10 +18,11 @@ function chance(seed: number, which: number): number {
 /**
  * How hard it snows, from 0 to 1. This only depends on the time, so that
  * everybody in the game sees the same weather without the server.
- * `clock` holds the local time in its UTC fields, see wallClock.
+ * `clock` holds the local time in its UTC fields, see wallClock. An admin can have
+ * chosen a `season` that does not fit the date.
  */
-export function snowfall(clock: Date): number {
-  if (momentOf(clock).season !== 'winter') return 0
+export function snowfall(clock: Date, season = momentOf(clock).season): number {
+  if (season !== 'winter') return 0
   const stretch = Math.floor(clock.getTime() / STRETCH),
     now = clock.getTime() - stretch * STRETCH
   if (chance(stretch, 1) > 0.8) return 0

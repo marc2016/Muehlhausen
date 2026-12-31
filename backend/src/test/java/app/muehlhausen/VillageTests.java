@@ -40,6 +40,9 @@ class VillageTests {
     Village village;
 
     @Autowired
+    VillageTime time;
+
+    @Autowired
     JdbcClient database;
 
     private Accounts.Account account;
@@ -147,6 +150,20 @@ class VillageTests {
 
         ben.session.close();
         anna.await(m -> !m.contains("\"id\":" + benId + ","));
+    }
+
+    @Test
+    void everybodyHearsTheTimeAtTheStartAndWhenItChanges() throws Exception {
+        Client anna = connect();
+        anna.await(m -> m.contains("\"time\"") && m.contains("\"start\":null"));
+        time.set("winter", 1_798_758_000_000L, 60);
+        try {
+            village.sendTime();
+            anna.await(m -> m.contains("\"season\":\"winter\",\"start\":1798758000000"));
+            connect().await(m -> m.contains("\"dayMinutes\":60"));
+        } finally {
+            time.set(null, null, 1440);
+        }
     }
 
     @Test

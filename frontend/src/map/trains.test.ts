@@ -138,3 +138,11 @@ test('is near only while it passes', () => {
   t.update(east(320), man)
   expect(t.near(man)!.far).toBeCloseTo(6 * M)
 })
+
+test('has its headlights in front', () => {
+  const t = trains()
+  t.update(east(300), nobody)
+  const [front] = t.lamps().filter((l) => l.angle !== undefined)
+  expect(front.x / M).toBeCloseTo(299.5)
+  expect(front.angle).toBeCloseTo(0)
+})

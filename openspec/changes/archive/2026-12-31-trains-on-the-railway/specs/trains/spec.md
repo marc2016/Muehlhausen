@@ -38,3 +38,10 @@ A train SHALL be louder the nearer it is, and SHALL whistle before a level cross
 #### Scenario: Train comes near
 - **WHEN** a train approaches the player
 - **THEN** its rolling gets louder, and fades once it has passed
+
+### Requirement: Trains shine at night
+In the dark a train SHALL have headlights in front, and the coaches of the passenger train SHALL be lit.
+
+#### Scenario: Night train
+- **WHEN** a train comes by at night
+- **THEN** its headlights light the track ahead
