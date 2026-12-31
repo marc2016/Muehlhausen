@@ -7,7 +7,7 @@ Defines the camp a player pitches: its fire, sleeping, the guitar, the stars, an
 ## Requirements
 
 ### Requirement: Pitch a tent
-On foot the player SHALL be able to choose one of three tents and one of five colours and to pitch it where they stand, with the key Z, from the bag or from the menu of small screens. The tent, a fireplace, two logs and a table with a camping stove SHALL then stand there. If there is no room for them, or there is a road, a track, water or a field, the game SHALL look close by, and otherwise say that there is no room.
+On foot the player SHALL be able to choose one of three tents and one of five colours and to pitch it where they stand, with the key Z, from the bag or with the phone. The tent, a fireplace, two logs and a table with a camping stove SHALL then stand there. If there is no room for them, or there is a road, a track, water or a field, the game SHALL look close by, and otherwise say that there is no room.
 
 #### Scenario: Pitch on a meadow
 - **WHEN** the player chooses a tent on an open meadow

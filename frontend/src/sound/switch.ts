@@ -1,4 +1,4 @@
-import { addTile } from '../menu/tiles'
+import { addApp } from '../phone/apps'
 import { type Mode, sound } from './sound'
 
 const SPEAKER = 'M0 4h2v4H0zM2 3h1v6H2zM3 2h1v8H3zM4 1h1v10H4z'
@@ -48,15 +48,17 @@ export function createSwitch(after: Element): () => void {
   addEventListener('keydown', onKey)
   show()
   after.after(button)
-  const removeTile = addTile({
-    order: 3,
+  const removeApp = addApp({
+    id: 'sound',
+    colour: '#c05a86',
+    order: 7,
     label: () => FACES[sound.mode].text,
     icon: () => FACES[sound.mode].path,
     run: next,
     stays: true,
   })
   return () => {
-    removeTile()
+    removeApp()
     removeEventListener('keydown', onKey)
   }
 }

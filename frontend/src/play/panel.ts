@@ -9,9 +9,10 @@ import {
   copy,
   deviceButtons,
   holdButton,
+  showAlbum,
 } from '../gear/panel'
 import type { Canvas } from '../map/art'
-import { addTile } from '../menu/tiles'
+import { addApp } from '../phone/apps'
 import { COIN } from './goods'
 import type { Game } from './game'
 import { type Food, FOODS, SNACKS } from './pantry'
@@ -299,8 +300,8 @@ export function createPanel(actions: Actions): Panel {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
     // Q lies next to the keys for walking.
     if (['q', 'i'].includes(event.key.toLowerCase())) show(!!bag.hidden)
-    // The to-do list opens in the same place.
-    else if (event.key.toLowerCase() === 'j') show(false)
+    // The phone opens in the same place.
+    else if (['j', 'p'].includes(event.key.toLowerCase())) show(false)
     else if (event.key === 'Escape') {
       if (!bag.hidden) show(false)
       else if (answer) reply(false)
@@ -335,18 +336,30 @@ export function createPanel(actions: Actions): Panel {
   toggle.onclick = () => show(!!bag.hidden)
   // On small screens only the distance is shown until it is tapped.
   way.onclick = () => way.classList.toggle('play-wide')
-  const removeTiles = [
-    addTile({
-      order: 3,
+  const removeApps = [
+    addApp({
+      id: 'photos',
+      order: 4,
+      label: () => 'Fotos',
+      icon: () => 'M4 1h4v1h3v9H1V2h3zM4 5v3h1v1h2V8h1V5H7V4H5v1zM5 5h2v3H5z',
+      colour: '#2c8088',
+      run: () => showAlbum(actions.contents().album),
+    }),
+    addApp({
+      id: 'camp',
+      colour: '#7a9a3a',
+      order: 5,
       label: () => 'Zelten',
       icon: () => 'M5 1h2l5 10H8L6 6l-2 5H0z',
       run: actions.camp,
     }),
   ]
   if (actions.contents().player)
-    removeTiles.push(
-      addTile({
-        order: 4,
+    removeApps.push(
+      addApp({
+        id: 'account',
+        colour: '#8c5ab0',
+        order: 9,
         label: () => 'Konto',
         icon: () => 'M4 1h4v4H4zM2 6h8v5H2z',
         run: () => {
@@ -415,7 +428,7 @@ export function createPanel(actions: Actions): Panel {
     },
     remove() {
       clearTimeout(silence)
-      for (const remove of removeTiles) remove()
+      for (const remove of removeApps) remove()
       removeEventListener('keydown', onKey)
       removeEventListener('pointerdown', onTouch, true)
       root.remove()

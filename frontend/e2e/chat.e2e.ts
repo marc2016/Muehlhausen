@@ -31,10 +31,12 @@ test('messages are read and written as plain text', async ({ page }) => {
     html = '<img src=x onerror=alert(1)>'
 
   tell({ type: 'said', account: 2, name: 'Ben', text: html })
-  await expect(page.locator('html')).toHaveClass(/chat-missed/)
+  const missed = page.locator('[data-app=chat] .badge')
+  await page.locator('.phone-open').tap()
+  await expect(missed).toHaveText('1')
+  await page.locator('.phone-close').tap()
   await page.keyboard.press('Enter')
   await expect(chat.locator('li')).toHaveText(`Ben ${html}`)
-  await expect(page.locator('html')).not.toHaveClass(/chat-missed/)
 
   // The letters are also keys of the game.
   await page.keyboard.type('was? q')

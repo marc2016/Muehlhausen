@@ -1,4 +1,5 @@
 import type { Canvas } from '../map/art'
+import { onPhone } from '../phone/case'
 import { type Thing, picture } from '../play/things'
 import type { Album, Photo } from './album'
 import { POCKETS } from '../vehicles/pocket'
@@ -20,7 +21,7 @@ export function copy(from: Canvas, scale: number): HTMLCanvasElement {
 }
 
 /** What makes the player faster comes first, because it is wanted most often. */
-const SHOWN: Device[] = [
+export const SHOWN: Device[] = [
   ...POCKETS,
   ...DEVICES.filter(
     (device) => !(POCKETS as readonly Device[]).includes(device),
@@ -99,6 +100,24 @@ export function albumButtons(album: Album, changed: () => void) {
       })
     return button
   })
+}
+
+/** Shows all pictures on the phone. */
+export function showAlbum(album: Album) {
+  const page = document.createElement('div'),
+    text = document.createElement('p'),
+    pictures = document.createElement('div')
+  page.className = 'phone-page'
+  pictures.className = 'play-album'
+  page.append(text, pictures)
+  const fill = () => {
+    text.textContent = album.photos.length
+      ? 'Die Fotos liegen nur in diesem Browser.'
+      : 'Noch leer. Nimm den Fotoapparat aus der Tasche in die Hand.'
+    pictures.replaceChildren(...albumButtons(album, fill))
+  }
+  fill()
+  onPhone('Fotos', page)
 }
 
 function show(photo: Photo, remove: () => void) {
