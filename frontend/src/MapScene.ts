@@ -347,6 +347,13 @@ export class MapScene extends Scene {
       })
     if (fleet.canJump)
       list.push({ label: 'Springen', button: 'A', run: () => fleet.jump() })
+    if (fleet.driven || fleet.near(man))
+      list.push({
+        label: this.verb(),
+        button: fleet.driven ? 'B' : 'A',
+        run: () => this.act(),
+      })
+    // The answers come last, so that they win over getting in.
     if (!fleet.driven && this.play.asking)
       for (const yes of [true, false])
         list.push({
@@ -355,11 +362,12 @@ export class MapScene extends Scene {
           elsewhere: true,
           run: () => this.play.answer(yes),
         })
-    else if (fleet.driven || fleet.near(man))
+    if (!fleet.driven && this.life.pettable(man))
       list.push({
-        label: this.verb(),
-        button: fleet.driven ? 'B' : 'A',
-        run: () => this.act(),
+        label: 'Streicheln',
+        // A does the same as the key E, unless something else comes first.
+        button: list.some(({ button }) => button === 'A') ? 'R1' : 'A',
+        run: () => this.pet(),
       })
     this.hud!.actions(list, !!fleet.driven)
   }
@@ -387,7 +395,12 @@ export class MapScene extends Scene {
 
   private act() {
     if (this.fleet.driven) this.fleet.stop()
-    else this.enter()
+    else if (this.fleet.near(this.man)) this.enter()
+    else this.pet()
+  }
+
+  private pet() {
+    this.life.pettable(this.man)?.pet(this.man)
   }
 
   private enter() {
@@ -423,7 +436,7 @@ export class MapScene extends Scene {
     }
     return touch
       ? 'Joystick zum Laufen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. E: einsteigen. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. E: einsteigen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */

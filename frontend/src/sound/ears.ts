@@ -151,13 +151,13 @@ export class Ears {
     this.said.set(c, c.words)
     if (c.gone || far > VOICE) return
     const spoke = c.words !== '' && c.words !== before,
-      // Cows and cats have no words in a bubble; they call now and then.
+      // Cows and cats only speak when they are petted; otherwise they call now and then.
       calls = (every: number) => this.random() < seconds / every
     let voice: Effect | null = null
     if (c instanceof Dog && spoke) voice = 'bark'
     else if (c instanceof Frog && spoke) voice = 'croak'
-    else if (c instanceof Cow && calls(45)) voice = 'moo'
-    else if (c instanceof Cat && calls(25)) voice = 'meow'
+    else if (c instanceof Cow && (spoke || calls(45))) voice = 'moo'
+    else if (c instanceof Cat && (spoke || calls(25))) voice = 'meow'
     if (voice)
       this.sound.effect(voice, (1 - far / VOICE) ** 1.5, (c.x - man.x) / VOICE)
   }
