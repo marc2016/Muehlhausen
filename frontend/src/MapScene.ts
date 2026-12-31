@@ -1054,6 +1054,7 @@ export class MapScene extends Scene {
       this.fleet.flying ? null : this.fleet.driven,
     )
     if (!this.freight.reaches(this.man)) this.play.closeHold()
+    if (this.play.browsing && !this.atCocoaHut) this.play.browse(null)
     choosing(this.man)
     const { rain, snow, storm, grey } = this.weather
     Object.assign(this.life.air, {
@@ -2471,6 +2472,12 @@ export class MapScene extends Scene {
         if (button !== 'B')
           list.push({ label, button, run: () => this.deed(n) })
       })
+    if (this.atCocoaHut && free() !== 'B')
+      list.push({
+        label: 'Kakao kaufen',
+        button: free(),
+        run: () => this.play.browse(this.play.browsing ? null : 'lake'),
+      })
     if (this.sitting)
       list.push({
         label: 'Aufstehen',
@@ -3167,6 +3174,19 @@ export class MapScene extends Scene {
 
   private get sitting() {
     return !!seatAt(this.map.seats, this.man.x, this.man.y)
+  }
+
+  /** Does the player stand at the counter of the hut that sells hot cocoa? */
+  private get atCocoaHut() {
+    const hut = this.map.cocoaHut,
+      { x, y } = this.man
+    return (
+      !!hut &&
+      this.handsFree &&
+      Math.abs(x - hut.x) < 2.6 * M &&
+      y >= hut.y &&
+      y < hut.y + 2.2 * M
+    )
   }
 
   /** The free seat that the player can reach. */

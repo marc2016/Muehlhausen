@@ -122,7 +122,9 @@ export function createShopPanel({
     status.textContent =
       shelf === 'brewing'
         ? 'Antippen zum Kaufen. Bier nehmen wir auch!'
-        : 'Antippen zum Kaufen'
+        : shelf === 'lake'
+          ? 'Antippen, dann hast du ihn gleich in der Hand'
+          : 'Antippen zum Kaufen'
     buttons.clear()
     for (const name of goodsOn(shelf, clock())) {
       const button = document.createElement('button'),

@@ -2785,6 +2785,13 @@ export class GameMap {
         this.rails.set(key, [...(this.rails.get(key) ?? []), rail])
       }
   }
+
+  /** The middle of the counter where hot cocoa is sold, as long as the lake is frozen. */
+  get cocoaHut(): { x: number; y: number } | null {
+    if (this.season !== 'winter' || !this.lakes.length) return null
+    const hut = this.world.things.find(([kind]) => kind === 'boat_hut')
+    return hut ? { x: hut[1] * M, y: hut[2] * M } : null
+  }
   /** Is there the ice of a lake that one can walk on? */
   ice(x: number, y: number) {
     return this.season === 'winter' && this.lakes.length > 0 && this.lake(x, y)
