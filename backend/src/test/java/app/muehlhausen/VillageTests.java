@@ -360,6 +360,16 @@ class VillageTests {
     }
 
     @Test
+    void manyLanternsStartInOnePlace() {
+        Marks marks = new Marks(database);
+        long first = marks.add(account.id(), "lantern", 0, 6000, 6000).marks().getFirst().id();
+        for (int i = 1; i < 20; i++) {
+            assertThat(marks.add(account.id(), "lantern", i % 6, 6000, 6000).gone()).isEmpty();
+        }
+        assertThat(marks.add(account.id(), "lantern", 0, 6000, 6000).gone()).containsExactly(first);
+    }
+
+    @Test
     void oldMarksAreForgotten() {
         database.sql("insert into mark (account_id, kind, sort, x, y, created_at) values (?, 'felled', 0, 7000, 7000, now() - interval '25 hours')")
             .param(account.id()).update();
