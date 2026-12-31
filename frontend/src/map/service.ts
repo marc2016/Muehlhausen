@@ -8,13 +8,15 @@ import type { GameMap, Item } from './map'
 import { CLEAR, type Closing, open, Round, type Spot } from './rounds'
 import { type Part, reach, sidestep } from './trains'
 
-/** So many seconds after one vehicle the next one comes; whole rounds of the trains. */
-export const SPACING = 480
+/** So many vehicles share the round. */
+export const VEHICLES = 4
 /**
- * So many units a vehicle drives in a second, about 27 km/h with all bends. As many
- * vehicles share the round as it takes for that, so a larger map does not make them race.
+ * So many units a vehicle drives in a second, about 27 km/h with all bends. A larger
+ * map does not make them race: each lane has its turn less often then.
  */
 export const PACE = 60
+/** The time between two vehicles is a multiple of this, the timetable of the trains. */
+export const TRAINS = 240
 /** A vehicle waits for a player for so long, and is never later than this. */
 const PATIENCE = 60
 const LATEST = 120
@@ -77,6 +79,8 @@ const mod = (a: number, b: number) => ((a % b) + b) % b
  */
 export class Service {
   readonly round: Round
+  /** So many seconds after one vehicle the next one comes. */
+  readonly spacing: number
   private readonly closings: Closing[]
   readonly vehicles: Vehicle[]
   private time = 0
@@ -85,11 +89,16 @@ export class Service {
 
   constructor(map: GameMap, closings: Closing[] = []) {
     this.closings = closings
-    const count = (length: number) =>
-      Math.max(1, Math.round(length / PACE / SPACING))
-    this.round = new Round(map, (length) => SPACING * count(length), closings)
+    const turns = (length: number) =>
+      Math.max(1, Math.round(length / PACE / VEHICLES / TRAINS))
+    this.round = new Round(
+      map,
+      (length) => TRAINS * turns(length) * VEHICLES,
+      closings,
+    )
+    this.spacing = this.round.period / VEHICLES
     this.vehicles = Array.from(
-      { length: this.round.length && this.round.period / SPACING },
+      { length: this.round.length ? VEHICLES : 0 },
       (_, i) => ({
         id: {},
         salt: {},
@@ -183,7 +192,7 @@ export class Service {
   /** The time on the round at which a vehicle is. */
   private phase(i: number) {
     return mod(
-      this.time - i * SPACING - this.vehicles[i].late,
+      this.time - i * this.spacing - this.vehicles[i].late,
       this.round.period,
     )
   }

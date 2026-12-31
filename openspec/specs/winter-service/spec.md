@@ -10,7 +10,7 @@ Ploughs that drive through the village in winter, clear the streets of snow and 
 In winter, vehicles with a snow blade SHALL drive on the right-hand side through the connected streets of the village on their own, and SHALL clear the lane that they drive on. In the other seasons they SHALL NOT be there. All players SHALL see the same vehicles at the same time.
 
 #### Scenario: Wait at a street in January
-- **WHEN** a player waits beside a village street for eight minutes in January
+- **WHEN** a player waits beside a village street for sixteen minutes in January
 - **THEN** a vehicle has come by in each direction, and the lane behind it is free of snow
 
 #### Scenario: Play in July
@@ -47,7 +47,7 @@ The vehicles SHALL have flashing yellow lights, and headlights at night.
 - **THEN** its headlights light the street and its yellow lights flash
 
 ### Requirement: The service drives slowly
-The vehicles SHALL drive at no more than about 30 km/h, however large the map is, and SHALL still clear each lane every eight minutes.
+The vehicles SHALL drive at no more than about 30 km/h, however large the map is, and there SHALL be four of them. Streets SHALL turn white slowly enough that each lane is free of snow for a good part of the time between two vehicles in heavy snow.
 
 #### Scenario: Watch a vehicle
 - **WHEN** a vehicle drives along a straight street without waiting for anything
@@ -55,4 +55,4 @@ The vehicles SHALL drive at no more than about 30 km/h, however large the map is
 
 #### Scenario: The map grows
 - **WHEN** streets are added to the map
-- **THEN** more vehicles are on their way, instead of faster ones
+- **THEN** each lane has its turn less often, and the vehicles are neither faster nor more
