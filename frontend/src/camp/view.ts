@@ -6,6 +6,8 @@ import {
   FLAMES,
   firePart,
   guitarPart,
+  kegPart,
+  kettlePart,
   logPart,
   notePart,
   type Part,
@@ -16,11 +18,13 @@ import {
   tentPart,
 } from './art'
 import {
+  atFire,
   atStove,
   atTent,
   type Camp,
   COLOURS,
   FIRE,
+  KEG,
   lampsOf,
   LOGS,
   type Pose,
@@ -82,6 +86,24 @@ export class CampView {
         x + FIRE.x,
         y + FIRE.y,
       )
+      if (camp.fire && doing(camp, POSES.brew, atFire)) {
+        const foot = y + FIRE.y
+        add(
+          `${who}kettle`,
+          kettlePart(Math.floor(time * 2) % 4),
+          x,
+          foot,
+          foot + 0.1,
+        )
+        add(
+          `${who}brewing`,
+          steamPart(Math.floor(time * 6) % 9),
+          x,
+          foot - 24,
+          foot + 0.2,
+        )
+      }
+      if (camp.keg) add(`${who}keg`, kegPart(), x + KEG.x, y + KEG.y)
       LOGS.forEach((log, n) =>
         add(`${who}log${n}`, logPart(), x + log.x, y + log.y),
       )

@@ -121,7 +121,7 @@ export interface RoastPanel {
   remove(): void
 }
 
-const KEYS = new Set(['e', 'E', ' ', 'Enter'])
+export const HOLD_KEYS = new Set(['e', 'E', ' ', 'Enter'])
 
 /** The bar that tells how brown the food is. */
 export function roastPanel(name: string, cancel: () => void): RoastPanel {
@@ -149,7 +149,7 @@ export function roastPanel(name: string, cancel: () => void): RoastPanel {
   // In front of the game, for which E and the space bar mean something else.
   const onKey = (event: KeyboardEvent) => {
       if (event.type === 'keydown' && event.key === 'Escape') cancel()
-      else if (KEYS.has(event.key)) key = event.type === 'keydown'
+      else if (HOLD_KEYS.has(event.key)) key = event.type === 'keydown'
       else return
       event.preventDefault()
       event.stopImmediatePropagation()

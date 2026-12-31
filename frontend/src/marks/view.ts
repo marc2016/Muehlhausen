@@ -1,3 +1,5 @@
+import { BEER_NAMES } from '../brew/beer'
+import { glass } from '../map/breweryArt'
 import { type Canvas, hash, type SeasonName } from '../map/art'
 import type { Item } from '../map/map'
 import {
@@ -78,6 +80,8 @@ export class MarksView {
         if (season === 'winter') lie(mark, cleared(seed), mark, 17)
       } else if (kind === 'flower')
         stand(mark, flower(sort, stageAt(age)), mark)
+      else if (kind === 'beer' && BEER_NAMES[sort])
+        stand(mark, glass(BEER_NAMES[sort]), mark)
       else if (kind === 'tree')
         stand(mark, plantedTree(sort, stageAt(age), season, seed), mark)
       if ((kind !== 'felled' && !mark.again) || age > FALLS + LIES) continue

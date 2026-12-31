@@ -554,6 +554,37 @@ export const EFFECTS = {
     })
     tone(kit, { long: 0.14, volume: 0.35, pitch: [420, 180] })
   },
+  /** Beer runs out of the cask. */
+  pour: (kit) => {
+    hiss(kit, {
+      long: 0.9,
+      rise: 0.08,
+      volume: 0.28,
+      filter: 'bandpass',
+      hertz: [900, 2200],
+      sharp: 1.5,
+    })
+    for (let i = 0; i < 5; i++)
+      tone(kit, {
+        after: 0.1 + i * 0.14,
+        long: 0.09,
+        volume: 0.12,
+        pitch: [300 + i * 60, 420 + i * 70],
+      })
+  },
+  /** One bubble in the kettle. */
+  bubble: (kit) => {
+    const hertz = 260 * vary(0.3)
+    tone(kit, { long: 0.08, volume: 0.22, pitch: [hertz, hertz * 1.8] })
+  },
+  /** Two glasses touch. */
+  clink: (kit) => {
+    for (const [after, hertz] of [
+      [0, 2350],
+      [0.05, 2960],
+    ])
+      tone(kit, { after, long: 0.4, volume: 0.13, pitch: [hertz] })
+  },
   chop: (kit) => {
     tone(kit, { long: 0.1, volume: 0.5, pitch: [320 * vary(0.08), 110] })
     hiss(kit, {

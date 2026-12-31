@@ -66,6 +66,8 @@ export interface Position {
   /** The id of the player in whose vehicle they ride along. */
   aboard?: number
   horses?: HorseNews
+  /** Where they are in the room behind the door at which they stand. */
+  inside?: { x: number; y: number }
   freight?: FreightNews
 }
 
@@ -162,6 +164,7 @@ export class Connection {
       jump,
       aboard,
       horses,
+      inside,
       freight,
     } = position
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
@@ -190,6 +193,7 @@ export class Connection {
         jump,
         aboard,
         horses,
+        inside: inside && { x: tenth(inside.x), y: tenth(inside.y) },
         freight,
       })
     if (text === this.sent.text) return

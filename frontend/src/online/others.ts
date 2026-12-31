@@ -28,6 +28,8 @@ export interface Guest extends Walker {
   /** The id of the driver with whom they ride along. */
   aboard?: number
   horses?: HorseNews
+  /** Where they are in a room, if they are in one that players share. */
+  inside?: { x: number; y: number }
   freight?: FreightNews
 }
 
@@ -77,6 +79,16 @@ function riding(from: Position, to: Position, part: number) {
     }
   })
   return ride
+}
+
+/** Where somebody is in a room on the way from one position to the next. */
+function indoors(
+  { inside: a }: Position,
+  { inside: b }: Position,
+  part: number,
+) {
+  if (!a || !b) return part > 0 ? b : a
+  return { x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part }
 }
 
 /** The other players between the positions that the server sends. */
@@ -162,8 +174,19 @@ export class Others {
       const track = this.tracks.get(id)
       if (track) track.heard.push({ ...at, time })
       else {
-        const { x, y, side, ride, gear, camp, pose, aboard, horses, freight } =
-          at
+        const {
+          x,
+          y,
+          side,
+          ride,
+          gear,
+          camp,
+          pose,
+          aboard,
+          horses,
+          inside,
+          freight,
+        } = at
         this.tracks.set(id, {
           heard: [{ ...at, time }],
           walker: {
@@ -176,6 +199,7 @@ export class Others {
             pose,
             aboard,
             horses,
+            inside,
             freight,
             step: 0,
           },
@@ -207,7 +231,11 @@ export class Others {
               ),
         x = from.x + (to.x - from.x) * part,
         y = from.y + (to.y - from.y) * part,
-        way = Math.hypot(x - walker.x, y - walker.y),
+        inside = indoors(from, to, part),
+        way =
+          inside && walker.inside
+            ? Math.hypot(inside.x - walker.inside.x, inside.y - walker.inside.y)
+            : Math.hypot(x - walker.x, y - walker.y),
         moved = way > 0.01,
         // Between walking and sprinting: whoever sprints moves the legs faster.
         pace = Math.max(1, Math.min(SPRINT, way / (seconds * SPEED || 1)))
@@ -220,6 +248,7 @@ export class Others {
         walker.step = moved ? walker.step + seconds * 8 * pace : 0
       walker.x = x
       walker.y = y
+      walker.inside = inside
       walker.side = part > 0 ? to.side : from.side
       walker.ride = riding(from, to, part)
       ;({

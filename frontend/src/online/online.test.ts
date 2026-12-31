@@ -347,3 +347,17 @@ test('tells with whom somebody rides along, and hears it', () => {
   others.receive([{ id: 7, ...at(1) }], 2, 300)
   expect(others.at(600).get(7)!.aboard).toBeUndefined()
 })
+
+test('others move in a room while their place on the map stays', () => {
+  const others = new Others(),
+    inside = (x: number) => ({ id: 2, ...at(5), inside: { x, y: 60 } })
+  others.receive([inside(50)], 1, 1000)
+  others.receive([inside(60)], 1, 1100)
+  others.at(1190)
+  const { x, step, inside: room } = others.at(1200).get(2)!
+  expect(x).toBe(5)
+  expect(room).toEqual({ x: 55, y: 60 })
+  expect(step).toBeGreaterThan(0)
+  others.receive([{ id: 2, ...at(5) }], 1, 1200)
+  expect(others.at(1400).get(2)!.inside).toBeUndefined()
+})

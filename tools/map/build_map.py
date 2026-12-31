@@ -69,6 +69,7 @@ LOW = 50  # metres above the sea, the zero of source/height.png
 # Hills with a name, and about where they are. The Mühlhauser Berg rises east of the street of that name.
 HILLS = [("Mühlhauser Berg", 1250, 680)]
 SHOP = (658.7, 592.9)  # Bruchstraße 1, where the village shop is
+BREWERY = (721.5, 625.5)  # the timbered barn near the spring at the Mühlbach
 SHOP_PATH = [(663, 607.5), (668.5, 609), (673.5, 606), (673.5, 594.5)]  # around the neighbour's house to the street
 TRAFFIC_SIGNS = ("give_way", "priority", "zone30", "living_street", "crossing", "parking_sign")
 # Turning circles as the aerial images show them: the middle, the radius of the middle of the lane
@@ -1759,6 +1760,22 @@ def open_shop(buildings, things):
     return slabs
 
 
+def open_brewery(buildings, things):
+    """Turn a barn into the brewery, with hop poles and barrels in front of it."""
+    x, y = BREWERY
+    barn = next(b for b in buildings if b["form"] == "scheune" and b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"])
+    barn["brewery"] = 1
+    barn["door"] = [barn["w"] / 2]
+    left, foot = barn["x"], barn["y"] + barn["h"]
+    # The way to the gate, and the grass on which the hops grow.
+    area = unary_union([shapely.box(left, foot - 0.5, left + barn["w"], foot + 6), shapely.box(left - 5, foot + 6, left + 4, foot + 11)])
+    things[:] = [t for t in things if not area.contains(Point(t[1], t[2]))]
+    things += [["hop_pole", left - 3 + i * 2.6, foot + 9.6] for i in range(3)]
+    things += [["barrels", left + 10.8, foot + 0.9]]
+    things[:] = [[t[0], round(t[1], 2), round(t[2], 2), *t[3:]] if t[0] == "hop_pole" else t for t in things]
+    things.sort(key=lambda t: (t[2], t[1]))
+
+
 def stork_nest(ground, taken, things, barriers, start):
     """A pole with a nest on the open meadow by a stream that is nearest to the start."""
     free = (ground == G["meadow"]) & ~taken
@@ -1842,6 +1859,7 @@ def build():
                 key=lambda c: math.dist(c, car))
 
     slabs = np.minimum(slabs, edge_field(open_shop(buildings, things)))
+    open_brewery(buildings, things)
     lookouts(ground, taken, things, on_foot(start, taken, barriers))
     tree = tree_place(ground, taken, things, barriers, buildings, start)
     stork_nest(ground, taken, things, barriers, start)

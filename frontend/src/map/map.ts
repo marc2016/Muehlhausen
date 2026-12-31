@@ -1,3 +1,4 @@
+import { breweryFront } from './breweryArt'
 import { below, deck, pillar, type Span, spans } from './viaduct'
 import { type Seat, seatsOf } from './bench'
 import { covers, type Place, seatsAt } from '../camp/camp'
@@ -124,6 +125,8 @@ export interface Building {
   back?: number
   /** The village shop is in here. */
   shop?: number
+  /** One can brew beer in here. */
+  brewery?: number
   solar?: number
   /**
    * A garage stands right in front of this one and hides its wall. The map
@@ -133,6 +136,10 @@ export interface Building {
   /** What it is on the farm, if it does not look like others of its form. */
   look?: FarmLook
 }
+
+/** Homes, the shop, the stable of the cows and the brewery have a room. */
+const canEnter = ({ form, look, brewery }: Building) =>
+  form === 'haus' || look === 'cows' || !!brewery
 
 /** What build_map.py writes to world.json. All positions are in metres. */
 export interface World {
@@ -314,7 +321,7 @@ export class GameMap {
   /** Where one can sit; camps bring more seats. */
   seats: readonly Seat[]
   private readonly benches: readonly Seat[]
-  private camps: readonly Place[] = []
+  private camps: readonly (Place & { keg?: true })[] = []
   private sprites = new Map<string, { c: Canvas }>()
   /** Reduced pictures for a view from further away. */
   private small = new Map<string, { c: Canvas }>()
@@ -407,6 +414,7 @@ export class GameMap {
         culvert_back: [1.6, 0.8],
         bench: [1.8, 0.6],
         crates: [2, 1.2],
+        barrels: [2.6, 1],
         shop_board: [0.8, 0.6],
         feed_silo: [1.4, 1.4],
         calf_hutch: [1, 1.2],
@@ -2080,13 +2088,14 @@ export class GameMap {
       if (!isHouse(b)) {
         const gh = Math.round(w * 0.36),
           lights = this.chainOf(b, i)
-        return giebel({
+        const c = giebel({
           ...o,
           lights: lights && ((g, W, edge) => chain(g, lights, 1, W - 1, edge)),
           wh: 42,
           D: Math.max(30, Math.min(150, h - gh - 8)),
           tor: true,
         })
+        return b.brewery ? breweryFront(c) : c
       }
       return house(b, i, this.season, this.advent, this.litHouses)
     })
@@ -2453,7 +2462,7 @@ export class GameMap {
   }
 
   /** The tents, tables and logs of these camps stand in the way, and on the logs one can sit. */
-  setCamps(camps: readonly Place[]) {
+  setCamps(camps: readonly (Place & { keg?: true })[]) {
     this.camps = camps
     this.seats = [...this.benches, ...camps.flatMap(seatsAt)]
   }
@@ -2514,7 +2523,7 @@ export class GameMap {
   /** The door of a home right in front of this point. */
   door(x: number, y: number) {
     for (const o of this.between(y - 8, y)) {
-      if (!('b' in o) || (o.b.form !== 'haus' && o.b.look !== 'cows')) continue
+      if (!('b' in o) || !canEnter(o.b)) continue
       const { b, i } = o,
         door = doorsOf(b).findIndex((d) => Math.abs(b.x * M + d - x) < 7),
         named = this.world.places.some(

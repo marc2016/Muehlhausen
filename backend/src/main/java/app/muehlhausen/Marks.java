@@ -27,6 +27,8 @@ class Marks {
         "cleared", new Rule(Duration.ofHours(2), 40),
         "flower", new Rule(Duration.ofDays(7), 20),
         "tree", new Rule(Duration.ofDays(365), 20),
+        "beer", new Rule(Duration.ofHours(24), 12),
+        "taken", new Rule(Duration.ofSeconds(1), 10),
         "toy", new Rule(Duration.ofMinutes(15), 8));
     private static final int MOST = 2000;
     /** Two marks of a kind that are closer than this are the same. */
@@ -107,6 +109,9 @@ class Marks {
         }
         if (kind.equals("sawdust")) {
             here.stream().filter(mark -> mark.kind().equals("trunk") && mark.near(x, y, SAME)).forEach(gone::add);
+        }
+        if (kind.equals("taken")) {
+            here.stream().filter(mark -> mark.kind().equals("beer") && mark.near(x, y, SAME)).forEach(gone::add);
         }
         List<Mark> own = here.stream().filter(mark -> mark.account() == account && mark.kind().equals(made)).toList();
         gone.addAll(own.subList(0, Math.max(0, own.size() + 1 - RULES.get(kind).most())));

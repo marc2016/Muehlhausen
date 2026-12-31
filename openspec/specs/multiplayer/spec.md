@@ -195,6 +195,14 @@ The game SHALL show the horse that another player leads, and the horses in a tra
 - **WHEN** another player leads a horse into a trailer and drives away with it
 - **THEN** the player sees the horse walk behind them and then stand in the trailer, and it is missing from the pasture
 
+### Requirement: Together in the brewery
+
+Players who are in the brewery at the same time SHALL see each other there, also while they brew. On the map a player who is in the brewery SHALL not be shown.
+
+#### Scenario: Meet in the brewery
+- **WHEN** two players are in the brewery
+- **THEN** each sees the other walk around
+
 ### Requirement: Players see the loads of others
 The game SHALL show what other players have put into open trailers, and the vehicles that they loaded onto the ramp trailer. Only who loaded things SHALL be able to take them out. The server SHALL pass this on and close connections that send more than fits.
 
