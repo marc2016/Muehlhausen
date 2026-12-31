@@ -19,11 +19,12 @@ import { castAt, DEVICES, Gear, type GearSeen } from './gear/gear'
 import {
   frameOf,
   GearEffects,
+  Fuses,
   type Holder,
   type Paint,
   sparklerLight,
 } from './gear/effects'
-import { carrying, FEET } from './gear/look'
+import { carrying, FEET, TIPS } from './gear/look'
 import type { HouseScene, Visit } from './HouseScene'
 import { type Canvas, type Look, SEASONS, shadow } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
@@ -58,7 +59,7 @@ import { pose } from './map/poses'
 import { drawStrike, Puddles, Rain, Splashes } from './map/rain'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
-import { Service, SPACING } from './map/service'
+import { Service } from './map/service'
 import { type Brush as Pen, Snow } from './map/snow'
 import { Stamina } from './map/stamina'
 import { Fallen, StreetSnow } from './map/streetsnow'
@@ -83,6 +84,7 @@ import { Connection } from './online/connection'
 import { type Guest, Others } from './online/others'
 import { pedals } from './pad/pedals'
 import { Play } from './play/play'
+import { rocketsOf, useRocket } from './play/rockets'
 import { Ears, footOf, HORNS } from './sound/ears'
 import type { Effect } from './sound/effects'
 import { sound } from './sound/sound'
@@ -260,6 +262,7 @@ export class MapScene extends Scene {
   private trees = { version: -1, next: 0 }
   private gear!: Gear
   private readonly gearEffects = new GearEffects()
+  private readonly fuses = new Fuses()
   /** Pictures of kites and floats, and what is painted under and above the night. */
   private readonly aloft = new Map<object, Shown>()
   private lines!: GameObjects.Graphics
@@ -385,6 +388,12 @@ export class MapScene extends Scene {
       keep: (what) => this.play.caught(what),
       photograph: () => this.photograph(),
       halt: () => this.halt(this.man),
+      rockets: () => rocketsOf(this.play.game),
+      launch: () => {
+        if (!useRocket(this.play.game)) return
+        this.play.keep()
+        this.launch(this.man)
+      },
     })
     this.play = new Play(
       this.map,
@@ -638,7 +647,10 @@ export class MapScene extends Scene {
     // The pictures of the cars are drawn here when a train first comes into view.
     const trains = this.trains.view(this.view),
       service =
-        this.service?.view(this.view, this.fallen.cover(SPACING) > 0.15) ?? []
+        this.service?.view(
+          this.view,
+          this.fallen.cover(this.service.spacing) > 0.15,
+        ) ?? []
     meter.mark('Fahrzeuge')
     this.drawMoving(
       [
@@ -996,6 +1008,7 @@ export class MapScene extends Scene {
       if (gear && this.handsOf(walker))
         lamps.push(...sparklerLight(walker, gear, performance.now() / 1000))
     }
+    lamps.push(...this.fireworks.lamps())
     return lamps.map((lamp) => ({
       ...lamp,
       strength: (lamp.strength ?? 1) * gloom,
@@ -1541,6 +1554,21 @@ export class MapScene extends Scene {
     )
   }
 
+  /** Sends a rocket up from somebody's hand, if it can be seen from here. */
+  private launch(man: Walker) {
+    const { view } = this,
+      [dx, dy] = TIPS.fuse[man.side],
+      x = man.x + dx,
+      y = man.y + dy - height(man)
+    if (
+      x > view.x - 60 &&
+      x < view.x + view.w + 60 &&
+      y > view.y - 60 &&
+      y < view.y + view.h + 160
+    )
+      this.fireworks.launch(x, y, view)
+  }
+
   /** Kites, lines, rings and sparks, and what the player looks through. */
   private drawGear(time: number, seconds: number) {
     const { gear, man, fleet, lines, sparks, lens } = this,
@@ -1553,6 +1581,8 @@ export class MapScene extends Scene {
             .fillRect(this.snap(x), this.snap(y), w * PX, h * PX),
       water = (x: number, y: number) => this.openWater(x, y),
       up = (walker: Walker) => ({ ...walker, y: walker.y - height(walker) })
+    for (const id of this.fuses.out(this.walkers))
+      this.launch(this.walkers.get(id)!)
     lines.clear()
     sparks.clear()
     if (!fleet.driven && this.gearSeen && gear.seen)
