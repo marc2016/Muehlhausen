@@ -9,6 +9,7 @@ import { addTile } from '../menu/tiles'
 import { COIN } from './goods'
 import type { Game } from './game'
 import { FOODS } from './pantry'
+import { rocketsOf } from './rockets'
 import { TREASURES, unearthed } from '../marks/treasures'
 import { EACH } from './spots'
 import { FINDS, picture, type Thing } from './things'
@@ -177,10 +178,14 @@ export function createPanel(actions: Actions): Panel {
       }),
     )
     get('.play-devices').replaceChildren(
-      ...deviceButtons(device, (chosen) => {
-        actions.take(chosen)
-        show(false)
-      }),
+      ...deviceButtons(
+        device,
+        (chosen) => {
+          actions.take(chosen)
+          show(false)
+        },
+        rocketsOf(game),
+      ),
     )
     const { foods, wood } = stores(game)
     get('.play-wood').textContent =
