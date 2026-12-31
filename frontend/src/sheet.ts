@@ -1,3 +1,5 @@
+import { showKey } from './map/action-keys'
+
 /** A panel for writing that keeps keys and touches from the game below it. */
 export function sheet(label: string, html: string, close: () => void) {
   const panel = document.createElement('section')
@@ -18,7 +20,10 @@ export function sheet(label: string, html: string, close: () => void) {
     })
   // On the phone, its case has the button.
   const cross = panel.querySelector<HTMLElement>('.notes-close')
-  if (cross) cross.onclick = close
+  if (cross) {
+    cross.onclick = close
+    if (cross.dataset.icon) showKey(cross, 'Escape')
+  }
   const state = panel.querySelector('.notes-state')!
   return {
     panel,

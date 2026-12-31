@@ -11,28 +11,28 @@ import {
 } from './avatar'
 import { own, saveAvatar } from './own'
 
-const TABS: [title: string, parts: Part[]][] = [
-  ['Gesicht', ['skin', 'beard', 'glasses']],
-  ['Haare', ['cut', 'hair']],
-  ['Kleidung', ['top', 'shirt', 'bottom', 'pants', 'shoes']],
-  ['Extras', ['hat', 'hatColour', 'scarf']],
+const TABS: [title: string, icon: string, parts: Part[]][] = [
+  ['Gesicht', 'face', ['skin', 'beard', 'glasses']],
+  ['Haare', 'hair', ['cut', 'hair']],
+  ['Kleidung', 'shirt', ['top', 'shirt', 'bottom', 'pants', 'shoes']],
+  ['Extras', 'hat', ['hat', 'hatColour', 'scarf']],
 ]
 
 const HTML = `
   <h2>Deine Figur</h2>
   <div class="avatar-stage">
-    <button type="button" class="avatar-left" aria-label="Nach links drehen">&lt;</button>
+    <button type="button" class="avatar-left" aria-label="Nach links drehen" data-icon="left"></button>
     <canvas role="img" aria-label="Deine Figur"></canvas>
-    <button type="button" class="avatar-right" aria-label="Nach rechts drehen">&gt;</button>
+    <button type="button" class="avatar-right" aria-label="Nach rechts drehen" data-icon="right"></button>
   </div>
   <div class="avatar-tabs" role="group" aria-label="Was möchtest du ändern?"></div>
   <div class="avatar-parts"></div>
   <div class="avatar-end">
     <p class="notes-state" role="status"></p>
     <div class="notes-row">
-      <button type="button" class="avatar-done">Fertig</button>
-      <button type="button" class="avatar-random">Zufall</button>
-      <button type="button" class="notes-close"></button>
+      <button type="button" class="avatar-done" data-icon="check">Fertig</button>
+      <button type="button" class="avatar-random" data-icon="dice">Zufall</button>
+      <button type="button" class="notes-close" data-icon="back"></button>
     </div>
   </div>`
 
@@ -130,7 +130,7 @@ export function openBuilder(later: string, closed: () => void = () => {}) {
     for (const [i, button] of [...tabs.children].entries())
       button.setAttribute('aria-pressed', String(i === tab))
     parts.replaceChildren(
-      ...TABS[tab][1].map((part) => {
+      ...TABS[tab][2].map((part) => {
         const group = document.createElement('div'),
           title = document.createElement('strong'),
           row = document.createElement('div')
@@ -150,9 +150,10 @@ export function openBuilder(later: string, closed: () => void = () => {}) {
   }
 
   tabs.append(
-    ...TABS.map(([title], i) => {
+    ...TABS.map(([title, icon], i) => {
       const button = document.createElement('button')
       button.type = 'button'
+      button.dataset.icon = icon
       button.textContent = title
       button.onclick = () => turnTo(i)
       return button
@@ -190,5 +191,5 @@ export function openBuilder(later: string, closed: () => void = () => {}) {
   done.focus({ preventScroll: true })
 }
 
-if (TABS.flatMap(([, parts]) => parts).length !== ALL.length)
+if (TABS.flatMap(([, , parts]) => parts).length !== ALL.length)
   throw new Error('Every part needs its place in the builder')

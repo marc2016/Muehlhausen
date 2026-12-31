@@ -34,9 +34,10 @@ export function createTodoPanel(guide: Guide): TodoPanel {
     todo.cancel(task)
     refresh()
   }
-  const button = (label: string, run: () => void) => {
+  const button = (icon: string, label: string, run: () => void) => {
     const b = document.createElement('button')
     b.type = 'button'
+    b.dataset.icon = icon
     b.textContent = label
     b.onclick = run
     return b
@@ -55,13 +56,14 @@ export function createTodoPanel(guide: Guide): TodoPanel {
     if (over) return { row, far }
     if (task.at)
       row.append(
-        button('Hinführen', () => {
+        button('pin', 'Hinführen', () => {
           // Where it is may have changed since the row was made.
           guide.lead(todo.open.find(({ id }) => id === task.id) ?? task)
           leave()
         }),
       )
-    if (task.cancel) row.append(button('Abbrechen', () => cancel(task)))
+    if (task.cancel)
+      row.append(button('cross', 'Abbrechen', () => cancel(task)))
     return { row, far }
   }
 

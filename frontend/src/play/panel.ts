@@ -84,7 +84,7 @@ export function createPanel(actions: Actions): Panel {
   root.className = 'play'
   root.innerHTML = `
     <div class="play-side">
-      <button type="button" class="play-open" aria-expanded="false" aria-label="Tasche" aria-keyshortcuts="Q I" title="Tasche (Taste Q)">
+      <button type="button" class="play-open" aria-expanded="false" aria-label="Tasche" aria-keyshortcuts="Q I" data-key="Q">
         <span>Tasche</span>
         <svg viewBox="0 0 12 12" aria-hidden="true"><path fill-rule="evenodd" d="M4 1h4v1h1v2h2v7H1V4h2V2h1zM4 2v2h4V2zM4 6v1h4V6z"/></svg>
       </button>
@@ -96,11 +96,13 @@ export function createPanel(actions: Actions): Panel {
     <div class="play-ask" role="dialog" aria-labelledby="play-who" hidden>
       <strong id="play-who"></strong>
       <p></p>
-      <button type="button" class="play-yes">Mache ich</button>
-      <button type="button" class="play-no">Nicht jetzt</button>
+      <div class="play-answers">
+        <button type="button" class="play-yes" data-key="Enter" data-icon="check">Mache ich</button>
+        <button type="button" class="play-no" data-key="Esc" data-icon="cross">Nicht jetzt</button>
+      </div>
     </div>
     <div class="play-say" role="status" hidden></div>
-    <div class="play-bag" role="dialog" aria-label="Tasche" hidden>
+    <div class="play-bag" tabindex="-1" role="dialog" aria-label="Tasche" hidden>
       <div class="play-carried"></div>
       <p class="play-coins"></p>
       <strong>Geräte</strong>
@@ -110,7 +112,7 @@ export function createPanel(actions: Actions): Panel {
       <div class="play-devices play-items"></div>
       <strong>Zelten</strong>
       <p class="play-wood"></p>
-      <button type="button" class="play-camp">Zelt auswählen</button>
+      <button type="button" class="play-camp" data-icon="tent">Zelt auswählen</button>
       <details>
         <summary class="play-pantry"></summary>
         <ul class="play-foods"></ul>
@@ -118,7 +120,7 @@ export function createPanel(actions: Actions): Panel {
       <strong>Blumen</strong>
       <p class="play-picked"></p>
       <ul class="play-flowers"></ul>
-      <button type="button" class="play-bind">Strauß binden</button>
+      <button type="button" class="play-bind" data-icon="flower">Strauß binden</button>
       <strong>Fundstücke</strong>
       <ul class="play-finds"></ul>
       <details>
@@ -135,10 +137,10 @@ export function createPanel(actions: Actions): Panel {
         <div class="play-album"></div>
       </details>
       <p class="play-errands"></p>
-      <button type="button" class="play-avatar">Figur ändern</button>
+      <button type="button" class="play-avatar" data-icon="shirt">Figur ändern</button>
       <strong>Spielstand</strong>
       <p class="play-player"></p>
-      <button type="button" class="play-account">Konto</button>
+      <button type="button" class="play-account" data-icon="person">Konto</button>
       <details class="play-old">
         <summary>Spielstand mit altem Code laden</summary>
         <form>
@@ -146,11 +148,11 @@ export function createPanel(actions: Actions): Panel {
           <label>Geheimer Code
             <input name="code" autocomplete="off" spellcheck="false" maxlength="24" required>
           </label>
-          <button>Laden</button>
+          <button data-icon="load">Laden</button>
           <p role="status"></p>
         </form>
       </details>
-      <button type="button" class="play-close">Schließen</button>
+      <button type="button" class="play-close" data-key="Esc" data-icon="cross">Schließen</button>
     </div>`
   const get = <T extends HTMLElement>(selector: string) =>
       root.querySelector<T>(selector)!,
@@ -185,6 +187,7 @@ export function createPanel(actions: Actions): Panel {
         back = document.createElement('button')
       text.textContent = `${carried.gift.name} für ${carried.receiver}, ${carried.street}`
       back.type = 'button'
+      back.dataset.icon = 'undo'
       back.textContent = 'Zurückgeben'
       back.onclick = () => {
         actions.giveBack()
@@ -314,6 +317,8 @@ export function createPanel(actions: Actions): Panel {
     if (open) fill()
     bag.hidden = !open
     toggle.setAttribute('aria-expanded', String(open))
+    // From here the Tab key goes to what is in the bag.
+    if (open) bag.focus({ preventScroll: true })
   }
   const reply = (yes: boolean) => {
     const tell = answer

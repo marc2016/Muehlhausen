@@ -21,6 +21,29 @@ const honk = (kit: Kit, low: number, high: number, long: number) => {
     })
 }
 
+/** A starter: strokes `beat` seconds apart, then the engine catches. */
+const crank = (kit: Kit, beat: number, low: number, dull: number) => {
+  for (let i = 0; i < 5; i++)
+    tone(kit, {
+      after: i * beat,
+      long: beat * 1.1,
+      rise: 0.015,
+      volume: 0.16,
+      type: 'sawtooth',
+      pitch: [low * 1.5, low * 2.1, low * 1.5],
+      dull,
+    })
+  tone(kit, {
+    after: 5 * beat,
+    long: 0.45,
+    rise: 0.05,
+    volume: 0.24,
+    type: 'sawtooth',
+    pitch: [low * 0.4, low * 0.95, low * 0.6],
+    dull: dull * 0.6,
+  })
+}
+
 const ring = (kit: Kit, after: number) => {
   for (const [hertz, volume] of [
     [2100, 0.14],
@@ -234,6 +257,58 @@ export const EFFECTS = {
       })
     tone(kit, { after: 0.13, long: 0.12, volume: 0.35, pitch: [160, 70] })
   },
+  /** The starter turns a few times, then the engine runs up. */
+  start: (kit) => crank(kit, 0.075, 150, 1500),
+  bigStart: (kit) => crank(kit, 0.11, 85, 900),
+  /** The last strokes of an engine that is switched off. */
+  stop: (kit) =>
+    tone(kit, {
+      long: 0.4,
+      volume: 0.16,
+      type: 'sawtooth',
+      pitch: [70 * vary(0.1), 28],
+      dull: 420,
+    }),
+  /** Tyres that slide over a dry street. */
+  squeal: (kit) => {
+    const high = 760 * vary(0.08)
+    for (const times of [1, 1.31])
+      tone(kit, {
+        long: 0.38,
+        rise: 0.05,
+        volume: 0.17,
+        type: 'sawtooth',
+        pitch: [high * times, high * times * 1.08, high * times * 0.93],
+        dull: 2600,
+      })
+    hiss(kit, {
+      long: 0.36,
+      rise: 0.05,
+      volume: 0.3,
+      filter: 'bandpass',
+      hertz: [1500, 1100],
+      sharp: 2,
+    })
+  },
+  /** Air leaves the brakes of a bus or a truck. */
+  air: (kit) =>
+    hiss(kit, {
+      long: 0.55,
+      rise: 0.02,
+      volume: 0.3,
+      filter: 'highpass',
+      hertz: [2600, 1500],
+    }),
+  /** A warning while it goes backwards. */
+  reverse: (kit) =>
+    tone(kit, {
+      long: 0.34,
+      rise: 0.01,
+      volume: 0.09,
+      type: 'square',
+      pitch: [1050],
+      dull: 2200,
+    }),
   horn: (kit) => honk(kit, 415, 523, 0.5),
   deepHorn: (kit) => honk(kit, 233, 277, 0.8),
   /** The two tones of a German siren, a fourth apart. */
@@ -576,6 +651,41 @@ export const EFFECTS = {
   bubble: (kit) => {
     const hertz = 260 * vary(0.3)
     tone(kit, { long: 0.08, volume: 0.22, pitch: [hertz, hertz * 1.8] })
+  },
+  /** A football that is only touched, and one that is shot. */
+  dribble: (kit) =>
+    tone(kit, { long: 0.07, volume: 0.3, pitch: [170 * vary(0.1), 85] }),
+  shot: (kit) => {
+    tone(kit, { long: 0.13, volume: 0.6, pitch: [210 * vary(0.06), 62] })
+    hiss(kit, {
+      long: 0.05,
+      volume: 0.35,
+      filter: 'bandpass',
+      hertz: [1200 * vary(0.15)],
+    })
+  },
+  /** People are happy about a goal. */
+  cheer: (kit) => {
+    hiss(kit, {
+      long: 1.7,
+      rise: 0.25,
+      volume: 0.4,
+      filter: 'bandpass',
+      hertz: [750, 1250],
+      sharp: 1.5,
+    })
+    for (const [after, hertz] of [
+      [0, 392],
+      [0.13, 523],
+      [0.26, 659],
+    ])
+      tone(kit, {
+        after,
+        long: 0.35,
+        volume: 0.16,
+        type: 'triangle',
+        pitch: [hertz],
+      })
   },
   /** Two glasses touch. */
   clink: (kit) => {

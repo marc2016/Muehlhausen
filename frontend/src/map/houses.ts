@@ -655,16 +655,12 @@ function dormer(
   R(g, x - 3, y, 29, 2, p[2])
   R(g, x - 3, y + 6, 29, 1, sn ? '#cfdeee' : '#e8e4da')
 }
-/* Fences and walls: one piece from (0, 0) to (dx, dy) */
+/* Fences: one piece from (0, 0) to (dx, dy) */
 const BARRIERS: Record<string, number> = {
   fence: 11,
   white: 11,
   mesh: 13,
   pasture: 12,
-  low_wall: 8,
-  stone: 12,
-  noise: 26,
-  parapet: 9,
   handrail: 10,
   guard_rail: 9,
 }
@@ -722,27 +718,6 @@ export function barrier(
         R(g, x - 1, y - 12, 1, 13, '#a8794c')
         R(g, x - 1, y - 12, 3, 1, sn ? '#fff' : '#c99a66')
       }
-    } else if (kind === 'low_wall') {
-      R(g, x - 2, y - 6, 4, 7, i % 6 === 0 ? '#7a4335' : '#a35d47')
-      R(g, x - 2, y - 4.5, 4, 0.5, '#c9b9a5')
-      R(g, x - 2, y - 3, 4, 0.5, '#c9b9a5')
-      R(g, x - 2, y - 1.5, 4, 0.5, '#c9b9a5')
-      if (i % 3 === 0) {
-        R(g, x, y - 6, 0.5, 1.5, '#c9b9a5')
-        R(g, x - 1.5, y - 2.5, 0.5, 1, '#c9b9a5')
-      }
-      R(g, x - 3, y - 8, 5, 2, sn ? '#fff' : '#cfcabd')
-    } else if (kind === 'parapet') {
-      // The wall of a bridge: sandstone blocks under a flat cover
-      R(g, x - 2, y - 8, 4, 9, '#a89f8c')
-      for (const m of [6, 3, 0]) R(g, x - 2, y - m, 4, 0.5, '#7d7564')
-      if (i % 6 === 0) R(g, x, y - 6, 0.5, 3, '#7d7564')
-      if (i % 6 === 3) {
-        R(g, x, y - 9, 0.5, 3, '#7d7564')
-        R(g, x, y - 3, 0.5, 3, '#7d7564')
-      }
-      if (hash(i, dx, 8) < 0.2) R(g, x, y - 1, 1.5, 1.5, '#6f8a4c')
-      R(g, x - 3, y - 9, 6, 2, sn ? '#fff' : '#cdc5b2')
     } else if (kind === 'handrail') {
       // Three rails of old steel on the beam that carries the bridge
       const t = flat ? 1 : 1.5
@@ -761,13 +736,6 @@ export function barrier(
       R(g, x, y - 8, 1, 3, sn ? '#eef3f9' : '#c3c8cd')
       R(g, x, y - 6.5, 1, 0.5, '#8b9198')
       R(g, x, y - 5, 1, 0.5, '#7c838a')
-    } else if (kind === 'stone') {
-      R(g, x - 2, y - 10, 4, 11, i % 7 === 0 ? '#6f6c68' : '#96928b')
-      R(g, x - 2, y - 11, 4, 2, '#c4c0b6')
-    } else {
-      R(g, x - 1, y - 24, 3, 25, i % 5 === 0 ? '#7c8a72' : '#a5b29a')
-      R(g, x - 1, y - 25, 3, 2, '#c9d1c0')
-      if (post) R(g, x - 1, y - 26, 3, 27, '#5f6a5a')
     }
   }
   return {

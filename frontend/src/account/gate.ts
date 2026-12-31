@@ -5,10 +5,10 @@ import { canUsePasskeys, signInWithPasskey } from './passkey'
 /** Accounts from before there were addresses are asked for theirs. */
 type Step = 'signIn' | 'register' | 'address'
 
-const TEXTS: Record<Step, { title: string; send: string }> = {
-  signIn: { title: 'Anmelden', send: 'Anmelden' },
-  register: { title: 'Neues Konto', send: 'Konto anlegen' },
-  address: { title: 'Deine E-Mail', send: 'Weiter zum Spiel' },
+const TEXTS: Record<Step, { title: string; send: string; icon: string }> = {
+  signIn: { title: 'Anmelden', send: 'Anmelden', icon: 'login' },
+  register: { title: 'Neues Konto', send: 'Konto anlegen', icon: 'friend' },
+  address: { title: 'Deine E-Mail', send: 'Weiter zum Spiel', icon: 'check' },
 }
 
 const FORM = `
@@ -30,16 +30,17 @@ const FORM = `
     <label class="check gate-news"><input name="news" type="checkbox"> Neuigkeiten aus dem
       Dorf per E-Mail</label>
     <p class="gate-privacy gate-stored" hidden>Gespeichert werden E-Mail-Adresse, Spitzname,
-      das Passwort in unlesbarer Form, deine Figur, dein Spielstand und wann du zuletzt da warst.
+      das Passwort in unlesbarer Form, deine Figur, dein Spielstand, wann du zuletzt da warst und
+      30 Tage lang deine Besuche und Anmeldungen.
       Was du im Chat schreibst, wird nicht gespeichert. Ein
       Cookie hält dich angemeldet. Mit dem Konto löschst du alles.</p>
     <div class="notes-row">
       <button></button>
       <button type="button" class="gate-other"></button>
-      <button type="button" class="notes-close">Zurück</button>
+      <button type="button" class="notes-close" data-icon="back">Zurück</button>
     </div>
     <div class="notes-row gate-passkey">
-      <button type="button">Mit Passkey anmelden</button>
+      <button type="button" data-icon="key">Mit Passkey anmelden</button>
     </div>
     <p class="notes-state" role="status"></p>
     <p class="gate-forgotten" hidden><a href="/konto/">Passwort vergessen?</a></p>
@@ -73,7 +74,9 @@ export function openGate(entered: () => void, closed: () => void) {
     const isNew = step === 'register',
       isAddress = step === 'address'
     find('h2').textContent = TEXTS[step].title
+    send.dataset.icon = TEXTS[step].icon
     send.textContent = TEXTS[step].send
+    other.dataset.icon = isNew ? 'login' : 'friend'
     other.textContent = isNew ? 'Ich habe ein Konto' : 'Neues Konto'
     other.hidden = isAddress || !session.registration
     find('.gate-name span').textContent = isNew

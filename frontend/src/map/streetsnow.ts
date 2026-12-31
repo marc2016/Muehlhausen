@@ -95,6 +95,8 @@ const WHITE = list(SEASONS.winter.g),
 interface Tile {
   /** How much snow each pixel needs to turn white, times 200; 0 is no street. */
   needs: Uint8Array
+  /** Where the street shows, as it was drawn last. */
+  bare: Uint8Array
   /** Places on a grid of `side` squares: the times of the round when each is cleared. */
   times: Float32Array
   side: number
@@ -216,6 +218,27 @@ export class StreetSnow {
     )
   }
 
+  /**
+   * Tells of the pixels of a piece of ground, counted in pixels of the art from
+   * its corner, whether bare street shows there. Null if it is not drawn yet.
+   */
+  bareAt(x: number, y: number, coarse: number) {
+    const span = spanOf(coarse),
+      u = Math.floor(x / span),
+      v = Math.floor(y / span),
+      tile = this.tiles.get(`${u},${v},${coarse}`)
+    if (tile === undefined) return null
+    if (!tile) return () => false
+    const { bare, canvas } = tile,
+      left = (x - tile.x) * PX,
+      top = (y - tile.y) * PX
+    return (X: number, Y: number) =>
+      bare[
+        Math.floor((top + Y) / coarse) * canvas.width +
+          Math.floor((left + X) / coarse)
+      ] === 1
+  }
+
   clear() {
     for (const tile of this.tiles.values()) if (tile) this.hide(tile)
     this.tiles.clear()
@@ -244,7 +267,7 @@ export class StreetSnow {
       for (let i = 0; i < side; i++) {
         const x = x0 + (i + 0.5) * cell,
           y = y0 + (j + 0.5) * cell
-        if (map.edge(1, x, y) > 1.5) continue
+        if (map.edge(1, x, y) > 1.5 || map.edge(0, x, y) < -4) continue
         if (rails.length && GameMap.along(rails, x, y)[0] < 10) continue
         const points =
             this.near.get(
@@ -281,6 +304,7 @@ export class StreetSnow {
       .setDepth(-0.95)
     return {
       needs,
+      bare: new Uint8Array(n * n),
       times,
       side,
       canvas,
@@ -332,7 +356,7 @@ export class StreetSnow {
   }
 
   private paint(tile: Tile, fallen: Fallen, now: number) {
-    const { needs, times, side, canvas, coarse } = tile,
+    const { needs, bare, times, side, canvas, coarse } = tile,
       n = canvas.width,
       each = n / side,
       g = canvas.getContext('2d')!,
@@ -367,6 +391,7 @@ export class StreetSnow {
               need = needs[Y * n + X],
               o = (Y * n + X) * 4
             if (!need) continue
+            bare[Y * n + X] = cover > need ? 0 : 1
             if (cover > need) {
               const h = hash(
                   tile.x * PX + X * coarse,

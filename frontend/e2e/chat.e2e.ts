@@ -39,10 +39,11 @@ test('messages are read and written as plain text', async ({ page }) => {
   await expect(chat.locator('li')).toHaveText(`Ben ${html}`)
 
   // The letters are also keys of the game.
-  await page.keyboard.type('was? q')
+  await page.keyboard.type('was? q1nobefp')
   await page.keyboard.press('Enter')
-  await expect.poll(() => written).toEqual(['was? q'])
-  await expect(page.getByRole('dialog', { name: 'Tasche' })).toBeHidden()
+  await expect.poll(() => written).toEqual(['was? q1nobefp'])
+  for (const name of ['Tasche', 'Aufgaben', 'Karte', 'Handy'])
+    await expect(page.getByRole('dialog', { name })).toBeHidden()
 
   await chat.getByRole('button', { name: 'Ben' }).tap()
   await chat.getByRole('button', { name: 'Für mich ausblenden' }).tap()

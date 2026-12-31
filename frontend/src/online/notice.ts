@@ -14,6 +14,7 @@ export function notice(text: string | null) {
   button.type = 'button'
   button.className = 'notice'
   button.setAttribute('role', 'status')
+  button.dataset.icon = 'info'
   button.textContent = text
   button.onclick = () => button.remove()
   document.body.append(button)

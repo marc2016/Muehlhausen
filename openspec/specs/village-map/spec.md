@@ -206,6 +206,21 @@ A hedge SHALL look like one plant from end to end, without lines between its pie
 - **WHEN** the season is winter
 - **THEN** snow lies on top of the hedges, evergreen ones stay green and hornbeams keep their brown leaves
 
+### Requirement: Walls look built in one piece
+A garden wall, the wall of a bridge and a noise barrier SHALL each look like one wall from end to end, without lines between its pieces, and corners SHALL be closed. Walls that touch SHALL be of the same kind, and garden walls in different places SHALL be of different kinds.
+
+#### Scenario: Look at a garden wall
+- **WHEN** a player stands in front of a garden wall that runs at an angle or around a corner
+- **THEN** its stones and its cover go on without seams, and only the wall as a whole has an outline
+
+#### Scenario: Walk against a corner
+- **WHEN** a player walks against the corner of a garden wall
+- **THEN** the character does not get through
+
+#### Scenario: Snow on a wall
+- **WHEN** the season is winter
+- **THEN** snow lies on top of the walls
+
 ### Requirement: Trees suit their place
 Broad-leaved trees SHALL be of different kinds that fit where they stand, such as alders at the water, beeches and oaks in woods and fruit trees in gardens, and SHALL show the season of their kind.
 
@@ -343,3 +358,40 @@ At building sites, police road blocks and fallen trees a worker, a police office
 #### Scenario: Walk up to a police road block
 - **WHEN** a player comes near the police officer
 - **THEN** the officer looks at the player and says that nobody can pass at the moment
+
+### Requirement: A lake lies south of the Werler Straße
+The map SHALL have a lake about 600 metres across south of the Werler Straße, with an island, a beach, a path all around, a jetty and a slipway. A road SHALL lead to a car park and to the slipway with room to turn a car with a trailer. Places in the village SHALL keep their coordinates.
+
+#### Scenario: Drive to the lake
+- **WHEN** the player drives from the village along the Werler Straße and turns off to the lake
+- **THEN** they reach the car park and can back down the slipway to the water
+
+#### Scenario: Walk around the lake
+- **WHEN** the player follows the path along the shore
+- **THEN** it leads all the way around the lake
+
+#### Scenario: Continue an older game
+- **WHEN** the player opens a game that was saved before the map grew
+- **THEN** the character stands where they left it
+
+### Requirement: The lake freezes in winter
+In winter the lake SHALL be covered with ice on which people can walk. Cars and other vehicles SHALL stay off it, and nobody can fish there.
+
+#### Scenario: Step onto the ice
+- **WHEN** it is winter and the player walks from the shore onto the lake
+- **THEN** they walk on the ice
+
+#### Scenario: Drive towards the ice
+- **WHEN** it is winter and the player drives a car towards the lake
+- **THEN** the car stops at the shore
+
+#### Scenario: Summer
+- **WHEN** it is not winter
+- **THEN** the lake is open water that nobody can walk on
+
+### Requirement: A building site keeps the place of Lünern free
+In the north-east, where Lünern lies in reality, the map SHALL show a fenced building site with unfinished houses, cranes and a board that names Lünern. Cars SHALL NOT be able to enter it.
+
+#### Scenario: Reach the building site
+- **WHEN** the player follows the Lünerner Bahnhofstraße to the east
+- **THEN** the street ends at the fence, beside a board that says that Lünern is being built here

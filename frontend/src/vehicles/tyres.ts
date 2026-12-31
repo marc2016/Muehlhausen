@@ -1,0 +1,78 @@
+import type { Kind, KindName } from './kinds'
+import type { Drive } from './drive'
+
+/** Where the tyres of a vehicle press on the ground, in units. */
+export interface Tyres {
+  /** The middle of each tyre to the right of the middle; negative is left. */
+  aside: readonly number[]
+  /** How wide each tyre is. */
+  wide: number
+  /** Where the axles are, along the middle; negative is at the rear. */
+  axles: readonly number[]
+  /** Coarse lugs, as on tractors. */
+  lugs?: true
+}
+
+const pair = (aside: number) => [-aside, aside]
+
+const TWO_WHEELS = (length: number): Tyres => ({
+  aside: [0],
+  wide: 1,
+  axles: [length * 0.32, -length * 0.32],
+})
+const HEAVY = { wide: 4, lugs: true as const }
+
+/** Those that are not like cars. */
+const OWN: Partial<Record<KindName, Tyres | null>> = {
+  tractor: { ...HEAVY, aside: pair(8), axles: [13, -8] },
+  // Twin tyres on each side
+  giant: { ...HEAVY, aside: [-15.7, -9.2, 9.2, 15.7], axles: [16, -16] },
+  combine: { ...HEAVY, aside: pair(12), axles: [8, -20] },
+  chopper: { ...HEAVY, aside: pair(11), axles: [6, -22] },
+  beet: { ...HEAVY, aside: pair(12), axles: [14, -20] },
+  telehandler: { ...HEAVY, aside: pair(8.7), axles: [14, -14] },
+  // They hang on the tractor.
+  plough: null,
+  harrow: null,
+  drill: { ...HEAVY, wide: 3, aside: pair(17.2), axles: [7] },
+  mower: null,
+  rake: { wide: 2, aside: pair(4.2), axles: [-16] },
+  kart: { wide: 2.4, aside: pair(6.8), axles: [8, -8] },
+  bicycle: TWO_WHEELS(28),
+  postBike: TWO_WHEELS(34),
+  skateboard: { wide: 1, aside: pair(2.4), axles: [6, -6] },
+  skates: { wide: 1, aside: pair(2.3), axles: [2, -2] },
+  // It stands on skids.
+  policeHelicopter: null,
+  rescueHelicopter: null,
+}
+
+const known = new Map<KindName, Tyres | null>()
+
+/** The tyres of a kind of vehicle, or null if none touch the ground. */
+export function tyresOf(
+  name: KindName,
+  { size }: Pick<Kind, 'size'>,
+): Tyres | null {
+  let tyres = known.get(name)
+  if (tyres === undefined) {
+    const own = OWN[name]
+    known.set(name, (tyres = own === undefined ? usual(size) : own))
+  }
+  return tyres
+}
+
+export function usual({
+  length,
+  width,
+  eye,
+}: Pick<Drive, 'length' | 'width' | 'eye'>): Tyres {
+  const aside = pair(Math.min(9.5, width / 2 - 2.4))
+  // A trailer turns around its axle, which is its middle.
+  if (eye) return { aside, wide: 3, axles: [0] }
+  return {
+    aside,
+    wide: length > 50 ? 3 : 2.4,
+    axles: [length * 0.31, -length * 0.31],
+  }
+}

@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import app.muehlhausen.Accounts.Account;
 import app.muehlhausen.Accounts.Role;
 import jakarta.servlet.http.Cookie;
+import java.time.Duration;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -166,6 +168,76 @@ class AdminTests {
         database.sql("update admin_log set at = now() - interval '181 days'").update();
         log.forgetOld();
         get("/api/admin/log", chef).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void theLogTellsWhatPlayersDo() throws Exception {
+        String anna = "{'name':'Anna','password':'geheim und lang'}";
+        send(HttpMethod.POST, "/api/session", mod, anna).andExpect(status().isOk());
+        for (int i = 0; i < 12; i++) {
+            send(HttpMethod.POST, "/api/session", mod, "{'name':'Anna','password':'falsch falsch'}");
+        }
+        send(HttpMethod.POST, "/api/account/admin", mod, "{'code':'falsch'}").andExpect(status().isForbidden());
+        send(HttpMethod.DELETE, "/api/session", mod, "").andExpect(status().isNoContent());
+        get("/api/admin/log?area=account", chef).andExpect(jsonPath("$.length()").value(4))
+            .andExpect(jsonPath("$[0].action").value("leave")).andExpect(jsonPath("$[0].actor").value("Mod"))
+            .andExpect(jsonPath("$[1].action").value("wrong-code"))
+            .andExpect(jsonPath("$[2].action").value("locked")).andExpect(jsonPath("$[2].actor").isEmpty())
+            .andExpect(jsonPath("$[2].target").value("Anna"))
+            .andExpect(jsonPath("$[3].action").value("sign-in")).andExpect(jsonPath("$[3].actor").value("Anna"));
+        get("/api/admin/log?search=ANN", chef).andExpect(jsonPath("$.length()").value(2));
+        get("/api/admin/log?area=admin", chef).andExpect(jsonPath("$.length()").value(0));
+        get("/api/admin/log?area=other", chef).andExpect(status().isBadRequest());
+
+        // After 30 days it is gone, and earlier together with the account.
+        database.sql("update admin_log set at = now() - interval '31 days' where action = 'leave'").update();
+        log.forgetOld();
+        get("/api/admin/log", chef).andExpect(jsonPath("$[0].action").value("wrong-code"));
+        send(HttpMethod.DELETE, "/api/users/" + this.anna.id(), chef, "").andExpect(status().isNoContent());
+        get("/api/admin/log", chef).andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].action").value("delete"));
+    }
+
+    @Test
+    void oneEntryForEachVisit() throws Exception {
+        Visits visits = new Visits(null, log);
+        long minute = Duration.ofMinutes(1).toNanos();
+        Set<Long> here = Set.of(anna.id());
+        visits.look(here, 0);
+        get("/api/admin/log?area=village", chef).andExpect(jsonPath("$[0].actor").value("Anna"))
+            .andExpect(jsonPath("$[0].detail").isEmpty());
+        visits.look(here, 3 * minute);
+        visits.look(Set.of(), 4 * minute);
+        // Only the connection was lost.
+        visits.look(here, 7 * minute);
+        get("/api/admin/log?area=village", chef).andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].detail").value("7"));
+        visits.look(here, 20 * minute);
+        get("/api/admin/log?area=village", chef).andExpect(jsonPath("$.length()").value(2));
+        // An account that is gone by now.
+        visits.look(Set.of(-1L), 21 * minute);
+        get("/api/admin/log?area=village", chef).andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    void theLogTellsDetails() throws Exception {
+        String id = "0123456789abcdef0123456789abcdef", path = "/api/notes/" + id,
+            note = "{'id':'" + id + "','text':'A','x':1,'y':2,'street':'Hellweg','facing':'Norden',"
+                + "'at':'2026-12-31T05:00:00Z','version':'1'}";
+        database.sql("delete from note").update();
+        for (String body : new String[] { note, note, note.replace("'A'", "'B'") }) {
+            send(HttpMethod.PUT, path, chef, body).andExpect(status().isNoContent());
+        }
+        send(HttpMethod.DELETE, path, chef, "").andExpect(status().isNoContent());
+        send(HttpMethod.DELETE, path, chef, "").andExpect(status().isNoContent());
+        send(HttpMethod.PUT, "/api/weather", chef, "{'kind':'regen','minutes':30}").andExpect(status().isOk());
+        send(HttpMethod.PUT, "/api/weather", chef, "{}").andExpect(status().isOk());
+        send(HttpMethod.PUT, "/api/time", chef, "{'season':'winter','dayMinutes':1440}").andExpect(status().isOk());
+        send(HttpMethod.PUT, "/api/time", chef, "{'dayMinutes':1440}").andExpect(status().isOk());
+        assertThat(log.before(Long.MAX_VALUE, "admin", "chef", 50))
+            .extracting(entry -> entry.action() + ":" + entry.detail())
+            .containsExactly("time:- - 1440", "time:winter - 1440", "weather:null", "weather:regen 30",
+                "note-deleted:Hellweg", "note-changed:Hellweg", "note:Hellweg");
     }
 
     @Test

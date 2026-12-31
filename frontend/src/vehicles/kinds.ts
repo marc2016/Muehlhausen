@@ -104,6 +104,7 @@ import {
 } from './service'
 import { alcove, liner, type Living, LIVING, sleek } from './motorhomes'
 import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
+import { ICESKATES, iceskates, leaping, sliding } from './iceskates'
 import { gliding, hopping, SKATES, skates } from './skates'
 import { SWEEPER, SWEEPER_LIGHTS, SWEEPER_TONES, SWEEPERS } from './sweeper'
 import {
@@ -708,6 +709,14 @@ export const KINDS = {
     ...postBike,
     open: true,
     colours: [BIKE_TONES],
+  },
+  iceskates: {
+    size: ICESKATES,
+    empty: iceskates,
+    driven: sliding,
+    jump: leaping,
+    open: true,
+    colours: LACK.map(paint),
   },
 } satisfies Record<string, Kind>
 

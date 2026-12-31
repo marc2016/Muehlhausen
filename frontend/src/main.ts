@@ -1,4 +1,5 @@
 import '@fontsource/press-start-2p'
+import './icons.css'
 import './style.css'
 
 import { AUTO, Game, Scale } from 'phaser'

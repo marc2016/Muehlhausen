@@ -1,4 +1,5 @@
-import { HEADINGS, paint, type Picture } from '../vehicles/model'
+import { HEADINGS, paint, type Picture, prepare } from '../vehicles/model'
+import type { KindName } from '../vehicles/kinds'
 import type { Regular } from '../vehicles/loans'
 import type { Model, Tones } from '../vehicles/model'
 import { gritter, SERVICE, smallGritter } from '../vehicles/service'
@@ -41,6 +42,7 @@ const FLASH = 0.35
 
 /** A shape, and where it is from the point on the round to its ends. */
 interface Shape {
+  kind: KindName
   models: Model[]
   shift: number
   front: number
@@ -52,6 +54,7 @@ interface Shape {
 
 const SHAPES: Shape[] = [
   {
+    kind: 'gritter',
     models: [gritter(false), gritter(true)],
     shift: 0,
     front: 42,
@@ -60,6 +63,7 @@ const SHAPES: Shape[] = [
     disc: -36,
   },
   {
+    kind: 'smallGritter',
     models: [smallGritter(false), smallGritter(true)],
     // So that both have their blade at the same place
     shift: 10,
@@ -109,6 +113,7 @@ export const SWEEPING: Crew = {
   count: 2,
   shapes: [
     {
+      kind: 'sweeper',
       models: SWEEPERS.driven,
       shift: 0,
       front: 29,
@@ -314,6 +319,17 @@ export class Service {
     return spot
   }
 
+  /** What can be heard of the vehicles. */
+  running() {
+    return this.working.map((v) => ({
+      who: v.id,
+      kind: v.shape.kind,
+      x: v.x,
+      y: v.y,
+      speed: v.spot.speed,
+    }))
+  }
+
   /** The vehicles as others on the street see them. */
   get out(): Car[] {
     return this.working.map((v) => {
@@ -466,12 +482,16 @@ export class Service {
       if (v.away) return
       const { spot, shape } = v,
         [x, y] = this.place(v, 0)
-      if (
-        x < view.x - 70 ||
-        y < view.y - 70 ||
-        x > view.x + view.w + 70 ||
-        y > view.y + view.h + 70
+      const far = Math.max(
+        view.x - x,
+        x - view.x - view.w,
+        view.y - y,
+        y - view.y - view.h,
       )
+      if (far > 800) return
+      // Drawing it for the first time takes long, so that begins before it is seen.
+      const until = performance.now() + 2
+      if (!shape.models.every((model) => prepare(model, until)) || far > 70)
         return
       const heading = mod(
           Math.round((spot.angle / Math.PI / 2) * HEADINGS),

@@ -40,7 +40,7 @@ const pole = (g: Ctx, x: number, y: number, h: number) => {
 }
 
 /** A triangle with a red rim, `size` wide, with its top at y. */
-function warning(g: Ctx, y: number, size: number) {
+export function warning(g: Ctx, y: number, size: number) {
   const high = size * 0.87,
     middle = size / 2
   for (let v = 0; v < high; v += 0.5) {
@@ -128,12 +128,12 @@ export const WORKS: Record<string, Draw> = {
 }
 
 /** A picture and how far to the right its place is. */
-interface Big {
+export interface Big {
   c: Canvas
   dx: number
 }
 
-const edged = (w: number, h: number, draw: (g: Ctx) => void): Big => {
+export const edged = (w: number, h: number, draw: (g: Ctx) => void): Big => {
   const [c, g] = mk(w, h)
   draw(g)
   return { c: outline(c, INK), dx: w / 2 + 1 }
@@ -155,7 +155,7 @@ function machine(
 }
 
 /** Loose material, `w` wide and `h` high. */
-const heap = (w: number, h: number, c: string[], sn: boolean) =>
+export const heap = (w: number, h: number, c: string[], sn: boolean) =>
   edged(w, h, (g) =>
     pixels(g, 0, 0, w, h, (X, Y) => {
       const x = X / 2 - w / 2,

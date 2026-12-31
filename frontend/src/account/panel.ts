@@ -1,5 +1,6 @@
 import { allApps } from '../phone/apps'
 import { onPhone } from '../phone/case'
+import { openArea } from '../admin/area'
 import { sheet } from '../sheet'
 import { addressForm } from './address'
 import {
@@ -17,10 +18,10 @@ const ACCOUNT = `
   <h2></h2>
   <p class="account-role"></p>
   <div class="notes-row">
-    <button type="button" class="account-menu" hidden>Admin-Menü</button>
-    <button type="button" class="account-users" hidden>Admin-Bereich</button>
-    <button type="button" class="account-title">Zum Titelbild</button>
-    <button type="button" class="account-leave">Abmelden</button>
+    <button type="button" class="account-menu" hidden data-icon="shield">Admin-Menü</button>
+    <button type="button" class="account-users" hidden data-icon="gear">Admin-Bereich</button>
+    <button type="button" class="account-title" data-icon="undo">Zum Titelbild</button>
+    <button type="button" class="account-leave" data-icon="logout">Abmelden</button>
   </div>
   <p class="notes-state" role="status"></p>
   <details class="account-mail">
@@ -39,7 +40,7 @@ const ACCOUNT = `
       <label>Neues Passwort
         <input name="new" type="password" autocomplete="new-password" minlength="8" required>
       </label>
-      <div class="notes-row"><button>Ändern</button></div>
+      <div class="notes-row"><button data-icon="key">Ändern</button></div>
     </form>
   </details>
   <details class="account-code">
@@ -49,7 +50,7 @@ const ACCOUNT = `
       <label>Admin-Code
         <input type="password" autocomplete="off" required>
       </label>
-      <div class="notes-row"><button>Admin werden</button></div>
+      <div class="notes-row"><button data-icon="shield">Admin werden</button></div>
     </form>
   </details>
   <details>
@@ -59,7 +60,7 @@ const ACCOUNT = `
       <label>Passwort
         <input type="password" autocomplete="current-password" required>
       </label>
-      <div class="notes-row"><button>Endgültig löschen</button></div>
+      <div class="notes-row"><button data-icon="trash">Endgültig löschen</button></div>
     </form>
   </details>`
 
@@ -120,8 +121,7 @@ export function openAccount(account: Account, farewell: Farewell) {
 
   const manage = find('.account-users')
   manage.hidden = account.role === 'player'
-  // The game goes on in its own tab.
-  manage.onclick = () => window.open('/admin/', 'muehlhausen-admin')
+  manage.onclick = openArea
 
   find('.account-mail').append(addressForm())
   find('.account-passkeys').append(passkeyForm())

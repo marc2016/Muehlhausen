@@ -1,4 +1,5 @@
 import { session } from '../account/account'
+import { shortcut } from '../map/action-keys'
 import { addApp } from '../phone/apps'
 import { sheet } from '../sheet'
 import { newId, type Note, notesText, type Place, placeText } from './note'
@@ -12,15 +13,15 @@ const FORM = `
     <textarea id="note-text" rows="4" maxlength="2000" required></textarea>
     <p class="notes-place"></p>
     <div class="notes-row">
-      <button>Speichern</button>
-      <button type="button" class="notes-close">Schließen</button>
+      <button data-icon="save">Speichern</button>
+      <button type="button" class="notes-close" data-icon="cross">Schließen</button>
     </div>
     <p class="notes-state" role="status"></p>
   </form>
   <h2></h2>
   <ol></ol>
   <p class="notes-hint"></p>
-  <button type="button" class="notes-copy">Alle kopieren</button>
+  <button type="button" class="notes-copy" data-icon="copy">Alle kopieren</button>
   <textarea class="notes-all" rows="6" readonly aria-label="Alle Notizen" hidden></textarea>`
 
 /**
@@ -35,9 +36,11 @@ export function createNotes(
 ): () => void {
   let removed = false,
     panel: HTMLElement | undefined,
-    removeApp: (() => void) | undefined
+    removeApp: (() => void) | undefined,
+    removeKey: (() => void) | undefined
   const button = document.createElement('button')
   button.className = 'notes-open'
+  button.dataset.icon = 'note'
   button.textContent = 'Notiz'
 
   const { claude } = window as { claude?: Claude }
@@ -59,6 +62,7 @@ export function createNotes(
       show()
     }
     box.append(button)
+    removeKey = shortcut(button, 'B')
     removeApp = addApp({
       id: 'note',
       colour: '#a86a40',
@@ -73,6 +77,7 @@ export function createNotes(
     removed = true
     button.remove()
     removeApp?.()
+    removeKey?.()
     panel?.remove()
   }
 }
@@ -115,6 +120,7 @@ function writing(store: NoteStore, place: Place, close: () => void) {
     words.textContent = note.text
     where.textContent = placeText(note)
     remove.type = 'button'
+    remove.dataset.icon = 'trash'
     remove.textContent = 'Löschen'
     let sure = false
     remove.onclick = async () => {

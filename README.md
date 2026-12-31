@@ -26,6 +26,7 @@ EU-DEM, SRTM.</sub>
 
 - **Explore the village.** Walk, sprint and jump, sit down on benches and walk into the
   homes through their front doors. The rooms are made up.
+- **Go to the lake.** Swim in it from spring to autumn, and skate on its ice in winter.
 - **Drive nearly everything.** Cars, buses, bicycles, skateboards, go-karts, fire engines,
   police cars, ambulances, a tow truck that takes other cars away, and helicopters.
 - **Work in the fields.** Tractors pull trailers, ploughs, seed drills, balers and more,
@@ -40,24 +41,33 @@ EU-DEM, SRTM.</sub>
 - **Take out your phone.** It holds the map, the tasks, the chat and more. You choose which
   apps and things from your bag get a quick button.
 - **Watch the seasons.** Date, daylight and season follow the real time in Germany, with
-  snow in winter, Father Christmas on Christmas Eve and fireworks on New Year's Eve.
+  snow in winter that keeps tyre tracks and footprints for a while, Father Christmas on
+  Christmas Eve and fireworks on New Year's Eve.
 - **Meet the neighbours.** Passers-by, cows, horses, dogs and cats, shy deer, and trains
   that run on the railway line.
 
 It runs on computers and phones. On touch screens a joystick and buttons appear.
 
-| Key                      | What it does                                                                       |
-| ------------------------ | ---------------------------------------------------------------------------------- |
-| Arrow keys or W, A, S, D | walk and drive                                                                     |
-| Shift, Space             | sprint, jump                                                                       |
-| Q                        | open or close the bag                                                              |
-| P                        | take out the phone or put it away                                                  |
-| J                        | open the to-do list                                                                |
-| E                        | get in or out, sit down, pet an animal, pick flowers, lead a horse, load a trailer |
-| F                        | hitch or unhitch a trailer, load or unload a car, pet a horse                      |
-| G                        | start or stop the work of a farm machine                                           |
-| H, L                     | horn, blue lights                                                                  |
-| Mouse wheel, + and -     | zoom                                                                               |
+| Key                      | What it does                                                             |
+| ------------------------ | ------------------------------------------------------------------------ |
+| Arrow keys or W, A, S, D | walk and drive                                                           |
+| Shift, Space             | sprint, jump                                                             |
+| Q                        | open or close the bag                                                    |
+| P                        | take out the phone or put it away                                        |
+| J, N                     | open the to-do list, open the map                                        |
+| 1, 2, 3                  | press the quick buttons                                                  |
+| E, F, R                  | what can be done here, such as get in, pet an animal or pick flowers     |
+| F, G                     | in a vehicle: hitch or unhitch, start or stop the work of a farm machine |
+| H, L                     | horn, blue lights                                                        |
+| T, Z                     | use what is in hand, pitch the tent                                      |
+| K, M                     | take on a job, sound                                                     |
+| Enter, Esc               | say yes or open the chat, say no or close                                |
+| Mouse wheel, + and -     | zoom                                                                     |
+
+On computers each button shows its key.
+
+In the options of the phone, players on a computer can choose tank controls for vehicles:
+then W and S drive forwards and backwards, and A and D steer as seen from the driver.
 
 ## Install it on your own server
 

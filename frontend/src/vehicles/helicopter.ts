@@ -1,4 +1,4 @@
-import type { Drive, Motion } from './drive'
+import type { Drive, Motion, Wheel } from './drive'
 import { type Ground, place, wrap } from './drive'
 import type { Model } from './model'
 import { model } from './parts'
@@ -45,7 +45,8 @@ export function canLand(ground: Ground, at: Motion): boolean {
 /**
  * Flies for `seconds` towards the direction (dx, dy). Nothing on the ground is
  * in the way; `inside` keeps it over the map. To land it first stands still,
- * and it climbs again if there is no room below.
+ * and it climbs again if there is no room below. With a wheel the direction does
+ * not count; it then also turns on the spot and goes slowly backwards.
  */
 export function fly(
   ground: Ground,
@@ -54,12 +55,17 @@ export function fly(
   dx: number,
   dy: number,
   seconds: number,
+  wheel?: Wheel,
 ) {
   const push = Math.min(1, hypot(dx, dy)),
     { speed, power } = HELICOPTER,
     high = at.high ?? 0
   let goal = 0
-  if (at.aloft && high >= CLEAR && push >= 0.15) {
+  const free = at.aloft && high >= CLEAR
+  if (free && wheel) {
+    at.angle = wrap(at.angle + wheel.turn * TURN * 0.8 * seconds)
+    goal = speed * wheel.gas * (wheel.gas < 0 ? 0.35 : 1)
+  } else if (free && push >= 0.15) {
     const off = wrap(Math.atan2(dy, dx) - at.angle),
       most = TURN * seconds
     at.angle = wrap(at.angle + Math.max(-most, Math.min(most, off)))

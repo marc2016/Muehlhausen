@@ -15,6 +15,7 @@ import {
   type Model,
   paint,
   type Picture,
+  prepare,
   type Tones,
 } from '../vehicles/model'
 import { type Canvas, type Look, mk, outline, person, put, R } from './art'
@@ -512,7 +513,15 @@ export class Delivery implements Car, Regular {
     const { trade, x, y } = this,
       items: Item[] = []
     if (!this.out) return items
-    if (outside(view, this) < HIDDEN) {
+    const far = outside(view, this),
+      until = performance.now() + 2,
+      { empty, driven } = trade
+    // Drawing it for the first time takes long, so that begins before it is seen.
+    if (
+      far < 800 &&
+      [empty, ...driven].every((model) => prepare(model, until)) &&
+      far < HIDDEN
+    ) {
       const p = this.picture()
       items.push({ id: this, c: p.canvas, x: x - p.dx, y: y - p.dy, base: y })
       if (this.words) {

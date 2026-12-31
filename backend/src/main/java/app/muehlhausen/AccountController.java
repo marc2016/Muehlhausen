@@ -107,6 +107,7 @@ class AccountController {
         } catch (Refusal tooOften) {
             // The address is noted. The player can have the link sent later.
         }
+        log.player(account, "register", null);
         return enter(account, request);
     }
 
@@ -123,6 +124,7 @@ class AccountController {
             accounts.confirm(account, given.password());
         }
         addresses.change(account, given.address());
+        log.player(account, "address", null);
         return contact(account);
     }
 
@@ -162,12 +164,15 @@ class AccountController {
     @PostMapping("/api/session")
     ResponseEntity<Me> signIn(@RequestBody Credentials given,
         @CookieValue(name = BROWSER, defaultValue = "") String browser, HttpServletRequest request) {
-        return enter(accounts.signIn(given.name(), given.password(), browser), request);
+        Account account = accounts.signIn(given.name(), given.password(), browser);
+        log.player(account, "sign-in", null);
+        return enter(account, request);
     }
 
     @DeleteMapping("/api/session")
     ResponseEntity<Void> signOut(@CookieValue(name = COOKIE, defaultValue = "") String token,
         HttpServletRequest request) {
+        accounts.signedIn(token).ifPresent(account -> log.player(account, "leave", null));
         accounts.close(token);
         return leave(request);
     }
@@ -180,6 +185,7 @@ class AccountController {
         accounts.confirm(account, given.password());
         accounts.setPassword(account.id(), given.newPassword());
         village.disconnectOthers(account.id(), token);
+        log.player(account, "new-password", null);
         return enter(account, request);
     }
 
@@ -200,6 +206,7 @@ class AccountController {
         accounts.confirm(account, given.password());
         accounts.delete(account.id());
         village.disconnect(account.id());
+        log.somebody("gone", null);
         return leave(request);
     }
 

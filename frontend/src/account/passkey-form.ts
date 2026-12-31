@@ -9,7 +9,7 @@ const FORM = `
     <label>Dein Passwort
       <input name="password" type="password" autocomplete="current-password" required>
     </label>
-    <div class="notes-row"><button>Passkey hinzufügen</button></div>
+    <div class="notes-row"><button data-icon="plus">Passkey hinzufügen</button></div>
   </div>
   <p class="passkey-state" role="status"></p>`
 
@@ -50,6 +50,7 @@ export function passkeyForm(): HTMLFormElement {
     when.textContent = `seit ${day(passkey.createdAt)}, ${passkey.usedAt ? `zuletzt benutzt ${day(passkey.usedAt)}` : 'noch nicht benutzt'}`
     text.append(passkey.name, when)
     remove.type = 'button'
+    remove.dataset.icon = 'trash'
     remove.textContent = 'Entfernen'
     remove.onclick = () =>
       attempt(

@@ -34,8 +34,8 @@ export function chooseTent(
       'Zelten',
       `<div class="camp-tents"></div>
        <div class="camp-colours" role="group" aria-label="Farbe"></div>
-       <div class="notes-row"><button type="button" class="camp-pitch"></button>
-         <button type="button" class="camp-strike">Abbauen</button></div>`,
+       <div class="notes-row"><button type="button" class="camp-pitch" data-icon="tent"></button>
+         <button type="button" class="camp-strike" data-icon="trash">Abbauen</button></div>`,
     ),
     fill = () => {
       find('.camp-tents').replaceChildren(
@@ -130,7 +130,7 @@ export function roastPanel(name: string, cancel: () => void): RoastPanel {
   panel.innerHTML = `<strong></strong>
     <div class="camp-bar"><i></i></div>
     <p role="status"></p>
-    <div class="camp-hold"><button type="button">Halten (E)</button><button type="button">Abbrechen</button></div>`
+    <div class="camp-hold"><button type="button" data-icon="fire" data-key="E">Halten</button><button type="button" data-icon="cross" data-key="Esc">Abbrechen</button></div>`
   const [hold, stop] = panel.querySelectorAll('button'),
     mark = panel.querySelector('i')!,
     state = panel.querySelector('p')!,

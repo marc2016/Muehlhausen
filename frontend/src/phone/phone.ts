@@ -1,3 +1,5 @@
+import { setTankKeys, tankKeys } from '../controls'
+import { showKey } from '../map/action-keys'
 import { type App, addApp, allApps, waiting } from './apps'
 import { icon, onPhone, phoneShown, putAway, setUp, tick } from './case'
 import { type Display, DISPLAYS, hiddenDisplays, setDisplay } from './displays'
@@ -52,8 +54,9 @@ const face = ({ app, thing }: Pick<Choice, 'app' | 'thing'>) => {
   return it
 }
 
-/** A row with a name and a switch. */
+/** A row with an icon, a name and a switch. */
 const toggle = (
+  icon: string,
   label: string,
   on: boolean,
   change: (on: boolean) => boolean,
@@ -62,6 +65,7 @@ const toggle = (
   b.type = 'button'
   b.setAttribute('role', 'switch')
   b.setAttribute('aria-checked', String(on))
+  if (icon) b.dataset.icon = icon
   b.append(make('span', '', label))
   b.onclick = () => {
     const next = b.getAttribute('aria-checked') !== 'true'
@@ -78,8 +82,7 @@ export function createPhone(side: Element, village: Village): () => void {
   const button = make('button', 'phone-open'),
     quick = make('div', 'quick')
   button.type = 'button'
-  button.title = 'Handy (Taste P)'
-  button.setAttribute('aria-keyshortcuts', 'P')
+  showKey(button, 'P')
   button.innerHTML = `<span>Handy</span>${icon(PHONE)}`
   side.prepend(button)
   side.querySelector('.play-open')!.after(quick)
@@ -132,6 +135,7 @@ export function createPhone(side: Element, village: Village): () => void {
     quicks.append(
       ...choices().map((choice) => {
         const row = toggle(
+          '',
           choice.label,
           chosen().includes(choice.id),
           (shown) => {
@@ -150,15 +154,35 @@ export function createPhone(side: Element, village: Village): () => void {
     const hidden = hiddenDisplays()
     shows.append(
       ...(Object.keys(DISPLAYS) as Display[]).map((name) =>
-        toggle(DISPLAYS[name], !hidden.has(name), (shown) => {
-          apply(setDisplay(name, shown))
-          return true
-        }),
+        toggle(
+          DISPLAYS[name][0],
+          DISPLAYS[name][1],
+          !hidden.has(name),
+          (shown) => {
+            apply(setDisplay(name, shown))
+            return true
+          },
+        ),
       ),
     )
     // Large screens have room for all displays.
     const head = make('h3', 'switches-small', 'Anzeigen')
     shows.classList.add('switches-small')
+    // Without a keyboard there is nothing to choose.
+    if (!matchMedia('(pointer: coarse)').matches) {
+      const keys = make('div', 'switches')
+      keys.append(
+        toggle('wheel', 'Panzersteuerung in Fahrzeugen', tankKeys(), (on) => {
+          setTankKeys(on)
+          return true
+        }),
+      )
+      box.append(
+        make('h3', '', 'Tastatur'),
+        make('p', '', 'W und S fahren vor und zurück, A und D lenken.'),
+        keys,
+      )
+    }
     box.append(
       make('h3', '', 'Schnellknöpfe'),
       hint,
@@ -186,11 +210,12 @@ export function createPhone(side: Element, village: Village): () => void {
     if (now !== drawn) {
       drawn = now
       quick.replaceChildren(
-        ...shown.map((choice) => {
+        ...shown.map((choice, n) => {
           const b = make('button', 'quick-open')
           b.type = 'button'
           b.dataset.quick = choice.id
           b.title = choice.label
+          showKey(b, `${n + 1}`)
           b.append(face(choice), make('span', '', choice.label))
           b.onclick = () => {
             if (choice.thing) {
@@ -223,6 +248,9 @@ export function createPhone(side: Element, village: Village): () => void {
       if (phoneShown()) putAway()
       else open()
     }
+    // The quick buttons have numbers.
+    else if (/^[1-9]$/.test(key))
+      (quick.children[+key - 1] as HTMLElement | undefined)?.click()
     // The bag opens in the same place.
     else if (['escape', 'q', 'i'].includes(key)) putAway()
   }
