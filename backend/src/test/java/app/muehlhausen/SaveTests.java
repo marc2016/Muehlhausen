@@ -90,6 +90,19 @@ class SaveTests {
     }
 
     @Test
+    void aPageOfAnotherAccountNeitherReadsNorSaves() throws Exception {
+        save(ben, 0, "{\"x\":1}").andExpect(status().isNoContent());
+        // Anna's page is still open, but Ben has signed in in another tab.
+        server.perform(get("/api/save").cookie(ben).header(SaveController.ACCOUNT, account.id()))
+            .andExpect(status().isForbidden());
+        server.perform(put("/api/save").cookie(ben).header(SaveController.VERSION, 1)
+            .header(SaveController.ACCOUNT, account.id()).content("{\"x\":2}")).andExpect(status().isForbidden());
+        server.perform(get("/api/save").cookie(ben)).andExpect(content().json("{\"x\":1}"));
+        server.perform(put("/api/save").cookie(anna).header(SaveController.VERSION, 0)
+            .header(SaveController.ACCOUNT, account.id()).content("{}")).andExpect(status().isNoContent());
+    }
+
+    @Test
     void ofTwoDevicesSavingAtOnceOnlyOneGetsThrough() throws Exception {
         for (int known = 0; known < 20; known++) {
             long version = known;
