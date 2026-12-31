@@ -1,6 +1,7 @@
 import type { Brew } from '../brew/beer'
 import { type CampSaved, MOST_WOOD, newCamp } from '../camp/camp'
 import { type Game, LATEST_GULLIES, MOST_WORMS } from './game'
+import type { Carrier } from './freight'
 import { GOODS, newShop, type ShopSaved } from './goods'
 import { rocketsOf } from './rockets'
 
@@ -223,6 +224,25 @@ function mergeHorses(
   return Object.fromEntries(all.filter(([, place]) => place))
 }
 
+/** What went into a trailer left the bag, so both are counted in the same way. */
+function mergeFreight({
+  mine,
+  theirs,
+  base,
+}: Copies<Game['freight']>): Game['freight'] {
+  if (!mine || !theirs) return mine ?? theirs
+  return Object.fromEntries(
+    (Object.keys({ ...theirs, ...mine }) as Carrier[]).map((name) => [
+      name,
+      counts({
+        mine: mine[name] ?? {},
+        theirs: theirs[name] ?? {},
+        base: base === null ? null : (base?.[name] ?? {}),
+      }),
+    ]),
+  )
+}
+
 /** The same gully freed on both devices counts once. */
 function mergeGullies({
   mine,
@@ -289,6 +309,7 @@ const RULES: Rules = {
   gullies: mergeGullies,
   jobs: counts,
   horses: mergeHorses,
+  freight: mergeFreight,
   flowers: counts,
   bouquet: pick,
   brews: mergeBrews,

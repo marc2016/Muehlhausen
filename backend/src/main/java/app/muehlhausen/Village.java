@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
 class Village extends TextWebSocketHandler {
 
     /** What a client sends when its player moved. `aboard` is the id of the player in whose vehicle they ride along. */
-    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses, Inside inside) {
+    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses, Inside inside, Freight freight) {
 
         boolean valid() {
             return "move".equals(type) && inRange(x) && inRange(y) && side != null && side >= 0 && side <= 3
@@ -43,7 +43,8 @@ class Village extends TextWebSocketHandler {
                 // Nobody drives and rides along at once.
                 && (aboard == null || aboard > 0 && ride == null)
                 && (horses == null || horses.valid())
-                && (inside == null || inside.valid());
+                && (inside == null || inside.valid())
+                && (freight == null || freight.valid());
         }
 
         /** The server knows no map, only that no map is larger than this. */
@@ -121,6 +122,26 @@ class Village extends TextWebSocketHandler {
         }
     }
 
+    /** What a player has in open trailers, and the trailer with a ramp they loaded last or pull with the vehicles on it. The games know what the piles are. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Freight(List<Load> loads, Integer deck, List<Integer> rides) {
+
+        record Load(Integer trailer, List<Integer> piles) {
+
+            boolean valid() {
+                return trailer != null && Ride.isNumber(trailer) && piles != null && piles.size() <= 8
+                    && piles.stream().allMatch(pile -> pile != null && pile >= 0 && pile < 100);
+            }
+        }
+
+        boolean valid() {
+            return (loads == null || loads.size() <= 2 && loads.stream().allMatch(load -> load != null && load.valid()))
+                && (deck == null) == (rides == null)
+                && (deck == null || Ride.isNumber(deck) && rides.size() <= 2
+                    && rides.stream().allMatch(ride -> ride != null && Ride.isNumber(ride)));
+        }
+    }
+
     /** A player's tent, where it stands, whether the fire in front of it burns, whether its table is without a stove, and whether a cask stands beside it. The games know the kinds and colours. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Camp(Double x, Double y, Integer tent, Integer colour, Boolean fire, Boolean bare, Boolean keg) {
@@ -150,7 +171,7 @@ class Village extends TextWebSocketHandler {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses, Inside inside) {
+    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses, Inside inside, Freight freight) {
     }
 
     record Players(String type, List<Position> players) {
@@ -332,7 +353,7 @@ class Village extends TextWebSocketHandler {
         }
         player.lastHeard = System.nanoTime();
         player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride(), move.gear(),
-            move.camp(), move.pose(), move.jump(), move.aboard(), move.horses(), move.inside());
+            move.camp(), move.pose(), move.jump(), move.aboard(), move.horses(), move.inside(), move.freight());
     }
 
     /** Tells everybody at once. What is too far away or too fast is left out. */

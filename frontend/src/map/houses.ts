@@ -29,6 +29,7 @@ import {
   type Season,
   type SeasonName,
 } from './art'
+import { FENCES, fence } from './works'
 // Houses as they stand in Mühlhausen today: brick or plaster, one to three storeys, gabled,
 // hipped or flat roofs, white windows with roller shutters. Uses the helpers of art.js.
 const BRICK: Record<string, string[] | undefined> = {
@@ -673,7 +674,7 @@ export function barrier(
   dy: number,
   season: SeasonName,
 ) {
-  const up = BARRIERS[kind],
+  const up = BARRIERS[kind] ?? FENCES[kind],
     pad = 5,
     w = Math.abs(dx) + pad * 2,
     h = Math.abs(dy) + up + 6,
@@ -689,7 +690,8 @@ export function barrier(
     const x = X(i),
       y = Y(i),
       post = i === 0 || i === n >> 1
-    if (kind === 'fence' || kind === 'white') {
+    if (kind in FENCES) fence(kind, g, x, y, i, n, flat, sn)
+    else if (kind === 'fence' || kind === 'white') {
       const a =
         kind === 'white'
           ? ['#f4f2ea', '#c9c6bb', '#fff']
@@ -771,7 +773,7 @@ export function barrier(
   return {
     c: outline(
       c,
-      ['mesh', 'pasture', 'handrail', 'guard_rail'].includes(kind)
+      ['mesh', 'pasture', 'handrail', 'guard_rail', 'site_fence'].includes(kind)
         ? 'rgba(40,40,30,.25)'
         : '#2f2a20',
     ),

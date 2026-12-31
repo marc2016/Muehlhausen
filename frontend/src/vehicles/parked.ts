@@ -8,6 +8,7 @@ import {
   type Ground,
   hasRoom,
   type Motion,
+  place,
   rim,
 } from './drive'
 import type { Load } from './haul'
@@ -35,6 +36,8 @@ export interface Vehicle extends Motion {
   /** The horses in a trailer by their numbers, and whether its ramp is down. */
   horses?: readonly number[]
   open?: boolean
+  /** What is seen of the things in a trailer; see `PILES`. */
+  piles?: readonly number[]
   /** The car on its bed, for a tow truck. */
   load?: Load
 }
@@ -326,6 +329,17 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     add('kart', (270 + i * 4) * M, 668 * M, -DOWN, colour)
   // A street sweeper stands down the street from the start.
   add('sweeper', 868.6 * M, 795 * M, -DOWN - 0.38, 0)
+  // Three cars with open trailers stand up the street from the start.
+  for (const [car, trailer, x, y, angle] of [
+    ['estate', 'boxTrailer', 871.7, 760.4, -1.22],
+    ['pickup', 'flatTrailer', 878.3, 743.4, -1.22],
+    ['offroader', 'rampTrailer', 862, 760, Math.PI - 1.19],
+  ] as const) {
+    const puller = add(car, x * M, y * M, angle, 1)
+    if (!puller) continue
+    const behind = puller.size.hitch! - KINDS[trailer].size.eye!
+    puller.tows = add(trailer, ...place(puller, behind, 0), angle, 0)
+  }
   // Motorhomes stand beside the streets around the start, on lawns
   // and on a meadow.
   add('alcove', 850.5 * M, 787 * M, 0, 0)

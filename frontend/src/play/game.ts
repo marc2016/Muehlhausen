@@ -4,6 +4,7 @@ import { type CampSaved, readCamp } from '../camp/camp'
 import { isFlower, MOST, type Picked } from '../flowers/flowers'
 import type { FlowerName } from '../map/plants'
 import { type Held, isHeld } from '../gear/held'
+import { type Carrier, isCarrier, isFreight, type Load } from './freight'
 import { readShop, type ShopSaved } from './goods'
 import { isKnown } from './merge'
 import { isFood, isSupply, type Pantry, type Supplies } from './pantry'
@@ -44,6 +45,8 @@ export interface Game {
   shop?: ShopSaved
   /** Where horses graze that the player took to another meadow, by their numbers. */
   horses?: Partial<Record<string, readonly [x: number, y: number]>>
+  /** What the player has in open trailers. */
+  freight?: Partial<Record<Carrier, Load>>
   gullies?: GulliesSaved
   /** How many jobs were done with each kind of vehicle. */
   jobs?: Partial<Record<string, number>>
@@ -151,6 +154,20 @@ export function readGame(value: unknown): Game | null {
             at.length === 2 &&
             at.every(Number.isFinite),
         ),
+      ),
+    }),
+    ...(game.freight && {
+      freight: Object.fromEntries(
+        Object.entries(game.freight)
+          .filter(([name, load]) => isCarrier(name) && load)
+          .map(([name, load]) => [
+            name,
+            Object.fromEntries(
+              Object.entries(load).filter(
+                ([what, count]) => isFreight(what) && isCount(count),
+              ),
+            ),
+          ]),
       ),
     }),
     ...(game.camp && { camp: readCamp(game.camp) }),
