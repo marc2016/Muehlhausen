@@ -159,6 +159,8 @@ export interface World {
   zebras: number[][]
   lights: number[][]
   drains: number[][]
+  /** The round covers in the streets. */
+  manholes?: number[][]
   goals: Goal[]
   /** Half of the width in metres and the line in the direction of the water. */
   streams: [number, Point[]][]
@@ -1513,7 +1515,16 @@ export class GameMap {
         }
       }
     if (coarse < 4) this.litter(g, ox, oy)
-    // Manhole covers, drains and cracks on the streets.
+    for (const [a, b] of close(this.world.manholes ?? [], 8)) {
+      const x = half(a * M),
+        y = half(b * M)
+      disc(g, x, y, 4, 3, '#4a4851')
+      disc(g, x, y, 3, 2, '#84818a')
+      for (let a = -2; a < 3; a++)
+        for (let b = -1.5; b < 2; b += 1)
+          R(g, x + a + ((b + 1.5) % 2) * 0.5, y + b, 0.5, 0.5, '#4a4851')
+    }
+    // Cracks in the streets
     for (let v = Math.floor(oy / 90) - 1; v * 90 < oy + span + 90; v++)
       for (let u = Math.floor(ox / 90) - 1; u * 90 < ox + span + 90; u++) {
         const x = (u * 90 + hash(u, v, 60) * 90) | 0,
@@ -1521,13 +1532,7 @@ export class GameMap {
           r = this.edge(1, x, y),
           k = hash(u, v, 62)
         if (r > -14) continue
-        if (k < 0.45) {
-          disc(g, x, y, 4, 3, '#4a4851')
-          disc(g, x, y, 3, 2, '#84818a')
-          for (let a = -2; a < 3; a++)
-            for (let b = -1.5; b < 2; b += 1)
-              R(g, x + a + ((b + 1.5) % 2) * 0.5, y + b, 0.5, 0.5, '#4a4851')
-        } else if (k < 0.8) {
+        if (k >= 0.45 && k < 0.8) {
           let a = x,
             b = y
           for (let i = 0; i < 14; i++) {

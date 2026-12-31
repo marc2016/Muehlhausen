@@ -1,5 +1,5 @@
 import { type CampSaved, MOST_WOOD, newCamp } from '../camp/camp'
-import { type Game, MOST_WORMS } from './game'
+import { type Game, LATEST_GULLIES, MOST_WORMS } from './game'
 import { GOODS, newShop, type ShopSaved } from './goods'
 import { rocketsOf } from './rockets'
 
@@ -194,6 +194,32 @@ function mergeShop({
   }
 }
 
+/** The same gully freed on both devices counts once. */
+function mergeGullies({
+  mine,
+  theirs,
+  base,
+}: Copies<Game['gullies']>): Game['gullies'] {
+  if (!mine || !theirs) return mine ?? theirs
+  const start = base === null ? null : (base ?? { freed: 0, last: [] }),
+    twice = start
+      ? mine.last.filter(
+          (id) => theirs.last.includes(id) && !start.last.includes(id),
+        ).length
+      : 0
+  return {
+    freed:
+      count({
+        mine: mine.freed,
+        theirs: theirs.freed,
+        base: start && start.freed,
+      }) - twice,
+    last: [...new Set([...theirs.last, ...mine.last])]
+      .sort((a, b) => a - b)
+      .slice(-LATEST_GULLIES),
+  }
+}
+
 type Rules = {
   [K in keyof Required<Game>]: (
     copies: Copies<Game[K]>,
@@ -217,7 +243,10 @@ const RULES: Rules = {
   treasures: mergeTreasures,
   worms: mergeWorms,
   rockets: mergeRockets,
+  gullies: mergeGullies,
   jobs: counts,
+  flowers: counts,
+  bouquet: pick,
 }
 
 /** Does this version of the game know what this part of a saved game means? */

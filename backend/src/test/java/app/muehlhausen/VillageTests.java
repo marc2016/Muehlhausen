@@ -140,14 +140,23 @@ class VillageTests {
         avatars.set(account.id(), Map.of("skin", 4));
         Client anna = connect();
         int annaId = anna.id();
-        anna.await(m -> m.contains("\"looks\"") && m.contains("{\"id\":%d,\"avatar\":{\"skin\":4}}".formatted(annaId)));
+        anna.await(m -> m.contains("\"looks\"") && m.contains("{\"id\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":4}}".formatted(annaId)));
 
         Client ben = connect(accounts.register("Ben", "password"));
         int benId = ben.id();
-        ben.await(m -> m.contains("{\"id\":%d,\"avatar\":{\"skin\":4}},{\"id\":%d}".formatted(annaId, benId)));
+        ben.await(m -> m.contains("{\"id\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":4}},{\"id\":%d,\"name\":\"Ben\"}".formatted(annaId, benId)));
 
         village.dress(account.id(), Map.of("skin", 5));
-        ben.await(m -> m.contains("{\"id\":%d,\"avatar\":{\"skin\":5}}".formatted(annaId)));
+        ben.await(m -> m.contains("{\"id\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":5}}".formatted(annaId)));
+    }
+
+    @Test
+    void everybodyHearsANewName() throws Exception {
+        Client anna = connect();
+        int id = anna.id();
+        anna.await(m -> m.contains("{\"id\":%d,\"name\":\"Anna\"}".formatted(id)));
+        village.rename(account.id(), "Annä");
+        anna.await(m -> m.contains("{\"id\":%d,\"name\":\"Annä\"}".formatted(id)));
     }
 
     @Test
@@ -184,13 +193,16 @@ class VillageTests {
         anna.send(move(13, 23, 2));
         ben.await(shows(annaId, 13, 23, 2));
 
-        String gear = "\"gear\":{\"held\":7,\"on\":true,\"lamp\":true}}";
+        String gear = "\"gear\":{\"held\":7,\"on\":true,\"lamp\":true,\"flowers\":[6,7,6]}}";
         anna.send(move(14, 24, 2).replace("}", "," + gear));
         ben.await(m -> m.contains(gear));
 
         String camp = "\"camp\":{\"x\":14.0,\"y\":2.5,\"tent\":2,\"colour\":4,\"fire\":true,\"bare\":true},\"pose\":4}";
         anna.send(move(15, 25, 2).replace("}", "," + camp));
         ben.await(m -> m.contains(camp));
+
+        anna.send(move(16, 26, 2).replace("}", ",\"aboard\":" + benId + "}"));
+        ben.await(m -> m.contains("\"y\":26.0,\"side\":2,\"aboard\":" + benId + "}"));
 
         ben.session.close();
         anna.await(m -> !m.contains("\"id\":" + benId + ","));
@@ -408,11 +420,14 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"pose\":-1}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"camp\":{\"x\":1,\"y\":1}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"gear\":{\"held\":-1}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"gear\":{\"held\":1,\"flowers\":[-1]}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":-1,\"angle\":0}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":\"NaN\"}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"trailer\":2}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"pushed\":[{\"vehicle\":2}]}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"load\":{\"vehicle\":2,\"part\":2}}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"aboard\":0}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0},\"aboard\":2}",
         "{\"type\":\"mark\"}",
         "{\"type\":\"say\"}",
         "{\"type\":\"mark\",\"kind\":\"house\",\"sort\":0,\"x\":1,\"y\":1}",

@@ -23,6 +23,7 @@ export const MATERIALS: Record<string, Tones> = {
   tyre: ['#45434e', '#2a2831', '#1f1d26'],
   chrome: ['#e4e7ec', '#c4c8d0', '#9a9fa9'],
   black: ['#4a4854', '#34323c', '#26242c'],
+  helmet: ['#4a4854', '#34323c', '#26242c'],
   lamp: ['#fff6cf', '#ffe695', '#e8c566'],
   rear: ['#ee6a4a', '#d2342c', '#9c221f'],
   white: ['#ffffff', '#ecece4', '#bfc3c4'],
@@ -112,6 +113,8 @@ export interface Picture {
   canvas: Canvas
   dx: number
   dy: number
+  /** How far the vehicle itself reaches above its place, in units. */
+  rise?: number
 }
 
 /**
@@ -203,5 +206,12 @@ export function paint(
     [canvas, p] = mk(drawn.w, drawn.h)
   if (only !== 'body') p.drawImage(shade, 1, 1, w / 2, h / 2)
   if (only !== 'shadow') put(p, drawn, 0, 0)
-  return { canvas, dx: reach / 2 + 1, dy: (reach + nz) / 2 + 1 }
+  const first = id.data.findIndex((value, i) => i % 4 === 3 && value > 0),
+    row = Math.floor(first / 4 / w)
+  return {
+    canvas,
+    dx: reach / 2 + 1,
+    dy: (reach + nz) / 2 + 1,
+    rise: (reach + nz - row) / 2 + 1,
+  }
 }
