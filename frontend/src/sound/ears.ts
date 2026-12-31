@@ -3,6 +3,7 @@ import type { Moment } from '../map/calendar'
 import type { Creature } from '../map/creatures'
 import { GameMap, M } from '../map/map'
 import type { Walker } from '../map/player'
+import type { Trains } from '../map/trains'
 import type { KindName } from '../vehicles/kinds'
 import type { Vehicle } from '../vehicles/parked'
 import type { Effect } from './effects'
@@ -11,6 +12,9 @@ import type { Sound } from './sound'
 /** From this far away a stream and an animal can be heard, in units. */
 const STREAM = 16 * M
 const VOICE = 18 * M
+/** Trains are heard from further off, and their whistle further still. */
+const TRAIN = 55 * M
+const WHISTLE = 110 * M
 /** A bicycle ticks once per so many units. */
 const TICK = 9
 
@@ -30,6 +34,8 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   policeVan: 'siren',
   ambulance: 'siren',
   doctor: 'siren',
+  tow: 'deepHorn',
+  kart: 'horn',
   giant: 'deepHorn',
   chopper: 'deepHorn',
   beet: 'deepHorn',
@@ -106,6 +112,21 @@ export class Ears {
     }
   }
 
+  /** Trains that roll by or whistle. */
+  rail(trains: Pick<Trains, 'near' | 'whistles'>, man: Walker) {
+    const near = trains.near(man)
+    this.sound.train(near ? Math.max(0, 1 - near.far / TRAIN) ** 2 : 0)
+    for (const { x, y } of trains.whistles) {
+      const far = Math.hypot(x - man.x, y - man.y)
+      if (far < WHISTLE)
+        this.sound.effect(
+          'whistle',
+          (1 - far / WHISTLE) ** 1.5,
+          (x - man.x) / WHISTLE,
+        )
+    }
+  }
+
   /** The horn or the bell of what the player drives. */
   horn(driven: Vehicle | null) {
     const horn = driven && HORNS[driven.kind]
@@ -116,6 +137,7 @@ export class Ears {
   leave() {
     this.sound.motor(null)
     this.sound.stream(0)
+    this.sound.train(0)
     this.driven = null
     this.look = 0
   }

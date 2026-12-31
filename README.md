@@ -2,9 +2,9 @@
 
 A 2D pixel game for the browser with the look of Stardew Valley, set in the village of
 Unna-Mühlhausen. Players walk through the village, whose map is built from OpenStreetMap,
-or drive cars, tractors, bicycles and a skateboard, and see each other online. They run errands,
-find things, meet animals and passers-by, and their game is saved. Walking into the front
-door of a house leads inside; the rooms are made up.
+or drive cars, tractors, go-karts, a tow truck, bicycles and a skateboard, and see each
+other online. They run errands, find things, meet animals and passers-by, and their game is
+saved. Walking into the front door of a house leads inside; the rooms are made up.
 
 All sounds and the music are made by the browser from code in `frontend/src/sound/`; there
 are no sound files.
@@ -51,7 +51,8 @@ npm run dev
 npm run lint && npm run format:check && npm run typecheck && npm test && npm run build
 ```
 
-The village follows the date in Germany. To see another day, add it to the address, such as
+The village follows the date and time in Germany unless an admin set something else under
+_Admin_. To see another day in your own game only, add it to the address, such as
 `?datum=2027-04-10` or `?datum=2026-12-31T23:59`. In winter it snows now and then, for example
 at `?datum=2027-01-15T13:05`.
 
@@ -89,15 +90,19 @@ Accounts, saved games and notes are in a PostgreSQL database. The backend finds 
 Players register with a name and a password and sign in before they play. A browser that
 finds no server, such as that of the preview, plays without an account.
 
-| Role      | May also                                                                  |
-| --------- | ------------------------------------------------------------------------- |
-| Player    |                                                                           |
-| Moderator | see the list of accounts and block players                                |
-| Admin     | manage all accounts, allow or stop new ones, leave notes and teleport     |
+| Role      | May also                                                                                  |
+| --------- | ----------------------------------------------------------------------------------------- |
+| Player    |                                                                                           |
+| Moderator | see the list of accounts and block players                                                |
+| Admin     | manage all accounts, set season and time, leave notes, teleport and see debug information |
 
 To make the first admin, set `MUEHLHAUSEN_ADMIN_CODE` for the backend container to a secret
 of at least 12 characters. Then open the game with `#admin` at the end of its address, sign
 in and enter the code.
+
+Under "Admin", the debug display shows admins how the game runs on their device: the frame rate, possible
+problems in plain words and, under "Alle Werte", what takes the time and in which streets
+the game stuttered. "Kopieren" copies all of it as text.
 
 A new package can start as private. To make it public, open it under
 <https://github.com/marc2016?tab=packages>, then _Package settings_ and _Change

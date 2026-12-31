@@ -2,12 +2,17 @@ import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
 import { session } from './account/account'
 import { closeAccount, wantsAdmin } from './account/panel'
+import { createAdminMenu } from './admin/menu'
+import { timePart } from './admin/time'
 import { direction, held, type Keys, walkKeys } from './controls'
+import { meter } from './debug/meter'
+import { createDebug, type Debug } from './debug/panel'
 import type { Visit } from './HouseScene'
 import { type Canvas, type Look, P, person, SEASONS } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
-import { createClock, type Moment, momentOf } from './map/calendar'
+import { type Moment, VillageClock } from './map/calendar'
 import { bubble } from './map/creatures'
+import { Darkness, type Lamp } from './map/darkness'
 import { type Brush, Fireworks } from './map/fireworks'
 import { type Action, createHud, type Hud } from './map/hud'
 import { Life, SAID } from './map/life'
@@ -18,6 +23,7 @@ import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
 import { Snow, snowfall } from './map/snow'
 import { TextureStore } from './map/textures'
+import { Trains } from './map/trains'
 import { Undergrowth } from './map/undergrowth'
 import { PX, type Zoom, zooms } from './map/zoom'
 import { FACING } from './notes/note'
@@ -44,6 +50,18 @@ const BUDGET = 11
 const PINCH = 1.4
 const IMAGES = ['land', 'edges', 'walks', 'height'] as const
 
+/** What somebody on foot sees by: a little all around, more in front. */
+const torch = ({ x, y, side }: Walker): Lamp[] => [
+  { x, y: y - 8, size: 44, strength: 0.5 },
+  {
+    x,
+    y: y - 8,
+    size: 120,
+    strength: 0.9,
+    angle: [Math.PI / 2, Math.PI, 0, -Math.PI / 2][side],
+  },
+]
+
 interface Shown {
   canvas: Canvas
   image: GameObjects.Image
@@ -64,6 +82,14 @@ const LEVER = {
 const FLIGHT = { start: 'Abheben', land: 'Landen', full: 'Kein Platz' }
 const SIREN = '. L: Blaulicht. H: Martinshorn'
 
+/** What the button for a trailer or for the bed of a tow truck says. */
+const COUPLING = {
+  hitch: 'Anhängen',
+  unhitch: 'Abhängen',
+  load: 'Aufladen',
+  unload: 'Abladen',
+}
+
 /** What the button for the horn says where it is not a horn. */
 const HORN_LABELS: Partial<Record<Effect, string>> = {
   bell: 'Klingeln',
@@ -78,15 +104,22 @@ export class MapScene extends Scene {
   private undergrowth!: Undergrowth
   private store!: TextureStore
   private fleet!: Fleet
+  private trains!: Trains
   private ears!: Ears
   private hud?: Hud
   private play!: Play
   private online?: Connection
+  /** How many are online, or null without a connection. */
+  private players: number | null = null
   private readonly others = new Others()
   /** Where the others are in this frame. */
   private walkers = new Map<number, Guest>()
+  /** Those of them who sit in a vehicle. */
+  private seated = new Set<number>()
   private readonly guests = new Map<number, Shown>()
   private removeNotes?: () => void
+  private removeMenu?: () => void
+  private debug?: Debug
   private readonly ground = new Map<string, Shown>()
   private readonly things = new Map<object, Shown>()
   /** Animals, passers-by and what they say. */
@@ -101,7 +134,7 @@ export class MapScene extends Scene {
   /** Where the things were last put into the scene, and when to do it again. */
   private placed = { x: Infinity, y: 0, next: 0 }
   private frame = 0
-  private readonly clock = createClock(location.search)
+  private readonly clock = new VillageClock(location.search)
   private moment!: Moment
   /** When to look at the clock again. */
   private nextLook = 0
@@ -120,7 +153,7 @@ export class MapScene extends Scene {
   private readonly snow = new Snow()
   private snowing = 0
   private flakes!: GameObjects.Graphics
-  private dark!: GameObjects.Rectangle
+  private dark!: Darkness
   private glow!: GameObjects.Graphics
   private current!: GameObjects.Graphics
   private fields!: Fields
@@ -158,7 +191,7 @@ export class MapScene extends Scene {
     const [land, edges, walks, heights] = IMAGES.map((name) =>
       this.pixels(name),
     )
-    this.moment = momentOf(this.clock())
+    this.moment = this.clock.moment()
     const world = this.cache.json.get('world') as World
     this.map = new GameMap(
       // Parked cars can be driven, so they are not part of the map.
@@ -185,14 +218,11 @@ export class MapScene extends Scene {
     this.fields = new Fields(this.map)
     this.fieldsView = new FieldsView(this, this.store, this.fields)
     this.life = new Life(this.map, this.fleet)
+    this.trains = new Trains(this.map)
     this.ears = new Ears(sound, this.map)
     sound.play(this.moment.season)
     // Above everything on the ground: the night and the lights in it.
-    this.dark = this.add
-      .rectangle(0, 0, 1, 1, 0x0b1338)
-      .setOrigin(0)
-      .setScrollFactor(0)
-      .setDepth(2e6)
+    this.dark = new Darkness(this, 2e6)
     this.flakes = this.add.graphics().setDepth(2e6 + 0.5)
     this.glow = this.add
       .graphics()
@@ -216,16 +246,21 @@ export class MapScene extends Scene {
     if (session.account)
       this.online = new Connection(
         (players, self) => {
-          this.hud?.online(players && players.length)
+          this.players = players && players.length
+          this.hud?.online(this.players)
           this.others.receive(players ?? [], self, performance.now())
         },
         () => location.reload(),
+        (news) => {
+          this.clock.hear(news)
+          this.nextLook = 0
+        },
       )
     if (wantsAdmin()) this.play.account()
     this.removeNotes = createNotes(
       document.querySelector('.hud-place')!,
       () => this.here(),
-      () => this.hud?.teleport((x, y) => this.teleport(x, y)),
+      () => this.admin(),
     )
     this.placed.x = Infinity
     this.resize()
@@ -245,8 +280,12 @@ export class MapScene extends Scene {
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
       this.move(x, y, Math.min(left, 1 / 60))
+    meter.mark('Bewegung')
+    this.runTrains(Math.min(0.1, delta / 1000))
+    meter.mark('Fahrzeuge')
     if (y < -Math.abs(x) && this.goIn()) return
     this.offer()
+    meter.mark('Bewegung')
     this.life.update(
       Math.min(0.1, delta / 1000),
       // Nobody pushes someone off a bench.
@@ -254,6 +293,7 @@ export class MapScene extends Scene {
       this.view,
       this.fleet.flying ? null : this.fleet.driven,
     )
+    meter.mark('Tiere und Passanten')
     this.lookAtClock(time)
     this.play.update()
     this.ears.update(
@@ -263,18 +303,26 @@ export class MapScene extends Scene {
       this.life.creatures,
       this.moment,
     )
+    this.ears.rail(this.trains, this.man)
     this.online?.send({ ...this.man, ride: this.fleet.ride })
     this.drawFigure(this.figure, P.du, this.man)
     this.figure.image.setVisible(!this.fleet.driven)
     this.walkers = this.others.at(performance.now())
     this.drawGuests()
     this.follow()
+    meter.mark('Übriges Spiel')
     this.workFields(time)
     this.fleet.draw(this.view, this.coarse)
-    this.drawMoving(this.life.view(), this.living)
+    // The pictures of the cars are drawn here when a train first comes into view.
+    const trains = this.trains.view(this.view)
+    meter.mark('Fahrzeuge')
+    this.drawMoving([...this.life.view(), ...trains], this.living)
     this.drawSanta(delta)
+    meter.mark('Tiere und Passanten')
     this.drawGround()
+    meter.mark('Boden')
     this.drawCurrent(time)
+    meter.mark('Licht, Wasser, Schnee')
     this.drawThings(time)
     this.undergrowth.update(
       time,
@@ -283,21 +331,56 @@ export class MapScene extends Scene {
       this.coarse,
       this.man,
     )
+    meter.mark('Häuser und Dinge')
     this.drawSnow(delta)
     this.drawLights(delta)
+    meter.mark('Licht, Wasser, Schnee')
     this.hud.around(this.map, this.man.x, this.man.y, this.signs())
+    meter.mark('Minikarte')
+  }
+
+  /** Moves the trains on, and everyone else off their tracks. */
+  private runTrains(seconds: number) {
+    const { trains, fleet, man, life } = this
+    // Nobody whistles at a helicopter in the air.
+    trains.update(this.clock.real() / 1000, fleet.driven?.high ? null : man)
+    fleet.makeWay(trains, seconds)
+    if (fleet.driven) ({ x: man.x, y: man.y } = fleet.driven)
+    for (const who of fleet.driven
+      ? life.creatures
+      : [man, ...life.creatures]) {
+      const ground = who === man ? fleet : this.map,
+        way = trains.aside([{ x: who.x, y: who.y }], seconds, (dx, dy) =>
+          fits(ground, who.x + dx, who.y + dy),
+        )
+      if (!way) continue
+      who.x += way[0]
+      who.y += way[1]
+    }
+  }
+
+  /** An admin plays, who can do more than others. */
+  private admin() {
+    if (!this.hud) return
+    this.hud.teleport((x, y) => this.teleport(x, y))
+    this.debug = createDebug(document.querySelector('.hud')!, this.game, () =>
+      this.running(),
+    )
+    this.removeMenu = createAdminMenu(document.querySelector('.hud-place')!, [
+      timePart(this.clock, () => (this.nextLook = 0)),
+      this.debug.part,
+    ])
   }
 
   /** The village changes with the date, also while someone plays. */
-  private lookAtClock(time: number) {
-    if (time < this.nextLook) return
-    this.nextLook = time + 1000
+  private lookAtClock(at: number) {
+    if (at < this.nextLook) return
+    this.nextLook = at + 200
     const before = this.moment
-    const now = this.clock()
-    this.moment = momentOf(now)
-    this.snowing = snowfall(now)
-    const { season, advent, greeting } = this.moment
-    this.hud!.day(SEASONS[season].n, greeting)
+    this.moment = this.clock.moment()
+    const { season, advent, greeting, time } = this.moment
+    this.snowing = snowfall(this.clock.now(), season)
+    this.hud!.day(`${SEASONS[season].n} · ${time}`, greeting)
     sound.play(season)
     if (season === before.season && advent === before.advent) return
     this.map.setSeason(season, advent)
@@ -347,6 +430,32 @@ export class MapScene extends Scene {
     )
   }
 
+  /** All that shines in the dark. */
+  private lamps(): Lamp[] {
+    const { view, moment, fleet, man } = this
+    if (!moment.night) return []
+    const lamps = [
+      // Under a street lamp, but above what is in view.
+      ...this.map.lamps(
+        view.x - 100,
+        view.y - 50,
+        view.w + 200,
+        view.h + 150,
+        this.coarse <= 2,
+      ),
+      ...fleet.headlights(),
+      ...this.trains.lamps(),
+    ]
+    for (const [id, walker] of [[null, man], ...this.walkers] as const) {
+      if (id === null ? fleet.driven : this.seated.has(id)) continue
+      lamps.push(...torch(walker))
+    }
+    return lamps.map((lamp) => ({
+      ...lamp,
+      strength: (lamp.strength ?? 1) * moment.night,
+    }))
+  }
+
   /** Falling snow, and the duller light that comes with it. */
   private drawSnow(delta: number) {
     const { view, flakes, snowing, moment } = this
@@ -368,25 +477,11 @@ export class MapScene extends Scene {
   private drawLights(delta: number) {
     const { view, glow, moment } = this,
       { night } = moment
-    this.dark
-      .setSize(view.w * PX, view.h * PX)
-      .setAlpha(night * 0.68)
-      .setVisible(night > 0)
+    this.dark.draw(view, moment.light, this.lamps())
     this.map.setNight(night > 0.5)
     glow.clear()
     // By day the sparks would vanish in the bright snow if they only added light.
     glow.setBlendMode(night > 0.5 ? BlendModes.ADD : BlendModes.NORMAL)
-    if (night > 0)
-      for (const [x, y, size] of this.map.lamps(
-        view.x - 50,
-        view.y - 50,
-        view.w + 100,
-        view.h + 100,
-      ))
-        for (const part of [1, 0.8, 0.6, 0.4, 0.2])
-          glow
-            .fillStyle(0xffc56a, 0.09 * night)
-            .fillCircle(x * PX, y * PX, size * part * PX)
     this.fleet.tick(Math.min(0.1, delta / 1000))
     for (const [x, y] of this.fleet.beacons())
       for (const part of [1, 0.7, 0.4])
@@ -452,7 +547,7 @@ export class MapScene extends Scene {
       { coupling } = fleet
     if (coupling)
       list.push({
-        label: coupling === 'hitch' ? 'Anhängen' : 'Abhängen',
+        label: COUPLING[coupling],
         button: 'L1',
         run: () => this.couple(),
       })
@@ -606,6 +701,7 @@ export class MapScene extends Scene {
         ? {
             tractor: ' Anhänger: rückwärts heranfahren',
             giant: ' Geräte: rückwärts heranfahren',
+            tow: ' Autos aufladen: rückwärts heranfahren und halten',
           }
         : {
             tractor:
@@ -625,6 +721,8 @@ export class MapScene extends Scene {
             policeVan: SIREN,
             ambulance: SIREN,
             doctor: SIREN,
+            tow: '. F: Auto auf- und abladen, rückwärts heranfahren und halten. H: hupen',
+            kart: '. H: hupen',
           }
       return (
         (touch
@@ -805,6 +903,7 @@ export class MapScene extends Scene {
   private drawGuests() {
     const { walkers } = this,
       seated = this.fleet.lend(walkers, lookOf)
+    this.seated = seated
     for (const [id, man] of walkers) {
       const look = lookOf(id)
       let guest = this.guests.get(id)
@@ -999,6 +1098,20 @@ export class MapScene extends Scene {
     }
   }
 
+  /** What the debug display shows about the village. */
+  private running() {
+    const { street, x, y } = this.here(),
+      { count, bytes } = this.store.size
+    return {
+      street,
+      place: `${street}, x ${Math.round(x)} m, y ${Math.round(y)} m`,
+      textures: count,
+      memory: bytes,
+      zoom: `${this.step + 1} von ${this.steps.length}`,
+      players: this.players,
+    }
+  }
+
   /** Seen for a moment where a wide view is not drawn yet. */
   private showOverview() {
     this.overview = this.show(this.map.overview(), 0, 0)
@@ -1042,9 +1155,15 @@ export class MapScene extends Scene {
     this.play.close()
     this.online?.close()
     this.online = undefined
+    this.players = null
     this.others.receive([], null, 0)
     this.guests.clear()
     this.removeNotes?.()
+    this.removeMenu?.()
+    this.removeMenu = undefined
+    this.debug?.remove()
+    this.debug = undefined
+    this.dark.remove()
     closeAccount()
     this.input.keyboard?.off('keydown', this.zoomKey, this)
     this.input.off('wheel', this.zoomWheel, this)

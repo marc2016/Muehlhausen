@@ -40,6 +40,9 @@ class VillageTests {
     Village village;
 
     @Autowired
+    VillageTime time;
+
+    @Autowired
     JdbcClient database;
 
     private Accounts.Account account;
@@ -138,7 +141,8 @@ class VillageTests {
         anna.send(move(11, 21, 2));
         ben.await(shows(annaId, 11, 21, 2));
 
-        String ride = "\"ride\":{\"vehicle\":7,\"angle\":-1.5,\"blue\":true,\"air\":true,\"work\":true,\"trailer\":8,\"trailerAngle\":0.25}}";
+        String ride = "\"ride\":{\"vehicle\":7,\"angle\":-1.5,\"blue\":true,\"air\":true,\"work\":true,\"trailer\":8,\"trailerAngle\":0.25,"
+            + "\"load\":{\"vehicle\":9,\"part\":0.5,\"turned\":true}}}";
         anna.send(move(12, 22, 2).replace("}", "," + ride));
         ben.await(m -> m.contains(ride));
         anna.send(move(13, 23, 2));
@@ -146,6 +150,20 @@ class VillageTests {
 
         ben.session.close();
         anna.await(m -> !m.contains("\"id\":" + benId + ","));
+    }
+
+    @Test
+    void everybodyHearsTheTimeAtTheStartAndWhenItChanges() throws Exception {
+        Client anna = connect();
+        anna.await(m -> m.contains("\"time\"") && m.contains("\"start\":null"));
+        time.set("winter", 1_798_758_000_000L, 60);
+        try {
+            village.sendTime();
+            anna.await(m -> m.contains("\"season\":\"winter\",\"start\":1798758000000"));
+            connect().await(m -> m.contains("\"dayMinutes\":60"));
+        } finally {
+            time.set(null, null, 1440);
+        }
     }
 
     @Test
@@ -182,6 +200,7 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":-1,\"angle\":0}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":\"NaN\"}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"trailer\":2}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"load\":{\"vehicle\":2,\"part\":2}}}",
         "{\"type\":\"fly\",\"x\":1,\"y\":1,\"side\":0}",
     })
     void invalidMessagesCloseOnlyTheirOwnConnection(String message) throws Exception {

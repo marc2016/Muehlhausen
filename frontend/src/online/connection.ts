@@ -1,3 +1,4 @@
+import type { TimeNews } from '../map/calendar'
 import type { Side } from '../map/player'
 import { wrap } from '../vehicles/drive'
 
@@ -14,6 +15,14 @@ export interface Ride {
   /** The trailer behind it, and the direction of that. */
   trailer?: number
   trailerAngle?: number
+  /** The car on a tow truck. */
+  load?: {
+    vehicle: number
+    /** 0 is on the ground, 1 on the bed. */
+    part: number
+    /** Does it point to the back of the truck? */
+    turned?: true
+  }
 }
 
 /** Where a player is, in the units of the map. */
@@ -32,6 +41,11 @@ export interface Player extends Position {
 /** Hears where everybody is; `players` is null without a connection. */
 type Listener = (players: Player[] | null, self: number | null) => void
 
+type News = TimeNews & { type: 'time' }
+
+const isTime = (message: { type: string }): message is News =>
+  message.type === 'time'
+
 /** Milliseconds between two messages. */
 const PAUSE = 100
 /** An angle in half a degree or less. */
@@ -45,16 +59,25 @@ const SIGNED_OUT = 4001
 export class Connection {
   private readonly listen: Listener
   private readonly signedOut: () => void
+  private readonly time?: (news: TimeNews) => void
   private socket?: WebSocket
   private self: number | null = null
   private sent = { text: '', time: -Infinity }
   private wait = 1000
   private timer?: ReturnType<typeof setTimeout>
 
-  /** `signedOut` is called when the player's account is blocked, deleted or needs a new sign-in. */
-  constructor(listen: Listener, signedOut: () => void) {
+  /**
+   * `signedOut` is called when the player's account is blocked, deleted or needs a new
+   * sign-in, and `time` when the server tells the time in the village.
+   */
+  constructor(
+    listen: Listener,
+    signedOut: () => void,
+    time?: (news: TimeNews) => void,
+  ) {
     this.listen = listen
     this.signedOut = signedOut
+    this.time = time
     this.open()
   }
 
@@ -113,8 +136,11 @@ export class Connection {
     }
   }
 
-  private receive(message: { type: string; id?: number; players?: Player[] }) {
-    if (message.type === 'welcome') {
+  private receive(
+    message: { type: string; id?: number; players?: Player[] } | News,
+  ) {
+    if (isTime(message)) this.time?.(message)
+    else if (message.type === 'welcome') {
       this.self = message.id!
       this.wait = 1000
     } else if (message.type === 'players')

@@ -40,6 +40,7 @@ const REASONS: Record<string, string> = {
   'signed-out': 'Du bist nicht mehr angemeldet. Lade die Seite neu.',
   'too-often': 'Zu viele Versuche. Bitte warte eine Viertelstunde.',
   role: 'Das darfst du nicht.',
+  time: 'Diese Zeit geht nicht. Möglich sind die Jahre 2000 bis 2099.',
   unknown: 'Dieses Konto gibt es nicht mehr.',
 }
 
@@ -47,7 +48,7 @@ const REASONS: Record<string, string> = {
 export class Refused extends Error {}
 
 /** Asks the server for something and returns its answer. */
-async function ask<T>(
+export async function ask<T>(
   method: string,
   path: string,
   body?: object,

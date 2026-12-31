@@ -1,3 +1,4 @@
+import { Track } from '../map/trains'
 import { hash } from '../map/art'
 import { M, type World } from '../map/map'
 import {
@@ -9,6 +10,7 @@ import {
   type Motion,
   rim,
 } from './drive'
+import type { Load } from './haul'
 import { type Kind, type KindName, KINDS } from './kinds'
 
 const DOWN = Math.PI / 2
@@ -30,6 +32,8 @@ export interface Vehicle extends Motion {
   high?: number
   /** ... or on its way up, else down. */
   aloft?: boolean
+  /** The car on its bed, for a tow truck. */
+  load?: Load
 }
 
 /**
@@ -75,7 +79,8 @@ const apart = (a: Vehicle, b: Vehicle) =>
 
 /** Where the vehicles stand when the game starts, the same in every game. */
 export function parked(ground: Ground, world: World): Vehicle[] {
-  const all: Vehicle[] = []
+  const all: Vehicle[] = [],
+    tracks = (world.rails ?? []).map((line) => new Track(line))
   /** Adds a vehicle if there is room; the position is in units. */
   const add = (
     kind: KindName,
@@ -87,6 +92,9 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     const { size } = KINDS[kind],
       v: Vehicle = { kind, size, x, y, angle, speed: 0, colour }
     if (!hasRoom(ground, v, v.size)) return undefined
+    // The next train would push it away.
+    if (tracks.some((track) => track.locate(x, y).far < size.length / 2 + 14))
+      return undefined
     if (!all.every((other) => apart(v, other))) return undefined
     all.push(v)
     return v
@@ -178,5 +186,14 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     const v = add(kind, x * M, y * M, angle, 0)
     if (v && (KINDS[kind] as Kind).flies) v.home = { x: v.x, y: v.y, angle }
   }
+  // A tow truck stands near the start, another between the cars of the car park
+  // on the Hellweg. Go-karts wait near the start and at the sports ground, where
+  // the large car park is empty.
+  add('tow', 865.6 * M, 806 * M, DOWN - 0.17, 0)
+  add('tow', 338.8 * M, 1513.5 * M, -DOWN, 0)
+  add('kart', 835 * M, 780.4 * M, 0, 0)
+  add('kart', 830 * M, 780 * M, 0, 2)
+  for (const [i, colour] of [0, 1, 2].entries())
+    add('kart', (270 + i * 4) * M, 668 * M, -DOWN, colour)
   return all
 }
