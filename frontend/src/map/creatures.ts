@@ -225,8 +225,27 @@ export function frog(side: Side, hopping: boolean) {
   })
 }
 
+/** Said by an animal that is petted; the bubble shows it as a picture. */
+export const HEART = '♥'
+const HEART_ROWS = [
+  '.##.##.',
+  '#######',
+  '#######',
+  '.#####.',
+  '..###..',
+  '...#...',
+]
+
 /** What someone says, as a bubble whose tip points down. */
 export function bubble(text: string): Canvas {
+  if (text === HEART) {
+    const [c, g] = mk(7, 6)
+    HEART_ROWS.forEach((row, y) =>
+      [...row].forEach((k, x) => k === '#' && R(g, x, y, 1, 1, '#e0405a')),
+    )
+    R(g, 1, 1, 1, 1, '#ffb0bc')
+    return outline(c)
+  }
   const font = '4px "Press Start 2P", monospace',
     [, measure] = mk(1, 1)
   measure.font = font
