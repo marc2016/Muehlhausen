@@ -152,6 +152,9 @@ export function corners(map: GameMap): Corner[] {
 /** How far ahead people look for their way; a street is crossed only if it pays. */
 const AHEAD = 20 * M
 
+/** Whoever has something to do looks harder for the way there. */
+const SEARCH = 14000
+
 /** Someone who walks along the streets and greets the player. */
 export class Passer extends Creature {
   override girth = 9
@@ -238,7 +241,7 @@ export class Passer extends Creature {
 
   /** Goes to a place, with a word about it. False if there is no way. */
   send(to: Spot, words: string): boolean {
-    const way = footway(this.map, this, [to])
+    const way = footway(this.map, this, [to], SEARCH)
     if (!way) return false
     this.errand = to
     this.state = 'walks'

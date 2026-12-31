@@ -33,8 +33,9 @@ const STRAIGHT = 0.4
 const ROPE = 125
 const ASIDE = 34
 
-/** Where a car is put down, clear of the bed. */
+/** Where a car is put down, clear of the bed; a long one further away. */
 export const DROP = -84
+const CLEAR = -63
 
 const { abs, cos, max, min, PI, sin } = Math
 const smooth = (t: number) => t * t * (3 - 2 * t)
@@ -97,8 +98,8 @@ export const loading = (car: Vehicle, ground: Spot): Load => ({
 })
 
 /** Where a car is put down that lies on the bed this way round. */
-export const dropping = (turned: boolean): Spot => ({
-  along: DROP,
+export const dropping = (turned: boolean, { length }: Drive): Spot => ({
+  along: min(DROP, CLEAR - length / 2),
   across: 0,
   turn: turned ? PI : 0,
 })

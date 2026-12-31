@@ -30,10 +30,16 @@ const SIGHT = 15
 const WIDE = 26
 /** The other lane has to be free as far as this. */
 const CLEAR = 45
-/** So far before an obstacle they wait until they can drive around it. */
-const SWING = 40
+/**
+ * So far before an obstacle they wait until they can drive around it; the
+ * longer the car, the more.
+ */
+const swing = ({ length }: { length: number }) =>
+  40 + 2 * Math.max(0, length - 42)
 /** After so many seconds cars look again for a way around what stands there. */
 const LOOK = 0.2
+/** Who is nearer to it by this does not wait any more. */
+const LATE = 24
 /** How fast a car changes to the side, for each unit on its way. */
 const DRIFT = 0.45
 /** How far aside they drive around it, what is best first. */
@@ -90,6 +96,8 @@ interface Trip {
   free: number
   /** For whom it waits or slows down at the moment. */
   behind: Car | null
+  /** Who comes towards it while it waits to drive around something. */
+  meets: Car | null
   look: number
   /** Seconds that the driver still waits, and has been standing. */
   halt: number
@@ -335,6 +343,7 @@ export class Traffic {
       wanted: 0,
       free: 0,
       behind: null,
+      meets: null,
       look: 0,
       halt: 0,
       stood: 0,
@@ -568,41 +577,51 @@ export class Traffic {
         }
         return SIGHT
       }
+    const before = swing(car.size)
     let best = 0,
       most = -1,
-      waits = false
+      waits: Car | null = null
     for (const aside of ASIDE) {
       const k = steps(aside)
       if (k <= most) continue
-      // Into the other lane only if nobody comes there.
-      if (aside < -10 && trip.aside > -10 && this.oncoming(trip)) {
-        waits = true
-        continue
+      // Into the other lane only if nobody comes there. Who is too near to swing
+      // out later does it now.
+      if (aside < -10 && trip.aside > -10 && most * STEP > before - LATE) {
+        const other = this.oncoming(trip)
+        if (other) {
+          waits = other
+          continue
+        }
       }
       best = aside
       most = k
       if (k === SIGHT) break
     }
     trip.wanted = best
-    trip.free = most === SIGHT ? Infinity : most * STEP - (waits ? SWING : STEP)
+    trip.meets = waits
+    trip.free =
+      most === SIGHT ? Infinity : most * STEP - (waits ? before : STEP)
   }
 
-  /** Does somebody come on the other lane? */
-  private oncoming(trip: Trip) {
-    const others = this.moving(trip)
+  /** Who comes on the other lane? */
+  private oncoming(trip: Trip): Car | null {
+    const { trips } = this,
+      others = this.moving(trip).filter((v) => {
+        // Where both wait for each other to get around something, one goes.
+        const i = trips.findIndex((t) => t.car === v)
+        return i <= trips.indexOf(trip) || trips[i].meets !== trip.car
+      })
     for (let k = 3; k < CLEAR; k++) {
       const at = this.spot(trip, k, -24)
-      if (!at) return false
-      if (
-        others.some(
-          (v) =>
-            Math.cos(v.angle) * at.u + Math.sin(v.angle) * at.v < 0 &&
-            distance(v, v.size, at.x, at.y) < 10,
-        )
+      if (!at) return null
+      const found = others.find(
+        (v) =>
+          Math.cos(v.angle) * at.u + Math.sin(v.angle) * at.v < 0 &&
+          distance(v, v.size, at.x, at.y) < 10,
       )
-        return true
+      if (found) return found
     }
-    return false
+    return null
   }
 
   /** Is it on its way, or does it only stand there? */
@@ -640,7 +659,7 @@ export class Traffic {
         })),
       stop = (k: number, gap: number) => WHEEL + k * STEP - half - gap
     let best = trip.free,
-      behind: Car | null = null
+      behind = trip.meets
     for (let k = 0; k < WIDE; k++) {
       const at = this.spot(trip, k, trip.wanted)
       if (!at || stop(k, 0) > best) break
@@ -709,7 +728,11 @@ export class Traffic {
       const its = trips.find((t) => t.car === next)
       if (!its || its.stood < 2.5) return true
       if (its === trip) {
-        const first = Math.min(...circle.map((t) => trips.indexOf(t)))
+        // Not one that has something in its way.
+        const free = circle.filter((t) => !t.meets),
+          first = Math.min(
+            ...(free.length ? free : circle).map((t) => trips.indexOf(t)),
+          )
         if (trips[first] === trip) trip.push = PUSH
         return trip.push <= 0
       }

@@ -12,12 +12,12 @@ import type { TextureStore } from './textures'
 import { PX } from './zoom'
 
 /** The salt keeps a street free for so many seconds. */
-export const SALT = 35
+export const SALT = 60
 /** After so many seconds of the hardest snow a street is white. */
-const FULL = 200
+const FULL = 400
 /** The snowfall is looked at every so many seconds, for so long back. */
 const STEP = 2
-const BACK = 640
+const BACK = 960
 
 /** Rain washes the snow away so many times faster than it falls. */
 const MELT = 2

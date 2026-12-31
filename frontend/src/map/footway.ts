@@ -74,11 +74,11 @@ export function sides(
 }
 
 /** Is there room, also for someone who is not exactly on the way? */
-const roomy = (map: GameMap, x: number, y: number) =>
+export const roomy = (map: GameMap, x: number, y: number) =>
   fits(map, x - 1.5, y - 1.5) && fits(map, x + 1.5, y + 1.5)
 
 /** What the straight way between two places costs, or infinity if it is blocked. */
-function straight(map: GameMap, a: Spot, b: Spot) {
+export function straight(map: GameMap, a: Spot, b: Spot) {
   const long = Math.hypot(b.x - a.x, b.y - a.y),
     n = Math.max(1, Math.ceil(long / 3))
   let sum = 0
@@ -91,14 +91,14 @@ function straight(map: GameMap, a: Spot, b: Spot) {
   return (sum / n) * long
 }
 
-const AROUND = [-1, 0, 1].flatMap((dx) =>
+export const AROUND = [-1, 0, 1].flatMap((dx) =>
   [-1, 0, 1].flatMap((dy) =>
     dx || dy ? [{ dx, dy, long: Math.hypot(dx, dy) }] : [],
   ),
 )
 
 /** The places still to look at, the cheapest first. */
-class Queue {
+export class Queue {
   private readonly items: [number, number][] = []
 
   push(cost: number, key: number) {
@@ -140,6 +140,7 @@ export function footway(
   map: GameMap,
   from: Spot,
   goals: Spot[],
+  tries = TRIES,
 ): Spot[] | null {
   const wide = Math.ceil((map.W * M) / GRID) + 1,
     cell = (p: Spot) => [Math.round(p.x / GRID), Math.round(p.y / GRID)],
@@ -176,7 +177,7 @@ export function footway(
       cost.set(key, far * VERGE)
       open.push(far * VERGE + left(a, b) * HASTE, key)
     }
-  for (let n = 0; n < TRIES; n++) {
+  for (let n = 0; n < tries; n++) {
     const next = open.pop()
     if (!next) return null
     const key = next[1]

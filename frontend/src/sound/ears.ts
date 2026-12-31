@@ -29,6 +29,16 @@ export interface Driven {
 
 export const HORNS: Partial<Record<KindName, Effect>> = {
   car: 'horn',
+  tiny: 'horn',
+  estate: 'horn',
+  saloon: 'horn',
+  offroader: 'horn',
+  pickup: 'horn',
+  van: 'horn',
+  cabrio: 'horn',
+  sport: 'horn',
+  classic: 'horn',
+  camper: 'horn',
   tractor: 'deepHorn',
   combine: 'deepHorn',
   bus: 'deepHorn',
