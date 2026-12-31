@@ -19,3 +19,4 @@ __pycache__/
 
 # Notes kept by a backend started from its folder
 /backend/notes/
+test-results/
