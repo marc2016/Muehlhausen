@@ -1,14 +1,66 @@
+import type { Job } from '../farm/fields'
 import { LACK } from '../map/art'
 import { BICYCLE, bicycle, riding } from './bicycle'
 import { BUS, bus } from './bus'
 import { CAR, CAR_MODELS } from './car'
 import { COMBINE, COMBINE_MODELS } from './combine'
 import type { Drive } from './drive'
+import {
+  BEET,
+  beet,
+  CHOPPER,
+  chopper,
+  GIANT,
+  giant,
+  TELEHANDLER,
+  telehandler,
+} from './harvesters'
+import {
+  BALER,
+  baler,
+  DRILL,
+  drill,
+  drillUp,
+  HARROW,
+  harrow,
+  harrowUp,
+  MOWER,
+  MOWER_WIDE,
+  mower,
+  mowerFolded,
+  PLOUGH,
+  plough,
+  ploughUp,
+  RAKE,
+  RAKE_WIDE,
+  rake,
+  rakeFolded,
+  SLURRY,
+  SLURRY_WIDE,
+  slurry,
+  slurryFolded,
+  SPRAYER,
+  SPRAYER_WIDE,
+  sprayer,
+  sprayerFolded,
+  sprayerOn,
+  SPREADER,
+  spreader,
+  WAGON,
+  wagon,
+} from './implements'
 import { FIRE, fireEngine, FLASHES } from './fire'
 import type { Model, Tones } from './model'
 import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
 import { TRACTOR, tractor } from './tractor'
 import { bales, tipper, TRAILER } from './trailer'
+
+/** Where along a machine the ground changes, and over which width. */
+export interface Work {
+  job: Job
+  at: number
+  wide: number
+}
 
 export interface Kind {
   size: Drive
@@ -20,6 +72,14 @@ export interface Kind {
   open?: true
   /** The pictures of a jump, if it can do one. */
   jump?: Model[]
+  /** What it does to the ground while it is down. */
+  work?: Work
+  /** Its size when it is unfolded for work; else it is as large as always. */
+  wide?: Drive
+  /** What it looks like in use while it is up or folded. */
+  up?: Model
+  /** What it looks like down while it stands still. */
+  rest?: Model
   /** The tones of its blue lights, which flash in turn; the last are off. */
   blue?: Record<string, Tones>[]
   colours: Record<string, Tones>[]
@@ -34,6 +94,7 @@ const farm = (r: string, m: string, d: string, rim: Tones) => ({
   rim,
 })
 const RED: Tones = ['#ee6a4a', '#c8402c', '#8f2a20'],
+  YELLOW: Tones = ['#ffe07a', '#f0bc30', '#b88618'],
   CREAM: Tones = ['#fff3dc', '#ead9b0', '#bfa97c']
 
 export const KINDS = {
@@ -76,10 +137,122 @@ export const KINDS = {
   combine: {
     size: COMBINE,
     ...COMBINE_MODELS,
+    up: COMBINE_MODELS.driven[0],
+    work: { job: 'reap', at: 24, wide: 36 },
     colours: [
       farm('#ee6a4a', '#c8402c', '#8f2a20', CREAM),
       farm('#6fb04c', '#4a8f3a', '#2f652b', CREAM),
     ],
+  },
+  plough: {
+    size: PLOUGH,
+    empty: plough,
+    driven: [plough],
+    up: ploughUp,
+    work: { job: 'plough', at: -6, wide: 20 },
+    colours: [farm('#ee6a4a', '#c8402c', '#8f2a20', CREAM)],
+  },
+  harrow: {
+    size: HARROW,
+    empty: harrow,
+    driven: [harrow],
+    up: harrowUp,
+    work: { job: 'harrow', at: -12, wide: 36 },
+    colours: [farm('#66a8e0', '#3f7fc0', '#2a5690', CREAM)],
+  },
+  drill: {
+    size: DRILL,
+    empty: drill,
+    driven: [drill],
+    up: drillUp,
+    work: { job: 'sow', at: -9, wide: 30 },
+    colours: [farm('#6fb04c', '#4a8f3a', '#2f652b', RED)],
+  },
+  sprayer: {
+    size: SPRAYER,
+    wide: SPRAYER_WIDE,
+    empty: sprayerFolded,
+    driven: [sprayerOn],
+    up: sprayerFolded,
+    rest: sprayer,
+    work: { job: 'spray', at: -24, wide: 130 },
+    colours: [farm('#6fb04c', '#4a8f3a', '#2f652b', YELLOW)],
+  },
+  slurry: {
+    size: SLURRY,
+    wide: SLURRY_WIDE,
+    empty: slurryFolded,
+    driven: [slurry],
+    up: slurryFolded,
+    work: { job: 'slurry', at: -33, wide: 44 },
+    colours: [farm('#6fb04c', '#4a8f3a', '#2f652b', YELLOW)],
+  },
+  spreader: {
+    size: SPREADER,
+    empty: spreader,
+    driven: [spreader],
+    work: { job: 'dung', at: -30, wide: 60 },
+    colours: [farm('#ffa860', '#e87a2c', '#a8501a', CREAM)],
+  },
+  mower: {
+    size: MOWER,
+    wide: MOWER_WIDE,
+    empty: mowerFolded,
+    driven: [mower],
+    up: mowerFolded,
+    work: { job: 'mow', at: -3, wide: 80 },
+    colours: [farm('#ee6a4a', '#c8402c', '#8f2a20', CREAM)],
+  },
+  rake: {
+    size: RAKE,
+    wide: RAKE_WIDE,
+    empty: rakeFolded,
+    driven: [rake],
+    up: rakeFolded,
+    work: { job: 'rake', at: -4, wide: 70 },
+    colours: [farm('#ffe07a', '#f0bc30', '#b88618', CREAM)],
+  },
+  baler: {
+    size: BALER,
+    empty: baler,
+    driven: [baler],
+    work: { job: 'bale', at: 10, wide: 24 },
+    colours: [farm('#ee6a4a', '#c8402c', '#8f2a20', CREAM)],
+  },
+  wagon: {
+    size: WAGON,
+    empty: wagon,
+    driven: [wagon],
+    work: { job: 'gather', at: 20, wide: 22 },
+    colours: [farm('#6fb04c', '#4a8f3a', '#2f652b', RED)],
+  },
+  giant: {
+    size: GIANT,
+    empty: giant(false),
+    driven: [giant(true)],
+    colours: [farm('#6fb04c', '#4a8f3a', '#2f652b', YELLOW)],
+  },
+  chopper: {
+    size: CHOPPER,
+    empty: chopper(false),
+    driven: [chopper(true)],
+    up: chopper(true, 5),
+    work: { job: 'chop', at: 24, wide: 46 },
+    colours: [farm('#6fb04c', '#4a8f3a', '#2f652b', YELLOW)],
+  },
+  beet: {
+    size: BEET,
+    empty: beet(false),
+    driven: [beet(true)],
+    up: beet(true, 5),
+    work: { job: 'lift', at: 38, wide: 36 },
+    colours: [farm('#ee6a4a', '#c8402c', '#8f2a20', CREAM)],
+  },
+  telehandler: {
+    size: TELEHANDLER,
+    empty: telehandler(false),
+    driven: [telehandler(true)],
+    colours: [farm('#ffe07a', '#f0bc30', '#b88618', CREAM)],
   },
   bus: {
     size: BUS,

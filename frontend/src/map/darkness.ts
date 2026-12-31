@@ -34,8 +34,8 @@ function shape(draw: (g: Pen) => void): HTMLCanvasElement {
 /** A warm light that fades to its edge. */
 function fade(g: Pen, x: number, y: number, size: number) {
   const light = g.createRadialGradient(x, y, 0, x, y, size)
-  light.addColorStop(0, 'rgb(255,200,95)')
-  light.addColorStop(0.35, 'rgba(255,180,65,.6)')
+  light.addColorStop(0, 'rgb(255,190,110)')
+  light.addColorStop(0.35, 'rgba(255,165,80,.6)')
   light.addColorStop(1, 'rgba(255,150,30,0)')
   return light
 }
@@ -101,7 +101,8 @@ export class Darkness {
     g.globalAlpha = 1
     g.fillStyle = `rgb(${sky.map(Math.round).join()})`
     g.fillRect(0, 0, w, h)
-    g.globalCompositeOperation = 'lighter'
+    // Unlike adding, this keeps the colour where several lights meet.
+    g.globalCompositeOperation = 'screen'
     for (const { x, y, size, strength = 1, angle } of lamps) {
       const r = size / grain,
         a = (x - view.x) / grain,

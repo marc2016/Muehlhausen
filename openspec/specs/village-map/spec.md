@@ -85,15 +85,42 @@ A stream SHALL NOT begin or end on open ground: it SHALL begin at a spring, or l
 - **THEN** there is a spring, a pipe, other water or the edge of the map
 
 ### Requirement: Season follows the date
-The village SHALL show the season of the current date in Germany, wherever the player is.
+
+The village SHALL show the season of the date in the village, which is the current date in Germany unless an admin set another, or the season that an admin chose.
 
 #### Scenario: Play in January
+
 - **WHEN** a player opens the game in January
 - **THEN** snow lies on the village and the place sign says "Winter"
 
 #### Scenario: The season changes during the game
+
 - **WHEN** the first of March begins in Germany while someone plays
 - **THEN** the village changes to spring and the player stays in place
+
+#### Scenario: An admin chose the season
+
+- **WHEN** an admin chose summer and a player opens the game in January
+- **THEN** the village looks like summer
+
+### Requirement: Snow falls in winter
+In winter it SHALL snow in the village now and then, with pauses in between, and in the other seasons it SHALL NOT. All players SHALL see the same snowfall at the same time. The flakes SHALL be visible on snowy ground at every zoom.
+
+#### Scenario: Play for a while in January
+- **WHEN** a player plays for two hours in January
+- **THEN** it begins to snow and stops again
+
+#### Scenario: Two players meet in the snow
+- **WHEN** it snows for one player
+- **THEN** it snows as hard for every other player outside
+
+#### Scenario: Walk through the snow
+- **WHEN** the player walks while it snows
+- **THEN** the flakes fall in the village and do not move along with the player
+
+#### Scenario: Play in July
+- **WHEN** a player plays in July
+- **THEN** it does not snow
 
 ### Requirement: Village is decorated for Christmas
 From 1 December to 6 January the village SHALL have a Christmas tree near the start and lights on houses and in gardens.

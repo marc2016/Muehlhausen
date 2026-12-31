@@ -4,29 +4,33 @@ import { session } from './account/account'
 import { closeAccount, wantsAdmin } from './account/panel'
 import { createAdminMenu } from './admin/menu'
 import { timePart } from './admin/time'
-import { direction, type Keys, walkKeys } from './controls'
+import { direction, held, type Keys, walkKeys } from './controls'
 import type { Visit } from './HouseScene'
 import { type Canvas, type Look, P, person, SEASONS } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
 import { type Moment, VillageClock } from './map/calendar'
 import { Darkness, type Lamp } from './map/darkness'
 import { Fireworks } from './map/fireworks'
-import { createHud, type Hud } from './map/hud'
+import { type Action, createHud, type Hud } from './map/hud'
 import { Life, SAID } from './map/life'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import type { Sign } from './map/minimap'
 import { fits, type Walker, walk } from './map/player'
 import { reduce } from './map/reduce'
+import { Snow, snowfall } from './map/snow'
 import { TextureStore } from './map/textures'
 import { PX, type Zoom, zooms } from './map/zoom'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
 import { Connection } from './online/connection'
 import { type Guest, lookOf, Others } from './online/others'
+import { pedals } from './pad/pedals'
 import { Play } from './play/play'
 import { Ears, HORNS } from './sound/ears'
 import type { Effect } from './sound/effects'
 import { sound } from './sound/sound'
+import { Fields } from './farm/fields'
+import { FieldsView } from './farm/view'
 import { FONT } from './TitleScene'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
@@ -56,6 +60,16 @@ interface Shown {
   canvas: Canvas
   image: GameObjects.Image
   coarse: number
+}
+
+/** What the button for a machine says. */
+const LEVER = {
+  lower: 'Senken',
+  raise: 'Anheben',
+  unfold: 'Ausklappen',
+  fold: 'Einklappen',
+  on: 'Einschalten',
+  off: 'Ausschalten',
 }
 
 /** What the button for the horn says where it is not a horn. */
@@ -104,9 +118,14 @@ export class MapScene extends Scene {
   private readonly fireworks = new Fireworks(Math.random, (what, x) =>
     sound.effect(what, 0.6, ((x - this.view.x) / this.view.w) * 1.4 - 0.7),
   )
+  private readonly snow = new Snow()
+  private snowing = 0
+  private flakes!: GameObjects.Graphics
   private dark!: Darkness
   private glow!: GameObjects.Graphics
   private current!: GameObjects.Graphics
+  private fields!: Fields
+  private fieldsView!: FieldsView
   private steps: Zoom[] = [{ coarse: 1, size: 1 }]
   /** Which of the steps is shown; 0 is the nearest. */
   private step = 0
@@ -158,11 +177,14 @@ export class MapScene extends Scene {
     this.current = this.add.graphics().setDepth(-0.5)
     this.showOverview()
     this.fleet = new Fleet(this, this.store, this.map, world)
+    this.fields = new Fields(this.map)
+    this.fieldsView = new FieldsView(this, this.store, this.fields)
     this.life = new Life(this.map, this.fleet)
     this.ears = new Ears(sound, this.map)
     sound.play(this.moment.season)
     // Above everything on the ground: the night and the lights in it.
     this.dark = new Darkness(this, 2e6)
+    this.flakes = this.add.graphics().setDepth(2e6 + 0.5)
     this.glow = this.add
       .graphics()
       .setDepth(2e6 + 1)
@@ -175,6 +197,7 @@ export class MapScene extends Scene {
     this.input.keyboard!.on('keydown-SPACE', this.jump, this)
     this.input.keyboard!.on('keydown-H', this.horn, this)
     this.input.keyboard!.on('keydown-L', this.flash, this)
+    this.input.keyboard!.on('keydown-G', this.lever, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
     this.hud = createHud(this.help(), (by) => this.zoom(by))
@@ -212,7 +235,7 @@ export class MapScene extends Scene {
     this.until = performance.now() + BUDGET
     this.zoomFingers()
     const [x, y] = direction(this.input, this.keys)
-    if (x || y) this.hud.hideHelp()
+    if (x || y || (this.fleet.driven && held.gas)) this.hud.hideHelp()
     this.settle()
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
@@ -241,11 +264,13 @@ export class MapScene extends Scene {
     this.walkers = this.others.at(performance.now())
     this.drawGuests()
     this.follow()
+    this.workFields(time)
     this.fleet.draw(this.view, this.coarse)
     this.drawLiving(this.life.view())
     this.drawGround()
     this.drawCurrent(time)
     this.drawThings(time)
+    this.drawSnow(delta)
     this.drawLights(delta)
     this.hud.around(this.map, this.man.x, this.man.y, this.signs())
   }
@@ -266,6 +291,7 @@ export class MapScene extends Scene {
     const before = this.moment
     this.moment = this.clock.moment()
     const { season, advent, greeting, time } = this.moment
+    this.snowing = snowfall(this.clock.now(), season)
     this.hud!.day(`${SEASONS[season].n} · ${time}`, greeting)
     sound.play(season)
     if (season === before.season && advent === before.advent) return
@@ -277,6 +303,17 @@ export class MapScene extends Scene {
     this.ground.clear()
     this.things.clear()
     this.placed.x = Infinity
+  }
+
+  /** Machines leave their traces, and vehicles roll bales away. */
+  private workFields(time: number) {
+    const { fields, fleet } = this
+    fields.update(fleet.working())
+    if (fleet.driven) {
+      const { size } = fleet.driven
+      fields.push(fleet.driven, size.length, size.width)
+    }
+    this.fieldsView.draw(this.view, this.coarse, this.moment.season, time)
   }
 
   /** The light that moves with the water of the streams. */
@@ -327,6 +364,23 @@ export class MapScene extends Scene {
       ...lamp,
       strength: (lamp.strength ?? 1) * moment.night,
     }))
+  }
+
+  /** Falling snow, and the duller light that comes with it. */
+  private drawSnow(delta: number) {
+    const { view, flakes, snowing, moment } = this
+    flakes.clear()
+    if (!snowing) return
+    const grain = this.steps[0].size / this.cameras.main.zoom
+    flakes
+      .fillStyle(0x4d6285, 0.2 * snowing * (1 - moment.night))
+      .fillRect(view.x * PX, view.y * PX, view.w * PX, view.h * PX)
+    this.snow.update(Math.min(0.1, delta / 1000), view, grain)
+    this.snow.draw(view, grain, snowing, 1 / PX, (x, y, w, h, colour, alpha) =>
+      flakes
+        .fillStyle(colour, alpha * (1 - 0.4 * moment.night))
+        .fillRect(this.snap(x), this.snap(y), w * PX, h * PX),
+    )
   }
 
   /** Night, street lamps and fireworks. */
@@ -389,43 +443,76 @@ export class MapScene extends Scene {
       this.getUp()
     }
     if (!fleet.driven) return walk(fleet, man, x, y, seconds)
-    fleet.drive(x, y, seconds)
+    const { driven } = fleet,
+      light = !!(driven.size as Drive).light
+    fleet.drive(...pedals(driven, light, x, y, held.gas, held.brake), seconds)
     if (fleet.leave(man)) this.hud!.help(this.help())
     else ({ x: man.x, y: man.y } = fleet.driven)
   }
 
-  /** The buttons do the same as the keys E and F. */
+  /** The buttons do the same as the keys. */
   private offer() {
     const { fleet, man } = this,
-      list = [],
+      list: Action[] = [],
       { coupling } = fleet
     if (coupling)
       list.push({
         label: coupling === 'hitch' ? 'Anhängen' : 'Abhängen',
+        button: 'L1',
         run: () => this.couple(),
       })
+    const { lever } = fleet
+    if (lever)
+      list.push({ label: LEVER[lever], button: 'A', run: () => this.lever() })
     const horn = fleet.driven && HORNS[fleet.driven.kind]
     if (horn)
       list.push({
         label: HORN_LABELS[horn] ?? 'Hupen',
+        button: 'R1',
         run: () => this.horn(),
       })
     if (fleet.canFlash)
       list.push({
         label: fleet.driven!.blue ? 'Blaulicht aus' : 'Blaulicht an',
+        button: 'A',
         run: () => fleet.flash(),
       })
-    if (fleet.canJump) list.push({ label: 'Springen', run: () => fleet.jump() })
+    if (fleet.canJump)
+      list.push({ label: 'Springen', button: 'A', run: () => fleet.jump() })
+    if (!fleet.driven && this.play.asking)
+      for (const yes of [true, false])
+        list.push({
+          label: yes ? 'Mache ich' : 'Nicht jetzt',
+          button: yes ? 'A' : 'B',
+          elsewhere: true,
+          run: () => this.play.answer(yes),
+        })
+    // On foot the first thing to do is on A, as on the key E; the next follow.
+    const free = () =>
+      (['A', 'R1', 'L1'] as const).find((name) =>
+        list.every(({ button }) => button !== name),
+      ) ?? 'B'
     if (!this.sitting && (fleet.driven || fleet.near(man)))
       list.push({
         label: this.verb(),
+        button: fleet.driven ? 'B' : free(),
         run: () => this.act(),
       })
-    if (this.sitting) list.push({ label: 'Aufstehen', run: () => this.getUp() })
-    else if (this.seat) list.push({ label: 'Hinsetzen', run: () => this.sit() })
+    if (this.sitting)
+      list.push({
+        label: 'Aufstehen',
+        button: free(),
+        run: () => this.getUp(),
+      })
+    else if (this.seat)
+      list.push({ label: 'Hinsetzen', button: free(), run: () => this.sit() })
     if (!fleet.driven && this.life.pettable(man))
-      list.push({ label: 'Streicheln', run: () => this.pet() })
-    this.hud!.actions(list)
+      list.push({
+        label: 'Streicheln',
+        button: free(),
+        run: () => this.pet(),
+      })
+    this.hud!.actions(list, !!fleet.driven)
   }
 
   private verb() {
@@ -438,6 +525,10 @@ export class MapScene extends Scene {
 
   private jump() {
     this.fleet.jump()
+  }
+
+  private lever() {
+    if (this.fleet.pullLever()) sound.effect('couple')
   }
 
   private flash() {
@@ -503,27 +594,35 @@ export class MapScene extends Scene {
     if (driven) {
       const { light } = KINDS[driven.kind].size as Drive
       const more = touch
-        ? { tractor: ' Anhänger: rückwärts heranfahren' }
+        ? {
+            tractor: ' Anhänger: rückwärts heranfahren',
+            giant: ' Geräte: rückwärts heranfahren',
+          }
         : {
             tractor:
-              '. F: Anhänger an- und abhängen, rückwärts heranfahren. H: hupen',
+              '. F: Anhänger an- und abhängen, rückwärts heranfahren. G: Gerät senken. H: hupen',
+            giant:
+              '. F: Gerät an- und abhängen, rückwärts heranfahren. G: senken',
+            chopper: '. G: Vorsatz heben und senken. H: hupen',
+            beet: '. G: Vorsatz heben und senken. H: hupen',
+            telehandler: '. H: hupen',
             skateboard: '. Leertaste: springen',
             bicycle: '. H: klingeln',
             car: '. H: hupen',
-            combine: '. H: hupen',
+            combine: '. G: Vorsatz heben und senken. H: hupen',
             bus: '. H: hupen',
             fire: '. L: Blaulicht. H: Martinshorn',
           }
       return (
         (touch
-          ? `Finger ziehen zum Fahren${light ? '' : ', entgegen der Fahrt: bremsen und zurück'}.`
+          ? `Joystick zum Lenken, R2: Gas, L2: bremsen${light ? '' : ' und zurück'}.`
           : `Fahren: Pfeiltasten oder WASD.${light ? '' : ' Gegenrichtung: bremsen und zurück.'} E: ${this.verb().toLowerCase()}`) +
         ((more as Record<string, string>)[driven.kind] ?? '')
       )
     }
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
-      ? 'Finger ziehen zum Laufen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
+      ? 'Joystick zum Laufen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
       : 'Laufen: Pfeiltasten oder WASD. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
@@ -903,6 +1002,7 @@ export class MapScene extends Scene {
     this.input.keyboard?.off('keydown-SPACE', this.jump, this)
     this.input.keyboard?.off('keydown-H', this.horn, this)
     this.input.keyboard?.off('keydown-L', this.flash, this)
+    this.input.keyboard?.off('keydown-G', this.lever, this)
     this.ears.leave()
     this.play.close()
     this.online?.close()
