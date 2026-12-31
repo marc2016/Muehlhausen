@@ -1448,6 +1448,23 @@ def open_shop(buildings, things):
     return slabs
 
 
+def stork_nest(ground, taken, things, barriers, start):
+    """A pole with a nest on the open meadow by a stream that is nearest to the start."""
+    free = (ground == G["meadow"]) & ~taken
+    for _, line in barriers:
+        free &= ~raster(LineString(line).buffer(4))
+    for t in things:
+        free[max(0, int(t[2]) - 5):int(t[2]) + 8, max(0, int(t[1]) - 6):int(t[1]) + 7] = False
+    wet = raster(unary_union([line for line, _ in streams()]).buffer(45))
+    ys, xs = np.nonzero(free & wet)
+    for i in np.argsort(np.hypot(xs - start[0], ys - start[1]), kind="stable"):
+        x, y = int(xs[i]), int(ys[i])
+        if free[y - 5:y + 6, x - 5:x + 6].all():
+            things.append(["stork_nest", x, y])
+            things.sort(key=lambda t: (t[2], t[1]))
+            return
+
+
 def build():
     ground, village, roads, rails = build_ground()
     placed, taken, dropped = place_buildings(ground)
@@ -1487,6 +1504,7 @@ def build():
     slabs = np.minimum(slabs, edge_field(open_shop(buildings, things)))
     lookouts(ground, taken, things, on_foot(start, taken, barriers))
     tree = tree_place(ground, taken, things, barriers, buildings, start)
+    stork_nest(ground, taken, things, barriers, start)
     animals = rebuild_farm(buildings, things, taken)
 
     frame = shapely.box(-20, -20, WIDTH + 20, HEIGHT + 20)
