@@ -3,6 +3,14 @@ import { below, deck, pillar, type Span, spans } from './viaduct'
 import { type Seat, seatsOf } from './bench'
 import { covers, type Place, seatsAt } from '../camp/camp'
 import { grow, hedge, type Piece } from './hedges'
+import {
+  build,
+  drawWall,
+  isWall,
+  join,
+  straighten,
+  type WallPiece,
+} from './walls'
 import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
 import type { Lamp } from './darkness'
@@ -204,6 +212,7 @@ type Placed =
   | { base: number; b: Building; i: number }
   | { base: number; f: [string, number, number, number, number] }
   | { base: number; hedge: Piece }
+  | { base: number; wall: WallPiece }
   | { base: number; goal: Goal }
   | { base: number; span: Span }
 
@@ -226,6 +235,7 @@ function distanceTo([ax, ay, bx, by]: Rail, x: number, y: number) {
 function extent(o: Placed): [number, number] {
   if ('f' in o) return [o.f[1] - 20, o.f[1] + 20]
   if ('hedge' in o) return [o.hedge.from[0] - 40, o.hedge.from[0] + 40]
+  if ('wall' in o) return [o.wall.from[0] - 40, o.wall.from[0] + 40]
   if ('goal' in o) return [o.goal[0] * M - 60, o.goal[0] * M + 60]
   if ('span' in o) return [o.span.x, o.span.x + o.span.w]
   if ('b' in o) return [o.b.x * M - 10, (o.b.x + o.b.w) * M + 10]
@@ -236,6 +246,7 @@ function extent(o: Placed): [number, number] {
 function topOf(o: Placed) {
   if ('f' in o) return o.f[2] - 40
   if ('hedge' in o) return o.hedge.from[1] - 40
+  if ('wall' in o) return o.wall.from[1] - 40
   if ('goal' in o) return o.goal[1] * M - 80
   if ('span' in o) return o.span.y
   if ('b' in o) return o.b.y * M - 60
@@ -489,7 +500,20 @@ export class GameMap {
       }
     for (const span of (world.viaducts ?? []).flatMap(spans))
       add({ span, base: span.foot }, span.foot / M)
-    for (const [kind, l] of world.barriers)
+    const kinds = [
+        ...new Set(world.barriers.map(([kind]) => kind).filter(isWall)),
+      ],
+      walls = kinds.flatMap((kind) =>
+        join(
+          world.barriers
+            .filter(([k, l]) => k === kind && l.length > 1)
+            .map(([, l]) => l),
+        ).map((l): [string, Point[]] => [kind, l]),
+      )
+    for (const [kind, l] of [
+      ...world.barriers.filter(([kind]) => !isWall(kind)),
+      ...walls,
+    ])
       for (let i = 1; i < l.length; i++) {
         const [ax, ay] = l[i - 1],
           [bx, by] = l[i],
@@ -499,7 +523,7 @@ export class GameMap {
             y = Math.round((ay + ((by - ay) * k) / n) * M),
             dx = Math.round((ax + ((bx - ax) * (k + 1)) / n) * M) - x,
             dy = Math.round((ay + ((by - ay) * (k + 1)) / n) * M) - y
-          if (kind !== 'hedge')
+          if (kind !== 'hedge' && !isWall(kind))
             add(
               { f: [kind, x, y, dx, dy], base: Math.max(y, y + dy) },
               Math.max(y, y + dy) / M,
@@ -520,6 +544,16 @@ export class GameMap {
       const base = Math.max(piece.from[1], piece.to[1])
       add({ hedge: piece, base }, base / M)
     }
+    for (const kind of kinds)
+      for (const piece of build(
+        kind,
+        walls
+          .filter(([k]) => k === kind)
+          .map(([, l]) => straighten(l.map(([x, y]): Point => [x * M, y * M]))),
+      )) {
+        const base = Math.max(piece.from[1], piece.to[1])
+        add({ wall: piece, base }, base / M)
+      }
     this.setSeason(season, advent)
   }
   setSeason(s: SeasonName, advent = this.advent) {
@@ -1607,8 +1641,26 @@ export class GameMap {
           if (low && x > ox - 20 && x < ox + span + 20)
             g.rect(half(x - r + 3), half(y + r * 0.75 - 3), half(r * 2 + 1), 6)
     g.fill()
+    // The same for walls: the higher, the further to the right.
+    g.beginPath()
+    for (const o of this.between(oy - 20, oy + span + 20))
+      if ('wall' in o) {
+        const [x, y] = o.wall.from,
+          [bx, by] = o.wall.to
+        if (x < ox - 40 || x > ox + span + 40) continue
+        const n = Math.max(1, Math.ceil(Math.hypot(bx - x, by - y)))
+        for (let i = 0; i <= n; i++)
+          g.rect(
+            half(x + ((bx - x) * i) / n),
+            half(y + ((by - y) * i) / n - 1),
+            2 + o.wall.wall.kind.high * 0.4,
+            4,
+          )
+      }
+    g.fill()
     for (const o of this.between(oy - 20, oy + span + 20)) {
-      if ('f' in o || 'hedge' in o || 'goal' in o || 'span' in o) continue
+      if ('f' in o || 'hedge' in o || 'wall' in o || 'goal' in o || 'span' in o)
+        continue
       if ('b' in o) {
         const b = o.b
         g.fillStyle = '#1a2040'
@@ -2412,6 +2464,13 @@ export class GameMap {
       const [x, y] = o.hedge.from,
         s = this.sprite(`hedge${x},${y},${o.hedge.to}`, () =>
           hedge(o.hedge, this.season),
+        )
+      return at(s, x - s.x, y - s.y)
+    }
+    if ('wall' in o) {
+      const [x, y] = o.wall.from,
+        s = this.sprite(`wall${x},${y},${o.wall.to}`, () =>
+          drawWall(o.wall, this.season),
         )
       return at(s, x - s.x, y - s.y)
     }
