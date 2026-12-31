@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from 'vitest'
 
 import { GameMap, M, type MapImages, type World } from './map'
 import { type Walker, fits, walk } from './player'
+import { findSpots } from '../play/spots'
 
 const SIZE = 32
 
@@ -38,6 +39,7 @@ function meadow(changes: Partial<World> = {}): GameMap {
       height: SIZE,
       lowest: 50,
       start: { x: 5, y: 5 },
+      places: [],
       land: ['grass'],
       buildings: [],
       things: [],
@@ -160,4 +162,25 @@ test('names the nearest street and the height of the place', () => {
   expect(map.street(5 * M, 12 * M)).toBe('Mühlenweg')
   expect(map.street(5 * M, 25 * M)).toBe('')
   expect(map.height(5 * M, 10 * M)).toBeCloseTo(52.5)
+})
+
+test('things lie beside the street, where the player can go', () => {
+  const map = meadow({
+    streets: {
+      Dorfstraße: [
+        [
+          [0, 10],
+          [32, 10],
+        ],
+      ],
+    },
+  })
+  const spots = findSpots(map)
+
+  expect(spots.length).toBeGreaterThan(0)
+  expect(findSpots(map)).toEqual(spots)
+  for (const { x, y } of spots) {
+    expect(fits(map, x, y)).toBe(true)
+    expect(map.edge(1, x, y)).toBeGreaterThan(0)
+  }
 })
