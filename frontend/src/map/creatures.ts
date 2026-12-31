@@ -203,6 +203,140 @@ export function cat([m, d, p]: Coat, side: Side, f: number, sitting: boolean) {
   }
 }
 
+export type DeerKind = 'stag' | 'doe' | 'fawn'
+const HORN = '#8a6a48'
+
+/** A deer; a stag has antlers, a fawn is small and spotted. */
+export function deer(kind: DeerKind, side: Side, f: number, grazing: boolean) {
+  const s = swing(f),
+    [m, d] = kind === 'stag' ? ['#8f5a34', '#6b4024'] : ['#b5743f', '#8d5429'],
+    light = '#f3e6cf',
+    nose = '#2b1a24'
+  if (kind === 'fawn') {
+    if (side === 1 || side === 2)
+      return sided(22, 18, side, (g) => {
+        R(g, 6 - s, 10, 1.5, 6, d)
+        R(g, 12 + s, 10, 1.5, 6, d)
+        R(g, 4 + s, 10, 1.5, 7, m)
+        R(g, 13.5 - s, 10, 1.5, 7, m)
+        R(g, 3, 6, 12, 5, m)
+        R(g, 5, 10.5, 8, 0.5, light)
+        R(g, 2, 6, 2, 3, light)
+        for (const [x, y] of [
+          [5, 7],
+          [7.5, 8.5],
+          [8.5, 6.5],
+          [11, 8],
+          [12.5, 6.5],
+        ])
+          R(g, x, y, 1, 1, light)
+        const y = grazing ? 10 : 1
+        if (grazing) R(g, 14, 7, 3, 5, m)
+        else R(g, 13, 4, 3, 4, m)
+        R(g, 14, y, 5, 4, m)
+        R(g, 18, y + 2, 2, 2, light)
+        R(g, 19.5, y + 2, 0.5, 1, nose)
+        R(g, 16.5, y + 1, 1, 1.5, EYE)
+        R(g, 12.5, y - 0.5, 2.5, 1.5, d)
+      })
+    return sided(14, 19, side, (g) => {
+      R(g, 4, 12, 1.5, 6 - (s > 0 ? 1 : 0), m)
+      R(g, 8.5, 12, 1.5, 6 - (s < 0 ? 1 : 0), m)
+      R(g, 3.5, 6, 7, 7, m)
+      if (side === 3) {
+        for (const [x, y] of [
+          [4.5, 7],
+          [8.5, 7],
+          [4.5, 9.5],
+          [8.5, 9.5],
+        ])
+          R(g, x, y, 1, 1, light)
+        R(g, 5.5, 9, 3, 3.5, light)
+      }
+      const y = grazing && side === 0 ? 7 : 1
+      R(g, 4.5, y, 5, 5, m)
+      R(g, 2, y, 2.5, 1.5, d)
+      R(g, 9.5, y, 2.5, 1.5, d)
+      if (side === 3) return
+      R(g, 5.5, y + 4, 3, 2, light)
+      R(g, 6.5, y + 5, 1, 0.5, nose)
+      R(g, 5, y + 2, 1, 1.5, EYE)
+      R(g, 8, y + 2, 1, 1.5, EYE)
+    })
+  }
+  // The antlers need room above the head.
+  const stag = kind === 'stag',
+    top = stag ? 11 : 1
+  if (side === 1 || side === 2)
+    return sided(36, top + 29, side, (g) => {
+      R(g, 8 - s, top + 17, 2, 10, d)
+      R(g, 20 + s, top + 17, 2, 10, d)
+      R(g, 5 + s, top + 16, 2.5, 12, m)
+      R(g, 22 - s, top + 16, 2.5, 12, m)
+      for (const x of [5 + s, 22 - s]) R(g, x, top + 26.5, 2.5, 1.5, nose)
+      R(g, 4, top + 9, 21, 8, m)
+      R(g, 6, top + 8.5, 17, 1, d)
+      R(g, 8, top + 16.5, 13, 1, light)
+      R(g, 3, top + 9.5, 2.5, 5, light)
+      if (grazing) {
+        R(g, 23, top + 11, 4, 6, m)
+        R(g, 25, top + 14, 4, 6, m)
+      } else {
+        R(g, 21, top + 6, 5, 6, m)
+        R(g, 23, top + 3, 4, 7, m)
+        R(g, 25, top + 7, 1.5, 3, light)
+      }
+      const x = grazing ? 25 : 23,
+        y = grazing ? top + 18 : top
+      R(g, x, y, 7, 5, m)
+      R(g, x + 6, y + 2, 3, 3, light)
+      R(g, x + 8.5, y + 2, 1, 1.5, nose)
+      R(g, x + 4, y + 1.5, 1, 1.5, EYE)
+      R(g, x - 3, y - 0.5, 4, 2, d)
+      if (!stag) return
+      // One antler leans back, with three points to the front.
+      R(g, x + 1.5, y - 4, 1.5, 4, HORN)
+      R(g, x + 0.5, y - 8, 1.5, 5, HORN)
+      R(g, x - 0.5, y - 11, 1.5, 4, HORN)
+      R(g, x + 3, y - 3.5, 3, 1.5, HORN)
+      R(g, x + 5, y - 5.5, 1.5, 3, HORN)
+      R(g, x + 2, y - 7, 3, 1.5, HORN)
+      R(g, x + 4, y - 9, 1.5, 3, HORN)
+    })
+  return sided(22, top + 29, side, (g) => {
+    R(g, 6, top + 17, 2.5, 11 - (s > 0 ? 1 : 0), m)
+    R(g, 13.5, top + 17, 2.5, 11 - (s < 0 ? 1 : 0), m)
+    R(g, 5, top + 9, 12, 10, m)
+    if (side === 3) {
+      R(g, 8, top + 12, 6, 6, light)
+      R(g, 10, top + 11, 2, 4, d)
+    } else R(g, 9, top + 9, 4, 7, light)
+    const y = grazing && side === 0 ? top + 11 : top
+    R(g, 8, y + 4, 6, 6, m)
+    R(g, 7.5, y, 7, 6, m)
+    R(g, 3.5, y, 4, 2, d)
+    R(g, 14.5, y, 4, 2, d)
+    if (side === 0) {
+      R(g, 9, y + 5, 4, 3.5, light)
+      R(g, 10, y + 7, 2, 1, nose)
+      R(g, 8, y + 2.5, 1, 1.5, EYE)
+      R(g, 13, y + 2.5, 1, 1.5, EYE)
+    }
+    if (!stag) return
+    for (const [x, out] of [
+      [8, -1],
+      [12.5, 1],
+    ]) {
+      R(g, x, y - 3, 1.5, 3, HORN)
+      R(g, x + out * 2, y - 5, 1.5, 3, HORN)
+      R(g, x + out * 4, y - 10, 1.5, 6, HORN)
+      R(g, x + out * 2, y - 8, 1.5, 2, HORN)
+      R(g, x + out * 3, y - 7, 1.5, 1.5, HORN)
+      R(g, x + out * 5.5, y - 7, 1.5, 1.5, HORN)
+    }
+  })
+}
+
 export function frog(side: Side, hopping: boolean) {
   const m = '#6cc63a',
     d = '#3f8f2a'
