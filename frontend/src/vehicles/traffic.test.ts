@@ -37,6 +37,7 @@ function village(lights: number[][] = []) {
       lights,
     } as unknown as World,
     map = {
+      season: 'sommer',
       W: SIZE,
       H: SIZE,
       world,
