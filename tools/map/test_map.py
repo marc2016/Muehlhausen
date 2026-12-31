@@ -50,10 +50,23 @@ class MapTest(unittest.TestCase):
         firm = [t for t in self.map["world"]["things"] if t[0] not in ("bush", "reeds", "car")]
         self.assertEqual([], [t for t in firm if road[int(t[2] - 0.1), int(t[1])]])
         for kind, line in self.map["world"]["barriers"]:
+            if kind in ("boards", "tape", "site_fence"):
+                continue  # They are there to close a street.
             for a, b in zip(line, line[1:]):
                 for t in np.linspace(0, 1, 9):
                     x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
                     self.assertFalse(road[int(y), int(x)], (kind, a, b))
+
+    def test_every_way_out_of_the_map_is_closed(self):
+        closed = self.map["world"]["closures"]
+        self.assertGreater(len(closed), 20)
+        for g, p in build_map.load("segment"):
+            if p["subtype"] != "road" or p["class"] == "motorway" or not p.get("name"):
+                continue
+            q = g.intersection(shapely.box(0, 0, WIDTH, HEIGHT).boundary)
+            for end in getattr(q, "geoms", [q]):
+                if not end.is_empty:
+                    self.assertLess(min(math.dist((end.x, end.y), c[:2]) for c in closed), 32, (p["name"], end))
 
     def test_manholes_lie_in_the_streets(self):
         paved = unary_union([g.buffer(build_map.ROADS[p["class"]][1] / 2) for g, p in build_map.load("segment")

@@ -39,3 +39,9 @@ Roof colours, solar panels, pools, trees and crops were read from the aerial ima
 [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS, which combine open sources
 such as EU-DEM and SRTM; see their [attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
 Both are named next to the credit for OpenStreetMap.
+
+## Closed ways
+
+The last step, `closures.py`, closes every street, track and path that leaves the map with a
+building site, a police road block, a fallen tree or boards. It finds them by itself; the table
+`WAYS` says what stands at which street, and `None` leaves one open.

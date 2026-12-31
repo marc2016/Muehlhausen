@@ -1,3 +1,4 @@
+import { open as unclosed } from './closures'
 import { type GameMap, M, type Point } from './map'
 
 /** So many units lie between two points of a round. */
@@ -8,6 +9,8 @@ const LANE = [8, 16] as const
 const OUTSIDE = 160
 /** Streets with a gap up to this long are joined if it is paved, in metres. */
 const JOIN = 45
+/** They turn round so far before a closed place, in metres. */
+const TURNS = 9
 /** The slowest speed in a bend, compared with that on a straight street. */
 const SLOWEST = 0.28
 
@@ -75,9 +78,11 @@ function network(map: GameMap) {
   for (const lines of Object.values(map.world.streets))
     for (const line of lines)
       for (let i = 1; i < line.length; i++) {
-        const at = (p: Point): Pair => [p[0] * M, p[1] * M]
-        let a = at(line[i - 1]),
-          b = at(line[i])
+        const at = (p: Point): Pair => [p[0] * M, p[1] * M],
+          part = unclosed(map.world.closures, line[i - 1], line[i], TURNS)
+        if (!part) continue
+        let a = at(part[0]),
+          b = at(part[1])
         if (out(a) > 0 && out(b) > 0) continue
         // Cut off what is far outside.
         const cut = (far: Pair, near: Pair): Pair => {
@@ -100,6 +105,15 @@ function network(map: GameMap) {
     top = (i: number): number =>
       group[i] === i ? i : (group[i] = top(group[i]))
   for (const { from, to } of ways) group[top(from)] = top(to)
+  const joins = ([ax, ay]: Pair, [bx, by]: Pair) => {
+    const part = unclosed(
+      map.world.closures,
+      [ax / M, ay / M],
+      [bx / M, by / M],
+      0,
+    )
+    return !!part && part[1][0] === bx / M && part[0][0] === ax / M
+  }
   const near: [number, number, number][] = []
   for (let a = 0; a < points.length; a++)
     for (let b = 0; b < a; b++) {
@@ -108,7 +122,7 @@ function network(map: GameMap) {
         points[a][0] - points[b][0],
         points[a][1] - points[b][1],
       )
-      if (far < JOIN * M) near.push([far, a, b])
+      if (far < JOIN * M && joins(points[a], points[b])) near.push([far, a, b])
     }
   for (const [, a, b] of near.sort((p, q) => p[0] - q[0])) {
     if (top(a) === top(b) || !solid(points[a], points[b])) continue
