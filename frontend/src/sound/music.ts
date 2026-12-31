@@ -1,11 +1,16 @@
 import type { SeasonName } from '../map/art'
-import { type Note, notesOf, TUNES } from './tunes'
+import { TUNES } from './pieces'
+import { type Note, notesOf, type TimeOfDay } from './tunes'
 
 /** Notes are handed over so many seconds ahead, so that a slow picture does not matter. */
 const AHEAD = 0.6
 /** Seconds of silence before the first piece, and between two pieces. */
 const FIRST = 1.5
 const PAUSE = 25
+/** When the time of day or the season changes, the piece fades away in so many seconds. */
+const FADE = 4
+/** A piece is heard at least so many seconds, also where a day lasts only minutes. */
+const LEAST = 20
 
 /** Lets an instrument play one note. */
 export function playNote(
@@ -109,12 +114,19 @@ export function echo(ctx: BaseAudioContext, to: AudioNode): AudioNode {
   return into
 }
 
-/** Plays the piece of the season again and again, with pauses. */
+/** Plays the piece of the season and the time of day again and again, with pauses. */
 export class Music {
   private readonly ctx: BaseAudioContext
   private readonly to: AudioNode
-  private season: SeasonName | null = null
-  private piece: { notes: Note[]; long: number; start: number } | null = null
+  private piece: {
+    name: string
+    notes: Note[]
+    start: number
+    /** When the next piece may begin. */
+    until: number
+    out: GainNode
+    fading: boolean
+  } | null = null
   private next = 0
 
   constructor(ctx: BaseAudioContext, to: AudioNode) {
@@ -122,28 +134,40 @@ export class Music {
     this.to = echo(ctx, to)
   }
 
-  /** Call it several times a second. A new season starts with the next piece. */
-  update(season: SeasonName) {
-    const now = this.ctx.currentTime
-    if (!this.piece || now > this.piece.start + this.piece.long + PAUSE) {
-      const pause = this.season ? 0 : FIRST
-      this.season = season
-      this.piece = { ...notesOf(TUNES[season]), start: now + pause + 0.1 }
+  /** Call it several times a second. */
+  update(season: SeasonName, time: TimeOfDay) {
+    const now = this.ctx.currentTime,
+      name = `${season} ${time}`
+    let { piece } = this
+    if (!piece || now > piece.until) {
+      const { notes, long } = notesOf(TUNES[season][time]),
+        start = now + (piece ? 0 : FIRST) + 0.1,
+        out = this.ctx.createGain()
+      piece?.out.disconnect()
+      out.connect(this.to)
+      const until = start + long + PAUSE
+      piece = this.piece = { name, notes, start, until, out, fading: false }
       this.next = 0
     }
-    const { notes, start } = this.piece
+    const { notes, start, out } = piece
+    if (name !== piece.name && !piece.fading && now > start + LEAST) {
+      piece.fading = true
+      // In the pause after a piece there is nothing left to fade.
+      piece.until = Math.min(piece.until, now + FADE + 1)
+      out.gain.setValueAtTime(1, now)
+      out.gain.linearRampToValueAtTime(0, now + FADE)
+    }
     for (; this.next < notes.length; this.next++) {
       const note = notes[this.next],
         at = start + note.at
       if (at > now + AHEAD) return
       // What was missed while the page was busy is left out.
-      if (at >= now - 0.05) playNote(this.ctx, this.to, note, Math.max(at, now))
+      if (at >= now - 0.05) playNote(this.ctx, out, note, Math.max(at, now))
     }
   }
 
   /** The next piece starts from the beginning. */
   stop() {
     this.piece = null
-    this.season = null
   }
 }
