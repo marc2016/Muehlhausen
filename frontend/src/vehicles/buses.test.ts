@@ -61,6 +61,7 @@ function village() {
       world,
       blocked: () => false,
       ice: () => false,
+      deep: () => false,
       walk: () => 1,
       cover: () => 'yard',
       homely: () => true,

@@ -11,7 +11,7 @@ The owner wants a big lake for pedal boats and motorboats, on which one can skat
 - The map grows by 768 metres to the east, to 2176 x 2560 metres. Nothing in the village moves, so saved places stay valid.
 - New south of the Werler Straße: a lake about 600 metres across with an island, a beach, a path all around, a jetty, a slipway for boat trailers, a car park and a hut that hires out boats.
 - In winter the lake is frozen. One can walk on it and skate on it with ice skates; cars stay off the ice.
-- In the north-east a fenced building site keeps the place of Lünern free. Its houses are shells, with cranes, diggers and a board that says what is to come.
+- In the north-east a fenced building site keeps the place of Lünern free. Its houses are shells, with cranes, diggers and a board that says what is to come. People can look around in it.
 
 ### Assumptions (not yet confirmed by the owner)
 
@@ -34,4 +34,4 @@ None.
 ## Impact
 
 - **Map tools**: `tools/map/` with sources for the larger area and `source/east.json`, drawn by hand.
-- **Code**: new `frontend/src/map/lake.ts`, `site.ts` and `frontend/src/vehicles/iceskates.ts`; `map.ts`, `minimap.ts`, `fleet.ts`, `fish.ts`, `gear/` and `MapScene.ts`. The server stays as it is.
+- **Code**: new `frontend/src/map/lake.ts`, `site.ts` and `frontend/src/vehicles/iceskates.ts`; `frontend/src/map/skaters.ts`; `map.ts`, `minimap.ts`, `fleet.ts`, `fish.ts`, `gear/` and `MapScene.ts`. The server stays as it is.

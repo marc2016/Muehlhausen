@@ -489,6 +489,7 @@ export function wildlife(map: GameMap): Home[] {
         : null,
     ),
     ducks = scatter(map, 5, 0.4, 141, (home) =>
+      !map.deep(home.x, home.y) &&
       new Duck(map, zero, home, 0).allowed(home.x, home.y)
         ? {
             ...home,

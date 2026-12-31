@@ -2197,7 +2197,7 @@ export class MapScene extends Scene {
       ),
       text = caption(
         seen.map((one) => one.look()),
-        this.map.street(man.x, man.y) || 'Mühlhausen',
+        this.map.called(man.x, man.y),
       )
     this.shooting = true
     this.game.renderer.snapshotArea(
@@ -3319,7 +3319,7 @@ export class MapScene extends Scene {
       this.decks.delete(id)
     }
     this.hud!.place(
-      map.street(this.spot.x, this.spot.y) || 'Mühlhausen',
+      map.called(this.spot.x, this.spot.y),
       map.height(this.spot.x, this.spot.y),
     )
   }
@@ -3367,7 +3367,7 @@ export class MapScene extends Scene {
       y: spot.y / M,
       street:
         (this.scene.isSleeping() ? 'Im Haus, ' : '') +
-        (map.street(spot.x, spot.y) || 'Mühlhausen'),
+        map.called(spot.x, spot.y),
       facing: FACING[man.side],
     }
   }

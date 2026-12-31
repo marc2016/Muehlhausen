@@ -2561,6 +2561,27 @@ export class GameMap {
       this.walk(x, y) > DECK
     )
   }
+  /** Is it far from the shore of a lake? */
+  deep(x: number, y: number) {
+    return (
+      this.edge(0, x, y) < -46 && this.lakes.some((l) => meets(l, x, y, x, y))
+    )
+  }
+  /** What a place is called: its street, the lake, or the village. */
+  called(x: number, y: number) {
+    const street = this.street(x, y)
+    if (street) return street
+    // The path around the lake belongs to it.
+    const shore = 30 * M
+    if (
+      this.lakes.some((l) =>
+        meets(l, x - shore, y - shore, x + shore, y + shore),
+      )
+    )
+      return 'Am See'
+    const site = this.world.land[this.land(x, y)] === 'soil'
+    return site ? 'Baustelle Lünern' : 'Mühlhausen'
+  }
   /** The nearest place on land for someone below whom the ice has melted, or null. */
   ashore(x: number, y: number): { x: number; y: number } | null {
     if (this.season === 'winter' || !this.lake(x, y)) return null
