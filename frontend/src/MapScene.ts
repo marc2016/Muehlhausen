@@ -1183,6 +1183,7 @@ export class MapScene extends Scene {
     this.drawLights(delta)
     meter.mark('Licht, Wasser, Schnee')
     this.drawNames()
+    meter.mark('Namen')
     // They are small, so nobody sees whether they are up to date in each frame.
     if (time >= this.nextMaps) {
       this.nextMaps = time + 100
