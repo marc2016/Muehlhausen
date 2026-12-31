@@ -16,6 +16,7 @@ import {
   MICE,
   mouse,
 } from './creatures'
+import { calf } from './farm'
 import { type GameMap, M } from './map'
 import type { Walker } from './player'
 
@@ -182,6 +183,25 @@ export class Cow extends Grazer {
       return
     }
     this.graze(10, seconds)
+  }
+}
+
+/** Stays at its hutch and comes to the front when someone looks in. */
+export class Calf extends Animal {
+  protected readonly wide = 5
+  protected readonly range = 2.2 * M
+  override girth = 8
+
+  look() {
+    return `calf${this.coat}${this.side}${this.frame}`
+  }
+  draw() {
+    return calf(COWS[this.coat], this.side, this.frame)
+  }
+  protected roam(seconds: number, man: Walker) {
+    if (this.distance(man) > 5 * M) return this.wander(8, seconds)
+    this.stop(1)
+    this.turn(man.x - this.x, man.y - this.y)
   }
 }
 
@@ -661,7 +681,23 @@ function families(map: GameMap, herds: Home[]): Home[] {
   return homes
 }
 
+/** Animals whose place the map names. */
+function residents(map: GameMap): Home[] {
+  return (map.world.animals ?? []).map(([kind, x, y], i) => {
+    const home = { x: x * M, y: y * M }
+    if (kind === 'cow') return { ...home, make: herd(map, home, false) }
+    const Kind = kind === 'dog' ? Dog : Calf
+    return { ...home, make: (random) => [new Kind(map, random, home, i % 3)] }
+  })
+}
+
 export function homes(map: GameMap): Home[] {
   const cows = herds(map)
-  return [...cows, ...families(map, cows), ...pets(map), ...frogs(map)]
+  return [
+    ...residents(map),
+    ...cows,
+    ...families(map, cows),
+    ...pets(map),
+    ...frogs(map),
+  ]
 }
