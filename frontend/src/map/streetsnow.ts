@@ -96,6 +96,8 @@ interface Tile {
   y: number
   coarse: number
   drawn: number
+  /** Was a vehicle near when it was drawn? */
+  busy: boolean
 }
 
 /** The snow on the streets, as pictures above the ground. */
@@ -136,7 +138,7 @@ export class StreetSnow {
 
   draw(view: View, coarse: number, fallen: Fallen, now: number) {
     const until = performance.now() + BUDGET,
-      { map, tiles, service } = this,
+      { map, tiles } = this,
       border = ++this.frame % 4 === 0 ? 1 : 0,
       u0 = Math.floor(view.x / CHUNK),
       v0 = Math.floor(view.y / CHUNK),
@@ -160,20 +162,14 @@ export class StreetSnow {
           continue
         }
         if (!tile || outside) continue
-        const busy = service.vehicles.some(
-            ({ spot }) =>
-              spot.x > tile.x - 60 &&
-              spot.y > tile.y - 60 &&
-              spot.x < tile.x + CHUNK + 60 &&
-              spot.y < tile.y + CHUNK + 60,
-          ),
+        // Once more after the vehicle has left, so that nothing stays half cleared.
+        const busy = this.visited(tile),
           since = now - tile.drawn
         if (
-          since > (busy ? QUICK : IDLE) &&
-          (busy || performance.now() < until)
-        ) {
+          since > (busy || tile.busy ? QUICK : IDLE) &&
+          (busy || tile.busy || performance.now() < until)
+        )
           this.paint(tile, fallen, now)
-        }
       }
     const far = 2 * CHUNK
     for (const [key, tile] of tiles) {
@@ -189,6 +185,17 @@ export class StreetSnow {
         tiles.delete(key)
       }
     }
+  }
+
+  /** Is a vehicle on this piece, or close to it? */
+  private visited({ x, y }: Tile) {
+    return this.service.vehicles.some(
+      ({ spot }) =>
+        spot.x > x - 60 &&
+        spot.y > y - 60 &&
+        spot.x < x + CHUNK + 60 &&
+        spot.y < y + CHUNK + 60,
+    )
   }
 
   clear() {
@@ -250,7 +257,18 @@ export class StreetSnow {
       .setOrigin(0)
       .setScale(coarse)
       .setDepth(-0.95)
-    return { needs, times, side, canvas, image, x: x0, y: y0, coarse, drawn: 0 }
+    return {
+      needs,
+      times,
+      side,
+      canvas,
+      image,
+      x: x0,
+      y: y0,
+      coarse,
+      drawn: 0,
+      busy: false,
+    }
   }
 
   /** Notes when a place is cleared. Returns whether wheels run over it. */
@@ -300,6 +318,7 @@ export class StreetSnow {
       D = id.data,
       { service } = this
     tile.drawn = now
+    tile.busy = this.visited(tile)
     for (let j = 0; j < side; j++)
       for (let i = 0; i < side; i++) {
         const cell = j * side + i,
