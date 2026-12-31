@@ -93,6 +93,9 @@ class FriendTests {
             "[{\"account\":%d,\"name\":\"Benno\",\"avatar\":{\"skin\":4}}]".formatted(ben.id())));
         // Ben has not added Anna.
         assertThat(friends.of(ben.id())).isEmpty();
+        send(HttpMethod.GET, "").andExpect(jsonPath("$[0].mutual").value(false));
+        friends.add(ben.id(), anna.id());
+        send(HttpMethod.GET, "").andExpect(jsonPath("$[0].mutual").value(true));
         send(HttpMethod.DELETE, "/" + ben.id()).andExpect(status().isNoContent());
         send(HttpMethod.GET, "").andExpect(content().json("[]"));
     }

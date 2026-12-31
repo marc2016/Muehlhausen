@@ -132,7 +132,7 @@ import { Prints } from './map/prints'
 import { PrintsView } from './map/printsview'
 import { Fallen, StreetSnow } from './map/streetsnow'
 import { type Shared, TextureStore } from './map/textures'
-import { Trains } from './map/trains'
+import { type Departure, type Seat, Trains } from './map/trains'
 import { Undergrowth } from './map/undergrowth'
 import { Glide } from './map/glide'
 import {
@@ -272,6 +272,12 @@ const SNACK = 30
 /** After so many milliseconds the village appears even if it is not drawn yet. */
 const PATIENCE = 2000
 
+/** Seconds as minutes and seconds. */
+const minutes = (seconds: number) => {
+  const whole = Math.ceil(seconds)
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+}
+
 /** What the button for a machine says. */
 const LEVER = {
   lower: 'Senken',
@@ -313,6 +319,10 @@ export class MapScene extends Scene {
   private store!: TextureStore
   private fleet!: Fleet
   private trains!: Trains
+  /** The player's place in a train, and where that was in the last frame. */
+  private trip: (Seat & { x: number; y: number; next: string }) | null = null
+  /** The station on whose platform the player is. */
+  private platform: string | null = null
   private gates!: Gates
   private traffic!: Traffic
   private buses!: Buses
@@ -947,11 +957,15 @@ export class MapScene extends Scene {
       this.online.onBalls = (news, self) =>
         this.football.hear(news, self, performance.now())
       const chat = (this.chat = createChat(
-        (text) => this.online?.say(text) ?? false,
+        (circle, text) => this.online?.say(circle, text) ?? false,
         // The player may be in a house, which is a scene of its own.
         () => {
           for (const { input } of this.scene.manager.getScenes(true))
             input.keyboard?.resetKeys()
+        },
+        {
+          friends: () => this.friends?.circle() ?? { here: [], waiting: [] },
+          load: async () => this.friends?.load(),
         },
       ))
       this.online.onChat = (news) => chat.hear(news)
@@ -1009,7 +1023,7 @@ export class MapScene extends Scene {
     }
     const pace = this.stamina.update(
       Math.min(0.1, delta / 1000),
-      !this.fleet.ridden && !this.sitting && moves(x, y),
+      !this.fleet.ridden && !this.trip && !this.sitting && moves(x, y),
       this.keys.SHIFT.isDown,
       held.gas,
     )
@@ -1050,7 +1064,7 @@ export class MapScene extends Scene {
     this.life.update(
       Math.min(0.1, delta / 1000),
       // Nobody pushes someone off a bench.
-      this.sitting ? { ...this.man } : this.man,
+      this.sitting || this.trip ? { ...this.man } : this.man,
       this.view,
       this.fleet.flying ? null : this.fleet.ridden,
     )
@@ -1059,7 +1073,7 @@ export class MapScene extends Scene {
     this.navigate(Math.min(0.1, delta / 1000))
     this.eve.update(Math.min(0.1, delta / 1000))
     // Loaded again, the game begins on land.
-    const away = this.onWater || this.eve.flying
+    const away = this.onWater || this.eve.flying || !!this.trip
     if (!away) this.ashore = { x: this.man.x, y: this.man.y }
     this.play.ashore = away ? this.ashore : null
     this.fleet.wind = Math.min(
@@ -1085,7 +1099,7 @@ export class MapScene extends Scene {
         puddle: (x, y) => this.inPuddle(x, y),
       },
     )
-    this.ears.rail(this.trains, this.man)
+    this.ears.rail(this.trains, this.man, !!this.trip)
     this.ears.traffic(this.runners(), this.traffic.honks, this.man)
     this.ears.post(this.post.deliveries, this.man)
     this.tellOthers()
@@ -1094,7 +1108,10 @@ export class MapScene extends Scene {
     this.drawStamina()
     // Whoever takes a picture is not in it.
     this.figure.image.setVisible(
-      !this.fleet.ridden && !this.shooting && !this.camping.asleep,
+      !this.fleet.ridden &&
+        !this.trip &&
+        !this.shooting &&
+        !this.camping.asleep,
     )
     this.walkers = this.others.at(performance.now())
     this.drawGuests(Math.min(0.1, delta / 1000))
@@ -1286,7 +1303,7 @@ export class MapScene extends Scene {
     ]
     traffic.update(
       seconds,
-      fleet.ridden ? null : man,
+      fleet.ridden || this.trip ? null : man,
       others,
       this.view,
       this.moment.night,
@@ -1401,7 +1418,12 @@ export class MapScene extends Scene {
   /** Lets the player have what drives by timetable, and clear the snow with it. */
   private lendRegulars(seconds: number) {
     const { loans, fleet, man } = this
-    loans.update(this.regulars, seconds, fleet.ridden ? null : man, this.view)
+    loans.update(
+      this.regulars,
+      seconds,
+      fleet.ridden || this.trip ? null : man,
+      this.view,
+    )
     const v = loans.handed()
     if (v && !fleet.ridden && !this.sitting && fleet.reaches(v, man))
       this.enter(v)
@@ -1437,7 +1459,11 @@ export class MapScene extends Scene {
   private runTrains(seconds: number) {
     const { trains, fleet, man, life } = this
     // Nobody whistles at a helicopter in the air.
-    trains.update(this.clock.real() / 1000, fleet.ridden?.high ? null : man)
+    trains.update(
+      this.clock.real() / 1000,
+      fleet.ridden?.high || this.trip ? null : man,
+    )
+    this.travel()
     fleet.makeWay(trains, seconds)
     this.gates.update(this.clock.real() / 1000, (x, y) => trains.closed(x, y))
     const { crews } = this,
@@ -1446,13 +1472,13 @@ export class MapScene extends Scene {
     for (const crew of crews) {
       crew.update(
         now,
-        fleet.ridden?.high ? null : (fleet.ridden ?? man),
+        fleet.ridden?.high || this.trip ? null : (fleet.ridden ?? man),
         this.traffic.cars,
       )
       fleet.makeWay(crew, seconds)
     }
     if (fleet.driven) ({ x: man.x, y: man.y } = fleet.driven)
-    for (const who of fleet.ridden
+    for (const who of fleet.ridden || this.trip
       ? life.creatures
       : [man, ...life.creatures]) {
       const ground = who === man ? fleet : this.map,
@@ -1465,6 +1491,105 @@ export class MapScene extends Scene {
         who.x += way[0]
         who.y += way[1]
       }
+    }
+  }
+
+  /** Moves the player along with the train, and tells about it. */
+  private travel() {
+    const { trip, trains, man } = this
+    if (!trip) {
+      const at = this.fleet.ridden ? null : trains.at(man)
+      if (at === this.platform) return
+      this.platform = at
+      if (at) this.hud!.help(this.nextLoop(at))
+      return
+    }
+    // Teleporting or another game has taken the player elsewhere.
+    if (man.x !== trip.x || man.y !== trip.y) {
+      this.trip = null
+      this.hud!.help(this.help())
+      return
+    }
+    const { x, y } = trains.ride(trip),
+      { name, open } = trains.stop(trip),
+      next = `${name},${open}`
+    Object.assign(man, { x, y })
+    Object.assign(trip, { x, y })
+    if (next === trip.next) return
+    trip.next = next
+    sound.effect('carDoor', 0.8)
+    this.play.say(
+      open
+        ? `Bahnhof ${name}. Hier kannst du aussteigen.`
+        : `Nächster Halt: ${name}.`,
+    )
+  }
+
+  /** Gets into the train that stands here. */
+  private board() {
+    const { trains, man } = this,
+      seat = trains.boards(man)
+    if (!seat) return
+    if (this.horses.leading)
+      return this.play.say('Das Pferd kann nicht mit in den Zug.')
+    if (!seat.loops)
+      return this.play.say(
+        `Dieser Zug fährt aus dem Dorf hinaus. ${this.nextLoop(trains.at(man)!)}`,
+      )
+    const { x, y } = trains.ride(seat),
+      { name, open } = trains.stop(seat)
+    this.gear.stop()
+    Object.assign(man, { x, y, step: 0, air: 0 })
+    this.trip = { ...seat, x, y, next: `${name},${open}` }
+    sound.effect('carDoor', 0.8)
+    this.hud!.help(this.help())
+  }
+
+  /** The train stops by its timetable alone, so there is nothing else to do. */
+  private offerExit(trip: Seat) {
+    this.hud!.actions(
+      this.trains.stop(trip).open
+        ? [
+            {
+              label: 'Aussteigen',
+              key: 'E',
+              button: 'B',
+              run: () => this.alight(),
+            },
+          ]
+        : [],
+    )
+  }
+
+  private alight() {
+    const { trip, trains, fleet, man } = this,
+      place = trip && trains.exit(trip, (x, y) => fits(fleet, x, y))
+    if (!place) return
+    this.trip = null
+    this.platform = trains.at(place)
+    Object.assign(man, { ...place, side: 3, step: 0 })
+    sound.effect('carDoor', 0.8)
+    this.hud!.help(this.help())
+  }
+
+  /** Says when the next train of the loop leaves a station. */
+  private nextLoop(name: string) {
+    const next = this.trains.departures(name).find(({ to }) => to)
+    return next
+      ? `Die Rundbahn nach ${next.to} fährt in ${minutes(next.seconds)} Minuten ab.`
+      : ''
+  }
+
+  /** What the station hall needs from the village, which sleeps meanwhile. */
+  private timetable() {
+    // The place of the player stays at the door.
+    const name = this.trains.station(this.man.x, this.man.y)
+    return {
+      departures: (): Departure[] => {
+        this.trains.update(this.clock.real() / 1000, null)
+        return this.trains.departures(name)
+      },
+      ask: () => this.play.say(this.nextLoop(name)),
     }
   }
 
@@ -1481,7 +1606,7 @@ export class MapScene extends Scene {
         taken: (x, y) => fleet.taken(x, y),
         closed: (x, y) => trains.closed(x, y),
         players: [
-          ...(fleet.ridden ? [] : [man]),
+          ...(fleet.ridden || this.trip ? [] : [man]),
           ...guests.map(([, guest]) => guest),
         ],
         walkers: life.creatures.filter(
@@ -1601,7 +1726,7 @@ export class MapScene extends Scene {
       for (const { id, away, spot } of vehicles)
         if (!away && near(spot))
           prints.roll(id, spot, tyresOf('gritter', KINDS.gritter)!)
-    if (!fleet.ridden && !this.inside)
+    if (!fleet.ridden && !this.trip && !this.inside)
       prints.walk(man, man.x, man.y, jumping(man))
     for (const [id, guest] of this.walkers)
       if (!this.seated.has(id) && !guest.inside && near(guest))
@@ -1844,7 +1969,8 @@ export class MapScene extends Scene {
       ),
     ]
     for (const [id, walker] of [[null, man], ...this.walkers] as const) {
-      if (id === null ? fleet.ridden : this.seated.has(id)) continue
+      if (id === null ? fleet.ridden || this.trip : this.seated.has(id))
+        continue
       const gear = id === null ? this.gearSeen : (walker as Guest).gear
       if (gear?.lamp) lamps.push(...torch(walker))
       // Without a torch one still sees oneself.
@@ -2084,7 +2210,8 @@ export class MapScene extends Scene {
       fleet.abandon()
       this.hud!.help(this.help())
     }
-    if (fleet.ridden || this.sitting || fits(fleet.afoot, man.x, man.y)) return
+    if (this.trip || fleet.ridden || this.sitting) return
+    if (fits(fleet.afoot, man.x, man.y)) return
     const near = fleet.near(man)
     // Nobody gets into a car because it was pushed against them.
     if (
@@ -2108,6 +2235,7 @@ export class MapScene extends Scene {
   private move(x: number, y: number, seconds: number, pace: number) {
     const { fleet, man } = this
     fall(man, seconds)
+    if (this.trip) return
     if (this.camping.asleep) {
       const still = Math.hypot(x, y) < 0.15
       if (still) this.settling = false
@@ -2158,7 +2286,11 @@ export class MapScene extends Scene {
 
   /** Is the player in the water of the lake? Others see it by the place, too. */
   private get swimming() {
-    return !this.fleet.ridden && this.map.swimmable(this.man.x, this.man.y)
+    return (
+      !this.fleet.ridden &&
+      !this.trip &&
+      this.map.swimmable(this.man.x, this.man.y)
+    )
   }
 
   /** Does one of the things that can be done at a camp. */
@@ -2187,6 +2319,7 @@ export class MapScene extends Scene {
   private offer() {
     if (this.brewing.busy) return this.hud!.actions(this.brewing.actions())
     if (this.camping.busy) return this.offerCamp()
+    if (this.trip) return this.offerExit(this.trip)
     const { fleet, man } = this,
       list: Action[] = [],
       { coupling } = fleet,
@@ -2270,6 +2403,12 @@ export class MapScene extends Scene {
     const { deed } = this.jobs
     if (deed && !this.sitting)
       list.push({ label: deed.label, button: free(), run: () => deed.run() })
+    if (!fleet.ridden && this.trains.boards(man))
+      list.push({
+        label: 'Einsteigen',
+        button: free(),
+        run: () => this.board(),
+      })
     const horseDeeds =
       this.sitting || this.swimming ? [] : this.horses.deeds(man)
     // With a horse in hand that comes first; else getting in does.
@@ -2411,6 +2550,7 @@ export class MapScene extends Scene {
     if (this.brewing.busy) return
     if (
       !this.fleet.ridden &&
+      !this.trip &&
       !this.sitting &&
       !this.swimming &&
       !this.scene.isSleeping()
@@ -2713,6 +2853,7 @@ export class MapScene extends Scene {
   private get handsFree() {
     return (
       !this.fleet.ridden &&
+      !this.trip &&
       !this.sitting &&
       !this.swimming &&
       !this.camping.busy &&
@@ -2722,7 +2863,7 @@ export class MapScene extends Scene {
 
   /** What others see in the player's hands. */
   private get gearSeen() {
-    return this.fleet.ridden || this.doing || this.swimming
+    return this.fleet.ridden || this.trip || this.doing || this.swimming
       ? undefined
       : this.gear.seen
   }
@@ -2746,6 +2887,7 @@ export class MapScene extends Scene {
   }
 
   private rideOff(what: Pocket) {
+    if (this.trip) return
     const { fleet, man, map } = this,
       ice = map.ice(man.x, man.y)
     if (ice !== (what === 'iceskates')) {
@@ -3027,7 +3169,7 @@ export class MapScene extends Scene {
 
   /** The free seat that the player can reach. */
   private get seat() {
-    if (this.fleet.ridden) return undefined
+    if (this.fleet.ridden || this.trip) return undefined
     return freeSeat(this.map.seats, this.man, [...this.walkers.values()])
   }
 
@@ -3109,7 +3251,7 @@ export class MapScene extends Scene {
 
   private enter(near = this.fleet.near(this.man)) {
     const { fleet, man } = this
-    if (!near) return
+    if (!near || this.trip) return
     // The driver is asked first.
     if (fleet.hired.has(near)) return this.traffic.ask(near)
     fleet.enter(near)
@@ -3121,6 +3263,8 @@ export class MapScene extends Scene {
   private help() {
     const touch = matchMedia('(pointer: coarse)').matches
     const { driven, aboard } = this.fleet
+    if (this.trip)
+      return `Du fährst mit der Rundbahn. ${touch ? 'B' : 'E'}: aussteigen, sobald der Zug am Bahnhof steht.`
     if (aboard !== undefined)
       return `Du fährst mit. ${touch ? 'B' : 'E'}: aussteigen, sobald das Fahrzeug hält.`
     if (driven && (KINDS[driven.kind] as Kind).flies)
@@ -3195,13 +3339,17 @@ export class MapScene extends Scene {
   /** Goes into the house if the player stands at its door. */
   private goIn() {
     // Whoever asks for help at the door gets an answer first.
-    if (this.fleet.ridden || this.play.asking) return false
+    if (this.fleet.ridden || this.trip || this.play.asking) return false
     const door = this.map.door(this.man.x, this.man.y)
     if (!door) return false
     this.visit(door)
     if (door.building.brewery)
       this.hud!.help(
         'In der Brauerei: Brau an den Kesseln, dein Bier gärt in den Fässern. Was auf der Theke steht, ist für alle da.',
+      )
+    if (door.building.look === 'station')
+      this.hud!.help(
+        'Im Bahnhof: Die Tafel zeigt die nächsten Züge, am Schalter gibt es Auskunft. Hinaus geht es auf den Bahnsteig.',
       )
     if (door.building.shop)
       this.hud!.help(
@@ -3224,7 +3372,7 @@ export class MapScene extends Scene {
   /** The motorhome at whose door the player stands. */
   private get home() {
     // Whoever asks for help gets an answer first.
-    if (this.play.asking || this.sitting) return undefined
+    if (this.play.asking || this.sitting || this.trip) return undefined
     if (this.camping.busy || this.brewing.busy) return undefined
     // A horse does not come along.
     if (this.horses.leading) return undefined
@@ -3294,6 +3442,7 @@ export class MapScene extends Scene {
       press: (event) => void this.hud!.press(event),
       shop: this.play,
       cellar: this.cellar(),
+      station: this.timetable(),
     }
     this.names?.show([])
     this.scene.launch('house', visit)
@@ -3454,7 +3603,10 @@ export class MapScene extends Scene {
       { coarse, size } = steps[this.step],
       furthest = steps.at(-1)!,
       most = (size / coarse) * (furthest.coarse / furthest.size)
-    glide.update(seconds, this.fleet.ridden?.speed ?? 0, most)
+    const speed = this.trip
+      ? this.trains.ride(this.trip).speed
+      : (this.fleet.ridden?.speed ?? 0)
+    glide.update(seconds, speed, most)
     const zoom = size / coarse / glide.wide,
       // Rounded, the middle would jump to and fro while the view glides.
       round = this.gliding ? (units: number) => units : Math.ceil
@@ -3590,7 +3742,7 @@ export class MapScene extends Scene {
     const { bar, man, coarse, gear } = this,
       roof = gear.on && gear.held === 'umbrella' ? 14 : 0
     bar.clear()
-    if (this.fleet.ridden) return
+    if (this.fleet.ridden || this.trip) return
     this.stamina.bar(
       man.x,
       man.y - 32 + this.sunk(man) - roof - 4 * coarse - height(man),
@@ -3726,6 +3878,8 @@ export class MapScene extends Scene {
     // Somebody gets in or out beside the player.
     if (fleet.driven && fleet.accompanied !== before)
       sound.effect('carDoor', 0.8)
+    for (const [id, { x, y, ride }] of walkers)
+      if (!ride && this.trains.carries(x, y)) seated.add(id)
     this.seated = seated
     for (const [id, man] of walkers) {
       const look = lookOf(id)
@@ -3769,6 +3923,7 @@ export class MapScene extends Scene {
           risen.set(id, (rise = before + (top - before) * 0.2))
         } else risen.delete(id)
         // Whoever rides along is told late, but the vehicle is where it is seen.
+        if (!vehicle && this.trains.carries(walker.x, walker.y)) rise = 40
         const at = vehicle ?? walker,
           x = (at.x - view.x) * size,
           y = (at.y - rise - view.y) * size

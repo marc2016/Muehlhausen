@@ -13,7 +13,7 @@ import org.springframework.stereotype.Component;
 @Component
 class Chat {
 
-    /** What a client sends when its player writes. */
+    /** What a client sends when its player writes, as `say` to all or as `tell` to friends. */
     record Say(String text) {
 
         boolean valid() {
@@ -24,7 +24,7 @@ class Chat {
     sealed interface Answer {
     }
 
-    /** For everybody. The account stays the same after a new connection or a new name. */
+    /** For everybody, or as `told` for friends. The account stays the same after a new connection or a new name. */
     record Said(String type, long account, String name, String text) implements Answer {
     }
 
@@ -52,8 +52,8 @@ class Chat {
         this.database = database;
     }
 
-    /** Returns what to send, or null if there is nothing to say. */
-    Answer say(long account, String given) {
+    /** Returns what to send as a message of this type, or null if there is nothing to say. */
+    Answer say(String type, long account, String given) {
         String text = clean(given);
         if (text.isEmpty()) {
             return null;
@@ -71,7 +71,7 @@ class Chat {
             return null;
         }
         return writer.mutedMinutes() > 0 ? new Unsaid("unsaid", "muted", writer.mutedMinutes())
-            : new Said("said", account, writer.name(), text);
+            : new Said(type, account, writer.name(), text);
     }
 
     private synchronized boolean isTooFast(long account) {
