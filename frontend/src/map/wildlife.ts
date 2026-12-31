@@ -57,7 +57,7 @@ function bird(name: BirdName, side: Side, pose: Pose): Canvas {
 }
 
 /** Animals that look only to the left or to the right, and that also fear cars. */
-abstract class Shy extends Animal {
+abstract class Wild extends Animal {
   protected override readonly reach: number = 0
 
   override turn(dx: number) {
@@ -72,7 +72,7 @@ abstract class Shy extends Animal {
   }
 }
 
-export class Bird extends Shy {
+export class Bird extends Wild {
   protected readonly wide = 1
   protected readonly range = 5 * M
   readonly name: BirdName
@@ -138,7 +138,7 @@ export class Bird extends Shy {
   }
 }
 
-export class Duck extends Shy {
+export class Duck extends Wild {
   protected readonly wide = 4
   protected readonly range = 14 * M
   private time = 0
@@ -201,7 +201,7 @@ function duck(g: Ctx, drake: boolean, wave: number) {
   R(g, wave ? 0 : 1, 8, 11, 0.5, '#c2e6f0')
 }
 
-export class Hare extends Shy {
+export class Hare extends Wild {
   protected readonly wide = 3
   protected readonly range = 34 * M
   private flight = 0
@@ -274,7 +274,7 @@ function hare(g: Ctx, pose: 'long' | 'short' | 'up' | 'sit') {
   R(g, 11.5, 7 + y, 0.5, 0.5, '#d98a8a')
 }
 
-export class Squirrel extends Shy {
+export class Squirrel extends Wild {
   protected readonly wide = 1
   protected readonly range = 8 * M
   private climb = 0
