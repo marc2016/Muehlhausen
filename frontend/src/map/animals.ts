@@ -44,6 +44,13 @@ const room = (map: GameMap, x: number, y: number, r: number) =>
   !map.blocked(x - r, y - 4) &&
   !map.blocked(x + r, y - 4)
 
+/** Is there no water as it is drawn, whose edge is less even than that of the map? */
+const dry = (map: GameMap, x: number, y: number) =>
+  map.edge(0, x, y) > 8 ||
+  map.water(x, y) > 0.5 ||
+  map.toDeck(x, y) < 0 ||
+  map.ice(x, y)
+
 /** Walks to goals around its home and rests in between. */
 export abstract class Animal extends Creature {
   protected goal: Point | null = null
@@ -75,6 +82,8 @@ export abstract class Animal extends Creature {
   override allowed(x: number, y: number) {
     return (
       room(this.map, x, y, this.wide) &&
+      dry(this.map, x - this.wide, y) &&
+      dry(this.map, x + this.wide, y) &&
       Math.hypot(x - this.home.x, y - this.home.y) < this.range
     )
   }

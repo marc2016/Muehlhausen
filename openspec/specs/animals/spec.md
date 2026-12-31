@@ -46,6 +46,13 @@ Animals SHALL NOT walk through buildings, fences or trees.
 - **WHEN** a fence is between a dog and the player
 - **THEN** the dog stays on its side
 
+### Requirement: Animals on land keep out of the water
+Animals that do not swim SHALL NOT stand in the water of a stream or pond.
+
+#### Scenario: Walk along the bank
+- **WHEN** a dog or a bird walks along the bank
+- **THEN** its feet stay on land, unless it crosses on a bridge
+
 ### Requirement: Animals react to cars
 Animals SHALL get out of the way of a car that comes towards them, and a car SHALL NOT drive through a cow.
 

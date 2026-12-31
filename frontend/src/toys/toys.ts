@@ -52,16 +52,21 @@ export const RACE_AT = [START[0] + 2, START[1] - 4] as const
 const ZONE = 24 * M
 /** Seconds from the first toy at the start until all of them go. */
 export const GATHER = 20
-/** So many wait beside each other, and how far apart the rows and the toys are. */
-const ROW = 3
-const BEHIND = 20
-const BESIDE = 8
+/** So many wait beside each other, and how far apart the rows are. */
+const ROW = 2
+const BEHIND = 14
 
 /** Units per second. */
 const PACE = 9
-/** Every so many units a toy may choose another lane, and it keeps to these lanes. */
+/** Every so many units a toy may choose another lane: a part of the free water. */
 const STEP = 16
-const LANES = [-8, -6, -4, -2, 0, 2, 4, 6, 8]
+const LANES = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]
+/** Every so many units the banks are measured, and so far to each side. */
+const PIECE = 4
+const ASIDE = 14
+/** Half the width of a boat on the water, and its height, in units. */
+const WIDE = 6.5
+const TALL = 10
 /** A toy goes from one stream into another that is so close to its end. */
 const JOIN = 6 * M
 
@@ -153,6 +158,7 @@ export class Streams {
   readonly map: GameMap
   private readonly lines: Course[]
   private readonly courses = new Map<number, Course>()
+  private readonly rooms = new WeakMap<Course, Map<string, Room>>()
 
   constructor(map: GameMap) {
     this.map = map
@@ -200,36 +206,113 @@ export class Streams {
     return course
   }
 
-  /** The lane for a toy at one of the steps of its course. */
+  /**
+   * How far to the left and to the right a toy can be without its picture reaching over
+   * the bank, and whether there is water at all.
+   */
+  room(course: Course, at: number): Room {
+    let rooms = this.rooms.get(course)
+    if (!rooms) this.rooms.set(course, (rooms = new Map()))
+    const n = Math.floor(at / PIECE),
+      a = this.eased(course, n, rooms),
+      b = this.eased(course, n + 1, rooms),
+      t = at / PIECE - n
+    return {
+      low: a.low + (b.low - a.low) * t,
+      high: a.high + (b.high - a.high) * t,
+      wet: a.wet + (b.wet - a.wet) * t,
+    }
+  }
+
+  /** The narrowest of the places around, eased, so that no toy jumps aside. */
+  private eased(course: Course, n: number, rooms: Map<string, Room>): Room {
+    const key = `eased${n}`
+    let room = rooms.get(key)
+    if (room) return room
+    room = { low: 0, high: 0, wet: 0 }
+    for (let i = n - EASE; i <= n + EASE; i++) {
+      let low = -Infinity,
+        high = Infinity
+      for (let k = i - EASE; k <= i + EASE; k++) {
+        const one = this.measured(course, k, rooms)
+        low = Math.max(low, one.low)
+        high = Math.min(high, one.high)
+      }
+      if (low > high) low = high = this.measured(course, i, rooms).middle
+      const part = 1 / (2 * EASE + 1)
+      room.low += low * part
+      room.high += high * part
+      room.wet += this.measured(course, i, rooms).wet * part
+    }
+    rooms.set(key, room)
+    return room
+  }
+
+  private measured(course: Course, n: number, rooms: Map<string, Room>) {
+    const key = `${n}`
+    let room = rooms.get(key) as Measured | undefined
+    if (room) return room
+    const at = Math.max(0, Math.min(course.long, n * PIECE)),
+      { map } = this
+    let least = Infinity,
+      middle = 0,
+      best: number[] = [],
+      run: number[] = []
+    for (let side = -ASIDE; side <= ASIDE; side++) {
+      const { x, y } = course.place(at, side),
+        over = map.ashoreBy(x, y, WIDE, TALL)
+      if (over < least || (over === least && Math.abs(side) < Math.abs(middle)))
+        [least, middle] = [over, side]
+      if (over) run = []
+      else run.push(side)
+      if (run.length > best.length) best = [...run]
+    }
+    if (best.length) middle = (best[0] + best[best.length - 1]) / 2
+    const { x, y } = course.point(at)
+    room = {
+      low: best[0] ?? middle,
+      high: best[best.length - 1] ?? middle,
+      middle,
+      wet: map.water(x, y) < 0 ? 1 : 0,
+    }
+    rooms.set(key, room)
+    return room
+  }
+
+  /** The lane for a toy at one of the steps of its course, from 0 to 1. */
   lane(course: Course, step: number, seed: number): number {
-    const { map } = this,
-      at = step * STEP,
-      wish = (noise(step * 3, seed * 997, 11, 71) - 0.5) * 20,
+    const at = step * STEP,
+      wish = noise(step * 3, seed * 997, 11, 71) * 1.6 - 0.3,
       { x, y } = course.point(at),
-      stones = [...map.stones(x, y, 40)]
+      { low, high } = this.room(course, at),
+      stones = [...this.map.stones(x, y, 40)]
     let best = 0,
       least = Infinity
-    for (const side of LANES) {
-      const p = course.place(at, side),
-        shallow = Math.max(0, map.water(p.x, p.y) + 6)
-      let cost = Math.abs(side - wish) + shallow * 8
+    for (const lane of LANES) {
+      const p = course.place(at, low + (high - low) * lane)
+      let cost = Math.abs(lane - wish) * 12
       for (const stone of stones) {
         const near = stone.big + 9 - Math.hypot(stone.x - p.x, stone.y - p.y)
         if (near > 0) cost += near * 3
       }
-      if (cost < least) [best, least] = [side, cost]
+      if (cost < least) [best, least] = [lane, cost]
     }
     return best
   }
-
-  /** How well a toy is seen: it vanishes below bridges and in pipes. */
-  open({ x, y }: Point): number {
-    const { map } = this
-    if (map.water(x, y) > 1) return 0
-    const deck = Math.min(map.edge(1, x, y), map.edge(2, x, y), map.walk(x, y))
-    return Math.max(0, Math.min(1, (deck - 1) / 5))
-  }
 }
+
+/** The free water at a place of a course, as distances to the right of its line. */
+interface Room {
+  low: number
+  high: number
+  /** From 0, none, to 1. */
+  wet: number
+}
+interface Measured extends Room {
+  middle: number
+}
+/** Over so many pieces to each side the room for the toys is eased. */
+const EASE = 2
 
 /** Where a toy is now. */
 export interface Swimming extends Point {
@@ -258,7 +341,7 @@ export class Trip {
   private wait = 0
   /** Seconds from the start to the finish. */
   took = Infinity
-  private slot: { at: number; side: number } | null = null
+  private slot: { at: number; lane: number } | null = null
   private readonly streams: Streams
   private readonly from: { at: number; side: number }
   private readonly seed: number
@@ -286,7 +369,7 @@ export class Trip {
     this.wait = Math.max(0, (race.go - this.mark.born) / 1000)
     this.slot = {
       at: start - 10 - Math.floor(n / ROW) * BEHIND,
-      side: ((n % ROW) - 1) * BESIDE,
+      lane: n % ROW,
     }
     let low = 0,
       high = 600
@@ -323,39 +406,47 @@ export class Trip {
 
   /** Where it is so many seconds after it was put in; null once it has gone. */
   at(age: number): Swimming | null {
-    const { course, slot, from, seed } = this,
+    const { course, slot, from, seed, streams } = this,
       begin = slot ?? from,
       run = Math.max(0, age - this.wait),
-      down = this.way(run)
+      down = this.way(run),
+      // Which part of the free water a place is in
+      laneOf = ({ at, side }: { at: number; side: number }) => {
+        const { low, high } = streams.room(course, at)
+        return Math.max(0, Math.min(1, (side - low) / (high - low || 1)))
+      }
     let at = begin.at + down,
-      side = begin.side
+      lane = slot?.lane ?? laneOf(from)
     if (at >= course.long) return null
     if (slot && age < this.wait) {
       // To its place at the start
       const part = smooth(age / 3)
       at = from.at + (slot.at - from.at) * part
-      side = from.side + (slot.side - from.side) * part
+      lane = laneOf(from) + (slot.lane - laneOf(from)) * part
     } else {
       const step = Math.floor(at / STEP),
-        lane =
+        next =
           this.lane(step) +
           (this.lane(step + 1) - this.lane(step)) * smooth(at / STEP - step)
-      side += (lane - side) * smooth(down / 40)
+      lane += (next - lane) * smooth(down / 40)
     }
-    const place = course.place(at, side),
+    const { low, high, wet } = streams.room(course, at),
+      place = course.place(at, low + (high - low) * lane),
       flow = course.flow(at),
+      // Boats keep their bow ahead, ducks look around.
+      swing = this.look.kind === 'boat' ? 0.45 : 1,
       turn =
         run > 0
-          ? 2 * Math.sin(at * 0.021 + seed * 40) +
-            1.1 * Math.sin(at * 0.047 + seed * 90)
+          ? swing *
+            (1.5 * Math.sin(at * 0.021 + seed * 40) +
+              0.7 * Math.sin(at * 0.047 + seed * 90))
           : 0
     return {
       ...place,
       flow,
       angle: Math.atan2(flow.y, flow.x) + turn * smooth(down / 60),
-      // Before the edge of the map and at its end it fades.
-      seen:
-        this.streams.open(place) * Math.min(1, (course.long - at) / (3 * M)),
+      // In a pipe, before the edge of the map and at its end it fades.
+      seen: wet * Math.min(1, (course.long - at) / (3 * M)),
     }
   }
 }
