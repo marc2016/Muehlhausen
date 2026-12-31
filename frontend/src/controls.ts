@@ -4,7 +4,7 @@ export type Keys = Types.Input.Keyboard.CursorKeys &
   Record<string, { isDown: boolean }>
 
 /** What is held on the controller of touch screens. */
-export const held = { x: 0, y: 0, gas: false, brake: false }
+export const held = { x: 0, y: 0, gas: false, brake: false, a: false }
 
 /** Less than this is no walking, as in `walk`. */
 export const moves = (x: number, y: number) => Math.hypot(x, y) >= 0.15

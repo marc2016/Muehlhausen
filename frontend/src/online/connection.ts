@@ -1,3 +1,4 @@
+import type { Camp, Pose } from '../camp/camp'
 import type { TimeNews } from '../map/calendar'
 import type { GearSeen } from '../gear/gear'
 import type { Side } from '../map/player'
@@ -33,6 +34,9 @@ export interface Position {
   side: Side
   ride?: Ride
   gear?: GearSeen
+  /** The player's camp, and what they do at one. */
+  camp?: Camp
+  pose?: Pose
   /** In the air on foot. */
   jump?: true
 }
@@ -86,7 +90,7 @@ export class Connection {
   }
 
   /** Tells the server where the player is. May be called for every frame. */
-  send({ x, y, side, ride, gear, jump }: Position) {
+  send({ x, y, side, ride, gear, camp, pose, jump }: Position) {
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
     const now = performance.now()
     if (now - this.sent.time < PAUSE) return
@@ -102,6 +106,8 @@ export class Connection {
           trailerAngle: ride.trailerAngle && fine(ride.trailerAngle),
         },
         gear,
+        camp,
+        pose,
         jump,
       })
     if (text === this.sent.text) return

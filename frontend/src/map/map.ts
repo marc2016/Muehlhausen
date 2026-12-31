@@ -1,4 +1,5 @@
 import { type Seat, seatsOf } from './bench'
+import { covers, type Place, seatsAt } from '../camp/camp'
 import { grow, hedge, type Piece } from './hedges'
 import type { Lamp } from './darkness'
 import { isPine, treeAt } from './flora'
@@ -198,8 +199,10 @@ export class GameMap {
   private readonly solids = new Set<number>()
   /** Squares of four metres around the houses, where people mow and plant. */
   private readonly gardens = new Set<number>()
-  /** Where one can sit. */
-  readonly seats: readonly Seat[]
+  /** Where one can sit; camps bring more seats. */
+  seats: readonly Seat[]
+  private readonly benches: readonly Seat[]
+  private camps: readonly Place[] = []
   private sprites = new Map<string, { c: Canvas }>()
   private chunks = new Map<string, Canvas>()
   /** Reduced pictures for a view from further away; they are small and all stay. */
@@ -220,7 +223,7 @@ export class GameMap {
     this.images = images
     this.W = world.width
     this.H = world.height
-    this.seats = seatsOf(world, M)
+    this.seats = this.benches = seatsOf(world, M)
     const add = (o: Placed, y: number) => {
       const r = Math.floor(y / 32)
       ;(this.rows.get(r) ?? this.rows.set(r, []).get(r)!).push(o)
@@ -1949,6 +1952,11 @@ export class GameMap {
     }
     return list
   }
+  /** The tents, tables and logs of these camps stand in the way, and on the logs one can sit. */
+  setCamps(camps: readonly Place[]) {
+    this.camps = camps
+    this.seats = [...this.benches, ...camps.flatMap(seatsAt)]
+  }
   blocked(x: number, y: number) {
     // in pixels
     const i = Math.floor(x / M),
@@ -1958,7 +1966,8 @@ export class GameMap {
       j < 0 ||
       i >= this.W ||
       j >= this.H ||
-      this.solids.has(j * this.W + i)
+      this.solids.has(j * this.W + i) ||
+      this.camps.some((camp) => covers(camp, x, y))
     )
       return true
     const { tree } = this.world

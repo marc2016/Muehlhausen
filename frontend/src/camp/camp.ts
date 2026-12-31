@@ -24,6 +24,8 @@ export interface Camp extends Place {
   colour: number
   /** Does the fire burn? */
   fire?: true
+  /** Is there no stove on the table? */
+  bare?: true
 }
 
 /** What the player keeps of camping. */

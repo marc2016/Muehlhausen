@@ -1,9 +1,11 @@
+import { onLog } from '../camp/camp'
 import { session } from '../account/account'
 import { openAccount } from '../account/panel'
 import { seatAt } from '../map/bench'
 import { Album, type Photo } from '../gear/album'
-import { type Catch, CATCHES } from '../gear/catches'
+import { type Catch, CATCHES, FISH } from '../gear/catches'
 import type { Device } from '../gear/gear'
+import type { Canvas } from '../map/art'
 import { type GameMap, type Item, M } from '../map/map'
 import { fits, type Walker } from '../map/player'
 import { sound } from '../sound/sound'
@@ -18,6 +20,7 @@ import {
   takeBottle,
 } from './goods'
 import { type Contents, createPanel, type Panel } from './panel'
+import { addFood } from './pantry'
 import { Saves } from './saves'
 import { createShopPanel, type ShopPanel } from './shop'
 import {
@@ -61,17 +64,21 @@ export class Play {
   private saved = { x: 0, y: 0, next: 0 }
   private readonly album = new Album(session.account?.id ?? null)
   /** Hears which device is in hand. */
+  private readonly camp: () => void
   private readonly take: (device: Device | null) => void
 
   constructor(
     map: GameMap,
     man: Walker,
     take: (device: Device | null) => void = () => {},
+    /** Shows the tents. */
+    camp: () => void = () => {},
     today: () => number = () => Math.floor(Date.now() / 864e5),
   ) {
     this.map = map
     this.today = today
     this.take = take
+    this.camp = camp
     this.man = man
     this.start = { x: map.world.start.x * M, y: map.world.start.y * M }
     this.spots = findSpots(map)
@@ -80,6 +87,7 @@ export class Play {
       contents: () => this.contents(),
       giveBack: () => this.giveBack(),
       open: (code) => this.open(code),
+      camp: () => this.camp(),
       account: () => this.account(),
       take: (device) => {
         this.saves.game.device = device
@@ -184,10 +192,22 @@ export class Play {
     return nearest
   }
 
-  /** Counts what was caught. */
+  /** The saved game, for the camp. */
+  get game() {
+    return this.saves.game
+  }
+
+  /** Says something with a picture. */
+  tell(text: string, picture?: Canvas) {
+    this.panel.say(text, picture)
+    this.panel.refresh()
+  }
+
+  /** Counts what was caught; fish can be fried at a camp. */
   caught(what: Catch) {
     const catches = (this.saves.game.catches ??= {})
     catches[what] = (catches[what] ?? 0) + 1
+    if (FISH.includes(what) && what !== 'boot') addFood(this.game, 'fish')
     this.keep()
     this.panel.refresh()
   }
@@ -228,7 +248,9 @@ export class Play {
     const { x, y } =
       place &&
       (fits(this.map, place.x, place.y) ||
-        seatAt(this.map.seats, place.x, place.y))
+        seatAt(this.map.seats, place.x, place.y) ||
+        // On a log at the camp, which is not on the map yet.
+        (game.camp?.at && onLog(game.camp.at, place)))
         ? place
         : this.start
     Object.assign(this.man, { x, y, step: 0 })
@@ -240,7 +262,7 @@ export class Play {
     this.take(game.device === undefined ? 'torch' : game.device)
   }
 
-  private keep() {
+  keep() {
     const { x, y } = this.man
     this.saves.game.place = { x: Math.round(x), y: Math.round(y) }
     this.saves.keep()
@@ -376,6 +398,7 @@ export class Play {
         street: errand.to.street,
       },
       finds,
+      game,
       coins: balance(game),
       errands: done.reduce((a, b) => a + b, 0),
       player: session.account?.name ?? null,
