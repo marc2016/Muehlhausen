@@ -4,6 +4,7 @@ import { createPhone } from '../phone/phone'
 import { createSwitch } from '../sound/switch'
 import type { GameMap } from './map'
 import { actionIcon } from './action-icons'
+import { actionKeys, notForGame, shortcut, showKey } from './action-keys'
 import { MiniMap, type Shows } from './minimap'
 import { type Guide, VillageMap } from './village'
 
@@ -12,6 +13,8 @@ export interface Action {
   label: string
   /** Which button of the controller does it on touch screens. */
   button: Button
+  /** The key that always does it. Without one it gets the next free key. */
+  key?: string
   /** Another display has a button for it, so only the controller needs it. */
   elsewhere?: true
   run: () => void
@@ -35,6 +38,8 @@ export interface Hud {
   teleport(go: (x: number, y: number) => void): void
   /** Shows a button for each thing the player can do here; `driving` also needs pedals. */
   actions(list: Action[], driving?: boolean): void
+  /** Does what the button with this key does. Returns whether there is one. */
+  press(event: KeyboardEvent): boolean
   remove(): void
 }
 
@@ -90,7 +95,8 @@ export function createHud(
   }
   tell(help)
   const buttons = hud.querySelector('.hud-actions')!
-  let offered: Action[] = []
+  let offered: Action[] = [],
+    keys: string[] = []
   const zooms = [...hud.querySelectorAll<HTMLButtonElement>('.hud-zoom button')]
   zooms.forEach((b, i) =>
     b.addEventListener('click', () => {
@@ -98,6 +104,9 @@ export function createHud(
       b.blur()
     }),
   )
+  showKey(zooms[0], '+')
+  showKey(zooms[1], '-')
+  const removeKey = shortcut(hud.querySelector('.hud-map')!, 'N')
   const removeSwitch = createSwitch(hud.querySelector('.hud-map')!)
   const pad = createPad(hud)
   const removeApp = addApp({
@@ -146,9 +155,13 @@ export function createHud(
       const list = all.filter((action) => !action.elsewhere)
       const same =
         list.length === offered.length &&
-        list.every(({ label }, i) => label === offered[i].label)
+        list.every(
+          ({ label, key }, i) =>
+            label === offered[i].label && key === offered[i].key,
+        )
       offered = list
       if (same) return
+      keys = actionKeys(list)
       buttons.replaceChildren(
         ...list.map(({ label }, i) => {
           const button = document.createElement('button')
@@ -156,6 +169,7 @@ export function createHud(
           button.className = 'hud-action'
           button.dataset.icon = actionIcon(label)
           button.textContent = label
+          if (keys[i]) showKey(button, keys[i])
           button.addEventListener('click', () => {
             offered[i]?.run()
             // Otherwise the space bar would press it again.
@@ -165,6 +179,12 @@ export function createHud(
         }),
       )
     },
+    press(event) {
+      if (notForGame(event)) return false
+      const action = offered[keys.indexOf(event.key.toUpperCase())]
+      action?.run()
+      return !!action
+    },
     teleport: (go) => (village.go = go),
     hideHelp: () => (tip.hidden = true),
     remove() {
@@ -172,6 +192,7 @@ export function createHud(
       removePhone()
       removeApp()
       removeSwitch()
+      removeKey()
       pad.remove()
       village.remove()
       hud.remove()

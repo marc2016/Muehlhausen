@@ -771,17 +771,13 @@ export class MapScene extends Scene {
 
     this.input.addPointer(1)
     this.keys = walkKeys(this.input)
-    this.input.keyboard!.on('keydown-E', this.act, this)
-    this.input.keyboard!.on('keydown-F', this.couple, this)
     this.input.keyboard!.on('keydown-SPACE', this.jump, this)
-    this.input.keyboard!.on('keydown-H', this.horn, this)
-    this.input.keyboard!.on('keydown-L', this.flash, this)
-    this.input.keyboard!.on('keydown-G', this.lever, this)
     this.input.keyboard!.on('keydown-T', this.grip, this)
     this.input.keyboard!.on('keyup-T', this.letGo, this)
     // Whoever leaves the page may let go of the key unseen.
     addEventListener('blur', this.letGo)
     this.input.keyboard!.on('keydown-Z', this.openCamp, this)
+    this.input.keyboard!.on('keydown', this.doKey, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
     this.hud = createHud(this.help(), (by) => this.zoom(by), {
@@ -1811,27 +1807,36 @@ export class MapScene extends Scene {
     if (coupling)
       list.push({
         label: COUPLING[coupling],
+        key: 'F',
         button: 'L1',
         run: () => this.couple(),
       })
     if (fleet.walkable)
       list.push({
         label: 'Nach hinten',
+        key: 'F',
         button: 'A',
         run: () => this.liveIn(true),
       })
     const { lever } = fleet
     if (lever)
-      list.push({ label: LEVER[lever], button: 'A', run: () => this.lever() })
+      list.push({
+        label: LEVER[lever],
+        key: 'G',
+        button: 'A',
+        run: () => this.lever(),
+      })
     const horn = fleet.driven && HORNS[fleet.driven.kind]
     if (horn)
       list.push({
         label: HORN_LABELS[horn] ?? 'Hupen',
+        key: 'H',
         button: 'R1',
         run: () => this.horn(),
       })
     if (fleet.canFlash)
       list.push({
+        key: 'L',
         label: fleet.driven!.blue ? 'Blaulicht aus' : 'Blaulicht an',
         button: 'A',
         run: () => fleet.flash(),
@@ -1840,11 +1845,17 @@ export class MapScene extends Scene {
     if (flight)
       list.push({
         label: FLIGHT[flight],
+        key: ' ',
         button: 'A',
         run: () => this.jump(),
       })
     if (fleet.canJump)
-      list.push({ label: 'Springen', button: 'A', run: () => fleet.jump() })
+      list.push({
+        label: 'Springen',
+        key: ' ',
+        button: 'A',
+        run: () => fleet.jump(),
+      })
     if (!fleet.ridden && this.play.asking)
       for (const yes of [true, false])
         list.push({
@@ -1892,7 +1903,8 @@ export class MapScene extends Scene {
         label: this.verb(),
         // R1 has no room for a long word next to R2.
         button: fleet.ridden ? 'B' : deed ? 'L1' : free(),
-        run: () => (fleet.ridden ? this.act() : this.getIn()),
+        key: fleet.ridden ? 'E' : undefined,
+        run: () => (fleet.ridden ? fleet.stop() : this.getIn()),
       })
     const door = this.home
     if (door && free() !== 'B')
@@ -1925,7 +1937,11 @@ export class MapScene extends Scene {
         run: () => this.pet(),
       })
     if (horseDeeds.length > 1 && free() !== 'B')
-      list.push({ ...horseDeeds[1], button: free() })
+      list.push({
+        ...horseDeeds[1],
+        button: free(),
+        run: () => this.tend(1),
+      })
     if (free() !== 'B' && this.flower)
       list.push({
         label: 'Pflücken',
@@ -1940,7 +1956,12 @@ export class MapScene extends Scene {
       })
     const device = this.handsFree && this.gear.label(this.moment.night > 0.1)
     if (device)
-      list.push({ label: device, button: 'L2', run: () => this.useGear() })
+      list.push({
+        label: device,
+        key: 'T',
+        button: 'L2',
+        run: () => this.useGear(),
+      })
     // The stick alone flies a helicopter.
     this.hud!.actions(list, !!fleet.driven && !flight)
   }
@@ -1951,13 +1972,13 @@ export class MapScene extends Scene {
       stop = { button: 'B', run: () => camping.stop() } as const
     this.hud!.actions(
       camping.asleep
-        ? [{ ...stop, label: 'Aufstehen', button: 'A' }]
+        ? [{ ...stop, label: 'Aufstehen', button: 'A', key: 'E' }]
         : camping.food
           ? [
               { label: 'Rösten', button: 'A', elsewhere: true, run: () => {} },
               { ...stop, label: 'Abbrechen', elsewhere: true },
             ]
-          : [{ ...stop, label: 'Abbrechen' }],
+          : [{ ...stop, label: 'Abbrechen', key: 'E' }],
     )
   }
 
@@ -2183,10 +2204,6 @@ export class MapScene extends Scene {
 
   private lever() {
     if (this.fleet.pullLever()) sound.effect('couple')
-  }
-
-  private flash() {
-    this.fleet.flash()
   }
 
   /** Nobody uses a device while driving or sitting. */
@@ -2488,38 +2505,16 @@ export class MapScene extends Scene {
   }
 
   private couple() {
-    if (this.fleet.walkable) return this.liveIn(true)
-    if (this.home) return this.moveInto(this.home)
-    // On foot this key does the second thing: let go beside a trailer, or pet a horse.
-    if (this.handsFree) {
-      // What the key E does not do here
-      const loading = this.loadings(),
-        other = loading[0]?.first ? loading[1] : loading[0]
-      if (other) return this.stow(other)
-      if (this.horses.deeds(this.man).length > 1) this.tend(1)
-      else if (!this.horses.leading) this.pet()
-      return
-    }
     if (this.fleet.coupling) sound.effect('couple')
     this.fleet.couple()
   }
 
-  private act() {
-    if (this.fleet.ridden) this.fleet.stop()
-    else if (this.camping.asleep) this.camping.stop()
-    else if (this.camping.busy || this.brewing.busy) return
-    else if (this.sitting) this.getUp()
-    else if (this.jobs.deed) this.jobs.deed.run()
-    else if (this.horses.leading) this.tend()
-    else if (this.loadings()[0]?.first) this.stow(this.loadings()[0])
-    else if (this.regular || this.fleet.near(this.man)) this.getIn()
-    else if (this.loadings()[0]) this.stow(this.loadings()[0])
-    else if (this.horses.deeds(this.man).length) this.tend()
-    else if (this.deeds[0]) this.deed(0)
-    else if (this.seat) this.sit()
-    else if (this.life.pettable(this.man)) this.pet()
-    else if (this.flower) this.pickFlower()
-    else if (this.handsFree) this.gathering.putDown()
+  private doKey(event: KeyboardEvent) {
+    // These have handlers of their own, because they also count while held or in the air.
+    if (['t', 'T', ' '].includes(event.key)) return
+    if (this.hud!.press(event) || event.repeat) return
+    // In the air there is no button for it: the helicopter lands first.
+    if (event.key.toLowerCase() === 'e' && this.fleet.flying) this.fleet.stop()
   }
 
   private get sitting() {
@@ -2676,7 +2671,7 @@ export class MapScene extends Scene {
         : 'Das Pferd läuft mit. E: loslassen, hinten an einem Pferdeanhänger einladen'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. P: Handy. J: Aufgaben. K: Job übernehmen. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln, Blumen pflücken. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. P: Handy. J: Aufgaben. K: Job übernehmen. N: Karte. T: Gerät aus der Tasche. Z: Zelt. Was du an einem Ort tun kannst, steht mit seiner Taste rechts unten, zum Beispiel E: streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -2777,6 +2772,7 @@ export class MapScene extends Scene {
       night: this.moment.night > 0.5,
       stamina: this.stamina,
       offer,
+      press: (event) => void this.hud!.press(event),
       shop: this.play,
       cellar: this.cellar(),
     }
@@ -3661,12 +3657,7 @@ export class MapScene extends Scene {
   private close() {
     this.events.off(Scenes.Events.WAKE, this.comeOut, this)
     this.scale.off(Scale.Events.RESIZE, this.resize, this)
-    this.input.keyboard?.off('keydown-E', this.act, this)
-    this.input.keyboard?.off('keydown-F', this.couple, this)
     this.input.keyboard?.off('keydown-SPACE', this.jump, this)
-    this.input.keyboard?.off('keydown-H', this.horn, this)
-    this.input.keyboard?.off('keydown-L', this.flash, this)
-    this.input.keyboard?.off('keydown-G', this.lever, this)
     this.input.keyboard?.off('keydown-T', this.grip, this)
     this.input.keyboard?.off('keyup-T', this.letGo, this)
     removeEventListener('blur', this.letGo)
@@ -3715,6 +3706,7 @@ export class MapScene extends Scene {
     this.dark.remove()
     closeAccount()
     closeBuilder()
+    this.input.keyboard?.off('keydown', this.doKey, this)
     this.input.keyboard?.off('keydown', this.zoomKey, this)
     this.input.off('wheel', this.zoomWheel, this)
     this.hud?.remove()

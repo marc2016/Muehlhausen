@@ -31,7 +31,7 @@ export function showStars(random: () => number = Math.random): () => void {
   panel.setAttribute('aria-label', 'Sternenhimmel')
   panel.innerHTML = `<canvas aria-hidden="true"></canvas>
     <p role="status">Siehst du den Großen Wagen?</p>
-    <button type="button" data-icon="back">Zurück</button>`
+    <button type="button" data-icon="back" data-key="Esc">Zurück</button>`
   const canvas = panel.querySelector('canvas')!,
     g = canvas.getContext('2d')!,
     text = panel.querySelector('p')!,

@@ -1,4 +1,5 @@
 import { session, users } from '../account/account'
+import { showKey } from '../map/action-keys'
 import { addApp } from '../phone/apps'
 import { onPhone } from '../phone/case'
 import { sheet } from '../sheet'
@@ -68,8 +69,7 @@ export function createChat(
   fresh.className = 'chat-new'
   fresh.setAttribute('role', 'status')
   way.className = 'notes-open'
-  way.title = 'Chat (Eingabetaste)'
-  way.setAttribute('aria-keyshortcuts', 'Enter')
+  showKey(way, 'Enter')
 
   const field = () => sheetOpen!.find<HTMLInputElement>('input'),
     title = () => (chat.unread ? `Chat (${chat.unread})` : 'Chat')

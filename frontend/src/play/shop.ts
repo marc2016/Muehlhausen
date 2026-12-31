@@ -50,10 +50,10 @@ export function createShopPanel({
   const root = document.createElement('div')
   root.className = 'play'
   root.innerHTML = `
-    <div class="play-bag shop" role="dialog" aria-labelledby="shop-shelf" hidden>
+    <div class="play-bag shop" tabindex="-1" role="dialog" aria-labelledby="shop-shelf" hidden>
       <header><strong id="shop-shelf"></strong><span class="shop-coins"></span></header>
       <div class="shop-goods"></div>
-      <footer><span role="status"></span><button type="button" class="shop-close" data-icon="check">Fertig</button></footer>
+      <footer><span role="status"></span><button type="button" class="shop-close" data-key="Esc" data-icon="check">Fertig</button></footer>
     </div>`
   const get = (selector: string) => root.querySelector<HTMLElement>(selector)!,
     dialog = get('.shop'),
@@ -143,6 +143,8 @@ export function createShopPanel({
     )
     refresh()
     dialog.scrollTop = 0
+    // From here the Tab key goes to the goods.
+    dialog.focus({ preventScroll: true })
   }
   // Otherwise the space bar would buy once more instead of jumping.
   root.addEventListener('click', (event) => {

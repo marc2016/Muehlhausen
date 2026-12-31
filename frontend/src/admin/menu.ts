@@ -1,3 +1,4 @@
+import { shortcut } from '../map/action-keys'
 import { addApp } from '../phone/apps'
 import { sheet } from '../sheet'
 
@@ -40,6 +41,7 @@ export function createAdminMenu(box: Element, parts: Part[]): () => void {
     open()
   }
   box.append(button)
+  const removeKey = shortcut(button, 'O')
   const removeApp = addApp({
     id: 'admin',
     colour: '#3c4250',
@@ -52,6 +54,7 @@ export function createAdminMenu(box: Element, parts: Part[]): () => void {
   return () => {
     close()
     button.remove()
+    removeKey()
     removeApp()
   }
 }
