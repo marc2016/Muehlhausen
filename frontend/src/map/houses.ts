@@ -284,7 +284,7 @@ export interface Roof {
 }
 /** The roof of a building, or null where nobody gets a present. */
 export function roofOf(b: Building, id: number): Roof | null {
-  if (b.wing) return null
+  if (b.wing || b.look) return null
   const left = b.x * 8,
     foot = (b.y + b.h) * 8
   if (b.form === 'garage' || b.form === 'halle') {
@@ -730,8 +730,26 @@ export function goalFrame(u: number, v: number) {
 }
 /* Things in gardens and streets; the last row is the ground */
 /** Draws a thing into its upper left corner and returns its width and height. */
-type Draw = (g: Ctx, S: Season, sn: boolean) => number[]
+export type Draw = (g: Ctx, S: Season, sn: boolean) => number[]
 export const PROPS: Record<string, Draw> = {
+  /** A wheel with twigs on a pole, as people put it up for storks. */
+  stork_nest(g: Ctx, _S: Season, sn: boolean) {
+    R(g, 13, 13, 3, 53, '#7a5a3c')
+    R(g, 13, 13, 1, 53, '#9a7850')
+    line(g, 6, 13, 13, 22, 1, '#6a4c30')
+    line(g, 22, 13, 15, 22, 1, '#6a4c30')
+    R(g, 4, 11, 21, 2, '#5f4630')
+    disc(g, 14, 8, 13, 4, '#6d5236')
+    for (let i = 0; i < 46; i++) {
+      const x = 1 + hash(i, 1, 5) * 23,
+        y = 5 + hash(i, 2, 5) * 6,
+        c = ['#8f7048', '#4f3a26', '#a88858', '#7a5c3a'][i % 4]
+      line(g, x, y, x + 4, y + (hash(i, 3, 5) - 0.5) * 3, 0.5, c)
+    }
+    disc(g, 14, 5.5, 9, 1.5, sn ? '#eef4fb' : '#4a3826')
+    if (sn) R(g, 5, 11, 19, 0.5, '#eef4fb')
+    return [28, 66]
+  },
   flowerbed(g: Ctx, S: Season, sn: boolean) {
     disc(g, 13, 10, 13, 5, sn ? '#cddcec' : '#6d4a30')
     if (S.fl)
@@ -1330,7 +1348,7 @@ const letters = (
     )
   return w / 2
 }
-const label = (
+export const label = (
   g: Ctx,
   s: string,
   x: number,

@@ -232,7 +232,11 @@ const SHRUBBY: Partial<Record<Habitat, number>> = {
 /** Units between two places where something may grow. */
 const STEP = 11
 
-function choose<T>(mix: readonly (readonly [T, number])[], r: number): T {
+/** One of a mix by the shares of its parts; `r` is from 0 to 1. */
+export function choose<T>(
+  mix: readonly (readonly [T, number])[],
+  r: number,
+): T {
   let left = r * mix.reduce((sum, [, share]) => sum + share, 0)
   for (const [one, share] of mix) if ((left -= share) < 0) return one
   return mix[0][0]

@@ -1,0 +1,310 @@
+import type { Side } from '../map/player'
+import type { Effect } from '../sound/effects'
+import { type Catch, CATCHES, FISH } from './catches'
+
+/** The devices in the bag. Messages name them by their place here. */
+export const DEVICES = [
+  'torch',
+  'binoculars',
+  'camera',
+  'detector',
+  'rod',
+  'net',
+  'kite',
+  'sparkler',
+] as const
+export type Device = (typeof DEVICES)[number]
+
+export const NAMES: Record<Device, string> = {
+  torch: 'Taschenlampe',
+  binoculars: 'Fernglas',
+  camera: 'Fotoapparat',
+  detector: 'Metallsucher',
+  rod: 'Angel',
+  net: 'Kescher',
+  kite: 'Drachen',
+  sparkler: 'Wunderkerze',
+}
+
+/** What others see of a player's devices. */
+export interface GearSeen {
+  /** The number of the device in hand. */
+  held?: number
+  /** Is it in use? */
+  on?: true
+  /** Is the torch on? */
+  lamp?: true
+}
+
+export interface Place {
+  x: number
+  y: number
+}
+interface Standing extends Place {
+  side: Side
+}
+
+/** What the devices need from the village. */
+export interface Surroundings {
+  say(text: string, caught?: Catch): void
+  sound(effect: Effect, volume?: number): void
+  /** Is there open water? */
+  water(x: number, y: number): boolean
+  /** How far it is to the nearest thing not found yet, or Infinity. */
+  find(): number
+  /** Takes an insect near this place out of the air. */
+  insect(x: number, y: number, reach: number): Catch | null
+  winter(): boolean
+  /** Keeps something that was caught. */
+  keep(what: Catch): void
+  photograph(): void
+}
+
+/** The detector notices things from so many units away: 60 metres. */
+export const RANGE = 480
+/** So far one sees with the binoculars, and so fast the view moves. */
+const SIGHT = 400
+const PAN = 260
+/** Seconds that a sparkler burns, a swing takes, and a fish stays on the hook. */
+const BURN = 30
+const SWING = 0.35
+const BITE = 1.6
+
+/** The direction in which a side looks. */
+export const AHEAD: Record<Side, readonly [number, number]> = {
+  0: [0, 1],
+  1: [-1, 0],
+  2: [1, 0],
+  3: [0, -1],
+}
+
+/** Where the float lands: the nearest open water in front, up to nine metres away. */
+export function castAt(
+  water: (x: number, y: number) => boolean,
+  { x, y, side }: Standing,
+): Place | null {
+  const [u, v] = AHEAD[side]
+  for (let far = 14; far <= 72; far += 4)
+    for (const turn of [0, 0.35, -0.35, 0.7, -0.7]) {
+      const a = Math.atan2(v, u) + turn,
+        at = { x: x + Math.cos(a) * far, y: y + Math.sin(a) * far }
+      if (water(at.x, at.y)) return at
+    }
+  return null
+}
+
+/** Seconds between two beeps of the detector, or Infinity where it is silent. */
+export const beepEvery = (far: number) =>
+  far > RANGE ? Infinity : 0.12 + 1.2 * (far / RANGE)
+
+/** The device in the player's hand and what it does. */
+export class Gear {
+  held: Device | null = 'torch'
+  lamp = false
+  on = false
+  /** Where the player looks with the binoculars, seen from the figure. */
+  readonly gaze = { x: 0, y: 0 }
+  float: Place | null = null
+  /** Does a fish pull? */
+  biting = false
+  private readonly around: Surroundings
+  private readonly random: () => number
+  /** Seconds until the device does the next thing by itself. */
+  private wait = 0
+  private stood: Place = { x: 0, y: 0 }
+  private near = false
+
+  constructor(around: Surroundings, random: () => number = Math.random) {
+    this.around = around
+    this.random = random
+  }
+
+  take(device: Device | null) {
+    if (device === this.held) return
+    this.stop()
+    this.held = device
+  }
+
+  /** What the button says, or null if there is nothing to do. */
+  label(dark: boolean): string | null {
+    const { on } = this
+    switch (this.held) {
+      case 'torch':
+        return this.lamp ? 'Licht aus' : dark ? 'Licht an' : null
+      case 'binoculars':
+        return on ? 'Absetzen' : 'Fernglas'
+      case 'camera':
+        return 'Foto'
+      case 'detector':
+        return on ? 'Sucher aus' : 'Suchen'
+      case 'rod':
+        return this.biting ? 'Anziehen!' : on ? 'Einholen' : 'Auswerfen'
+      case 'net':
+        return 'Fangen'
+      case 'kite':
+        return on ? 'Einholen' : 'Steigen'
+      case 'sparkler':
+        return on ? 'Löschen' : 'Anzünden'
+      default:
+        return null
+    }
+  }
+
+  use(man: Standing) {
+    const { around } = this
+    switch (this.held) {
+      case 'torch':
+        this.lamp = !this.lamp
+        around.sound('switch')
+        break
+      case 'camera':
+        around.sound('shutter')
+        around.photograph()
+        break
+      case 'rod':
+        if (this.on) this.pull()
+        else this.cast(man)
+        break
+      case 'net':
+        if (!this.on) this.swing(man)
+        break
+      case 'binoculars':
+      case 'kite':
+      case 'detector':
+      case 'sparkler':
+        if (this.on) this.stop()
+        else {
+          this.on = true
+          this.wait = this.held === 'sparkler' ? BURN : 0
+          if (this.held === 'sparkler') around.sound('light')
+          if (this.held === 'kite') around.sound('swish')
+          this.near = true
+        }
+    }
+  }
+
+  /** Puts down what is in use; the torch stays as it is. */
+  stop() {
+    this.on = this.biting = false
+    this.float = null
+    this.gaze.x = this.gaze.y = 0
+  }
+
+  /** Does the player look through the binoculars and therefore stand still? */
+  get looking() {
+    return this.on && this.held === 'binoculars'
+  }
+
+  look(x: number, y: number, seconds: number) {
+    const { gaze } = this
+    gaze.x += x * PAN * seconds
+    gaze.y += y * PAN * seconds
+    const far = Math.hypot(gaze.x, gaze.y)
+    if (far > SIGHT) {
+      gaze.x *= SIGHT / far
+      gaze.y *= SIGHT / far
+    }
+  }
+
+  /** `free` says whether the player is on foot and has a hand free. */
+  update(seconds: number, man: Place, free: boolean) {
+    if (!this.on) return
+    if (!free) return this.stop()
+    this.wait -= seconds
+    if (this.held === 'sparkler' && this.wait <= 0) this.stop()
+    if (this.held === 'net' && this.wait <= 0) this.on = false
+    if (this.held === 'detector') this.search()
+    if (this.held === 'rod') this.fish(man)
+  }
+
+  /** What the others are told, or nothing if there is nothing to see. */
+  get seen(): GearSeen | undefined {
+    const { held, on, lamp } = this
+    if (!held && !lamp) return undefined
+    return {
+      ...(held && { held: DEVICES.indexOf(held) }),
+      ...(on && { on }),
+      ...(lamp && { lamp }),
+    }
+  }
+
+  private search() {
+    const every = beepEvery(this.around.find())
+    if (every === Infinity) {
+      if (this.near) this.around.say('Hier piept nichts. Such woanders weiter.')
+      this.near = false
+      return
+    }
+    this.near = true
+    if (this.wait > 0) {
+      this.wait = Math.min(this.wait, every)
+      return
+    }
+    this.around.sound('beep')
+    this.wait = every
+  }
+
+  private cast(man: Standing) {
+    const { around } = this
+    this.float = castAt((x, y) => around.water(x, y), man)
+    if (!this.float) {
+      around.say('Zum Angeln musst du am Bach stehen und zum Wasser schauen.')
+      return
+    }
+    this.on = true
+    this.stood = { x: man.x, y: man.y }
+    this.wait = this.pause()
+    around.sound('plop')
+  }
+
+  private pause() {
+    return 3 + this.random() * 6
+  }
+
+  private fish(man: Place) {
+    if (Math.hypot(man.x - this.stood.x, man.y - this.stood.y) > 4)
+      return this.stop()
+    if (this.wait > 0) return
+    if (this.biting) {
+      this.around.say('Zu langsam, der Fisch ist weg.')
+      this.wait = this.pause()
+    } else {
+      this.around.sound('splash')
+      this.wait = BITE
+    }
+    this.biting = !this.biting
+  }
+
+  private pull() {
+    const { around, biting } = this
+    this.stop()
+    if (!biting) return
+    const fish = FISH[Math.floor(this.random() * FISH.length)]
+    around.sound('find')
+    around.keep(fish)
+    around.say(
+      fish === 'boot'
+        ? 'Ein alter Stiefel! Den nimmst du mit.'
+        : `${CATCHES[fish].name} gefangen und in die Tasche gesteckt.`,
+      fish,
+    )
+  }
+
+  private swing({ x, y, side }: Standing) {
+    const { around } = this,
+      [u, v] = AHEAD[side]
+    this.on = true
+    this.wait = SWING
+    around.sound('swish')
+    const caught = around.insect(x + u * 16, y - 14 + v * 14, 24)
+    if (caught) {
+      around.sound('find')
+      around.keep(caught)
+      around.say(
+        `${CATCHES[caught].name} gefangen und wieder freigelassen.`,
+        caught,
+      )
+    } else if (around.winter())
+      around.say('Im Winter fliegen keine Schmetterlinge.')
+  }
+}

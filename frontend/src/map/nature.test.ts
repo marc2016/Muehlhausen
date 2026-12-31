@@ -5,7 +5,9 @@ import { plantsOn, treeAt } from './flora'
 import { Insects } from './insects'
 import { type Building, GameMap, M, type World } from './map'
 import { inBloom, WOODY } from './plants'
-import { Bird, birdAt, Duck, Hare, Squirrel, wildlife } from './wildlife'
+import { Bird, birdAt, Flyer, Percher } from './birds'
+import { Life } from './life'
+import { Duck, Fox, Hare, Hedgehog, Hen, Squirrel, wildlife } from './wildlife'
 
 const SIZE = 128
 const SEASONS: SeasonName[] = ['fruehling', 'sommer', 'herbst', 'winter']
@@ -167,14 +169,110 @@ test('birds fly away from the player and from a car', () => {
   expect(other.flying).toBe(true)
 })
 
-test('robins come to the houses in winter, crows stay on the fields', () => {
+test('birds suit the place and the season', () => {
   const near = (season: SeasonName) =>
     Array.from({ length: 100 }, (_, i) =>
       birdAt('grass', true, season, i / 100),
     ).filter((n) => n === 'robin').length
 
   expect(near('winter')).toBeGreaterThan(near('sommer'))
-  expect(birdAt('furrow', false, 'winter', 0.9)).toBe('crow')
+
+  const kinds = (cover: string, homely: boolean, season: SeasonName) =>
+    new Set(
+      Array.from({ length: 200 }, (_, i) =>
+        birdAt(cover, homely, season, i / 200),
+      ),
+    )
+  const field = kinds('furrow', false, 'winter')
+  for (const name of ['crow', 'raven', 'pigeon', 'goose'])
+    expect(field).toContain(name)
+  expect(field).not.toContain('sparrow')
+  expect(kinds('grass', true, 'sommer')).toContain('sparrow')
+  expect(kinds('grass', true, 'sommer')).toContain('pigeon')
+  expect(kinds('grass', true, 'sommer')).not.toContain('bullfinch')
+  expect(kinds('grass', true, 'winter')).not.toContain('starling')
+  expect(kinds('meadow', false, 'sommer')).not.toContain('goose')
+})
+
+test('storks nest on the pole in the warm seasons only', () => {
+  const nest = (season: SeasonName) =>
+    find(
+      country('meadow', season, { things: [['stork_nest', 60, 60]] }),
+      Percher,
+    )
+  const [stork] = nest('sommer')
+  stork.update(0.1, { x: stork.x, y: stork.y, side: 0, step: 0 })
+  expect(stork.name).toBe('stork')
+  expect(stork.flying).toBe(false)
+  expect(stork.height).toBeGreaterThan(50)
+  for (const season of ['herbst', 'winter'] as const) {
+    expect(nest(season)).toHaveLength(0)
+    expect(
+      find(country('meadow', season), Bird).filter((b) => b.name === 'stork'),
+    ).toHaveLength(0)
+  }
+})
+
+test('animals of the day and of the night take turns', () => {
+  const map = (season: SeasonName, night: boolean) => {
+      const m = country('grass', season, {
+        buildings: [house, { ...house, x: 90, y: 50, form: 'scheune' }],
+      })
+      m.setNight(night)
+      return m
+    },
+    day = map('sommer', false),
+    night = map('sommer', true),
+    flyers = (m: GameMap) => new Set(find(m, Flyer).map((f) => f.name))
+
+  expect(find(day, Bird).length).toBeGreaterThan(0)
+  expect(find(night, Bird)).toHaveLength(0)
+  expect(find(day, Hen).filter((h) => h.rooster)).toHaveLength(1)
+  expect(find(night, Hen)).toHaveLength(0)
+  expect(find(day, Hedgehog)).toHaveLength(0)
+  expect(find(night, Hedgehog).length).toBeGreaterThan(0)
+  expect(find(map('winter', true), Hedgehog)).toHaveLength(0)
+  expect(flyers(day)).toContain('swallow')
+  expect(flyers(night)).toEqual(new Set(['bat']))
+  expect(flyers(map('winter', false))).not.toContain('swallow')
+})
+
+test('at nightfall the birds fly off, and night animals come out of view', () => {
+  const map = country('grass', 'sommer', { buildings: [house] }),
+    life = new Life(map, map, () => 0.5),
+    man = { x: 5000, y: 5000, side: 0, step: 0 } as const,
+    view = { x: 0, y: 0, w: SIZE * M, h: SIZE * M },
+    of = (Kind: typeof Bird | typeof Hedgehog) =>
+      life.creatures.filter((c) => c instanceof Kind && !c.gone).length
+  life.update(0.1, man, view)
+  expect(of(Bird)).toBeGreaterThan(0)
+  map.setNight(true)
+  for (let i = 0; i < 60; i++) life.update(0.1, man, view)
+  expect(of(Bird)).toBe(0)
+  expect(of(Hedgehog)).toBe(0)
+  // Close by, but no longer in view
+  const [{ y }] = find(map, Hedgehog)
+  life.update(0.1, man, { ...view, y: y + 80 })
+  expect(of(Hedgehog)).toBeGreaterThan(0)
+})
+
+test('a hedgehog rolls up instead of running away', () => {
+  const map = country('grass', 'sommer', { buildings: [house] })
+  map.setNight(true)
+  const [one] = find(map, Hedgehog),
+    { x, y } = one
+  for (let i = 0; i < 50; i++)
+    one.update(0.1, { x: x + 10, y, side: 0, step: 0 })
+  expect([one.x, one.y]).toEqual([x, y])
+  expect(one.look()).toContain('ball')
+})
+
+test('a fox runs away from the player', () => {
+  const map = country(),
+    fox = new Fox(map, () => 0.5, { x: 60 * M, y: 50 * M }, 0),
+    man = { x: fox.x + 30, y: fox.y, side: 0, step: 0 } as const
+  for (let i = 0; i < 30; i++) fox.update(1 / 30, man)
+  expect(fox.distance(man)).toBeGreaterThan(80)
 })
 
 test('ducks stay on the water, also when the player comes', () => {
@@ -221,17 +319,21 @@ test('insects fly in the warm seasons only and stay near their places', () => {
     },
     man = { x: 320, y: 200 },
     insects = new Insects(),
-    live = (season: SeasonName) => {
+    live = (season: SeasonName, dark = false) => {
       for (let i = 0; i < 300; i++)
-        insects.update(1 / 30, season, view, places, man)
+        insects.update(1 / 30, season, view, places, man, dark)
       return new Set(insects.insects.map((i) => i.name))
     }
 
   expect(live('winter').size).toBe(0)
+  expect(live('sommer', true)).toEqual(new Set(['firefly']))
+  expect(live('winter', true).size).toBe(0)
   expect(insects.specks).toHaveLength(0)
   expect(live('fruehling')).toEqual(new Set(['butterfly', 'bee']))
   expect(live('sommer')).toEqual(new Set(['butterfly', 'bee', 'dragonfly']))
   for (const { name, y } of insects.insects)
     expect(Math.abs(y - (name === 'dragonfly' ? 300 : 100))).toBeLessThan(120)
   expect(live('winter').size).toBe(0)
+  expect(live('sommer', true)).toEqual(new Set(['firefly']))
+  expect(live('herbst', true).size).toBe(0)
 })

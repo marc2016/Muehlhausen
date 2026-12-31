@@ -5,11 +5,27 @@ import { closeAccount, wantsAdmin } from './account/panel'
 import { LookAround, lookPart, RISE } from './admin/look'
 import { createAdminMenu } from './admin/menu'
 import { timePart } from './admin/time'
+import { weatherPart } from './admin/weather'
+import { closeBuilder } from './avatar/builder'
+import { own } from './avatar/own'
 import { direction, held, moves, type Keys, walkKeys } from './controls'
 import { meter } from './debug/meter'
 import { createDebug, type Debug } from './debug/panel'
+import { type Camp, POSES } from './camp/camp'
+import { Camping } from './camp/camping'
+import { type Camper, CampView } from './camp/view'
+import { caption } from './gear/album'
+import { castAt, DEVICES, Gear, type GearSeen } from './gear/gear'
+import {
+  frameOf,
+  GearEffects,
+  type Holder,
+  type Paint,
+  sparklerLight,
+} from './gear/effects'
+import { carrying, FEET } from './gear/look'
 import type { HouseScene, Visit } from './HouseScene'
-import { type Canvas, type Look, P, person, SEASONS, shadow } from './map/art'
+import { type Canvas, type Look, SEASONS, shadow } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
 import { type Moment, VillageClock } from './map/calendar'
 import { bubble } from './map/creatures'
@@ -28,23 +44,35 @@ import {
   type Walker,
   walk,
 } from './map/player'
+import { pose } from './map/poses'
+import { drawStrike, Puddles, Rain, Splashes } from './map/rain'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
 import { Service, SPACING } from './map/service'
-import { Snow, snowfall } from './map/snow'
+import { type Brush as Pen, Snow } from './map/snow'
 import { Stamina } from './map/stamina'
 import { Fallen, StreetSnow } from './map/streetsnow'
 import { TextureStore } from './map/textures'
 import { Trains } from './map/trains'
 import { Undergrowth } from './map/undergrowth'
+import {
+  clouded,
+  drift,
+  flashOf,
+  type Strike,
+  strikeAt,
+  thunderAfter,
+  type Weather,
+  weatherAt,
+} from './map/weather'
 import { PX, type Zoom, zooms } from './map/zoom'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
 import { Connection } from './online/connection'
-import { type Guest, lookOf, Others } from './online/others'
+import { type Guest, Others } from './online/others'
 import { pedals } from './pad/pedals'
 import { Play } from './play/play'
-import { Ears, HORNS } from './sound/ears'
+import { Ears, footOf, HORNS } from './sound/ears'
 import type { Effect } from './sound/effects'
 import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
@@ -65,13 +93,15 @@ const RUN: Action = {
   elsewhere: true,
   run: () => {},
 }
+/** Fields on which nobody camps. */
+const CROP = new Set(['wheat', 'maize', 'beet', 'furrow', 'pitch'])
 /** Milliseconds of each picture for drawing what a wide view still lacks. */
 const BUDGET = 11
 /** Two fingers have to move this much apart or together for the next step. */
 const PINCH = 1.4
 const IMAGES = ['land', 'edges', 'walks', 'height'] as const
 
-/** What somebody on foot sees by: a little all around, more in front. */
+/** The light of a torch: a little all around, more in front. */
 const torch = ({ x, y, side }: Walker): Lamp[] => [
   { x, y: y - 8, size: 44, strength: 0.5 },
   {
@@ -151,9 +181,30 @@ export class MapScene extends Scene {
   private readonly things = new Map<object, Shown>()
   /** Animals, passers-by and what they say. */
   private readonly living = new Map<object, Shown>()
-  private readonly poses = new Map<string, Canvas>()
+  /** Pictures of figures with a device in hand, by the one without. */
+  private readonly holding = new WeakMap<Canvas, Map<string, Canvas>>()
   private figure!: Shown
   private readonly shadow = shadow()
+  private camping!: Camping
+  private readonly campView = new CampView()
+  private readonly campShown = new Map<object, Shown>()
+  /** The camps in the village by the number of their player; this one's has none. */
+  private camps = new Map<string, Camp>()
+  /** What the map was last told about them. */
+  private campsKnown = ''
+  /** When the fires crackle and the guitars sound again, in seconds. */
+  private heard = { fire: 0, guitar: 0 }
+  private gear!: Gear
+  private readonly gearEffects = new GearEffects()
+  /** Pictures of kites and floats, and what is painted under and above the night. */
+  private readonly aloft = new Map<object, Shown>()
+  private lines!: GameObjects.Graphics
+  private sparks!: GameObjects.Graphics
+  /** The round view through the binoculars. */
+  private lens?: HTMLElement
+  private sizzled = 0
+  /** Is a picture being taken? */
+  private shooting = false
   private stamina = new Stamina()
   private bar!: GameObjects.Graphics
   private overview!: Shown
@@ -181,7 +232,18 @@ export class MapScene extends Scene {
   private readonly flying = new Map<object, Shown>()
   private readonly said = new Map<string, Canvas>()
   private readonly snow = new Snow()
-  private snowing = 0
+  private readonly rain = new Rain()
+  private readonly splashes = new Splashes()
+  private puddles!: Puddles
+  private readonly filled = new Map<object, Shown>()
+  /** What the player sees; it follows what the weather is meant to be. */
+  private weather!: Weather
+  private meant!: Weather
+  /** The last stroke of lightning, and whether its thunder was heard. */
+  private strike: (Strike & { heard: boolean }) | null = null
+  /** How the player trod last, to spray water from puddles. */
+  private tread = { foot: 0, up: false }
+  private wetGround!: GameObjects.Graphics
   private flakes!: GameObjects.Graphics
   private dark!: Darkness
   private glow!: GameObjects.Graphics
@@ -222,6 +284,8 @@ export class MapScene extends Scene {
       this.pixels(name),
     )
     this.moment = this.clock.moment()
+    this.meant = this.forecast()
+    this.weather = { ...this.meant }
     const world = this.cache.json.get('world') as World
     this.map = new GameMap(
       // Parked cars can be driven, so they are not part of the map.
@@ -232,11 +296,42 @@ export class MapScene extends Scene {
     )
     const { start } = this.map.world
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
-    this.play = new Play(this.map, this.man)
+    this.gear = new Gear({
+      say: (text, what) => this.play.say(text, what),
+      sound: (effect, volume) => sound.effect(effect, volume),
+      water: (x, y) => this.openWater(x, y),
+      find: () => this.play.nearestFind(),
+      insect: (x, y, reach) => this.undergrowth.catch(x, y, reach),
+      winter: () => this.moment.season === 'winter',
+      keep: (what) => this.play.caught(what),
+      photograph: () => this.photograph(),
+    })
+    this.play = new Play(
+      this.map,
+      this.man,
+      (device) => this.gear.take(device),
+      () => this.openCamp(),
+    )
+    this.camping = new Camping({
+      map: this.map,
+      man: this.man,
+      game: () => this.play.game,
+      keep: () => this.play.keep(),
+      say: (text, picture) => this.play.tell(text, picture),
+      sound: (effect, volume) => sound.effect(effect, volume),
+      free: (x, y) => this.campable(x, y),
+      others: () => this.campsOfOthers(),
+      night: () => this.moment.night > 0.5,
+      rest: (seconds) => this.stamina.rest(seconds),
+      holding: () => held.a,
+    })
+    this.campsKnown = ''
     this.store = new TextureStore(this.textures)
-    this.figure = this.show(this.picture(P.du, this.man), 0, 0)
+    this.figure = this.show(this.picture(own.look, this.man), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
     this.current = this.add.graphics().setDepth(-0.5)
+    this.wetGround = this.add.graphics().setDepth(-0.4)
+    this.puddles = new Puddles(this.map)
     this.showOverview()
     this.undergrowth = new Undergrowth(
       this,
@@ -247,6 +342,7 @@ export class MapScene extends Scene {
     this.fleet = new Fleet(this, this.store, this.map, world)
     this.fields = new Fields(this.map)
     this.fieldsView = new FieldsView(this, this.store, this.fields)
+    this.map.setNight(this.moment.night > 0.5)
     this.life = new Life(this.map, this.fleet)
     this.trains = new Trains(this.map)
     this.fallen = new Fallen(this.clock)
@@ -257,6 +353,8 @@ export class MapScene extends Scene {
     // Above everything on the ground: the night and the lights in it.
     this.dark = new Darkness(this, 2e6)
     this.flakes = this.add.graphics().setDepth(2e6 + 0.5)
+    this.lines = this.add.graphics().setDepth(1.55e6)
+    this.sparks = this.add.graphics().setDepth(2e6 + 2)
     this.glow = this.add
       .graphics()
       .setDepth(2e6 + 1)
@@ -273,6 +371,8 @@ export class MapScene extends Scene {
     this.input.keyboard!.on('keydown-H', this.horn, this)
     this.input.keyboard!.on('keydown-L', this.flash, this)
     this.input.keyboard!.on('keydown-G', this.lever, this)
+    this.input.keyboard!.on('keydown-T', this.useGear, this)
+    this.input.keyboard!.on('keydown-Z', this.openCamp, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
     this.hud = createHud(this.help(), (by) => this.zoom(by))
@@ -291,6 +391,7 @@ export class MapScene extends Scene {
           this.clock.hear(news)
           this.nextLook = 0
         },
+        (looks) => this.others.dress(looks),
       )
     if (wantsAdmin()) this.play.account()
     this.removeNotes = createNotes(
@@ -310,9 +411,16 @@ export class MapScene extends Scene {
     if (!this.hud) return
     this.until = performance.now() + BUDGET
     this.zoomFingers()
-    const [x, y] = this.lookAround(delta) ?? direction(this.input, this.keys)
+    let [x, y] = this.lookAround(delta) ?? direction(this.input, this.keys)
     if (x || y || (this.fleet.driven && held.gas)) this.hud.hideHelp()
+    this.knowCamps()
     this.settle()
+    this.camping.update(Math.min(0.1, delta / 1000))
+    this.gear.update(Math.min(0.1, delta / 1000), this.man, this.handsFree)
+    if (this.gear.looking) {
+      this.gear.look(x, y, Math.min(0.1, delta / 1000))
+      x = y = 0
+    }
     const pace = this.stamina.update(
       Math.min(0.1, delta / 1000),
       !this.fleet.driven && !this.sitting && moves(x, y),
@@ -344,16 +452,27 @@ export class MapScene extends Scene {
       this.fleet,
       this.life.creatures,
       this.moment,
+      {
+        rain: this.weather.rain,
+        puddle: (x, y) => this.inPuddle(x, y),
+      },
     )
     this.ears.rail(this.trains, this.man)
     this.online?.send({
       ...this.man,
       ride: this.fleet.ride,
+      gear: this.gearSeen,
+      camp: this.camping.own,
+      pose: this.camping.pose,
       jump: jumping(this.man) || undefined,
     })
-    this.drawFigure(this.figure, P.du, this.man)
+    this.drawFigure(this.figure, own.look, this.man, this.gearSeen)
+    this.fleet.wear(own.look)
     this.drawStamina()
-    this.figure.image.setVisible(!this.fleet.driven)
+    // Whoever takes a picture is not in it.
+    this.figure.image.setVisible(
+      !this.fleet.driven && !this.shooting && !this.camping.asleep,
+    )
     this.walkers = this.others.at(performance.now())
     this.drawGuests()
     this.follow()
@@ -369,6 +488,7 @@ export class MapScene extends Scene {
       [...this.life.view(), ...trains, ...service, ...this.shadows()],
       this.living,
     )
+    this.drawCamps(time / 1000)
     this.drawSanta(delta)
     meter.mark('Tiere und Passanten')
     this.drawGround()
@@ -385,7 +505,8 @@ export class MapScene extends Scene {
       this.man,
     )
     meter.mark('Häuser und Dinge')
-    this.drawSnow(delta)
+    this.drawWeather(delta)
+    this.drawGear(time / 1000, Math.min(0.1, delta / 1000))
     this.drawLights(delta)
     meter.mark('Licht, Wasser, Schnee')
     this.hud.around(this.map, this.spot.x, this.spot.y, this.signs())
@@ -442,6 +563,10 @@ export class MapScene extends Scene {
     )
     this.removeMenu = createAdminMenu(document.querySelector('.hud-place')!, [
       lookPart(() => this.beginLook()),
+      weatherPart(this.clock, () => {
+        this.nextLook = 0
+        return this.forecast()
+      }),
       timePart(this.clock, () => (this.nextLook = 0)),
       this.debug.part,
     ])
@@ -489,8 +614,8 @@ export class MapScene extends Scene {
     const before = this.moment
     this.moment = this.clock.moment()
     const { season, advent, greeting, time } = this.moment
-    this.snowing = snowfall(this.clock.now(), season)
-    this.hud!.day(`${SEASONS[season].n} · ${time}`, greeting)
+    this.meant = this.forecast()
+    this.hud!.day(SEASONS[season].n, time, greeting)
     sound.play(season)
     if (season === before.season && advent === before.advent) return
     this.map.setSeason(season, advent)
@@ -543,8 +668,9 @@ export class MapScene extends Scene {
 
   /** All that shines in the dark. */
   private lamps(): Lamp[] {
-    const { view, moment, fleet, man } = this
-    if (!moment.night) return []
+    const { view, fleet, man } = this,
+      { gloom } = this
+    if (!gloom) return []
     const lamps = [
       // Under a street lamp, but above what is in view.
       ...this.map.lamps(
@@ -557,27 +683,126 @@ export class MapScene extends Scene {
       ...fleet.headlights(),
       ...this.trains.lamps(),
       ...(this.service?.lamps() ?? []),
+      ...this.campView.lamps(
+        this.camps,
+        this.campers(),
+        performance.now() / 1000,
+      ),
     ]
     for (const [id, walker] of [[null, man], ...this.walkers] as const) {
       if (id === null ? fleet.driven : this.seated.has(id)) continue
-      lamps.push(...torch(walker))
+      const gear = id === null ? this.gearSeen : (walker as Guest).gear
+      if (gear?.lamp) lamps.push(...torch(walker))
+      // Without a torch one still sees oneself.
+      else if (id === null)
+        lamps.push({ x: man.x, y: man.y - 12, size: 34, strength: 0.35 })
+      if (gear && this.handsOf(walker))
+        lamps.push(...sparklerLight(walker, gear, performance.now() / 1000))
     }
     return lamps.map((lamp) => ({
       ...lamp,
-      strength: (lamp.strength ?? 1) * moment.night,
+      strength: (lamp.strength ?? 1) * gloom,
     }))
   }
 
-  /** Falling snow, and the duller light that comes with it. */
-  private drawSnow(delta: number) {
-    const { view, flakes, snowing, moment } = this
+  /** What the weather is meant to be now. */
+  private forecast(): Weather {
+    const { clock, moment } = this
+    return weatherAt(clock.steady(), moment.season, clock.chosen, clock.real())
+  }
+
+  /** How dark it is, from 0 to 1: at night, and by day in a thunderstorm. */
+  private get gloom() {
+    return Math.max(this.moment.night, 0.6 * this.weather.storm)
+  }
+
+  private inPuddle(x: number, y: number) {
+    return this.weather.wet > 0.3 && this.puddles.at(x, y)
+  }
+
+  private drawWeather(delta: number) {
+    const { weather, flakes, splashes, view, wetGround } = this,
+      seconds = Math.min(0.1, delta / 1000),
+      grain = this.steps[0].size / this.cameras.main.zoom,
+      pixel = 1 / PX,
+      pen =
+        (on: GameObjects.Graphics, strength = 1): Pen =>
+        (x, y, w, h, colour, alpha) =>
+          on
+            .fillStyle(colour, alpha * strength)
+            .fillRect(this.snap(x), this.snap(y), w * PX, h * PX)
+    drift(weather, this.meant, delta / 1000)
     flakes.clear()
+    wetGround.clear()
+    this.drawSnow(seconds, grain)
+    this.drawPuddles()
+    this.lighten()
+    // At night the drops only catch a little light.
+    const falling = pen(flakes, 1 - 0.45 * this.moment.night)
+    splashes.update(seconds, view)
+    splashes.drawSpray(pixel, falling)
+    if (!weather.rain) return
+    if (this.coarse <= 2) splashes.draw(weather.rain, pixel, pen(wetGround))
+    const wind = 0.12 + 0.16 * weather.rain + 0.27 * weather.storm
+    this.rain.update(seconds, view, grain, wind)
+    this.rain.draw(view, grain, weather.rain, wind, pixel, falling)
+  }
+
+  /** Water on the streets, and what sprays from it under the feet of the player. */
+  private drawPuddles() {
+    const { weather, filled, man, tread } = this,
+      seen = weather.wet > 0 && this.coarse <= 4
+    this.drawMoving(seen ? this.puddles.view(this.view, -0.6) : [], filled)
+    for (const { image } of filled.values())
+      image.setAlpha(0.85 * Math.min(1, weather.wet * 1.5))
+    const foot = footOf(man),
+      up = jumping(man),
+      landed = tread.up && !up
+    if (
+      !this.fleet.driven &&
+      (landed || (foot && foot !== tread.foot && !up)) &&
+      this.inPuddle(man.x, man.y)
+    )
+      this.splashes.burst(man.x, man.y, landed ? 1 : 0.1)
+    this.tread = { foot, up }
+  }
+
+  /** Lightning, and the thunder that follows it. */
+  private lighten() {
+    if (this.weather.storm < 0.4) {
+      this.strike = null
+      return
+    }
+    const now = this.clock.real(),
+      strike = strikeAt(now)
+    // Whoever comes later does not hear the thunder of a stroke long ago.
+    if (strike && strike.id !== this.strike?.id && now - strike.at < 1000)
+      this.strike = { ...strike, heard: false }
+    const last = this.strike
+    if (!last || last.heard || now < last.at + thunderAfter(last)) return
+    last.heard = true
+    const pan = last.u * 1.2 - 0.6
+    if (last.far < 0.35) sound.effect('crack', 0.9 - last.far, pan)
+    sound.effect('thunder', 1 - 0.6 * last.far, pan)
+  }
+
+  /** How bright the lightning is now, from 0 to 1. */
+  private get flare() {
+    const { strike } = this
+    return strike
+      ? flashOf(this.clock.real() - strike.at) * (1 - 0.6 * strike.far)
+      : 0
+  }
+
+  /** Falling snow, and the duller light that comes with it. */
+  private drawSnow(seconds: number, grain: number) {
+    const { view, flakes, moment } = this,
+      snowing = this.weather.snow
     if (!snowing) return
-    const grain = this.steps[0].size / this.cameras.main.zoom
     flakes
       .fillStyle(0x4d6285, 0.2 * snowing * (1 - moment.night))
       .fillRect(view.x * PX, view.y * PX, view.w * PX, view.h * PX)
-    this.snow.update(Math.min(0.1, delta / 1000), view, grain)
+    this.snow.update(seconds, view, grain)
     this.snow.draw(view, grain, snowing, 1 / PX, (x, y, w, h, colour, alpha) =>
       flakes
         .fillStyle(colour, alpha * (1 - 0.4 * moment.night))
@@ -588,9 +813,14 @@ export class MapScene extends Scene {
   /** Night, street lamps and fireworks. */
   private drawLights(delta: number) {
     const { view, glow, moment } = this,
-      { night } = moment
-    this.dark.draw(view, moment.light, this.lamps())
-    this.map.setNight(night > 0.5)
+      { night } = moment,
+      { flare } = this
+    this.dark.draw(
+      view,
+      clouded(moment.light, this.weather, flare * 0.6),
+      this.lamps(),
+    )
+    this.map.setNight(night > 0.5, this.gloom > 0.5)
     glow.clear()
     // By day the sparks would vanish in the bright snow if they only added light.
     glow.setBlendMode(night > 0.5 ? BlendModes.ADD : BlendModes.NORMAL)
@@ -616,6 +846,18 @@ export class MapScene extends Scene {
         )
     this.fireworks.draw(brush)
     this.santa.draw(brush)
+    if (!flare || this.strike!.far > 0.75) return
+    drawStrike(
+      view,
+      this.steps[0].size / this.cameras.main.zoom,
+      this.strike!.u,
+      this.strike!.id,
+      Math.min(1, flare * 1.5),
+      (x, y, w, h, colour, alpha) =>
+        glow
+          .fillStyle(colour, alpha)
+          .fillRect(this.snap(x), this.snap(y), w * PX, h * PX),
+    )
   }
 
   /** A loaded game or an admin may have put the player elsewhere, also inside a vehicle. */
@@ -643,6 +885,12 @@ export class MapScene extends Scene {
   private move(x: number, y: number, seconds: number, pace: number) {
     const { fleet, man } = this
     fall(man, seconds)
+    if (this.camping.asleep) {
+      const still = Math.hypot(x, y) < 0.15
+      if (still) this.settling = false
+      if (still || this.settling) return
+      this.camping.stop()
+    }
     if (this.sitting) {
       const still = Math.hypot(x, y) < 0.15
       if (still) this.settling = false
@@ -657,8 +905,17 @@ export class MapScene extends Scene {
     else ({ x: man.x, y: man.y } = fleet.driven)
   }
 
+  /** Does one of the things that can be done at a camp. */
+  private deed(n: number) {
+    // Whoever still walks lies down all the same.
+    this.settling = true
+    this.gear.stop()
+    this.camping.deeds()[n]?.run()
+  }
+
   /** The buttons do the same as the keys. */
   private offer() {
+    if (this.camping.busy) return this.offerCamp()
     const { fleet, man } = this,
       list: Action[] = [],
       { coupling } = fleet
@@ -715,22 +972,142 @@ export class MapScene extends Scene {
         button: fleet.driven ? 'B' : free(),
         run: () => this.act(),
       })
+    if (!fleet.driven)
+      this.camping.deeds().forEach(({ label }, n) => {
+        const button = free()
+        if (button !== 'B')
+          list.push({ label, button, run: () => this.deed(n) })
+      })
     if (this.sitting)
       list.push({
         label: 'Aufstehen',
         button: free(),
         run: () => this.getUp(),
       })
-    else if (this.seat)
+    else if (this.seat && free() !== 'B')
       list.push({ label: 'Hinsetzen', button: free(), run: () => this.sit() })
-    if (!fleet.driven && this.life.pettable(man))
+    if (!fleet.driven && free() !== 'B' && this.life.pettable(man))
       list.push({
         label: 'Streicheln',
         button: free(),
         run: () => this.pet(),
       })
+    const device = this.handsFree && this.gear.label(this.moment.night > 0.1)
+    if (device)
+      list.push({ label: device, button: 'L2', run: () => this.useGear() })
     // The stick alone flies a helicopter.
     this.hud!.actions(list, !!fleet.driven && !flight)
+  }
+
+  /** While sleeping, roasting or cooking there is nothing else to do. */
+  private offerCamp() {
+    const { camping } = this,
+      stop = { button: 'B', run: () => camping.stop() } as const
+    this.hud!.actions(
+      camping.asleep
+        ? [{ ...stop, label: 'Aufstehen', button: 'A' }]
+        : camping.food
+          ? [
+              { label: 'Rösten', button: 'A', elsewhere: true, run: () => {} },
+              { ...stop, label: 'Abbrechen', elsewhere: true },
+            ]
+          : [{ ...stop, label: 'Abbrechen' }],
+    )
+  }
+
+  private openCamp() {
+    if (!this.fleet.driven && !this.sitting && !this.scene.isSleeping())
+      this.camping.open()
+    else this.play.tell('Zum Zelten musst du draußen zu Fuß unterwegs sein.')
+  }
+
+  /** Is this point free for a camp: no road, water, track, field or doorstep? */
+  private campable(x: number, y: number) {
+    const { map, fleet, fields } = this
+    return (
+      !fleet.blocked(x, y) &&
+      map.water(x, y) > 4 &&
+      map.edge(1, x, y) > 4 &&
+      map.edge(2, x, y) > 3 &&
+      map.walk(x, y) > 3 &&
+      !map.door(x, y) &&
+      !CROP.has(map.cover(x, y)) &&
+      fields.at(x, y).soil === 'none' &&
+      !map.railsNear(x, y, 1, 1)(x, y)
+    )
+  }
+
+  private *campsOfOthers() {
+    for (const { camp } of this.walkers.values()) if (camp) yield camp
+  }
+
+  /** Tells the map where the camps are, if that has changed. */
+  private knowCamps() {
+    const { own } = this.camping
+    this.camps = new Map()
+    if (own) this.camps.set('', own)
+    for (const [id, { camp }] of this.walkers)
+      if (camp) this.camps.set(`${id}`, camp)
+    const known = [...this.camps.values()].map(({ x, y }) => `${x},${y}`).join()
+    if (known === this.campsKnown) return
+    this.campsKnown = known
+    this.map.setCamps([...this.camps.values()])
+  }
+
+  /** Everybody who does something at a camp. */
+  private campers() {
+    const { camping, man } = this,
+      campers = new Map<string, Camper>()
+    if (camping.pose)
+      campers.set('', {
+        man,
+        look: own.look,
+        pose: camping.pose,
+        food: camping.food,
+      })
+    for (const [id, guest] of this.walkers)
+      if (guest.pose)
+        campers.set(`${id}`, {
+          man: guest,
+          look: this.others.look(id),
+          pose: guest.pose,
+        })
+    return campers
+  }
+
+  private drawCamps(time: number) {
+    const { view, camps, heard, man } = this,
+      campers = this.campers()
+    this.drawMoving(
+      this.campView
+        .items(camps, campers, time)
+        .filter(
+          ({ x, y, c }) =>
+            x < view.x + view.w + MARGIN &&
+            y < view.y + view.h + MARGIN &&
+            x + c.w > view.x - MARGIN &&
+            y + c.h > view.y - MARGIN,
+        ),
+      this.campShown,
+    )
+    // The nearest of each is heard, up to 30 metres away.
+    const loud = (places: Iterable<{ x: number; y: number }>) =>
+        Math.max(
+          0,
+          ...[...places].map(
+            ({ x, y }) => 1 - Math.hypot(x - man.x, y - man.y) / 240,
+          ),
+        ),
+      fires = [...camps.values()].filter(({ fire }) => fire),
+      guitars = [...campers.values()].filter((c) => c.pose === POSES.guitar)
+    if (time > heard.fire) {
+      sound.effect('crackle', loud(fires))
+      heard.fire = time + 0.25 + Math.random() * 0.5
+    }
+    if (time > heard.guitar) {
+      sound.effect('strum', loud(guitars.map((c) => c.man)))
+      heard.guitar = time + 0.7
+    }
   }
 
   private verb() {
@@ -745,7 +1122,7 @@ export class MapScene extends Scene {
   private jump() {
     if (this.fleet.flight) this.fleet.lift()
     else if (this.fleet.driven) this.fleet.jump()
-    else if (!this.sitting) jump(this.man)
+    else if (!this.sitting && !this.camping.busy) jump(this.man)
   }
 
   private lever() {
@@ -754,6 +1131,147 @@ export class MapScene extends Scene {
 
   private flash() {
     this.fleet.flash()
+  }
+
+  /** Nobody uses a device while driving or sitting. */
+  private get handsFree() {
+    return !this.fleet.driven && !this.sitting && !this.camping.busy
+  }
+
+  /** What others see in the player's hands. */
+  private get gearSeen() {
+    return this.fleet.driven || this.camping.pose ? undefined : this.gear.seen
+  }
+
+  private handsOf({ x, y }: Walker) {
+    return !seatAt(this.map.seats, x, y)
+  }
+
+  private useGear() {
+    if (this.handsFree) this.gear.use(this.man)
+  }
+
+  /** Water that is not under a bridge or a path. */
+  private openWater(x: number, y: number) {
+    const { map } = this
+    return (
+      map.water(x, y) < -2 &&
+      map.edge(1, x, y) > 5 &&
+      map.edge(2, x, y) > 4 &&
+      map.walk(x, y) > 5
+    )
+  }
+
+  /** Puts what the camera sees into the album. */
+  private photograph() {
+    const { man, view, life } = this,
+      zoom = this.cameras.main.zoom * PX,
+      part = frameOf(man, view),
+      seen = life.creatures.filter(
+        ({ x, y, gone }) =>
+          !gone &&
+          x > part.x &&
+          x < part.x + part.w &&
+          y > part.y + 4 &&
+          y < part.y + part.h + 6,
+      ),
+      text = caption(
+        seen.map((one) => one.look()),
+        this.map.street(man.x, man.y) || 'Mühlhausen',
+      )
+    this.shooting = true
+    this.game.renderer.snapshotArea(
+      Math.round((part.x - view.x) * zoom),
+      Math.round((part.y - view.y) * zoom),
+      Math.round(part.w * zoom),
+      Math.round(part.h * zoom),
+      (image) => {
+        this.shooting = false
+        // Only now, or the flash would be in the picture.
+        this.cameras.main.flash(140, 255, 255, 255)
+        if (!(image instanceof HTMLImageElement)) return
+        const canvas = document.createElement('canvas')
+        canvas.width = part.w * 4
+        canvas.height = part.h * 4
+        const g = canvas.getContext('2d')!
+        g.imageSmoothingEnabled = false
+        g.drawImage(image, 0, 0, canvas.width, canvas.height)
+        this.play.photographed({
+          at: this.clock.now().getTime(),
+          text,
+          src: canvas.toDataURL('image/jpeg', 0.85),
+        })
+      },
+    )
+  }
+
+  /** Kites, lines, rings and sparks, and what the player looks through. */
+  private drawGear(time: number, seconds: number) {
+    const { gear, man, fleet, lines, sparks, lens } = this,
+      holders = new Map<string, Holder>(),
+      brush =
+        (g: GameObjects.Graphics): Paint =>
+        (x, y, w, h, colour, alpha) =>
+          g
+            .fillStyle(colour, alpha)
+            .fillRect(this.snap(x), this.snap(y), w * PX, h * PX),
+      water = (x: number, y: number) => this.openWater(x, y),
+      up = (walker: Walker) => ({ ...walker, y: walker.y - height(walker) })
+    lines.clear()
+    sparks.clear()
+    if (!fleet.driven && this.gearSeen && gear.seen)
+      holders.set('', {
+        man: up(man),
+        gear: gear.seen,
+        float: gear.float,
+        biting: gear.biting,
+      })
+    for (const [id, guest] of this.walkers)
+      if (guest.gear?.on && !this.seated.has(id) && this.handsOf(guest))
+        holders.set(`${id}`, {
+          man: up(guest),
+          gear: guest.gear,
+          float:
+            DEVICES[guest.gear.held!] === 'rod' ? castAt(water, guest) : null,
+        })
+    this.drawMoving(
+      this.gearEffects.draw(
+        holders,
+        this.view,
+        time,
+        seconds,
+        brush(lines),
+        brush(sparks),
+      ),
+      this.aloft,
+    )
+    if (gear.on && gear.held === 'sparkler' && time > this.sizzled) {
+      sound.effect('sizzle')
+      this.sizzled = time + 0.07
+    }
+    if (gear.held === 'camera' && this.handsFree) this.drawFrame(brush(sparks))
+    if (gear.looking && !lens) {
+      this.lens = document.createElement('div')
+      this.lens.className = 'lens'
+      document.body.prepend(this.lens)
+    } else if (!gear.looking && lens) {
+      lens.remove()
+      this.lens = undefined
+    }
+  }
+
+  /** The corners around what the camera would take. */
+  private drawFrame(paint: Paint) {
+    const { x, y, w, h } = frameOf(this.man, this.view),
+      long = 9 * this.coarse,
+      thick = this.coarse
+    for (const right of [0, 1])
+      for (const low of [0, 1]) {
+        const a = right ? x + w : x - thick,
+          b = low ? y + h : y - thick
+        paint(right ? a - long + thick : a, b, long, thick, 0xffffff, 0.9)
+        paint(a, low ? b - long + thick : b, thick, long, 0xffffff, 0.9)
+      }
   }
 
   private horn() {
@@ -767,8 +1285,11 @@ export class MapScene extends Scene {
 
   private act() {
     if (this.fleet.driven) this.fleet.stop()
+    else if (this.camping.asleep) this.camping.stop()
+    else if (this.camping.busy) return
     else if (this.sitting) this.getUp()
     else if (this.fleet.near(this.man)) this.enter()
+    else if (this.camping.deeds()[0]) this.deed(0)
     else if (this.seat) this.sit()
     else this.pet()
   }
@@ -856,7 +1377,7 @@ export class MapScene extends Scene {
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -865,19 +1386,27 @@ export class MapScene extends Scene {
     if (this.fleet.driven || this.play.asking) return false
     const door = this.map.door(this.man.x, this.man.y)
     if (!door) return false
-    this.hud!.actions([
-      {
-        ...JUMP,
-        run: () => (this.scene.get('house') as HouseScene).jump(),
-      },
-      RUN,
-    ])
+    this.gear.stop()
+    this.camping.close()
+    this.lens?.remove()
+    this.lens = undefined
+    const offer = (more: Action[]) =>
+      this.hud!.actions([
+        {
+          ...JUMP,
+          run: () => (this.scene.get('house') as HouseScene).jump(),
+        },
+        RUN,
+        ...more,
+      ])
+    offer([])
     this.ears.leave()
     sound.effect('door')
     const visit: Visit = {
       ...door,
       night: this.moment.night > 0.5,
       stamina: this.stamina,
+      offer,
     }
     this.scene.launch('house', visit)
     this.scene.sleep()
@@ -990,32 +1519,36 @@ export class MapScene extends Scene {
   /** Keeps the player or the spot in view in the middle, but shows nothing beyond the map. */
   private follow() {
     const { map, spot, view } = this,
+      { gaze } = this.gear,
       at = (middle: number, seen: number, all: number) =>
         this.snap(Math.max(0, Math.min(all - seen, middle - seen / 2))) / PX
-    view.x = at(spot.x, view.w, map.W * M)
-    view.y = at(spot.y - RISE, view.h, map.H * M)
+    view.x = at(spot.x + gaze.x, view.w, map.W * M)
+    view.y = at(spot.y - RISE + gaze.y, view.h, map.H * M)
     this.cameras.main.setScroll(view.x * PX, view.y * PX)
   }
 
-  private picture(look: Look, man: Walker) {
-    const f = jumping(man) ? 1 : Math.floor(man.step) % 4,
-      sitting = !!seatAt(this.map.seats, man.x, man.y),
-      key = `${Object.values(look).join()}${sitting ? 'sitting' : `${man.side}${f}`}`
-    let c = this.poses.get(key)
-    if (!c)
-      this.poses.set(
-        key,
-        (c = person(look, sitting ? 0 : man.side, sitting ? 0 : f, sitting)),
-      )
+  private picture(look: Look, man: Walker, gear?: GearSeen): Canvas {
+    const sitting = !!seatAt(this.map.seats, man.x, man.y),
+      f = jumping(man) ? 1 : Math.floor(man.step) % 4,
+      plain = pose(look, man.side, f, sitting),
+      device = sitting ? undefined : DEVICES[gear?.held ?? -1]
+    if (!device) return plain
+    // The torch in hand is on when its light is.
+    const on = !!(device === 'torch' ? gear!.lamp : gear?.on),
+      key = `${device}${on}`
+    let held = this.holding.get(plain)
+    if (!held) this.holding.set(plain, (held = new Map()))
+    let c = held.get(key)
+    if (!c) held.set(key, (c = carrying(plain, look, man.side, device, on)))
     return c
   }
 
-  private drawFigure(figure: Shown, look: Look, man: Walker) {
-    const c = this.picture(look, man)
+  private drawFigure(figure: Shown, look: Look, man: Walker, gear?: GearSeen) {
+    const c = this.picture(look, man, gear)
     this.put(figure, {
       c,
       x: man.x - c.w / 2,
-      y: man.y + 1 - c.h - height(man),
+      y: man.y + 1 - Math.min(c.h, FEET) - height(man),
       base: man.y,
     })
   }
@@ -1055,6 +1588,8 @@ export class MapScene extends Scene {
         x,
         y,
       }))
+    const { own } = this.camping
+    if (own) signs.push({ kind: 'camp', x: own.x, y: own.y })
     if (goal) signs.push({ kind: 'goal', x: goal.x, y: goal.y })
     return signs
   }
@@ -1062,6 +1597,7 @@ export class MapScene extends Scene {
   /** Draws the other players and takes those who left out of the scene. */
   private drawGuests() {
     const { walkers } = this,
+      lookOf = (id: number) => this.others.look(id),
       seated = this.fleet.lend(walkers, lookOf)
     this.seated = seated
     for (const [id, man] of walkers) {
@@ -1071,8 +1607,8 @@ export class MapScene extends Scene {
         guest = this.show(this.picture(look, man), 0, 0)
         this.guests.set(id, guest)
       }
-      this.drawFigure(guest, look, man)
-      guest.image.setVisible(!seated.has(id))
+      this.drawFigure(guest, look, man, man.pose ? undefined : man.gear)
+      guest.image.setVisible(!seated.has(id) && man.pose !== POSES.sleep)
     }
     for (const [id, guest] of this.guests)
       if (!walkers.has(id)) {
@@ -1315,6 +1851,13 @@ export class MapScene extends Scene {
     this.input.keyboard?.off('keydown-H', this.horn, this)
     this.input.keyboard?.off('keydown-L', this.flash, this)
     this.input.keyboard?.off('keydown-G', this.lever, this)
+    this.input.keyboard?.off('keydown-T', this.useGear, this)
+    this.input.keyboard?.off('keydown-Z', this.openCamp, this)
+    this.camping.close()
+    this.campShown.clear()
+    this.lens?.remove()
+    this.lens = undefined
+    this.aloft.clear()
     this.ears.leave()
     this.play.close()
     this.online?.close()
@@ -1331,6 +1874,7 @@ export class MapScene extends Scene {
     this.look = undefined
     this.dark.remove()
     closeAccount()
+    closeBuilder()
     this.input.keyboard?.off('keydown', this.zoomKey, this)
     this.input.off('wheel', this.zoomWheel, this)
     this.hud?.remove()
@@ -1339,6 +1883,7 @@ export class MapScene extends Scene {
     this.things.clear()
     this.living.clear()
     this.flying.clear()
+    this.filled.clear()
     this.store.clear()
   }
 }

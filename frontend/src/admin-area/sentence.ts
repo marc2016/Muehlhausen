@@ -1,4 +1,5 @@
 import { type Role, ROLES } from '../account/account'
+import { type WeatherName, WEATHERS } from '../map/weather'
 import type { Entry } from './api'
 
 /** What each action did. */
@@ -29,6 +30,10 @@ export function sentence({ actor, action, target, detail }: Entry): string {
       return `${who} hat neue Konten gestoppt.`
     case 'time':
       return `${who} hat Zeit oder Jahreszeit im Dorf eingestellt.`
+    case 'weather':
+      return detail
+        ? `${who} hat das Wetter im Dorf auf „${WEATHERS[detail as WeatherName] ?? detail}“ gestellt.`
+        : `${who} lässt das Wetter im Dorf wieder von selbst wechseln.`
     case 'code':
       return `${who} ist mit dem Admin-Code Admin geworden.`
     case 'letter':

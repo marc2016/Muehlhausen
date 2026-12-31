@@ -44,7 +44,7 @@ The mini map SHALL NOT cover other displays, on desktops and on phones.
 
 #### Scenario: Play on a phone
 - **WHEN** a player holds a phone upright or sideways
-- **THEN** the mini map, the place, the help and the credit are all fully visible
+- **THEN** the mini map, the place, the help and the credit are all fully visible, unless the player has hidden them
 
 ### Requirement: Maps show other players
 The mini map and the map of the village SHALL mark the other players where they are, also while they move, and SHALL remove the mark of a player who leaves.

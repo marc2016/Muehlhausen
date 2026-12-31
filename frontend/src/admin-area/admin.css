@@ -870,8 +870,44 @@ dialog > div:first-child {
   background: #f3ece1;
 }
 
-form > label > input:not([type='checkbox']) {
+form > label > input:not([type='checkbox']),
+.passkey-new > label > input {
   margin-top: 4px;
+}
+
+.passkeys ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.passkeys li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.passkeys small {
+  display: block;
+}
+
+.passkeys li button {
+  color: var(--ink);
+  background: var(--card);
+  border-color: #b9a78f;
+}
+
+.passkeys li button:hover {
+  background: #f3ece1;
+}
+
+.door-passkey {
+  width: 100%;
+  margin-top: 12px;
 }
 
 .notes {

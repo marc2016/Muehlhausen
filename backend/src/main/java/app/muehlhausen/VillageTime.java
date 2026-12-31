@@ -4,7 +4,7 @@ import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** Keeps what admins set about the time in the village. The games work out the time from it. */
+/** Keeps what admins set about the time and the weather in the village. The games work out both from it. */
 @Component
 class VillageTime {
 
@@ -15,11 +15,20 @@ class VillageTime {
     record Clock(String season, Long start, Long since, int dayMinutes) {
     }
 
-    /** What the games get. With `now` they do not depend on the clocks of their devices. */
-    record News(String type, long now, Clock clock) {
+    /** The weather that an admin chose, and from when until when; null: until it is changed. */
+    record Weather(String kind, long since, Long until) {
+    }
+
+    /**
+     * What the games get. With `now` they do not depend on the clocks of their devices.
+     * Without a weather it changes by itself.
+     */
+    record News(String type, long now, Clock clock, Weather weather) {
     }
 
     private static final Set<String> SEASONS = Set.of("fruehling", "sommer", "herbst", "winter");
+    private static final Set<String> WEATHERS =
+        Set.of("sonne", "wolken", "niesel", "regen", "gewitter", "schnee");
     private static final int REAL_DAY = 24 * 60;
     private static final int LONGEST_DAY = 7 * REAL_DAY;
     /** The years 2000 to 2100. */
@@ -28,6 +37,7 @@ class VillageTime {
 
     private final JdbcClient database;
     private volatile Clock clock;
+    private volatile Weather weather;
 
     VillageTime(JdbcClient database) {
         this.database = database;
@@ -35,10 +45,17 @@ class VillageTime {
             .query((row, number) -> new Clock(row.getString("season"), row.getObject("clock_start", Long.class),
                 row.getObject("clock_since", Long.class), row.getInt("day_minutes")))
             .single();
+        weather = database.sql("select weather, weather_since, weather_until from setting where weather is not null")
+            .query((row, number) -> new Weather(row.getString("weather"),
+                row.getLong("weather_since"), row.getObject("weather_until", Long.class)))
+            .optional().orElse(null);
     }
 
     News news() {
-        return new News("time", System.currentTimeMillis(), clock);
+        long now = System.currentTimeMillis();
+        Weather chosen = weather;
+        boolean over = chosen != null && chosen.until() != null && chosen.until() <= now;
+        return new News("time", now, clock, over ? null : chosen);
     }
 
     static boolean valid(String season, Long start, int dayMinutes) {
@@ -53,5 +70,21 @@ class VillageTime {
         database.sql("update setting set season = ?, clock_start = ?, clock_since = ?, day_minutes = ?")
             .param(next.season()).param(next.start()).param(next.since()).param(next.dayMinutes()).update();
         clock = next;
+    }
+
+    /** A weather that nobody knows, or one for no time or for more than a day, makes no sense. */
+    static boolean validWeather(String kind, Integer minutes) {
+        return kind == null ? minutes == null
+            : WEATHERS.contains(kind) && (minutes == null || minutes > 0 && minutes <= REAL_DAY);
+    }
+
+    /** Without a kind the weather changes by itself again. */
+    synchronized void setWeather(String kind, Integer minutes) {
+        long now = System.currentTimeMillis();
+        Weather next = kind == null ? null
+            : new Weather(kind, now, minutes == null ? null : now + minutes * 60_000L);
+        database.sql("update setting set weather = ?, weather_since = ?, weather_until = ?")
+            .param(kind).param(next == null ? null : next.since()).param(next == null ? null : next.until()).update();
+        weather = next;
     }
 }

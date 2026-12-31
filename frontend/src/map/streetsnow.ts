@@ -6,7 +6,6 @@ import type { View } from './life'
 import { CHUNK, GameMap, M } from './map'
 import { GAP } from './rounds'
 import type { Service } from './service'
-import { snowfall } from './snow'
 import type { TextureStore } from './textures'
 import { PX } from './zoom'
 
@@ -18,43 +17,50 @@ const FULL = 200
 const STEP = 2
 const BACK = 640
 
+/** Rain washes the snow away so many times faster than it falls. */
+const MELT = 2
+
+/** What the snow on the streets needs of the clock. */
+type Sky = Pick<VillageClock, 'weatherOf' | 'version'>
+
 /** How much snow has fallen lately, which follows from the clock. */
 export class Fallen {
-  private readonly clock: Pick<VillageClock, 'at' | 'setting'>
-  private setting = ''
-  /** The strength of the snow in each step of time. */
-  private readonly strength = new Map<number, number>()
+  private readonly clock: Sky
+  private version = ''
+  /** What each step of time adds to the snow, or takes from it. */
+  private readonly steps = new Map<number, number>()
   /** How white a street is that was cleared so many steps ago. */
   private table = new Float32Array(BACK / STEP + 1)
   private last = NaN
 
-  constructor(clock: Pick<VillageClock, 'at' | 'setting'>) {
+  constructor(clock: Sky) {
     this.clock = clock
   }
 
   /** `time` is in seconds, as for the vehicles. */
   update(time: number) {
     const now = Math.floor(time / STEP),
-      setting = JSON.stringify(this.clock.setting)
-    if (now === this.last && setting === this.setting) return
-    if (setting !== this.setting) this.strength.clear()
+      { version } = this.clock
+    if (now === this.last && version === this.version) return
+    if (version !== this.version) this.steps.clear()
     this.last = now
-    this.setting = setting
-    let sum = 0
+    this.version = version
+    let sum = 0,
+      most = 0
     for (let back = 0; back < this.table.length; back++) {
-      this.table[back] = Math.min(1, sum / FULL)
+      // Rain takes away only snow that lies there, so the best start counts.
+      this.table[back] = Math.min(1, most / FULL)
       const at = now - back
-      let s = this.strength.get(at)
+      let s = this.steps.get(at)
       if (s === undefined) {
-        const { season } = this.clock.setting,
-          clock = this.clock.at(at * STEP * 1000)
-        s = season ? snowfall(clock, season) : snowfall(clock)
-        this.strength.set(at, s)
+        const { snow, rain } = this.clock.weatherOf(at * STEP * 1000)
+        this.steps.set(at, (s = snow - rain * MELT))
       }
       sum += s * STEP
+      most = Math.max(most, sum)
     }
-    for (const at of this.strength.keys())
-      if (at <= now - this.table.length) this.strength.delete(at)
+    for (const at of this.steps.keys())
+      if (at <= now - this.table.length) this.steps.delete(at)
   }
 
   /** How white a street is, from 0 to 1, that was cleared `age` seconds ago. */
