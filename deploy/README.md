@@ -7,10 +7,30 @@ curl -fsSLO https://raw.githubusercontent.com/marc2016/Muehlhausen/main/deploy/i
 sh install.sh
 ```
 
-It asks for the folder, the version, the port and the database password (or generates
-one), makes the admin code, writes all of it to `.env` and starts the frontend, the
-backend and the database. Run it again to change the settings; passwords, data and other
-lines in `.env` are kept.
+It opens a menu: install the game, install it with the data of a backup, or manage an
+installation that is in this folder or a subfolder. The setup asks for the folder, the
+version, the port and the database password (or generates one), makes the admin code, writes
+all of it to `.env` and starts the frontend, the backend and the database.
+
+Run `sh install.sh` again whenever you want to do something with the game. It finds the
+installation and opens its menu:
+
+```
+  1) Update now
+  2) Switch to another version
+  3) Back up now
+  4) Restore a backup
+  5) Show the status
+  6) Show the logs
+  7) Switch automatic updates on (now: off)
+  8) Change settings (port, players, mail ...)
+  9) Start or restart
+ 10) Stop
+  0) Quit
+```
+
+`sh install.sh --setup` skips the menu and asks the questions of the setup, also in an
+existing installation; passwords, data and other lines in `.env` are kept.
 
 ## Reverse proxy
 
@@ -56,8 +76,8 @@ If the game has several addresses, `MUEHLHAUSEN_PUBLIC_URL` says at which one th
 The game runs without mails, but players then cannot confirm their address. With them, they
 can set a new password when they forgot theirs, and admins can write to players. You need a mailbox whose
 provider lets programs send through it (SMTP); its help pages name the server and the port,
-and some providers want a password made only for this. Run `sh update.sh` in a terminal,
-which asks for the settings, or put them into `.env` yourself and run `docker compose up -d`:
+and some providers want a password made only for this. Choose _Change settings_ in the menu,
+or put them into `.env` yourself and run `docker compose up -d`:
 
 ```bash
 MUEHLHAUSEN_PUBLIC_URL=https://spiel.example.com
@@ -77,17 +97,17 @@ add the legal pages that your country asks for, such as an imprint and a privacy
 
 ## Update, back up, restore
 
-In the installation folder:
+All of it is in the menu. Without it, in the installation folder:
 
 ```bash
-sh update.sh             # a menu: update, switch the version, back up, restore, logs,
-                         # automatic updates; Enter updates
+sh update.sh             # the same menu; Enter updates
+sh update.sh --update    # updates without the menu
 sh backup.sh             # writes backups/muehlhausen-<date>-<time>.tar.gz
 sh restore.sh <archive>  # puts a backup back, after asking
 ```
 
 The archive holds the database and `.env` with its secrets, so keep it private. To move to
-another server, run `install.sh` there and restore the archive.
+another server, copy it there, run `install.sh` and choose to install with a backup.
 
 ## If something does not work
 
