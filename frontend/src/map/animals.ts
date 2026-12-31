@@ -448,8 +448,7 @@ export class Frog extends Animal {
   draw() {
     return frog(this.side, this.leap > 0)
   }
-  /** How high it is above the ground. */
-  get height() {
+  override get height() {
     return this.leap > 0 ? Math.sin((this.leap / 0.35) * Math.PI) * 6 : 0
   }
   protected roam(seconds: number, man: Walker) {

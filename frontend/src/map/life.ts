@@ -1,9 +1,10 @@
-import { Animal, Frog, type Home, homes } from './animals'
+import { Animal, type Home, homes } from './animals'
 import type { Canvas } from './art'
 import { bubble, type Car, Creature, seenFrom } from './creatures'
 import { type GameMap, type Item, M } from './map'
 import { type Corner, corners, Passer, PEOPLE } from './passers'
 import { fits, type Obstacles, type Walker } from './player'
+import { wildlife } from './wildlife'
 
 /** A part of the map in units. */
 export interface View {
@@ -49,7 +50,7 @@ export class Life {
       blocked: { value: (x: number, y: number) => obstacles.blocked(x, y) },
     }) as GameMap
     this.random = random
-    this.homes = homes(this.map)
+    this.homes = [...homes(this.map), ...wildlife(this.map)]
     this.corners = corners(map).filter(
       (c) => c.lively && c.next.some((n) => n.lively),
     )
@@ -158,14 +159,15 @@ export class Life {
 
   private items(c: Creature): Item[] {
     const picture = this.picture(c.look(), () => c.draw()),
-      up = c instanceof Frog ? c.height : 0,
+      up = c.height,
       list: Item[] = [
         {
           id: c,
           c: picture,
           x: c.x - picture.w / 2,
           y: c.y + 1 - picture.h - up,
-          base: c.y,
+          // High in the air it is in front of the trees that it flies past.
+          base: up > 10 ? c.y + up * 2 : c.y,
         },
       ]
     if (c.words) {

@@ -18,6 +18,7 @@ import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
 import { Snow, snowfall } from './map/snow'
 import { TextureStore } from './map/textures'
+import { Undergrowth } from './map/undergrowth'
 import { PX, type Zoom, zooms } from './map/zoom'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
@@ -74,6 +75,7 @@ export class MapScene extends Scene {
   private map!: GameMap
   private man!: Walker
   private life!: Life
+  private undergrowth!: Undergrowth
   private store!: TextureStore
   private fleet!: Fleet
   private ears!: Ears
@@ -173,6 +175,12 @@ export class MapScene extends Scene {
     for (const d of this.map.bridge()) this.showItem(d)
     this.current = this.add.graphics().setDepth(-0.5)
     this.showOverview()
+    this.undergrowth = new Undergrowth(
+      this,
+      this.store,
+      this.map,
+      (x, y) => this.fields.at(x, y).soil !== 'none',
+    )
     this.fleet = new Fleet(this, this.store, this.map, world)
     this.fields = new Fields(this.map)
     this.fieldsView = new FieldsView(this, this.store, this.fields)
@@ -268,6 +276,13 @@ export class MapScene extends Scene {
     this.drawGround()
     this.drawCurrent(time)
     this.drawThings(time)
+    this.undergrowth.update(
+      time,
+      Math.min(0.1, delta / 1000),
+      this.view,
+      this.coarse,
+      this.man,
+    )
     this.drawSnow(delta)
     this.drawLights(delta)
     this.hud.around(this.map, this.man.x, this.man.y, this.signs())
@@ -286,6 +301,7 @@ export class MapScene extends Scene {
     sound.play(season)
     if (season === before.season && advent === before.advent) return
     this.map.setSeason(season, advent)
+    this.undergrowth.clear()
     this.hide(this.overview)
     this.showOverview()
     for (const shown of [...this.ground.values(), ...this.things.values()])
