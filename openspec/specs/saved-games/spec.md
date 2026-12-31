@@ -83,3 +83,10 @@ The server SHALL refuse to give or take a game when the page shows another accou
 #### Scenario: Second account in another tab
 - **WHEN** a player signs in with a second account in another tab and goes back to the first one
 - **THEN** neither game changes, the first tab goes on with the second account, and the game of the first account is there again after signing in with it
+
+### Requirement: Horses stay where they were taken
+The saved game SHALL keep on which meadow the player let go of a horse. When two copies of a game are put together, each horse SHALL be where it was taken last. A horse that is led or in a trailer when the game ends SHALL be on its own pasture the next time.
+
+#### Scenario: Play again
+- **WHEN** the player let go of a horse on another meadow and opens the game again
+- **THEN** the horse grazes there

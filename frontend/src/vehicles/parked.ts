@@ -32,6 +32,9 @@ export interface Vehicle extends Motion {
   high?: number
   /** ... or on its way up, else down. */
   aloft?: boolean
+  /** The horses in a trailer by their numbers, and whether its ramp is down. */
+  horses?: readonly number[]
+  open?: boolean
   /** The car on its bed, for a tow truck. */
   load?: Load
 }
@@ -286,6 +289,19 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       if (!tractor.tows) add(kind, left + 70, front + 30, 0, colour)
     }
   }
+  // On the farm beside the horses stand the trailers for them: two behind cars, the
+  // large one for the tractor in front of the barn.
+  for (const [car, trailer, x, y] of [
+    ['offroader', 'horseBox', 747.5, 642],
+    ['pickup', 'horseCart', 754.5, 643],
+  ] as const) {
+    const puller = add(car, x * M, y * M, -DOWN, 0)
+    if (!puller) continue
+    const { hitch } = puller.size,
+      { eye } = KINDS[trailer].size
+    puller.tows = add(trailer, puller.x, puller.y - hitch! + eye!, -DOWN, 0)
+  }
+  add('horseVan', 768 * M, 651 * M, -DOWN, 0)
   // The machines stand in rows on their fields.
   for (const [kind, x, y] of PARK) add(kind, x * M, y * M, -DOWN, 0)
   // A bus waits at the stop in the Werler Straße, a fire engine at the station

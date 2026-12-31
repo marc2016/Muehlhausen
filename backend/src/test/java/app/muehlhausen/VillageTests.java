@@ -204,6 +204,10 @@ class VillageTests {
         anna.send(move(16, 26, 2).replace("}", ",\"aboard\":" + benId + "}"));
         ben.await(m -> m.contains("\"y\":26.0,\"side\":2,\"aboard\":" + benId + "}"));
 
+        String horses = "\"horses\":{\"lead\":13,\"trailer\":8,\"inside\":[12,14]}}";
+        anna.send(move(17, 27, 2).replace("}", "," + horses));
+        ben.await(m -> m.contains(horses));
+
         ben.session.close();
         anna.await(m -> !m.contains("\"id\":" + benId + ","));
     }
@@ -438,6 +442,8 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"load\":{\"vehicle\":2,\"part\":2}}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"aboard\":0}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0},\"aboard\":2}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"horses\":{\"trailer\":1}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"horses\":{\"trailer\":1,\"inside\":[1,2,3,4,5]}}",
         "{\"type\":\"mark\"}",
         "{\"type\":\"say\"}",
         "{\"type\":\"mark\",\"kind\":\"house\",\"sort\":0,\"x\":1,\"y\":1}",

@@ -45,6 +45,7 @@ import { Darkness, type Lamp } from './map/darkness'
 import { type Brush, Fireworks } from './map/fireworks'
 import { type Action, createHud, type Hud } from './map/hud'
 import { Clearing } from './map/clearing'
+import { Horses } from './map/horses'
 import { Life, SAID } from './map/life'
 import { Gullies } from './map/gullies'
 import { GameMap, type Item, M, type World } from './map/map'
@@ -212,6 +213,8 @@ const LEVER = {
 /** What the button of a helicopter says. */
 const FLIGHT = { start: 'Abheben', land: 'Landen', full: 'Kein Platz' }
 const SIREN = '. L: Blaulicht. H: Martinshorn'
+const HORSE_TRAILER =
+  '. F: Pferdeanhänger an- und abhängen, rückwärts heranfahren. H: hupen'
 
 /** What the button for a trailer or for the bed of a tow truck says. */
 const COUPLING = {
@@ -232,6 +235,7 @@ export class MapScene extends Scene {
   private map!: GameMap
   private man!: Walker
   private life!: Life
+  private horses!: Horses
   private undergrowth!: Undergrowth
   /** Where the player has picked flowers. */
   private readonly gaps = new Gaps()
@@ -333,6 +337,8 @@ export class MapScene extends Scene {
   /** Pictures of kites and floats, and what is painted under and above the night. */
   private readonly aloft = new Map<object, Shown>()
   private lines!: GameObjects.Graphics
+  /** The reins of the horses that somebody leads. */
+  private reins!: GameObjects.Graphics
   private sparks!: GameObjects.Graphics
   /** The round view through the binoculars. */
   private lens?: HTMLElement
@@ -550,6 +556,16 @@ export class MapScene extends Scene {
     this.fieldsView = new FieldsView(this, this.store, this.fields)
     this.map.setNight(this.moment.night > 0.5)
     this.life = new Life(this.map, this.fleet)
+    this.horses = new Horses(
+      this.map,
+      this.life,
+      this.fleet,
+      (places) => {
+        this.play.game.horses = places
+        this.play.keep()
+      },
+      (text) => this.play.say(text),
+    )
     this.trains = new Trains(this.map)
     this.traffic = new Traffic(
       this.map,
@@ -623,6 +639,7 @@ export class MapScene extends Scene {
     // Above everything on the ground: the night and the lights in it.
     this.dark = new Darkness(this, 2e6)
     this.flakes = this.add.graphics().setDepth(2e6 + 0.5)
+    this.reins = this.add.graphics()
     this.lines = this.add.graphics().setDepth(1.55e6)
     this.sparks = this.add.graphics().setDepth(2e6 + 2)
     this.glow = this.add
@@ -748,6 +765,7 @@ export class MapScene extends Scene {
     if (y < -Math.abs(x) && this.goIn()) return
     this.offer()
     meter.mark('Bewegung')
+    this.leadHorses(Math.min(0.1, delta / 1000))
     const { rain, snow, storm, grey } = this.weather
     Object.assign(this.life.air, {
       season: this.moment.season,
@@ -791,6 +809,7 @@ export class MapScene extends Scene {
       pose: this.camping.pose,
       jump: jumping(this.man) || undefined,
       aboard: this.fleet.aboard,
+      horses: this.horses.news,
     })
     this.drawFigure(this.figure, own.look, this.man, this.gearSeen)
     this.fleet.wear(own.look)
@@ -902,6 +921,46 @@ export class MapScene extends Scene {
     this.jobButton = createJobButton(this.jobs)
   }
 
+  /** Moves the horses that somebody leads, and draws their reins. */
+  private leadHorses(seconds: number) {
+    const { horses, view, man } = this
+    horses.load(this.play.game.horses)
+    const led = horses.leading
+    horses.update(
+      seconds,
+      man,
+      this.walkers,
+      ({ x, y }) =>
+        x < view.x - 40 ||
+        y < view.y - 20 ||
+        x > view.x + view.w + 40 ||
+        y > view.y + view.h + 60,
+    )
+    // Whoever got into a car has let go of it.
+    if (led !== horses.leading) this.hud!.help(this.help())
+    this.reins.clear().fillStyle(0x8a2f28)
+    const { coarse } = this,
+      snap = (units: number) => Math.floor((units * PX) / coarse) * coarse
+    for (const [who, horse] of horses.reins(man, this.walkers)) {
+      const aside = [0, -1, 1, 0],
+        x = who.x + aside[who.side] * 5,
+        y = who.y - 13,
+        dx = horse.x + aside[horse.side] * 21 - x,
+        dy = horse.y - (horse.side ? 36 : 26) - y,
+        n = Math.ceil((Math.max(Math.abs(dx), Math.abs(dy)) * PX) / coarse)
+      this.reins.setDepth(Math.max(who.y, horse.y) + 0.1)
+      for (let i = 0; i <= n; i++) {
+        const t = i / (n || 1)
+        this.reins.fillRect(
+          snap(x + dx * t),
+          snap(y + dy * t + Math.sin(t * Math.PI) * 4),
+          coarse,
+          coarse,
+        )
+      }
+    }
+  }
+
   /** Moves the cars of the villagers on, and lets the player have one. */
   private runTraffic(seconds: number) {
     const { traffic, fleet, man, life } = this,
@@ -909,6 +968,8 @@ export class MapScene extends Scene {
       others: Being[] = life.creatures.filter(
         (c) => c.girth && !c.gone && c.height < 10 && !waiting.has(c),
       )
+    for (const [, { x, y }] of this.horses.reins(man, this.walkers))
+      others.push({ x, y })
     for (const [id, { x, y, gear }] of this.walkers) {
       if (this.seated.has(id)) continue
       others.push({ x, y, player: true })
@@ -1608,6 +1669,13 @@ export class MapScene extends Scene {
     const { deed } = this.jobs
     if (deed && !this.sitting)
       list.push({ label: deed.label, button: free(), run: () => deed.run() })
+    const horseDeeds = this.sitting ? [] : this.horses.deeds(man)
+    // With a horse in hand that comes first; else getting in does.
+    const horseFirst = () => {
+      if (horseDeeds.length)
+        list.push({ ...horseDeeds[0], button: free(), run: () => this.tend() })
+    }
+    if (this.horses.leading) horseFirst()
     if (
       !this.sitting &&
       !fleet.flying &&
@@ -1619,6 +1687,7 @@ export class MapScene extends Scene {
         button: fleet.ridden ? 'B' : deed ? 'L1' : free(),
         run: () => (fleet.ridden ? this.act() : this.getIn()),
       })
+    if (!this.horses.leading) horseFirst()
     if (!fleet.ridden)
       this.camping.deeds().forEach(({ label }, n) => {
         const button = free()
@@ -1639,6 +1708,8 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.pet(),
       })
+    if (horseDeeds.length > 1 && free() !== 'B')
+      list.push({ ...horseDeeds[1], button: free() })
     if (free() !== 'B' && this.flower)
       list.push({
         label: 'Pflücken',
@@ -2071,7 +2142,22 @@ export class MapScene extends Scene {
     this.ears.horn(this.fleet.driven)
   }
 
+  /** Does with a horse what can be done here. */
+  private tend(n = 0) {
+    const deed = this.horses.deeds(this.man)[n]
+    if (!deed) return
+    if (deed.label.endsWith('laden')) sound.effect('couple')
+    deed.run()
+    this.hud!.help(this.help())
+  }
+
   private couple() {
+    // On foot this key does the second thing: let go beside a trailer, or pet a horse.
+    if (!this.fleet.ridden && !this.sitting && !this.camping.busy) {
+      if (this.horses.deeds(this.man).length > 1) this.tend(1)
+      else if (!this.horses.leading) this.pet()
+      return
+    }
     if (this.fleet.coupling) sound.effect('couple')
     this.fleet.couple()
   }
@@ -2082,7 +2168,9 @@ export class MapScene extends Scene {
     else if (this.camping.busy) return
     else if (this.sitting) this.getUp()
     else if (this.jobs.deed) this.jobs.deed.run()
+    else if (this.horses.leading) this.tend()
     else if (this.regular || this.fleet.near(this.man)) this.getIn()
+    else if (this.horses.deeds(this.man).length) this.tend()
     else if (this.camping.deeds()[0]) this.deed(0)
     else if (this.seat) this.sit()
     else if (this.life.pettable(this.man)) this.pet()
@@ -2169,6 +2257,8 @@ export class MapScene extends Scene {
             tractor: ' Anhänger: rückwärts heranfahren',
             giant: ' Geräte: rückwärts heranfahren',
             tow: ' Autos aufladen: rückwärts heranfahren und halten',
+            offroader: ' Pferdeanhänger: rückwärts heranfahren',
+            pickup: ' Pferdeanhänger: rückwärts heranfahren',
             bus: ' An einer Haltestelle halten: Leute steigen ein und aus',
             sweeper: ' Langsam über verstopfte Gullys fahren',
           }
@@ -2184,6 +2274,8 @@ export class MapScene extends Scene {
             skates: '. Leertaste: springen',
             bicycle: '. H: klingeln',
             car: '. H: hupen',
+            offroader: HORSE_TRAILER,
+            pickup: HORSE_TRAILER,
             combine: '. G: Vorsatz heben und senken. H: hupen',
             bus: '. An einer Haltestelle halten: Leute steigen ein und aus. H: hupen',
             fire: SIREN,
@@ -2203,6 +2295,10 @@ export class MapScene extends Scene {
       )
     }
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
+    if (this.horses.leading)
+      return touch
+        ? 'Das Pferd läuft mit. Geh hinten an einen Pferdeanhänger, um es einzuladen.'
+        : 'Das Pferd läuft mit. E: loslassen, hinten an einem Pferdeanhänger einladen'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
       : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. P: Handy. J: Aufgaben. K: Job übernehmen. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln, Blumen pflücken. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
