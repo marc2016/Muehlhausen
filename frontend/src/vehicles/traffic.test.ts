@@ -6,6 +6,7 @@ import { type Corner, corners } from '../map/passers'
 import type { TextureStore } from '../map/textures'
 import { distance } from './drive'
 import { Fleet } from './fleet'
+import { KINDS } from './kinds'
 import { Roads, Way } from './roads'
 import { Traffic } from './traffic'
 
@@ -211,4 +212,39 @@ test('another player can take a car that a villager drives here', () => {
   run(0.1)
   expect(traffic.cars).not.toContain(car)
   expect([car.x, car.y]).toEqual([300, 300])
+})
+
+test('long cars from both sides get past parked ones', () => {
+  const { map, net, fleet, alight } = village(),
+    { size } = KINDS.van
+  let seed = 3
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+    traffic = new Traffic(map, fleet, net, alight, random)
+  for (const v of fleet.vehicles) Object.assign(v, { kind: 'van', size })
+  // Half on the pavement, as at the start of the game.
+  for (const [x, y, angle] of [
+    [50, 22.9, 0],
+    [77.1, 50, Math.PI / 2],
+  ])
+    fleet.vehicles.push({
+      kind: 'car',
+      size: KINDS.car.size,
+      colour: 0,
+      speed: 0,
+      angle,
+      x: x * M,
+      y: y * M,
+    })
+  const stood = new Map<object, number>(),
+    view = { x: 0, y: 0, w: SIZE * M, h: SIZE * M }
+  let longest = 0
+  for (let i = 0; i < 300 * 30; i++) {
+    traffic.update(1 / 30, null, [], view, 0)
+    for (const car of traffic.cars) {
+      const left = car.speed ? 0 : (stood.get(car) ?? 0) + 1 / 30
+      stood.set(car, left)
+      longest = Math.max(longest, left)
+    }
+  }
+  expect(longest).toBeLessThan(30)
 })

@@ -1,50 +1,14 @@
 import { readFileSync } from 'node:fs'
-import { inflateSync } from 'node:zlib'
 
 import { expect, test } from 'vitest'
 
 import { GameMap, M, type World } from './map'
+import { png } from './png'
 import { VillageClock } from './calendar'
 import { CLEAR, GAP, open } from './rounds'
-import { Service, SPACING, VEHICLES } from './service'
+import { PACE, Service, TRAINS, VEHICLES } from './service'
 import { Fallen, SALT } from './streetsnow'
 import { Trains } from './trains'
-
-/** Reads a PNG with eight bits per channel, as four bytes per pixel. */
-function png(file: string) {
-  const data = readFileSync(file),
-    width = data.readUInt32BE(16),
-    height = data.readUInt32BE(20),
-    size = { 0: 1, 2: 3, 6: 4 }[data[25]]!,
-    parts: Buffer[] = []
-  for (let at = 8; at < data.length;) {
-    const long = data.readUInt32BE(at)
-    if (data.toString('latin1', at + 4, at + 8) === 'IDAT')
-      parts.push(data.subarray(at + 8, at + 8 + long))
-    at += long + 12
-  }
-  const from = inflateSync(Buffer.concat(parts)),
-    row = width * size,
-    raw = new Uint8Array(row * height),
-    out = new Uint8ClampedArray(width * height * 4).fill(255)
-  for (let y = 0; y < height; y++) {
-    const filter = from[y * (row + 1)]
-    for (let i = 0; i < row; i++) {
-      const o = y * row + i,
-        a = i >= size ? raw[o - size] : 0,
-        b = y ? raw[o - row] : 0,
-        c = y && i >= size ? raw[o - row - size] : 0,
-        p = a + b - c,
-        [pa, pb, pc] = [a, b, c].map((n) => Math.abs(p - n)),
-        paeth = pa <= pb && pa <= pc ? a : pb <= pc ? b : c
-      raw[o] =
-        from[y * (row + 1) + 1 + i] + [0, a, b, (a + b) >> 1, paeth][filter]
-    }
-  }
-  for (let i = 0; i < width * height; i++)
-    for (let k = 0; k < size; k++) out[i * 4 + k] = raw[i * size + k]
-  return out
-}
 
 const world = JSON.parse(
     readFileSync('public/map/world.json', 'utf8'),
@@ -62,8 +26,8 @@ const world = JSON.parse(
   ),
   trains = new Trains(map),
   closings = trains.closings(),
-  { round } = new Service(map, closings),
-  PERIOD = SPACING * VEHICLES,
+  { round, spacing: SPACING } = new Service(map, closings),
+  PERIOD = round.period,
   always = () => true,
   indices = Array.from({ length: round.length }, (_, i) => i),
   inside = (x: number, y: number) =>
@@ -111,6 +75,17 @@ test('the round goes on without jumps, in time', () => {
     expect(round.time[i]).toBeGreaterThan(round.time[i - 1])
   }
   expect(round.time.at(-1)).toBeLessThan(PERIOD)
+})
+
+test('the vehicles drive slowly, and come by at whole rounds of the trains', () => {
+  expect(PERIOD).toBe(VEHICLES * SPACING)
+  expect(SPACING % TRAINS).toBe(0)
+  expect(closings[0].period).toBe(TRAINS)
+  const kmh = indices
+    .slice(1)
+    .map((i) => ((GAP / (round.time[i] - round.time[i - 1])) * 3.6) / M)
+  expect(Math.max(...kmh)).toBeLessThan(33)
+  expect((round.length * GAP) / PERIOD).toBeGreaterThan(PACE * 0.9)
 })
 
 test('no vehicle is on the level crossing with a train', () => {
@@ -247,7 +222,7 @@ test('snow settles on a street until it is cleared again', () => {
   // Look for a moment in the middle of a hard shower.
   let time = 0
   while (
-    [0, 100, 200, 300].some(
+    [0, 100, 200, 300, 400].some(
       (b) => clock().weatherOf((time - b) * 1000).snow < 0.5,
     )
   )
@@ -255,7 +230,7 @@ test('snow settles on a street until it is cleared again', () => {
   fallen.update(time)
   expect(fallen.cover(0)).toBe(0)
   expect(fallen.cover(SALT)).toBe(0)
-  const ages = [60, 120, 200, 300].map((age) => fallen.cover(age))
+  const ages = [100, 200, 300, 400].map((age) => fallen.cover(age))
   expect(ages).toEqual([...ages].sort((a, b) => a - b))
   expect(ages[0]).toBeGreaterThan(0)
   expect(ages[3]).toBeGreaterThan(0.6)
@@ -263,7 +238,7 @@ test('snow settles on a street until it is cleared again', () => {
   const other = new Fallen(clock())
   for (let t = time - 60; t <= time; t += 7) other.update(t)
   other.update(time)
-  expect(other.cover(300)).toBeCloseTo(ages[3])
+  expect(other.cover(400)).toBeCloseTo(ages[3])
 })
 
 test('no snow settles in summer', () => {
@@ -285,7 +260,7 @@ test('the weather that an admin chose lies on the streets, too', () => {
       }),
     // A long pause between two showers
     dry = (from: number) =>
-      Array.from({ length: 80 }, (_, i) => from - i * 10).every(
+      Array.from({ length: 100 }, (_, i) => from - i * 10).every(
         (t) => !c.weatherOf(t * 1000).snow,
       )
   let time = 7200
@@ -293,12 +268,12 @@ test('the weather that an admin chose lies on the streets, too', () => {
   fallen.update(time)
   expect(fallen.cover(SPACING)).toBe(0)
   choose('schnee', time)
-  fallen.update(time + 100)
+  fallen.update(time + 200)
   // Only what fell since then lies there.
   expect(fallen.cover(SPACING)).toBeCloseTo(0.45, 1)
-  fallen.update(time + 400)
+  fallen.update(time + 600)
   expect(fallen.cover(SPACING)).toBe(1)
-  choose('regen', time + 400)
-  fallen.update(time + 1000)
+  choose('regen', time + 600)
+  fallen.update(time + 1100)
   expect(fallen.cover(SPACING)).toBe(0)
 })

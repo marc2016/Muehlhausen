@@ -1,3 +1,5 @@
+import type { Lamp } from './darkness'
+
 /** Draws a filled square with its middle at (x, y), in units of the map. */
 export type Brush = (
   x: number,
@@ -26,6 +28,8 @@ interface Rocket {
   kind: 'ball' | 'ring' | 'willow'
   /** Turns the sparks, so that no two bursts look the same. */
   turn: number
+  /** Did a player send it up? */
+  own?: true
 }
 
 const COLOURS = [0xff5a47, 0xffd23c, 0x7ee06a, 0x6aa8ff, 0xf08ae0, 0xffffff]
@@ -34,6 +38,9 @@ const GOLD = 0xffc65a
 const RISE = 0.9,
   GLOW = 2.1
 const MOST = 40
+
+/** How far up a rocket is, from 0 to 1. */
+const climb = (age: number) => 1 - (1 - age / RISE) ** 2
 
 /** The rockets over the village. They start somewhere in view and stay there. */
 export class Fireworks {
@@ -64,25 +71,52 @@ export class Fireworks {
       if (this.rockets.length < MOST) this.start(view)
   }
 
+  /** A player sends one up from (x, y), so high that it stays in view. */
+  launch(x: number, y: number, view: Area) {
+    const rise = Math.min(140, view.h * 0.32)
+    this.begin(x, y, y - rise * (0.85 + this.random() * 0.15), true)
+  }
+
+  /** The light of the rockets that players sent up. */
+  lamps(): Lamp[] {
+    return this.rockets.flatMap(({ x, from, to, age, own }) => {
+      if (!own) return []
+      if (age < RISE)
+        return [{ x, y: from + (to - from) * climb(age), size: 50 }]
+      const left = 1 - (age - RISE) / (GLOW * 0.72)
+      return left > 0 ? [{ x, y: to, size: 170, strength: left }] : []
+    })
+  }
+
   private start(view: Area) {
     const { random } = this,
+      to = view.y + view.h * (0.12 + random() * 0.55)
+    this.begin(
+      view.x + view.w * (0.06 + random() * 0.88),
+      to + 90 + random() * 50,
+      to,
+    )
+  }
+
+  private begin(x: number, from: number, to: number, own?: true) {
+    const { random } = this,
       pick = () => COLOURS[Math.floor(random() * COLOURS.length)],
-      to = view.y + view.h * (0.12 + random() * 0.55),
       kind = (['ball', 'ball', 'ring', 'willow'] as const)[
         Math.floor(random() * 4)
       ]
     this.rockets.push({
-      x: view.x + view.w * (0.06 + random() * 0.88),
-      from: to + 90 + random() * 50,
+      x,
+      from,
       to,
       age: 0,
-      size: 34 + random() * 26,
+      size: (own ? 48 : 34) + random() * 26,
       colour: kind === 'willow' ? GOLD : pick(),
       second: pick(),
       kind,
       turn: random() * 6.28,
+      own,
     })
-    this.heard('rocket', this.rockets.at(-1)!.x)
+    this.heard('rocket', x)
   }
 
   draw(brush: Brush) {
@@ -93,9 +127,9 @@ export class Fireworks {
 
   private drawRise(r: Rocket, brush: Brush) {
     for (let i = 0; i < 12; i++) {
-      const t = r.age / RISE - i * 0.025
-      if (t < 0) break
-      const height = 1 - (1 - t) ** 2
+      const age = r.age - i * 0.025 * RISE
+      if (age < 0) break
+      const height = climb(age)
       brush(
         r.x + Math.sin(i * 2.4) * i * 0.12,
         r.from + (r.to - r.from) * height,

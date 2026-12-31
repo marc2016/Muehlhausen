@@ -38,7 +38,9 @@ export async function start(page: Page): Promise<number> {
   await expect
     .poll(() => colours(page), 'the title is drawn')
     .toBeGreaterThan(9)
-  await page.touchscreen.tap(195, 300)
+  if (await page.evaluate(() => matchMedia('(pointer: coarse)').matches))
+    await page.touchscreen.tap(195, 300)
+  else await page.mouse.click(195, 300)
   await page.waitForFunction(() => window.startTook !== undefined, null, {
     timeout: 60_000,
   })

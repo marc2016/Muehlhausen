@@ -7,7 +7,7 @@ import type { Car } from '../map/creatures'
 import type { Lamp } from '../map/darkness'
 import { type GameMap, M, type World } from '../map/map'
 import type { Part as Moved } from '../map/trains'
-import { fits, type Walker } from '../map/player'
+import { fits, type Obstacles, type Walker } from '../map/player'
 import type { Ride } from '../online/connection'
 import type { Guest } from '../online/others'
 import { reduce } from '../map/reduce'
@@ -170,10 +170,23 @@ export class Fleet implements Ground {
   /** Obstacles for everyone else: the map and all vehicles but those that
    * a player moves. */
   blocked(x: number, y: number) {
+    return this.shut(this.vehicles, x, y)
+  }
+
+  /** What is in the way around a place, as long as nothing moves. */
+  around(x: number, y: number, far: number): Obstacles {
+    const close = this.vehicles.filter(({ x: a, y: b, size }) => {
+      const reach = far + size.length + size.width
+      return Math.abs(a - x) <= reach && Math.abs(b - y) <= reach
+    })
+    return { blocked: (a, b) => this.shut(close, a, b) }
+  }
+
+  private shut(vehicles: Vehicle[], x: number, y: number) {
     return (
       this.map.blocked(x, y) ||
       !!this.others?.covers(x, y) ||
-      this.vehicles.some(
+      vehicles.some(
         (v) =>
           // First, because it rules out nearly all of them at once
           covers(v, v.size, x, y) &&
@@ -391,7 +404,7 @@ export class Fleet implements Ground {
         car,
         told.part < 0.5 && reaches(ground, car.size)
           ? ground
-          : dropping(turned),
+          : dropping(turned, car.size),
       )
       this.cargo.set(car, v)
     }
@@ -400,7 +413,7 @@ export class Fleet implements Ground {
     load.turned = turned
     if (told.part < part && load.up) {
       load.up = false
-      load.ground = dropping(turned)
+      load.ground = dropping(turned, car.size)
     } else if (told.part > part) load.up = true
     load.part = Math.max(0, Math.min(1, told.part))
     carry(v, load)
@@ -409,7 +422,7 @@ export class Fleet implements Ground {
   /** Ends unloading, of which the last step may not have been told. */
   private putDown(truck: Vehicle) {
     const load = truck.load!
-    if (load.up) load.ground = dropping(load.turned)
+    if (load.up) load.ground = dropping(load.turned, load.car.size)
     load.up = false
     haul(truck, load, Infinity)
     this.unload(load.car)
@@ -806,8 +819,8 @@ export class Fleet implements Ground {
     if ((KINDS[v.kind] as Kind).bed) {
       if (this.hauling) return null
       if (!v.load) return this.towable() ? 'load' : null
-      const { turned } = v.load,
-        down = { ...v.load, ground: dropping(turned) }
+      const { turned, car } = v.load,
+        down = { ...v.load, ground: dropping(turned, car.size) }
       return this.clear(v, down) ? 'unload' : null
     }
     return v.tows ? 'unhitch' : this.trailer() ? 'hitch' : null
@@ -839,8 +852,11 @@ export class Fleet implements Ground {
     }
     if (what === 'unload') {
       v.speed = 0
-      const { turned } = v.load!
-      Object.assign(v.load!, { up: false, ground: dropping(turned) })
+      const { turned, car } = v.load!
+      Object.assign(v.load!, {
+        up: false,
+        ground: dropping(turned, car.size),
+      })
       return
     }
     if (v.tows) {
