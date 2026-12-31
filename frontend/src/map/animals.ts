@@ -1,5 +1,15 @@
 import { hash } from './art'
-import { CATS, cat, COWS, cow, Creature, DOGS, dog, frog } from './creatures'
+import {
+  CATS,
+  cat,
+  COWS,
+  cow,
+  Creature,
+  DOGS,
+  dog,
+  frog,
+  HEART,
+} from './creatures'
 import { type GameMap, M } from './map'
 import type { Walker } from './player'
 
@@ -21,7 +31,7 @@ const room = (map: GameMap, x: number, y: number, r: number) =>
   !map.blocked(x + r, y - 4)
 
 /** Walks to goals around its home and rests in between. */
-abstract class Animal extends Creature {
+export abstract class Animal extends Creature {
   protected goal: Point | null = null
   protected readonly home: Point
   readonly coat: number
@@ -29,6 +39,10 @@ abstract class Animal extends Creature {
   /** Half the width of the body and how far it goes from home, in units. */
   protected abstract readonly wide: number
   protected abstract readonly range: number
+  /** From this far away it can be petted, in units; 0 is never. */
+  protected readonly reach: number = 24
+  /** Seconds that it still enjoys being petted. */
+  protected petted = 0
 
   constructor(
     map: GameMap,
@@ -49,6 +63,38 @@ abstract class Animal extends Creature {
       room(this.map, x, y, this.wide) &&
       Math.hypot(x - this.home.x, y - this.home.y) < this.range
     )
+  }
+
+  /** What it does when nobody pets it. */
+  protected abstract roam(seconds: number, man: Walker): void
+
+  protected live(seconds: number, man: Walker) {
+    if (this.petted > 0 && this.canBePetted(man)) {
+      this.petted -= seconds
+      this.enjoy(seconds, man)
+      return
+    }
+    this.petted = 0
+    this.roam(seconds, man)
+  }
+
+  canBePetted(man: Walker) {
+    return !this.gone && this.distance(man) < this.reach
+  }
+
+  /** The player turns to it and strokes it. */
+  pet(man: Walker) {
+    const dx = this.x - man.x,
+      dy = this.y - man.y
+    if (Math.abs(dx) > Math.abs(dy)) man.side = dx < 0 ? 1 : 2
+    else man.side = dy < 0 ? 3 : 0
+    this.petted = 2.5
+    this.stop(2)
+    this.say(HEART, 2.5)
+  }
+
+  protected enjoy(_seconds: number, _man: Walker) {
+    this.stop(2)
   }
 
   /** Goes towards a point; false if something is in the way. */
@@ -94,6 +140,7 @@ export class Cow extends Animal {
   protected readonly wide = 20
   protected readonly range = 15 * M
   override girth = 13
+  protected override readonly reach = 36
   private grazing = true
 
   override allowed(x: number, y: number) {
@@ -109,7 +156,11 @@ export class Cow extends Animal {
   draw() {
     return cow(COWS[this.coat], this.side, this.frame, this.grazing)
   }
-  protected live(seconds: number, man: Walker) {
+  protected override enjoy(seconds: number, man: Walker) {
+    super.enjoy(seconds, man)
+    this.grazing = false
+  }
+  protected roam(seconds: number, man: Walker) {
     // It looks up when someone is near.
     if (this.distance(man) < 5 * M) {
       this.stop(Math.max(1, this.rest))
@@ -135,7 +186,14 @@ export class Dog extends Animal {
   draw() {
     return dog(DOGS[this.coat], this.side, this.frame)
   }
-  protected live(seconds: number, man: Walker) {
+  /** It wags its tail even faster. */
+  protected override enjoy(seconds: number, man: Walker) {
+    this.goal = null
+    this.quiet = 6
+    this.turn(man.x - this.x, man.y - this.y)
+    this.step += seconds * 12
+  }
+  protected roam(seconds: number, man: Walker) {
     this.quiet -= seconds
     const far = this.distance(man)
     if (far > 9 * M) return this.wander(24, seconds)
@@ -156,6 +214,10 @@ export class Cat extends Animal {
   protected readonly wide = 4
   protected readonly range = 14 * M
   private flight = 0
+  /** Seconds that it does not fear the player any more. */
+  private trust = 0
+  /** Where the player was, and for how many seconds. */
+  private seen = { x: NaN, y: NaN, still: 0 }
 
   override allowed(x: number, y: number) {
     return super.allowed(x, y) && this.map.edge(1, x, y) > 2
@@ -171,10 +233,25 @@ export class Cat extends Animal {
   draw() {
     return cat(CATS[this.coat], this.side, this.frame, this.sitting)
   }
-  protected live(seconds: number, man: Walker) {
+  protected roam(seconds: number, man: Walker) {
+    const { seen } = this,
+      far = this.distance(man)
+    if (man.x === seen.x && man.y === seen.y) seen.still += seconds
+    else this.seen = { x: man.x, y: man.y, still: 0 }
     this.flight -= seconds
-    if (this.distance(man) < 4 * M && this.flight <= 0) this.flee(man)
+    this.trust -= seconds
+    if (this.flight <= 0 && this.seen.still > 1.5 && far < 9 * M) {
+      // Someone who stands still makes it curious.
+      this.goal = null
+      if (far < 17 || !this.go(man, 34, seconds)) this.stop(2)
+      return
+    }
+    if (far < 4 * M && this.flight <= 0 && this.trust <= 0) this.flee(man)
     this.wander(this.flight > 0 ? 95 : 20, seconds)
+  }
+  override pet(man: Walker) {
+    super.pet(man)
+    this.trust = 30
   }
   /** Takes the free way that leads farthest from the player. */
   private flee(man: Walker) {
@@ -204,6 +281,7 @@ export class Cat extends Animal {
 export class Frog extends Animal {
   protected readonly wide = 1
   protected readonly range = 3 * M
+  protected override readonly reach = 0
   private leap = 0
   private leaving = false
 
@@ -222,7 +300,7 @@ export class Frog extends Animal {
   get height() {
     return this.leap > 0 ? Math.sin((this.leap / 0.35) * Math.PI) * 6 : 0
   }
-  protected live(seconds: number, man: Walker) {
+  protected roam(seconds: number, man: Walker) {
     if (!this.leaving && this.distance(man) < 4 * M) {
       const water = this.water()
       if (water) {

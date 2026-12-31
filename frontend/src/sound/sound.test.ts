@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
 
-import { Dog } from '../map/animals'
+import { Cat, Dog } from '../map/animals'
 import { momentOf } from '../map/calendar'
-import type { Creature } from '../map/creatures'
+import { type Creature, HEART } from '../map/creatures'
 import { GameMap, M } from '../map/map'
 import type { Vehicle } from '../vehicles/parked'
 import { Ears, footOf, ground, streamAt } from './ears'
@@ -151,4 +151,22 @@ test('a dog near the player barks once for each word', () => {
   dog.words = 'Wuff!'
   look()
   expect(heard).toEqual(['bark'])
+})
+
+test('a cat answers when it is petted', () => {
+  const { heard, ears } = listen(),
+    cat = Object.assign(Object.create(Cat.prototype) as Creature, {
+      x: 210,
+      y: 200,
+      gone: false,
+      words: '',
+    }),
+    look = () =>
+      ears.update(1e-9, man, { driven: null, jumping: false }, [cat], summer)
+  look()
+  cat.words = HEART
+  look()
+  look()
+
+  expect(heard).toEqual(['meow'])
 })
