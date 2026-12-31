@@ -1177,6 +1177,8 @@ export interface Gable {
   mat?: string
   /** With a barn door. */
   tor?: boolean
+  /** Hangs along the roof at Christmas. */
+  lights?: (g: Ctx, W: number, edge: (x: number) => number) => void
 }
 export function giebel(o: Gable) {
   const { w, wh, D, season } = o,
@@ -1235,6 +1237,7 @@ export function giebel(o: Gable) {
   if (!sn) for (let y = 2; y < D; y += 6) R(g, cx - 1, y, 2, 1, p[3])
   const [C, G] = mk(W, H + 10)
   put(G, c, 0, 10)
+  o.lights?.(G, W, (x) => 14 + D + Math.abs(x + 0.5 - cx) * sl)
   chimney(G, cx + 14, (D * 0.3 + 10) | 0, sn)
   return { c: outline(C), ov }
 }

@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from 'vitest'
 
 import { freeSeat, seatAt, standUp } from './bench'
+import { shedFrame } from './houses'
 import {
   type Building,
   CHUNK,
@@ -242,6 +243,52 @@ test('has a Christmas tree in its season only', () => {
   expect(map.blocked(6 * M, 12 * M - 2)).toBe(false)
 })
 
+const home = (more: Partial<Building> = {}): Building => ({
+  ...house,
+  ...{ x: 4, y: 10, w: 10, h: 8, form: 'haus', floors: 1, ridge: 'side' },
+  ...more,
+})
+const allLamps = (map: GameMap) => map.lamps(0, 0, SIZE * M, SIZE * M, true)
+
+test('lights up most homes and some garages at Christmas only', () => {
+  // The number of a building decides what it wears.
+  const lit = (form: string) =>
+    Array.from({ length: 40 }, (_, i) => {
+      const far = home({ x: 400 }),
+        map = meadow({ buildings: [...Array(i).fill(far), home({ form })] }),
+        before = allLamps(map).length
+      map.setSeason('winter', true)
+      const during = allLamps(map).length
+      map.setSeason('winter', false)
+      expect(allLamps(map)).toHaveLength(before)
+      return during > before + 3
+    }).filter(Boolean).length
+  expect(lit('haus')).toBeGreaterThan(30)
+  expect(lit('garage')).toBeGreaterThan(5)
+  expect(lit('garage')).toBeLessThan(30)
+})
+
+test('hangs a star on each street lamp at Christmas', () => {
+  const map = meadow({ things: [['street_lamp', 3, 9]] })
+  expect(allLamps(map)).toHaveLength(2)
+  map.setSeason('winter', true)
+  expect(allLamps(map)).toHaveLength(3)
+})
+
+test('shows no light of a house that another one hides', () => {
+  const alone = meadow({ buildings: [home()] }),
+    behind = meadow({
+      buildings: [home(), home({ x: 1, w: 16, y: 11, h: 20, floors: 3 })],
+    }),
+    count = (map: GameMap) => {
+      map.setSeason('winter', true)
+      // The street in front is lit by the house in front.
+      return allLamps(map).filter(({ y }) => y < 18 * M && y > 15 * M).length
+    }
+  expect(count(alone)).toBeGreaterThan(0)
+  expect(count(behind)).toBe(0)
+})
+
 test('does not leave the map', () => {
   go(meadow(), -1, -1, 5)
 
@@ -296,6 +343,23 @@ test.each([
   const map = meadow(changes)
 
   for (let x = 9 * M; x < 17 * M; x++) expect(map.door(x, 7 * M + 5)).toBeNull()
+})
+
+test('garages one behind the other join their roofs', () => {
+  const garage = { ...house, form: 'garage', w: 6, h: 3 },
+    behind = { ...garage, y: 2 },
+    front = { ...garage, y: 5 },
+    aside = { ...garage, x: 20, y: 2 }
+  meadow({ buildings: [behind, front, aside] })
+
+  const top = (b: Building) => {
+    const { wh, D } = shedFrame(b)
+    return (b.y + b.h) * M - wh - D
+  }
+  expect([behind.rear, front.rear, aside.rear]).toEqual([true, false, false])
+  // The roof behind ends where the roof in front begins, and starts where it did.
+  expect((behind.y + behind.h) * M - shedFrame(behind).wh).toBe(top(front))
+  expect(top(behind)).toBe(top(aside))
 })
 
 test('things lie beside the street, where the player can go', () => {

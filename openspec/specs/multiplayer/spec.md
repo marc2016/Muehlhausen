@@ -57,6 +57,10 @@ The server SHALL limit the number of players and of the connections of one accou
 - **WHEN** a player connects while the highest number of players is reached
 - **THEN** the server closes this connection, and the game goes on offline
 
+#### Scenario: Reason of a close
+- **WHEN** the server closes a connection while another message to it is on its way
+- **THEN** the game learns why it was closed
+
 #### Scenario: Invalid message
 - **WHEN** a client sends something that is not a valid message
 - **THEN** the server closes that connection and the other players notice nothing
@@ -70,7 +74,7 @@ The server SHALL limit the number of players and of the connections of one accou
 - **THEN** that one makes room for the new one
 
 ### Requirement: Players see the vehicles of others
-The game SHALL show another player who drives in the vehicle they took, with its direction and its trailer, and with that player's clothes where the driver can be seen. While somebody else drives a vehicle, a player SHALL NOT be able to get into it.
+The game SHALL show another player who drives in the vehicle they took, with its direction and its trailer, and with that player's clothes where the driver can be seen. While somebody else drives a vehicle, a player SHALL NOT be able to drive it.
 
 #### Scenario: Another player drives a tractor
 - **WHEN** a player gets into a tractor with a trailer and drives away
@@ -153,3 +157,33 @@ On the map the game SHALL show the nickname of every player in view above their 
 #### Scenario: Playing without an account
 - **WHEN** the game runs without a server
 - **THEN** there is no name above the figure
+
+### Requirement: Two players ride in one vehicle
+The game SHALL let a player on foot get in beside another player who drives, by the same key and button as for getting in, when the vehicle stands or rolls slowly, has a second seat and that seat is free. Whoever rides along SHALL move with the vehicle and SHALL NOT be able to steer it. All players SHALL see both people in the vehicle, each in their own clothes.
+
+#### Scenario: Ride along
+- **WHEN** a player stands beside a car in which another player sits, and presses E or the button "Mitfahren"
+- **THEN** both sit in the car, and when the driver drives away, the other comes along
+
+#### Scenario: Only one seat
+- **WHEN** another player sits on a bicycle or in a go-kart
+- **THEN** nobody can get in with them
+
+#### Scenario: Seat is taken
+- **WHEN** a third player stands beside a car with two players
+- **THEN** they are not offered to get in
+
+### Requirement: Whoever rides along gets out again
+Whoever rides along SHALL be able to get out as soon as the vehicle is slow, and after three seconds at the latest even if it is not, but never in the air. They SHALL get out as well when the driver gets out, leaves the game or is no longer connected, and SHALL never end up inside an obstacle.
+
+#### Scenario: Driver gets out
+- **WHEN** the driver gets out
+- **THEN** the other player stands beside the vehicle too, and can now drive it
+
+#### Scenario: Driver leaves the game
+- **WHEN** the driver closes the game or the connection is lost
+- **THEN** the other player stands beside the vehicle and can walk on
+
+#### Scenario: Driver does not stop
+- **WHEN** a player wants to get out and the driver drives on
+- **THEN** the player stands beside the road three seconds later

@@ -22,6 +22,7 @@ import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.adapter.standard.StandardWebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import tools.jackson.core.JacksonException;
@@ -32,13 +33,15 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 class Village extends TextWebSocketHandler {
 
-    /** What a client sends when its player moved. */
-    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump) {
+    /** What a client sends when its player moved. `aboard` is the id of the player in whose vehicle they ride along. */
+    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard) {
 
         boolean valid() {
             return "move".equals(type) && inRange(x) && inRange(y) && side != null && side >= 0 && side <= 3
                 && (ride == null || ride.valid()) && (gear == null || gear.valid())
-                && (camp == null || camp.valid()) && (pose == null || pose >= 0 && pose < 100);
+                && (camp == null || camp.valid()) && (pose == null || pose >= 0 && pose < 100)
+                // Nobody drives and rides along at once.
+                && (aboard == null || aboard > 0 && ride == null);
         }
 
         /** The server knows no map, only that no map is larger than this. */
@@ -124,7 +127,7 @@ class Village extends TextWebSocketHandler {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump) {
+    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard) {
     }
 
     record Players(String type, List<Position> players) {
@@ -188,6 +191,12 @@ class Village extends TextWebSocketHandler {
     /** The attribute that holds the hash of the session with which it was opened. */
     static final String SESSION = "session";
     private static final int SEND_TIMEOUT_MILLIS = 5_000;
+    /**
+     * So long a message that is just being sent may keep the reason of a close waiting.
+     * Tomcat gives it only 50 ms and tries again every 50 ms, so the game often never got it.
+     */
+    private static final String CLOSE_TIMEOUT = "org.apache.tomcat.websocket.ABNORMAL_SESSION_CLOSE_SEND_TIMEOUT";
+    private static final long CLOSE_TIMEOUT_MILLIS = 1_000;
     private static final int SEND_BUFFER_BYTES = 64 * 1024;
     /** Nobody works faster than this. */
     private static final long CHANGE_NANOS = Duration.ofMillis(200).toNanos();
@@ -216,6 +225,9 @@ class Village extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws IOException {
+        if (session instanceof StandardWebSocketSession standard) {
+            standard.getNativeSession().getUserProperties().put(CLOSE_TIMEOUT, CLOSE_TIMEOUT_MILLIS);
+        }
         Player player = new Player(lastId.incrementAndGet(),
             new ConcurrentWebSocketSessionDecorator(session, SEND_TIMEOUT_MILLIS, SEND_BUFFER_BYTES));
         player.avatar = avatars.of(accountOf(player)).orElse(null);
@@ -286,7 +298,7 @@ class Village extends TextWebSocketHandler {
         }
         player.lastHeard = System.nanoTime();
         player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride(), move.gear(),
-            move.camp(), move.pose(), move.jump());
+            move.camp(), move.pose(), move.jump(), move.aboard());
     }
 
     /** Tells everybody at once. What is too far away or too fast is left out. */

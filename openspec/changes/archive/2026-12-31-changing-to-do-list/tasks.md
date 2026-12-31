@@ -1,0 +1,4 @@
+- [x] 1. Interface for tasks and the list that knows what is open and what is over
+- [x] 2. Chores for snow, fields, treasures, bottles and rockets; errands as tasks
+- [x] 3. Button, window and key J; the navigation leads to a task
+- [x] 4. Tests, and a check on all phone sizes upright and sideways
