@@ -650,6 +650,10 @@ canvas {
     sans-serif;
 }
 
+.notes .check[hidden] {
+  display: none;
+}
+
 .notes .check input {
   flex: none;
   width: 24px;

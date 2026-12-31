@@ -86,7 +86,8 @@ export function openGate(entered: () => void, closed: () => void) {
         ? ''
         : 'Neue Konten sind gerade nicht möglich.',
     )
-    ;(step === 'signIn' ? name : address).focus()
+    // Not at once: the Enter that opened this would send the empty form.
+    setTimeout(() => (step === 'signIn' ? name : address).focus())
   }
   other.onclick = () => turn(step === 'register' ? 'signIn' : 'register')
   form.onsubmit = async (event) => {
