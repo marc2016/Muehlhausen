@@ -98,6 +98,7 @@ export class MapScene extends Scene {
     this.follow()
     this.drawGround()
     this.drawThings(time)
+    this.hud.around(this.map, this.man.x, this.man.y)
   }
 
   /** Reads the colours of a loaded picture, which is then no longer needed. */

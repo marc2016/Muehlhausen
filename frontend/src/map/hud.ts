@@ -1,7 +1,12 @@
+import type { GameMap } from './map'
+import { MiniMap } from './minimap'
+
 /** Texts above the map. They are HTML, so that the credit is a real link. */
 export interface Hud {
   /** Where the player is: the street and the height above the sea. */
   place(street: string, height: number): void
+  /** Shows the surroundings of a place, in units, on the mini map. */
+  around(map: GameMap, x: number, y: number): void
   hideHelp(): void
   remove(): void
 }
@@ -11,6 +16,7 @@ export function createHud(help: string): Hud {
   hud.className = 'hud'
   hud.innerHTML = `
     <div class="hud-place"><strong aria-live="polite"></strong><span></span></div>
+    <canvas class="hud-map" role="img" aria-label="Minikarte"></canvas>
     <div class="hud-help"></div>
     <div class="hud-credit">
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
@@ -19,6 +25,7 @@ export function createHud(help: string): Hud {
   const [street, height, tip] = ['strong', 'span', '.hud-help'].map(
     (selector) => hud.querySelector<HTMLElement>(selector)!,
   )
+  const mini = new MiniMap(hud.querySelector('canvas')!)
   tip.textContent = help
   document.body.append(hud)
   return {
@@ -26,6 +33,7 @@ export function createHud(help: string): Hud {
       if (street.textContent !== name) street.textContent = name
       height.textContent = `${Math.round(metres)} m ü. NHN`
     },
+    around: (map, x, y) => mini.show(map, x, y),
     hideHelp: () => (tip.hidden = true),
     remove: () => hud.remove(),
   }

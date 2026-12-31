@@ -1,0 +1,67 @@
+import { expect, test } from 'vitest'
+
+import { rgb } from './art'
+import { type Building, GameMap, type World } from './map'
+import { begin, overview, SCALE } from './minimap'
+
+const SIZE = 32
+
+/** Meadow with a wood in the south, a stream at x = 20 to 24 and a street at y = 8 to 12. */
+function village() {
+  const metres = (value: (x: number, y: number) => number[]) => {
+    const data = new Uint8ClampedArray(SIZE * SIZE * 4)
+    for (let y = 0; y < SIZE; y++)
+      for (let x = 0; x < SIZE; x++)
+        data.set(
+          value(x + 0.5, y + 0.5).map((d) => 128 + d * 20),
+          (y * SIZE + x) * 4,
+        )
+    return data
+  }
+  const land = new Uint8ClampedArray(SIZE * SIZE * 16)
+  for (let i = land.length / 4 / 2; i < land.length / 4; i++) land[i * 4] = 1
+  const world = {
+    width: SIZE,
+    height: SIZE,
+    land: ['grass', 'forest'],
+    buildings: [{ x: 4, y: 16, w: 8, h: 6 } as Building],
+    things: [],
+    barriers: [],
+    rails: [
+      [
+        [0, 29],
+        [40, 29],
+      ],
+    ],
+  } as unknown as World
+  return new GameMap(world, {
+    land,
+    edges: metres((x, y) => [Math.abs(x - 22) - 2, Math.abs(y - 10) - 2, 6]),
+    walks: metres(() => [6]),
+    heights: new Uint8ClampedArray(0),
+  })
+}
+
+test('the overview shows everything at its place', () => {
+  const { w, h, data } = overview(village()),
+    at = (x: number, y: number) => {
+      const i = (Math.floor(y / SCALE) * w + Math.floor(x / SCALE)) * 4
+      return [...data.slice(i, i + 4)]
+    },
+    is = (colour: string) => [...rgb(colour), 255]
+  expect([w, h]).toEqual([SIZE / SCALE, SIZE / SCALE])
+  expect(at(4, 4)).toEqual(is('#55a53a')) // grass
+  expect(at(4, 26)).toEqual(is('#357a34')) // wood
+  expect(at(22, 4)).toEqual(is('#4fa3d2')) // stream
+  expect(at(4, 10)).toEqual(is('#f3ead2')) // street
+  expect(at(22, 10)).toEqual(is('#f3ead2')) // the street crosses the stream
+  expect(at(8, 18)).toEqual(is('#a8442f')) // house
+  expect(at(13, 18)).toEqual(is('#357a34')) // beside it
+  expect(at(31, 29)).toEqual(is('#565260')) // railway
+})
+
+test('the view keeps the player in the middle but ends with the map', () => {
+  expect(begin(300, 100, 700)).toBe(250)
+  expect(begin(10, 100, 700)).toBe(0)
+  expect(begin(690, 100, 700)).toBe(600)
+})
