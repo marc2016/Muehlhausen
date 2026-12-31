@@ -30,6 +30,7 @@ from shapely.ops import substring, unary_union
 
 from area import HEIGHT, OLD_EAST, VILLAGE, WIDTH, to_tiles
 from closures import close
+from loop import clear, gates_of, lay, uncover
 
 HERE = Path(__file__).parent
 OUT = HERE.parent.parent / "frontend" / "public" / "map"
@@ -1638,7 +1639,7 @@ def drains(roads):
     """Gullies in the gutter, on both sides in turn, as [x, y, direction of the street]."""
     out = []
     streets = [(g, p) for g, p in roads if ROADS[p["class"]][2]]
-    everything = unary_union([g.buffer(ROADS[p["class"]][1] / 2) for g, p in roads if p["class"] in PAVED])
+    everything = unary_union([g.buffer(ROADS[p["class"]][1] / 2) for g, p in roads if surface_of(p) == "asphalt"])
     for g, p in streets:
         for line in getattr(g, "geoms", [g]):
             for n, at in enumerate(np.arange(8, line.length - 2, 16)):
@@ -1658,7 +1659,7 @@ def manholes(roads, zebras, rails):
     usually has them: at junctions, at the ends and about every 45 metres in between.
     """
     out = []
-    everything = unary_union([g.buffer(ROADS[p["class"]][1] / 2) for g, p in roads if p["class"] in PAVED])
+    everything = unary_union([g.buffer(ROADS[p["class"]][1] / 2) for g, p in roads if surface_of(p) == "asphalt"])
     tracks = unary_union([g for g, p in rails])
     streets = [(line, p) for g, p in roads if ROADS[p["class"]][2] for line in getattr(g, "geoms", [g])]
     # The long streets first, so that their covers are spread evenly.
@@ -1904,25 +1905,28 @@ def stork_nest(ground, taken, things, barriers, start):
             return
 
 
+STATIONS = ("station", "station_north")
+
+
 @lru_cache
-def station():
-    """The station at the level crossing, which was drawn by hand."""
-    return json.loads((HERE / "source" / "station.json").read_text())
+def station(name="station"):
+    """A station that was drawn by hand: the one at the level crossing, or the one in the north."""
+    return json.loads((HERE / "source" / f"{name}.json").read_text())
 
 
-def platforms(tracks):
+def platforms(plan, tracks):
     """Each platform as the two ends of the middle of its track, its side of it and its depth."""
     out = []
-    for p in station()["platforms"]:
+    for p in plan["platforms"]:
         line = LineString(tracks[p["track"]])
         ends = [line.intersection(LineString([(x, 0), (x, HEIGHT)])) for x in (p["from"], p["to"])]
-        out.append([*[round(v, 2) for q in ends for v in (q.x, q.y)], -1 if p["track"] == 0 else 1, p["depth"]])
+        out.append([*[round(v, 2) for q in ends for v in (q.x, q.y)], 1 if p["track"] == 1 else -1, p["depth"]])
     return out
 
 
-def open_station(tracks, edges, slabs, buildings, barriers, places, things):
-    """Put the station on the finished map, so that nothing else in the village moves."""
-    plan, built = station(), platforms(tracks)
+def open_station(plan, tracks, edges, slabs, buildings, barriers, places, things):
+    """Put a station on the finished map, so that nothing else in the village moves."""
+    built = platforms(plan, tracks)
     # What the renderer paints as a platform begins a little beside the track.
     decks = []
     for x0, y0, x1, y1, side, depth in built:
@@ -1931,18 +1935,17 @@ def open_station(tracks, edges, slabs, buildings, barriers, places, things):
     x0, y0, x1, y1 = built[0][:4]
     # The square ends where the bed of the railway begins, also between the platform and the street.
     fall = (y1 - y0) / (x1 - x0)
-    bed = shapely.Polygon([(x0 - 9, 0), (x1 + 40, 0), (x1 + 40, y1 + 40 * fall - 3), (x0 - 9, y0 - 9 * fall - 3)])
+    bed = shapely.Polygon([(x0 - 40, 0), (x1 + 40, 0), (x1 + 40, y1 + 40 * fall - 3), (x0 - 40, y0 - 40 * fall - 3)])
     square = shapely.box(*plan["square"]).intersection(bed)
     road = shapely.box(*plan["road"])
-    paved = [(square, 0), (LineString(plan["way"]), 1.5)] + [(shapely.box(*b), 0) for b in plan["bus_bays"]] + [(d, 0) for d in decks]
+    paved = [(square, 0)] + [(LineString(w), 1.5) for w in plan.get("ways", [])] + [(shapely.box(*b), 0) for b in plan["bus_bays"]] + [(d, 0) for d in decks]
     slabs[:] = np.minimum(slabs, edge_field(paved))
     edges[..., 1] = np.minimum(edges[..., 1], edge_field([(road, 0)]))
 
     # The wall against the noise makes room for the southern platform.
-    wall, south = plan["wall"], LineString(tracks[1])
-    line = [(x, south.intersection(LineString([(x, 0), (x, HEIGHT)])).y) for x in range(wall["from"], wall["to"])]
-    moved = []
-    for kind, run in barriers:
+    wall, south, moved = plan.get("wall"), LineString(tracks[1]), []
+    line = [(x, south.intersection(LineString([(x, 0), (x, HEIGHT)])).y) for x in range(wall["from"], wall["to"])] if wall else []
+    for kind, run in barriers if wall else ():
         if kind == "noise":
             for q in run:
                 if wall["from"] < q[0] < wall["to"]:
@@ -1952,7 +1955,7 @@ def open_station(tracks, edges, slabs, buildings, barriers, places, things):
                         moved.append(tuple(q))
     b = plan["building"]
     house = box_of(b["x"], b["y"], b["w"], b["h"])
-    area = unary_union([g.buffer(room + 0.8) for g, room in paved] + [road.buffer(1), house.buffer(1), LineString(moved).buffer(1)]
+    area = unary_union([g.buffer(room + 0.8) for g, room in paved] + [road.buffer(1), house.buffer(1), *([LineString(moved).buffer(1)] if moved else [])]
                        # Trees in front would hide the station.
                        + [shapely.box(plan["square"][0], b["y"] - 9, plan["square"][2], plan["square"][3]).intersection(bed)]
                        + [Point(t[1], t[2]).buffer(1.5) for t in plan["things"]])
@@ -2054,15 +2057,22 @@ def build():
                 through.append(points(line))
     tracks = [points(line) for g, _ in rails for line in getattr(g.intersection(frame), "geoms", [g.intersection(frame)])]
     tracks = sorted(tracks, key=lambda t: abs(t[0][0] - t[-1][0]) < WIDTH)  # through tracks first
-    decks = open_station(tracks, edges, slabs, buildings, barriers, places, things)
+    new, loop = lay(tracks[0])
+    clear(new, things, barriers)
+    tracks.insert(2, new)
+    decks = [d for name in STATIONS for d in open_station(station(name), tracks, edges, slabs, buildings, barriers, places, things)]
     gullies, covers = drains(roads), manholes(roads, zebras, rails)
+    clear(new, [], [], gullies, covers)
+    gates = [g for name in STATIONS for g in station(name)["gates"]] + gates_of(new, [(g, ROADS[p["class"]][1]) for g, p in roads if surface_of(p) == "asphalt"])
+    uncover(gates, things)
+    rails.append((LineString(new), {"subtype": "rail"}))
     closures, works, guards = close(edges, slabs, roads, things, barriers, gullies, covers)
     closures.append(east()["closure"])
     works = sorted(works + east()["works"], key=lambda t: (t[2], t[1]))
     guards += east()["guards"]
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
-        "start": {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "railBridges": bridges, "platforms": decks, "gates": station()["gates"],
+        "start": {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "loop": loop, "railBridges": bridges, "platforms": decks, "gates": gates,
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
         "mainRoads": main, "throughRoads": through, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]],
