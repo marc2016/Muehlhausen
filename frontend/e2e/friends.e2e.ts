@@ -43,12 +43,24 @@ test('friends are added, found and taken off again', async ({ page }) => {
   await start(page)
   await page.locator('.phone-open').tap()
   await page.locator('[data-app=friends]').tap()
-  const list = page.getByRole('dialog', { name: 'Freunde' }),
+  const list = page.getByRole('dialog', { name: 'Kontakte' }),
     rows = list.locator('li')
   await expect(rows).toHaveCount(2)
   await expect(rows.first()).toContainText('nicht im Dorf')
-  await list.getByRole('button', { name: 'Ben zu deinen Freunden' }).tap()
+  await list.getByRole('button', { name: 'Ben zu deinen Kontakten' }).tap()
   await expect(rows.first()).toContainText(/Ben\d+ m/)
+
+  // Next to the friend at once: the list is closed and the distance is gone.
+  await list.getByRole('button', { name: 'Zu Ben teleportieren' }).tap()
+  await expect(list).toBeHidden()
+  await page.locator('.phone-open').tap()
+  await page.locator('[data-app=friends]').tap()
+  await expect(rows.first()).toContainText(/Ben0 m/)
+  tell({
+    type: 'players',
+    players: [self, { id: 2, x: 6000, y: 6000, side: 0 }],
+  })
+  await expect(rows.first()).not.toContainText(/Ben0 m/)
 
   // The way leads to the friend, and ends when they leave.
   await list.getByRole('button', { name: 'Zu Ben hinführen' }).tap()
@@ -63,7 +75,7 @@ test('friends are added, found and taken off again', async ({ page }) => {
   await page.locator('.phone-open').tap()
   await page.locator('[data-app=friends]').tap()
   await list.getByRole('button', { name: 'Ben, mehr' }).tap()
-  await list.getByRole('button', { name: 'Ben aus der Liste nehmen' }).tap()
+  await list.getByRole('button', { name: 'Ben aus den Kontakten nehmen' }).tap()
   await expect(rows).toHaveCount(1)
   expect(errors).toEqual([])
 })

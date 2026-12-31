@@ -454,6 +454,55 @@ export const steamPart = (frame: number) =>
     }),
   )
 
+/** The kettle on its tripod over the fire; `turn` is how the spoon stands. */
+export const kettlePart = (turn: number) =>
+  once(`kettle${turn}`, () =>
+    part(44, 58, 22, 50, (_, edged) => {
+      edged((g) => {
+        for (const x of [-16, 16]) line(g, x, 1, 0, -44, 1.5, '#4a4d55')
+        line(g, 0, -44, 0, -30, 0.5, STEEL)
+        line(g, -9, -20, 0, -31, 0.5, STEEL)
+        line(g, 9, -20, 0, -31, 0.5, STEEL)
+        disc(g, 0, -13, 10, 7, '#2f323c')
+        disc(g, -3, -14, 5, 5, '#4a4d58')
+        disc(g, 0, -19, 10, 3, '#565a66')
+        disc(g, 0, -19, 8.5, 2, '#d9a050')
+        for (let i = 0; i < 9; i++)
+          disc(
+            g,
+            (hash(i, turn) - 0.5) * 13,
+            -19 + (hash(turn, i) - 0.5) * 2,
+            1,
+            0.5,
+            i % 3 ? '#fff3d0' : '#7cc050',
+          )
+        line(g, turn % 2 ? 3 : -3, -19, turn % 2 ? 7 : 1, -34, 1, LIGHT)
+      })
+    }),
+  )
+
+/** A small cask with a tap, beside the tent. */
+export const kegPart = () =>
+  once('keg', () =>
+    part(30, 26, 14, 21, (g, edged) => {
+      shade(g, 1, -1, 12, 3)
+      edged((g) => {
+        R(g, -9, -2, 4, 2, WOOD)
+        R(g, 5, -2, 4, 2, WOOD)
+        for (let y = -16; y < -1; y += 0.5) {
+          const half = 9 + Math.sin(((y + 16) / 15) * Math.PI) * 1.5,
+            tone = y < -12 ? LIGHT : y < -5 ? '#a8683a' : WOOD
+          R(g, -half, y, half * 2, 0.5, tone)
+        }
+        for (const x of [-7.5, 5.5]) R(g, x, -16, 2, 15, '#7a7e8a')
+        disc(g, 0, -8, 3.5, 3.5, '#c98f58')
+        R(g, -1, -8, 2.5, 2, YELLOW)
+        R(g, 0, -10, 1, 2, RED)
+        R(g, -0.5, -6, 1, 2, YELLOW)
+      })
+    }),
+  )
+
 const CRUST = {
   raw: WHITE,
   golden: '#eab464',

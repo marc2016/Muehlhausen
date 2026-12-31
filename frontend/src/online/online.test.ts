@@ -182,6 +182,33 @@ test('says that the village is full, and tries again', () => {
 })
 
 test.each([
+  ['answers', 1],
+  ['is away', 0],
+])('the connection fails twice and the server %s', async (state, times) => {
+  vi.mocked(notice).mockClear()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      state === 'answers'
+        ? Response.json({ name: 'Mühlhausen' })
+        : new Response(null, { status: 502 }),
+    ),
+  )
+  new Connection(vi.fn(), vi.fn())
+  FakeSocket.all[0].close()
+  await vi.advanceTimersByTimeAsync(1000)
+  expect(notice).not.toHaveBeenCalled()
+  FakeSocket.all[1].close()
+  await vi.advanceTimersByTimeAsync(0)
+  expect(notice).toHaveBeenCalledTimes(times)
+  if (!times) return
+  expect(notice).toHaveBeenLastCalledWith(expect.stringContaining('allein'))
+  await vi.advanceTimersByTimeAsync(2000)
+  FakeSocket.all[2].hear({ type: 'welcome', id: 7 })
+  expect(notice).toHaveBeenLastCalledWith(null)
+})
+
+test.each([
   [null, 1],
   [{ id: 7 }, 0],
 ])(
@@ -346,4 +373,18 @@ test('tells with whom somebody rides along, and hears it', () => {
   expect(others.at(200).get(7)!.aboard).toBe(2)
   others.receive([{ id: 7, ...at(1) }], 2, 300)
   expect(others.at(600).get(7)!.aboard).toBeUndefined()
+})
+
+test('others move in a room while their place on the map stays', () => {
+  const others = new Others(),
+    inside = (x: number) => ({ id: 2, ...at(5), inside: { x, y: 60 } })
+  others.receive([inside(50)], 1, 1000)
+  others.receive([inside(60)], 1, 1100)
+  others.at(1190)
+  const { x, step, inside: room } = others.at(1200).get(2)!
+  expect(x).toBe(5)
+  expect(room).toEqual({ x: 55, y: 60 })
+  expect(step).toBeGreaterThan(0)
+  others.receive([{ id: 2, ...at(5) }], 1, 1200)
+  expect(others.at(1400).get(2)!.inside).toBeUndefined()
 })

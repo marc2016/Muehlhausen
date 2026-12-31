@@ -26,6 +26,8 @@ export interface Camp extends Place {
   fire?: true
   /** Is there no stove on the table? */
   bare?: true
+  /** Does a cask of beer stand beside the tent? */
+  keg?: true
 }
 
 /** What the player keeps of camping. */
@@ -41,7 +43,13 @@ export interface CampSaved {
 }
 
 /** What somebody does at a camp; messages name it by this number. */
-export const POSES = { sleep: 1, roast: 2, cook: 3, guitar: 4 } as const
+export const POSES = {
+  sleep: 1,
+  roast: 2,
+  cook: 3,
+  guitar: 4,
+  brew: 5,
+} as const
 export type Pose = (typeof POSES)[keyof typeof POSES]
 
 /** The first fire needs no search. */
@@ -78,6 +86,7 @@ export const LOGS = [
   { x: 46, y: 52 },
 ]
 export const TABLE = { x: 74, y: 14 }
+export const KEG = { x: -50, y: 14 }
 /** Free ground between the tent and the fire, where the player stands afterwards. */
 const YARD = { x: 0, y: 26 }
 /** All of it lies in this part. */
@@ -91,10 +100,11 @@ const BOXES: Box[] = [
   [28, 46, 36, 6],
   [54, 8, 40, 6],
 ]
+const KEG_BOX: Box = [KEG.x - 10, KEG.y - 7, 20, 7]
 
 /** Does something of this camp stand here? */
-export const covers = (camp: Place, x: number, y: number) =>
-  BOXES.some(
+export const covers = (camp: Place & Pick<Camp, 'keg'>, x: number, y: number) =>
+  (camp.keg ? [...BOXES, KEG_BOX] : BOXES).some(
     ([a, b, w, h]) =>
       x >= camp.x + a &&
       x < camp.x + a + w &&
@@ -114,6 +124,7 @@ const beside = (camp: Place, part: Place, man: Place, reach: number) =>
 
 export const atTent = (camp: Place, man: Place) =>
   beside(camp, { x: 0, y: 8 }, man, 24)
+export const atKeg = (camp: Place, man: Place) => beside(camp, KEG, man, 24)
 export const atStove = (camp: Place, man: Place) => beside(camp, TABLE, man, 32)
 export const onLog = (camp: Place, { x, y }: Place) =>
   seatsAt(camp).some((s) => Math.abs(s.x - x) < 1 && Math.abs(s.y - y) < 1)

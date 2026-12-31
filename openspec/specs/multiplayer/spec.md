@@ -114,7 +114,7 @@ The game SHALL show which device another player on foot holds, and the light, ki
 - **THEN** the others see it on its line above that player
 
 ### Requirement: The game notices why it is alone
-The game SHALL treat a connection as lost when nothing arrives for longer than two time messages of the server. It SHALL tell the player in words when the village is full and when they have to sign in again.
+The game SHALL treat a connection as lost when nothing arrives for longer than two time messages of the server. It SHALL tell the player in words when the village is full, when they have to sign in again, and when the server answers but the connection to the other players fails repeatedly.
 
 #### Scenario: Silent connection
 - **WHEN** nothing arrives for 45 seconds although the connection was not closed
@@ -127,6 +127,14 @@ The game SHALL treat a connection as lost when nothing arrives for longer than t
 #### Scenario: No longer signed in
 - **WHEN** the server refuses the connection because the player is no longer signed in
 - **THEN** the sign-in appears and says why, and the game does not go on trying
+
+#### Scenario: Proxy without WebSockets
+- **WHEN** the server answers, but the connection to the other players fails twice in a row
+- **THEN** a message says on every screen size that the player is alone and what the operator can check, and it disappears once the connection succeeds
+
+#### Scenario: Server is away
+- **WHEN** neither the connection nor the server answers
+- **THEN** no such message appears, and the game goes on trying
 
 ### Requirement: Players see what others push
 All players on the map SHALL see a vehicle that somebody pushes aside at its new place. This does not hold for cars of villagers, which are different in each game.
@@ -194,6 +202,14 @@ The game SHALL show the horse that another player leads, and the horses in a tra
 #### Scenario: Another player loads a horse
 - **WHEN** another player leads a horse into a trailer and drives away with it
 - **THEN** the player sees the horse walk behind them and then stand in the trailer, and it is missing from the pasture
+
+### Requirement: Together in the brewery
+
+Players who are in the brewery at the same time SHALL see each other there, also while they brew. On the map a player who is in the brewery SHALL not be shown.
+
+#### Scenario: Meet in the brewery
+- **WHEN** two players are in the brewery
+- **THEN** each sees the other walk around
 
 ### Requirement: Players see the loads of others
 The game SHALL show what other players have put into open trailers, and the vehicles that they loaded onto the ramp trailer. Only who loaded things SHALL be able to take them out. The server SHALL pass this on and close connections that send more than fits.

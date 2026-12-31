@@ -1,3 +1,5 @@
+import { allApps } from '../phone/apps'
+import { onPhone } from '../phone/case'
 import { sheet } from '../sheet'
 import { addressForm } from './address'
 import {
@@ -14,16 +16,11 @@ import { passkeyForm } from './passkey-form'
 const ACCOUNT = `
   <h2></h2>
   <p class="account-role"></p>
-  <form class="account-code" hidden>
-    <label>Admin-Code
-      <input type="password" autocomplete="off" required>
-    </label>
-    <div class="notes-row"><button>Admin werden</button></div>
-  </form>
   <div class="notes-row">
+    <button type="button" class="account-menu" hidden>Admin-Menü</button>
     <button type="button" class="account-users" hidden>Admin-Bereich</button>
+    <button type="button" class="account-title">Zum Titelbild</button>
     <button type="button" class="account-leave">Abmelden</button>
-    <button type="button" class="notes-close">Schließen</button>
   </div>
   <p class="notes-state" role="status"></p>
   <details class="account-mail">
@@ -45,6 +42,16 @@ const ACCOUNT = `
       <div class="notes-row"><button>Ändern</button></div>
     </form>
   </details>
+  <details class="account-code">
+    <summary>Admin werden</summary>
+    <form>
+      <p>Der Code steht auf dem Server in der Datei .env.</p>
+      <label>Admin-Code
+        <input type="password" autocomplete="off" required>
+      </label>
+      <div class="notes-row"><button>Admin werden</button></div>
+    </form>
+  </details>
   <details>
     <summary>Konto löschen</summary>
     <form class="account-delete">
@@ -64,28 +71,24 @@ export interface Farewell {
   end(): void
 }
 
-/** Does the player still have to enter the admin code? */
+/** Was the game opened to enter the admin code? */
 export const wantsAdmin = () =>
   location.hash === '#admin' &&
   !!session.account &&
   session.account.role !== 'admin'
 
-let open: HTMLElement | undefined
+/** Puts the phone away if it shows the account. */
+let leave = () => {}
+export const closeAccount = () => leave()
 
-function show(panel: HTMLElement) {
-  open?.remove()
-  open = panel
-  document.body.append(panel)
-}
-
-export function closeAccount() {
-  open?.remove()
-  open = undefined
-}
-
-/** Shows the player's own account. */
+/** Shows the player's own account on the phone. */
 export function openAccount(account: Account, farewell: Farewell) {
-  const { panel, say, find } = sheet('Konto', ACCOUNT, closeAccount)
+  const { panel, say: write, find } = sheet('Konto', ACCOUNT, closeAccount)
+  const say = (text: string) => {
+    write(text)
+    // The forms further down push it off the screen.
+    if (text) find('.notes-state').scrollIntoView({ block: 'nearest' })
+  }
   const submit = (selector: string, work: () => Promise<void>) => {
     const form = find<HTMLFormElement>(selector)
     form.onsubmit = (event) => {
@@ -97,13 +100,23 @@ export function openAccount(account: Account, farewell: Farewell) {
   find('h2').textContent = account.name
   find('.account-role').textContent = `Rolle: ${ROLES[account.role]}`
 
-  find('.account-code').hidden = !wantsAdmin()
-  const [code] = submit('.account-code', async () => {
+  const admin = find<HTMLDetailsElement>('.account-code')
+  admin.hidden = account.role === 'admin'
+  admin.open = wantsAdmin()
+  const [code] = submit('.account-code form', async () => {
     await becomeAdmin(code.value.trim())
     // The game begins anew with everything an admin has.
     history.replaceState(null, '', location.pathname + location.search)
     location.reload()
   })
+
+  // The game puts it on the phone only for admins.
+  const menu = allApps().find(({ id }) => id === 'admin')
+  find('.account-menu').hidden = !menu
+  find('.account-menu').onclick = () => {
+    leave()
+    menu?.run()
+  }
 
   const manage = find('.account-users')
   manage.hidden = account.role === 'player'
@@ -113,9 +126,17 @@ export function openAccount(account: Account, farewell: Farewell) {
   find('.account-mail').append(addressForm())
   find('.account-passkeys').append(passkeyForm())
 
-  const leave = find<HTMLButtonElement>('.account-leave')
-  leave.onclick = () =>
-    attempt(leave, say, async () => {
+  const title = find<HTMLButtonElement>('.account-title')
+  title.onclick = () =>
+    attempt(title, say, async () => {
+      // Without a connection the game stays in this browser until later.
+      await farewell.save().catch(() => {})
+      location.reload()
+    })
+
+  const out = find<HTMLButtonElement>('.account-leave')
+  out.onclick = () =>
+    attempt(out, say, async () => {
       await farewell.save()
       await signOut()
       farewell.end()
@@ -136,7 +157,7 @@ export function openAccount(account: Account, farewell: Farewell) {
     farewell.end()
     location.reload()
   })
-  show(panel)
+  leave = onPhone('Konto', panel)
 }
 
 /** Does something while its button is off, and says what went wrong. */

@@ -313,6 +313,93 @@ const FOOD: Record<Food, Draw> = {
     R(g, 5, 2, 1, 3.5, WOOD)
     R(g, 6, 2, 4, 1.5, GREEN)
   },
+  barley: (g) => ears(g, YELLOW, '#c08a2c', true),
+  wheat: (g) => ears(g, '#e2b27c', '#a8662e', false),
+  darkMalt: (g) => {
+    R(g, 3, 4, 10, 11, '#d8bc8c')
+    R(g, 2.5, 7, 11, 7, '#d8bc8c')
+    R(g, 11.5, 5, 1.5, 10, '#b0905c')
+    disc(g, 7.5, 4, 5, 2, '#5a3420')
+    for (const [x, y] of [
+      [4, 3.5],
+      [7, 3],
+      [10, 4],
+      [6, 4.5],
+    ])
+      R(g, x, y, 1.5, 0.5, '#a8662e')
+    disc(g, 7.5, 10, 2.5, 2, '#5a3420')
+  },
+  hops: (g) => {
+    R(g, 7, 0.5, 1, 3, '#3c7a34')
+    R(g, 8, 1, 4.5, 2, GREEN)
+    for (const [y, w] of [
+      [4, 3],
+      [6, 4.5],
+      [8, 5],
+      [10, 4.5],
+      [12, 3],
+      [14, 1.5],
+    ])
+      for (let x = -w; x < w; x += 2.5) {
+        disc(g, 8.5 + x, y, 1.5, 1.5, '#7cc050')
+        R(g, 7.5 + x, y - 1, 1.5, 1, '#b8e888')
+      }
+  },
+  water: (g) => {
+    R(g, 3, 5, 10, 10, STEEL)
+    R(g, 11, 6, 2, 9, '#8a92a0')
+    disc(g, 7.5, 5, 5.5, 2, '#eef1f5')
+    disc(g, 7.5, 5, 4.5, 1.5, '#4f9fd8')
+    R(g, 4.5, 4.5, 3, 0.5, '#d4f0ff')
+    line(g, 2.5, 5, 5, 0.5, 1, INK)
+    line(g, 5, 0.5, 10, 0.5, 1, INK)
+    line(g, 10, 0.5, 12.5, 5, 1, INK)
+    R(g, 3, 9, 10, 1, '#8a92a0')
+  },
+  lager: (g) => mug(g, '#f4b830', '#ffdc78'),
+  wheatBeer: (g) => {
+    for (let y = 4; y < 14; y += 0.5) {
+      const half = y < 8 ? 4 : y < 11 ? 4 - (y - 8) * 0.6 : 2.5
+      R(g, 7.5 - half, y, half * 2, 0.5, '#e89a34')
+      R(g, 7.5 - half, y, 1, 0.5, '#ffd08a')
+    }
+    R(g, 4.5, 14, 6, 1.5, STEEL)
+    disc(g, 7.5, 3, 4.5, 2.2, WHITE)
+    R(g, 3.5, 3, 8, 2, WHITE)
+  },
+  darkBeer: (g) => mug(g, '#7a3f20', '#b8703c'),
+  maltBeer: (g) => {
+    mug(g, '#3f2418', '#6e4630')
+    // A ring of green tells it from the ones with alcohol.
+    R(g, 2.5, 9, 8, 2, GREEN)
+  },
+}
+/** An ear of corn that leans to the right; barley has long awns. */
+function ears(g: Ctx, light: string, dark: string, awns: boolean) {
+  line(g, 3, 15, 7, 8, 1, dark)
+  for (let i = 0; i < 5; i++) {
+    const x = 6 + i * 1.1,
+      y = 9.5 - i * 1.7
+    if (awns) {
+      line(g, x - 1, y, x - 3, y - 4, 0.5, dark)
+      line(g, x + 3, y, x + 5, y - 3, 0.5, dark)
+    }
+    disc(g, x - 1, y, 1.3, 1, light)
+    disc(g, x + 2, y + 0.5, 1.3, 1, dark)
+    disc(g, x + 0.5, y - 0.5, 1, 1, light)
+  }
+}
+function mug(g: Ctx, beer: string, light: string) {
+  R(g, 10.5, 6, 4, 1.5, STEEL)
+  R(g, 13, 6, 1.5, 7, STEEL)
+  R(g, 10.5, 11.5, 4, 1.5, STEEL)
+  R(g, 2, 4, 9, 11, STEEL)
+  R(g, 2.5, 5, 8, 9, beer)
+  R(g, 3.5, 6, 1, 7, light)
+  R(g, 8, 6, 0.5, 7, light)
+  disc(g, 6.5, 3.5, 5, 2, WHITE)
+  R(g, 2, 4, 9.5, 1.5, WHITE)
+  R(g, 3, 5.5, 2, 1.5, WHITE)
 }
 const SUPPLY: Record<Supply, Draw> = {
   presents: (g) => {

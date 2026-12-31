@@ -35,7 +35,9 @@ existing installation; passwords, data and other lines in `.env` are kept.
 ## Reverse proxy
 
 The game answers on port 8081. Put your reverse proxy with TLS in front of it. It must let
-WebSocket connections through; without them the game says "Offline". For nginx:
+WebSocket connections through; without them the game runs, but everybody plays alone, and a
+message in the game says so. In Nginx Proxy Manager, switch on _Websockets Support_ for the
+host. For nginx:
 
 ```nginx
 location / {
@@ -56,8 +58,8 @@ The admin area is at `/admin/` behind the address of the game, such as
 
 Players make an account and sign in before they play. To become the first admin, make an
 account in the game, sign in at `/admin/` and enter `MUEHLHAUSEN_ADMIN_CODE` from `.env`.
-This also helps if no admin knows their password. Opening the game with `#admin` at the end
-of its address does the same.
+This also helps if no admin knows their password. In the game, the app "Konto" on
+the phone has a field for the code, too.
 
 In the admin area, admins see who plays, make others moderators or admins, rename, block or
 delete accounts, help with forgotten passwords, write mails to players, set the season and

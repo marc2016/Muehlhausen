@@ -1,3 +1,4 @@
+import { barrels, hopPole } from './breweryArt'
 import { crates, pavementBoard, shopFront } from './shop'
 import type { Building, Goal } from './map'
 import { type Chain, chain, chainOf, garland, windowLights } from './festive'
@@ -828,6 +829,8 @@ export function goalFrame(u: number, v: number) {
 export type Draw = (g: Ctx, S: Season, sn: boolean) => number[]
 export const PROPS: Record<string, Draw> = {
   crates: (g) => crates(g, ['apples', 'potatoes']),
+  hop_pole: (g, S) => hopPole(g, S.n),
+  barrels: (g, _, sn) => barrels(g, sn),
   shop_board: pavementBoard,
   /** A wheel with twigs on a pole, as people put it up for storks. */
   stork_nest(g: Ctx, _S: Season, sn: boolean) {

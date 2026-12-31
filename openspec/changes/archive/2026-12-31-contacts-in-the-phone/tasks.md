@@ -1,0 +1,2 @@
+- [x] 1. Name the app "Kontakte" and add the button for teleporting
+- [x] 2. Tests, and a check with two players and on all phone sizes
