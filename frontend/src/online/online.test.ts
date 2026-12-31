@@ -388,3 +388,17 @@ test('others move in a room while their place on the map stays', () => {
   others.receive([{ id: 2, ...at(5) }], 1, 1200)
   expect(others.at(1400).get(2)!.inside).toBeUndefined()
 })
+
+test('passes on kicks in both directions', () => {
+  const connection = new Connection(vi.fn(), vi.fn()),
+    heard = (connection.onBalls = vi.fn()),
+    [socket] = FakeSocket.all,
+    kick = { ball: -1, x: 1, y: 2, u: 30, v: 0 }
+  connection.kick(kick)
+  socket.hear({ type: 'welcome', id: 7 })
+  connection.kick(kick)
+  expect(socket.sent).toEqual([{ type: 'kick', ...kick }])
+  const news = { type: 'balls', balls: [{ ...kick, age: 0, by: 3 }] }
+  socket.hear(news)
+  expect(heard).toHaveBeenCalledExactlyOnceWith(news, 7)
+})

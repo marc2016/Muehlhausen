@@ -15,6 +15,7 @@ function street(
   return {
     W: 80,
     H: 40,
+    swimmable: () => false,
     world: { zebras },
     edge: (channel: number, _x: number, y: number) =>
       channel === 1 ? Math.abs(y - 20 * M) - 4 * M : 99,

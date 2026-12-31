@@ -2693,6 +2693,14 @@ export class GameMap {
   ice(x: number, y: number) {
     return this.season === 'winter' && this.lakes.length > 0 && this.lake(x, y)
   }
+  /** Is there the open water of a lake, in which one can swim? */
+  swimmable(x: number, y: number) {
+    return this.season !== 'winter' && this.lakes.length > 0 && this.lake(x, y)
+  }
+  /** The same map for somebody who swims: the lake is not in the way. */
+  readonly forSwimmers: GameMap = Object.create(this, {
+    blocked: { value: (x: number, y: number) => this.blocked(x, y, true) },
+  }) as GameMap
   /** Is there the water of a lake, frozen or not, and no jetty over it? */
   private lake(x: number, y: number) {
     return (
@@ -2738,7 +2746,8 @@ export class GameMap {
       }
     return null
   }
-  blocked(x: number, y: number) {
+  /** Is something in the way here? Whoever `swims` gets through a lake. */
+  blocked(x: number, y: number, swims = false) {
     // in pixels
     const i = Math.floor(x / M),
       j = Math.floor(y / M)
@@ -2763,7 +2772,8 @@ export class GameMap {
       !this.ice(x, y) &&
       // Narrow footbridges are a little wider for the feet than they look.
       this.edge(2, x, y) > DECK &&
-      this.walk(x, y) > DECK
+      this.walk(x, y) > DECK &&
+      !(swims && this.swimmable(x, y))
     )
   }
   /** The roofs on which presents can be delivered in a part of the map. */

@@ -26,6 +26,7 @@ export const DEVICES = [
   'duck',
   'boat',
   'iceskates',
+  'football',
 ] as const
 export type Device = (typeof DEVICES)[number]
 
@@ -50,6 +51,7 @@ export const NAMES: Record<Device, string> = {
   duck: 'Entchen',
   boat: 'Papierboot',
   iceskates: 'Schlittschuhe',
+  football: 'Fußball',
 }
 
 /** What others see of a player's devices. */
@@ -126,6 +128,8 @@ export interface Surroundings {
   toy(kind: 'duck' | 'boat'): number
   /** Puts it on the water in front of the player. */
   float(kind: 'duck' | 'boat', man: Standing): void
+  /** Puts the football down in front of the player. */
+  football(man: Standing): void
 }
 
 /** The detector notices things from so many units away: 60 metres. */
@@ -258,6 +262,8 @@ export class Gear {
       case 'duck':
       case 'boat':
         return 'Ins Wasser setzen'
+      case 'football':
+        return 'Hinlegen'
       default:
         return null
     }
@@ -331,6 +337,9 @@ export class Gear {
       case 'duck':
       case 'boat':
         around.float(held, man)
+        break
+      case 'football':
+        around.football(man)
         break
       case 'umbrella':
         this.on = !this.on

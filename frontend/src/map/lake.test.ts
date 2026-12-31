@@ -4,10 +4,13 @@ import type { Scene } from 'phaser'
 import { expect, test } from 'vitest'
 
 import { Fleet } from '../vehicles/fleet'
+import { onFoot } from '../navigation/onfoot'
 import { homes } from './animals'
 import { swims } from './fish'
 import { GameMap, M, type World } from './map'
+import { walk } from './player'
 import { png } from './png'
+import { depthAt, SLOW } from './swim'
 import type { TextureStore } from './textures'
 
 const world = JSON.parse(
@@ -108,4 +111,55 @@ test('the fence and the beacons keep cars out of the building site', () => {
     most = Math.max(most, room)
   }
   expect(most).toBeLessThan(1.8)
+})
+
+/** The left side of the jetty, halfway out. */
+const [[jx, jy, , jl]] = world.jetties!,
+  jetty = { x: (jx + 1) * M, y: (jy + jl / 2) * M }
+
+test('one swims from the jetty into the lake and back ashore', () => {
+  const { afoot } = fleetOf(summer),
+    man = { ...jetty, side: 0 as const, step: 0 },
+    go = (dx: number, dy: number, seconds: number) => {
+      for (let i = 0; i < seconds * 60; i++)
+        walk(afoot, man, dx, dy, 1 / 60, SLOW)
+    }
+  expect(depthAt(summer, man.x, man.y)).toBe(0)
+  go(-1, 0, 4)
+  expect(depthAt(summer, man.x, man.y)).toBe(3)
+  go(1, 0, 4)
+  expect(depthAt(summer, man.x, man.y)).toBe(0)
+  // North of the jetty is the beach.
+  go(-1, 0, 4)
+  go(0, -1, 25)
+  expect(summer.blocked(man.x, man.y)).toBe(false)
+})
+
+test('nobody swims in winter, in streams or in a vehicle', () => {
+  expect(summer.swimmable(middle.x, middle.y)).toBe(true)
+  expect(winter.swimmable(middle.x, middle.y)).toBe(false)
+  for (const [, line] of world.streams)
+    for (const [x, y] of line)
+      expect(summer.swimmable(x * M, y * M)).toBe(false)
+  const fleet = fleetOf(summer)
+  expect(fleet.afoot.blocked(middle.x, middle.y)).toBe(false)
+  expect(fleet.blocked(middle.x, middle.y)).toBe(true)
+  expect(fleet.sorted().blocked(middle.x, middle.y)).toBe(true)
+})
+
+test('a swimmer is led ashore, and nobody on land into the water', () => {
+  const find = (from: { x: number; y: number }, to: typeof from) => {
+      const search = onFoot(summer, from, to)
+      for (;;) {
+        const { done, value } = search.next()
+        if (done) return value!
+      }
+    },
+    [[a, b]] = world.slipways!,
+    beach = { x: (a - 6) * M, y: (b - 4) * M },
+    out = find(middle, beach)
+  expect(out.short).toBe(false)
+  expect(out.way.length).toBeGreaterThan(1)
+  const round = find({ x: jetty.x, y: (jy - 4) * M }, beach)
+  expect(round.way.some(({ x, y }) => summer.swimmable(x, y))).toBe(false)
 })

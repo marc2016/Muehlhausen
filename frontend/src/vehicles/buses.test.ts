@@ -60,6 +60,7 @@ function village() {
       H: SIZE,
       world,
       blocked: () => false,
+      swimmable: () => false,
       ice: () => false,
       deep: () => false,
       walk: () => 1,

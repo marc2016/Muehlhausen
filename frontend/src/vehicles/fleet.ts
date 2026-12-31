@@ -250,6 +250,11 @@ export class Fleet implements Ground {
     return this.slips(x, y) || this.shut(this.vehicles, x, y)
   }
 
+  /** Obstacles for the player on foot, who can also swim. */
+  readonly afoot: Obstacles = {
+    blocked: (x, y) => this.shut(this.vehicles, x, y, true),
+  }
+
   /** The vehicles sorted by place, as long as none moves further than `DRIFT`. */
   sorted(): Obstacles {
     const cells = new Map<number, Vehicle[]>(),
@@ -277,9 +282,9 @@ export class Fleet implements Ground {
     return !!driven && this.map.ice(x, y) !== (driven.kind === 'iceskates')
   }
 
-  private shut(vehicles: Vehicle[], x: number, y: number) {
+  private shut(vehicles: Vehicle[], x: number, y: number, swims = false) {
     return (
-      this.map.blocked(x, y) ||
+      this.map.blocked(x, y, swims) ||
       !!this.others?.covers(x, y) ||
       vehicles.some(
         (v) =>
@@ -484,6 +489,16 @@ export class Fleet implements Ground {
         (v === this.driven || this.lent.has(v) || this.hired.has(v))
       )
         yield v
+  }
+
+  /** Everything that somebody else drives, and how fast. */
+  *running(): Iterable<{ vehicle: Vehicle; speed: number }> {
+    const { ridden } = this
+    for (const [vehicle, { driver, pace }] of this.lent)
+      if (driver !== undefined && vehicle !== ridden)
+        yield { vehicle, speed: pace }
+    for (const vehicle of this.hired.keys())
+      if (vehicle !== ridden) yield { vehicle, speed: vehicle.speed }
   }
 
   /** The sweepers that other players drive. */
