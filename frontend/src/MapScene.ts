@@ -15,7 +15,8 @@ import { type Camp, POSES } from './camp/camp'
 import { Camping } from './camp/camping'
 import { type Camper, CampView } from './camp/view'
 import { caption } from './gear/album'
-import { castAt, DEVICES, Gear, type GearSeen } from './gear/gear'
+import { castAt, Gear, type GearSeen } from './gear/gear'
+import { heldOf } from './gear/held'
 import {
   frameOf,
   GearEffects,
@@ -145,6 +146,8 @@ const AIR = 1e5
 const TINY = 8
 /** and is left out: sparrows, hens and hedgehogs, but nobody who walks on two legs. */
 const SPECK = 24
+/** For so many seconds sprinting is easier after a bite; a cooked dish does more. */
+const SNACK = 30
 /** After so many milliseconds the village appears even if it is not drawn yet. */
 const PATIENCE = 2000
 
@@ -371,6 +374,9 @@ export class MapScene extends Scene {
       buried: () => this.treasures.nearest(this.man).far < 14,
       work: (tool) => this.tools.work(tool),
       bait: () => this.tools.bait(),
+      eat: (food) => {
+        if (this.play.eat(food)) this.stamina.rest(SNACK)
+      },
       insect: (x, y, reach) => this.undergrowth.catch(x, y, reach),
       winter: () => this.moment.season === 'winter',
       keep: (what) => this.play.caught(what),
@@ -383,6 +389,7 @@ export class MapScene extends Scene {
       (device) => this.gear.take(device),
       () => this.openCamp(),
       () => Math.floor(this.clock.real() / 864e5),
+      () => this.clock.now(),
     )
     this.marks = new Marks(
       session.account
@@ -663,7 +670,7 @@ export class MapScene extends Scene {
     for (const [id, { x, y, gear }] of this.walkers) {
       if (this.seated.has(id)) continue
       others.push({ x, y, player: true })
-      if (gear?.on && DEVICES[gear.held!] === 'whistle') this.halt({ x, y })
+      if (gear?.on && heldOf(gear.held) === 'whistle') this.halt({ x, y })
     }
     traffic.update(
       seconds,
@@ -1474,7 +1481,7 @@ export class MapScene extends Scene {
           man: up(guest),
           gear: guest.gear,
           float:
-            DEVICES[guest.gear.held!] === 'rod' ? castAt(water, guest) : null,
+            heldOf(guest.gear.held) === 'rod' ? castAt(water, guest) : null,
         })
     this.drawMoving(
       this.gearEffects.draw(
@@ -1655,9 +1662,7 @@ export class MapScene extends Scene {
     }
     if (door.building.shop)
       this.hud!.help(
-        matchMedia('(pointer: coarse)').matches
-          ? 'Im Dorfladen: Geh zu einem Regal und drück A.'
-          : 'Im Dorfladen: Geh zu einem Regal und drück E.',
+        `Im Dorfladen: Geh zu einem Regal und drück ${matchMedia('(pointer: coarse)').matches ? 'A' : 'E'}. Gerade gibt es: ${this.play.season}.`,
       )
     this.scene.launch('house', visit)
     this.scene.sleep()
@@ -1821,7 +1826,7 @@ export class MapScene extends Scene {
     const sitting = !!seatAt(this.map.seats, man.x, man.y),
       f = jumping(man) ? 1 : Math.floor(man.step) % 4,
       plain = pose(look, man.side, f, sitting),
-      device = sitting ? undefined : DEVICES[gear?.held ?? -1]
+      device = sitting ? undefined : heldOf(gear?.held)
     if (!device) return plain
     // The torch in hand is on when its light is.
     const on = !!(device === 'torch' ? gear!.lamp : gear?.on),

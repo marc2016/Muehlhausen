@@ -3,7 +3,8 @@ import type { Lamp } from '../map/darkness'
 import type { Item } from '../map/map'
 import type { Walker } from '../map/player'
 import type { View } from '../map/life'
-import { AHEAD, DEVICES, type GearSeen, type Place } from './gear'
+import { AHEAD, type GearSeen, type Place } from './gear'
+import { heldOf } from './held'
 import { float, flyingKite, TIPS } from './look'
 
 /** Someone on foot and what they hold. */
@@ -48,7 +49,17 @@ export function sparklerLight(
   { held, on }: GearSeen,
   time: number,
 ): Lamp[] {
-  if (!on || DEVICES[held!] !== 'sparkler') return []
+  const what = heldOf(held)
+  if (on && what === 'pumpkins')
+    return [
+      {
+        x: x + (side === 1 ? -10 : 10),
+        y: y - 12,
+        size: 62 + hash(Math.floor(time * 6), 2) * 5,
+        strength: 0.9,
+      },
+    ]
+  if (!on || what !== 'sparkler') return []
   const [dx, dy] = TIPS.sparkler[side]
   return [
     {
@@ -78,7 +89,7 @@ export class GearEffects {
     const items: Item[] = []
     for (const [key, holder] of holders) {
       const { man, gear } = holder,
-        device = gear.on ? DEVICES[gear.held!] : undefined
+        device = gear.on ? heldOf(gear.held) : undefined
       if (device === 'kite')
         items.push(this.kite(key, man, view, time, seconds, paint))
       else this.kites.delete(key)

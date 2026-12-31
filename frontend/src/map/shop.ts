@@ -1,4 +1,4 @@
-import { type GoodName, PIXELS, type Shelf } from '../play/goods'
+import { type GoodName, goodsOn, PIXELS, type Shelf } from '../play/goods'
 import { picture } from '../play/things'
 import {
   type Canvas,
@@ -236,6 +236,33 @@ function table(): Canvas {
   return outline(o, LINE)
 }
 
+/** A table with what there is only now. */
+function seasonal(goods: GoodName[]): Canvas {
+  const w = 44,
+    [o, g] = mk(w, 34),
+    n = Math.ceil(6 / goods.length)
+  R(g, 0, 15, w, 19, '#a83228')
+  R(g, 0, 15, w, 8, '#c8443a')
+  R(g, 0, 23, w, 1, '#7a221c')
+  for (let x = 1; x < w; x += 6) R(g, x, 25, 1, 9, '#8c2a22')
+  for (let x = 0; x < w; x += 4) disc(g, x + 2, 24, 1.5, 1, '#fff8ea')
+  // Two rows, the one behind on a step.
+  R(g, 3, 9, w - 6, 7, WOOD[1])
+  R(g, 3, 9, w - 6, 1, WOOD[2])
+  for (const [y, from] of [
+    [9.5, 4],
+    [20, 1.5],
+  ])
+    for (let i = 0; i < 6; i++)
+      mini(
+        g,
+        goods[Math.min(goods.length - 1, Math.floor(i / n))],
+        from + i * (y > 12 ? 7 : 6.2),
+        y,
+      )
+  return outline(o, LINE)
+}
+
 function sign(s: string, c: string, k = 1): Canvas {
   const [o, g] = mk(wide(s, k) + 6, 5 * k + 5)
   R(g, 0, 0, o.w, o.h, c)
@@ -387,6 +414,13 @@ export class Shop {
   readonly w = 176
   readonly h = 122
   readonly door = 88
+  private readonly clock: Date
+
+  /** `clock` says what is on the table for the season. */
+  constructor(clock: Date) {
+    this.clock = clock
+  }
+
   readonly stands: Stand[] = [
     { x: 3, y: 13, w: 42, d: 11, shelf: 'fridge', draw: () => fridge(40) },
     {
@@ -420,6 +454,14 @@ export class Shop {
     { x: 96, y: 29, w: 20, d: 5, draw: () => person(KEEPER, 0, 0) },
     { x: 4, y: 74, w: 49, d: 14, shelf: 'crates', draw: threeCrates },
     { x: 4, y: 104, w: 20, d: 8, draw: table },
+    {
+      x: 29,
+      y: 107,
+      w: 46,
+      d: 12,
+      shelf: 'season',
+      draw: () => seasonal(goodsOn('season', this.clock)),
+    },
     {
       x: 133,
       y: 77,
