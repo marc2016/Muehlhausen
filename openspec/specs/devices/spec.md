@@ -89,6 +89,13 @@ The kite SHALL fly above the village on a line from the hand. The sparkler SHALL
 - **WHEN** half a minute has passed since it was lit
 - **THEN** it goes out and can be lit again
 
+### Requirement: Whistle
+The bag SHALL also offer a whistle. When it is blown, all cars and vehicles of the post nearby SHALL stop for some seconds, also when another player blows it.
+
+#### Scenario: Stopping a car
+- **WHEN** the player blows the whistle and a car drives by nearby
+- **THEN** it stops and goes on after a while
+
 ### Requirement: Axe
 
 The bag SHALL offer an axe. Next to a tree, four strikes SHALL fell it, and its logs SHALL go into the bag as firewood.

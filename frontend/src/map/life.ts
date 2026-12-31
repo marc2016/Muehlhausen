@@ -23,6 +23,12 @@ const FAR = 50 * M
 const outside = (view: View, { x, y }: { x: number; y: number }) =>
   Math.max(view.x - x, x - view.x - view.w, view.y - y, y - view.y - view.h)
 
+const nearest = (cars: Car[], c: Creature) =>
+  cars.reduce<Car | undefined>(
+    (best, car) => (best && c.distance(best) <= c.distance(car) ? best : car),
+    undefined,
+  )
+
 /** How far in front words are drawn: before everything else. */
 export const SAID = 1e7
 
@@ -37,8 +43,14 @@ export class Life {
   private readonly late = new Set<Home>()
   private time = ''
   private readonly corners: Corner[]
+  /** All streets, also those where nobody lives. */
+  readonly net: Corner[]
   private readonly awake = new Map<Home, Creature[]>()
   private passers: Passer[] = []
+  /** Those who come from elsewhere, such as the postman. */
+  visitors: Creature[] = []
+  /** What drives through the village by itself. */
+  traffic: Car[] = []
   /** The time of year and the weather; the game keeps them up to date. */
   readonly air: Air = { ...FAIR }
   private readonly pictures = new Map<string, Canvas>()
@@ -57,15 +69,20 @@ export class Life {
       blocked: { value: (x: number, y: number) => obstacles.blocked(x, y) },
     }) as GameMap
     this.random = random
+    this.net = corners(map)
     this.wild = new Set(wildlife(this.map))
     this.homes = [...homes(this.map), ...this.wild]
-    this.corners = corners(map).filter(
+    this.corners = this.net.filter(
       (c) => c.lively && c.next.some((n) => n.lively),
     )
   }
 
   get creatures(): Creature[] {
-    return [...[...this.awake.values()].flat(), ...this.passers]
+    return [
+      ...[...this.awake.values()].flat(),
+      ...this.passers,
+      ...this.visitors,
+    ]
   }
 
   /** Moves everything on by `seconds`. The player may sit in `car`. */
@@ -93,7 +110,9 @@ export class Life {
     }
     this.passers = this.passers.filter((p) => outside(view, p) < FAR * 1.5)
     this.invite(view)
-    for (const c of this.creatures) c.update(seconds, man, car)
+    const cars = car ? [car, ...this.traffic] : this.traffic
+    for (const c of this.creatures)
+      c.update(seconds, man, nearest(cars, c) ?? null)
     if (car) this.halt(car)
     else this.pushAside(man)
   }
@@ -114,6 +133,18 @@ export class Life {
       )
         best = c
     return best
+  }
+
+  /** Somebody gets out of a car and goes on along the street on foot. */
+  alight(
+    person: number,
+    at: { x: number; y: number },
+    [from, to]: [Corner, Corner],
+    words: string,
+  ) {
+    const passer = new Passer(this.map, this.random, from, to, person, this.air)
+    passer.start(at, words)
+    this.passers.push(passer)
   }
 
   /** Lets new passers-by start at street corners, out of view once the map is open. */

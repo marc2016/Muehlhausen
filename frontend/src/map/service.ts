@@ -1,6 +1,7 @@
 import { HEADINGS, paint, type Picture } from '../vehicles/model'
 import { gritter, SERVICE, smallGritter } from '../vehicles/service'
 import { mk } from './art'
+import type { Car } from './creatures'
 import type { Lamp } from './darkness'
 import type { View } from './life'
 import type { GameMap, Item } from './map'
@@ -14,6 +15,8 @@ export const VEHICLES = 4
 /** A vehicle waits for a player for so long, and is never later than this. */
 const PATIENCE = 60
 const LATEST = 120
+/** It lets villagers in their cars go first for so long, then shoves them. */
+const POLITE = 6
 /** How much faster it drives while it is late. */
 const HURRY = 0.35
 /** From this gap on it brakes for a player, and here it stands. */
@@ -57,6 +60,10 @@ interface Vehicle {
   /** How far behind its timetable it is, and how long it has been waiting. */
   late: number
   waited: number
+  /** Seconds that it still stands because somebody whistled. */
+  halt: number
+  /** For how long it has been letting cars go first. */
+  polite: number
 }
 
 const mod = (a: number, b: number) => ((a % b) + b) % b
@@ -86,30 +93,51 @@ export class Service {
         spot: { x: 0, y: 0, angle: 0, speed: 0 },
         late: 0,
         waited: 0,
+        halt: 0,
+        polite: 0,
       }),
     )
   }
 
   /** `time` is in seconds and the same for all players. */
-  update(time: number, player: Part | null) {
+  update(time: number, player: Part | null, cars: Part[] = []) {
     this.player = player
     const passed = time - this.time
     // After a pause, as inside a house, nobody was in the way.
-    if (passed < 0 || passed > 2) return this.step(time, 0, player)
+    if (passed < 0 || passed > 2) return this.step(time, 0, player, cars)
     // Small steps, so that a slow frame does not carry a vehicle past the player.
     const steps = Math.max(1, Math.ceil(passed / 0.05)),
       from = this.time
     for (let i = 1; i <= steps; i++)
-      this.step(from + (passed * i) / steps, passed / steps, player)
+      this.step(from + (passed * i) / steps, passed / steps, player, cars)
   }
 
-  private step(time: number, seconds: number, player: Part | null) {
+  private step(
+    time: number,
+    seconds: number,
+    player: Part | null,
+    cars: Part[],
+  ) {
     this.time = time
     this.vehicles.forEach((v, i) => {
       v.spot = this.round.at(this.phase(i))
       const room = player ? this.room(v, player) : 1,
         patient = v.waited <= PATIENCE && v.late < LATEST,
-        pace = this.trainAhead(v, time) ? 0 : patient ? room : 1
+        way = Math.min(
+          1,
+          ...cars
+            .filter((c) => Math.hypot(c.x - v.spot.x, c.y - v.spot.y) < 150)
+            .map((c) => this.room(v, c)),
+        ),
+        gives = v.polite < POLITE && v.late < LATEST ? way : 1,
+        held = v.halt > 0 && v.late < LATEST,
+        pace =
+          held || this.trainAhead(v, time)
+            ? 0
+            : Math.min(gives, patient ? room : 1)
+      v.halt -= seconds
+      // Only once it is past them it is patient again.
+      v.polite = way < 0.1 ? v.polite + seconds : way < 1 ? v.polite : 0
       v.waited = room < 1 ? v.waited + seconds : 0
       v.late = Math.max(
         0,
@@ -118,6 +146,33 @@ export class Service {
       v.spot = this.round.at(this.phase(i))
       if (pace < 0.1) v.spot.speed = 0
     })
+  }
+
+  /** The vehicles as others on the street see them. */
+  get out(): Car[] {
+    return this.vehicles.map((v) => {
+      const { front, rear } = v.shape,
+        [x, y] = this.place(v, (front + rear) / 2)
+      return {
+        x,
+        y,
+        angle: v.spot.angle,
+        speed: v.spot.speed,
+        size: { length: front - rear, width: 2 * HALF },
+      }
+    })
+  }
+
+  /** Whoever is so near stands for some seconds, but never on the railway. */
+  whistle(at: { x: number; y: number }, far: number, seconds: number) {
+    const near = (a: { x: number; y: number }, b: typeof a, d: number) =>
+      Math.hypot(a.x - b.x, a.y - b.y) < d
+    for (const v of this.vehicles)
+      if (
+        near(v.spot, at, far) &&
+        !this.closings.some((c) => near(v.spot, c, CLEAR + 10))
+      )
+        v.halt = seconds
   }
 
   /** The time on the round at which a vehicle is. */

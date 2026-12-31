@@ -11,13 +11,14 @@ const WATER = '#4fa3d2',
   ROOF = '#a8442f',
   MARK = '#e0261b',
   GUEST = '#28a0a0',
-  GOAL = '#ffd23e'
+  GOAL = '#ffd23e',
+  POST = '#ffcc00'
 /** The button on the mini map, as in the style sheet. */
 const CORNER = 28
 
-/** Who or what else is on the map, in units: another player, the player's camp or the goal of an errand. */
+/** Who or what else is on the map, in units: another player, the post, the player's camp or the goal of an errand. */
 export interface Sign {
-  kind: 'guest' | 'camp' | 'goal'
+  kind: 'guest' | 'post' | 'camp' | 'goal'
   x: number
   y: number
 }
@@ -184,19 +185,19 @@ export function place({ kind, x, y }: Sign, view: View) {
   return at
 }
 
-/** Draws the signs, the goal above the players. */
+/** Draws the signs, the players above the post and the goal above all. */
 export function drawSigns(
   c: CanvasRenderingContext2D,
   signs: readonly Sign[],
   view: View,
 ) {
-  for (const kind of ['camp', 'guest', 'goal'] as const)
+  for (const kind of ['post', 'camp', 'guest', 'goal'] as const)
     for (const sign of signs) {
       const at = sign.kind === kind && place(sign, view)
       if (!at) continue
       if (kind === 'goal') arrow(c, at.x, at.y)
       else if (kind === 'camp') tent(c, at.x, at.y)
-      else mark(c, at.x, at.y, GUEST)
+      else mark(c, at.x, at.y, kind === 'post' ? POST : GUEST)
     }
 }
 

@@ -50,7 +50,7 @@ test('the player gets into the car beside them and out again', () => {
 })
 
 test('gets out on the other side when a wall is in the way', () => {
-  const fleet = meadow((x) => x < 90),
+  const fleet = meadow((x) => x < 107),
     [car] = fleet.vehicles,
     man = walker(0, 0)
   fleet.enter(car)

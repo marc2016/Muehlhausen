@@ -12,6 +12,7 @@ export const DEVICES = [
   'net',
   'kite',
   'sparkler',
+  'whistle',
   'shovel',
   'axe',
 ] as const
@@ -26,6 +27,7 @@ export const NAMES: Record<Device, string> = {
   net: 'Kescher',
   kite: 'Drachen',
   sparkler: 'Wunderkerze',
+  whistle: 'Trillerpfeife',
   shovel: 'Schaufel',
   axe: 'Axt',
 }
@@ -62,6 +64,8 @@ export interface Surroundings {
   /** Keeps something that was caught. */
   keep(what: Catch): void
   photograph(): void
+  /** Stops the traffic around the player. */
+  halt(): void
   /** What the shovel or the axe does where the player stands. */
   work(tool: 'shovel' | 'axe'): { label: string; run(): void }
   /** Is there a treasure right below the player? */
@@ -80,6 +84,8 @@ const BURN = 30
 const SWING = 0.35
 const STROKE = 0.4
 const BITE = 1.6
+/** Seconds that one blows the whistle. */
+const BLOW = 0.8
 /** With a worm on the hook, only this part of the time passes. */
 const BAIT = 0.4
 
@@ -161,6 +167,8 @@ export class Gear {
         return on ? 'Einholen' : 'Steigen'
       case 'sparkler':
         return on ? 'Löschen' : 'Anzünden'
+      case 'whistle':
+        return 'Pfeifen'
       case 'shovel':
       case 'axe':
         return this.around.work(this.held).label
@@ -186,6 +194,13 @@ export class Gear {
         break
       case 'net':
         if (!this.on) this.swing(man)
+        break
+      case 'whistle':
+        if (this.on) break
+        this.on = true
+        this.wait = BLOW
+        around.sound('trill')
+        around.halt()
         break
       case 'shovel':
       case 'axe':
@@ -238,7 +253,10 @@ export class Gear {
     if (!free) return this.stop()
     this.wait -= seconds
     if (this.held === 'sparkler' && this.wait <= 0) this.stop()
-    if (['net', 'shovel', 'axe'].includes(this.held!) && this.wait <= 0)
+    if (
+      ['net', 'whistle', 'shovel', 'axe'].includes(this.held!) &&
+      this.wait <= 0
+    )
       this.on = false
     if (this.held === 'detector') this.search()
     if (this.held === 'rod') this.fish(man)
