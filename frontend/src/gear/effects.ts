@@ -3,6 +3,7 @@ import type { Lamp } from '../map/darkness'
 import type { Item } from '../map/map'
 import type { Walker } from '../map/player'
 import type { View } from '../map/life'
+import { CHIPS } from '../marks/trunk'
 import { AHEAD, type GearSeen, type Place } from './gear'
 import { heldOf } from './held'
 import { float, flyingKite, TIPS } from './look'
@@ -14,6 +15,8 @@ export interface Holder {
   /** Where their line goes into the water, and whether a fish pulls. */
   float?: Place | null
   biting?: boolean
+  /** Is the running saw in wood? */
+  cutting?: boolean
 }
 
 export type Paint = (
@@ -123,6 +126,7 @@ export class GearEffects {
       if (device === 'detector') rings(man, time, paint)
       if (device === 'sparkler') spray(man, time, sparks)
       if (device === 'rocket') fuse(man, time, sparks)
+      if (device === 'saw') chips(man, !!holder.cutting, time, paint)
     }
     for (const kept of [this.kites, this.floats])
       for (const key of kept.keys()) if (!holders.has(key)) kept.delete(key)
@@ -277,4 +281,44 @@ function fuse({ x, y, side }: Walker, time: number, paint: Paint) {
     )
   }
   paint(x + dx - 0.75, y + dy - 0.5, 2, 2, 0xffffff, 1)
+}
+
+const DUST = CHIPS.map((colour) => parseInt(colour.slice(1), 16))
+
+/** What comes out of a running saw: smoke, and sawdust while it cuts. */
+function chips(
+  { x, y, side }: Walker,
+  cutting: boolean,
+  time: number,
+  paint: Paint,
+) {
+  const [dx, dy] = TIPS.saw[side],
+    way = side === 1 ? 1 : -1
+  for (let i = 0; i < 3; i++) {
+    const part = (time * 1.4 + i / 3) % 1,
+      r = 1 + part * 2
+    paint(
+      x + dx * 0.6 + part * 4 - r,
+      y + dy - 6 - part * 13 - r,
+      r * 2,
+      r * 2,
+      0xe8e8ee,
+      0.45 * (1 - part),
+    )
+  }
+  if (!cutting) return
+  for (let i = 0; i < 26; i++) {
+    const turn = time * 2.6 + hash(i, 1),
+      part = turn % 1,
+      far = part * (6 + hash(i, Math.floor(turn), 2) * 16),
+      aside = hash(i, Math.floor(turn), 3) - 0.5
+    paint(
+      x + dx + (side % 3 ? way * far : aside * 2 * far),
+      y + dy + 1 + part * part * 11 + aside * far * 0.4,
+      i % 2 ? 1 : 1.5,
+      1,
+      DUST[i % DUST.length],
+      1 - part * 0.4,
+    )
+  }
 }

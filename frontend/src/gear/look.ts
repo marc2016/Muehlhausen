@@ -89,6 +89,79 @@ function axe(g: Ctx, x0: number, y0: number, x1: number, y1: number, way = 1) {
   }
 }
 
+const ORANGE = '#f07a24',
+  BRIGHT = '#ffb066',
+  BURNT = '#b04f12'
+
+/** The chainsaw from the side; (x, y) is the grip at the back, and the blade is turned. */
+function saw(g: Ctx, x: number, y: number, turn = 0) {
+  g.save()
+  g.translate(x, y)
+  g.rotate(turn)
+  R(g, -4, -1, 5, 1.5, INK)
+  R(g, -4, -1, 1.5, 5, INK)
+  R(g, -4, 3, 5, 1.5, INK)
+  R(g, 1, -2, 10, 7, ORANGE)
+  R(g, 1, -2, 10, 1.5, BRIGHT)
+  R(g, 1, 3.5, 10, 1.5, BURNT)
+  for (const v of [0.5, 1.5, 2.5]) R(g, 2.5, v, 4, 0.5, INK)
+  disc(g, 8.5, 1.5, 1.5, 1.5, WHITE)
+  R(g, 3, -5, 1.5, 3, INK)
+  R(g, 3, -5.5, 7, 1.5, INK)
+  R(g, 9, -5, 1.5, 3, INK)
+  R(g, 11.5, -4.5, 1.5, 5, INK)
+  R(g, 11, 0, 17, 4, STEEL)
+  R(g, 28, 0.5, 1, 3, STEEL)
+  R(g, 12, 1.5, 14, 0.5, '#eef1f5')
+  for (let i = 12; i < 28; i += 2) {
+    R(g, i, -0.5, 1, 1, INK)
+    R(g, i + 1, 3.5, 1, 1, INK)
+  }
+  g.restore()
+}
+
+/** The chainsaw from the front or from behind: it points down or up. */
+function sawAhead(g: Ctx, x: number, y: number, way: 1 | -1) {
+  const blade = way > 0 ? y + 4 : y - 15
+  R(g, x - 1, blade, 3, 13, STEEL)
+  R(g, x, blade + 1, 0.5, 10, '#eef1f5')
+  for (let i = 0; i < 13; i += 2) {
+    R(g, x - 1.5, blade + i, 1, 1, INK)
+    R(g, x + 1.5, blade + i + 1, 1, 1, INK)
+  }
+  R(g, x - 3.5, y - 3, 8, 8, ORANGE)
+  R(g, x - 3.5, y - 3, 8, 1.5, BRIGHT)
+  R(g, x - 3.5, y + 3.5, 8, 1.5, BURNT)
+  R(g, x - 5, y - 5.5, 11, 1.5, INK)
+  R(g, x - 5, y - 5, 1.5, 5, INK)
+  R(g, x + 4.5, y - 5, 1.5, 5, INK)
+}
+
+/** A helmet with ear muffs and a visor; (0, 0) is between the feet. */
+function helmet(g: Ctx, side: 0 | 2 | 3) {
+  const aside = side === 2
+  for (let v = 0; v < 6; v += 0.5) {
+    const w = 8.5 * Math.sqrt(1 - ((6 - v) / 6.5) ** 2)
+    R(g, -w, v - 35, w * 2, 0.5, v < 1.5 ? BRIGHT : ORANGE)
+  }
+  R(g, -8.5, -29, aside ? 18.5 : 17, 1.5, BURNT)
+  if (side !== 3) {
+    // One can see the face through the mesh.
+    const from = aside ? 3 : -5.5,
+      wide = aside ? 5 : 11
+    g.globalAlpha = 0.55
+    for (let i = 0; i < 8; i++) R(g, from, i - 27.5, wide, 0.5, INK)
+    g.globalAlpha = 1
+    if (aside) R(g, 7.5, -27.5, 1, 8, INK)
+    else R(g, -5.5, -20, 11, 1, INK)
+  }
+  for (const x of aside ? [-3] : [-8, 7.5]) {
+    R(g, x - 0.5, -28, 1, 3, INK)
+    disc(g, x, -23.5, 2, 3, INK)
+    disc(g, x, -23.5, 1, 2, ORANGE)
+  }
+}
+
 /** A rocket on its stick; (x, y) is the tip. */
 function rocket(g: Ctx, x: number, y: number) {
   R(g, x - 0.5, y + 4, 1, 17, LIGHT)
@@ -197,6 +270,25 @@ const ICONS: Record<Exclude<Device, 'bouquet'>, Draw> = {
     skate(g, 0.5, 0)
     skate(g, 5, 4)
   },
+  saw: (g) => {
+    R(g, 0, 7, 3, 1, INK)
+    R(g, 0, 7, 1, 4, INK)
+    R(g, 0, 10, 3, 1, INK)
+    R(g, 2, 6, 6, 6, ORANGE)
+    R(g, 2, 6, 6, 1, BRIGHT)
+    R(g, 2, 11, 6, 1, BURNT)
+    R(g, 3, 8, 3, 0.5, INK)
+    R(g, 3, 9.5, 3, 0.5, INK)
+    R(g, 3, 3.5, 5, 1, INK)
+    R(g, 3, 4, 1, 2, INK)
+    R(g, 7, 4, 1, 2, INK)
+    R(g, 8, 7.5, 7, 3, STEEL)
+    R(g, 9, 8.5, 5, 0.5, '#eef1f5')
+    for (let i = 8; i < 15; i += 2) {
+      R(g, i, 7, 1, 1, INK)
+      R(g, i + 0.5, 10, 1, 1, INK)
+    }
+  },
   sparkler: (g) => {
     line(g, 2, 14, 8, 6, 0.5, GREY)
     for (let i = 0; i < 12; i++) {
@@ -260,6 +352,8 @@ export const TIPS = {
   /** Where the fuse of a rocket hangs. */
   fuse: { 0: [10.5, -25], 1: [-10.5, -25], 2: [10.5, -25], 3: [10.5, -25] },
   sparkler: { 0: [15, -34], 1: [-15, -31], 2: [15, -31], 3: [15, -34] },
+  /** The middle of the blade of the running saw. */
+  saw: { 0: [6, 1], 1: [-29, -11], 2: [29, -11], 3: [9, -27] },
 } as const
 
 /** Draws a device; (0, 0) is between the feet, and a figure from the side looks right. */
@@ -405,6 +499,19 @@ function hold(
       else arm(5, -17, 8, -13)
       skate(g, aside ? 6 : 7, -11)
       break
+    case 'saw':
+      if (aside) {
+        arm(-1, -16, 5, on ? -13 : -11)
+        // It hangs down while it is only carried.
+        if (on) {
+          saw(g, 8, -13)
+          arm(2, -17, 13, -18.5)
+        } else saw(g, 7, -11, 0.5)
+      } else {
+        arm(5, -17, 7, -14)
+        sawAhead(g, 7, on ? -13 : -11, side ? -1 : 1)
+      }
+      break
     case 'kite':
       up()
       if (on) R(g, aside ? 9 : 8, -20, 2, 5, LIGHT)
@@ -503,6 +610,13 @@ export function carrying(
   if (before) figure()
   put(g, edged, 0, 0)
   if (!before) figure()
+  if (device === 'saw' && on) {
+    const [hat, h] = mk(W - 2, H - 2)
+    h.translate(W / 2 - 1, H - 6)
+    if (side === 1) h.scale(-1, 1)
+    helmet(h, side === 1 ? 2 : side)
+    put(g, outline(hat), 0, 0)
+  }
   return c
 }
 

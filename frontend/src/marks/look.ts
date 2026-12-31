@@ -16,6 +16,7 @@ import {
 import { species } from '../map/foliage'
 import { FLOWERS, TREES } from './kinds'
 import type { Stage } from './marks'
+import { CHIPS, TRUNK } from './trunk'
 
 // How it looks what players leave in the village. In each picture the place of the
 // mark is in the middle at the bottom, or in the middle where it lies flat.
@@ -242,6 +243,50 @@ export const flower = (sort: number, stage: Stage): Canvas =>
           }
         }),
       )
+
+/** The trunk of a felled tree; it lies to the right of the stump. */
+export const trunk = () =>
+  once('trunk', () =>
+    edged(TRUNK.to - TRUNK.from + 3, 11, (g) => {
+      const w = TRUNK.to - TRUNK.from
+      R(g, 0, 0, w, 10, '#7a4a2a')
+      R(g, 0, 0, w, 2, '#a06a3c')
+      R(g, 0, 8, w, 2, '#573019')
+      for (let i = 0; i < w * 1.2; i++)
+        R(
+          g,
+          hash(i, 8) * (w - 4),
+          2 + Math.floor(hash(8, i) * 6),
+          3,
+          0.5,
+          i % 2 ? '#573019' : '#8f5a34',
+        )
+      disc(g, w - 0.5, 4.5, 2, 5, '#e0b47c')
+      disc(g, w - 0.5, 4.5, 1, 3, '#c98f58')
+      disc(g, w - 0.5, 4.5, 0.5, 0.5, '#e0b47c')
+    }),
+  )
+
+/** What is left on the ground when it is sawn up. */
+export const sawdust = () =>
+  once('sawdust', () => {
+    const w = TRUNK.to - TRUNK.from,
+      [c, g] = mk(w, 14)
+    for (let i = 0; i < 230; i++) {
+      const a = hash(i, 3) * Math.PI * 2,
+        // Three small heaps where the cuts were
+        d = Math.sqrt(hash(3, i)) * 7
+      R(
+        g,
+        ((i % 3) + 0.5) * (w / 3) + Math.cos(a) * d,
+        7 + Math.sin(a) * d * 0.4,
+        1.5,
+        0.5,
+        CHIPS[i % CHIPS.length],
+      )
+    }
+    return c
+  })
 
 const FRAMES = 9
 const falls = new WeakMap<Canvas, Canvas[]>()
