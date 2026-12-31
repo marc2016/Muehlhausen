@@ -460,6 +460,85 @@ export function tree(season: SeasonName, kind: string, seed: number) {
     season === 'herbst' ? '#4d2415' : kind === 'bluete' ? '#6b2f4c' : '#1c3a22',
   )
 }
+/** One light of a chain. */
+export function bulb(g: Ctx, x: number, y: number, bright: boolean) {
+  R(
+    g,
+    x - 1,
+    y - 1,
+    3,
+    3,
+    bright ? 'rgba(255,214,110,.45)' : 'rgba(255,214,110,.2)',
+  )
+  R(g, x, y, 1, 1, bright ? '#fffbe6' : '#ffd873')
+}
+/** A fir of the gardens with a chain of lights. */
+export function litFir(season: SeasonName, seed: number, phase: number) {
+  const c = tree(season, 'tanne', seed),
+    g = c.getContext('2d')!
+  for (let i = 0; i < 5; i++) {
+    const hw = 6 + i * 4
+    for (let k = 0; k <= i + 2; k++) {
+      const u = k / (i + 2)
+      bulb(
+        g,
+        half(30 - hw + 2 * hw * u),
+        half(12 + i * 11 + Math.sin(u * Math.PI) * 4),
+        (k + i) % 2 === phase,
+      )
+    }
+  }
+  return c
+}
+/** The Christmas tree of the village, twelve metres high. */
+export function christmasTree(sn: boolean, phase: number) {
+  const W = 78,
+    [c, g] = mk(W, 112),
+    cx = W / 2
+  R(g, cx - 4, 98, 8, 13, '#6b3f22')
+  R(g, cx - 4, 98, 2, 13, '#8a5631')
+  const p = sn
+    ? ['#1f4a3c', '#2c6350', '#4d8468', '#f4f9ff']
+    : ['#1d5240', '#2a6b4a', '#3b8652', '#5aa65c']
+  for (let i = 0; i < 8; i++) {
+    const y0 = 9 + i * 11,
+      hw = 8 + i * 4
+    pixels(g, 0, y0, W, 18, (X: number, Y: number) => {
+      const d = Math.abs(X + 0.5 - W),
+        n = hash(X >> 1, Y >> 2, i * 7)
+      if (d > (hw * 2 * (Y + 4)) / 38 || Y > 31 + n * 4 - (d % 9 < 2 ? 4 : 0))
+        return null
+      const l =
+        (Y < 5 ? 2.5 : Y < 14 ? 1.7 : Y < 25 ? 0.9 : 0.1) +
+        (X < W ? 0.35 : -0.4) +
+        (hash(X, Y, 3) - 0.5) * 0.8
+      return p[Math.max(0, Math.min(3, Math.round(l)))]
+    })
+  }
+  const balls = ['#d2322a', '#f2c14a', '#d2322a', '#e9edf2']
+  for (let i = 0; i < 8; i++) {
+    const hw = 4 + i * 4
+    for (let k = 0; k <= i + 2; k++) {
+      const u = k / (i + 2),
+        x = half(cx - hw + 2 * hw * u),
+        y = half(19 + i * 11 + Math.sin(u * Math.PI) * 5)
+      bulb(g, x, y, (k + i) % 2 === phase)
+      if (k && (k + i) % 2) {
+        disc(g, x + 2, y + 5, 1.5, 1.5, balls[(k * 3 + i) % 4])
+        R(g, x + 1.5, y + 4, 0.5, 0.5, '#fff')
+      }
+    }
+  }
+  // The star at the top
+  for (const [x, y, w, h] of [
+    [-1, 0, 2, 12],
+    [-5, 4, 10, 3],
+    [-3, 3, 6, 6],
+  ])
+    R(g, cx + x, y, w, h, phase ? '#ffe27a' : '#ffd23c')
+  R(g, cx - 1, 4, 2, 3, '#fffbe6')
+  return outline(c, '#17332c')
+}
 export function bush(season: SeasonName, seed: number) {
   const S = SEASONS[season],
     p =

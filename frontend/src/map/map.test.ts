@@ -52,6 +52,7 @@ function meadow(changes: Partial<World> = {}): GameMap {
       zebras: [],
       lights: [],
       drains: [],
+      goals: [],
       pitches: [],
       ...changes,
     },
@@ -137,6 +138,33 @@ test('stops at the water, but crosses it on the street', () => {
   man = { x: 5 * M, y: 10 * M, side: 0, step: 0 }
   go(meadow(), 1, 0, 2.5)
   expect(man.x).toBeGreaterThan(24 * M)
+})
+
+test('walks into a goal and is stopped by its net', () => {
+  // The goal line is at x = 12, the net goes to x = 14.
+  const map = meadow({ goals: [[12, 5, 1, 0]] })
+
+  go(map, 1, 0, 3)
+  expect(man.x).toBeGreaterThan(12 * M)
+  expect(man.x).toBeLessThan(14 * M)
+
+  go(map, 0, 1, 3)
+  expect(man.y).toBeLessThan(9 * M)
+})
+
+test('has a Christmas tree in its season only', () => {
+  const map = meadow({ tree: [6, 12] }),
+    lights = () => map.lamps(0, 0, SIZE * M, SIZE * M)
+  expect(map.blocked(6 * M, 12 * M - 2)).toBe(false)
+  expect(lights()).toHaveLength(0)
+
+  map.setSeason('winter', true)
+  expect(map.blocked(6 * M, 12 * M - 2)).toBe(true)
+  expect(lights()).toHaveLength(1)
+
+  // Another season keeps what is not mentioned.
+  map.setSeason('sommer', false)
+  expect(map.blocked(6 * M, 12 * M - 2)).toBe(false)
 })
 
 test('does not leave the map', () => {

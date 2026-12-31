@@ -1,0 +1,127 @@
+/** Draws a filled square with its middle at (x, y), in units of the map. */
+export type Brush = (
+  x: number,
+  y: number,
+  size: number,
+  colour: number,
+  alpha: number,
+) => void
+
+export interface Area {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+interface Rocket {
+  x: number
+  /** Where it starts and where it bursts. */
+  from: number
+  to: number
+  age: number
+  size: number
+  colour: number
+  second: number
+  kind: 'ball' | 'ring' | 'willow'
+  /** Turns the sparks, so that no two bursts look the same. */
+  turn: number
+}
+
+const COLOURS = [0xff5a47, 0xffd23c, 0x7ee06a, 0x6aa8ff, 0xf08ae0, 0xffffff]
+const GOLD = 0xffc65a
+/** Seconds up into the sky and seconds of sparks. */
+const RISE = 0.9,
+  GLOW = 2.1
+const MOST = 40
+
+/** The rockets over the village. They start somewhere in view and stay there. */
+export class Fireworks {
+  private rockets: Rocket[] = []
+  private due = 0
+  private readonly random: () => number
+
+  constructor(random: () => number = Math.random) {
+    this.random = random
+  }
+
+  /** Lets `seconds` pass and starts `rate` rockets per second over `view`. */
+  update(seconds: number, view: Area, rate: number) {
+    for (const r of this.rockets) r.age += seconds
+    this.rockets = this.rockets.filter((r) => r.age < RISE + GLOW)
+    this.due += seconds * rate * 2 * this.random()
+    for (; this.due >= 1; this.due--)
+      if (this.rockets.length < MOST) this.start(view)
+  }
+
+  private start(view: Area) {
+    const { random } = this,
+      pick = () => COLOURS[Math.floor(random() * COLOURS.length)],
+      to = view.y + view.h * (0.12 + random() * 0.55),
+      kind = (['ball', 'ball', 'ring', 'willow'] as const)[
+        Math.floor(random() * 4)
+      ]
+    this.rockets.push({
+      x: view.x + view.w * (0.06 + random() * 0.88),
+      from: to + 90 + random() * 50,
+      to,
+      age: 0,
+      size: 34 + random() * 26,
+      colour: kind === 'willow' ? GOLD : pick(),
+      second: pick(),
+      kind,
+      turn: random() * 6.28,
+    })
+  }
+
+  draw(brush: Brush) {
+    for (const r of this.rockets)
+      if (r.age < RISE) this.drawRise(r, brush)
+      else this.drawBurst(r, brush)
+  }
+
+  private drawRise(r: Rocket, brush: Brush) {
+    for (let i = 0; i < 12; i++) {
+      const t = r.age / RISE - i * 0.025
+      if (t < 0) break
+      const height = 1 - (1 - t) ** 2
+      brush(
+        r.x + Math.sin(i * 2.4) * i * 0.12,
+        r.from + (r.to - r.from) * height,
+        i ? 1.5 : 2.5,
+        i < 3 ? 0xfff3c4 : GOLD,
+        1 - i / 12,
+      )
+    }
+  }
+
+  private drawBurst(r: Rocket, brush: Brush) {
+    const t = r.age - RISE,
+      long = r.kind === 'willow' ? GLOW : GLOW * 0.72,
+      fade = 1 - t / long
+    if (fade <= 0) return
+    const rings = r.kind === 'ring' ? [1, 0.45] : [1, 0.76, 0.52, 0.28]
+    rings.forEach((ring, k) => {
+      const n = Math.round(8 + ring * 20)
+      for (let i = 0; i < n; i++) {
+        const a = r.turn + k * 0.7 + (i / n) * Math.PI * 2
+        // Each spark pulls a short tail behind it.
+        for (let tail = 0; tail < 4; tail++) {
+          const s = t - tail * 0.05
+          if (s < 0) break
+          const reach = r.size * ring * (1 - Math.exp(-3.2 * s)),
+            fall = (r.kind === 'willow' ? 11 : 6) * s * s
+          // Sparks flicker before they go out.
+          if (fade < 0.45 && (i * 7 + Math.floor(t * 14)) % 3 === 0) continue
+          brush(
+            r.x + Math.cos(a) * reach,
+            r.to + Math.sin(a) * reach + fall,
+            tail ? 1.5 : 2.5,
+            t < 0.12 ? 0xffffff : k % 2 ? r.second : r.colour,
+            Math.min(1, fade * 1.6) * (1 - tail * 0.24),
+          )
+        }
+      }
+    })
+  }
+}
