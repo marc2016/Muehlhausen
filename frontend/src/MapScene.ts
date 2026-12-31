@@ -508,8 +508,10 @@ export class MapScene extends Scene {
     this.play = new Play(
       this.map,
       this.man,
-      (device) => {
+      (device, chosen) => {
         this.gear.take(device)
+        // Not when it is in hand from the last time.
+        if (!chosen) return
         if (device === 'duck' || device === 'boat') this.pickToy(device)
       },
       () => this.openCamp(),
