@@ -61,6 +61,14 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       )
   add('bicycle', 858 * M, 770 * M, DOWN + 0.35, 1)
   add('skateboard', 868.5 * M, 771 * M, DOWN + 0.5, 2)
+  // Combine harvesters wait at the edge of the corn; one is near the village.
+  for (const [x, y, angle, colour] of [
+    [756, 706, 0, 0],
+    [1046, 745, 0, 1],
+    [820, 215, -DOWN, 0],
+    [240, 800, 0, 1],
+  ])
+    add('combine', x * M, y * M, angle, colour)
   // Skateboards lie beside the sports grounds.
   for (const [, x, y, u, v, long, wide] of world.pitches ?? [])
     add(

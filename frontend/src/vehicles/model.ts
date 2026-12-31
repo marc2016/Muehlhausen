@@ -33,6 +33,7 @@ export const MATERIALS: Record<string, Tones> = {
   scarf: ['#ffe07a', '#ffd24a', '#d9a92f'],
   eye: ['#2b1a24', '#2b1a24', '#2b1a24'],
   wheel: ['#fff3dc', '#f0e2c0', '#cdbb92'],
+  reel: ['#ffe07a', '#e8b030', '#b07a1c'],
   mud: ['#6a5f56', '#4a423c', '#38322e'],
   wood: ['#c98f58', '#b98550', '#8a5f38'],
   grain: ['#efcb62', '#dcb045', '#b88a30'],
@@ -122,11 +123,15 @@ export function paint(
     for (let i = 0; i < w; i++) {
       const X = i + 0.5 - reach,
         o = (j * w + i) * 4
-      for (let k = nz - 1; k >= 0; k--) {
-        const Y = j + 0.5 - nz - reach + k,
-          u = Math.floor(X * c + Y * s + nx / 2),
-          v = Math.floor(Y * c - X * s + ny / 2),
-          n = cell(u, v, k)
+      // One step down is one step to the north; so the line of sight goes on.
+      const Y = j + 0.5 - reach - 1
+      let across = X * c + Y * s + nx / 2,
+        along = Y * c - X * s + ny / 2
+      for (let k = nz - 1; k >= 0; k--, across -= s, along -= c) {
+        if (across < 0 || along < 0 || across >= nx || along >= ny) continue
+        const u = across | 0,
+          v = along | 0,
+          n = cells[(k * ny + v) * nx + u]
         if (!n) continue
         const side = sides.find(([a, b]) => !cell(u + a, v + b, k))
         let tone = side && side[3] < 0.5 ? 1 : 2
@@ -137,16 +142,14 @@ export function paint(
         break
       }
       // The shadow falls to the south-east, as those of the houses.
-      for (let k = 0; k < nz; k += 2) {
-        const x = X - k * 0.35,
-          y = j + 0.5 - nz - reach - k * 0.2
-        if (
-          cell(
-            Math.floor(x * c + y * s + nx / 2),
-            Math.floor(y * c - x * s + ny / 2),
-            k,
-          )
-        ) {
+      const du = -0.7 * c - 0.4 * s,
+        dv = 0.7 * s - 0.4 * c,
+        ground = j + 0.5 - nz - reach
+      let su = X * c + ground * s + nx / 2,
+        sv = ground * c - X * s + ny / 2
+      for (let k = 0; k < nz; k += 2, su += du, sv += dv) {
+        if (su < 0 || sv < 0 || su >= nx || sv >= ny) continue
+        if (cells[(k * ny + (sv | 0)) * nx + (su | 0)]) {
           dark.data.set([26, 32, 64, 62], o)
           break
         }

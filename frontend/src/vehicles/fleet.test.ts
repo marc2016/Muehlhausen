@@ -127,3 +127,10 @@ test('a bicycle is faster than walking and slower than a car', () => {
   expect(speeds[0]).toBeGreaterThan(SPEED)
   expect(speeds).toEqual([...speeds].sort((a, b) => a - b))
 })
+
+test('a combine harvester is slower than a tractor and keeps its pace on fields', () => {
+  const { combine, tractor } = KINDS
+
+  expect(combine.size.speed).toBeLessThan(tractor.size.speed)
+  expect(combine.size.offroad / combine.size.speed).toBeGreaterThan(0.8)
+})
