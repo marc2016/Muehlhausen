@@ -247,3 +247,14 @@ Gut Bimberg SHALL have its buildings around a yard, and fenced paddocks of sand 
 #### Scenario: Visit the estate
 - **WHEN** the player walks onto the yard
 - **THEN** they see the stables, the barns and the paddocks around it
+
+### Requirement: Bridges can be crossed
+Every way that crosses a stream SHALL be passable on foot in both directions. Its sides and the water beside it SHALL still stop the character.
+
+#### Scenario: Follow the Mühlpfad across the Mühlbach
+- **WHEN** the player follows the Mühlpfad across a footbridge
+- **THEN** the character reaches the other side without getting stuck
+
+#### Scenario: Walk against the handrail
+- **WHEN** the player walks against the side of a bridge
+- **THEN** the character stays on the bridge
