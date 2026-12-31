@@ -44,6 +44,25 @@ test('has most fireworks just after midnight on New Year', () => {
   expect(at('2027-01-02T00:00').rockets).toBe(0)
 })
 
+test("has only a rocket now and then until late on New Year's Eve", () => {
+  const rate = (time: string) => at(`2026-12-31T${time}`).rockets
+  for (const time of ['00:00', '12:00', '18:00', '20:59']) {
+    expect(rate(time)).toBeGreaterThan(0)
+    expect(rate(time)).toBeLessThanOrEqual(1 / 60)
+  }
+  expect(rate('21:00')).toBeGreaterThan(rate('20:59'))
+  expect(rate('22:00')).toBeGreaterThan(rate('21:59'))
+  expect(rate('23:00')).toBeGreaterThan(rate('22:59'))
+})
+
+test("celebrates from the afternoon of New Year's Eve until two", () => {
+  expect(at('2026-12-31T16:59').party).toBe(false)
+  expect(at('2026-12-31T17:00').party).toBe(true)
+  expect(at('2027-01-01T01:59').party).toBe(true)
+  expect(at('2027-01-01T02:00').party).toBe(false)
+  expect(at('2026-12-30T18:00').party).toBe(false)
+})
+
 test('starts at another time if the address asks for it', () => {
   const time = (search: string) => new VillageClock(search).now().toISOString()
   expect(time('?datum=2026-12-31T23:59')).toMatch(/^2026-12-31T23:59/)
