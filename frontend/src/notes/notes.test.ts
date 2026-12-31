@@ -56,6 +56,7 @@ describe('with the server', () => {
     id: 1,
     name: 'Anna',
     role,
+    hasAddress: true,
   })
 
   it('offers nothing to anybody but admins', async () => {

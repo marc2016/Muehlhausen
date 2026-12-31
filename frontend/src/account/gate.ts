@@ -1,25 +1,45 @@
 import { sheet } from '../sheet'
-import { register, session, signIn } from './account'
+import { addAddress, register, session, signIn } from './account'
+
+/** Accounts from before there were addresses are asked for theirs. */
+type Step = 'signIn' | 'register' | 'address'
+
+const TEXTS: Record<Step, { title: string; send: string }> = {
+  signIn: { title: 'Anmelden', send: 'Anmelden' },
+  register: { title: 'Neues Konto', send: 'Konto anlegen' },
+  address: { title: 'Deine E-Mail', send: 'Weiter zum Spiel' },
+}
 
 const FORM = `
   <form>
     <h2></h2>
-    <label>Name
-      <input name="name" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required>
+    <p class="gate-privacy gate-why" hidden>Jedes Konto braucht jetzt eine E-Mail-Adresse.
+      Trage deine einmal ein, dann geht es weiter. Dein Spielstand bleibt.</p>
+    <label class="gate-address">E-Mail
+      <input name="address" type="email" autocomplete="email" maxlength="254">
     </label>
-    <label>Passwort
-      <input name="password" type="password" required>
+    <label class="gate-name"><span></span>
+      <input name="name" autocapitalize="none" spellcheck="false">
     </label>
-    <p class="gate-privacy" hidden>Gespeichert werden dein Name, dein Passwort in
-      unlesbarer Form, dein Spielstand und wann du zuletzt da warst. Ein Cookie hält dich
-      angemeldet. Mit dem Konto löschst du alles.</p>
+    <label class="gate-password">Passwort
+      <input name="password" type="password">
+    </label>
+    <label class="check gate-news"><input name="news" type="checkbox"> Neuigkeiten aus dem
+      Dorf per E-Mail</label>
+    <p class="gate-privacy gate-stored" hidden>Gespeichert werden E-Mail-Adresse, Spitzname,
+      das Passwort in unlesbarer Form, dein Spielstand und wann du zuletzt da warst. Ein
+      Cookie hält dich angemeldet. Mit dem Konto löschst du alles.</p>
     <div class="notes-row">
       <button></button>
       <button type="button" class="gate-other"></button>
       <button type="button" class="notes-close">Zurück</button>
     </div>
     <p class="notes-state" role="status"></p>
+    <p class="gate-forgotten" hidden><a href="/konto/">Passwort vergessen?</a></p>
   </form>`
+
+/** Is there anything to ask before the game can start? */
+export const mustAsk = () => !session.account?.hasAddress
 
 /** Asks who wants to play, and calls `entered` once they are signed in. */
 export function openGate(entered: () => void, closed: () => void) {
@@ -31,43 +51,70 @@ export function openGate(entered: () => void, closed: () => void) {
     form = find<HTMLFormElement>('form'),
     name = find<HTMLInputElement>('[name=name]'),
     password = find<HTMLInputElement>('[name=password]'),
+    address = find<HTMLInputElement>('[name=address]'),
+    news = find<HTMLInputElement>('[name=news]'),
     send = find<HTMLButtonElement>('.notes-row button'),
     other = find<HTMLButtonElement>('.gate-other')
   panel.classList.add('gate')
-  let isNew = false
-  const turn = (to: boolean) => {
-    isNew = to
-    find('h2').textContent = isNew ? 'Neues Konto' : 'Anmelden'
-    send.textContent = isNew ? 'Konto anlegen' : 'Anmelden'
+  let step: Step
+  const turn = (to: Step) => {
+    step = to
+    const isNew = step === 'register',
+      isAddress = step === 'address'
+    find('h2').textContent = TEXTS[step].title
+    send.textContent = TEXTS[step].send
     other.textContent = isNew ? 'Ich habe ein Konto' : 'Neues Konto'
+    other.hidden = isAddress || !session.registration
+    find('.gate-name span').textContent = isNew
+      ? 'Spitzname'
+      : 'E-Mail oder Spitzname'
+    name.setAttribute('autocomplete', isNew ? 'nickname' : 'username')
+    name.maxLength = isNew ? 20 : 254
     password.autocomplete = isNew ? 'new-password' : 'current-password'
     password.minLength = isNew ? 8 : 0
-    find('.gate-privacy').hidden = !isNew
+    // What is not shown must not stop the form.
+    name.required = password.required = !isAddress
+    address.required = isNew || isAddress
+    find('.gate-name').hidden = find('.gate-password').hidden = isAddress
+    find('.gate-address').hidden = find('.gate-news').hidden =
+      !isNew && !isAddress
+    find('.gate-stored').hidden = !isNew
+    find('.gate-why').hidden = !isAddress
+    find('.gate-forgotten').hidden = step !== 'signIn' || !session.mail
     say(
-      isNew || session.registration
+      step !== 'signIn' || session.registration
         ? ''
         : 'Neue Konten sind gerade nicht möglich.',
     )
+    // Not at once: the Enter that opened this would send the empty form.
+    setTimeout(() => (step === 'signIn' ? name : address).focus())
   }
-  other.hidden = !session.registration
-  other.onclick = () => {
-    turn(!isNew)
-    name.focus()
-  }
+  other.onclick = () => turn(step === 'register' ? 'signIn' : 'register')
   form.onsubmit = async (event) => {
     event.preventDefault()
     send.disabled = true
     say('Einen Moment ...')
     try {
-      await (isNew ? register : signIn)(name.value, password.value)
-      panel.remove()
-      entered()
+      if (step === 'register')
+        await register(
+          name.value,
+          password.value,
+          address.value.trim(),
+          news.checked,
+        )
+      else if (step === 'signIn') await signIn(name.value, password.value)
+      else await addAddress(address.value.trim(), news.checked)
+      if (mustAsk()) turn('address')
+      else {
+        panel.remove()
+        entered()
+        return
+      }
     } catch (error) {
       say((error as Error).message)
-      send.disabled = false
     }
+    send.disabled = false
   }
-  turn(false)
   document.body.append(panel)
-  name.focus()
+  turn(session.account ? 'address' : 'signIn')
 }

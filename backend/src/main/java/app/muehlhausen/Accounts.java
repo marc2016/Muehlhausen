@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -67,6 +68,10 @@ class Accounts {
         this.maxAccounts = maxAccounts;
     }
 
+    int maxAccounts() {
+        return maxAccounts;
+    }
+
     boolean isRegistrationOpen() {
         return database.sql("select registration_open from setting").query(Boolean.class).single();
     }
@@ -76,10 +81,7 @@ class Accounts {
     }
 
     Account register(String givenName, String password) {
-        String name = Normalizer.normalize(givenName == null ? "" : givenName.strip(), Normalizer.Form.NFC);
-        if (!NAME.matcher(name).matches()) {
-            throw new Refusal(HttpStatus.BAD_REQUEST, "name");
-        }
+        String name = checkedName(givenName);
         checkNew(password);
         if (!isRegistrationOpen()) {
             throw new Refusal(HttpStatus.FORBIDDEN, "closed");
@@ -101,8 +103,9 @@ class Accounts {
         return new Account(id.get(), name, Role.PLAYER);
     }
 
-    Account signIn(String name, String password) {
-        Optional<Login> login = find(name == null ? "" : name);
+    /** With the name or the mail address. */
+    Account signIn(String who, String password) {
+        Optional<Login> login = find(who == null ? "" : who);
         if (login.isEmpty()) {
             matches(password, nobody);
             throw new Refusal(HttpStatus.UNAUTHORIZED, "wrong");
@@ -158,12 +161,28 @@ class Accounts {
         database.sql("delete from session where token_hash = ?").param(Secrets.hash(token)).update();
     }
 
-    /** Sets a password and ends all sessions. */
+    /** Ends all sessions. */
+    void closeAll(long id) {
+        database.sql("delete from session where account_id = ?").param(id).update();
+    }
+
+    void rename(long id, String givenName) {
+        String name = checkedName(givenName);
+        try {
+            database.sql("update account set name = ?, name_key = ? where id = ?").param(name).param(key(name)).param(id)
+                .update();
+        } catch (DuplicateKeyException e) {
+            throw new Refusal(HttpStatus.CONFLICT, "taken");
+        }
+    }
+
+    /** Sets a password and ends all sessions and all links that would set another. */
     void setPassword(long id, String password) {
         checkNew(password);
         String hash = hashed(() -> encoder.encode(password));
         database.sql("""
-            with ended as (delete from session where account_id = :id)
+            with ended as (delete from session where account_id = :id),
+                forgotten as (delete from link where account_id = :id and purpose = 'password')
             update account set password_hash = :hash where id = :id
             """)
             .param("id", id).param("hash", hash).update();
@@ -210,12 +229,15 @@ class Accounts {
         return Normalizer.normalize(name.strip(), Normalizer.Form.NFC).toLowerCase(Locale.ROOT);
     }
 
+    /** Finds an account by its name or, since names have no @, by its address: first by a confirmed one. */
     private Optional<Login> find(String name) {
         // PostgreSQL knows no texts with this character.
         if (name.indexOf(0) >= 0) {
             return Optional.empty();
         }
-        return database.sql("select * from account where name_key = ?").param(key(name))
+        return database.sql(name.contains("@")
+            ? "select * from account where lower(mail) = lower(?) order by mail_confirmed desc, id limit 1"
+            : "select * from account where name_key = ?").param(name.contains("@") ? name.strip() : key(name))
             .query((row, number) ->
                 new Login(read(row, number), row.getString("password_hash"), row.getBoolean("blocked")))
             .optional();
@@ -237,7 +259,15 @@ class Accounts {
         return hashed(() -> encoder.matches(given, hash));
     }
 
-    private static void checkNew(String password) {
+    private static String checkedName(String given) {
+        String name = Normalizer.normalize(given == null ? "" : given.strip(), Normalizer.Form.NFC);
+        if (!NAME.matcher(name).matches()) {
+            throw new Refusal(HttpStatus.BAD_REQUEST, "name");
+        }
+        return name;
+    }
+
+    static void checkNew(String password) {
         if (password == null || password.length() < MIN_PASSWORD || isTooLong(password)) {
             throw new Refusal(HttpStatus.BAD_REQUEST, "password");
         }

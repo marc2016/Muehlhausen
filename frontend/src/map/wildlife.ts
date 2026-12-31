@@ -26,9 +26,9 @@ export const BIRDS = {
 } satisfies Record<string, Feathers>
 export type BirdName = keyof typeof BIRDS
 
-type Pose = 'stand' | 'peck' | 'up' | 'down'
+export type Pose = 'stand' | 'peck' | 'up' | 'down'
 
-function bird(name: BirdName, side: Side, pose: Pose): Canvas {
+export function bird(name: BirdName, side: Side, pose: Pose): Canvas {
   const [back, wing, belly, head, beak] = BIRDS[name],
     big = name === 'crow' ? 1.6 : name === 'blackbird' ? 1.25 : 1,
     flying = pose === 'up' || pose === 'down'
@@ -245,7 +245,7 @@ export class Hare extends Wild {
   }
 }
 
-function hare(g: Ctx, pose: 'long' | 'short' | 'up' | 'sit') {
+export function hare(g: Ctx, pose: 'long' | 'short' | 'up' | 'sit') {
   const m = '#a98258',
     d = '#7f5e3d',
     b = '#eadcc4'
@@ -327,7 +327,7 @@ export class Squirrel extends Wild {
   }
 }
 
-function squirrel(g: Ctx, pose: 'climb' | 'run' | 'leap' | 'sit') {
+export function squirrel(g: Ctx, pose: 'climb' | 'run' | 'leap' | 'sit') {
   const m = '#b5562a',
     d = '#8a3d1c',
     b = '#f4e6d2'
