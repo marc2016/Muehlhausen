@@ -293,6 +293,16 @@ class VillageTests {
     }
 
     @Test
+    void sawdustTakesTheTrunkAway() {
+        Marks marks = new Marks(database);
+        marks.add(account.id(), "felled", 0, 6000, 6000);
+        long trunk = marks.add(account.id(), "trunk", 0, 6000, 6000).marks().getFirst().id();
+        assertThat(marks.add(account.id(), "sawdust", 0, 6000, 6000).gone()).containsExactly(trunk);
+        assertThat(marks.all().getFirst().marks()).filteredOn(mark -> mark.x() == 6000)
+            .extracting(Marks.Seen::kind).containsExactly("felled", "sawdust");
+    }
+
+    @Test
     void oldMarksAreForgotten() {
         database.sql("insert into mark (account_id, kind, sort, x, y, created_at) values (?, 'felled', 0, 7000, 7000, now() - interval '25 hours')")
             .param(account.id()).update();

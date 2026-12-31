@@ -1,7 +1,7 @@
 import type { Canvas } from '../map/art'
-import { AHEAD } from '../gear/gear'
+import { AHEAD, type Saw } from '../gear/gear'
 import { M, type GameMap } from '../map/map'
-import type { Walker } from '../map/player'
+import type { Side, Walker } from '../map/player'
 import { MOST_WOOD, newCamp } from '../camp/camp'
 import { type Game, MOST_WORMS } from '../play/game'
 import { addFood } from '../play/pantry'
@@ -11,6 +11,7 @@ import type { Effect } from '../sound/effects'
 import { FELLABLE, type Plant, WORM } from './kinds'
 import { HOLE, type Marks, stageAt } from './marks'
 import type { Treasures } from './treasures'
+import { LAID, TRUNK } from './trunk'
 
 /** What the shovel and the axe need from the village. */
 export interface Surroundings {
@@ -53,7 +54,20 @@ const CLEARED = 4
 const YARD = 6 * M
 const CELL = 64
 
-/** What the shovel and the axe do. */
+/** Seconds that the saw needs for a tree or a trunk. */
+const THROUGH = 1
+/**
+ * Seconds from felling a tree until the others are told of its trunk. The server takes
+ * two changes only with a pause between them, and the next tree is not through by then.
+ */
+const DOWN = 0.6
+
+/** What the saw can cut. */
+interface Target extends Tree {
+  what: 'tree' | 'trunk'
+}
+
+/** What the shovel, the axe and the saw do. */
 export class Tools {
   private readonly around: Surroundings
   private readonly random: () => number
@@ -62,6 +76,30 @@ export class Tools {
   /** The tree that the player strikes, and how often so far. */
   private struck: { tree: string; times: number } = { tree: '', times: 0 }
   private readonly thanked = new Set<Door>()
+  /** What the saw is in, and for how many seconds. */
+  private cut: { target: string; seconds: number } = { target: '', seconds: 0 }
+  /** Has the player been told that there is nothing to saw? */
+  private told = false
+  /** Has something been sawn through since the button was pressed? */
+  private through = false
+  /** Trees that still fall, and the seconds until their trunks lie there. */
+  private falling: (Tree & { left: number })[] = []
+
+  readonly saw: Saw = {
+    label: () =>
+      this.target()?.what === 'trunk'
+        ? 'Zersägen'
+        : this.target()
+          ? 'Fällen'
+          : 'Sägen',
+    cut: (seconds) => this.sawOn(seconds),
+    release: () => {
+      if (this.cut.seconds && !this.through)
+        this.around.say('Halte die Taste gedrückt, bis du durch bist.')
+      this.cut = { target: '', seconds: 0 }
+      this.told = this.through = false
+    },
+  }
 
   constructor(around: Surroundings, random: () => number = Math.random) {
     this.around = around
@@ -80,8 +118,8 @@ export class Tools {
   }
 
   /** The nearest full-grown tree that the player can reach. */
-  private tree(): Tree | undefined {
-    const { man, map, marks } = this.around,
+  private tree(man: Tree = this.around.man): Tree | undefined {
+    const { map, marks } = this.around,
       u = Math.floor(man.x / CELL),
       v = Math.floor(man.y / CELL),
       close: Tree[] = marks
@@ -95,6 +133,95 @@ export class Tools {
     return close
       .filter((tree) => far(tree) < REACH)
       .sort((a, b) => far(a) - far(b))[0]
+  }
+
+  /** What somebody at this place can saw: a tree, or else a trunk that lies there. */
+  target(man: Tree = this.around.man): Target | undefined {
+    const tree = this.tree(man)
+    if (tree) return { ...tree, what: 'tree' }
+    const { marks } = this.around,
+      trunk = marks
+        .all()
+        .find(
+          (m) =>
+            m.kind === 'trunk' &&
+            marks.age(m) >= LAID &&
+            Math.hypot(
+              man.x -
+                Math.max(m.x + TRUNK.from, Math.min(m.x + TRUNK.to, man.x)),
+              man.y - m.y,
+            ) < REACH,
+        )
+    return trunk && { x: trunk.x, y: trunk.y, what: 'trunk' }
+  }
+
+  /** Has to be called for every frame. */
+  update(seconds: number) {
+    if (!this.falling.length) return
+    for (const tree of this.falling) tree.left -= seconds
+    for (const { x, y, left } of this.falling)
+      if (left <= 0) this.around.marks.add('trunk', x, y)
+    this.falling = this.falling.filter(({ left }) => left > 0)
+  }
+
+  private sawOn(seconds: number): boolean {
+    const { around } = this,
+      { man } = around,
+      target = this.target()
+    if (!target) {
+      this.cut = { target: '', seconds: 0 }
+      if (!this.told)
+        around.say('Stell dich neben einen Baum, um ihn zu fällen.')
+      this.told = true
+      return false
+    }
+    this.told = true
+    const { x, y, what } = target,
+      key = `${what}${x},${y}`
+    if (this.cut.target !== key) {
+      this.cut = { target: key, seconds: 0 }
+      man.side = facing(man, target)
+    }
+    this.cut.seconds += seconds
+    if (this.cut.seconds < THROUGH) return true
+    this.through = true
+    this.cut = { target: '', seconds: 0 }
+    if (what === 'tree') {
+      this.fell(target, 'Der Stamm gibt noch einmal so viel Holz.')
+      this.falling.push({ x, y, left: DOWN })
+    } else {
+      around.marks.add('sawdust', x, y)
+      around.sound('chop')
+      const more = this.pack()
+      around.say(
+        more
+          ? `Stamm zersägt! ${more} Scheite eingepackt.`
+          : 'Stamm zersägt! Deine Tasche ist aber schon voll mit Holz.',
+      )
+    }
+    return false
+  }
+
+  /** Puts the wood of a tree into the bag and returns how much there was room for. */
+  private pack(): number {
+    const { around } = this,
+      camp = (around.game().camp ??= newCamp()),
+      before = camp.wood
+    camp.wood = Math.min(MOST_WOOD, before + LOGS)
+    around.keep()
+    return camp.wood - before
+  }
+
+  private fell({ x, y }: Tree, then: string) {
+    const { around } = this
+    around.marks.add('felled', x, y)
+    around.sound('timber')
+    const more = this.pack()
+    around.say(
+      more
+        ? `Baum fällt! ${more} Scheite eingepackt. ${then}`
+        : 'Baum fällt! Deine Tasche ist aber schon voll mit Holz.',
+    )
   }
 
   private axe(): Work {
@@ -118,17 +245,7 @@ export class Tools {
     around.sound('chop')
     if (++this.struck.times < STRIKES) return
     this.struck = { tree: '', times: 0 }
-    around.marks.add('felled', tree.x, tree.y)
-    around.sound('timber')
-    const camp = (around.game().camp ??= newCamp()),
-      before = camp.wood
-    camp.wood = Math.min(MOST_WOOD, before + LOGS)
-    around.keep()
-    around.say(
-      camp.wood > before
-        ? `Baum fällt! ${camp.wood - before} Scheite eingepackt. Morgen steht hier wieder ein Baum.`
-        : 'Baum fällt! Deine Tasche ist aber schon voll mit Holz.',
-    )
+    this.fell(tree, 'Morgen steht hier wieder ein Baum.')
   }
 
   private shovel(): Work {
@@ -236,4 +353,15 @@ export class Tools {
     )
     return true
   }
+}
+
+/** The side to which somebody turns who looks at a tree or along to a trunk. */
+function facing(man: Tree, { x, y, what }: Target): Side {
+  const over =
+      what === 'trunk'
+        ? Math.max(x + TRUNK.from, Math.min(x + TRUNK.to, man.x))
+        : x,
+    u = over - man.x,
+    v = y - man.y
+  return Math.abs(u) >= Math.abs(v) ? (u < 0 ? 1 : 2) : v < 0 ? 3 : 0
 }

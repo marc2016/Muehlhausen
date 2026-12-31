@@ -20,6 +20,7 @@ export const DEVICES = [
   'rocket',
   'skateboard',
   'skates',
+  'saw',
 ] as const
 export type Device = (typeof DEVICES)[number]
 
@@ -38,6 +39,7 @@ export const NAMES: Record<Device, string> = {
   rocket: 'Rakete',
   skateboard: 'Skateboard',
   skates: 'Inliner',
+  saw: 'Motorsäge',
 }
 
 /** What others see of a player's devices. */
@@ -58,6 +60,14 @@ interface Standing extends Place {
   side: Side
 }
 
+export interface Saw {
+  label(): string
+  /** Saws on for so long. False if nothing is left to do here. */
+  cut(seconds: number): boolean
+  /** The player lets go of the button. */
+  release(): void
+}
+
 /** What the devices need from the village. */
 export interface Surroundings {
   say(text: string, caught?: Catch): void
@@ -76,6 +86,10 @@ export interface Surroundings {
   halt(): void
   /** What the shovel or the axe does where the player stands. */
   work(tool: 'shovel' | 'axe'): { label: string; run(): void }
+  /** What the running saw does where the player stands. */
+  saw: Saw
+  /** Is the button held that uses the device? */
+  holding(): boolean
   /** Is there a treasure right below the player? */
   buried(): boolean
   /** Eats what is in hand. */
@@ -155,6 +169,8 @@ export class Gear {
   /** Has the player been told of the treasure below them? */
   private told = false
   private baited = false
+  /** Does the saw run because its button is held, and not after a click? */
+  private gripped = false
 
   constructor(around: Surroundings, random: () => number = Math.random) {
     this.around = around
@@ -169,7 +185,7 @@ export class Gear {
 
   /** What the button says, or null if there is nothing to do. */
   label(dark: boolean): string | null {
-    const { on, held } = this
+    const { around, on, held } = this
     if (held && isFood(held)) return DRINKS.includes(held) ? 'Trinken' : 'Essen'
     switch (held) {
       case 'pumpkins':
@@ -194,9 +210,11 @@ export class Gear {
         return 'Pfeifen'
       case 'shovel':
       case 'axe':
-        return this.around.work(held).label
+        return around.work(held).label
+      case 'saw':
+        return around.saw.label()
       case 'rocket':
-        return `Abfeuern (${this.around.rockets()})`
+        return `Abfeuern (${around.rockets()})`
       case 'skateboard':
         return 'Aufsteigen'
       case 'skates':
@@ -248,6 +266,11 @@ export class Gear {
         this.on = true
         this.wait = STROKE
         around.work(held).run()
+        break
+      case 'saw':
+        if (this.on) break
+        this.on = true
+        this.gripped = around.holding()
         break
       case 'rocket':
         if (this.on) break
@@ -324,6 +347,7 @@ export class Gear {
       this.wait <= 0
     )
       this.on = false
+    if (this.held === 'saw') this.run(seconds)
     if (this.held === 'detector') this.search()
     if (this.held === 'rod') this.fish(man)
   }
@@ -337,6 +361,16 @@ export class Gear {
       ...(on && { on }),
       ...(lamp && { lamp }),
     }
+  }
+
+  private run(seconds: number) {
+    const { around, gripped } = this
+    if (gripped ? around.holding() : around.saw.cut(seconds)) {
+      if (gripped) around.saw.cut(seconds)
+      return
+    }
+    this.on = false
+    around.saw.release()
   }
 
   private search() {
