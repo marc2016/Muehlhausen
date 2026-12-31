@@ -307,6 +307,16 @@ class VillageTests {
     }
 
     @Test
+    void sawdustTakesTheTrunkAway() {
+        Marks marks = new Marks(database);
+        marks.add(account.id(), "felled", 0, 6000, 6000);
+        long trunk = marks.add(account.id(), "trunk", 0, 6000, 6000).marks().getFirst().id();
+        assertThat(marks.add(account.id(), "sawdust", 0, 6000, 6000).gone()).containsExactly(trunk);
+        assertThat(marks.all().getFirst().marks()).filteredOn(mark -> mark.x() == 6000)
+            .extracting(Marks.Seen::kind).containsExactly("felled", "sawdust");
+    }
+
+    @Test
     void manyToysStartInOnePlace() {
         Marks marks = new Marks(database);
         long first = marks.add(account.id(), "toy", 0, 6000, 6000).marks().getFirst().id();

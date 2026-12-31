@@ -57,6 +57,15 @@ Beside a place that was cleared with the shovel SHALL lie heaps of snow that sta
 - **WHEN** a player clears snow with the shovel
 - **THEN** bare ground shows there, with shaded heaps of snow beside it
 
+### Requirement: Everybody sees the trunks
+
+A trunk that lies after sawing, and the sawdust after sawing it up, SHALL look the same to all players and SHALL be gone after ten minutes.
+
+#### Scenario: Another player saws up a trunk
+
+- **WHEN** a player saws up a trunk while another one watches
+- **THEN** the other sees sawdust instead of the trunk
+
 ### Requirement: Toys as marks
 
 Toys on the water SHALL be kept like other changes for 15 minutes, with at most eight for each account. Several SHALL be able to start in the same place.

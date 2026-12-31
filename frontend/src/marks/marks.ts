@@ -5,7 +5,9 @@ const HOUR = 60 * MINUTE
 
 /** How long a change of each kind lasts, and how many a player can have. As in Marks.java. */
 const RULES = {
-  felled: { life: 24 * HOUR, most: 40 },
+  felled: { life: 24 * HOUR, most: 120 },
+  trunk: { life: 10 * MINUTE, most: 10 },
+  sawdust: { life: 10 * MINUTE, most: 10 },
   hole: { life: 10 * MINUTE, most: 5 },
   cleared: { life: 2 * HOUR, most: 40 },
   flower: { life: 7 * 24 * HOUR, most: 20 },
@@ -147,6 +149,9 @@ export class Marks {
     if (kind === 'flower' || kind === 'tree')
       for (const m of here)
         if (m.kind === 'hole' && near(m, x, y, HOLE)) marks.delete(m.id)
+    if (kind === 'sawdust')
+      for (const m of here)
+        if (m.kind === 'trunk' && near(m, x, y, SAME)) marks.delete(m.id)
     const own = here.filter((m) => m.kind === kind)
     if (own.length >= RULES[kind].most) marks.delete(own[0].id)
     marks.set(mark.id, mark)

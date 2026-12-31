@@ -117,6 +117,7 @@ import { Fleet } from './vehicles/fleet'
 import type { Vehicle } from './vehicles/parked'
 import type { Pocket } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
+import { Buses } from './vehicles/buses'
 import { Loans, type Regular } from './vehicles/loans'
 import { along, Navigation, type Traveller } from './navigation/navigation'
 import {
@@ -143,6 +144,8 @@ const overhead = (man: Guest) =>
 const MARGIN = 32
 /** So far the player reaches to pick a flower. */
 const REACH = 16
+/** From so many units away the saw of somebody else is heard. */
+const FAR_SAW = 400
 /** How the button for a jump on foot looks; the space bar does the same. */
 const JUMP = { label: 'Springen', button: 'B', elsewhere: true } as const
 /** On foot this button works while it is held, as the pedals do. */
@@ -237,6 +240,7 @@ export class MapScene extends Scene {
   private fleet!: Fleet
   private trains!: Trains
   private traffic!: Traffic
+  private buses!: Buses
   private post!: Post
   private loans!: Loans
   /** What players clear themselves. */
@@ -339,6 +343,9 @@ export class MapScene extends Scene {
   /** The round view through the binoculars. */
   private lens?: HTMLElement
   private sizzled = 0
+  /** Is the key held that uses the device, and when does the saw sound again? */
+  private gripping = false
+  private sawed = 0
   /** Is a picture being taken? */
   private shooting = false
   private stamina = new Stamina()
@@ -454,6 +461,12 @@ export class MapScene extends Scene {
         Math.min(this.play.nearestFind(), this.treasures.nearest(this.man).far),
       buried: () => this.treasures.nearest(this.man).far < 14,
       work: (tool) => this.tools.work(tool),
+      saw: {
+        label: () => this.tools.saw.label(),
+        cut: (seconds) => this.tools.saw.cut(seconds),
+        release: () => this.tools.saw.release(),
+      },
+      holding: () => this.gripping || held.brake,
       bait: () => this.tools.bait(),
       lure: (at) => this.shoals.lure(at),
       release: (caught) => this.shoals.release(caught),
@@ -587,6 +600,8 @@ export class MapScene extends Scene {
         },
       },
     )
+    this.buses = new Buses(this.map, this.fleet, this.traffic, this.life)
+    this.buses.onOpen = () => sound.effect('carDoor', 0.6)
     this.loans = new Loans(
       this.fleet,
       this.life.net,
@@ -658,7 +673,10 @@ export class MapScene extends Scene {
     this.input.keyboard!.on('keydown-H', this.horn, this)
     this.input.keyboard!.on('keydown-L', this.flash, this)
     this.input.keyboard!.on('keydown-G', this.lever, this)
-    this.input.keyboard!.on('keydown-T', this.useGear, this)
+    this.input.keyboard!.on('keydown-T', this.grip, this)
+    this.input.keyboard!.on('keyup-T', this.letGo, this)
+    // Whoever leaves the page may let go of the key unseen.
+    addEventListener('blur', this.letGo)
     this.input.keyboard!.on('keydown-Z', this.openCamp, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
@@ -738,6 +756,7 @@ export class MapScene extends Scene {
     this.settle()
     this.camping.update(Math.min(0.1, delta / 1000))
     this.gear.update(Math.min(0.1, delta / 1000), this.man, this.handsFree)
+    this.tools.update(Math.min(0.1, delta / 1000))
     if (this.gear.looking) {
       this.gear.look(x, y, Math.min(0.1, delta / 1000))
       x = y = 0
@@ -828,6 +847,7 @@ export class MapScene extends Scene {
       [
         ...this.life.view(),
         ...this.traffic.view(this.man),
+        ...this.buses.view(),
         ...trains,
         ...service,
         ...this.clearing.view(this.fleet.snowy),
@@ -917,14 +937,17 @@ export class MapScene extends Scene {
   /** Moves the cars of the villagers on, and lets the player have one. */
   private runTraffic(seconds: number) {
     const { traffic, fleet, man, life } = this,
+      waiting = new Set<object>(this.buses.waiting),
       others: Being[] = life.creatures.filter(
-        (c) => c.girth && !c.gone && c.height < 10,
+        (c) => c.girth && !c.gone && c.height < 10 && !waiting.has(c),
       )
     for (const [id, { x, y, gear }] of this.walkers) {
       if (this.seated.has(id)) continue
       others.push({ x, y, player: true })
       if (gear?.on && heldOf(gear.held) === 'whistle') this.halt({ x, y })
     }
+    this.buses.update(seconds, this.view)
+    life.visitors = [...this.post.couriers, ...this.buses.waiting]
     traffic.update(
       seconds,
       fleet.ridden ? null : man,
@@ -1074,7 +1097,7 @@ export class MapScene extends Scene {
           ...guests.map(([, guest]) => guest),
         ],
         walkers: life.creatures.filter(
-          (c) => c.girth && !c.gone && !life.visitors.includes(c),
+          (c) => c.girth && !c.gone && !(post.couriers as object[]).includes(c),
         ),
       },
     )
@@ -1919,6 +1942,15 @@ export class MapScene extends Scene {
     this.hud!.help(this.help())
   }
 
+  private grip() {
+    this.gripping = true
+    this.useGear()
+  }
+
+  private readonly letGo = () => {
+    this.gripping = false
+  }
+
   private useGear() {
     // The same key packs it up again.
     if (this.fleet.unpacked) this.fleet.stop()
@@ -2016,6 +2048,7 @@ export class MapScene extends Scene {
         gear: gear.seen,
         float: gear.float,
         biting: gear.biting,
+        cutting: this.cutting(gear.seen, man),
       })
     for (const [id, guest] of this.walkers)
       if (guest.gear?.on && !this.seated.has(id) && this.handsOf(guest))
@@ -2024,6 +2057,7 @@ export class MapScene extends Scene {
           gear: guest.gear,
           float:
             heldOf(guest.gear.held) === 'rod' ? castAt(water, guest) : null,
+          cutting: this.cutting(guest.gear, guest),
         })
     this.drawMoving(
       this.gearEffects.draw(
@@ -2037,6 +2071,7 @@ export class MapScene extends Scene {
       this.aloft,
     )
     for (const job of this.jobs.shown) job.paint?.(brush(lines), time)
+    this.hearSaws(holders, time)
     if (this.gloom > 0.5) this.toysView.flames(brush(sparks), time)
     if (gear.on && gear.held === 'sparkler' && time > this.sizzled) {
       sound.effect('sizzle')
@@ -2052,6 +2087,26 @@ export class MapScene extends Scene {
       lens.remove()
       this.lens = undefined
     }
+  }
+
+  /** Is somebody's running saw in a tree or a trunk? */
+  private cutting({ held, on }: GearSeen, man: Walker) {
+    return !!on && heldOf(held) === 'saw' && !!this.tools.target(man)
+  }
+
+  /** The nearest running saw can be heard. */
+  private hearSaws(holders: Map<string, Holder>, time: number) {
+    if (time < this.sawed) return
+    let loud = 0
+    for (const { man, gear } of holders.values())
+      if (gear.on && heldOf(gear.held) === 'saw')
+        loud = Math.max(
+          loud,
+          1 - Math.hypot(man.x - this.man.x, man.y - this.man.y) / FAR_SAW,
+        )
+    if (!loud) return
+    sound.effect('saw', loud)
+    this.sawed = time + 0.13
   }
 
   /** The corners around what the camera would take. */
@@ -2170,6 +2225,7 @@ export class MapScene extends Scene {
             tractor: ' Anhänger: rückwärts heranfahren',
             giant: ' Geräte: rückwärts heranfahren',
             tow: ' Autos aufladen: rückwärts heranfahren und halten',
+            bus: ' An einer Haltestelle halten: Leute steigen ein und aus',
             sweeper: ' Langsam über verstopfte Gullys fahren',
           }
         : {
@@ -2185,7 +2241,7 @@ export class MapScene extends Scene {
             bicycle: '. H: klingeln',
             car: '. H: hupen',
             combine: '. G: Vorsatz heben und senken. H: hupen',
-            bus: '. H: hupen',
+            bus: '. An einer Haltestelle halten: Leute steigen ein und aus. H: hupen',
             fire: SIREN,
             police: SIREN,
             policeVan: SIREN,
@@ -3004,7 +3060,9 @@ export class MapScene extends Scene {
     this.input.keyboard?.off('keydown-H', this.horn, this)
     this.input.keyboard?.off('keydown-L', this.flash, this)
     this.input.keyboard?.off('keydown-G', this.lever, this)
-    this.input.keyboard?.off('keydown-T', this.useGear, this)
+    this.input.keyboard?.off('keydown-T', this.grip, this)
+    this.input.keyboard?.off('keyup-T', this.letGo, this)
+    removeEventListener('blur', this.letGo)
     this.input.keyboard?.off('keydown-Z', this.openCamp, this)
     this.camping.close()
     this.campShown.clear()
