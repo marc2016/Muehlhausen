@@ -1,5 +1,5 @@
 import { sheet } from '../sheet'
-import { addAddress, register, session, signIn } from './account'
+import { addAddress, isReminded, register, session, signIn } from './account'
 import { canUsePasskeys, signInWithPasskey } from './passkey'
 
 /** Accounts from before there were addresses are asked for theirs. */
@@ -16,6 +16,8 @@ const FORM = `
     <h2></h2>
     <p class="gate-privacy gate-why" hidden>Jedes Konto braucht jetzt eine E-Mail-Adresse.
       Trage deine einmal ein, dann geht es weiter. Dein Spielstand bleibt.</p>
+    <p class="gate-privacy gate-again" hidden>Du bist nicht mehr angemeldet. Melde dich
+      bitte neu an. Dein Spielstand ist in diesem Browser gesichert.</p>
     <label class="gate-address">E-Mail
       <input name="address" type="email" autocomplete="email" maxlength="254">
     </label>
@@ -88,6 +90,7 @@ export function openGate(entered: () => void, closed: () => void) {
       !isNew && !isAddress
     find('.gate-stored').hidden = !isNew
     find('.gate-why').hidden = !isAddress
+    find('.gate-again').hidden = step !== 'signIn' || !isReminded()
     find('.gate-passkey').hidden = step !== 'signIn' || !canUsePasskeys()
     find('.gate-forgotten').hidden = step !== 'signIn' || !session.mail
     say(

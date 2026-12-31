@@ -1,9 +1,16 @@
-import type { Account } from '../account/account'
+import { type Account, signInAgain } from '../account/account'
 import { forget, recall, remember } from '../storage'
 import { type Game, newGame, readGame } from './game'
+import { mergeDone, mergeFinds, mergeGames } from './merge'
 
 /** Milliseconds between two messages to the server. */
 const PAUSE = 15_000
+const PATIENCE = 10_000
+/** How often the game is put together with news before it waits for the next time. */
+const TRIES = 3
+/** So many visits are remembered in a game, and so many unanswered messages here. */
+const VISITS = 20
+const UNANSWERED = 5
 
 /** The code of a game from before accounts as the server knows it, or null if it cannot be one. */
 export function readCode(text: string): string | null {
@@ -11,76 +18,136 @@ export function readCode(text: string): string | null {
   return /^[2-9A-HJ-NP-Z]{16}$/.test(code) ? code : null
 }
 
+/** A message to the server whose answer never came: it may have arrived or not. */
+interface Attempt {
+  visit: string
+  game: Game
+}
+
+/** What this browser knows about the copy on the server. */
+interface Sync {
+  /** Counted by the server; 0 if it has no game. */
+  version: number
+  /** The last copy that both had, or null if it is not known. */
+  base: Game | null
+  unanswered: Attempt[]
+  /** The game here replaces the one on the server, whatever that is. */
+  replaces?: true
+}
+
+interface Kept {
+  game: Game
+  sync: Sync
+}
+
 /** Reads a game that is kept in this browser. */
-function kept(key: string): Game | null {
+function kept(text: string | null): Kept | null {
   try {
-    return readGame(JSON.parse(recall(key) ?? 'null'))
+    const { sync, ...rest } = JSON.parse(text ?? 'null') as Game & {
+        sync?: Sync
+      },
+      game = readGame(rest)
+    return (
+      game && {
+        game,
+        // Games from before there were versions have none.
+        sync: sync ?? { version: 0, base: null, unanswered: [] },
+      }
+    )
   } catch {
     // Damaged: the game begins anew.
     return null
   }
 }
 
-/** Asks the server for a game: null if it has none, an error if it is away. */
-async function fetchGame(code?: string): Promise<Game | null> {
+const copy = (game: Game) => structuredClone(game)
+
+/** What the server has: `game` is null if there is none, or none that can be read. */
+interface Stored {
+  version: number
+  game: Game | null
+}
+
+const versionOf = (response: Response) =>
+  Number(response.headers.get('Save-Version') ?? -1)
+
+const isRefused = ({ status }: Response) => status === 401 || status === 403
+
+/** Asks the server for a game. Throws an error if it is away. */
+async function fetchGame(code?: string): Promise<Stored> {
   const response = await fetch('/api/save', {
     headers: code ? { 'Save-Code': code } : {},
     signal: AbortSignal.timeout(5000),
   })
-  if (response.status === 404) return null
+  if (isRefused(response)) void signInAgain()
+  if (response.status === 404) return { version: 0, game: null }
   if (!response.ok) throw new Error(`The server answered ${response.status}`)
-  return readGame(await response.json())
+  return { version: versionOf(response), game: readGame(await response.json()) }
 }
 
 /**
  * Keeps the game in this browser and, for whoever is signed in, on the server. Each
- * account has a copy of its own here, and there is one more for playing without.
+ * account has a copy of its own here, and there is one more for playing without. The same
+ * account may play elsewhere at the same time; then both copies are put together.
  */
 export class Saves {
   game: Game
   private readonly account: Account | null
   private readonly key: string
+  /** Hears that the game now holds progress from elsewhere. */
+  private readonly news: () => void
+  private readonly visit = `v${Math.random().toString(36).slice(2, 9)}`
   /** This account has not been played in this browser yet. */
   private isNew: boolean
-  /** The revision that the server has. */
-  private sent = 0
+  private sync: Sync
+  /** What this page wrote last. Something else comes from another tab. */
+  private written: string | null
+  /** Where the player stood when the page was opened. */
+  private readonly place: Game['place']
   private next = 0
-  private sending?: Promise<void>
+  /** Only one thing at a time is done with the server. */
+  private busy?: Promise<unknown>
   private ended = false
 
-  constructor(account: Account | null) {
+  constructor(account: Account | null, news: () => void = () => {}) {
     this.account = account
+    this.news = news
     this.key = account ? `game.${account.id}` : 'game'
-    const game = kept(this.key)
-    this.isNew = !!account && !game
-    this.game = game ?? newGame()
+    this.written = recall(this.key)
+    const here = kept(this.written)
+    this.isNew = !!account && !here
+    this.game = here?.game ?? newGame()
+    this.sync = here?.sync ?? { version: 0, base: newGame(), unanswered: [] }
+    this.place = this.game.place
   }
 
-  /** Gets the server's copy. Returns whether another game is now in use. */
-  async refresh(): Promise<boolean> {
-    if (!this.account) return false
-    try {
-      const game = await fetchGame()
-      if (this.ended) return false
-      if (!game) return this.adopt()
-      if (game.revision <= this.game.revision) {
-        this.sent = Math.max(this.sent, game.revision)
+  /**
+   * Gets the server's copy and adds what is new there. Returns whether there was
+   * anything. At the start, the player also goes to where they were last.
+   */
+  async refresh(atStart = false): Promise<boolean> {
+    if (!this.account || this.ended) return false
+    return this.alone(async () => {
+      try {
+        const stored = await fetchGame()
+        if (this.ended) return false
+        return this.take(stored, atStart) || (!stored.game && this.adopt())
+      } catch {
         return false
       }
-      this.use(game)
-      this.sent = game.revision
-      return true
-    } catch {
-      return false
-    }
+    })
   }
 
   /** A new account takes over what was played here without one. */
   private adopt(): boolean {
-    const game = this.isNew && kept('game')
-    if (!game) return false
+    const here = this.isNew && kept(recall('game'))
+    if (!here) return false
     this.isNew = false
-    this.replace(game)
+    this.game = {
+      ...here.game,
+      revision: Math.max(this.game.revision, here.game.revision) + 1,
+    }
+    this.store()
     forget('game')
     forget('code')
     return true
@@ -90,35 +157,41 @@ export class Saves {
   async open(text: string): Promise<'ok' | 'unknown' | 'offline'> {
     const code = readCode(text)
     if (!code) return 'unknown'
-    try {
-      const game = await fetchGame(code)
-      if (!game) return 'unknown'
-      this.replace(game)
-      return 'ok'
-    } catch {
-      return 'offline'
-    }
+    return this.alone(async () => {
+      try {
+        const { game } = await fetchGame(code)
+        if (!game) return 'unknown'
+        const revision = Math.max(this.game.revision, game.revision) + 1
+        this.game = { ...game, revision }
+        this.sync = {
+          version: this.sync.version,
+          base: null,
+          unanswered: [],
+          replaces: true,
+        }
+        this.store()
+        return 'ok'
+      } catch {
+        return 'offline'
+      }
+    })
   }
 
   /** Keeps the game as it is now in this browser. */
   keep() {
     if (this.ended) return
+    const other = recall(this.key)
+    if (other !== this.written) this.fold(kept(other))
     this.game.revision++
-    remember(this.key, JSON.stringify(this.game))
+    this.store()
   }
 
   /** Sends what is new to the server, at once or when it is time again. */
   async send(now: number, atOnce = false): Promise<void> {
     if (!this.account || this.ended) return
-    if (this.sending) {
-      if (!atOnce) return
-      await this.sending
-    }
-    if (this.game.revision === this.sent || (!atOnce && now < this.next)) return
+    if (!atOnce && (this.busy || this.isSent || now < this.next)) return
     this.next = now + PAUSE
-    this.sending = this.put()
-    await this.sending
-    this.sending = undefined
+    await this.alone(() => this.put())
   }
 
   /** Forgets the game in this browser, and keeps nothing any more. */
@@ -129,35 +202,145 @@ export class Saves {
 
   /** Does the server have everything? */
   get isSent() {
-    return this.game.revision === this.sent
+    return this.game.revision === (this.sync.base?.revision ?? 0)
   }
 
-  private async put() {
-    const { revision } = this.game
+  /** Waits until nothing else is under way. Begins at once if that is so already. */
+  private async alone<T>(work: () => Promise<T>): Promise<T> {
+    while (this.busy) await this.busy
+    const doing = work()
+    this.busy = doing
     try {
-      const response = await fetch('/api/save', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(this.game),
-        // Still arrives when the page is being closed.
-        keepalive: true,
-      })
-      if (response.ok) this.sent = revision
-    } catch {
-      // Not reachable: the next try sends it.
+      return await doing
+    } finally {
+      this.busy = undefined
     }
   }
 
-  /** Uses a game that shall win over all copies of this account. */
-  private replace(game: Game) {
-    this.use({
-      ...game,
-      revision: Math.max(this.game.revision, this.sent, game.revision) + 1,
-    })
+  private async put() {
+    for (let tries = 0; tries < TRIES && !this.isSent && !this.ended; tries++) {
+      const { sync } = this,
+        others = Object.entries(this.game.devices ?? {}).filter(
+          ([visit]) => visit !== this.visit,
+        )
+      this.game.devices = Object.fromEntries([
+        ...others.slice(1 - VISITS),
+        [this.visit, this.game.revision],
+      ])
+      const game = copy(this.game)
+      sync.unanswered = [...sync.unanswered, { visit: this.visit, game }].slice(
+        -UNANSWERED,
+      )
+      // Before it is sent: when the page is closed, nobody hears the answer.
+      this.store()
+      let stored: Stored
+      try {
+        const response = await fetch('/api/save', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Save-Version': `${sync.version}`,
+          },
+          body: JSON.stringify(game),
+          // Still arrives when the page is being closed.
+          keepalive: true,
+          signal: AbortSignal.timeout(PATIENCE),
+        })
+        if (isRefused(response)) return void signInAgain()
+        if (response.ok) {
+          this.sync = {
+            version: versionOf(response),
+            base: game,
+            unanswered: [],
+          }
+          this.store()
+          return
+        }
+        if (response.status !== 409) return
+        const text = await response.text()
+        stored = {
+          version: versionOf(response),
+          game: text ? readGame(JSON.parse(text)) : null,
+        }
+      } catch {
+        // Not reachable: the next try sends it.
+        return
+      }
+      if (this.take(stored)) this.news()
+    }
   }
 
-  private use(game: Game) {
-    this.game = game
-    remember(this.key, JSON.stringify(game))
+  /** Adds what the server has to the game. Returns whether that was anything new. */
+  private take({ version, game: theirs }: Stored, atStart = false): boolean {
+    const { sync } = this
+    if (version === sync.version || this.ended) return false
+    const arrived = sync.unanswered.findLast(
+        ({ visit, game }) => theirs?.devices?.[visit] === game.revision,
+      ),
+      // An older version means that the server went back to a backup.
+      base = arrived?.game ?? (version < sync.version ? null : sync.base)
+    if (sync.replaces && !arrived) {
+      sync.version = version
+      this.store()
+      return false
+    }
+    this.sync = {
+      version,
+      base: theirs && copy(theirs),
+      unanswered: arrived ? [] : sync.unanswered,
+    }
+    if (theirs) {
+      // Reading puts the parts in order, so that they can be compared.
+      const mine = readGame(this.game) ?? this.game,
+        { place, device } = mine
+      if (atStart) mine.place = this.place
+      const game =
+        base?.revision === mine.revision
+          ? copy(theirs)
+          : mergeGames({ mine, theirs, base })
+      this.game = {
+        ...game,
+        // Nobody is moved while they play.
+        ...(place && !(atStart && game.place) && { place }),
+        ...(device !== undefined && !atStart && { device }),
+      }
+    }
+    this.store()
+    return !!theirs
+  }
+
+  /** Another tab wrote here. What it did not send yet would be lost with its copy. */
+  private fold(other: Kept | null) {
+    if (!other) return
+    const { game } = this,
+      { errands } = game,
+      base = other.sync.base,
+      finds = mergeFinds({
+        mine: other.game.finds,
+        theirs: game.finds,
+        base: base && base.finds,
+      }),
+      done = mergeDone({
+        mine: other.game.errands.done,
+        theirs: errands.done,
+        base: base && base.errands.done,
+      }),
+      isDone = done.some((n, i) => n > errands.done[i])
+    if (finds.length === game.finds.length && !isDone) return
+    const { active } = errands
+    game.finds = finds
+    game.errands = {
+      done,
+      active:
+        active !== null && done[active] === errands.done[active]
+          ? active
+          : null,
+    }
+    this.news()
+  }
+
+  private store() {
+    const text = JSON.stringify({ ...this.game, sync: this.sync })
+    if (remember(this.key, text)) this.written = text
   }
 }

@@ -36,7 +36,7 @@ const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y)
 export class Play {
   private readonly map: GameMap
   private readonly man: Walker
-  private readonly saves = new Saves(session.account)
+  private readonly saves = new Saves(session.account, () => this.catchUp())
   private readonly panel: Panel
   private readonly spots: Spot[]
   private readonly doors: Door[]
@@ -80,10 +80,10 @@ export class Play {
       },
     })
     this.resume()
-    void this.saves.refresh().then((newer) => {
-      if (newer) this.resume()
+    void this.saves.refresh(true).then((news) => {
+      if (news) this.resume()
     })
-    document.addEventListener('visibilitychange', this.leave)
+    document.addEventListener('visibilitychange', this.turn)
   }
 
   /** Call it for every frame, after the player has moved. */
@@ -194,21 +194,40 @@ export class Play {
 
   close() {
     this.leave()
-    document.removeEventListener('visibilitychange', this.leave)
+    document.removeEventListener('visibilitychange', this.turn)
     this.panel.remove()
   }
 
-  private readonly leave = () => {
+  private leave() {
     this.keep()
     void this.saves.send(performance.now(), true)
+  }
+
+  /** The page was hidden, or is seen again after the player may have played elsewhere. */
+  private readonly turn = () => {
+    if (document.visibilityState === 'hidden') this.leave()
+    else
+      void this.saves.refresh().then((news) => {
+        if (news) this.catchUp()
+      })
+  }
+
+  /** The game holds progress from elsewhere. The player stays where they are. */
+  private catchUp() {
+    const { game } = this.saves
+    this.found = new Set(game.finds)
+    this.offers = game.errands.done.map((_, offer) => this.offer(offer))
+    // Whoever still stands at a door with an errand is asked again.
+    this.asked = this.declined = null
+    this.panel.unask()
+    this.panel.refresh()
   }
 
   /** Takes over a game that was loaded. */
   private resume() {
     const { game } = this.saves,
       { place } = game
-    this.found = new Set(game.finds)
-    this.offers = game.errands.done.map((_, offer) => this.offer(offer))
+    this.catchUp()
     // The map may have changed since: nobody shall be stuck in a wall.
     const { x, y } =
       place &&
@@ -220,9 +239,6 @@ export class Play {
         : this.start
     Object.assign(this.man, { x, y, step: 0 })
     this.saved = { x, y, next: 0 }
-    this.asked = this.declined = null
-    this.panel.unask()
-    this.panel.refresh()
     this.take(game.device === undefined ? 'torch' : game.device)
   }
 
@@ -278,7 +294,8 @@ export class Play {
         this.declined = here
         return
       }
-      errands.active = here
+      // Not the one from above: the game may have been put together with another since.
+      this.saves.game.errands.active = here
       this.keep()
       sound.effect('accept')
       this.panel.say(`${story.gift.name} eingepackt.`, story.gift)
