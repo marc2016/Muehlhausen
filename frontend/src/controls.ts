@@ -12,15 +12,22 @@ export const moves = (x: number, y: number) => Math.hypot(x, y) >= 0.15
 export const walkKeys = (input: Input.InputPlugin) =>
   input.keyboard!.addKeys('UP,DOWN,LEFT,RIGHT,W,A,S,D,SHIFT') as Keys
 
+/** The direction of the pressed keys, each way -1, 0 or 1. */
+export function pressed(keys: Keys): [number, number] {
+  const down = (...names: string[]) =>
+    names.some((name) => keys[name].isDown) ? 1 : 0
+  return [
+    down('RIGHT', 'D') - down('LEFT', 'A'),
+    down('DOWN', 'S') - down('UP', 'W'),
+  ]
+}
+
 /** The direction from the keys, the joystick or the finger; at most 1 long. */
 export function direction(
   input: Input.InputPlugin,
   keys: Keys,
 ): [number, number] {
-  const down = (...names: string[]) =>
-    names.some((name) => keys[name].isDown) ? 1 : 0
-  let x = down('RIGHT', 'D') - down('LEFT', 'A'),
-    y = down('DOWN', 'S') - down('UP', 'W')
+  let [x, y] = pressed(keys)
   if (!x && !y && (held.x || held.y)) return [held.x, held.y]
   // Two fingers zoom.
   if (input.pointer1?.isDown && input.pointer2?.isDown) return [0, 0]
