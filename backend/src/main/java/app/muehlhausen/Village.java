@@ -47,15 +47,16 @@ class Village extends TextWebSocketHandler {
         }
     }
 
-    /** What a player drives, whether its blue lights are on or its machine works, the trailer behind it and the car on its bed. The games know what the numbers stand for. */
+    /** What a player drives, whether its blue lights are on or its machine works, the trailer behind it, the car on its bed and the vehicles it pushes aside. The games know what the numbers stand for. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Ride(Integer vehicle, Double angle, Boolean blue, Boolean air, Boolean work, Integer trailer, Double trailerAngle, Load load) {
+    record Ride(Integer vehicle, Double angle, Boolean blue, Boolean air, Boolean work, Integer trailer, Double trailerAngle, Load load, List<Pushed> pushed) {
 
         boolean valid() {
             return vehicle != null && isNumber(vehicle) && angle != null && isAngle(angle)
                 && (trailer == null) == (trailerAngle == null)
                 && (trailer == null || isNumber(trailer) && isAngle(trailerAngle))
-                && (load == null || load.valid());
+                && (load == null || load.valid())
+                && (pushed == null || pushed.size() <= 8 && pushed.stream().allMatch(one -> one != null && one.valid()));
         }
 
         private static boolean isNumber(int value) {
@@ -64,6 +65,15 @@ class Village extends TextWebSocketHandler {
 
         private static boolean isAngle(double value) {
             return Math.abs(value) <= 4;
+        }
+    }
+
+    /** A vehicle that a player pushes aside, and where it is now. */
+    record Pushed(Integer vehicle, Double x, Double y, Double angle) {
+
+        boolean valid() {
+            return vehicle != null && Ride.isNumber(vehicle) && Move.inRange(x) && Move.inRange(y)
+                && angle != null && Ride.isAngle(angle);
         }
     }
 
