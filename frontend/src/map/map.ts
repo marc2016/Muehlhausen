@@ -1,3 +1,4 @@
+import { below, deck, pillar, type Span, spans } from './viaduct'
 import { type Seat, seatsOf } from './bench'
 import { covers, type Place, seatsAt } from '../camp/camp'
 import { grow, hedge, type Piece } from './hedges'
@@ -123,6 +124,10 @@ export interface World {
   barriers: [string, Point[]][]
   rails: Point[][]
   railBridges: Point[]
+  /** The carriageways of the motorway on the ground, with half of their width. */
+  motorway?: [number, Point[]][]
+  /** The northern and the southern carriageway of each viaduct, from west to east. */
+  viaducts?: [Point[], Point[]][]
   mainRoads: Point[][]
   throughRoads: Point[][]
   streets: Record<string, Point[][]>
@@ -157,6 +162,7 @@ type Placed =
   | { base: number; f: [string, number, number, number, number] }
   | { base: number; hedge: Piece }
   | { base: number; goal: Goal }
+  | { base: number; span: Span }
 
 /** The line of a hedge in units, with a point at least every two metres. */
 function cut(line: Point[]): [number, number][] {
@@ -183,6 +189,8 @@ export interface Item {
   base: number
   /** There was no time to draw it; the picture is empty. */
   late?: boolean
+  /** Can one stand below it? Then it turns transparent, so that one sees oneself. */
+  over?: (x: number, y: number) => boolean
 }
 
 /** Stands for a picture that is not drawn yet. */
@@ -273,6 +281,9 @@ export class GameMap {
         pool: [2.7, 2.6],
         pool_square: [2.1, 6],
         cabinet: [1.1, 0.6],
+        pillar: [1.6, 1.4],
+        solar_panel: [3, 1.6],
+        communication_tower: [1.4, 1.2],
         bins: [2, 0.6],
         culvert: [1.6, 0.8],
         culvert_back: [1.6, 0.8],
@@ -318,6 +329,21 @@ export class GameMap {
       const y = Math.max(...corners.map((c) => c[1]))
       add({ goal, base: y * M }, y)
     }
+    // Nobody walks or turns around on the motorway.
+    for (const [half, l] of world.motorway ?? [])
+      for (let i = 1; i < l.length; i++) {
+        const [ax, ay] = l[i - 1],
+          [bx, by] = l[i],
+          long = Math.hypot(bx - ax, by - ay) || 1
+        for (let t = 0; t <= long; t += 0.5)
+          for (let d = -half; d <= half; d += 0.5) {
+            const x = Math.floor(ax + ((bx - ax) * t - (by - ay) * d) / long),
+              y = Math.floor(ay + ((by - ay) * t + (bx - ax) * d) / long)
+            if (x >= 0 && x < this.W) this.solids.add(y * this.W + x)
+          }
+      }
+    for (const span of (world.viaducts ?? []).flatMap(spans))
+      add({ span, base: span.foot }, span.foot / M)
     for (const [kind, l] of world.barriers)
       for (let i = 1; i < l.length; i++) {
         const [ax, ay] = l[i - 1],
@@ -1121,7 +1147,8 @@ export class GameMap {
             }
           }
           // The heights are dry and pale, the low ground is lush.
-          if (!win && !crops[v]) high = at(Fz) * RISE - this.world.lowest - 20
+          if (!win && !crops[v] && !BARE.has(v))
+            high = at(Fz) * RISE - this.world.lowest - 20
           // Banks step down the slopes, in steep fields as strips between the rows. The ground
           // is bright at the upper edge of a bank and dark at its foot.
           const steep = at(Fg),
@@ -1370,7 +1397,7 @@ export class GameMap {
             g.rect(half(x - r + 3), half(y + r * 0.75 - 3), half(r * 2 + 1), 6)
     g.fill()
     for (const o of this.between(oy - 20, oy + CHUNK + 20)) {
-      if ('f' in o || 'hedge' in o || 'goal' in o) continue
+      if ('f' in o || 'hedge' in o || 'goal' in o || 'span' in o) continue
       if ('b' in o) {
         const b = o.b
         g.fillStyle = '#1a2040'
@@ -1492,6 +1519,13 @@ export class GameMap {
         id.data.set([...k, 255], (y * w + x) * 4)
       }
     g.putImageData(id, 0, 0)
+    g.strokeStyle = '#67656d'
+    g.lineWidth = 6
+    for (const line of (this.world.viaducts ?? []).flat()) {
+      g.beginPath()
+      for (const [x, y] of line) g.lineTo(x / 2, y / 2)
+      g.stroke()
+    }
     c.w = this.W * M
     c.h = this.H * M
     return c
@@ -1843,6 +1877,8 @@ export class GameMap {
       const p = lightOf(Number(more))
       return this.sprite(kind + p, () => trafficLight(p, sn))
     }
+    if (kind === 'pillar')
+      return this.sprite(kind, () => ({ c: pillar(sn), dx: 13 }))
     if (kind === 'summit')
       return this.sprite(kind + more, () => summit(more as string[], sn))
     if (kind === 'street_sign')
@@ -1974,6 +2010,21 @@ export class GameMap {
           y: half(y * M - s.y),
           base: o.base,
           late: late(s),
+        })
+      } else if ('span' in o) {
+        const { span } = o
+        if (span.x > cx + w || span.x + span.w < cx || span.y > cy + h) continue
+        const s = this.sprite(`deck${span.x},${span.y}`, () => ({
+          c: deck(span, this.season === 'winter'),
+        }))
+        list.push({
+          id: o,
+          c: s.c,
+          x: span.x,
+          y: span.y,
+          base: 1e6,
+          late: late(s),
+          over: (x, y) => below(span, x, y),
         })
       } else if ('b' in o) {
         const b = o.b

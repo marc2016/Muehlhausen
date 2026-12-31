@@ -18,6 +18,7 @@ function overview(map) {
       yard: S.path[0],
       sand: '#ecd69a',
       gravel: '#a39a8e',
+      concrete: '#b0aba0',
     }
   for (const k in CROPS)
     col[k] = map.season === 'winter' ? '#c3d2e4' : CROPS[k][0]
@@ -180,10 +181,11 @@ function drawMap(map, g, cx, cy, w, h, extra) {
       if (u >= 0 && v >= 0 && u < map.W * M / CHUNK && v < map.H * M / CHUNK && !map.chunks.has(u + ',' + v)) { map.chunk(u, v); break ahead; }
   }
   const puff = (() => { const [c, q] = mk(7, 7); q.globalAlpha = .5; disc(q, 3, 3, 3, 3, '#f4f0e6'); return c; })();
+  $('mini').width = map.W / 4; $('mini').height = map.H / 4;
   const mini = $('mini').getContext('2d');
   function hud() {
     const me = driving ? car : man; $('street').textContent = map.street(me.x, me.y) || 'Mühlhausen'; $('high').textContent = Math.round(map.height(me.x, me.y)) + ' m ü. NN';
-    mini.imageSmoothingEnabled = true; mini.drawImage(small, 0, 0, 352, 384);
+    mini.imageSmoothingEnabled = true; mini.drawImage(small, 0, 0, map.W / 4, map.H / 4);
     const r = $('map').classList.contains('big') ? 5 : 11, x = me.x / M / 4, y = me.y / M / 4; disc(mini, x | 0, y | 0, r, r, '#fff'); disc(mini, x | 0, y | 0, r - 2, r - 2, '#d2432f');
   }
   let last = performance.now(), next = 0;

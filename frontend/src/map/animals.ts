@@ -685,7 +685,8 @@ function families(map: GameMap, herds: Home[]): Home[] {
 function residents(map: GameMap): Home[] {
   return (map.world.animals ?? []).map(([kind, x, y], i) => {
     const home = { x: x * M, y: y * M }
-    if (kind === 'cow') return { ...home, make: herd(map, home, false) }
+    if (kind === 'cow' || kind === 'horse')
+      return { ...home, make: herd(map, home, kind === 'horse') }
     const Kind = kind === 'dog' ? Dog : Calf
     return { ...home, make: (random) => [new Kind(map, random, home, i % 3)] }
   })

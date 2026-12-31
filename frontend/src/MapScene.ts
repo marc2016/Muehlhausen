@@ -183,6 +183,8 @@ export class MapScene extends Scene {
   private look?: LookAround
   private readonly ground = new Map<string, Shown>()
   private readonly things = new Map<object, Shown>()
+  /** The parts of viaducts in view, each with a test whether a place is below it. */
+  private readonly decks = new Map<object, NonNullable<Item['over']>>()
   /** Animals, passers-by and what they say. */
   private readonly living = new Map<object, Shown>()
   /** Pictures of figures with a device in hand, by the one without. */
@@ -533,6 +535,10 @@ export class MapScene extends Scene {
     this.drawCurrent(time)
     meter.mark('Licht, Wasser, Schnee')
     this.drawThings(time)
+    for (const [id, over] of this.decks)
+      this.things
+        .get(id)
+        ?.image.setAlpha(over(this.spot.x, this.spot.y) ? 0.3 : 1)
     this.undergrowth.update(
       time,
       Math.min(0.1, delta / 1000),
@@ -1860,6 +1866,7 @@ export class MapScene extends Scene {
     ]) {
       const shown = this.things.get(item.id)
       gone.delete(item.id)
+      if (item.over) this.decks.set(item.id, item.over)
       if (item.late) {
         this.placed.next = 0
         continue
@@ -1872,6 +1879,7 @@ export class MapScene extends Scene {
     for (const [id, shown] of gone) {
       this.hide(shown)
       this.things.delete(id)
+      this.decks.delete(id)
     }
     this.hud!.place(
       map.street(this.spot.x, this.spot.y) || 'Mühlhausen',

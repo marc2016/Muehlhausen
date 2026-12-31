@@ -582,6 +582,7 @@ const BARRIERS: Record<string, number> = {
   noise: 26,
   parapet: 9,
   handrail: 10,
+  guard_rail: 9,
 }
 export function barrier(
   kind: string,
@@ -670,6 +671,11 @@ export function barrier(
         R(g, x, y - 10, 1.5, 11, '#565b4c')
         R(g, x, y - 10, 0.5, 11, '#9aa08c')
       }
+    } else if (kind === 'guard_rail') {
+      if (i % 16 === 0) R(g, x, y - 6, 1.5, 7, '#6f757c')
+      R(g, x, y - 8, 1, 3, sn ? '#eef3f9' : '#c3c8cd')
+      R(g, x, y - 6.5, 1, 0.5, '#8b9198')
+      R(g, x, y - 5, 1, 0.5, '#7c838a')
     } else if (kind === 'stone') {
       R(g, x - 2, y - 10, 4, 11, i % 7 === 0 ? '#6f6c68' : '#96928b')
       R(g, x - 2, y - 11, 4, 2, '#c4c0b6')
@@ -682,7 +688,7 @@ export function barrier(
   return {
     c: outline(
       c,
-      kind === 'mesh' || kind === 'pasture' || kind === 'handrail'
+      ['mesh', 'pasture', 'handrail', 'guard_rail'].includes(kind)
         ? 'rgba(40,40,30,.25)'
         : '#2f2a20',
     ),
@@ -1205,6 +1211,44 @@ export const PROPS: Record<string, Draw> = {
     R(g, 3, 7, 7, 5, '#fff')
     for (let i = 0; i < 3; i++) R(g, 4, 8 + i * 1.5, 5, 0.5, '#8a8f98')
     return [14, 25]
+  },
+  /** Six metres of a row in the solar field, tilted to the south. */
+  solar_panel(g: Ctx, _: Season, sn: boolean) {
+    for (const x of [6, 39]) {
+      R(g, x, 18, 2, 10, '#7c838a')
+      R(g, x, 18, 0.5, 10, '#aab0b6')
+    }
+    R(g, 0, 0, 48, 21, '#9aa3ad')
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < 6; i++) {
+        R(g, 0.5 + i * 8, 0.5 + j * 7, 7, 6, '#24406e')
+        R(g, 0.5 + i * 8, 0.5 + j * 7, 7, 1.5, '#3f63a0')
+        R(g, 4 + i * 8, 0.5 + j * 7, 0.5, 6, '#4f74b0')
+        R(g, 0.5 + i * 8, 3.5 + j * 7, 7, 0.5, '#1a3056')
+      }
+    if (sn) R(g, 0, 0, 48, 5, '#f4f8fc')
+    return [48, 28]
+  },
+  /** A mast of steel for mobile phones */
+  communication_tower(g: Ctx, _: Season, sn: boolean) {
+    for (let j = 0; j < 60; j++) {
+      const w = 5 + j / 9,
+        x = 12 - w / 2
+      R(g, x, 10 + j, 1.5, 1, '#c3c8cd')
+      R(g, x + w - 1.5, 10 + j, 1.5, 1, '#7c838a')
+      const t = j % 12
+      R(g, x + (w * t) / 12, 10 + j, 1, 1, '#9aa3ad')
+      R(g, x + w - 1 - (w * t) / 12, 10 + j, 1, 1, '#8b9198')
+    }
+    R(g, 11.5, 0, 1, 10, '#8b9198')
+    for (const x of [5, 17]) {
+      R(g, x, 10, 2.5, 13, '#eef0f0')
+      R(g, x + 2, 10, 0.5, 13, '#9aa3ad')
+    }
+    R(g, 7, 15, 10, 1, '#7c838a')
+    R(g, 1, 58, 8, 12, sn ? '#e6eef7' : '#a9ada6')
+    R(g, 1, 58, 8, 2, '#d5d9d3')
+    return [24, 70]
   },
   cabinet(g: Ctx, _: Season, sn: boolean) {
     R(g, 0, 1, 18, 18, '#a9ada6')

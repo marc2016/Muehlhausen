@@ -204,7 +204,8 @@ export class Trains {
 
   constructor(map: GameMap) {
     this.map = map
-    this.tracks = map.world.rails.map((line) => new Track(line))
+    // The two through tracks come first, then sidings without trains.
+    this.tracks = map.world.rails.slice(0, 2).map((line) => new Track(line))
     this.crossings = this.tracks.map((track) => this.crossed(track))
   }
 

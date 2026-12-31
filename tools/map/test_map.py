@@ -11,7 +11,7 @@ from shapely.ops import unary_union
 from shapely.geometry import LineString, Point
 
 import build_map
-from area import HEIGHT, WIDTH
+from area import HEIGHT, VILLAGE, WIDTH
 
 
 def digest():
@@ -40,8 +40,7 @@ class MapTest(unittest.TestCase):
                 hit = sum(seen[int(q.y) - 2:int(q.y) + 2, int(q.x) - 2:int(q.x) + 2].any() for q in inside)
                 if len(inside) > 5 and hit / len(inside) < 0.95:
                     missing.append((p["name"], p["class"], int(hit), len(inside)))
-        # Lise-Meitner-Straße joins the other streets only south of the map.
-        self.assertEqual({"Lise-Meitner-Straße"}, {m[0] for m in missing})
+        self.assertEqual([], missing)
 
     def test_streets_are_free_of_obstacles(self):
         road = np.isin(self.map["ground"], list(build_map.ROAD))
@@ -199,8 +198,50 @@ class MapTest(unittest.TestCase):
         height = build_map.LOW + image[..., 0] + image[..., 1] / 256
         self.assertEqual((HEIGHT // 4 + 1, WIDTH // 4 + 1), height.shape)
         # The village lies in a hollow between the Hellweg in the south and the hill in the east.
-        self.assertGreater(height[-1].mean(), height[0].mean() + 25)
+        self.assertGreater(height[VILLAGE // 4].mean(), height[0].mean() + 25)
         self.assertLess(abs(np.diff(height, axis=0)).max(), 2)
+
+    def test_dam_stands_above_the_valley_and_can_be_crossed(self):
+        dam = build_map.dam()
+        x, y = dam.representative_point().coords[0]
+        metres = self.metres()
+        around = [metres[int(y + d) // 4, int(x) // 4] for d in (-60, 60)]
+        self.assertGreater(metres[int(y) // 4, int(x) // 4], min(around) + 3)
+        self.assertTrue(self.walked()[int(y) - 6:int(y) + 7, int(x) - 6:int(x) + 7].any())
+
+    def test_motorway_is_shut_off_and_can_be_passed_below(self):
+        ground, world = self.map["ground"], self.map["world"]
+        walked = self.walked()
+        for _, line in world["motorway"]:
+            for x, y in line:
+                if 4 < x < WIDTH - 4 and 4 < y < HEIGHT - 4:
+                    self.assertIn(ground[int(y), int(x)], build_map.ROAD)
+        self.assertEqual(3, len(world["viaducts"]))
+        # South of the motorway one gets only below its viaducts.
+        self.assertTrue(walked[HEIGHT - 40:HEIGHT - 10].any())
+        decks = unary_union([shapely.Polygon([*a, *reversed(b)]).buffer(1) for a, b in world["viaducts"]])
+        firm = [t for t in world["things"] if t[0] in ("tree", "spruce", "pine", "birch") and decks.contains(Point(t[1], t[2]))]
+        self.assertEqual([], firm)
+
+    def test_gut_bimberg_can_be_reached(self):
+        walked = self.walked()
+        self.assertTrue(walked[2030:2040, 1155:1170].all())
+        for kind, x, y in build_map.valley()["animals"]:
+            self.assertFalse(self.map["taken"][y, x], (kind, x, y))
+
+    def test_through_tracks_come_first(self):
+        rails = self.map["world"]["rails"]
+        self.assertEqual([True, True], [abs(r[0][0] - r[-1][0]) > WIDTH for r in rails[:2]])
+        self.assertFalse(any(abs(r[0][0] - r[-1][0]) > WIDTH for r in rails[2:]))
+
+    def metres(self):
+        image = np.array(Image.open(build_map.OUT / "height.png")).astype(float)
+        return build_map.LOW + image[..., 0] + image[..., 1] / 256
+
+    def walked(self):
+        """Every square metre that can be reached on foot from the start."""
+        world = self.map["world"]
+        return build_map.on_foot((world["start"]["x"], world["start"]["y"]), self.map["taken"], world["barriers"])
 
     def test_parked_cars_leave_the_streets_free(self):
         streets = [g.buffer(build_map.ROADS[p["class"]][1] / 2) for g, p in build_map.load("segment")
