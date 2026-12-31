@@ -2016,7 +2016,7 @@ export class MapScene extends Scene {
   }
 
   private setAfloat(kind: ToyKind, man: Standing) {
-    const at = reachOf((x, y) => this.openWater(x, y), man, AHEAD[man.side]),
+    const at = reachOf((x, y) => this.map.openWater(x, y), man, AHEAD[man.side]),
       // A little to the side each time, so that each toy takes a way of its own.
       stir = (v: number) => Math.round((v + Math.random() * 4 - 2) * 10) / 10
     if (
