@@ -1,0 +1,5 @@
+- [x] 1. Sort all vehicles into kinds and keep the choice of the player
+- [x] 2. Show the chosen kinds on both maps, moving along
+- [x] 3. Add the filter to the large map, on all phone sizes
+- [x] 4. Choose a vehicle, be led to it while it moves, and jump beside it
+- [x] 5. Tests

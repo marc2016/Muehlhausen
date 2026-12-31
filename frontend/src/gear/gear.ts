@@ -1,6 +1,8 @@
 import type { Side } from '../map/player'
 import type { Effect } from '../sound/effects'
+import { DRINKS, type Food, isFood } from '../play/pantry'
 import { type Catch, CATCHES, FISH } from './catches'
+import { type Held, numberOf } from './held'
 
 /** The devices in the bag. Messages name them by their place here. */
 export const DEVICES = [
@@ -76,6 +78,8 @@ export interface Surroundings {
   work(tool: 'shovel' | 'axe'): { label: string; run(): void }
   /** Is there a treasure right below the player? */
   buried(): boolean
+  /** Eats what is in hand. */
+  eat(food: Food): void
   /** Puts a worm on the hook, if there is one. */
   bait(): boolean
   /** How many rockets are in the bag. */
@@ -98,6 +102,8 @@ const STROKE = 0.4
 const BITE = 1.6
 /** Seconds that one blows the whistle. */
 const BLOW = 0.8
+/** Seconds that a piece of food takes. */
+const MEAL = 1.6
 /** Seconds that a fuse burns, which is also how long others see it. */
 const FUSE = 0.8
 /** With a worm on the hook, only this part of the time passes. */
@@ -132,7 +138,7 @@ export const beepEvery = (far: number) =>
 
 /** The device in the player's hand and what it does. */
 export class Gear {
-  held: Device | null = 'torch'
+  held: Held | null = 'torch'
   lamp = false
   on = false
   /** Where the player looks with the binoculars, seen from the figure. */
@@ -155,16 +161,19 @@ export class Gear {
     this.random = random
   }
 
-  take(device: Device | null) {
-    if (device === this.held) return
+  take(held: Held | null) {
+    if (held === this.held) return
     this.stop()
-    this.held = device
+    this.held = held
   }
 
   /** What the button says, or null if there is nothing to do. */
   label(dark: boolean): string | null {
-    const { on } = this
-    switch (this.held) {
+    const { on, held } = this
+    if (held && isFood(held)) return DRINKS.includes(held) ? 'Trinken' : 'Essen'
+    switch (held) {
+      case 'pumpkins':
+        return on ? 'Auspusten' : 'Anzünden'
       case 'torch':
         return this.lamp ? 'Licht aus' : dark ? 'Licht an' : null
       case 'binoculars':
@@ -185,7 +194,7 @@ export class Gear {
         return 'Pfeifen'
       case 'shovel':
       case 'axe':
-        return this.around.work(this.held).label
+        return this.around.work(held).label
       case 'rocket':
         return `Abfeuern (${this.around.rockets()})`
       default:
@@ -194,8 +203,19 @@ export class Gear {
   }
 
   use(man: Standing) {
-    const { around } = this
-    switch (this.held) {
+    const { around, held } = this
+    if (held && isFood(held)) {
+      if (this.on) return
+      this.on = true
+      this.wait = MEAL
+      around.sound('munch')
+      return
+    }
+    switch (held) {
+      case 'pumpkins':
+        this.on = !this.on
+        around.sound(this.on ? 'light' : 'swish')
+        break
       case 'torch':
         this.lamp = !this.lamp
         around.sound('switch')
@@ -223,12 +243,14 @@ export class Gear {
         if (this.on) break
         this.on = true
         this.wait = STROKE
-        around.work(this.held).run()
+        around.work(held).run()
         break
       case 'rocket':
         if (this.on) break
         if (!around.rockets()) {
-          around.say('Du hast keine Raketen mehr.')
+          around.say(
+            'Du hast keine Raketen mehr. Um Silvester verkauft sie der Dorfladen.',
+          )
           break
         }
         this.on = true
@@ -278,6 +300,12 @@ export class Gear {
     if (!this.on) return
     if (!free) return this.stop()
     this.wait -= seconds
+    const { held } = this
+    if (held && isFood(held)) {
+      if (this.wait > 0) return
+      this.on = false
+      return this.around.eat(held)
+    }
     if (this.held === 'sparkler' && this.wait <= 0) this.stop()
     if (this.held === 'rocket' && this.wait <= 0) {
       this.on = false
@@ -299,7 +327,7 @@ export class Gear {
       held = this.held === 'bouquet' && !flowers.length ? null : this.held
     if (!held && !lamp) return undefined
     return {
-      ...(held && { held: DEVICES.indexOf(held) }),
+      ...(held && { held: numberOf(held) }),
       ...(on && { on }),
       ...(lamp && { lamp }),
       ...(flowers.length && { flowers }),

@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 
-import { momentOf, VillageClock, wallClock } from './calendar'
+import { easter, momentOf, VillageClock, wallClock } from './calendar'
 import { sunHeight } from './sun'
 
 const at = (time: string) => momentOf(new Date(`${time}Z`))
@@ -154,4 +154,15 @@ test('showers last as long as ever when days are short', () => {
   vi.advanceTimersByTime(60_000)
   expect(clock.now().toISOString()).toBe('2027-07-10T12:24:00.000Z')
   expect(clock.steady().toISOString()).toBe('2027-07-10T12:01:00.000Z')
+})
+
+test.each([
+  '2024-03-31',
+  '2025-04-20',
+  '2026-04-05',
+  '2027-03-28',
+  '2038-04-25',
+])('knows that Easter is on %s', (day) => {
+  expect(easter(+day.slice(0, 4)).toISOString().slice(0, 10)).toBe(day)
+  expect(at(`${day}T12:00`).greeting).toBe('Frohe Ostern!')
 })

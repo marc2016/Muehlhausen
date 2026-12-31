@@ -152,10 +152,18 @@ export function corners(map: GameMap): Corner[] {
 /** How far ahead people look for their way; a street is crossed only if it pays. */
 const AHEAD = 20 * M
 
+/** Whoever has something to do looks harder for the way there. */
+const SEARCH = 14000
+
 /** Someone who walks along the streets and greets the player. */
 export class Passer extends Creature {
   override girth = 9
   readonly person: number
+  /** What this one wears at work, whatever the weather. */
+  private readonly uniform: Look | null
+  /** Where to go before anything else, and how that is going. */
+  private errand: Spot | null = null
+  state: 'walks' | 'there' | 'lost' = 'walks'
   /** The way from one corner to the next, and how far along it the goal is. */
   private from: Corner
   private to: Corner
@@ -167,6 +175,10 @@ export class Passer extends Creature {
   /** Seconds until this one greets again. */
   private shy = 0
   private readonly sky: Air
+  /** How many ways may still be looked for in this picture, by all together. */
+  private readonly looks: { left: number }
+  /** How often no way was found from here. */
+  private failed = 0
   /** Put on before leaving the house, so it stays on after the rain. */
   private readonly raincoat: boolean
   /** Not everybody has one along. */
@@ -181,14 +193,17 @@ export class Passer extends Creature {
     random: () => number,
     from: Corner,
     to: Corner,
-    person: number,
+    person: number | Look,
     air: Air = FAIR,
+    looks = { left: Infinity },
   ) {
     super(map, random, 0, 0)
     this.from = from
     this.to = to
-    this.person = person
+    this.person = typeof person === 'number' ? person : 0
+    this.uniform = typeof person === 'number' ? null : person
     this.sky = air
+    this.looks = looks
     // Dark clouds are a warning too.
     this.raincoat = (air.rain > 0 || air.grey > 0.4) && random() < 0.35
     this.umbrella =
@@ -198,13 +213,16 @@ export class Passer extends Creature {
     this.patience = 0.02 + 0.35 * random()
     this.unlucky = random() < 0.4
     this.further(3 * M)
-    // Not behind the fence of a garden, from where nobody gets away.
-    const street = [this.middle()],
-      places = this.goals()
-    if (random() < 0.5) places.reverse()
-    const place = places.find((p) => footway(map, p, street)) ?? street[0]
+    const places = this.goals(),
+      place = places.at(random() < 0.5 ? -1 : 0) ?? this.middle()
     this.x = place.x
     this.y = place.y
+  }
+
+  /** Can this one get to the street, or is it behind the fence of a garden? */
+  free() {
+    this.looks.left--
+    return footway(this.map, this, [this.middle()]) !== null
   }
 
   /** Begins somewhere on the way, with a word to the player. */
@@ -220,6 +238,37 @@ export class Passer extends Creature {
     this.shy = 25
   }
 
+  /** Is this one on the way to do something? */
+  get busy() {
+    return !!this.errand
+  }
+
+  /** Is this one free to do something for others? */
+  get idle() {
+    return !this.errand && !this.gone && !this.uniform
+  }
+
+  /** Goes to a place, with a word about it. False if there is no way. */
+  send(to: Spot, words: string): boolean {
+    this.looks.left--
+    const way = footway(this.map, this, [to], SEARCH)
+    if (!way) return false
+    this.errand = to
+    this.state = 'walks'
+    this.way = [...way, to]
+    this.stuck = 0
+    this.pause = 0
+    this.say(words, 3)
+    return true
+  }
+
+  /** What was to be done there is no longer needed. */
+  release() {
+    this.errand = null
+    this.way = []
+    this.stuck = 0
+  }
+
   /** In the snow everybody dresses warmly, also when an admin made it snow in July. */
   private get clothes(): SeasonName {
     return this.sky.snow > 0.2 ? 'winter' : this.sky.season
@@ -233,17 +282,15 @@ export class Passer extends Creature {
   }
 
   look() {
-    const { person, side, frame, clothes, raincoat, shelter, umbrella } = this
-    return `person${person}${side}${frame}${clothes}${raincoat}${shelter && shelter + umbrella}`
+    const { person, side, frame, clothes, raincoat, shelter, umbrella } = this,
+      { uniform } = this
+    return `person${uniform ? uniform.shirt + uniform.pants : person}${side}${frame}${clothes}${raincoat}${shelter && shelter + umbrella}`
   }
   draw() {
     const { shelter, side, frame } = this,
-      look = dressed(
-        PEOPLE[this.person],
-        this.person,
-        this.clothes,
-        this.raincoat,
-      )
+      look =
+        this.uniform ??
+        dressed(PEOPLE[this.person], this.person, this.clothes, this.raincoat)
     return shelter
       ? sheltered(look, side, frame, this.umbrella!, shelter === 'blown')
       : pose(look, side, frame)
@@ -265,7 +312,7 @@ export class Passer extends Creature {
     this.shy -= seconds
     this.pause -= seconds
     const far = this.distance(man)
-    if (far < 3.5 * M && this.shy <= 0) {
+    if (far < 3.5 * M && this.shy <= 0 && !this.errand) {
       this.say(this.greeting(), 2.5)
       // Nobody stops for a chat in the middle of the street.
       if (this.map.edge(1, this.x, this.y) > 0) this.pause = 2.5
@@ -277,7 +324,12 @@ export class Passer extends Creature {
       return
     }
     const [goal] = this.way
-    if (!goal) return this.advance()
+    if (!goal) {
+      if (!this.errand) return this.advance()
+      this.state = this.distance(this.errand) < 12 ? 'there' : 'lost'
+      this.step = 0
+      return
+    }
     const dx = goal.x - this.x,
       dy = goal.y - this.y,
       left = Math.hypot(dx, dy)
@@ -297,31 +349,37 @@ export class Passer extends Creature {
     // Something has been put in the way: look for another one, and in the end turn back.
     const before = this.stuck
     this.stuck += seconds
+    if (this.errand) {
+      // Near enough to reach the door is good enough.
+      if (this.stuck > 1.5) this.way = []
+      return
+    }
     if (this.stuck > 5) this.back()
-    else if (Math.floor(before) < Math.floor(this.stuck)) this.find()
+    else if (Math.floor(before) < Math.floor(this.stuck)) this.way = []
   }
 
-  /** Goes on along the streets, on whichever side is easier to reach. */
+  /**
+   * Goes on along the streets, on whichever side is easier to reach. If there is no
+   * way, the next pictures try a nearer goal and then the middle of the street.
+   */
   private advance() {
-    const { from, to, along } = this
-    for (const step of [AHEAD, AHEAD, AHEAD / 3]) {
-      this.further(step)
-      if (this.find()) return
-      Object.assign(this, { from, to, along })
+    if (this.looks.left <= 0) return
+    this.looks.left--
+    const { from, to, along, failed } = this
+    this.further(failed ? AHEAD / 3 : AHEAD)
+    const goals = failed < 2 ? this.goals() : [this.middle()]
+    this.way = footway(this.map, this, goals) ?? []
+    if (this.way.length) {
+      this.failed = 0
+      return
     }
+    Object.assign(this, { from, to, along })
+    this.failed++
+    if (this.failed < 3) return
     // Searching all the time would slow down the game.
+    this.failed = 0
     this.pause = 1
     this.back()
-  }
-
-  /** Looks for the way to the goal, if need be to the middle of the street. */
-  private find() {
-    const { map } = this
-    this.way =
-      footway(map, this, this.goals()) ??
-      footway(map, this, [this.middle()]) ??
-      []
-    return this.way.length > 0
   }
 
   /** Moves the goal along the streets. */

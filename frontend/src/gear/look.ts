@@ -12,7 +12,12 @@ import {
 import { bouquet, bouquetIcon } from '../flowers/bouquet'
 import type { FlowerName } from '../map/plants'
 import type { Side } from '../map/player'
+import { pumpkin } from '../camp/food'
+import { type GoodName, PIXELS } from '../play/goods'
+import { isFood } from '../play/pantry'
+import { picture } from '../play/things'
 import type { Device } from './gear'
+import type { Held } from './held'
 
 // How the devices look: in the bag and in the hand of a figure.
 
@@ -218,7 +223,7 @@ export const TIPS = {
 /** Draws a device; (0, 0) is between the feet, and a figure from the side looks right. */
 function hold(
   g: Ctx,
-  device: Device,
+  device: Held,
   side: 0 | 2 | 3,
   on: boolean,
   { shirt, skin }: Look,
@@ -233,7 +238,16 @@ function hold(
     [sx, sy] = TIPS.sparkler[side]
   // From the front and from behind, the arm goes up at the side of the body.
   const up = () => (aside ? arm(1, -16, 7, -19) : arm(5, -17, 8, -21))
+  if (isFood(device)) return snack(g, device as GoodName, side, on, arm)
   switch (device) {
+    case 'pumpkins': {
+      if (aside) arm(1, -16, 7, -15)
+      else arm(5, -17, 8, -15)
+      const [x, y] = aside ? [11, -9] : [10.5, -9]
+      line(g, x, y - 5, aside ? 8.5 : 9.5, -13, 0.5, INK)
+      pumpkin(g, x, y, on, 0.7, side !== 3)
+      break
+    }
     case 'torch': {
       const lens = on ? SHINE : GREY
       if (aside) {
@@ -368,12 +382,38 @@ function hold(
   }
 }
 
+const bites = new Map<GoodName, Canvas>()
+
+/** Food in the hand, or at the mouth while it is eaten. */
+function snack(
+  g: Ctx,
+  name: GoodName,
+  side: 0 | 2 | 3,
+  on: boolean,
+  arm: (x0: number, y0: number, x1: number, y1: number) => void,
+) {
+  let c = bites.get(name)
+  if (!c) bites.set(name, (c = picture({ name, pixels: PIXELS[name] })))
+  const aside = side === 2,
+    [x, y] = on
+      ? aside
+        ? [8.5, -20]
+        : [0, -19]
+      : aside
+        ? [11, -14]
+        : [10, side ? -17 : -13]
+  if (aside) arm(1, -16, on ? 5 : 7, on ? -19 : -13)
+  else if (on) arm(5, -16, 2, -18)
+  else arm(5, -17, 8, -13)
+  g.drawImage(c, x - c.w / 4, y - c.h / 4, c.w / 2, c.h / 2)
+}
+
 /** The figure `body` with a device in hand. */
 export function carrying(
   body: Canvas,
   look: Look,
   side: Side,
-  device: Device,
+  device: Held,
   on: boolean,
   flowers: readonly FlowerName[] = [],
 ): Canvas {

@@ -211,6 +211,7 @@ const RULES: Rules = {
   errands: mergeErrands,
   catches: counts,
   pantry: counts,
+  supplies: counts,
   camp: mergeCamp,
   shop: mergeShop,
   treasures: mergeTreasures,

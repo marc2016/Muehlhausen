@@ -3,7 +3,8 @@ import type { FlowerName } from '../map/plants'
 import { type Thing, picture } from '../play/things'
 import type { Album, Photo } from './album'
 import { CATCHES, type Catch } from './catches'
-import { type Device, DEVICES, NAMES } from './gear'
+import { DEVICES, NAMES } from './gear'
+import type { Held } from './held'
 import { icon } from './look'
 
 /** Copies a picture, because the same one may be shown in several places. */
@@ -20,25 +21,38 @@ export function copy(from: Canvas, scale: number): HTMLCanvasElement {
 
 /** The devices in the bag, one of which is in hand. */
 export function deviceButtons(
-  held: Device | null,
-  take: (device: Device | null) => void,
+  held: Held | null,
+  take: (held: Held | null) => void,
   rockets: number,
   bouquet: readonly FlowerName[] = [],
 ): HTMLElement[] {
   // There is no bouquet before the player has bound one.
   return DEVICES.filter((device) => device !== 'bouquet' || bouquet.length).map(
-    (device) => {
-      const button = document.createElement('button')
-      button.type = 'button'
-      button.setAttribute('aria-pressed', String(device === held))
-      button.append(
-        copy(icon(device, bouquet), 1),
+    (device) =>
+      holdButton(
+        device,
+        held,
+        icon(device, bouquet),
         device === 'rocket' ? `${NAMES.rocket} ${rockets}` : NAMES[device],
-      )
-      button.onclick = () => take(device === held ? null : device)
-      return button
-    },
+        take,
+      ),
   )
+}
+
+/** Takes something in hand, or puts it away if it is there already. */
+export function holdButton(
+  what: Held,
+  held: Held | null,
+  picture: Canvas,
+  label: string,
+  take: (held: Held | null) => void,
+): HTMLElement {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.setAttribute('aria-pressed', String(what === held))
+  button.append(copy(picture, 1), label)
+  button.onclick = () => take(what === held ? null : what)
+  return button
 }
 
 /** What was caught, and what is still unknown. */

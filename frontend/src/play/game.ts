@@ -1,11 +1,11 @@
 import { type Catch, isCatch } from '../gear/catches'
 import { type CampSaved, readCamp } from '../camp/camp'
-import { type Device, DEVICES } from '../gear/gear'
 import { isFlower, MOST, type Picked } from '../flowers/flowers'
 import type { FlowerName } from '../map/plants'
+import { type Held, isHeld } from '../gear/held'
 import { readShop, type ShopSaved } from './goods'
 import { isKnown } from './merge'
-import { isFood, type Pantry } from './pantry'
+import { isFood, isSupply, type Pantry, type Supplies } from './pantry'
 
 /** What is kept of a player's game between visits. */
 export interface Game {
@@ -26,12 +26,13 @@ export interface Game {
     /** Which of the offers the player is on. */
     active: number | null
   }
-  /** The device in hand; missing before the player has chosen one. */
-  device?: Device | null
+  /** What is in hand; missing before the player has chosen something. */
+  device?: Held | null
   /** How many of each kind were caught. */
   catches?: Partial<Record<Catch, number>>
   /** How much food of each kind there is. */
   pantry?: Pantry
+  supplies?: Supplies
   camp?: CampSaved
   /** How often each of the buried treasures was dug up. */
   treasures?: number[]
@@ -98,7 +99,7 @@ export function readGame(value: unknown): Game | null {
     finds: [...new Set(game.finds)],
     errands: { done: [...errands.done], active: errands.active },
     // None of these is worth losing a game for, so what is not understood is left out.
-    ...((game.device === null || DEVICES.includes(game.device!)) && {
+    ...((game.device === null || isHeld(game.device)) && {
       device: game.device,
     }),
     ...(game.catches && {
@@ -112,6 +113,13 @@ export function readGame(value: unknown): Game | null {
       pantry: Object.fromEntries(
         Object.entries(game.pantry).filter(
           ([name, count]) => isFood(name) && isCount(count),
+        ),
+      ),
+    }),
+    ...(game.supplies && {
+      supplies: Object.fromEntries(
+        Object.entries(game.supplies).filter(
+          ([name, count]) => isSupply(name) && isCount(count),
         ),
       ),
     }),
