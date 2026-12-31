@@ -97,8 +97,12 @@ export class VillageClock {
 
   /** The local time in the UTC fields, see wallClock. */
   now(): Date {
-    const { start, since, dayMinutes } = this.setting,
-      at = Date.now() + this.behind
+    return this.at(this.real())
+  }
+
+  /** The same at another moment, given as in `real`. */
+  at(at: number): Date {
+    const { start, since, dayMinutes } = this.setting
     return start === null
       ? wallClock(new Date(at))
       : new Date(start + ((at - since!) * REAL_DAY) / dayMinutes)
