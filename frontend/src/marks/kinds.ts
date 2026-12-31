@@ -26,6 +26,7 @@ interface Flower {
   heart: string
 }
 
+/** Long names may be parted at the soft hyphen on small screens. */
 export const FLOWERS: Flower[] = [
   {
     name: 'Narzisse',
@@ -49,7 +50,7 @@ export const FLOWERS: Flower[] = [
     heart: '#b78ae0',
   },
   {
-    name: 'Sonnenblume',
+    name: 'Sonnen\u00adblume',
     season: 'sommer',
     shape: 'sun',
     colour: '#ffcb3a',
@@ -84,28 +85,28 @@ export const FLOWERS: Flower[] = [
     heart: '#f2a0b0',
   },
   {
-    name: 'Chrysantheme',
+    name: 'Chrysan\u00adtheme',
     season: 'herbst',
     shape: 'star',
     colour: '#f0a03a',
     heart: '#b8642a',
   },
   {
-    name: 'Christrose',
+    name: 'Christ\u00adrose',
     season: 'winter',
     shape: 'star',
     colour: '#fdeef0',
     heart: '#d8d05a',
   },
   {
-    name: 'Schneeglöckchen',
+    name: 'Schnee\u00adglöckchen',
     season: 'winter',
     shape: 'bell',
     colour: '#ffffff',
     heart: '#7cc75a',
   },
   {
-    name: 'Winterling',
+    name: 'Winter\u00adling',
     season: 'winter',
     shape: 'cup',
     colour: '#ffd92e',
@@ -116,7 +117,7 @@ export const FLOWERS: Flower[] = [
 export const TREES: { name: string; look: TreeKind | 'fir' }[] = [
   { name: 'Eiche', look: 'oak' },
   { name: 'Birke', look: 'birch' },
-  { name: 'Apfelbaum', look: 'fruit' },
+  { name: 'Apfel\u00adbaum', look: 'fruit' },
   { name: 'Tanne', look: 'fir' },
 ]
 

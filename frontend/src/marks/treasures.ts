@@ -21,7 +21,7 @@ export const TREASURES: Thing[] = [
     ],
   },
   {
-    name: 'Silberlöffel',
+    name: 'Silber\u00adlöffel',
     pixels: [
       '.......ss.',
       '......swss',
@@ -36,7 +36,7 @@ export const TREASURES: Thing[] = [
     ],
   },
   {
-    name: 'Taschenuhr',
+    name: 'Taschen\u00aduhr',
     pixels: [
       '....yy....',
       '...y..y...',
@@ -51,7 +51,7 @@ export const TREASURES: Thing[] = [
     ],
   },
   {
-    name: 'Flaschenpost',
+    name: 'Flaschen\u00adpost',
     pixels: [
       '....BB....',
       '....bb....',
