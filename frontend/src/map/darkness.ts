@@ -88,8 +88,10 @@ export class Darkness {
     const { texture } = this,
       // Units per point.
       grain = Math.max(1, Math.max(view.w, view.h) / POINTS),
-      w = Math.ceil(view.w / grain),
-      h = Math.ceil(view.h / grain)
+      // Not one point more or less for a tiny difference while the view widens.
+      points = (units: number) => Math.ceil(units / grain - 1e-6),
+      w = points(view.w),
+      h = points(view.h)
     if (texture.width !== w || texture.height !== h) {
       texture.setSize(w, h)
       this.image.setTexture(NAME)
