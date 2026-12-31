@@ -708,14 +708,23 @@ export class Traffic {
   private plan(trip: Trip) {
     const { map, fleet, roads } = this,
       { car } = trip,
-      still: Car[] = [...fleet.all, ...this.post].filter(
-        (v) => close(car, v, 260) && !own(car, v) && !this.moves(trip, v),
-      ),
+      still: Car[] = []
+    for (const list of [fleet.all, this.post])
+      for (const v of list)
+        if (close(car, v, 260) && !own(car, v) && !this.moves(trip, v))
+          still.push(v)
+    // No point of a vehicle is further from its middle than this.
+    const round = still.map((v) => (v.size.length + v.size.width) / 2),
       ground: Ground = {
         road: () => true,
         blocked: (x, y) =>
           (roads.inside({ x, y }) && map.blocked(x, y)) ||
-          still.some((v) => distance(v, v.size, x, y) <= 0),
+          still.some(
+            (v, i) =>
+              Math.abs(x - v.x) <= round[i] &&
+              Math.abs(y - v.y) <= round[i] &&
+              distance(v, v.size, x, y) <= 0,
+          ),
       },
       wide = { ...car.size, width: car.size.width + 4 },
       // Shoved against something, as by a snow plough, it first has to get off.
@@ -890,10 +899,10 @@ export class Traffic {
         if (trains?.closed(at.x, at.y)) best = Math.min(best, stop(k, 14))
         for (const [x, y, u, v, , number] of this.map.world.lights)
           if (
-            lightOf(number) !== 2 &&
             at.u * u + at.v * v > 0.7 &&
             Math.abs((x * M - at.x) * at.u + (y * M - at.y) * at.v) < STEP &&
-            Math.hypot(x * M - at.x, y * M - at.y) < 6 * M
+            Math.hypot(x * M - at.x, y * M - at.y) < 6 * M &&
+            lightOf(number) !== 2
           )
             best = Math.min(best, stop(k, 4))
       }
