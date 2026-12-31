@@ -1,4 +1,11 @@
-import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
+import {
+  BlendModes,
+  type GameObjects,
+  Scale,
+  Scene,
+  Scenes,
+  type Textures,
+} from 'phaser'
 
 import { session } from './account/account'
 import { closeAccount, wantsAdmin } from './account/panel'
@@ -100,7 +107,15 @@ import { Passer } from './map/passers'
 import { Courier, Post } from './map/post'
 import { pose } from './map/poses'
 import { depthAt, SLOW, SUNK, swimmer } from './map/swim'
-import { drawStrike, Puddles, Rain, Splashes } from './map/rain'
+import {
+  drawStrike,
+  Puddles,
+  Rain,
+  shower,
+  Splashes,
+  steady,
+  TILE,
+} from './map/rain'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
 import { Service, SWEEPING } from './map/service'
@@ -465,6 +480,10 @@ export class MapScene extends Scene {
   private readonly wakes = new Wakes()
   private foam!: GameObjects.Graphics
   private flakes!: GameObjects.Graphics
+  /** The far and the near drops of the rain, each one picture that repeats. */
+  private showers: GameObjects.TileSprite[] = []
+  /** The strength and wind for which they were painted last. */
+  private showered = ''
   private dark!: Darkness
   private glow!: GameObjects.Graphics
   private current!: GameObjects.Graphics
@@ -786,6 +805,17 @@ export class MapScene extends Scene {
     // Above everything on the ground: the night and the lights in it.
     this.dark = new Darkness(this, 2e6)
     this.flakes = this.add.graphics().setDepth(2e6 + 0.5)
+    this.showered = ''
+    this.showers = this.rain.layers.map((_, i) => {
+      const name = `rain-${i}`
+      if (this.textures.exists(name)) this.textures.remove(name)
+      this.textures.createCanvas(name, TILE, TILE)
+      return this.add
+        .tileSprite(0, 0, TILE, TILE, name)
+        .setOrigin(0)
+        .setDepth(2e6 + 0.5)
+        .setVisible(false)
+    })
     this.reins = this.add.graphics()
     this.lines = this.add.graphics().setDepth(1.55e6)
     this.sparks = this.add.graphics().setDepth(2e6 + 2)
@@ -1712,11 +1742,42 @@ export class MapScene extends Scene {
     const falling = pen(flakes, 1 - 0.45 * this.moment.night)
     splashes.update(seconds, view)
     splashes.drawSpray(pixel, falling)
+    for (const layer of this.showers) layer.setVisible(weather.rain > 0)
     if (!weather.rain) return
     if (this.coarse <= 2) splashes.draw(weather.rain, pixel, pen(wetGround))
     const wind = 0.12 + 0.16 * weather.rain + 0.27 * weather.storm
     this.rain.update(seconds, view, grain, wind)
-    this.rain.draw(view, grain, weather.rain, wind, pixel, falling)
+    this.drawRain(grain, wind)
+  }
+
+  /** Two pictures that repeat instead of a rectangle for each step of each drop. */
+  private drawRain(grain: number, wind: number) {
+    const { view, showers } = this,
+      kind = steady(this.weather.rain, wind),
+      name = `${kind.strength},${kind.wind}`
+    if (name !== this.showered) {
+      this.showered = name
+      showers.forEach((layer, i) => {
+        const texture = layer.texture as Textures.CanvasTexture
+        texture
+          .getContext()
+          .putImageData(
+            new ImageData(shower(kind.strength, kind.wind, i > 0), TILE, TILE),
+            0,
+            0,
+          )
+        texture.refresh()
+      })
+    }
+    this.rain.layers.forEach(({ x, y }, i) =>
+      showers[i]
+        .setPosition(this.snap(view.x), this.snap(view.y))
+        .setSize(view.w * PX + this.coarse, view.h * PX + this.coarse)
+        .setTileScale(grain)
+        .setTilePosition(Math.round(x), Math.round(y))
+        // At night the drops only catch a little light.
+        .setAlpha(1 - 0.45 * this.moment.night),
+    )
   }
 
   /** Water on the streets, and what sprays from it under the feet of the player. */
