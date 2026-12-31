@@ -13,10 +13,14 @@ import {
 import { own, saveAvatar } from './own'
 
 const TABS: [title: string, icon: string, parts: Part[]][] = [
-  ['Gesicht', 'face', ['skin', 'beard', 'glasses']],
+  [
+    'Gesicht',
+    'face',
+    ['skin', 'beard', 'beardColour', 'glasses', 'eyes', 'mark'],
+  ],
   ['Haare', 'hair', ['cut', 'hair']],
   ['Kleidung', 'shirt', ['top', 'shirt', 'bottom', 'pants', 'shoes']],
-  ['Extras', 'hat', ['hat', 'hatColour', 'scarf']],
+  ['Extras', 'hat', ['hat', 'hatColour', 'ears', 'scarf']],
 ]
 
 const HTML = `
@@ -39,7 +43,11 @@ const HTML = `
 
 /** The room for a figure with a hat, in units, and what the pictures show of it. */
 const ROOM = { w: 20, h: 36 },
-  CROPS = { head: [0, 0, 20, 20], body: [0, 15, 20, 21] } as const
+  CROPS = {
+    head: [0, 0, 20, 20],
+    beard: [0, 6, 20, 20],
+    body: [0, 15, 20, 21],
+  } as const
 /** The sides one after another when the figure turns to its left. */
 const TURN = [0, 2, 3, 1]
 
@@ -102,6 +110,11 @@ export function openBuilder(before?: { later: string; closed(): void }) {
       const colour = list[n][1]
       button.className = 'avatar-colour'
       if (colour) button.style.background = colour
+      // Without a colour of its own the beard has that of the hair.
+      else if (part === 'beardColour')
+        updates.push(
+          () => (button.style.background = PARTS.hair.list[avatar.hair][1]),
+        )
       else button.classList.add('avatar-none')
     } else {
       const canvas = document.createElement('canvas'),
@@ -137,6 +150,8 @@ export function openBuilder(before?: { later: string; closed(): void }) {
         group.append(title, row)
         if (part === 'hatColour')
           updates.push(() => (group.hidden = !avatar.hat))
+        if (part === 'beardColour')
+          updates.push(() => (group.hidden = !avatar.beard))
         return group
       }),
     )

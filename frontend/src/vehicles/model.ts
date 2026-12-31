@@ -1,4 +1,13 @@
-import { type Canvas, mk, outline, put, raw, rgb } from '../map/art'
+import {
+  type Canvas,
+  faceOf,
+  type Look,
+  mk,
+  outline,
+  put,
+  raw,
+  rgb,
+} from '../map/art'
 
 /** A material has three tones: what faces up, the sides, and sides in shade. */
 export type Tones = [string, string, string]
@@ -208,6 +217,35 @@ export function features(c: number, s: number) {
   return list
 }
 
+/**
+ * Puts beard, glasses and the like from a figure on foot onto a rider, seen from
+ * a direction as in `features`. Calls `set` for each pixel, counted as there.
+ */
+function adorn(
+  look: Look,
+  c: number,
+  s: number,
+  set: (x: number, z: number, colour: Uint8ClampedArray) => void,
+) {
+  if (s < -0.3) return
+  const front = s > 0.5,
+    from = faceOf(look, front ? 0 : c < 0 ? 1 : 2)
+  if (!from) return
+  const { data, width, height } = from
+    .getContext('2d')!
+    .getImageData(0, 0, from.width, from.height)
+  // The middle of the face is 19 pixels from the left; it narrows as it turns.
+  for (let x = -19; x < 19; x++) {
+    const across = front ? (x + 0.5 - Math.round(6 * c)) / s : (x + 0.5) / c,
+      i = Math.floor(across + 19)
+    if (i < 0 || i >= width) continue
+    for (let j = 0; j < height; j++) {
+      const o = (j * width + i) * 4
+      if (data[o + 3]) set(x, 42 - j, data.subarray(o, o + 3))
+    }
+  }
+}
+
 /** How far a shadow moves to the east and south per unit of height. */
 export const SHADOW = [0.35, 0.2]
 
@@ -223,13 +261,14 @@ export interface Picture {
 /**
  * Draws a vehicle that points to one of the headings. As everywhere on the map
  * the ground is seen from above and heights point up the screen. For what flies
- * the body and its shadow are drawn one by one.
+ * the body and its shadow are drawn one by one. `look` is who rides on it.
  */
 export function paint(
   model: Model,
   heading: number,
   colours: Record<string, Tones>,
   only?: 'body' | 'shadow',
+  look?: Look,
 ): Picture {
   const { nx, ny, nz, cells, names } = filled(model),
     { figure } = model,
@@ -259,7 +298,7 @@ export function paint(
     [0, 1, c, -s],
     [0, -1, -c, s],
   ].sort((a, b) => b[2] - a[2])
-  // The middle of the rider on the ground, and which pixels show the face.
+  // The middle of the rider on the ground, and which pixels show them (1) or their face (2).
   const manX = figure ? figure.x * c : 0,
     manY = figure ? figure.x * s : 0,
     face = figure?.face ? new Uint8Array(w * h) : undefined
@@ -286,7 +325,7 @@ export function paint(
       const name = man.names[n]
       id.data.set(manTones![n][flat(name, X, true)] as unknown as number[], o)
       id.data[o + 3] = 255
-      if (face && name === 'face') face[o / 4] = 1
+      if (face) face[o / 4] = name === 'face' ? 2 : 1
       return
     }
   }
@@ -363,8 +402,13 @@ export function paint(
       for (let b = 0; b < high; b++)
         for (let a = 0; a < wide; a++) {
           const at = (foot - z - b) * w + Math.round(reach + manX) + x + a
-          if (face[at]) id.data.set(colour, at * 4)
+          if (face[at] === 2) id.data.set(colour, at * 4)
         }
+    if (look)
+      adorn(look, c, s, (x, z, colour) => {
+        const at = (foot - z) * w + Math.round(reach + manX) + x
+        if (face[at]) id.data.set(colour, at * 4)
+      })
   }
   g.putImageData(id, 0, 0)
   q.putImageData(dark, 0, 0)

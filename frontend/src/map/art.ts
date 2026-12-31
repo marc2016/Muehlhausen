@@ -1241,6 +1241,8 @@ export function giebel(o: Gable) {
   chimney(G, cx + 14, (D * 0.3 + 10) | 0, sn)
   return { c: outline(C), ov }
 }
+export type Whiskers =
+  'stubble' | 'goatee' | 'chops' | 'curled' | 'circle' | 'long' | 'braided'
 /* Figuren: d = 0 vorn, 1 links, 2 rechts, 3 hinten */
 export interface Look {
   skin: string
@@ -1256,9 +1258,32 @@ export interface Look {
   long?: boolean
   beard?: boolean
   moustache?: boolean
+  /** Instead of `beard` and `moustache`. */
+  whiskers?: Whiskers
+  /** The colour of the beard, unless it is that of the hair. */
+  beardHair?: string
+  /** The colour of the eyes, which are dark without it. */
+  eyes?: string
+  /** What somebody has in the face. */
+  mark?: 'freckles' | 'mole' | 'scar' | 'plaster' | 'paint'
+  /** The colour of the earrings. */
+  ears?: string
   /** Instead of short or long hair. */
-  cut?: 'bob' | 'tail' | 'plaits' | 'bun' | 'curls' | 'mohawk' | 'bald'
-  glasses?: 'clear' | 'dark'
+  cut?:
+    | 'bob'
+    | 'tail'
+    | 'plaits'
+    | 'bun'
+    | 'curls'
+    | 'mohawk'
+    | 'bald'
+    | 'spikes'
+    | 'mullet'
+    | 'dreads'
+    | 'ring'
+    | 'buns'
+    | 'fringe'
+  glasses?: 'clear' | 'dark' | 'round' | 'thick' | 'hearts' | 'patch'
   /** Without it, a plain pullover. */
   top?:
     | 'tshirt'
@@ -1273,7 +1298,19 @@ export interface Look {
   /** Without it, long trousers. */
   bottom?: 'shorts' | 'skirt'
   /** Without it, a hat with a brim is worn if there is a colour for it. */
-  headgear?: 'cap' | 'beanie' | 'straw' | 'hood' | 'helmet' | 'peaked'
+  headgear?:
+    | 'cap'
+    | 'beanie'
+    | 'straw'
+    | 'hood'
+    | 'helmet'
+    | 'peaked'
+    | 'band'
+    | 'beret'
+    | 'cowboy'
+    | 'topper'
+    | 'phones'
+    | 'wreath'
   /** The colour of a vest that everybody sees from afar, for `top: 'vest'`. */
   vest?: string
   /** High boots in this colour, over the trousers. */
@@ -1440,12 +1477,37 @@ function locks(g: Ctx, p: Look, d: number, Y: number) {
   const { cut, hair } = p,
     tall = p.long ? 10 : cut === 'bob' ? 7.5 : 5
   if (cut === 'bald' || (cut === 'mohawk' && d)) return
+  if (cut === 'ring') {
+    // Bald on top, with hair around it
+    if (d === 3) R(g, X + 2.5, Y + 4.5, 12, 5, hair)
+    else if (d) R(g, X + 2.5, Y + 4.5, 6, 4.5, hair)
+    else for (const x of [2, 13]) R(g, X + x, Y + 4.5, 2, 4, hair)
+    return
+  }
   if (d === 0) {
     const high = cut === 'mohawk' ? 1.5 : tall
     R(g, X + 2, Y + 3, 2, high, hair)
     R(g, X + 13, Y + 3, 2, high, hair)
     if (cut !== 'mohawk') R(g, X + 4, Y + 4, 4, 1, hair)
     if (cut === 'bob') R(g, X + 4, Y + 4, 9, 1.5, hair)
+    if (cut === 'fringe') {
+      R(g, X + 4, Y + 4, 9, 2.5, hair)
+      for (const x of [2, 13]) R(g, X + x, Y + 3, 2, 10, hair)
+      for (const x of [6, 9, 11.5]) R(g, X + x, Y + 4, 0.5, 2.5, DIM)
+    }
+    if (cut === 'mullet')
+      for (const x of [1.5, 13]) R(g, X + x, Y + 8, 2.5, 6, hair)
+    if (cut === 'dreads')
+      for (const [x, h] of [
+        [1, 9],
+        [2.5, 11],
+        [12.5, 11],
+        [14, 9],
+      ]) {
+        R(g, X + x, Y + 3, 1.5, h, hair)
+        for (let y = 5; y < h + 2; y += 2) R(g, X + x, Y + y, 1.5, 0.5, DIM)
+        R(g, X + x, Y + h + 1, 1.5, 1, '#ffd24a')
+      }
     if (cut === 'tail') R(g, X + 14.5, Y + 5, 2, 7, hair)
     if (cut === 'curls')
       for (const [x, y] of [
@@ -1458,7 +1520,24 @@ function locks(g: Ctx, p: Look, d: number, Y: number) {
       ])
         R(g, X + x, Y + y, 3, 3, hair)
   } else if (d === 3) {
-    R(g, X + 2, Y + 2, 13, p.long ? 12 : cut === 'bob' ? 9.5 : 8, hair)
+    const down =
+      p.long || cut === 'fringe'
+        ? 12
+        : cut === 'mullet'
+          ? 13.5
+          : cut === 'bob'
+            ? 9.5
+            : 8
+    R(g, X + 2, Y + 2, 13, down, hair)
+    if (cut === 'mullet')
+      for (const x of [4.5, 8, 11.5]) R(g, X + x, Y + 10, 0.5, 5, DIM)
+    if (cut === 'dreads')
+      for (let x = 1.5; x < 15; x += 2) {
+        const h = x % 4 === 1.5 ? 13 : 12
+        R(g, X + x, Y + 3, 1.5, h, hair)
+        R(g, X + x + 1.5, Y + 6, 0.5, h - 4, DIM)
+        R(g, X + x, Y + h + 1, 1.5, 1, '#ffd24a')
+      }
     R(g, X + 5, Y + 3, 6, 1, p.hl)
     if (cut === 'tail') {
       R(g, X + 6.5, Y + 7, 4, 9, hair)
@@ -1478,7 +1557,25 @@ function locks(g: Ctx, p: Look, d: number, Y: number) {
       ])
         R(g, X + x, Y + y, 3, 3, hair)
   } else {
-    R(g, X + 2, Y + 3, 6, p.long ? 10 : cut === 'bob' ? 8 : 6, hair)
+    const down = p.long || cut === 'fringe' ? 10 : cut === 'bob' ? 8 : 6
+    R(g, X + 2, Y + 3, 6, down, hair)
+    if (cut === 'fringe') R(g, X + 8, Y + 4, 5.5, 2.5, hair)
+    if (cut === 'mullet') {
+      R(g, X + 1, Y + 7, 5, 7, hair)
+      R(g, X + 0.5, Y + 12, 3, 2.5, hair)
+      R(g, X + 3.5, Y + 8, 0.5, 5, DIM)
+    }
+    if (cut === 'dreads')
+      for (const [x, h] of [
+        [1, 10],
+        [3, 12],
+        [5, 11],
+        [7, 7],
+      ]) {
+        R(g, X + x, Y + 3, 1.5, h, hair)
+        R(g, X + x + 1.5, Y + 6, 0.5, h - 4, DIM)
+        R(g, X + x, Y + h + 1, 1.5, 1, '#ffd24a')
+      }
     if (cut === 'tail') {
       R(g, X - 0.5, Y + 4, 3, 9, hair)
       R(g, X + 1.5, Y + 4, 1, 2, '#d2342c')
@@ -1510,6 +1607,20 @@ function crest(g: Ctx, p: Look, d: number, Y: number) {
     R(g, X + x + 1, Y - 3, 2, 0.5, hl)
     R(g, X + x + 0.5, Y, 4, 0.5, '#d2342c')
   }
+  if (cut === 'buns')
+    for (const x of side ? [4] : [1.5, 10.5]) {
+      R(g, X + x + 0.5, Y - 3, 4, 4.5, hair)
+      R(g, X + x, Y - 2, 5, 2.5, hair)
+      R(g, X + x + 1, Y - 2.5, 1.5, 0.5, hl)
+      R(g, X + x + 1, Y + 1, 3, 0.5, '#d2342c')
+    }
+  if (cut === 'spikes')
+    for (const [i, x] of [2, 4.5, 7, 9.5, 12].entries()) {
+      const h = [1.5, 2.5, 3, 2.5, 1.5][i]
+      R(g, X + x, Y - h + 1.5, 2.5, 2, hair)
+      R(g, X + x + 0.5, Y - h, 1.5, 2, hair)
+      R(g, X + x + 0.5, Y - h + 0.5, 0.5, 1.5, hl)
+    }
   if (cut === 'curls')
     for (const [i, x] of [1.5, 4.5, 7.5, 10.5, 12.5].entries()) {
       R(g, X + x, Y - (i % 2 ? 2 : 1), 3, 3, hair)
@@ -1524,7 +1635,64 @@ function crest(g: Ctx, p: Look, d: number, Y: number) {
 }
 
 function glasses(g: Ctx, p: Look, d: number, Y: number) {
-  if (!p.glasses || d === 3) return
+  if (!p.glasses) return
+  if (p.glasses === 'patch') {
+    // The band runs across the head, over the eye on the right of the picture.
+    if (d === 3 || d === 1) R(g, X + 3, Y + 5.5, 11, 0.5, INK)
+    if (d === 0) {
+      for (let i = 0; i < 6; i++)
+        R(g, X + 4 + i * 1.5, Y + 4 + i * 0.5, 1.5, 0.5, INK)
+      R(g, X + 9, Y + 6.5, 3.5, 3.5, INK)
+      R(g, X + 9.5, Y + 10, 2.5, 0.5, INK)
+      R(g, X + 12.5, Y + 6.5, 1.5, 0.5, INK)
+    } else if (d === 2) {
+      R(g, X + 3, Y + 6.5, 8, 0.5, INK)
+      R(g, X + 10.5, Y + 6.5, 3, 3.5, INK)
+    }
+    return
+  }
+  if (d === 3) return
+  if (p.glasses === 'hearts') {
+    const heart = (x: number, w: number) => {
+      R(g, X + x, Y + 6.5, w, 2, '#e8407a')
+      R(g, X + x + w / 2 - 0.5, Y + 6.5, 1, 0.5, '#8a1c48')
+      R(g, X + x + 0.5, Y + 8.5, w - 1, 1, '#e8407a')
+      R(g, X + x + w / 2 - 0.5, Y + 9.5, 1, 1, '#e8407a')
+      R(g, X + x + 0.5, Y + 7, 1, 0.5, '#ffc0d8')
+    }
+    if (d === 0) {
+      heart(4, 4)
+      heart(9, 4)
+      R(g, X + 8, Y + 7.5, 1, 0.5, INK)
+    } else {
+      heart(10.5, 3.5)
+      R(g, X + 7, Y + 7.5, 3.5, 0.5, INK)
+    }
+    return
+  }
+  if (p.glasses === 'round' || p.glasses === 'thick') {
+    const thick = p.glasses === 'thick',
+      rim = thick ? '#c8402c' : '#c89a2a',
+      lens = (x: number, w: number) => {
+        if (thick) R(g, X + x, Y + 6, w, 5, rim)
+        else {
+          R(g, X + x + 0.5, Y + 6, w - 1, 5, rim)
+          R(g, X + x, Y + 6.5, w, 4, rim)
+        }
+        const e = thick ? 1 : 0.5
+        R(g, X + x + e, Y + 6 + e, w - 2 * e, 5 - 2 * e, '#eef8fb')
+        R(g, X + x + (w - 1) / 2, Y + 7.5, 1, 2.5, INK)
+      }
+    if (d === 0) {
+      lens(4, 4)
+      lens(9, 4)
+      R(g, X + 8, Y + 7.5, 1, thick ? 1 : 0.5, rim)
+    } else {
+      lens(10, 3.5)
+      R(g, X + 6.5, Y + 7.5, 3.5, thick ? 1 : 0.5, rim)
+    }
+    return
+  }
   const lens = (x: number, w: number) => {
     R(g, X + x, Y + 6.5, w, 4, INK)
     if (p.glasses === 'dark') R(g, X + x + 0.5, Y + 7, 1, 0.5, '#8a8fb0')
@@ -1597,6 +1765,59 @@ function hat(g: Ctx, p: Look, d: number, Y: number) {
       R(g, X + 3, Y + 12.5, 11, 1.5, colour)
     }
     R(g, X + 5, Y - 0.5, 4, 0.5, 'rgba(255,255,255,.5)')
+  } else if (p.headgear === 'band') {
+    R(g, X + 2, Y + 3, 13, 2, colour)
+    R(g, X + 2, Y + 4.5, 13, 0.5, 'rgba(0,0,0,.25)')
+    if (d === 3 || side) {
+      const x = side ? 1 : 7
+      R(g, X + x, Y + 3, 2.5, 2.5, colour)
+      R(g, X + x - 0.5, Y + 5.5, 1.5, 4, colour)
+      R(g, X + x + 1.5, Y + 5.5, 1.5, 3, colour)
+    }
+  } else if (p.headgear === 'beret') {
+    const x = side ? -0.5 : d === 3 ? 1.5 : 0.5
+    R(g, X + 3, Y + 2, 11, 1.5, mix(colour, '#201030', 0.35))
+    R(g, X + x, Y - 0.5, 14.5, 3, colour)
+    R(g, X + x + 1.5, Y - 1.5, 11, 1.5, colour)
+    R(g, X + x + 6.5, Y - 2.5, 1, 1.5, colour)
+    R(g, X + x + 3, Y - 1, 4, 0.5, 'rgba(255,255,255,.35)')
+  } else if (p.headgear === 'cowboy') {
+    R(g, X - 1, Y + 2, 18, 1.5, colour)
+    if (!side) for (const a of [-1, 14.5]) R(g, X + a, Y + 1, 2.5, 1.5, colour)
+    R(g, X + 3.5, Y - 2, 10, 4, colour)
+    R(g, X + 4, Y - 3, 3.5, 1.5, colour)
+    R(g, X + 9.5, Y - 3, 3.5, 1.5, colour)
+    R(g, X + 7.5, Y - 2, 2, 1.5, DIM)
+    R(g, X + 3.5, Y + 1, 10, 1, mix(colour, '#201030', 0.55))
+    R(g, X - 1, Y + 3, 18, 0.5, DIM)
+    if (d === 0) R(g, X + 8, Y + 1, 1, 1, '#ffd24a')
+  } else if (p.headgear === 'topper') {
+    R(g, X + 0.5, Y + 2, 16, 1.5, colour)
+    R(g, X + 3.5, Y - 3, 10, 5, colour)
+    R(g, X + 3.5, Y + 0.5, 10, 1.5, '#a5382c')
+    R(g, X + 4.5, Y - 2.5, 1, 3, 'rgba(255,255,255,.4)')
+    R(g, X + 0.5, Y + 3, 16, 0.5, 'rgba(0,0,0,.3)')
+  } else if (p.headgear === 'phones') {
+    R(g, X + 3, Y - 1, 11, 1.5, colour)
+    if (side) {
+      R(g, X + 6, Y - 0.5, 2, 6, colour)
+      R(g, X + 5, Y + 5, 4, 5, colour)
+      R(g, X + 6, Y + 6, 2, 3, mix(colour, '#ffffff', 0.4))
+    } else
+      for (const x of [1, 14]) {
+        R(g, X + x + (x > 9 ? -0.5 : 1), Y, 1.5, 5, colour)
+        R(g, X + x - 0.5, Y + 5, 3, 5, colour)
+        R(g, X + x, Y + 6, 1, 3, mix(colour, '#ffffff', 0.4))
+      }
+  } else if (p.headgear === 'wreath') {
+    R(g, X + 2, Y + 2, 13, 1.5, '#4f8a3a')
+    for (let i = 0; i < 5; i++) {
+      const x = 1.5 + i * 2.75,
+        y = i % 2 ? 1 : 1.5
+      R(g, X + x, Y + y + 0.5, 2.5, 1.5, i % 2 ? '#fff6e6' : colour)
+      R(g, X + x + 0.5, Y + y, 1.5, 2.5, i % 2 ? '#fff6e6' : colour)
+      R(g, X + x + 1, Y + y + 1, 0.5, 0.5, '#ffd24a')
+    }
   } else if (p.headgear === 'straw') {
     R(g, X - 1, Y + 2, 18, 2, colour)
     R(g, X + 3.5, Y - 1.5, 10, 4, colour)
@@ -1610,12 +1831,194 @@ function hat(g: Ctx, p: Look, d: number, Y: number) {
   }
 }
 
+/** Beards other than the plain ones; what hangs down comes over a scarf. */
+function whiskers(g: Ctx, p: Look, d: number, Y: number) {
+  if (!p.whiskers || d === 3) return
+  const hair = p.beardHair ?? p.hair,
+    light = mix(hair, '#ffffff', 0.25),
+    deep = mix(hair, '#201030', 0.3),
+    r = (x: number, y: number, w: number, h: number, c = hair) =>
+      R(g, X + x, Y + y, w, h, c)
+  if (d === 0) {
+    switch (p.whiskers) {
+      case 'stubble': {
+        const c = mix(p.skin, hair, 0.35)
+        r(3, 9.5, 1.5, 3.5, c)
+        r(12.5, 9.5, 1.5, 3.5, c)
+        r(4, 11, 9, 2, c)
+        r(6, 10.5, 5, 1, c)
+        return
+      }
+      case 'goatee':
+        r(7, 12, 3.5, 2.5)
+        r(7.5, 14.5, 2.5, 1)
+        return
+      case 'chops':
+        for (const x of [3, 11.5]) r(x, 5, 2.5, 7)
+        r(4, 11, 2.5, 1.5)
+        r(10.5, 11, 2.5, 1.5)
+        return
+      case 'curled':
+        r(5.5, 10.5, 6, 1.5)
+        for (const x of [4, 11.5]) r(x, 9.5, 1.5, 1.5)
+        for (const x of [3.5, 12.5]) r(x, 8.5, 1, 1.5)
+        return
+      case 'circle':
+        r(6, 10, 5.5, 4)
+        r(7, 14, 3.5, 0.5)
+        r(7.5, 11, 2.5, 1, p.skin)
+        return
+    }
+    r(3, 8, 1.5, 4)
+    r(12.5, 8, 1.5, 4)
+    r(3.5, 10, 10, 4.5)
+    if (p.whiskers === 'long') {
+      r(4.5, 14, 8, 3)
+      r(5.5, 17, 6, 2)
+      r(7, 19, 3, 1.5)
+      r(6, 13.5, 0.5, 4, light)
+      r(10.5, 13.5, 0.5, 4, deep)
+      r(8.5, 14.5, 0.5, 4, deep)
+    } else {
+      r(5, 14, 7, 1)
+      r(7, 14.5, 3, 5.5)
+      for (const y of [15.5, 17]) r(7, y, 3, 0.5, deep)
+      r(7, 18.5, 3, 1, '#ffd24a')
+    }
+    r(6, 10, 5.5, 0.5, light)
+    return
+  }
+  switch (p.whiskers) {
+    case 'stubble':
+      return r(8, 10.5, 6, 2.5, mix(p.skin, hair, 0.35))
+    case 'goatee':
+      r(11.5, 12, 2.5, 2)
+      return r(12, 14, 1.5, 1)
+    case 'chops':
+      r(8, 5, 2.5, 7)
+      return r(9, 11, 3, 1.5)
+    case 'curled':
+      r(11.5, 10.5, 3, 1.5)
+      return r(11, 9.5, 1, 1.5)
+    case 'circle':
+      r(11, 10.5, 3.5, 1)
+      r(11, 11, 1, 2)
+      return r(11, 12.5, 3, 1.5)
+  }
+  r(8, 8, 1.5, 4)
+  r(8, 10, 6.5, 4)
+  if (p.whiskers === 'long') {
+    r(9, 14, 5.5, 3)
+    r(10, 17, 4, 2)
+    r(11, 19, 2, 1)
+    r(12, 12, 0.5, 5, light)
+  } else {
+    r(11, 14, 3, 5.5)
+    for (const y of [15.5, 17]) r(11, y, 3, 0.5, deep)
+    r(11, 18.5, 3, 1, '#ffd24a')
+  }
+}
+
+/** Freckles, a scar and the like; the side `d` = 1 is drawn mirrored. */
+function mark(g: Ctx, p: Look, d: number, Y: number) {
+  if (!p.mark || d === 3) return
+  const r = (x: number, y: number, w: number, h: number, c: string) =>
+      R(g, X + x, Y + y, w, h, c),
+    deep = mix(p.skin, '#8a3a1c', 0.5)
+  if (p.mark === 'freckles')
+    for (const [x, y] of d
+      ? [
+          [9.5, 9.5],
+          [10.5, 10.5],
+          [12, 10],
+        ]
+      : [
+          [4, 9.5],
+          [5, 10.5],
+          [6, 9.5],
+          [7, 10.5],
+          [9.5, 10.5],
+          [10.5, 9.5],
+          [11.5, 10.5],
+          [12.5, 9.5],
+        ])
+      r(x, y, 0.5, 0.5, deep)
+  if (p.mark === 'paint')
+    for (const x of d ? [9.5] : [4, 11])
+      for (const [i, c] of ['#d2342c', '#fff6e6', '#3f5a94'].entries())
+        r(x, 10 + i * 0.5, 2.5, 0.5, c)
+  // The others are on one side of the face only.
+  if (d === 1) return
+  if (p.mark === 'mole') r(d ? 12 : 11, 11, 0.5, 0.5, INK)
+  if (p.mark === 'scar') {
+    r(d ? 11.5 : 11, 5, 0.5, 6, mix(p.skin, '#c03a3a', 0.6))
+    for (const y of [6, 10])
+      r(d ? 11 : 10.5, y, 1.5, 0.5, mix(p.skin, '#c03a3a', 0.6))
+  }
+  if (p.mark === 'plaster') {
+    r(d ? 9.5 : 11, 10, 3, 1.5, '#f7e2b8')
+    r(d ? 10.5 : 12, 10, 1, 1.5, '#d8b888')
+  }
+}
+
+/**
+ * What makes a face more than eyes and a mouth, for riders under a helmet: the
+ * same as on foot, without what the helmet hides. Null if there is nothing.
+ */
+export function faceOf(p: Look, d: 0 | 1 | 2): Canvas | null {
+  if (
+    !(p.beard || p.moustache || p.whiskers) &&
+    !(p.eyes || p.mark || p.ears || p.glasses)
+  )
+    return null
+  const [c, g] = mk(18, 24),
+    side = d > 0
+  eyesAndBeard(g, p, side, 0)
+  trimmings(g, p, d, 0)
+  if (!side) mouth(g, p, 0)
+  glasses(g, p, d, 0)
+  g.clearRect(0, 0, 18, 6.5)
+  return c
+}
+
+/** The colour of the eyes and the plain beards. */
+function eyesAndBeard(g: Ctx, p: Look, side: boolean, Y: number) {
+  const beard = p.beardHair ?? p.hair
+  if (p.eyes)
+    for (const x of side ? [11] : [6, 10]) R(g, X + x, Y + 8, 1, 1.5, p.eyes)
+  if (side) {
+    if (p.beard) R(g, X + 8, Y + 10, 6, 4, beard)
+    if (p.moustache) R(g, X + 11, Y + 10.5, 3.5, 1.5, beard)
+  } else if (p.beard) R(g, X + 4, Y + 10, 9, 4, beard)
+}
+
+/** What lies over a scarf: marks, long beards and earrings. */
+function trimmings(g: Ctx, p: Look, d: number, Y: number) {
+  mark(g, p, d, Y)
+  whiskers(g, p, d, Y)
+  if (p.ears && d !== 3)
+    for (const x of d ? [8] : [2.5, 13.5]) {
+      R(g, X + x, Y + 9, 1, 2, p.ears)
+      R(g, X + x, Y + 9, 0.5, 0.5, '#ffffff')
+    }
+}
+
+/** The mouth from the front, and the moustache above it. */
+function mouth(g: Ctx, p: Look, Y: number) {
+  const low = p.moustache || p.whiskers === 'curled'
+  if (p.moustache) R(g, X + 6, Y + 10.5, 5, 1.5, p.beardHair ?? p.hair)
+  R(g, X + 7.5, Y + (low ? 12 : 11), 2.5, 0.5, '#a04a3a')
+  if (p.beard) R(g, X + 7, Y + 11, 3, 1, '#a04a3a')
+}
+
 /** Side `d` and step `f` of someone; whoever sits is seen from the front. */
 export function person(p: Look, d: number, f: number, sitting = false) {
   const high =
       (p.hat
         ? p.headgear
-        : p.cut && ['bun', 'curls', 'mohawk'].includes(p.cut)) && !sitting
+        : p.cut &&
+          ['bun', 'buns', 'curls', 'mohawk', 'spikes'].includes(p.cut)) &&
+      !sitting
         ? 3
         : 0,
     [c, g] = mk(18, 31 + high),
@@ -1624,7 +2027,7 @@ export function person(p: Look, d: number, f: number, sitting = false) {
     Y = sitting ? 3 : b,
     side = d === 1 || d === 2,
     bald = p.cut === 'bald',
-    shaved = bald || p.cut === 'mohawk',
+    shaved = bald || p.cut === 'mohawk' || p.cut === 'ring',
     thick = p.top === 'coat' || p.top === 'puffer' || p.top === 'rain',
     hand = p.gloves ?? p.skin,
     sleeve = p.top === 'tshirt' ? 3 : 6
@@ -1670,6 +2073,8 @@ export function person(p: Look, d: number, f: number, sitting = false) {
     }
   R(g, X + 3, Y + 3, 11, 10, p.skin)
   R(g, X + 4, Y + 12, 9, 1, 'rgba(150,60,30,.35)')
+  const // Some things are worn over the hair and hide nothing that stands up from it.
+    open = !p.hat || ['band', 'phones', 'wreath'].includes(p.headgear as string)
   const crown = shaved ? p.skin : p.hair
   R(g, X + (shaved ? 4 : 3), Y, shaved ? 9 : 11, 4, crown)
   if (shaved) R(g, X + 3, Y + 1, 11, 3, crown)
@@ -1681,28 +2086,25 @@ export function person(p: Look, d: number, f: number, sitting = false) {
     R(g, X + 10, Y + 7, 1, 3, INK)
     R(g, X + 4, Y + 10, 2, 1, '#ef9a80')
     R(g, X + 11, Y + 10, 2, 1, '#ef9a80')
-    if (p.beard) {
-      R(g, X + 4, Y + 10, 9, 4, p.hair)
-      R(g, X + 7, Y + 11, 3, 1, '#a04a3a')
-    }
+    eyesAndBeard(g, p, false, Y)
   } else if (side) {
     R(g, X + 11, Y + 7, 1, 3, INK)
     R(g, X + 14, Y + 9, 1, 1, p.skin)
-    if (p.beard) R(g, X + 8, Y + 10, 6, 4, p.hair)
-    if (p.moustache) R(g, X + 11, Y + 10.5, 3.5, 1.5, p.hair)
+    eyesAndBeard(g, p, true, Y)
   }
   if (p.scarf) {
     R(g, X + 3, Y + 12, 11, 2, p.scarf)
     R(g, X + (d === 3 ? 8 : 4), Y + 13, 3, 5, p.scarf)
   }
-  if (p.hat) hat(g, p, d, Y)
-  else {
+  trimmings(g, p, d, Y)
+  if (open) {
     crest(g, p, d, Y)
     if (!shaved) {
       R(g, X + 5, Y + 0.5, 3, 0.5, p.hl)
       R(g, X + 8.5, Y + 1.5, 3, 0.5, p.hl)
     }
   }
+  if (p.hat) hat(g, p, d, Y)
   if (p.top !== 'overall' && p.top !== 'jacket' && !thick)
     for (let i = 0; i < 4; i++)
       R(
@@ -1719,8 +2121,7 @@ export function person(p: Look, d: number, f: number, sitting = false) {
     R(g, X + 6.5, Y + 7, 0.5, 0.5, '#fff')
     R(g, X + 10.5, Y + 7, 0.5, 0.5, '#fff')
     R(g, X + 8, Y + 9.5, 1.5, 0.5, 'rgba(150,60,30,.5)')
-    if (p.moustache) R(g, X + 6, Y + 10.5, 5, 1.5, p.hair)
-    R(g, X + 7.5, Y + (p.moustache ? 12 : 11), 2.5, 0.5, '#a04a3a')
+    mouth(g, p, Y)
   }
   glasses(g, p, d, Y)
   let o = outline(c)

@@ -57,7 +57,8 @@ const SHOES: Colour[] = [
 const NONE = 'Ohne'
 
 type Style = readonly [name: string, look: Partial<Look>]
-const STYLES = {
+type Styled = 'cut' | 'beard' | 'glasses' | 'mark' | 'top' | 'bottom' | 'hat'
+const STYLES: Record<Styled, Style[]> = {
   cut: [
     ['Kurz', {}],
     ['Bob', { cut: 'bob' }],
@@ -68,16 +69,41 @@ const STYLES = {
     ['Locken', { cut: 'curls' }],
     ['Irokese', { cut: 'mohawk' }],
     ['Glatze', { cut: 'bald' }],
+    ['Stacheln', { cut: 'spikes' }],
+    ['Vokuhila', { cut: 'mullet' }],
+    ['Dreadlocks', { cut: 'dreads' }],
+    ['Halbglatze', { cut: 'ring' }],
+    ['Zwei Dutts', { cut: 'buns' }],
+    ['Langer Pony', { cut: 'fringe' }],
   ],
   beard: [
     [NONE, {}],
     ['Schnurrbart', { moustache: true }],
     ['Vollbart', { beard: true }],
+    ['Drei-Tage-Bart', { whiskers: 'stubble' }],
+    ['Ziegenbart', { whiskers: 'goatee' }],
+    ['Backenbart', { whiskers: 'chops' }],
+    ['Zwirbelbart', { whiskers: 'curled' }],
+    ['Henriquatre', { whiskers: 'circle' }],
+    ['Rauschebart', { whiskers: 'long' }],
+    ['Wikingerbart', { whiskers: 'braided' }],
   ],
   glasses: [
     [NONE, {}],
     ['Brille', { glasses: 'clear' }],
     ['Sonnenbrille', { glasses: 'dark' }],
+    ['Runde Brille', { glasses: 'round' }],
+    ['Dicke Brille', { glasses: 'thick' }],
+    ['Herzbrille', { glasses: 'hearts' }],
+    ['Augenklappe', { glasses: 'patch' }],
+  ],
+  mark: [
+    [NONE, {}],
+    ['Sommersprossen', { mark: 'freckles' }],
+    ['Leberfleck', { mark: 'mole' }],
+    ['Narbe', { mark: 'scar' }],
+    ['Pflaster', { mark: 'plaster' }],
+    ['Schminke', { mark: 'paint' }],
   ],
   top: [
     ['Pullover', {}],
@@ -98,12 +124,37 @@ const STYLES = {
     ['Mütze', { headgear: 'beanie' }],
     ['Hut', {}],
     ['Strohhut', { headgear: 'straw' }],
+    ['Stirnband', { headgear: 'band' }],
+    ['Baskenmütze', { headgear: 'beret' }],
+    ['Cowboyhut', { headgear: 'cowboy' }],
+    ['Zylinder', { headgear: 'topper' }],
+    ['Kopfhörer', { headgear: 'phones' }],
+    ['Blumenkranz', { headgear: 'wreath' }],
   ],
-} satisfies Record<string, Style[]>
+}
 const SCARF = [[NONE, ''] as Colour, ...CLOTH]
+/** The first has no colour of its own: it is that of the hair. */
+const BEARD = [['Wie das Haar', ''] as Colour, ...HAIR]
+const EYES: Colour[] = [
+  ['Dunkel', '#2b1a24'],
+  ['Braun', '#8a4a24'],
+  ['Blau', '#3a7ad8'],
+  ['Grün', '#3a9a4a'],
+  ['Grau', '#8a93a0'],
+  ['Bernstein', '#d08a20'],
+  ['Lila', '#8a5bb0'],
+]
+const EARS: Colour[] = [
+  [NONE, ''],
+  ['Gold', '#ffd24a'],
+  ['Silber', '#c4c8d0'],
+  ['Rot', '#d2342c'],
+  ['Grün', '#3f8f6b'],
+  ['Blau', '#3a7ad8'],
+]
 
 const colours = (list: Colour[]) => ({ kind: 'colour', list }) as const,
-  styles = (list: Style[], show: 'head' | 'body') =>
+  styles = (list: Style[], show: 'head' | 'beard' | 'body') =>
     ({ kind: 'style', list, show }) as const
 
 /**
@@ -112,8 +163,11 @@ const colours = (list: Colour[]) => ({ kind: 'colour', list }) as const,
  */
 export const PARTS = {
   skin: { title: 'Haut', ...colours(SKIN) },
-  beard: { title: 'Bart', ...styles(STYLES.beard, 'head') },
+  beard: { title: 'Bart', ...styles(STYLES.beard, 'beard') },
+  beardColour: { title: 'Bartfarbe', ...colours(BEARD) },
   glasses: { title: 'Brille', ...styles(STYLES.glasses, 'head') },
+  eyes: { title: 'Augenfarbe', ...colours(EYES) },
+  mark: { title: 'Im Gesicht', ...styles(STYLES.mark, 'head') },
   cut: { title: 'Frisur', ...styles(STYLES.cut, 'head') },
   hair: { title: 'Haarfarbe', ...colours(HAIR) },
   top: { title: 'Oberteil', ...styles(STYLES.top, 'body') },
@@ -123,6 +177,7 @@ export const PARTS = {
   shoes: { title: 'Schuhe', ...colours(SHOES) },
   hat: { title: 'Kopfbedeckung', ...styles(STYLES.hat, 'head') },
   hatColour: { title: 'Farbe der Kopfbedeckung', ...colours(CLOTH) },
+  ears: { title: 'Ohrringe', ...colours(EARS) },
   scarf: { title: 'Schal', ...colours(SCARF) },
 }
 export type Part = keyof typeof PARTS
@@ -135,7 +190,10 @@ export type Avatar = Record<Part, number>
 export const USUAL: Avatar = {
   skin: 0,
   beard: 0,
+  beardColour: 0,
   glasses: 0,
+  eyes: 0,
+  mark: 0,
   cut: 0,
   hair: 0,
   top: 0,
@@ -145,6 +203,7 @@ export const USUAL: Avatar = {
   shoes: 0,
   hat: 0,
   hatColour: 7,
+  ears: 0,
   scarf: 3,
 }
 
@@ -175,17 +234,25 @@ export function lookFrom(avatar: Avatar): Look {
     ...(avatar.hat && { hat: CLOTH[avatar.hatColour][1] }),
     ...STYLES.cut[avatar.cut][1],
     ...STYLES.beard[avatar.beard][1],
+    ...(avatar.beardColour && { beardHair: BEARD[avatar.beardColour][1] }),
     ...STYLES.glasses[avatar.glasses][1],
+    ...(avatar.eyes && { eyes: EYES[avatar.eyes][1] }),
+    ...STYLES.mark[avatar.mark][1],
+    ...(avatar.ears && { ears: EARS[avatar.ears][1] }),
     ...STYLES.top[avatar.top][1],
     ...STYLES.bottom[avatar.bottom][1],
     ...STYLES.hat[avatar.hat][1],
   }
 }
 
-/** Beards, glasses, hats and scarves are left out more often than others. */
+/** What not everybody has is left out more often than the rest. */
 const RARE: Partial<Record<Part, number>> = {
   beard: 0.3,
+  beardColour: 0.15,
   glasses: 0.3,
+  eyes: 0.6,
+  mark: 0.25,
+  ears: 0.25,
   hat: 0.35,
   scarf: 0.35,
 }
