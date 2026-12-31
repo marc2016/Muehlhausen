@@ -1155,9 +1155,13 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
         blocked[int(y) - 4:int(y) + 4, int(x) - 4:int(x) + 5] = True
 
     no_go = ROAD | {G["water"], G["path"], G["planks"]}
+    stops = []
     for g, p in load("infrastructure"):
         c = g.centroid
         if p["class"] in ("parking", "wall", "retaining_wall", "hedge", "fence", "crossing", "traffic_signals", "gate", "dam", "generator") or not (0 <= c.x < WIDTH and 0 <= c.y < HEIGHT):
+            continue
+        if p["class"] == "bus_stop":
+            stops.append((c, p["name"]))
             continue
         spots = [(c.x + dx, c.y + dy) for dx in range(-8, 9) for dy in range(-8, 9)]
         spots = [(x, y) for x, y in spots if 1 <= x < WIDTH - 1 and 1 <= y < HEIGHT - 1 and not taken[int(y), int(x)]
@@ -1174,6 +1178,22 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
                     not {int(ground[int(b), int(a)]), int(ground[int(b - 0.1), int(a)])} & no_go:
                 return a, b
         return None
+
+    for c, name in stops:
+        # On its side of the street, at the kerb.
+        line, width = min(((line, ROADS[p["class"]][1]) for g, p in roads if p["class"] in PAVED for line in getattr(g, "geoms", [g])),
+                          key=lambda l: l[0].distance(c))
+        at = line.project(c)
+        a, b = line.interpolate(max(0, at - 0.5)), line.interpolate(min(line.length, at + 0.5))
+        d = a.distance(b)
+        u, v = (b.x - a.x) / d, (b.y - a.y) / d
+        side = 1 if (c.y - a.y) * u - (c.x - a.x) * v > 0 else -1
+        middle = line.interpolate(at)
+        spots = [t for along in range(-6, 7) if (t := beside(middle.x, middle.y, u * side, v * side, width, along))]
+        if spots:
+            x, y = min(spots, key=lambda t: math.dist(t, (c.x, c.y)))
+            things.append(["bus_stop", x, y, name])
+            blocked[int(y) - 1:int(y) + 2, int(x) - 1:int(x) + 2] = True
 
     for x, y, u, v, width, number in lights:
         # On the right, as near to the stop line as the junction leaves room.
@@ -1526,6 +1546,32 @@ def drains(roads):
     return out
 
 
+def manholes(roads, zebras, rails):
+    """Round covers in the streets, as [x, y].
+
+    They are too small for the aerial images (40 cm a pixel), so they lie where a sewer
+    usually has them: at junctions, at the ends and about every 45 metres in between.
+    """
+    out = []
+    everything = unary_union([g.buffer(ROADS[p["class"]][1] / 2) for g, p in roads if p["class"] in PAVED])
+    tracks = unary_union([g for g, p in rails])
+    streets = [(line, p) for g, p in roads if ROADS[p["class"]][2] for line in getattr(g, "geoms", [g])]
+    # The long streets first, so that their covers are spread evenly.
+    for line, p in sorted(streets, key=lambda s: (-s[0].length, s[0].coords[0])):
+        parts = max(1, round(line.length / 45))
+        aside = 1.7 if p["class"] in ("tertiary", "secondary") else 0  # beside the line in the middle
+        for n in range(parts + 1):
+            at = min(line.length - 0.5, line.length * n / parts)
+            if at < 0:
+                continue
+            a, b = line.interpolate(at), line.interpolate(at + 0.5)
+            q = Point(a.x - (b.y - a.y) * 2 * aside, a.y + (b.x - a.x) * 2 * aside)
+            if 0 <= q.x < WIDTH and 0 <= q.y < HEIGHT and everything.boundary.distance(q) > 1.5 and tracks.distance(q) > 8 \
+                    and all(math.dist(z[:2], (q.x, q.y)) > 3 for z in zebras) and all(math.dist(o, (q.x, q.y)) > 22 for o in out):
+                out.append([round(q.x, 2), round(q.y, 2)])
+    return out
+
+
 def signs(roads, zebras, lights, beside, clear):
     """Street furniture as it stands in Germany: [kind, x, y] and the names on a street sign.
 
@@ -1817,7 +1863,7 @@ def build():
         "start": {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": sorted(tracks, key=lambda t: abs(t[0][0] - t[-1][0]) < WIDTH), "railBridges": bridges,
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
-        "mainRoads": main, "throughRoads": through, "zebras": zebras, "drains": drains(roads), "lowest": LOW, "lights": lights, "pitches": pitches(), "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things, "animals": animals,
+        "mainRoads": main, "throughRoads": through, "zebras": zebras, "drains": drains(roads), "manholes": manholes(roads, zebras, rails), "lowest": LOW, "lights": lights, "pitches": pitches(), "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things, "animals": animals,
     }
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()

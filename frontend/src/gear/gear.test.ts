@@ -46,6 +46,8 @@ const village = (more: Partial<Surroundings> = {}) => ({
   photograph: vi.fn(),
   halt: vi.fn(),
   work: () => ({ label: 'Graben', run: vi.fn() }),
+  saw: { label: () => 'Fällen', cut: () => true, release: vi.fn() },
+  holding: () => false,
   buried: () => false,
   bait: () => false,
   lure: () => ({ what: 'minnow' as Catch, near: false }),
@@ -54,6 +56,7 @@ const village = (more: Partial<Surroundings> = {}) => ({
   rockets: () => 3,
   launch: vi.fn(),
   ride: vi.fn(),
+  bouquet: () => [],
   ...more,
 })
 const run = (gear: Gear, seconds: number, at = man, free = true) => {
@@ -79,6 +82,21 @@ test('a sparkler burns down, and goes out in a vehicle', () => {
   run(gear, 29)
   expect(gear.on).toBe(true)
   run(gear, 2)
+  expect(gear.on).toBe(false)
+  gear.use(man)
+  run(gear, 0.1, man, false)
+  expect(gear.on).toBe(false)
+})
+
+test('an umbrella stays open until it is closed or in the way', () => {
+  const gear = new Gear(village())
+  gear.take('umbrella')
+  expect(gear.label(false)).toBe('Aufspannen')
+  gear.use(man)
+  run(gear, 60, { ...man, x: 200 })
+  expect(gear.label(false)).toBe('Zuklappen')
+  expect(gear.seen).toEqual({ held: DEVICES.indexOf('umbrella'), on: true })
+  gear.use(man)
   expect(gear.on).toBe(false)
   gear.use(man)
   run(gear, 0.1, man, false)
@@ -190,7 +208,7 @@ test('a saved game keeps the device and what was caught, but no nonsense', () =>
   const game = { ...newGame(), device: null, catches: { trout: 2 } }
   expect(readGame(JSON.parse(JSON.stringify(game)))).toEqual(game)
   expect(
-    readGame({ ...newGame(), device: 'saw', catches: { trout: -1, x: 3 } }),
+    readGame({ ...newGame(), device: 'hammer', catches: { trout: -1, x: 3 } }),
   ).toEqual({ ...newGame(), catches: {} })
   expect(readGame(newGame())).toEqual(newGame())
 })
@@ -375,5 +393,31 @@ test('skateboard and skates ride off, and nothing stays in use', () => {
   expect(gear.label(false)).toBe('Anziehen')
   gear.use(man)
   expect(ride.mock.calls).toEqual([['skateboard'], ['skates']])
+  expect(gear.on).toBe(false)
+})
+
+test('the saw runs while its button is held, and after a click until it is through', () => {
+  let holding = true,
+    left = 1
+  const saw = {
+      label: () => 'Fällen',
+      cut: vi.fn((seconds: number) => (left -= seconds) > 0),
+      release: vi.fn(),
+    },
+    gear = new Gear(village({ saw, holding: () => holding }))
+  gear.take('saw')
+  expect(gear.label(false)).toBe('Fällen')
+  gear.use(man)
+  run(gear, 3)
+  expect(gear.on).toBe(true)
+  holding = false
+  run(gear, 0.05)
+  expect(gear.on).toBe(false)
+  expect(saw.release).toHaveBeenCalledOnce()
+  left = 1
+  gear.use(man)
+  run(gear, 0.9)
+  expect(gear.on).toBe(true)
+  run(gear, 0.2)
   expect(gear.on).toBe(false)
 })

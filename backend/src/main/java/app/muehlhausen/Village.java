@@ -33,13 +33,16 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 class Village extends TextWebSocketHandler {
 
-    /** What a client sends when its player moved. */
-    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump) {
+    /** What a client sends when its player moved. `aboard` is the id of the player in whose vehicle they ride along. */
+    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses) {
 
         boolean valid() {
             return "move".equals(type) && inRange(x) && inRange(y) && side != null && side >= 0 && side <= 3
                 && (ride == null || ride.valid()) && (gear == null || gear.valid())
-                && (camp == null || camp.valid()) && (pose == null || pose >= 0 && pose < 100);
+                && (camp == null || camp.valid()) && (pose == null || pose >= 0 && pose < 100)
+                // Nobody drives and rides along at once.
+                && (aboard == null || aboard > 0 && ride == null)
+                && (horses == null || horses.valid());
         }
 
         /** The server knows no map, only that no map is larger than this. */
@@ -78,12 +81,13 @@ class Village extends TextWebSocketHandler {
         }
     }
 
-    /** The device a player holds, whether it is in use, and whether their torch is on. The games know what the number stands for. */
+    /** The device a player holds, whether it is in use, whether their torch is on, and the flowers in their bouquet. The games know what the numbers stand for. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Gear(Integer held, Boolean on, Boolean lamp) {
+    record Gear(Integer held, Boolean on, Boolean lamp, List<Integer> flowers) {
 
         boolean valid() {
-            return held == null || held >= 0 && held < 100;
+            return (held == null || held >= 0 && held < 100)
+                && (flowers == null || flowers.size() <= 12 && flowers.stream().allMatch(one -> one != null && one >= 0 && one < 1000));
         }
     }
 
@@ -93,6 +97,17 @@ class Village extends TextWebSocketHandler {
 
         boolean valid() {
             return vehicle != null && Ride.isNumber(vehicle) && part != null && part >= 0 && part <= 1;
+        }
+    }
+
+    /** The horse a player leads, and the trailer they opened last or pull with the horses in it. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Horses(Integer lead, Integer trailer, List<Integer> inside) {
+
+        boolean valid() {
+            return (lead == null || Ride.isNumber(lead)) && (trailer == null) == (inside == null)
+                && (trailer == null || Ride.isNumber(trailer) && inside.size() <= 4
+                    && inside.stream().allMatch(horse -> horse != null && Ride.isNumber(horse)));
         }
     }
 
@@ -125,7 +140,7 @@ class Village extends TextWebSocketHandler {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump) {
+    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses) {
     }
 
     record Players(String type, List<Position> players) {
@@ -307,7 +322,7 @@ class Village extends TextWebSocketHandler {
         }
         player.lastHeard = System.nanoTime();
         player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride(), move.gear(),
-            move.camp(), move.pose(), move.jump());
+            move.camp(), move.pose(), move.jump(), move.aboard(), move.horses());
     }
 
     /** Tells everybody at once. What is too far away or too fast is left out. */

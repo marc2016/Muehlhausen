@@ -267,6 +267,9 @@ test('everybody else is present once, wherever they went last', () => {
   const all = (x: number) => [1, 2, 3, 4, 5].map((id) => ({ id, ...at(x) }))
   others.receive(all(0), 1, 0)
   others.receive(all(8), 1, 100)
+  others.receive([{ id: 2, ...at(8), aboard: 1 }], 1, 200)
+  expect(others.present(10)[0].driver).toBe('Anna')
+  others.receive(all(8), 1, 300)
   // Neither the player's other device nor whoever has no account.
   expect(others.present(10)).toEqual([
     expect.objectContaining({ account: 20, name: 'Ben', x: 8 }),
@@ -328,4 +331,19 @@ test('others jump once for each jump, however often the server says it', () => {
   expect(jumps).toBe(2)
   expect(top).toBeGreaterThan(9)
   expect(up).toBe(false)
+})
+
+test('tells with whom somebody rides along, and hears it', () => {
+  const connection = new Connection(vi.fn(), vi.fn()),
+    [socket] = FakeSocket.all
+  socket.hear({ type: 'welcome', id: 7 })
+  connection.send({ ...at(1), aboard: 2 })
+  expect(socket.sent).toEqual([{ type: 'move', ...at(1), aboard: 2 }])
+
+  const others = new Others()
+  others.receive([{ id: 7, ...at(1), aboard: 2 }], 2, 0)
+  expect(others.self).toBe(2)
+  expect(others.at(200).get(7)!.aboard).toBe(2)
+  others.receive([{ id: 7, ...at(1) }], 2, 300)
+  expect(others.at(600).get(7)!.aboard).toBeUndefined()
 })

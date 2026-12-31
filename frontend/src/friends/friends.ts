@@ -23,7 +23,10 @@ export interface Row {
 const DRIVES: Record<string, string> = {
   tractor: 'fährt Traktor',
   combine: 'fährt Mähdrescher',
-  giant: 'fährt Rübenroder',
+  giant: 'fährt Traktor',
+  beet: 'fährt Rübenroder',
+  sweeper: 'fährt Kehrmaschine',
+  horseVan: 'fährt Pferdetransporter',
   chopper: 'fährt Feldhäcksler',
   telehandler: 'fährt Teleskoplader',
   bus: 'fährt Bus',

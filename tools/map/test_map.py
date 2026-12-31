@@ -55,6 +55,15 @@ class MapTest(unittest.TestCase):
                     x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
                     self.assertFalse(road[int(y), int(x)], (kind, a, b))
 
+    def test_manholes_lie_in_the_streets(self):
+        paved = unary_union([g.buffer(build_map.ROADS[p["class"]][1] / 2) for g, p in build_map.load("segment")
+                             if p["subtype"] == "road" and p["class"] in build_map.PAVED])
+        covers = self.map["world"]["manholes"]
+        self.assertGreater(len(covers), 100)
+        for n, (x, y) in enumerate(covers):
+            self.assertGreater(paved.boundary.distance(Point(x, y)), 1, (x, y))
+            self.assertTrue(all(math.dist((x, y), other) > 20 for other in covers[:n]), (x, y))
+
     def test_aerial_facts_are_on_the_map(self):
         facts = build_map.aerial_facts()
         roofs = {b["roof"] for b in self.map["world"]["buildings"]}

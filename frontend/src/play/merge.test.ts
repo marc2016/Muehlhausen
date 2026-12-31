@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { MOST_WORMS, newGame, SLOTS } from './game'
+import { type Game, MOST_WORMS, newGame, readGame, SLOTS } from './game'
+import { balance, PAY } from './goods'
 import { mergeGames } from './merge'
 
 const dug = (...first: number[]) => [
@@ -36,4 +37,37 @@ test('a device that never dug takes over what the other one has', () => {
     treasures: dug(1),
     worms: 3,
   })
+})
+
+test('each horse is where it was taken last', () => {
+  const base = { ...newGame(), horses: { 1: [8, 8], 2: [16, 16] } } as Game,
+    merged = mergeGames({
+      base,
+      mine: { ...base, horses: { 1: [80, 80], 2: [16, 16] } },
+      theirs: { ...base, horses: { 1: [8, 8], 5: [40, 40] } },
+    })
+  expect(merged.horses).toEqual({ 1: [80, 80], 5: [40, 40] })
+})
+
+test('a gully freed on both devices counts and pays once', () => {
+  const having = (freed: number, ...last: number[]) => ({
+      ...newGame(),
+      gullies: { freed, last },
+    }),
+    merged = mergeGames({
+      mine: having(3, 7, 8, 9),
+      theirs: having(3, 7, 8, 10),
+      base: having(1, 7),
+    })
+  expect(merged.gullies).toEqual({ freed: 4, last: [7, 8, 9, 10] })
+  expect(balance(merged)).toBe(4 * PAY.gully)
+  // Both began before there were gullies.
+  expect(
+    mergeGames({ mine: having(1, 5), theirs: having(1, 5), base: newGame() })
+      .gullies,
+  ).toEqual({ freed: 1, last: [5] })
+  expect(readGame(having(2, 5, 6))?.gullies).toEqual({ freed: 2, last: [5, 6] })
+  expect(
+    readGame({ ...newGame(), gullies: { freed: -1, last: [] } })?.gullies,
+  ).toBeUndefined()
 })

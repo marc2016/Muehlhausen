@@ -1,5 +1,7 @@
 import { type Catch, isCatch } from '../gear/catches'
 import { type CampSaved, readCamp } from '../camp/camp'
+import { isFlower, MOST, type Picked } from '../flowers/flowers'
+import type { FlowerName } from '../map/plants'
 import { type Held, isHeld } from '../gear/held'
 import { readShop, type ShopSaved } from './goods'
 import { isKnown } from './merge'
@@ -39,9 +41,24 @@ export interface Game {
   /** Rockets to fire; missing before the first one is fired or bought. */
   rockets?: number
   shop?: ShopSaved
+  /** Where horses graze that the player took to another meadow, by their numbers. */
+  horses?: Partial<Record<string, readonly [x: number, y: number]>>
+  gullies?: GulliesSaved
   /** How many jobs were done with each kind of vehicle. */
   jobs?: Partial<Record<string, number>>
+  /** The flowers that were picked and are not in the bouquet. */
+  flowers?: Picked
+  bouquet?: FlowerName[]
 }
+
+/** How many blocked gullies the player has freed, and the numbers of the latest. */
+export interface GulliesSaved {
+  freed: number
+  last: number[]
+}
+
+/** So many numbers are kept; older ones have been cleared by the sweeper anyway. */
+export const LATEST_GULLIES = 40
 
 /** So many treasures are buried at the same time. */
 export const SLOTS = 12
@@ -120,13 +137,42 @@ export function readGame(value: unknown): Game | null {
         ),
       ),
     }),
+    ...(game.horses && {
+      horses: Object.fromEntries(
+        Object.entries(game.horses).filter(
+          ([id, at]) =>
+            isCount(Number(id)) &&
+            Array.isArray(at) &&
+            at.length === 2 &&
+            at.every(Number.isFinite),
+        ),
+      ),
+    }),
     ...(game.camp && { camp: readCamp(game.camp) }),
     ...(Array.isArray(game.treasures) &&
       game.treasures.length === SLOTS &&
       game.treasures.every(isCount) && { treasures: [...game.treasures] }),
     ...(isCount(game.worms) && { worms: Math.min(MOST_WORMS, game.worms) }),
     ...(isCount(game.rockets) && { rockets: game.rockets }),
+    ...(game.flowers && {
+      flowers: Object.fromEntries(
+        Object.entries(game.flowers).filter(
+          ([name, count]) => isFlower(name) && isCount(count),
+        ),
+      ),
+    }),
+    ...(Array.isArray(game.bouquet) && {
+      bouquet: game.bouquet.filter(isFlower).slice(0, MOST),
+    }),
     ...(game.shop && { shop: readShop(game.shop) }),
+    ...(game.gullies &&
+      isCount(game.gullies.freed) &&
+      Array.isArray(game.gullies.last) && {
+        gullies: {
+          freed: game.gullies.freed,
+          last: game.gullies.last.filter(isCount).slice(-LATEST_GULLIES),
+        },
+      }),
     ...(game.jobs && {
       jobs: Object.fromEntries(
         Object.entries(game.jobs).filter(([, count]) => isCount(count)),

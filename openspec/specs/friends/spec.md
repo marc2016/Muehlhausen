@@ -30,6 +30,10 @@ The list SHALL show for each friend their face, their nickname and, while they a
 - **WHEN** a friend drives a tractor 350 metres away
 - **THEN** the list says "350 m · fährt Traktor"
 
+#### Scenario: A friend rides along
+- **WHEN** a friend sits in the vehicle that Kalle drives
+- **THEN** the list says "fährt bei Kalle mit" after the distance
+
 #### Scenario: A friend leaves
 - **WHEN** a friend leaves the game while the list is open
 - **THEN** the list says "nicht im Dorf" without being opened again

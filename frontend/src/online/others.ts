@@ -5,7 +5,7 @@ import type { Look } from '../map/art'
 import { fall, jump, jumping, SPEED, type Walker } from '../map/player'
 import { SPRINT } from '../map/stamina'
 import { wrap } from '../vehicles/drive'
-import type { Dressed, Player, Position, Ride } from './connection'
+import type { Dressed, HorseNews, Player, Position, Ride } from './connection'
 
 /** Others are shown this many milliseconds late, so that they move evenly. */
 const DELAY = 150
@@ -18,6 +18,9 @@ export interface Guest extends Walker {
   gear?: GearSeen
   camp?: Camp
   pose?: Pose
+  /** The id of the driver with whom they ride along. */
+  aboard?: number
+  horses?: HorseNews
 }
 
 /** Somebody else in the village: who they are and where they were last. */
@@ -28,6 +31,8 @@ export interface Present {
   x: number
   y: number
   ride?: Ride
+  /** The name of the driver with whom they ride along. */
+  driver?: string
 }
 
 interface Track {
@@ -70,6 +75,8 @@ function riding(from: Position, to: Position, part: number) {
 export class Others {
   private readonly tracks = new Map<number, Track>()
   private last = 0
+  /** The id of this player, or null without a connection. */
+  self: number | null = null
   /** What each player looks like, and which avatar that is. */
   private looks = new Map<number, { look: Look; from: string }>()
 
@@ -116,8 +123,17 @@ export class Others {
       const account = this.accounts.get(id),
         name = this.names.get(id)
       if (!account || !name || account === own || found.has(account)) continue
-      const { x, y, ride } = heard[heard.length - 1]
-      found.set(account, { account, name, look: this.look(id), x, y, ride })
+      const { x, y, ride, aboard } = heard[heard.length - 1],
+        driver = aboard === undefined ? undefined : this.names.get(aboard)
+      found.set(account, {
+        account,
+        name,
+        look: this.look(id),
+        x,
+        y,
+        ride,
+        driver,
+      })
     }
     return [...found.values()]
   }
@@ -130,17 +146,31 @@ export class Others {
 
   /** Takes the list of all players; `self` is the id of this one. */
   receive(players: Player[], self: number | null, time: number) {
+    this.self = self
     const gone = new Set(this.tracks.keys())
-    for (const { id, x, y, side, ride, gear, camp, pose, jump } of players) {
+    for (const { id, ...at } of players) {
       if (id === self) continue
       gone.delete(id)
       const track = this.tracks.get(id)
-      if (!track)
+      if (track) track.heard.push({ ...at, time })
+      else {
+        const { x, y, side, ride, gear, camp, pose, aboard, horses } = at
         this.tracks.set(id, {
-          heard: [{ x, y, side, ride, gear, camp, pose, jump, time }],
-          walker: { x, y, side, ride, gear, camp, pose, step: 0 },
+          heard: [{ ...at, time }],
+          walker: {
+            x,
+            y,
+            side,
+            ride,
+            gear,
+            camp,
+            pose,
+            aboard,
+            horses,
+            step: 0,
+          },
         })
-      else track.heard.push({ x, y, side, ride, gear, camp, pose, jump, time })
+      }
     }
     for (const id of gone) this.tracks.delete(id)
   }
@@ -186,6 +216,8 @@ export class Others {
         gear: walker.gear,
         camp: walker.camp,
         pose: walker.pose,
+        aboard: walker.aboard,
+        horses: walker.horses,
       } = part > 0 ? to : from)
       walkers.set(id, walker)
     }

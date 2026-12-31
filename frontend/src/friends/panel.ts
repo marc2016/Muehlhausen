@@ -92,11 +92,15 @@ export function createFriends(guide: Guide): FriendsPanel {
   /** Where somebody is, such as "350 m · fährt Traktor". */
   const about = ({ here }: Row) => {
     if (!here) return 'nicht im Dorf'
-    const { x, y, ride } = here,
+    const { x, y, ride, driver } = here,
       man = guide.man(),
       metres = Math.round(Math.hypot(x - man.x, y - man.y) / M / 10) * 10,
       kind = ride && guide.kind(ride.vehicle),
-      doing = kind ? driving(kind) : guide.where(x, y)
+      doing = driver
+        ? `fährt bei ${driver} mit`
+        : kind
+          ? driving(kind)
+          : guide.where(x, y)
     return `${metres} m${doing && ` · ${doing}`}`
   }
 

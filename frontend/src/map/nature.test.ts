@@ -164,7 +164,12 @@ test('gardens have beds at fences and walls, but not at doors or things', () => 
   const winter = garden('winter')
   expect(shrubs(summer).length).toBeGreaterThan(0)
   expect(shrubs(winter)).toEqual(shrubs(summer))
-  expect(inBeds(winter).some((p) => inBloom(p.name, 'winter'))).toBe(false)
+  const blooming = inBeds(winter)
+    .map((p) => p.name)
+    .filter((name) => inBloom(name, 'winter'))
+  expect(blooming.length).toBeGreaterThan(0)
+  for (const name of blooming)
+    expect(['christmasrose', 'snowdrop']).toContain(name)
 
   // Seen from far away, only the shrubs are asked for.
   const far = Array.from({ length: 64 }, (_, i) =>

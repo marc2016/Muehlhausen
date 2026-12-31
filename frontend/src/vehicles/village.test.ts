@@ -21,8 +21,15 @@ const world = JSON.parse(
   })
 
 test('everything that has a place of its own finds room on the real map', () => {
-  const { vehicles } = new Fleet({} as Scene, {} as TextureStore, map, world),
-    count = (kind: KindName) => vehicles.filter((v) => v.kind === kind).length,
+  const { vehicles, buses } = new Fleet(
+      {} as Scene,
+      {} as TextureStore,
+      map,
+      world,
+    ),
+    // The buses of the line are somewhere else every time.
+    count = (kind: KindName) =>
+      vehicles.filter((v) => v.kind === kind && !buses.includes(v)).length,
     // What stands in the way is left out without a word.
     twice: KindName[] = ['tow', 'bus', 'fire'],
     once: KindName[] = [
@@ -31,9 +38,14 @@ test('everything that has a place of its own finds room on the real map', () => 
       ...(['giant', 'chopper', 'beet', 'telehandler', 'plough'] as const),
       ...(['harrow', 'drill', 'sprayer', 'slurry', 'spreader'] as const),
       ...(['baler', 'mower', 'rake', 'wagon'] as const),
+      ...(['horseBox', 'horseCart', 'horseVan'] as const),
     ]
   for (const kind of twice) expect(count(kind), kind).toBe(2)
   for (const kind of once) expect(count(kind), kind).toBe(1)
   expect(count('kart')).toBe(5)
+  // Two more are on their round.
+  expect(vehicles.filter((v) => v.kind === 'sweeper' && v.x > 0)).toHaveLength(
+    1,
+  )
   expect(count('combine')).toBe(4)
 })

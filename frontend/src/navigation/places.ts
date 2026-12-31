@@ -75,6 +75,8 @@ export function placesOf(map: GameMap): Place[] {
     if (!DULL.test(name)) add(kindOf(name), name, x, y + 1)
   for (const [kind, x, y, more] of world.things) {
     if (kind === 'summit' && Array.isArray(more)) add('hill', more[0], x, y + 1)
+    else if (kind === 'bus_stop' && typeof more === 'string')
+      add('bus', `Haltestelle ${more}`, x, y + 1)
     else if (THINGS[kind]) add(...THINGS[kind], x, y + 1)
   }
   for (const [sport, x, y] of world.pitches ?? [])
@@ -278,6 +280,19 @@ const SIGNS: Record<
       '..###...',
       '.#.#.#..',
       '...#....',
+      '........',
+    ],
+  ],
+  sweeper: [
+    '#c8641c',
+    [
+      '...#....',
+      '...#....',
+      '...#....',
+      '..###...',
+      '.#####..',
+      '.#.#.#..',
+      '.#.#.#..',
       '........',
     ],
   ],

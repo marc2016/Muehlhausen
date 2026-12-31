@@ -1,3 +1,4 @@
+import type { Look } from '../map/art'
 import { bubble, type Car } from '../map/creatures'
 import { SAID, type View } from '../map/life'
 import { type GameMap, type Item, lightOf, M } from '../map/map'
@@ -61,6 +62,17 @@ const MEET = 120
 const SOON = 0.6
 /** Out of sight, whoever is stuck for so long is gone. */
 const STUCK = 12
+/** So near to the view a bus looks around, and so far away no more. */
+const LOOKS = 25 * M
+const GLIDES = 40 * M
+/** For how long it goes on without a look around when it was stuck. */
+const PAST = 4
+/** After so many seconds in a jam a bus does not wait for other cars. */
+const SQUEEZE = 40
+/** Standing askew beside something, it gets away from it after so many seconds. */
+const WEDGED = 10
+/** It is at its stop when so little is left. */
+const THERE = 4
 /** What keeps others waiting for so many seconds is driven away by somebody. */
 const JAM = 12
 /** Nobody has come after so long: then somebody else is asked. */
@@ -84,11 +96,27 @@ export interface Being extends Spot {
   player?: boolean
 }
 
+/** What someone with a fixed way does on it, such as a bus at its stops. */
+export interface Halts {
+  /** Where the front of the vehicle has to be at the next stop. */
+  readonly next: Spot | null
+  /** The doors are open, so it stands. */
+  readonly holds: boolean
+  arrived(): void
+}
+
 interface Trip {
   car: Vehicle
+  /** How far its front wheels are before its middle. */
+  wheel: number
+  line?: Halts
+  /** How far it is to the next stop, if that is in sight. */
+  left: number
+  /** Out of sight it goes on without a look around, at least for so long. */
+  glides: number
   way: Way
-  /** Who drives: a number in `PEOPLE`. */
-  person: number
+  /** Who drives: a number in `PEOPLE`, or what somebody wears at work. */
+  person: number | Look
   /** How far aside from the lane the car is, and wants to be. */
   aside: number
   wanted: number
@@ -105,6 +133,8 @@ interface Trip {
   /** Seconds left of not giving way to other cars, and of going round. */
   push: number
   pass: number
+  /** Seconds left of not minding what its tail swings past. */
+  wedged: number
   /** The player asked for the car; counts the seconds since it stands. */
   asked: number | null
   words: string
@@ -115,7 +145,7 @@ interface Trip {
 
 /** Lets somebody get out; the life of the village takes over from there. */
 export type Alight = (
-  person: number,
+  person: number | Look,
   at: Spot,
   street: [Corner, Corner],
   words: string,
@@ -215,15 +245,19 @@ export class Traffic {
       if (!fleet.hired.has(trip.car)) return false
       const far = outside(view, trip.car),
         gone =
-          far > FAR * 1.5 ||
-          (far > trip.car.size.length && trip.stood > STUCK) ||
-          !trip.way.ahead(WHEEL)
+          !trip.line &&
+          (far > FAR * 1.5 ||
+            (far > trip.car.size.length && trip.stood > STUCK) ||
+            !trip.way.ahead(WHEEL))
       if (gone) fleet.dismiss(trip.car)
       return !gone
     })
     fleet.settle((at) => outside(view, at) > NEAR)
     this.invite(view, Math.round(DAY + (NIGHT - DAY) * night), beings)
-    for (const trip of this.trips) this.run(trip, seconds, beings, trains)
+    for (const trip of this.trips)
+      if (trip.line && this.unseen(trip, view, seconds))
+        this.glide(trip, seconds, trains)
+      else this.run(trip, seconds, beings, trains)
     // Those who handed over their car are no longer on the way.
     this.trips = this.trips.filter(({ car }) => fleet.hired.has(car))
     if (this.given) this.given.wait -= seconds
@@ -300,7 +334,7 @@ export class Traffic {
   }
 
   /** Somebody drives on with a car that stands somewhere, if there is a street. */
-  private takeOver(car: Vehicle, person: number): boolean {
+  takeOver(car: Vehicle, person: number | Look): boolean {
     const { roads } = this
     let best: { a: Corner; b: Corner; along: number } | undefined,
       least = 12 * M
@@ -326,17 +360,25 @@ export class Traffic {
     trip.aside = (car.y - at.y) * at.u - (car.x - at.x) * at.v
     // The others let it out.
     trip.push = 2 * PUSH
-    way.go(WHEEL)
+    way.go(trip.wheel)
     return true
   }
 
-  private setOut(car: Vehicle, way: Way, person: number): Trip {
+  private setOut(car: Vehicle, way: Way, person: number | Look): Trip {
     this.fleet.hired.set(
       car,
-      clothes(dressed(PEOPLE[person], person, this.map.season)),
+      clothes(
+        typeof person === 'number'
+          ? dressed(PEOPLE[person], person, this.map.season)
+          : person,
+      ),
     )
     const trip: Trip = {
       car,
+      // A long one is held further ahead of its middle.
+      wheel: Math.max(WHEEL, car.size.length * 0.42),
+      left: Infinity,
+      glides: 0,
       way,
       person,
       aside: 0,
@@ -349,6 +391,7 @@ export class Traffic {
       stood: 0,
       push: 0,
       pass: 0,
+      wedged: 0,
       asked: null,
       words: '',
       speaking: 0,
@@ -416,14 +459,15 @@ export class Traffic {
   /** Lets cars set out, out of view once the map is open. */
   private invite(view: View, wanted: number, beings: Being[]) {
     const { roads, fleet } = this
-    if (this.trips.length < wanted) {
+    const busy = () => this.trips.filter((t) => !t.line).length
+    if (busy() < wanted) {
       const start = this.corners.filter((c) => {
         const far = outside(view, c)
         return far < FAR && (!this.opened || far > NEAR)
       })
       // One attempt for each picture is enough, but at first all at once.
       for (let i = this.opened ? 1 : wanted * 2; i > 0 && start.length; i--) {
-        if (this.trips.length >= wanted) break
+        if (busy() >= wanted) break
         const from = this.pick(start),
           to = this.pick(roads.next.get(from)!),
           long = Math.hypot(to.x - from.x, to.y - from.y),
@@ -439,11 +483,90 @@ export class Traffic {
         )
         if (!car) continue
         const person = Math.floor(this.random() * PEOPLE.length)
-        way.go(WHEEL)
-        this.setOut(car, way, person)
+        way.go(this.setOut(car, way, person).wheel)
       }
     }
     this.opened = true
+  }
+
+  /** Puts a vehicle with a fixed way on the street. */
+  send(car: Vehicle, way: Way, person: number, line: Halts) {
+    const at = way.ahead(0)
+    if (!at) return
+    Object.assign(car, {
+      x: at.x,
+      y: at.y,
+      angle: Math.atan2(at.v, at.u),
+      speed: 0,
+    })
+    const trip = this.setOut(car, way, person)
+    trip.line = line
+    trip.glides = PAST
+    way.go(trip.wheel)
+  }
+
+  /** Does a driver of the line have it, not somebody who drives it away? */
+  serves(car: Vehicle) {
+    return this.trips.some((t) => t.car === car && !!t.line)
+  }
+
+  /** Is a bus so far away that nobody sees how it gets along? */
+  private unseen(trip: Trip, view: View, seconds: number) {
+    const { car } = trip,
+      far = outside(view, car)
+    if (trip.glides > 0) {
+      trip.glides -= seconds
+      const room = () =>
+        hasRoom(
+          { road: () => true, blocked: (x, y) => this.others(car, x, y) },
+          car,
+          car.size,
+        )
+      if (far < car.size.length || (far < LOOKS && trip.glides <= 0 && room()))
+        trip.glides = 0
+      else trip.glides = Math.max(trip.glides, 0.01)
+    } else if (far > GLIDES || (far > car.size.length && trip.stood > STUCK))
+      trip.glides = PAST
+    return trip.glides > 0
+  }
+
+  /** Is another vehicle at this place? */
+  private others(car: Vehicle, x: number, y: number) {
+    return this.fleet.vehicles.some(
+      (v) => v !== car && close(car, v, 260) && distance(v, v.size, x, y) <= 0,
+    )
+  }
+
+  /** Along the lane at an even speed; only trains and stops matter. */
+  private glide(trip: Trip, seconds: number, trains?: Crossing) {
+    const { car, way, line, wheel } = trip,
+      at = way.ahead(0)
+    trip.aside = trip.wanted = trip.stood = trip.look = 0
+    trip.halt = trip.push = trip.pass = trip.speaking = 0
+    trip.behind = trip.meets = null
+    car.speed = 0
+    if (!at || line!.holds) return
+    const { next } = line!,
+      nose = car.size.length / 2 - wheel
+    if (next) {
+      const left = (next.x - at.x) * at.u + (next.y - at.y) * at.v
+      if (left <= nose && left > nose - 3 * M && beside(next, at) < 3 * M)
+        return line!.arrived()
+    }
+    const front = way.ahead(nose + 20)
+    if (
+      front &&
+      trains?.closed(front.x, front.y) &&
+      !trains.closed(car.x, car.y)
+    )
+      return
+    car.speed = Math.min(SPEED, car.size.speed * 0.7) * 0.85
+    way.go(car.speed * seconds)
+    const to = way.ahead(0)
+    if (!to) return
+    car.angle = Math.atan2(to.y - car.y, to.x - car.x)
+    car.x = to.x - Math.cos(car.angle) * wheel
+    car.y = to.y - Math.sin(car.angle) * wheel
   }
 
   /** Moves one car on. */
@@ -454,6 +577,7 @@ export class Traffic {
     trip.speaking -= seconds
     trip.push -= seconds
     trip.pass -= seconds
+    trip.wedged -= seconds
     if (trip.look <= 0) {
       trip.look = LOOK
       this.plan(trip)
@@ -480,6 +604,10 @@ export class Traffic {
     else {
       trip.stood += seconds
       if (trip.stood > HONK) trip.pass = 6
+      // Others may leave it no way for ever; then it squeezes past.
+      if (trip.line && trip.stood > SQUEEZE) trip.push = PUSH
+      if (trip.line?.holds) trip.stood = 0
+      else if (trip.left < THERE) trip.line?.arrived()
     }
     if (trip.asked === null || car.speed) return
     trip.asked += seconds
@@ -496,7 +624,7 @@ export class Traffic {
       at = way.ahead(0)
     const goal = () => at && { x: at.x - at.v * aside, y: at.y + at.u * aside }
     let to = goal()
-    for (; to && Math.hypot(to.x - car.x, to.y - car.y) < WHEEL + far;) {
+    for (; to && Math.hypot(to.x - car.x, to.y - car.y) < trip.wheel + far;) {
       by += 1
       at = way.ahead(by)
       to = goal()
@@ -558,7 +686,20 @@ export class Traffic {
       },
       wide = { ...car.size, width: car.size.width + 4 },
       // Shoved against something, as by a snow plough, it first has to get off.
-      off = hasRoom(ground, car, car.size) ? 0 : 5,
+      free = (far: number) =>
+        hasRoom(
+          ground,
+          {
+            ...car,
+            x: car.x + Math.cos(car.angle) * far,
+            y: car.y + Math.sin(car.angle) * far,
+          },
+          car.size,
+        )
+    // It does not turn on the spot, so with room ahead it can always leave.
+    if (trip.stood > WEDGED && trip.free < 0 && !trip.meets && free(STEP))
+      trip.wedged = PUSH
+    const off = trip.wedged <= 0 && free(0) ? 0 : 5,
       /** How many steps along this way there is room; all are `SIGHT`. */
       steps = (to: number) => {
         const pose = { ...car }
@@ -570,8 +711,8 @@ export class Traffic {
           if (!wheel) break
           // The car is pulled behind its wheel, as in `roll`.
           pose.angle = Math.atan2(wheel.y - pose.y, wheel.x - pose.x)
-          pose.x = wheel.x - Math.cos(pose.angle) * WHEEL
-          pose.y = wheel.y - Math.sin(pose.angle) * WHEEL
+          pose.x = wheel.x - Math.cos(pose.angle) * trip.wheel
+          pose.y = wheel.y - Math.sin(pose.angle) * trip.wheel
           if (k >= off && !hasRoom(ground, pose, k < 4 ? car.size : wide))
             return k
         }
@@ -657,9 +798,12 @@ export class Traffic {
           reach:
             b.player && this.map.edge(1, b.x, b.y) < 0 ? 3.2 * M : wide + 5,
         })),
-      stop = (k: number, gap: number) => WHEEL + k * STEP - half - gap
+      stop = (k: number, gap: number) => trip.wheel + k * STEP - half - gap,
+      next = trip.line?.next
     let best = trip.free,
       behind = trip.meets
+    trip.left = Infinity
+    if (trip.line?.holds) return 0
     for (let k = 0; k < WIDE; k++) {
       const at = this.spot(trip, k, trip.wanted)
       if (!at || stop(k, 0) > best) break
@@ -685,6 +829,13 @@ export class Traffic {
         if (room >= best) continue
         best = room
         behind = v
+      }
+      if (next && beside(next, at) < 4 * M) {
+        const along = (next.x - at.x) * at.u + (next.y - at.y) * at.v
+        if (Math.abs(along) <= STEP / 2 + 0.1) {
+          trip.left = stop(k, 0) + along
+          best = Math.min(best, trip.left)
+        }
       }
       // On the crossing itself it only gets off as fast as it can.
       if (stop(k, 0) > 0) {
@@ -763,6 +914,10 @@ export class Traffic {
     this.alight(trip.person, at, trip.way.street, this.pick(YES))
   }
 }
+
+/** How far a place is from the line through `at` in its direction. */
+const beside = (p: Spot, at: Spot & { u: number; v: number }) =>
+  Math.abs((p.y - at.y) * at.u - (p.x - at.x) * at.v)
 
 const close = (a: Spot, b: Spot, far: number) =>
   Math.abs(a.x - b.x) < far && Math.abs(a.y - b.y) < far

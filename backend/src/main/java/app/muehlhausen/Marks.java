@@ -20,7 +20,9 @@ class Marks {
     }
 
     private static final Map<String, Rule> RULES = Map.of(
-        "felled", new Rule(Duration.ofHours(24), 40),
+        "felled", new Rule(Duration.ofHours(24), 120),
+        "trunk", new Rule(Duration.ofMinutes(10), 10),
+        "sawdust", new Rule(Duration.ofMinutes(10), 10),
         "hole", new Rule(Duration.ofMinutes(10), 5),
         "cleared", new Rule(Duration.ofHours(2), 40),
         "flower", new Rule(Duration.ofDays(7), 20),
@@ -100,6 +102,9 @@ class Marks {
         }
         if (kind.equals("flower") || kind.equals("tree")) {
             here.stream().filter(mark -> mark.kind().equals("hole") && mark.near(x, y, HOLE)).forEach(gone::add);
+        }
+        if (kind.equals("sawdust")) {
+            here.stream().filter(mark -> mark.kind().equals("trunk") && mark.near(x, y, SAME)).forEach(gone::add);
         }
         List<Mark> own = here.stream().filter(mark -> mark.account() == account && mark.kind().equals(made)).toList();
         gone.addAll(own.subList(0, Math.max(0, own.size() + 1 - RULES.get(kind).most())));
