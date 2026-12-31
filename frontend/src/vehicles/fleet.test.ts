@@ -300,3 +300,14 @@ test('a combine harvester is ready for work once someone gets in', () => {
   expect(fleet.lever).toBe('lower')
   expect(fleet.working()).toEqual([])
 })
+
+test('only what somebody drives has headlights, and they turn with it', () => {
+  const fleet = meadow(),
+    [car] = fleet.vehicles,
+    beams = () => fleet.headlights().filter((l) => l.angle !== undefined)
+  expect(fleet.headlights()).toEqual([])
+  fleet.enter(car)
+  expect(beams()).toHaveLength(2)
+  car.angle = 1
+  expect(beams().map((l) => l.angle)).toEqual([1, 1])
+})

@@ -9,7 +9,7 @@ import {
   type Motion,
   rim,
 } from './drive'
-import { type KindName, KINDS } from './kinds'
+import { type Kind, type KindName, KINDS } from './kinds'
 
 const DOWN = Math.PI / 2
 
@@ -25,6 +25,11 @@ export interface Vehicle extends Motion {
   down?: boolean
   /** The trailer it pulls. */
   tows?: Vehicle
+  /** What flies has a place of its own, and is so high above the ground ... */
+  home?: { x: number; y: number; angle: number }
+  high?: number
+  /** ... or on its way up, else down. */
+  aloft?: boolean
 }
 
 /**
@@ -49,6 +54,19 @@ const PARK: [KindName, number, number][] = [
   ['mower', 706, 711],
   ['rake', 711, 711],
   ['wagon', 701, 713],
+]
+
+/**
+ * Where the emergency vehicles stand, in metres: at the sports grounds with
+ * their school, at the parish hall and in the streets near the start.
+ */
+const SERVICES: [KindName, number, number, number][] = [
+  ['policeVan', 285, 668, 0],
+  ['police', 846, 780.6, 0],
+  ['ambulance', 158, 811, DOWN],
+  ['doctor', 930, 741, 0],
+  ['policeHelicopter', 262, 700, -0.4],
+  ['rescueHelicopter', 911, 822.5, 0.6],
 ]
 
 const apart = (a: Vehicle, b: Vehicle) =>
@@ -155,5 +173,10 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   add('fire', 157.5 * M, 656 * M, DOWN, 0)
   add('bus', 871 * M, 824 * M, DOWN - 0.12, 1)
   add('fire', 903 * M, 734.3 * M, Math.PI + 0.2, 0)
+  // The emergency vehicles are spread over the village.
+  for (const [kind, x, y, angle] of SERVICES) {
+    const v = add(kind, x * M, y * M, angle, 0)
+    if (v && (KINDS[kind] as Kind).flies) v.home = { x: v.x, y: v.y, angle }
+  }
   return all
 }

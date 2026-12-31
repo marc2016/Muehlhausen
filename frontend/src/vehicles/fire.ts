@@ -19,12 +19,11 @@ export const FLASHES: Record<string, Tones>[] = [
   { blueLeft: DIM, blueRight: LIT },
   { blueLeft: DIM, blueRight: DIM },
 ]
-export const BEACONS = [
-  [21, -6],
-  [21, 6],
+/** Along, across and above the middle. */
+export const BEACONS: [number, number, number][] = [
+  [21, -6, 24],
+  [21, 6, 24],
 ]
-/** The height of the blue lights above the ground. */
-export const BEACON_HEIGHT = 24
 
 /** A fire engine with shutters on its sides and a ladder on the roof. */
 export const fireEngine = (driven: boolean): Model => ({
