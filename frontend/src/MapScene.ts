@@ -16,7 +16,14 @@ import { Camping } from './camp/camping'
 import { type Camper, CampView } from './camp/view'
 import { caption } from './gear/album'
 import { fromNumbers, Gaps, toNumbers } from './flowers/flowers'
-import { castAt, Gear, type GearSeen, NAMES } from './gear/gear'
+import {
+  AHEAD,
+  castAt,
+  Gear,
+  type GearSeen,
+  NAMES,
+  type Standing,
+} from './gear/gear'
 import { heldOf } from './gear/held'
 import {
   frameOf,
@@ -66,6 +73,9 @@ import {
 import { FELLABLE } from './marks/kinds'
 import { Marks, stageAt, type Stage } from './marks/marks'
 import { choosePlant } from './marks/panel'
+import { chooseToy } from './toys/panel'
+import { firstOf, reachOf, type ToyKind, Toys } from './toys/toys'
+import { ToysView } from './toys/view'
 import { soft } from './marks/soft'
 import { Tools } from './marks/tools'
 import { Treasures } from './marks/treasures'
@@ -337,6 +347,12 @@ export class MapScene extends Scene {
   /** The trees that can be felled, by their place in units. */
   private fellable = new Map<string, World['things'][number]>()
   private closePlants?: () => void
+  /** The ducks and paper boats in the streams, and which ones the player takes. */
+  private toys!: Toys
+  private toysView!: ToysView
+  private readonly afloat = new Map<object, Shown>()
+  private readonly toy = { duck: firstOf('duck'), boat: firstOf('boat') }
+  private closeToys?: () => void
   /** What there is to do now, and the list that shows it. */
   private todo!: Todo
   private todoPanel?: TodoPanel
@@ -505,11 +521,18 @@ export class MapScene extends Scene {
         this.launch(this.man)
       },
       ride: (what) => this.rideOff(what),
+      toy: (kind) => this.toy[kind],
+      float: (kind, man) => this.setAfloat(kind, man),
     })
     this.play = new Play(
       this.map,
       this.man,
-      (device) => this.gear.take(device),
+      (device, chosen) => {
+        this.gear.take(device)
+        // Not when it is in hand from the last time.
+        if (!chosen) return
+        if (device === 'duck' || device === 'boat') this.pickToy(device)
+      },
       () => this.openCamp(),
       () => Math.floor(this.clock.real() / 864e5),
       () => this.clock.now(),
@@ -519,6 +542,27 @@ export class MapScene extends Scene {
         ? (kind, sort, x, y) => this.online?.mark(kind, sort, x, y)
         : undefined,
     )
+    this.toys = new Toys(this.map, this.marks, {
+      entered: ({ look }, seconds, others) =>
+        this.play.say(
+          `Dein ${look.kind === 'duck' ? 'Entchen' : 'Boot'} wartet am Start. ${others ? `Am Start: ${others + 1}. ` : 'Hol deine Freunde dazu! '}Los geht es in ${Math.max(1, Math.round(seconds))} Sekunden.`,
+        ),
+      started: ({ trips }) => {
+        if (!trips.some(({ mine }) => mine)) return
+        sound.effect('trill')
+        this.play.say('Los! Das Ziel ist den Mühlbach hinunter.')
+      },
+      finished: ({ rank, race, took }) => {
+        const many = race!.trips.length
+        sound.effect(rank === 1 ? 'thanks' : 'find')
+        this.play.say(
+          many > 1
+            ? `${rank === 1 ? 'Gewonnen! ' : ''}Platz ${rank} von ${many} nach ${Math.round(took)} Sekunden.`
+            : `Im Ziel nach ${Math.round(took)} Sekunden!`,
+        )
+      },
+    })
+    this.toysView = new ToysView(this.toys)
     this.treasures = new Treasures(this.map, () => this.play.game)
     this.tools = new Tools({
       map: this.map,
@@ -894,6 +938,7 @@ export class MapScene extends Scene {
     )
     this.drawCamps(time / 1000)
     this.drawMarks()
+    this.drawToys(time / 1000)
     this.drawMoving(this.jobItems(time / 1000), this.jobShown)
     this.drawSanta(delta)
     meter.mark('Tiere und Passanten')
@@ -1392,6 +1437,11 @@ export class MapScene extends Scene {
           .fillRect(Math.round(x * PX), Math.round(y * PX), w * PX, h * PX),
       view,
     )
+    this.toysView.wakes((x, y, w, h, colour, alpha) =>
+      current
+        .fillStyle(colour, alpha)
+        .fillRect(Math.round(x * PX), Math.round(y * PX), w * PX, h * PX),
+    )
     this.map.ripples(
       time / 1000,
       view.x,
@@ -1449,6 +1499,7 @@ export class MapScene extends Scene {
         lamps.push(...sparklerLight(walker, gear, performance.now() / 1000))
     }
     lamps.push(...this.fireworks.lamps())
+    if (gloom > 0.5) lamps.push(...this.toysView.lamps())
     return lamps.map((lamp) => ({
       ...lamp,
       strength: (lamp.strength ?? 1) * gloom,
@@ -1943,6 +1994,44 @@ export class MapScene extends Scene {
     )
   }
 
+  /** The toys in the water and the lines of the race. */
+  private drawToys(time: number) {
+    const { afloat, toys, toysView, view } = this
+    toys.update()
+    this.drawMoving(
+      this.coarse <= 2 ? toysView.items(view, time, this.gloom > 0.5) : [],
+      afloat,
+    )
+    for (const [id, seen] of toysView.faint)
+      afloat.get(id)?.image.setAlpha(seen)
+  }
+
+  private pickToy(kind: ToyKind) {
+    this.closeToys?.()
+    this.closeToys = chooseToy(
+      kind,
+      this.toy[kind],
+      (n) => (this.toy[kind] = n),
+    )
+  }
+
+  private setAfloat(kind: ToyKind, man: Standing) {
+    const at = reachOf((x, y) => this.openWater(x, y), man, AHEAD[man.side]),
+      // A little to the side each time, so that each toy takes a way of its own.
+      stir = (v: number) => Math.round((v + Math.random() * 4 - 2) * 10) / 10
+    if (
+      at &&
+      this.toys.launch(this.toy[kind], { x: stir(at.x), y: stir(at.y) })
+    )
+      sound.effect('plop')
+    else
+      this.play.say(
+        at
+          ? 'Hier steht das Wasser still. Geh an einen Bach, zum Beispiel an den Mühlbach.'
+          : 'Stell dich ans Ufer eines Bachs und schau zum Wasser.',
+      )
+  }
+
   /** What belongs to the job of the player, as far as it is in view. */
   private jobItems(time: number) {
     const { view, jobs } = this
@@ -2186,6 +2275,7 @@ export class MapScene extends Scene {
     )
     for (const job of this.jobs.shown) job.paint?.(brush(lines), time)
     this.hearSaws(holders, time)
+    if (this.gloom > 0.5) this.toysView.flames(brush(sparks), time)
     if (gear.on && gear.held === 'sparkler' && time > this.sizzled) {
       sound.effect('sizzle')
       this.sizzled = time + 0.07
@@ -2526,6 +2616,8 @@ export class MapScene extends Scene {
     this.gear.stop()
     this.camping.close()
     this.closePlants?.()
+    this.closeToys?.()
+    this.afloat.clear()
     this.lens?.remove()
     this.lens = undefined
     const offer = (more: Action[]) =>
@@ -2720,14 +2812,23 @@ export class MapScene extends Scene {
     // The torch in hand is on when its light is.
     const on = !!(device === 'torch' ? gear!.lamp : gear?.on),
       flowers = device === 'bouquet' ? fromNumbers(gear!.flowers) : [],
-      key = `${device}${on}${flowers.join()}`
+      key = `${device}${on}${flowers.join()},${gear?.toy}`
     let held = this.holding.get(plain)
     if (!held) this.holding.set(plain, (held = new Map()))
     let c = held.get(key)
     if (!c)
       held.set(
         key,
-        (c = carrying(plain, look, man.side, f, device, on, flowers)),
+        (c = carrying(
+          plain,
+          look,
+          man.side,
+          f,
+          device,
+          on,
+          flowers,
+          gear?.toy,
+        )),
       )
     return c
   }
@@ -3348,6 +3449,8 @@ export class MapScene extends Scene {
     this.felled = 0
     this.trees = { version: -1, next: 0 }
     this.closePlants?.()
+    this.closeToys?.()
+    this.afloat.clear()
     this.lens?.remove()
     this.lens = undefined
     this.aloft.clear()

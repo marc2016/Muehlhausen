@@ -82,12 +82,13 @@ class Village extends TextWebSocketHandler {
         }
     }
 
-    /** The device a player holds, whether it is in use, whether their torch is on, and the flowers in their bouquet. The games know what the numbers stand for. */
+    /** The device a player holds, whether it is in use, whether their torch is on, the flowers in their bouquet, and which toy it is. The games know what the numbers stand for. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Gear(Integer held, Boolean on, Boolean lamp, List<Integer> flowers) {
+    record Gear(Integer held, Boolean on, Boolean lamp, List<Integer> flowers, Integer toy) {
 
         boolean valid() {
             return (held == null || held >= 0 && held < 100)
+                && (toy == null || toy >= 0 && toy < 100)
                 && (flowers == null || flowers.size() <= 12 && flowers.stream().allMatch(one -> one != null && one >= 0 && one < 1000));
         }
     }
@@ -142,7 +143,7 @@ class Village extends TextWebSocketHandler {
         }
     }
 
-    /** What a client sends when its player fells, digs, plants or clears something. */
+    /** What a client sends when its player fells, digs, plants or clears something, or puts a toy on the water. */
     record Change(String kind, Integer sort, Double x, Double y) {
 
         /** So far a player reaches, in the units of the map; they may have walked on meanwhile. */
