@@ -128,6 +128,20 @@ test.each([
       ] as World['barriers'],
     },
   ],
+  [
+    'a hedge',
+    {
+      barriers: [
+        [
+          'hedge',
+          [
+            [9, 1],
+            [9, 7],
+          ],
+        ],
+      ] as World['barriers'],
+    },
+  ],
 ])('stops at %s', (_name, changes) => {
   go(meadow(changes), 1, 0, 3)
 
