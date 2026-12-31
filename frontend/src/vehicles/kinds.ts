@@ -3,6 +3,21 @@ import { LACK } from '../map/art'
 import { BICYCLE, bicycle, riding } from './bicycle'
 import { BUS, bus } from './bus'
 import { CAR, CAR_MODELS } from './car'
+import {
+  CABRIO,
+  cabrio,
+  CAMPER,
+  CLASSIC,
+  ESTATE,
+  OFFROAD,
+  PICKUP,
+  SALOON,
+  sized,
+  SPORT,
+  TINY,
+  VAN,
+} from './cars'
+import { build, type Shape } from './body'
 import { COMBINE, COMBINE_MODELS } from './combine'
 import type { Drive } from './drive'
 import {
@@ -132,6 +147,34 @@ const service = (body: Tones, seam: string, band: Tones) => ({
   band,
 })
 
+const MINT = paint({ r: '#a4dcc4', m: '#74c0a4', d: '#4a8c74' }),
+  SUN = paint({ r: '#ffd35c', m: '#e8b030', d: '#b07a1c' }),
+  POPPY = paint({ r: '#ee6a4a', m: '#d2432f', d: '#962a22' }),
+  SEA = paint({ r: '#66a8e0', m: '#3f7fc0', d: '#2a5690' }),
+  WINE = paint({ r: '#b04a5c', m: '#8c3044', d: '#5e1e2e' }),
+  NIGHT = paint({ r: '#5a6274', m: '#3c4250', d: '#23272f' }),
+  GREY = paint({ r: '#c8ccd4', m: '#a2a8b2', d: '#6c727e' }),
+  WHITE = paint({ r: '#fbfbf8', m: '#e4e4e0', d: '#a9aaa8' }),
+  FOREST = paint({ r: '#6c9460', m: '#4a7044', d: '#30502e' }),
+  SAND = paint({ r: '#e8d4a4', m: '#ccb47c', d: '#988250' }),
+  PETROL = paint({ r: '#4aa0a8', m: '#2c8088', d: '#1e5c64' }),
+  SKY = paint({ r: '#a8d4ec', m: '#7cb8dc', d: '#4e88ac' }),
+  ORANGE = paint({ r: '#ffa860', m: '#ec7c30', d: '#a8501a' })
+
+/** One more model of car; `drive` is how it drives other than the small one. */
+const car = (
+  shape: Shape,
+  drive: Partial<Drive>,
+  colours: Record<string, Tones>[],
+  look = (driven: boolean) => build(shape, driven),
+) => ({
+  size: sized(shape, drive),
+  empty: look(false),
+  driven: [look(true)],
+  towable: true as const,
+  colours,
+})
+
 export const KINDS = {
   car: {
     size: CAR,
@@ -145,6 +188,56 @@ export const KINDS = {
       { m: '#3c4250', r: '#5a6274', d: '#23272f' },
     ].map(paint),
   },
+  tiny: car(TINY, { speed: 175, offroad: 80, power: 140, radius: 26 }, [
+    MINT,
+    SUN,
+    POPPY,
+    WHITE,
+  ]),
+  estate: car(ESTATE, { radius: 38 }, [SEA, WINE, GREY, NIGHT]),
+  saloon: car(SALOON, { speed: 210, offroad: 85, radius: 38 }, [
+    NIGHT,
+    GREY,
+    WHITE,
+    SEA,
+  ]),
+  // Better on fields than other cars, but no better than a tractor
+  offroader: car(OFFROAD, { speed: 180, offroad: 104, power: 120 }, [
+    FOREST,
+    SAND,
+    NIGHT,
+  ]),
+  pickup: car(PICKUP, { speed: 185, offroad: 102, radius: 40 }, [
+    POPPY,
+    PETROL,
+    WHITE,
+  ]),
+  van: car(VAN, { speed: 175, offroad: 75, power: 100, radius: 40 }, [
+    { ...WHITE, band: SEA.paint },
+    { ...ORANGE, band: CREAM },
+    { ...SEA, band: CREAM },
+  ]),
+  cabrio: car(
+    CABRIO,
+    { speed: 215, offroad: 85, power: 145 },
+    [POPPY, SKY, WHITE],
+    cabrio,
+  ),
+  sport: car(SPORT, { speed: 260, offroad: 70, power: 200, radius: 36 }, [
+    SUN,
+    POPPY,
+    NIGHT,
+  ]),
+  classic: car(CLASSIC, { speed: 160, offroad: 80, power: 90 }, [
+    SKY,
+    WINE,
+    FOREST,
+  ]),
+  camper: car(CAMPER, { speed: 155, offroad: 75, power: 85, radius: 40 }, [
+    ORANGE,
+    PETROL,
+    MINT,
+  ]),
   tractor: {
     size: TRACTOR,
     empty: tractor(false),

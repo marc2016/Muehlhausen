@@ -30,12 +30,16 @@ const SHOWN: Device[] = [
 export function deviceButtons(
   held: Device | null,
   take: (device: Device | null) => void,
+  rockets: number,
 ): HTMLElement[] {
   return SHOWN.map((device) => {
     const button = document.createElement('button')
     button.type = 'button'
     button.setAttribute('aria-pressed', String(device === held))
-    button.append(copy(icon(device), 1), NAMES[device])
+    button.append(
+      copy(icon(device), 1),
+      device === 'rocket' ? `${NAMES.rocket} ${rockets}` : NAMES[device],
+    )
     button.onclick = () => take(device === held ? null : device)
     return button
   })

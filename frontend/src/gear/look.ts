@@ -81,6 +81,16 @@ function axe(g: Ctx, x0: number, y0: number, x1: number, y1: number, way = 1) {
   }
 }
 
+/** A rocket on its stick; (x, y) is the tip. */
+function rocket(g: Ctx, x: number, y: number) {
+  R(g, x - 0.5, y + 4, 1, 17, LIGHT)
+  for (let v = 0; v < 4; v += 0.5) R(g, x - v * 0.6, y + v, v * 1.2, 0.5, RED)
+  R(g, x - 2, y + 4, 4, 7, BLUE)
+  R(g, x - 2, y + 5.5, 4, 1, YELLOW)
+  R(g, x - 2, y + 8, 4, 1, YELLOW)
+  R(g, x - 2, y + 4, 1, 7, '#8fc1f2')
+}
+
 /** Standing on its tail, seen from below; `w` is half its width. */
 function board(g: Ctx, x: number, y: number, long: number, w: number) {
   for (let v = 0; v < long; v += 0.5) {
@@ -167,6 +177,13 @@ const ICONS: Record<Device, Draw> = {
   kite: (g) => kite(g, 8, 6, 6),
   shovel: (g) => shovel(g, 2, 2, 13.5, 13.5),
   axe: (g) => axe(g, 2, 14, 11, 3),
+  rocket: (g) => {
+    line(g, 7, 8, 1.5, 14, 1, LIGHT)
+    line(g, 4.5, 10.5, 9.5, 5.5, 4, BLUE)
+    line(g, 6, 9, 6.5, 8.5, 4, YELLOW)
+    line(g, 9.5, 5.5, 12, 3, 3, RED)
+    R(g, 13, 1.5, 1.5, 1.5, RED)
+  },
   skateboard: (g) => board(g, 7.5, 0, 15, 3.5),
   skates: (g) => {
     skate(g, 0.5, 0)
@@ -217,6 +234,8 @@ export function icon(device: Device): Canvas {
 export const TIPS = {
   rod: { 0: [15, -4], 1: [-32, -40], 2: [32, -40], 3: [15, -42] },
   kite: { 0: [9, -19], 1: [-10, -19], 2: [10, -19], 3: [9, -19] },
+  /** Where the fuse of a rocket hangs. */
+  fuse: { 0: [10.5, -25], 1: [-10.5, -25], 2: [10.5, -25], 3: [10.5, -25] },
   sparkler: { 0: [15, -34], 1: [-15, -31], 2: [15, -31], 3: [15, -34] },
 } as const
 
@@ -362,6 +381,10 @@ function hold(
       up()
       line(g, aside ? 9 : 10, -20, sx - 0.5, sy, 0.5, GREY)
       if (!on) R(g, sx - 0.5, sy, 1, 5, '#6b5a50')
+      break
+    case 'rocket':
+      up()
+      rocket(g, 10.5, -37)
       break
     case 'whistle': {
       // In the mouth, or on a ribbon in front of the chest.

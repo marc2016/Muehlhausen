@@ -1145,6 +1145,12 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
         if kind == "spring":
             things.append([kind, round(x, 2), round(y + 2.6, 2)])
         else:  # The wall stands behind the end; from its back only the top shows.
+            # Where a path passes, it stands a bit further back, so that nobody is stopped.
+            for _ in range(6):
+                foot = ground[int(y - 0.8):int(y) + 1, int(x - 1.6):int(x + 1.6) + 1]
+                if not np.isin(foot, [G["path"], G["planks"]]).any():
+                    break
+                x, y = x - u * 0.5, y - v * 0.5
             things.append([kind if v > -0.5 else "culvert_back", round(x - u * 0.6, 2), round(y - v * 0.6 + 0.3, 2)])
         blocked[int(y) - 4:int(y) + 4, int(x) - 4:int(x) + 5] = True
 

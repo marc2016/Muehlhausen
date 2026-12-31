@@ -63,3 +63,43 @@ While the player has an errand, both maps SHALL mark its goal. A goal outside th
 #### Scenario: Errand done
 - **WHEN** the player hands over what they carry
 - **THEN** the arrow disappears
+
+### Requirement: Maps mark points of interest
+Both maps SHALL mark the points of interest of the village with a sign for their kind, at a size that can be recognised on phones. The large map SHALL list them by name and SHALL name the one that is touched.
+
+#### Scenario: See what there is
+- **WHEN** a player opens the large map on a phone
+- **THEN** signs show the shop, the fire station, the sports grounds, the bus stops and the other places
+
+#### Scenario: Touch a sign
+- **WHEN** a player touches the map close to a sign
+- **THEN** the name of that place is shown and it is chosen
+
+### Requirement: Maps show the way
+While the player is led somewhere, both maps SHALL show the rest of the way as a line and mark its goal. A goal outside the mini map SHALL appear at the edge in its direction.
+
+#### Scenario: Look at the way
+- **WHEN** a player who is led somewhere opens the large map
+- **THEN** a line leads from the player to the goal
+
+### Requirement: Players choose what the maps show
+The large map SHALL have a filter that shows or hides the points of interest and each kind of vehicle, among them police, fire engines, ambulances, buses, cars and the post, on both maps. At first the points of interest SHALL be shown and no vehicles. The choice SHALL be kept in the browser.
+
+#### Scenario: First look
+- **WHEN** a player who has never used the filter opens the map
+- **THEN** no vehicles are marked
+
+#### Scenario: Look for the police
+- **WHEN** a player switches on "Polizei"
+- **THEN** both maps mark all police vehicles, and the marks move along with them
+
+#### Scenario: Come back later
+- **WHEN** a player reloads the game after switching on "Polizei"
+- **THEN** the police vehicles are still marked
+
+### Requirement: Vehicles on the map can be chosen
+A tap on a vehicle on the large map SHALL choose it, and the choice SHALL stay with it while it moves. The player SHALL then be able to be led there, and an admin to jump there.
+
+#### Scenario: Jump to the fire engine
+- **WHEN** an admin taps the fire engine on the map and then "Springen"
+- **THEN** the character stands beside the fire engine

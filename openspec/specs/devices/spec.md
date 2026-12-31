@@ -146,6 +146,25 @@ If the player has worms, casting the line SHALL use one up, and a fish SHALL the
 - **WHEN** the player casts the line with worms in the bag
 - **THEN** the game says so, and there is one worm less
 
+### Requirement: Rocket
+
+The bag SHALL offer rockets and say how many there are. Using one SHALL light its fuse, and then it SHALL rise from the hand, burst above the player and light up the night. Every player SHALL have 10 rockets to begin with, and the number SHALL be kept with the saved game. Other players nearby SHALL see the rocket too.
+
+#### Scenario: Fire a rocket
+
+- **WHEN** the player has the rocket in hand and presses the button for the device
+- **THEN** the fuse burns down, the rocket rises and bursts, and there is one less in the bag
+
+#### Scenario: No rockets left
+
+- **WHEN** the player has fired the last rocket and presses the button again
+- **THEN** the game says that there are none left
+
+#### Scenario: Get into a car
+
+- **WHEN** the player gets into a car while the fuse burns
+- **THEN** the rocket does not rise and stays in the bag
+
 ### Requirement: Skateboard and inline skates
 The bag SHALL always hold a skateboard and inline skates. With one of them in hand, the button of the device SHALL let the player get on anywhere outside where there is room. After getting off, it SHALL be back in the bag and nothing SHALL stay on the map.
 

@@ -1,4 +1,6 @@
 import { rgb, SEASONS } from './art'
+import type { Ride } from '../navigation/filter'
+import { badge, BADGE, type Place } from '../navigation/places'
 import { CROPS, type GameMap, M } from './map'
 
 /** Metres for one pixel of the overview. */
@@ -12,15 +14,31 @@ const WATER = '#4fa3d2',
   MARK = '#e0261b',
   GUEST = '#28a0a0',
   GOAL = '#ffd23e',
-  POST = '#ffcc00'
+  /** Where the player is led, and the way there. */
+  AIM = '#4aa3ff',
+  WAY = '#2456c8',
+  CAR = '#ff9ad5',
+  BIKE = '#7af0d0'
 /** The button on the mini map, as in the style sheet. */
 const CORNER = 28
 
-/** Who or what else is on the map, in units: another player, the post, the player's camp or the goal of an errand. */
+/**
+ * Who or what else is on the map, in units: another player, the player's camp,
+ * the goal of an errand or the place to which the player is led.
+ */
 export interface Sign {
-  kind: 'guest' | 'post' | 'camp' | 'goal'
+  kind: 'guest' | 'camp' | 'goal' | 'aim'
   x: number
   y: number
+}
+
+/** What the maps show besides the village itself. */
+export interface Shows {
+  signs: readonly Sign[]
+  places: readonly Place[]
+  rides: readonly Ride[]
+  /** The rest of the way on which the player is led. */
+  way: readonly { x: number; y: number }[]
 }
 
 /** The whole village from above, four bytes for each pixel. */
@@ -135,10 +153,15 @@ export function mark(
 }
 
 /** An arrow whose tip is at a place. */
-function arrow(c: CanvasRenderingContext2D, x: number, y: number) {
+function arrow(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  colour: string,
+) {
   for (const [fill, r] of [
     ['#4a2410', 5],
-    [GOAL, 3],
+    [colour, 3],
   ] as const) {
     c.fillStyle = fill
     const tip = y - (5 - r)
@@ -168,16 +191,26 @@ interface View {
   h: number
   /** The size of the button in the upper right corner that hides a part of it. */
   corner?: number
+  /** How many pixels of the view a pixel of the overview takes; 1 if left out. */
+  scale?: number
 }
+
+/** Where a place, given in units, is in a view. */
+const inView = (
+  { x, y }: { x: number; y: number },
+  { left, top, scale = 1 }: View,
+) => ({
+  u: Math.floor((x / M / SCALE) * scale) - left,
+  v: Math.floor((y / M / SCALE) * scale) - top,
+})
 
 /**
  * Where a sign appears in a view that begins at `left` and `top`, or null if it is outside.
  * A goal outside is shown at the edge, in the direction in which it lies.
  */
-export function place({ kind, x, y }: Sign, view: View) {
-  const u = Math.floor(x / M / SCALE) - view.left,
-    v = Math.floor(y / M / SCALE) - view.top
-  if (kind !== 'goal')
+export function place(sign: Sign, view: View) {
+  const { u, v } = inView(sign, view)
+  if (sign.kind !== 'goal' && sign.kind !== 'aim')
     return u < 0 || v < 0 || u >= view.w || v >= view.h ? null : { x: u, y: v }
   // The whole arrow is to be seen.
   const at = {
@@ -189,30 +222,71 @@ export function place({ kind, x, y }: Sign, view: View) {
   return at
 }
 
-/** Draws the signs, the players above the post and the goal above all. */
+/** Draws the way, the places and the signs, the goals above all. */
 export function drawSigns(
   c: CanvasRenderingContext2D,
-  signs: readonly Sign[],
+  { signs, places, rides, way }: Shows,
   view: View,
 ) {
-  for (const kind of ['post', 'camp', 'guest', 'goal'] as const)
+  if (way.length > 1) {
+    c.beginPath()
+    for (const p of way) {
+      const { u, v } = inView(p, view)
+      c.lineTo(u + 0.5, v + 0.5)
+    }
+    c.lineJoin = 'round'
+    for (const [colour, wide] of [
+      ['#fff', 5],
+      [WAY, 3],
+    ] as const) {
+      c.strokeStyle = colour
+      c.lineWidth = wide
+      c.stroke()
+    }
+  }
+  for (const p of places) {
+    const { u, v } = inView(p, view)
+    if (u > -BADGE && v > -BADGE && u < view.w + BADGE && v < view.h + BADGE)
+      c.drawImage(badge(p.kind), u - BADGE / 2, v - BADGE / 2)
+  }
+  const dots = rides.filter((r) => r.kind === 'car' || r.kind === 'bike')
+  for (const p of [...dots, ...rides.filter((r) => !dots.includes(r))]) {
+    const { u, v } = inView(p, view)
+    if (u < -BADGE || v < -BADGE || u > view.w + BADGE || v > view.h + BADGE)
+      continue
+    if (p.kind !== 'car' && p.kind !== 'bike') {
+      c.drawImage(badge(p.kind, '#fff'), u - BADGE / 2, v - BADGE / 2)
+      continue
+    }
+    // There are so many of these that a dot has to do.
+    c.fillStyle = '#4a2410'
+    c.fillRect(u - 2, v - 2, 5, 5)
+    c.fillStyle = p.kind === 'car' ? CAR : BIKE
+    c.fillRect(u - 1, v - 1, 3, 3)
+  }
+  for (const kind of ['camp', 'guest', 'goal', 'aim'] as const)
     for (const sign of signs) {
       const at = sign.kind === kind && place(sign, view)
       if (!at) continue
-      if (kind === 'goal') arrow(c, at.x, at.y)
+      if (kind === 'goal') arrow(c, at.x, at.y, GOAL)
+      else if (kind === 'aim') arrow(c, at.x, at.y, AIM)
       else if (kind === 'camp') tent(c, at.x, at.y)
-      else mark(c, at.x, at.y, kind === 'post' ? POST : GUEST)
+      else mark(c, at.x, at.y, GUEST)
     }
 }
 
-/** Tells whether signs have moved on the map. */
-export const trace = (signs: readonly Sign[]) =>
-  signs
+/** Tells whether signs or the way have changed on the map. */
+export const trace = ({ signs, places, rides, way }: Shows) =>
+  [
+    ...signs,
+    ...rides,
+    ...way.slice(0, 1).map((p) => ({ kind: way.length, ...p })),
+  ]
     .map(
       ({ kind, x, y }) =>
         `${kind}${Math.floor(x / M / SCALE)},${Math.floor(y / M / SCALE)}`,
     )
-    .join()
+    .join() + places.length
 
 /** Where a view of `size` pixels begins, so that `at` is in its middle but nothing beyond `all` shows. */
 export function begin(at: number, size: number, all: number) {
@@ -232,7 +306,7 @@ export class MiniMap {
   }
 
   /** Shows the surroundings of a place, given in units, and what else is there. */
-  show(map: GameMap, x: number, y: number, signs: readonly Sign[]) {
+  show(map: GameMap, x: number, y: number, shows: Shows) {
     const { canvas } = this
     if (this.drawn !== map.season) {
       this.whole = picture(map)
@@ -245,7 +319,7 @@ export class MiniMap {
       h = canvas.clientHeight,
       u = Math.floor(x / M / SCALE),
       v = Math.floor(y / M / SCALE),
-      seen = `${u},${v},${w},${h},${trace(signs)}`
+      seen = `${u},${v},${w},${h},${trace(shows)}`
     if (!w || !h || seen === this.seen) return
     this.seen = seen
     canvas.width = w
@@ -254,7 +328,7 @@ export class MiniMap {
       top = begin(v, h, whole.height),
       c = canvas.getContext('2d')!
     c.drawImage(whole, -left, -top)
-    drawSigns(c, signs, { left, top, w, h, corner: CORNER })
+    drawSigns(c, shows, { left, top, w, h, corner: CORNER })
     mark(c, u - left, v - top)
   }
 }
