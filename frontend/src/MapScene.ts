@@ -14,6 +14,7 @@ import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import type { Sign } from './map/minimap'
 import { fits, type Walker, walk } from './map/player'
 import { reduce } from './map/reduce'
+import { Snow, snowfall } from './map/snow'
 import { TextureStore } from './map/textures'
 import { Undergrowth } from './map/undergrowth'
 import { PX, type Zoom, zooms } from './map/zoom'
@@ -26,6 +27,8 @@ import { Play } from './play/play'
 import { Ears, HORNS } from './sound/ears'
 import type { Effect } from './sound/effects'
 import { sound } from './sound/sound'
+import { Fields } from './farm/fields'
+import { FieldsView } from './farm/view'
 import { FONT } from './TitleScene'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
@@ -43,6 +46,16 @@ interface Shown {
   canvas: Canvas
   image: GameObjects.Image
   coarse: number
+}
+
+/** What the button for a machine says. */
+const LEVER = {
+  lower: 'Senken',
+  raise: 'Anheben',
+  unfold: 'Ausklappen',
+  fold: 'Einklappen',
+  on: 'Einschalten',
+  off: 'Ausschalten',
 }
 
 /** What the button for the horn says where it is not a horn. */
@@ -89,9 +102,14 @@ export class MapScene extends Scene {
   private readonly fireworks = new Fireworks(Math.random, (what, x) =>
     sound.effect(what, 0.6, ((x - this.view.x) / this.view.w) * 1.4 - 0.7),
   )
+  private readonly snow = new Snow()
+  private snowing = 0
+  private flakes!: GameObjects.Graphics
   private dark!: GameObjects.Rectangle
   private glow!: GameObjects.Graphics
   private current!: GameObjects.Graphics
+  private fields!: Fields
+  private fieldsView!: FieldsView
   private steps: Zoom[] = [{ coarse: 1, size: 1 }]
   /** Which of the steps is shown; 0 is the nearest. */
   private step = 0
@@ -142,8 +160,15 @@ export class MapScene extends Scene {
     for (const d of this.map.bridge()) this.showItem(d)
     this.current = this.add.graphics().setDepth(-0.5)
     this.showOverview()
-    this.undergrowth = new Undergrowth(this, this.store, this.map)
+    this.undergrowth = new Undergrowth(
+      this,
+      this.store,
+      this.map,
+      (x, y) => this.fields.at(x, y).soil !== 'none',
+    )
     this.fleet = new Fleet(this, this.store, this.map, world)
+    this.fields = new Fields(this.map)
+    this.fieldsView = new FieldsView(this, this.store, this.fields)
     this.life = new Life(this.map, this.fleet)
     this.ears = new Ears(sound, this.map)
     sound.play(this.moment.season)
@@ -153,6 +178,7 @@ export class MapScene extends Scene {
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(2e6)
+    this.flakes = this.add.graphics().setDepth(2e6 + 0.5)
     this.glow = this.add
       .graphics()
       .setDepth(2e6 + 1)
@@ -165,6 +191,7 @@ export class MapScene extends Scene {
     this.input.keyboard!.on('keydown-SPACE', this.jump, this)
     this.input.keyboard!.on('keydown-H', this.horn, this)
     this.input.keyboard!.on('keydown-L', this.flash, this)
+    this.input.keyboard!.on('keydown-G', this.lever, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
     this.hud = createHud(this.help(), (by) => this.zoom(by))
@@ -227,6 +254,7 @@ export class MapScene extends Scene {
     this.walkers = this.others.at(performance.now())
     this.drawGuests()
     this.follow()
+    this.workFields(time)
     this.fleet.draw(this.view, this.coarse)
     this.drawLiving(this.life.view())
     this.drawGround()
@@ -239,6 +267,7 @@ export class MapScene extends Scene {
       this.coarse,
       this.man,
     )
+    this.drawSnow(delta)
     this.drawLights(delta)
     this.hud.around(this.map, this.man.x, this.man.y, this.signs())
   }
@@ -248,7 +277,9 @@ export class MapScene extends Scene {
     if (time < this.nextLook) return
     this.nextLook = time + 1000
     const before = this.moment
-    this.moment = momentOf(this.clock())
+    const now = this.clock()
+    this.moment = momentOf(now)
+    this.snowing = snowfall(now)
     const { season, advent, greeting } = this.moment
     this.hud!.day(SEASONS[season].n, greeting)
     sound.play(season)
@@ -262,6 +293,17 @@ export class MapScene extends Scene {
     this.ground.clear()
     this.things.clear()
     this.placed.x = Infinity
+  }
+
+  /** Machines leave their traces, and vehicles roll bales away. */
+  private workFields(time: number) {
+    const { fields, fleet } = this
+    fields.update(fleet.working())
+    if (fleet.driven) {
+      const { size } = fleet.driven
+      fields.push(fleet.driven, size.length, size.width)
+    }
+    this.fieldsView.draw(this.view, this.coarse, this.moment.season, time)
   }
 
   /** The light that moves with the water of the streams. */
@@ -286,6 +328,23 @@ export class MapScene extends Scene {
             1,
           )
       },
+    )
+  }
+
+  /** Falling snow, and the duller light that comes with it. */
+  private drawSnow(delta: number) {
+    const { view, flakes, snowing, moment } = this
+    flakes.clear()
+    if (!snowing) return
+    const grain = this.steps[0].size / this.cameras.main.zoom
+    flakes
+      .fillStyle(0x4d6285, 0.2 * snowing * (1 - moment.night))
+      .fillRect(view.x * PX, view.y * PX, view.w * PX, view.h * PX)
+    this.snow.update(Math.min(0.1, delta / 1000), view, grain)
+    this.snow.draw(view, grain, snowing, 1 / PX, (x, y, w, h, colour, alpha) =>
+      flakes
+        .fillStyle(colour, alpha * (1 - 0.4 * moment.night))
+        .fillRect(this.snap(x), this.snap(y), w * PX, h * PX),
     )
   }
 
@@ -381,6 +440,9 @@ export class MapScene extends Scene {
         button: 'L1',
         run: () => this.couple(),
       })
+    const { lever } = fleet
+    if (lever)
+      list.push({ label: LEVER[lever], button: 'A', run: () => this.lever() })
     const horn = fleet.driven && HORNS[fleet.driven.kind]
     if (horn)
       list.push({
@@ -442,6 +504,10 @@ export class MapScene extends Scene {
 
   private jump() {
     this.fleet.jump()
+  }
+
+  private lever() {
+    if (this.fleet.pullLever()) sound.effect('couple')
   }
 
   private flash() {
@@ -507,14 +573,22 @@ export class MapScene extends Scene {
     if (driven) {
       const { light } = KINDS[driven.kind].size as Drive
       const more = touch
-        ? { tractor: ' Anhänger: rückwärts heranfahren' }
+        ? {
+            tractor: ' Anhänger: rückwärts heranfahren',
+            giant: ' Geräte: rückwärts heranfahren',
+          }
         : {
             tractor:
-              '. F: Anhänger an- und abhängen, rückwärts heranfahren. H: hupen',
+              '. F: Anhänger an- und abhängen, rückwärts heranfahren. G: Gerät senken. H: hupen',
+            giant:
+              '. F: Gerät an- und abhängen, rückwärts heranfahren. G: senken',
+            chopper: '. G: Vorsatz heben und senken. H: hupen',
+            beet: '. G: Vorsatz heben und senken. H: hupen',
+            telehandler: '. H: hupen',
             skateboard: '. Leertaste: springen',
             bicycle: '. H: klingeln',
             car: '. H: hupen',
-            combine: '. H: hupen',
+            combine: '. G: Vorsatz heben und senken. H: hupen',
             bus: '. H: hupen',
             fire: '. L: Blaulicht. H: Martinshorn',
           }
@@ -906,6 +980,7 @@ export class MapScene extends Scene {
     this.input.keyboard?.off('keydown-SPACE', this.jump, this)
     this.input.keyboard?.off('keydown-H', this.horn, this)
     this.input.keyboard?.off('keydown-L', this.flash, this)
+    this.input.keyboard?.off('keydown-G', this.lever, this)
     this.ears.leave()
     this.play.close()
     this.online?.close()

@@ -26,3 +26,7 @@ Grasses and flowers near the player SHALL sway in the wind and give way when the
 #### Scenario: Walk through tall grass
 - **WHEN** a player walks through tall grass
 - **THEN** the grass beside the player bends aside
+
+#### Scenario: Mow a meadow
+- **WHEN** a machine mows or ploughs a place
+- **THEN** no grass or flower stands there any more

@@ -26,6 +26,13 @@ export const MATERIALS: Record<string, Tones> = {
   lamp: ['#fff6cf', '#ffe695', '#e8c566'],
   rear: ['#ee6a4a', '#d2342c', '#9c221f'],
   white: ['#ffffff', '#ecece4', '#bfc3c4'],
+  tube: ['#5a5866', '#3a3844', '#2a2832'],
+  spray: ['#d8f2fa', '#c4eaf6', '#a8dcec'],
+  dung: ['#7a5232', '#60402a', '#46301f'],
+  grass: ['#8cc152', '#6fa53f', '#4f8230'],
+  herb: ['#6fa53f', '#558a34', '#3f6d28'],
+  beet: ['#f0dcc0', '#dcc0a0', '#b8987a'],
+  dirt: ['#8a6242', '#6e4c32', '#523824'],
   shade: ['#b4b8c0', '#8f949e', '#737883'],
   plate: ['#ffffff', '#f4f4ee', '#d5d5cc'],
   shirt: ['#ee7a60', '#e0563f', '#b03f2e'],
@@ -53,6 +60,13 @@ interface Grid {
   cells: Uint8Array
   names: string[]
 }
+
+/** After so many steps a way from `at` comes into the range up to `end` ... */
+const enter = (at: number, step: number, end: number) =>
+  step ? Math.floor((step > 0 ? -at : end - at) / step) : 0
+/** ... and after so many it is out of it. */
+const leave = (at: number, step: number, end: number) =>
+  step ? Math.ceil((step > 0 ? end - at : -at) / step) + 1 : Infinity
 
 /** Half-unit cells, because the art has two pixels per unit. */
 function bake(model: Model): Grid {
@@ -127,9 +141,14 @@ export function paint(
         o = (j * w + i) * 4
       // One step down is one step to the north; so the line of sight goes on.
       const Y = j + 0.5 - reach - 1
-      let across = X * c + Y * s + nx / 2,
-        along = Y * c - X * s + ny / 2
-      for (let k = nz - 1; k >= 0; k--, across -= s, along -= c) {
+      const right = X * c + Y * s + nx / 2,
+        down = Y * c - X * s + ny / 2,
+        first = Math.max(0, enter(right, -s, nx), enter(down, -c, ny)),
+        last = Math.min(nz, leave(right, -s, nx), leave(down, -c, ny))
+      for (let t = first; t < last; t++) {
+        const k = nz - 1 - t,
+          across = right - t * s,
+          along = down - t * c
         if (across < 0 || along < 0 || across >= nx || along >= ny) continue
         const u = across | 0,
           v = along | 0,
@@ -147,9 +166,14 @@ export function paint(
       const du = -0.7 * c - 0.4 * s,
         dv = 0.7 * s - 0.4 * c,
         ground = j + 0.5 - nz - reach
-      let su = X * c + ground * s + nx / 2,
-        sv = ground * c - X * s + ny / 2
-      for (let k = 0; k < nz; k += 2, su += du, sv += dv) {
+      const left = X * c + ground * s + nx / 2,
+        top = ground * c - X * s + ny / 2,
+        from = Math.max(0, enter(left, du, nx), enter(top, dv, ny)),
+        to = Math.min(nz / 2, leave(left, du, nx), leave(top, dv, ny))
+      for (let n = from; n < to; n++) {
+        const k = n * 2,
+          su = left + n * du,
+          sv = top + n * dv
         if (su < 0 || sv < 0 || su >= nx || sv >= ny) continue
         if (cells[(k * ny + (sv | 0)) * nx + (su | 0)]) {
           dark.data.set([26, 32, 64, 62], o)

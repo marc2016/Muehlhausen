@@ -25,6 +25,8 @@ export class Undergrowth {
   private readonly scene: Scene
   private readonly store: TextureStore
   private readonly map: GameMap
+  /** Has a machine mown or ploughed this place? */
+  private readonly cut: (x: number, y: number) => boolean
   private chunks = new Map<string, Plant[]>()
   private readonly shown = new Map<Plant, Shown>()
   /** Images that are not in use at the moment. */
@@ -40,10 +42,16 @@ export class Undergrowth {
   private last = { x: Infinity, y: 0, w: 0, coarse: 0 }
   private frame = 0
 
-  constructor(scene: Scene, store: TextureStore, map: GameMap) {
+  constructor(
+    scene: Scene,
+    store: TextureStore,
+    map: GameMap,
+    cut: (x: number, y: number) => boolean = () => false,
+  ) {
     this.scene = scene
     this.store = store
     this.map = map
+    this.cut = cut
     this.air = scene.add.graphics().setDepth(1.5e6)
   }
 
@@ -180,6 +188,7 @@ export class Undergrowth {
     let n = 0
     for (const [p, shown] of this.shown) {
       if (n++ % 4 !== turn || WOODY.has(p.name)) continue
+      shown.image.setVisible(!this.cut(p.x, p.y))
       const dx = p.x - man.x,
         gust =
           Math.sin(seconds * 1.7 - p.x * 0.03 + p.y * 0.012) +
