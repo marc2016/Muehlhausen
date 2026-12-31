@@ -23,7 +23,7 @@ import { inBloom, plant, type PlantName } from '../map/plants'
 import { Snow, snowfall } from '../map/snow'
 import { type Light, sunHeight } from '../map/sun'
 import { TextureStore } from '../map/textures'
-import { bird, type BirdName } from '../map/wildlife'
+import { bird, type BirdName } from '../map/birds'
 import {
   cloud,
   glow,

@@ -1,9 +1,11 @@
 import { Cat, Cow, Dog, Frog, Horse, Mouse } from '../map/animals'
+import { Bird, type BirdName } from '../map/birds'
 import type { Moment } from '../map/calendar'
 import type { Creature } from '../map/creatures'
 import { GameMap, M } from '../map/map'
 import { jumping, type Walker } from '../map/player'
 import type { Trains } from '../map/trains'
+import { Hen } from '../map/wildlife'
 import type { KindName } from '../vehicles/kinds'
 import type { Vehicle } from '../vehicles/parked'
 import type { Effect } from './effects'
@@ -41,6 +43,15 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   beet: 'deepHorn',
   telehandler: 'horn',
   bicycle: 'bell',
+}
+
+/** What birds call, and how many seconds pass between the calls of one of them. */
+const CALLS: Partial<Record<BirdName, [Effect, number]>> = {
+  crow: ['caw', 45],
+  raven: ['caw', 30],
+  magpie: ['caw', 60],
+  pigeon: ['coo', 40],
+  stork: ['clatter', 25],
 }
 
 /** On what the player walks. */
@@ -202,6 +213,13 @@ export class Ears {
     else if (c instanceof Cat && (spoke || calls(25))) voice = 'meow'
     else if (c instanceof Horse && (spoke || calls(50))) voice = 'neigh'
     else if (c instanceof Mouse && spoke) voice = 'squeak'
+    else if (c instanceof Hen) {
+      if (c.rooster ? spoke : calls(30)) voice = c.rooster ? 'crow' : 'cluck'
+    } else if (c instanceof Bird) {
+      const [call, every] = CALLS[c.name] ?? []
+      if (c.name === 'owl' && spoke) voice = 'hoot'
+      else if (call && calls(every!)) voice = call
+    }
     if (voice)
       this.sound.effect(voice, (1 - far / VOICE) ** 1.5, (c.x - man.x) / VOICE)
   }

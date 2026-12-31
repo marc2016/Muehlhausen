@@ -334,6 +334,97 @@ export const EFFECTS = {
         pitch: [2900, 3700, 3100],
       })
   },
+  caw: (kit) => {
+    const low = vary(0.12)
+    for (const after of [0, 0.32]) {
+      tone(kit, {
+        after,
+        long: 0.24,
+        rise: 0.02,
+        volume: 0.14,
+        type: 'sawtooth',
+        pitch: [620 * low, 540 * low, 430 * low],
+        dull: 2000,
+      })
+      hiss(kit, {
+        after,
+        long: 0.22,
+        volume: 0.12,
+        filter: 'bandpass',
+        hertz: [1500 * low],
+      })
+    }
+  },
+  coo: (kit) => {
+    for (const [after, long, hertz] of [
+      [0, 0.18, 410],
+      [0.24, 0.42, 480],
+      [0.72, 0.26, 400],
+    ])
+      tone(kit, {
+        after,
+        long,
+        rise: 0.05,
+        volume: 0.16,
+        pitch: [hertz * 0.94, hertz, hertz * 0.9],
+      })
+  },
+  hoot: (kit) => {
+    for (const [after, long] of [
+      [0, 0.45],
+      [0.75, 0.12],
+      [0.95, 0.8],
+    ])
+      tone(kit, {
+        after,
+        long,
+        rise: 0.06,
+        volume: 0.24,
+        pitch: [360, 400, 370],
+      })
+  },
+  /** A stork clatters with its beak. */
+  clatter: (kit) => {
+    for (let i = 0; i < 16; i++)
+      hiss(kit, {
+        after: i * (0.075 - i * 0.0015),
+        long: 0.03,
+        volume: 0.34,
+        filter: 'bandpass',
+        hertz: [1500 + (i % 2) * 250],
+        sharp: 3,
+      })
+  },
+  cluck: (kit) => {
+    for (const after of [0, 0.17, 0.38])
+      tone(kit, {
+        after,
+        long: 0.08,
+        rise: 0.01,
+        volume: 0.1,
+        type: 'sawtooth',
+        pitch: [520 * vary(0.1), 780, 460],
+        dull: 1700,
+      })
+  },
+  /** Kikeriki */
+  crow: (kit) => {
+    for (const [after, long, hertz] of [
+      [0, 0.13, 620],
+      [0.17, 0.13, 780],
+      [0.34, 0.16, 900],
+      [0.54, 0.8, 1040],
+    ])
+      tone(kit, {
+        after,
+        long,
+        rise: 0.03,
+        volume: 0.13,
+        type: 'sawtooth',
+        pitch: [hertz * 0.9, hertz, hertz * 0.96, hertz * 0.7],
+        dull: 2600,
+      })
+  },
   bird: (kit) => {
     const high = 2600 + Math.random() * 1500,
       times = 2 + Math.floor(Math.random() * 4),

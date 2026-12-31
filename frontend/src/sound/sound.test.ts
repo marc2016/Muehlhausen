@@ -1,9 +1,11 @@
 import { expect, test } from 'vitest'
 
 import { Cat, Dog, Horse, Mouse } from '../map/animals'
+import { Bird, Percher } from '../map/birds'
 import { momentOf } from '../map/calendar'
 import { type Creature, HEART } from '../map/creatures'
 import { GameMap, M } from '../map/map'
+import { Hen } from '../map/wildlife'
 import { fall, jump, jumping, type Walker } from '../map/player'
 import type { Vehicle } from '../vehicles/parked'
 import { Ears, footOf, ground, streamAt } from './ears'
@@ -33,7 +35,7 @@ const map = {
   edge: () => 9,
 } as unknown as GameMap
 
-function listen() {
+function listen(luck = 0.5) {
   const heard: string[] = [],
     engine: (string | null)[] = [],
     sound = {
@@ -41,7 +43,7 @@ function listen() {
       motor: (kind: string | null) => engine.push(kind),
       stream: () => {},
     } as unknown as Sound
-  return { heard, engine, ears: new Ears(sound, map, () => 0.5) }
+  return { heard, engine, ears: new Ears(sound, map, () => luck) }
 }
 const man = { x: 200, y: 200, side: 0 as const, step: 0 }
 
@@ -174,6 +176,26 @@ test.each([
   look()
 
   expect(heard).toEqual([voice])
+})
+
+test('ravens caw, an owl hoots and the rooster crows', () => {
+  const call = (Kind: { prototype: object }, traits: object, words: string) => {
+    const { heard, ears } = listen(0),
+      one = Object.assign(Object.create(Kind.prototype) as Creature, {
+        x: 210,
+        y: 200,
+        gone: false,
+        words,
+        ...traits,
+      })
+    ears.update(1e-9, man, { driven: null, jumping: false }, [one], summer)
+    return heard
+  }
+  expect(call(Bird, { name: 'raven' }, '')).toEqual(['caw'])
+  expect(call(Percher, { name: 'owl' }, 'Schuhu!')).toEqual(['hoot'])
+  expect(call(Percher, { name: 'owl' }, '')).toEqual([])
+  expect(call(Hen, { coat: 3 }, 'Kikeriki!')).toEqual(['crow'])
+  expect(call(Hen, { coat: 0 }, '')).toEqual(['cluck'])
 })
 
 test('a train gets louder as it comes near, and whistles', () => {

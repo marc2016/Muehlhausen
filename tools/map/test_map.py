@@ -115,6 +115,11 @@ class MapTest(unittest.TestCase):
         start = world["start"]
         self.assertTrue(build_map.on_foot((start["x"], start["y"]), self.map["taken"], world["barriers"])[y + 2, x])
 
+    def test_storks_have_a_nest_on_a_meadow(self):
+        [(_, x, y)] = [t for t in self.map["world"]["things"] if t[0] == "stork_nest"]
+        self.assertTrue((self.map["ground"][y - 3:y + 4, x - 3:x + 4] == build_map.G["meadow"]).all())
+        self.assertLess(math.dist((x, y), (self.map["world"]["start"]["x"], self.map["world"]["start"]["y"])), 400)
+
     def test_turning_circles_are_round(self):
         for x, y, r in build_map.islands():
             ground = self.map["ground"]

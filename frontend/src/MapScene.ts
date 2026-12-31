@@ -309,6 +309,7 @@ export class MapScene extends Scene {
     this.fleet = new Fleet(this, this.store, this.map, world)
     this.fields = new Fields(this.map)
     this.fieldsView = new FieldsView(this, this.store, this.fields)
+    this.map.setNight(this.moment.night > 0.5)
     this.life = new Life(this.map, this.fleet)
     this.trains = new Trains(this.map)
     this.ears = new Ears(sound, this.map)
