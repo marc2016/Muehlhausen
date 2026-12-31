@@ -8,6 +8,7 @@ import type { Canvas } from '../map/art'
 import { addTile } from '../menu/tiles'
 import type { Game } from './game'
 import { FOODS } from './pantry'
+import { TREASURES, unearthed } from '../marks/treasures'
 import { EACH } from './spots'
 import { FINDS, picture, type Thing } from './things'
 
@@ -90,6 +91,10 @@ export function createPanel(actions: Actions): Panel {
       <strong>Fundstücke</strong>
       <ul class="play-finds"></ul>
       <details>
+        <summary class="play-dug"></summary>
+        <ul class="play-treasures"></ul>
+      </details>
+      <details>
         <summary class="play-caught"></summary>
         <ul class="play-catches"></ul>
       </details>
@@ -165,7 +170,8 @@ export function createPanel(actions: Actions): Panel {
       }),
     )
     const { foods, wood } = stores(game)
-    get('.play-wood').textContent = `Feuerholz: ${wood}`
+    get('.play-wood').textContent =
+      `Feuerholz: ${wood}. Würmer: ${game.worms ?? 0}`
     get('.play-pantry').textContent = `Vorrat: ${foods.length} Lebensmittel`
     get('.play-foods').replaceChildren(
       ...foods.map((food) => {
@@ -173,6 +179,19 @@ export function createPanel(actions: Actions): Panel {
           text = document.createElement('span')
         text.textContent = `${FOODS[food]} ${game.pantry![food]}`
         row.append(copy(foodIcon(food), 1), text)
+        return row
+      }),
+    )
+    const dug = unearthed(game)
+    get('.play-dug').textContent =
+      `Schätze: ${dug.reduce((a, b) => a + b, 0)} ausgegraben`
+    get('.play-treasures').replaceChildren(
+      ...TREASURES.map((thing, kind) => {
+        const row = document.createElement('li'),
+          text = document.createElement('span')
+        row.classList.toggle('play-unknown', !dug[kind])
+        text.textContent = dug[kind] ? `${thing.name} ${dug[kind]}` : '???'
+        row.append(icon(thing), text)
         return row
       }),
     )

@@ -1,5 +1,6 @@
 import type { Camp, Pose } from '../camp/camp'
 import type { TimeNews } from '../map/calendar'
+import type { MarkNews } from '../marks/marks'
 import type { GearSeen } from '../gear/gear'
 import type { Side } from '../map/player'
 import { wrap } from '../vehicles/drive'
@@ -75,6 +76,8 @@ export class Connection {
   private readonly signedOut: () => void
   private readonly time?: (news: TimeNews) => void
   private readonly dress?: (all: Dressed[]) => void
+  /** Hears what players change in the village, or null when the connection is lost. */
+  onMarks?: (news: MarkNews | null) => void
   private socket?: WebSocket
   private self: number | null = null
   private sent = { text: '', time: -Infinity }
@@ -125,6 +128,12 @@ export class Connection {
     this.sent = { text, time: now }
   }
 
+  /** Tells the server that the player has changed something in the village. */
+  mark(kind: string, sort: number, x: number, y: number) {
+    if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
+    this.socket.send(JSON.stringify({ type: 'mark', kind, sort, x, y }))
+  }
+
   close() {
     clearTimeout(this.timer)
     const { socket } = this
@@ -152,6 +161,7 @@ export class Connection {
       this.self = null
       this.sent = { text: '', time: -Infinity }
       this.listen(null, null)
+      this.onMarks?.(null)
       if (code === SIGNED_OUT) return this.signedOut()
       this.timer = setTimeout(() => this.open(), this.wait)
       this.wait = Math.min(LONGEST_WAIT, this.wait * 2)
@@ -161,9 +171,11 @@ export class Connection {
   private receive(
     message:
       | { type: string; id?: number; players?: Player[]; looks?: Dressed[] }
+      | (MarkNews & { type: 'marks' })
       | News,
   ) {
     if (isTime(message)) this.time?.(message)
+    else if ('marks' in message) this.onMarks?.(message)
     else if (message.type === 'welcome') {
       this.self = message.id!
       this.wait = 1000

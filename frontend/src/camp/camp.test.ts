@@ -48,6 +48,7 @@ beforeEach(() => {
   const around: Surroundings = {
     // Two trees close to where the tent will stand.
     map: {
+      stage: () => undefined,
       world: {
         things: [
           ['tree', 140, 125],

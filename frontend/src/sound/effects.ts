@@ -489,6 +489,46 @@ export const EFFECTS = {
     })
     tone(kit, { long: 0.14, volume: 0.35, pitch: [420, 180] })
   },
+  chop: (kit) => {
+    tone(kit, { long: 0.1, volume: 0.5, pitch: [320 * vary(0.08), 110] })
+    hiss(kit, {
+      long: 0.06,
+      volume: 0.4,
+      filter: 'bandpass',
+      hertz: [1500 * vary(0.15)],
+    })
+  },
+  timber: (kit) => {
+    for (const after of [0, 0.16, 0.28, 0.4])
+      tone(kit, { after, long: 0.05, volume: 0.25, pitch: [700, 260] })
+    hiss(kit, {
+      after: 0.5,
+      long: 0.7,
+      rise: 0.25,
+      volume: 0.5,
+      filter: 'bandpass',
+      hertz: [1400, 700],
+    })
+    tone(kit, { after: 0.95, long: 0.35, volume: 0.6, pitch: [110, 45] })
+  },
+  dig: (kit) => {
+    hiss(kit, {
+      long: 0.22,
+      rise: 0.05,
+      volume: 0.5,
+      filter: 'bandpass',
+      hertz: [900 * vary(0.15), 400],
+    })
+    tone(kit, { after: 0.05, long: 0.1, volume: 0.25, pitch: [150, 70] })
+  },
+  scrape: (kit) =>
+    hiss(kit, {
+      long: 0.34,
+      rise: 0.12,
+      volume: 0.42,
+      filter: 'bandpass',
+      hertz: [2200 * vary(0.1), 3400],
+    }),
   swish: (kit) =>
     hiss(kit, {
       long: 0.24,

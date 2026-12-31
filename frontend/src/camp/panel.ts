@@ -9,7 +9,7 @@ import { dishIcon } from './food'
 const CROSS =
   '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h2v1h1v1h1v1h2V3h1V2h1V1h2v2h-1v1H9v1H8v2h1v1h1v1h1v2H9v-1H8V9H7V8H5v1H4v1H3v1H1V9h1V8h1V7h1V5H3V4H2V3H1z"/></svg>'
 
-function dialog(title: string, html: string) {
+export function dialog(title: string, html: string) {
   const close = () => it.panel.remove(),
     it = sheet(
       title,

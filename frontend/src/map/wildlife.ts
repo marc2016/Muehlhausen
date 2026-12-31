@@ -554,7 +554,8 @@ export function wildlife(map: GameMap): Home[] {
     if (luck < 0.035)
       others.push({
         ...home,
-        make: (random) => [new Squirrel(map, random, home, 0)],
+        make: (random) =>
+          map.stage(x, y) ? [] : [new Squirrel(map, random, home, 0)],
       })
     else {
       const [name, seat]: [BirdName, number] =
@@ -562,7 +563,7 @@ export function wildlife(map: GameMap): Home[] {
       others.push({
         ...home,
         make: (random) =>
-          map.dark === (name === 'owl')
+          map.dark === (name === 'owl') && !map.stage(x, y)
             ? [new Percher(map, random, home, name, seat)]
             : [],
       })

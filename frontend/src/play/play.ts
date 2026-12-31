@@ -39,7 +39,8 @@ export class Play {
   private readonly saves = new Saves(session.account)
   private readonly panel: Panel
   private readonly spots: Spot[]
-  private readonly doors: Door[]
+  /** The front doors of all homes. */
+  readonly doors: Door[]
   private readonly start: Spot
   private found = new Set<number>()
   private offers: (Errand | null)[] = []

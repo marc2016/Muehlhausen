@@ -12,7 +12,6 @@ import {
   BURNS,
   type Camp,
   findPlace,
-  MOST_WOOD,
   newCamp,
   onLog,
   type Place,
@@ -67,6 +66,8 @@ const FRESH = 300
 /** Firewood lies under trees up to 60 metres from the camp; each has some again after a while. */
 const AROUND = 60 * M
 const REACH = 20
+/** Up to so many pieces are picked up under trees. */
+const GATHERED = 9
 const GROWS = 180
 const TREES = new Set([
   'tree',
@@ -264,7 +265,7 @@ export class Camping {
       now = this.now()
     if (saved.wood < WOOD)
       return around.say(
-        `Dir fehlt Feuerholz (${saved.wood} von ${WOOD}). Such unter den Bäumen in der Nähe.`,
+        `Dir fehlt Feuerholz (${saved.wood} von ${WOOD}). Such unter Bäumen in der Nähe oder fäll einen mit der Axt.`,
       )
     saved.wood -= WOOD
     saved.burns = Math.max(now, saved.burns ?? 0) + BURNS
@@ -275,7 +276,8 @@ export class Camping {
   private tree() {
     const { around, saved } = this,
       { at } = saved
-    if (!at || saved.wood >= MOST_WOOD) return undefined
+    // Whoever wants more has to use the axe.
+    if (!at || saved.wood >= GATHERED) return undefined
     const key = `${at.x},${at.y}`
     if (this.trees.for !== key)
       this.trees = {
@@ -288,7 +290,10 @@ export class Camping {
           .map(([, x, y]) => ({ x: x * M, y: y * M, again: 0 })),
       }
     return this.trees.list.find(
-      (tree) => far(tree, around.man) < REACH && tree.again < this.now(),
+      (tree) =>
+        far(tree, around.man) < REACH &&
+        tree.again < this.now() &&
+        !around.map.stage(tree.x / M, tree.y / M),
     )
   }
 
@@ -297,10 +302,10 @@ export class Camping {
       tree = this.tree()
     if (!tree) return
     tree.again = this.now() + GROWS * 1000
-    saved.wood = Math.min(MOST_WOOD, saved.wood + WOOD)
+    saved.wood = Math.min(GATHERED, saved.wood + WOOD)
     around.keep()
     around.sound('wood')
-    around.say(`Feuerholz gesammelt: ${saved.wood} von ${MOST_WOOD} Stück.`)
+    around.say(`Feuerholz gesammelt: ${saved.wood} von ${GATHERED} Stück.`)
   }
 
   private choose(fire: boolean) {

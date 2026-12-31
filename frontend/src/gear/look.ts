@@ -41,6 +41,46 @@ function net(g: Ctx, x: number, y: number, big = 1) {
   }
 }
 
+/** From the grip to the tip of the blade. */
+function shovel(g: Ctx, x0: number, y0: number, x1: number, y1: number) {
+  const long = Math.hypot(x1 - x0, y1 - y0),
+    a = (x1 - x0) / long,
+    b = (y1 - y0) / long
+  line(g, x0, y0, x1 - a * 8, y1 - b * 8, 1.5, LIGHT)
+  line(g, x0 - b * 2.5, y0 + a * 2.5, x0 + b * 2.5, y0 - a * 2.5, 1.5, WOOD)
+  for (let i = 0; i <= 8; i += 0.5) {
+    const w = i > 5 ? (6 * (9.5 - i)) / 9 : 3,
+      x = x1 - a * (8 - i),
+      y = y1 - b * (8 - i)
+    line(g, x - b * w, y + a * w, x + b * w, y - a * w, 1, STEEL)
+    R(g, x - b * w, y + a * w, 1, 1, '#eef1f5')
+    R(g, x + b * w, y - a * w, 1, 1, GREY)
+  }
+}
+
+/** From the end of the handle to the head; `way` is where the blade points. */
+function axe(g: Ctx, x0: number, y0: number, x1: number, y1: number, way = 1) {
+  const long = Math.hypot(x1 - x0, y1 - y0),
+    a = (x1 - x0) / long,
+    b = (y1 - y0) / long
+  line(g, x0, y0, x1, y1, 1.5, LIGHT)
+  line(g, x0, y0, x0 + a * 4, y0 + b * 4, 1.5, WOOD)
+  for (let i = -2; i <= 6; i += 0.5) {
+    const h = i < 1 ? 2 : 2 + (i - 1) * 0.55,
+      x = x1 - a * 2 - b * way * i,
+      y = y1 - b * 2 + a * way * i
+    line(
+      g,
+      x - a * h,
+      y - b * h,
+      x + a * h,
+      y + b * h,
+      1,
+      i > 4.5 ? '#eef1f5' : i < 1 ? '#a02e24' : RED,
+    )
+  }
+}
+
 function kite(g: Ctx, x: number, y: number, r: number) {
   for (let v = -r; v < r * 1.4; v += 0.5) {
     const w = v < 0 ? r * (1 + v / r) : r * (1 - v / (r * 1.4))
@@ -100,6 +140,8 @@ const ICONS: Record<Device, Draw> = {
     net(g, 10, 5)
   },
   kite: (g) => kite(g, 8, 6, 6),
+  shovel: (g) => shovel(g, 2, 2, 13.5, 13.5),
+  axe: (g) => axe(g, 2, 14, 11, 3),
   sparkler: (g) => {
     line(g, 2, 14, 8, 6, 0.5, GREY)
     for (let i = 0; i < 12; i++) {
@@ -229,6 +271,32 @@ function hold(
       } else {
         line(g, aside ? 4 : 8, -14, 18, -33, 1.5, WOOD)
         net(g, 21, -38, 1.5)
+      }
+      break
+    case 'shovel':
+      if (aside) {
+        arm(1, -16, 6, -16)
+        if (on) shovel(g, 4, -22, 21, 2)
+        else shovel(g, 7, -27, 10, -2)
+      } else {
+        arm(5, -17, 8, -16)
+        if (on) shovel(g, 7, -22, side ? 11 : 14, side ? -30 : 5)
+        else shovel(g, 9, -27, 11, -1)
+      }
+      break
+    case 'axe':
+      if (on) {
+        if (aside) {
+          arm(1, -16, 7, -15)
+          axe(g, 5, -13, 20, -15)
+        } else {
+          arm(5, -17, 8, -16)
+          axe(g, 8, -17, side ? 12 : 13, side ? -34 : 0, side ? 1 : -1)
+        }
+      } else {
+        if (aside) arm(1, -16, 7, -18)
+        else arm(5, -17, 8, -18)
+        axe(g, aside ? 8 : 9, -8, aside ? 11 : 12, -27)
       }
       break
     case 'kite':

@@ -1723,6 +1723,18 @@ canvas {
   text-align: left;
 }
 
+.camp-plants {
+  grid-template-columns: 1fr 1fr;
+}
+
+.camp-plants button {
+  gap: 6px;
+  min-width: 0;
+  padding: 4px 6px;
+  font-size: 8px;
+  overflow-wrap: anywhere;
+}
+
 .camp-dishes small {
   display: block;
   font-size: 8px;
