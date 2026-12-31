@@ -14,6 +14,7 @@ import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import type { Sign } from './map/minimap'
 import { fits, type Walker, walk } from './map/player'
 import { reduce } from './map/reduce'
+import { Snow, snowfall } from './map/snow'
 import { TextureStore } from './map/textures'
 import { PX, type Zoom, zooms } from './map/zoom'
 import { FACING } from './notes/note'
@@ -87,6 +88,9 @@ export class MapScene extends Scene {
   private readonly fireworks = new Fireworks(Math.random, (what, x) =>
     sound.effect(what, 0.6, ((x - this.view.x) / this.view.w) * 1.4 - 0.7),
   )
+  private readonly snow = new Snow()
+  private snowing = 0
+  private flakes!: GameObjects.Graphics
   private dark!: GameObjects.Rectangle
   private glow!: GameObjects.Graphics
   private current!: GameObjects.Graphics
@@ -150,6 +154,7 @@ export class MapScene extends Scene {
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(2e6)
+    this.flakes = this.add.graphics().setDepth(2e6 + 0.5)
     this.glow = this.add
       .graphics()
       .setDepth(2e6 + 1)
@@ -229,6 +234,7 @@ export class MapScene extends Scene {
     this.drawGround()
     this.drawCurrent(time)
     this.drawThings(time)
+    this.drawSnow(delta)
     this.drawLights(delta)
     this.hud.around(this.map, this.man.x, this.man.y, this.signs())
   }
@@ -238,7 +244,9 @@ export class MapScene extends Scene {
     if (time < this.nextLook) return
     this.nextLook = time + 1000
     const before = this.moment
-    this.moment = momentOf(this.clock())
+    const now = this.clock()
+    this.moment = momentOf(now)
+    this.snowing = snowfall(now)
     const { season, advent, greeting } = this.moment
     this.hud!.day(SEASONS[season].n, greeting)
     sound.play(season)
@@ -275,6 +283,23 @@ export class MapScene extends Scene {
             1,
           )
       },
+    )
+  }
+
+  /** Falling snow, and the duller light that comes with it. */
+  private drawSnow(delta: number) {
+    const { view, flakes, snowing, moment } = this
+    flakes.clear()
+    if (!snowing) return
+    const grain = this.steps[0].size / this.cameras.main.zoom
+    flakes
+      .fillStyle(0x4d6285, 0.2 * snowing * (1 - moment.night))
+      .fillRect(view.x * PX, view.y * PX, view.w * PX, view.h * PX)
+    this.snow.update(Math.min(0.1, delta / 1000), view, grain)
+    this.snow.draw(view, grain, snowing, 1 / PX, (x, y, w, h, colour, alpha) =>
+      flakes
+        .fillStyle(colour, alpha * (1 - 0.4 * moment.night))
+        .fillRect(this.snap(x), this.snap(y), w * PX, h * PX),
     )
   }
 
