@@ -8,6 +8,14 @@ import type { Lamp } from './darkness'
 import { isPine, treeAt } from './flora'
 import { Gardens } from './garden'
 import { DECOR, SMALL } from './decor'
+import {
+  type Chain,
+  chain,
+  chainOf,
+  festiveLamp,
+  litBush,
+  litPlanter,
+} from './festive'
 import { FARM, type FarmLook, farmBuilding } from './farm'
 import { species } from './foliage'
 import { reduce } from './reduce'
@@ -42,6 +50,10 @@ import {
 import {
   TILES,
   doorsOf,
+  festiveGlow,
+  type Glow,
+  glowsOf,
+  heightOf,
   house,
   type Roof,
   roofOf,
@@ -147,6 +159,8 @@ export interface World {
   zebras: number[][]
   lights: number[][]
   drains: number[][]
+  /** The round covers in the streets. */
+  manholes?: number[][]
   goals: Goal[]
   /** Half of the width in metres and the line in the direction of the water. */
   streams: [number, Point[]][]
@@ -297,6 +311,9 @@ export class GameMap {
   private until = Infinity
   private deck: Item[] | null = null
   private readonly windows = new Map<Building, [number, number][]>()
+  /** Of the bushes with lights, those that no house hides. */
+  private readonly seen = new Map<Placed, boolean>()
+  private readonly glows = new Map<Building, Glow[]>()
 
   constructor(
     world: World,
@@ -1498,7 +1515,16 @@ export class GameMap {
         }
       }
     if (coarse < 4) this.litter(g, ox, oy)
-    // Manhole covers, drains and cracks on the streets.
+    for (const [a, b] of close(this.world.manholes ?? [], 8)) {
+      const x = half(a * M),
+        y = half(b * M)
+      disc(g, x, y, 4, 3, '#4a4851')
+      disc(g, x, y, 3, 2, '#84818a')
+      for (let a = -2; a < 3; a++)
+        for (let b = -1.5; b < 2; b += 1)
+          R(g, x + a + ((b + 1.5) % 2) * 0.5, y + b, 0.5, 0.5, '#4a4851')
+    }
+    // Cracks in the streets
     for (let v = Math.floor(oy / 90) - 1; v * 90 < oy + span + 90; v++)
       for (let u = Math.floor(ox / 90) - 1; u * 90 < ox + span + 90; u++) {
         const x = (u * 90 + hash(u, v, 60) * 90) | 0,
@@ -1506,13 +1532,7 @@ export class GameMap {
           r = this.edge(1, x, y),
           k = hash(u, v, 62)
         if (r > -14) continue
-        if (k < 0.45) {
-          disc(g, x, y, 4, 3, '#4a4851')
-          disc(g, x, y, 3, 2, '#84818a')
-          for (let a = -2; a < 3; a++)
-            for (let b = -1.5; b < 2; b += 1)
-              R(g, x + a + ((b + 1.5) % 2) * 0.5, y + b, 0.5, 0.5, '#4a4851')
-        } else if (k < 0.8) {
+        if (k >= 0.45 && k < 0.8) {
           let a = x,
             b = y
           for (let i = 0; i < 14; i++) {
@@ -1853,6 +1873,9 @@ export class GameMap {
         if (!windows || left > x + w || left + b.w * M < x) continue
         for (const [at, up] of this.lit(b, i))
           out.push({ x: left + at, y: o.base - up, size: 24, strength: 0.8 })
+        if (this.advent)
+          for (const { at, up, ...glow } of this.festive(b, i))
+            out.push({ ...glow, x: left + at, y: o.base - up })
       } else if ('t' in o) {
         const [kind, tx, ty] = o.t,
           at = tx * M
@@ -1861,24 +1884,89 @@ export class GameMap {
           // The bright lamp, and what it throws on the ground.
           out.push({ x: at, y: o.base - 28, size: 22 })
           out.push({ x: at, y: o.base - 4, size: 92, strength: 0.85 })
+          if (this.advent)
+            out.push({ x: at + 7, y: o.base - 23, size: 26, strength: 0.9 })
         } else if (kind === 'lantern')
           out.push({ x: at, y: o.base - 10, size: 26, strength: 0.75 })
         else if (kind === 'christmas_tree')
           out.push({ x: at, y: o.base - 45, size: 90 })
         else if (kind === 'spruce' && this.advent && this.inGarden(tx, ty))
           out.push({ x: at, y: o.base - 32, size: 48 })
+        else if (windows && kind === 'planter' && this.advent)
+          out.push({ x: at, y: o.base - 9, size: 13, strength: 0.8 })
+        else if (windows && kind === 'bush' && this.bushShines(o, tx, ty))
+          out.push({ x: at, y: o.base - 9, size: 22, strength: 0.75 })
       }
     return out
+  }
+
+  /** Many of the bushes around the houses wear lights in their season. */
+  private litBush(x: number, y: number) {
+    return (
+      this.advent &&
+      hash(x * M, y * M, 86) < 0.4 &&
+      this.gardens.has((y >> 2) * this.W + (x >> 2))
+    )
+  }
+
+  private bushShines(o: Placed, x: number, y: number) {
+    if (!this.litBush(x, y)) return false
+    let seen = this.seen.get(o)
+    if (seen === undefined)
+      this.seen.set(o, (seen = !this.hidden(x * M, o.base - 9, o.base)))
+    return seen
+  }
+
+  /** Whether a building in front of `foot` hides a place; all in units. */
+  private hidden(x: number, y: number, foot: number) {
+    return this.world.buildings.some((b, i) => {
+      const base = (b.y + b.h) * M
+      return (
+        base > foot &&
+        x > b.x * M - 4 &&
+        x < (b.x + b.w) * M + 4 &&
+        y < base &&
+        y > (isHouse(b) ? base - heightOf(b, i) : b.y * M - 8)
+      )
+    })
+  }
+
+  /** What shines on a building at Christmas and is not behind another one. */
+  private festive(b: Building, id: number): Glow[] {
+    let all = this.glows.get(b)
+    if (!all) {
+      const kind = this.chainOf(b, id),
+        barn = b.form === 'scheune',
+        w = b.w * M,
+        base = (b.y + b.h) * M
+      all = isHouse(b)
+        ? festiveGlow(b, id)
+        : kind
+          ? glowsOf(kind, w, (x) =>
+              // The gable of a barn rises to its middle.
+              barn
+                ? 40 + (w / 2 - Math.abs(x - w / 2)) * 0.72
+                : shedFrame(b).wh - 2,
+            )
+          : []
+      all = all.filter(
+        ({ at, up }) => !this.hidden(b.x * M + at, base - up, base),
+      )
+      this.glows.set(b, all)
+    }
+    return all
   }
 
   /** The middle of each lit window: from the left of the house and above the ground. */
   private lit(b: Building, id: number): [number, number][] {
     let all = this.windows.get(b)
+    const base = (b.y + b.h) * M
     if (!all) {
       all = isHouse(b)
         ? windowsOf(b, id)
             .filter(({ lit }) => lit)
-            .map(({ x, f }) => [x, 13 + f * 23])
+            .map(({ x, f }): [number, number] => [x, 13 + f * 23])
+            .filter(([x, up]) => !this.hidden(b.x * M + x, base - up, base))
         : []
       this.windows.set(b, all)
     }
@@ -1920,6 +2008,11 @@ export class GameMap {
       this.sprites.delete(this.sprites.keys().next().value!)
     return s
   }
+  /** The lights on a building where nobody lives; homes choose their own. */
+  private chainOf(b: Building, i: number) {
+    if (!this.advent || b.look) return
+    return chainOf(i, b.form === 'garage' ? 0.4 : 0.75) ?? undefined
+  }
   building(b: Building, i: number) {
     return this.sprite('b' + i, () => {
       if (b.look) return farmBuilding(b, this.season === 'winter')
@@ -1935,11 +2028,13 @@ export class GameMap {
           mat,
         }
       if (b.form === 'garage' || b.form === 'halle')
-        return shed(b, w, h, solid, sn)
+        return shed(b, w, h, solid, sn, this.chainOf(b, i))
       if (!isHouse(b)) {
-        const gh = Math.round(w * 0.36)
+        const gh = Math.round(w * 0.36),
+          lights = this.chainOf(b, i)
         return giebel({
           ...o,
+          lights: lights && ((g, W, edge) => chain(g, lights, 1, W - 1, edge)),
           wh: 42,
           D: Math.max(30, Math.min(150, h - gh - 8)),
           tor: true,
@@ -1997,11 +2092,14 @@ export class GameMap {
         c: tree(this.season, names[kind], v),
         dx: 30,
       }))
-    if (kind === 'bush')
-      return this.sprite('bush' + (((x * 5 + y) | 0) % 8), () => ({
-        c: bush(this.season, ((x * 5 + y) | 0) % 8),
-        dx: 13,
-      }))
+    if (kind === 'bush') {
+      const seed = ((x * 5 + y) | 0) % 8,
+        lit = this.litBush(x, y)
+      return this.sprite((lit ? 'litbush' : 'bush') + seed, () => {
+        const c = bush(this.season, seed)
+        return { c: lit ? litBush(c, seed) : c, dx: 13 }
+      })
+    }
     if (kind === 'reeds')
       return this.sprite(kind + v, () => {
         const [c, g] = mk(14, 24)
@@ -2049,12 +2147,14 @@ export class GameMap {
         const [c, g] = mk(60, 72),
           [w, h] = draw(g, SEASONS[this.season], sn),
           [d, q] = mk(w, h)
+        if (kind === 'planter' && this.advent) litPlanter(g)
         put(q, c, 0, 0)
         return { c: outline(d, '#2f2a20'), dx: (w >> 1) + 1 }
       })
     return this.sprite(kind, () => {
       if (kind === 'street_lamp') {
-        return { c: streetLamp(sn), dx: 6 }
+        const c = streetLamp(sn)
+        return this.advent ? festiveLamp(c) : { c, dx: 6 }
       }
       if (kind === 'bench') {
         const [c, g] = mk(30, 16)
@@ -2405,7 +2505,14 @@ const PAINT = [
   { m: '#3c4250', r: '#5a6274', d: '#23272f' },
 ]
 // Garages and halls: a flat roof with a gate below.
-function shed(b: Building, w: number, h: number, mat: string, sn: boolean) {
+function shed(
+  b: Building,
+  w: number,
+  h: number,
+  mat: string,
+  sn: boolean,
+  lights?: Chain,
+) {
   const form = b.form,
     tint = ['rot', 'braun', 'gruen'].includes(b.roof)
       ? TILES[b.roof]
@@ -2460,6 +2567,7 @@ function shed(b: Building, w: number, h: number, mat: string, sn: boolean) {
     R(g, ov, D + wh - 8, w, 8, '#7b8494')
   } else wall(g, ov, D + 1, w, wh, mat)
   R(g, ov, D + 1, w, 3, 'rgba(60,30,20,.35)')
+  if (lights) chain(g, lights, 1, W - 1, () => D + 2)
   const gate = (x: number, a: number, b: number) => {
     R(g, x - 1, D + wh - b - 1, a + 2, b + 1, '#4a3a34')
     R(g, x, D + wh - b, a, b, hall ? '#e4e0d6' : '#e9dfca')

@@ -45,7 +45,7 @@ The game SHALL let players sign out, change their password and delete their acco
 - **THEN** the account and its saved game are gone, from the server and from this browser
 
 ### Requirement: Roles
-Every account SHALL have the role player, moderator or admin, and the server SHALL check it for each request. New accounts are players. Moderators SHALL be able to list accounts, find them by name, role and state, and block players; admins SHALL also be able to block moderators and other admins, give roles, change names, sign players out, send a link for a new password, set a new random password, delete accounts and stop or allow registering. Nobody SHALL be able to do this to their own account.
+Every account SHALL have the role player, moderator or admin, and the server SHALL check it for each request. New accounts are players. Moderators SHALL be able to list accounts, find them by name, role and state, and block and mute players; admins SHALL also be able to block and mute moderators and other admins, give roles, change names, sign players out, send a link for a new password, set a new random password, delete accounts and stop or allow registering. Nobody SHALL be able to do this to their own account.
 
 #### Scenario: Block a player
 - **WHEN** a moderator blocks a player who is in the village

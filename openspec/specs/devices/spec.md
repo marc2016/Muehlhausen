@@ -189,6 +189,20 @@ The bag SHALL always hold a skateboard and inline skates. With one of them in ha
 - **WHEN** two players ride on their own inline skates
 - **THEN** each sees the other on them, and nobody can take them away
 
+### Requirement: Umbrella
+
+The bag SHALL offer an umbrella that the player opens and closes in any weather. It SHALL stay open while the player walks, and other players SHALL see it.
+
+#### Scenario: Walk in the rain
+
+- **WHEN** the player opens the umbrella and walks on
+- **THEN** the figure walks under the open umbrella, and other players see it too
+
+#### Scenario: Get into a car
+
+- **WHEN** a player with an open umbrella gets into a car
+- **THEN** the umbrella is closed when they get out again
+
 ### Requirement: Chainsaw
 
 The bag SHALL offer a chainsaw. While its button is held, a tree within reach SHALL fall after one second, and its logs SHALL go into the bag as firewood. A click on a button that cannot be held SHALL saw until the tree is through.

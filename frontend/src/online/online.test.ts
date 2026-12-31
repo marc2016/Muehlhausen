@@ -100,6 +100,20 @@ test('passes on the players and ignores messages it does not know', () => {
   expect(listen.mock.calls).toEqual([[players, 7]])
 })
 
+test('passes on the chat, and says whether a message could go', () => {
+  const connection = new Connection(vi.fn(), vi.fn()),
+    heard = (connection.onChat = vi.fn()),
+    [socket] = FakeSocket.all,
+    said = { type: 'said', account: 3, name: 'Anna', text: 'Hallo' }
+  expect(connection.say('zu früh')).toBe(false)
+  socket.hear({ type: 'welcome', id: 7 })
+  expect(connection.say('Moin')).toBe(true)
+  expect(socket.sent).toEqual([{ type: 'say', text: 'Moin' }])
+  socket.hear(said)
+  socket.hear({ type: 'time' })
+  expect(heard).toHaveBeenCalledExactlyOnceWith(said)
+})
+
 test('comes back after the server was gone and says again where it is', () => {
   const listen = vi.fn()
   const connection = new Connection(listen, vi.fn())
@@ -229,6 +243,18 @@ test('whoever left is gone', () => {
   expect(others.at(200).size).toBe(0)
 })
 
+test('others have the names that the server tells', () => {
+  const others = new Others()
+  others.dress([{ id: 2, name: 'Änne' }, { id: 3 }])
+  expect([2, 3, 4].map((id) => others.name(id))).toEqual([
+    'Änne',
+    undefined,
+    undefined,
+  ])
+  others.dress([{ id: 2, name: 'Anna' }])
+  expect(others.name(2)).toBe('Anna')
+})
+
 test('nobody wears the clothes of the own figure', () => {
   for (let id = 0; id < 60; id++) {
     expect(lookOf(id)).toEqual(lookOf(id))
@@ -284,4 +310,19 @@ test('others jump once for each jump, however often the server says it', () => {
   expect(jumps).toBe(2)
   expect(top).toBeGreaterThan(9)
   expect(up).toBe(false)
+})
+
+test('tells with whom somebody rides along, and hears it', () => {
+  const connection = new Connection(vi.fn(), vi.fn()),
+    [socket] = FakeSocket.all
+  socket.hear({ type: 'welcome', id: 7 })
+  connection.send({ ...at(1), aboard: 2 })
+  expect(socket.sent).toEqual([{ type: 'move', ...at(1), aboard: 2 }])
+
+  const others = new Others()
+  others.receive([{ id: 7, ...at(1), aboard: 2 }], 2, 0)
+  expect(others.self).toBe(2)
+  expect(others.at(200).get(7)!.aboard).toBe(2)
+  others.receive([{ id: 7, ...at(1) }], 2, 300)
+  expect(others.at(600).get(7)!.aboard).toBeUndefined()
 })

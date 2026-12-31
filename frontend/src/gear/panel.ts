@@ -1,4 +1,5 @@
 import type { Canvas } from '../map/art'
+import type { FlowerName } from '../map/plants'
 import { type Thing, picture } from '../play/things'
 import type { Album, Photo } from './album'
 import { POCKETS } from '../vehicles/pocket'
@@ -32,15 +33,18 @@ export function deviceButtons(
   held: Held | null,
   take: (held: Held | null) => void,
   rockets: number,
+  bouquet: readonly FlowerName[] = [],
 ): HTMLElement[] {
-  return SHOWN.map((device) =>
-    holdButton(
-      device,
-      held,
-      icon(device),
-      device === 'rocket' ? `${NAMES.rocket} ${rockets}` : NAMES[device],
-      take,
-    ),
+  // There is no bouquet before the player has bound one.
+  return SHOWN.filter((device) => device !== 'bouquet' || bouquet.length).map(
+    (device) =>
+      holdButton(
+        device,
+        held,
+        icon(device, bouquet),
+        device === 'rocket' ? `${NAMES.rocket} ${rockets}` : NAMES[device],
+        take,
+      ),
   )
 }
 

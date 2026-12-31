@@ -410,7 +410,15 @@ export const goodsOn = (shelf: Shelf, clock: Date) =>
   )
 
 /** What the village pays, in Taler. */
-export const PAY = { errand: 10, find: 2, bottle: 1 }
+export const PAY = {
+  errand: 10,
+  find: 2,
+  bottle: 1,
+  /** For each blocked gully, with a job or without. */
+  gully: 5,
+  /** For each other job done with a vehicle. */
+  jobs: { fire: 10, police: 10, parcel: 10 } as Partial<Record<string, number>>,
+}
 
 /** What the player keeps of shopping. */
 export interface ShopSaved {
@@ -446,13 +454,25 @@ export function readShop(value: Partial<ShopSaved>): ShopSaved {
  * How many Taler the player has. They follow from what was done, so whoever
  * played before there was a shop has earned them too.
  */
-export function balance({ finds, errands, shop = newShop() }: Game): number {
-  const done = errands.done.reduce((a, b) => a + b, 0)
+export function balance({
+  finds,
+  errands,
+  jobs = {},
+  shop = newShop(),
+  gullies,
+}: Game): number {
+  const done = errands.done.reduce((a, b) => a + b, 0),
+    earned = Object.entries(jobs).reduce(
+      (sum, [trade, count = 0]) => sum + count * (PAY.jobs[trade] ?? 0),
+      0,
+    )
   return Math.max(
     0,
     done * PAY.errand +
+      earned +
       finds.length * PAY.find +
-      shop.bottles * PAY.bottle -
+      shop.bottles * PAY.bottle +
+      (gullies?.freed ?? 0) * PAY.gully -
       shop.spent,
   )
 }

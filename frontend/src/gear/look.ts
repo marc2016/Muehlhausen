@@ -9,7 +9,10 @@ import {
   put,
   R,
 } from '../map/art'
+import { bouquet, bouquetIcon } from '../flowers/bouquet'
+import type { FlowerName } from '../map/plants'
 import type { Side } from '../map/player'
+import { sheltered } from '../map/umbrella'
 import { pumpkin } from '../camp/food'
 import { type GoodName, PIXELS } from '../play/goods'
 import { isFood } from '../play/pantry'
@@ -202,7 +205,7 @@ function kite(g: Ctx, x: number, y: number, r: number) {
   }
 }
 
-const ICONS: Record<Device, Draw> = {
+const ICONS: Record<Exclude<Device, 'bouquet'>, Draw> = {
   torch: (g) => {
     R(g, 1, 6, 9, 4, RED)
     R(g, 1, 6, 9, 1, '#ef7a62')
@@ -303,6 +306,17 @@ const ICONS: Record<Device, Draw> = {
     }
     R(g, 8, 4.5, 2, 2, '#ffffff')
   },
+  umbrella: (g) => {
+    for (let x = 0; x < 14; x += 0.5) {
+      const u = (x + 0.25 - 7) / 7,
+        top = 8 - 6 * Math.sqrt(1 - u * u)
+      R(g, 1 + x, top, 0.5, 8.5 - top, Math.floor(x / 2.8) % 2 ? WHITE : RED)
+    }
+    R(g, 7.5, 1, 1, 1.5, LIGHT)
+    R(g, 7.5, 8, 1, 5, LIGHT)
+    line(g, 7.5, 13, 10, 13, 1, WOOD)
+    R(g, 10, 12, 1, 1, WOOD)
+  },
   whistle: (g) => {
     R(g, 7, 5, 8, 3, STEEL)
     R(g, 7, 5, 8, 1, WHITE)
@@ -317,7 +331,11 @@ const ICONS: Record<Device, Draw> = {
 const icons = new Map<Device, Canvas>()
 
 /** The picture of a device in the bag. */
-export function icon(device: Device): Canvas {
+export function icon(
+  device: Device,
+  flowers: readonly FlowerName[] = [],
+): Canvas {
+  if (device === 'bouquet') return bouquetIcon(flowers)
   let c = icons.get(device)
   if (!c) {
     const [d, g] = mk(16, 16)
@@ -345,6 +363,7 @@ function hold(
   side: 0 | 2 | 3,
   on: boolean,
   { shirt, skin }: Look,
+  flowers: readonly FlowerName[],
 ) {
   const arm = (x0: number, y0: number, x1: number, y1: number) => {
       line(g, x0, y0, x1, y1, 2.5, shirt)
@@ -507,6 +526,24 @@ function hold(
       up()
       rocket(g, 10.5, -37)
       break
+    case 'umbrella': {
+      // Closed it hangs down like a stick; open it is drawn by `sheltered`.
+      const x = aside ? 7 : 8
+      if (aside) arm(1, -16, 6, -14)
+      line(g, x, -15.5, x, -17, 1, WOOD)
+      line(g, x, -17, x + 2, -17, 1, WOOD)
+      for (let y = 0; y < 11; y += 0.5) {
+        const w = 3.5 * (1 - y / 13)
+        R(g, x + 0.5 - w / 2, y - 12, w, 0.5, RED)
+        R(g, x + 0.5, y - 12, w / 4, 0.5, WHITE)
+      }
+      R(g, x, -1.5, 1, 1.5, STEEL)
+      break
+    }
+    case 'bouquet':
+      up()
+      bouquet(g, aside ? 11 : 12, -19, flowers)
+      break
     case 'whistle': {
       // In the mouth, or on a ribbon in front of the chest.
       const x = aside ? (on ? 7 : 3) : -1.5,
@@ -549,19 +586,23 @@ function snack(
   g.drawImage(c, x - c.w / 4, y - c.h / 4, c.w / 2, c.h / 2)
 }
 
-/** The figure `body` with a device in hand. */
+/** The figure `body`, which is at step `step`, with a device in hand. */
 export function carrying(
   body: Canvas,
   look: Look,
   side: Side,
+  step: number,
   device: Held,
   on: boolean,
+  flowers: readonly FlowerName[] = [],
 ): Canvas {
+  // An open umbrella is held as the passers-by hold theirs.
+  if (device === 'umbrella' && on) return sheltered(look, side, step, 'red')
   const [tool, t] = mk(W - 2, H - 2),
     [c, g] = mk(W, H)
   t.translate(W / 2 - 1, H - 6)
   if (side === 1) t.scale(-1, 1)
-  hold(t, device, side === 1 ? 2 : side, on, look)
+  hold(t, device, side === 1 ? 2 : side, on, look, flowers)
   const edged = outline(tool),
     figure = () => put(g, body, (W - body.w) / 2, FEET - body.h),
     /** Whoever turns their back hides what is in front of them. */

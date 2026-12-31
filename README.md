@@ -42,17 +42,17 @@ EU-DEM, SRTM.</sub>
 
 It runs on computers and phones. On touch screens a joystick and buttons appear.
 
-| Key                      | What it does                                     |
-| ------------------------ | ------------------------------------------------ |
-| Arrow keys or W, A, S, D | walk and drive                                   |
-| Shift, Space             | sprint, jump                                     |
-| Q                        | open or close the bag                            |
-| J                        | open the to-do list                              |
-| E                        | get in or out, sit down, pet an animal           |
-| F                        | hitch or unhitch a trailer, load or unload a car |
-| G                        | start or stop the work of a farm machine         |
-| H, L                     | horn, blue lights                                |
-| Mouse wheel, + and -     | zoom                                             |
+| Key                      | What it does                                         |
+| ------------------------ | ---------------------------------------------------- |
+| Arrow keys or W, A, S, D | walk and drive                                       |
+| Shift, Space             | sprint, jump                                         |
+| Q                        | open or close the bag                                |
+| J                        | open the to-do list                                  |
+| E                        | get in or out, sit down, pet an animal, pick flowers |
+| F                        | hitch or unhitch a trailer, load or unload a car     |
+| G                        | start or stop the work of a farm machine             |
+| H, L                     | horn, blue lights                                    |
+| Mouse wheel, + and -     | zoom                                                 |
 
 ## Install it on your own server
 
@@ -64,15 +64,14 @@ sh install.sh
 ```
 
 The script opens a menu. Installing asks a few questions, such as the folder, the version
-and the port, and then starts the game with its database. By default it answers on port
-8081. Run `sh install.sh` again later to manage the game: update, back up, restore, change
+and the port, and then starts the game with its database. By default it answers on port 8081. Run `sh install.sh` again later to manage the game: update, back up, restore, change
 settings, start and stop. The same works without it, in the installation folder:
 
-| Command                   | What it does                                                         |
-| ------------------------- | -------------------------------------------------------------------- |
-| `sh update.sh`            | shows the menu that manages the game; Enter updates                  |
-| `sh backup.sh`            | writes a backup of the database and the settings                     |
-| `sh restore.sh <archive>` | puts a backup back, after asking                                     |
+| Command                   | What it does                                        |
+| ------------------------- | --------------------------------------------------- |
+| `sh update.sh`            | shows the menu that manages the game; Enter updates |
+| `sh backup.sh`            | writes a backup of the database and the settings    |
+| `sh restore.sh <archive>` | puts a backup back, after asking                    |
 
 [`deploy/README.md`](deploy/README.md) explains the reverse proxy, the first admin and
 mails.
@@ -177,10 +176,14 @@ Whoever has no figure yet builds one before the map opens: hair, face, clothes, 
 scarf. The bag has a button to change it. The server keeps it with the account and shows it
 to everybody.
 
+Players in the village can write to each other: with Enter or the button "Chat", on a phone
+in the menu. A tap on a name hides that player's messages. Moderators can mute players
+there. The server passes messages on and does not store them.
+
 | Role      | May also                                                                                                             |
 | --------- | -------------------------------------------------------------------------------------------------------------------- |
 | Player    |                                                                                                                      |
-| Moderator | see the list of accounts and block players                                                                           |
+| Moderator | see the list of accounts, mute and block players                                                                     |
 | Admin     | everything in the admin area, leave notes, teleport, look around the whole map and see debug information in the game |
 
 The admin area at `/admin/` works without playing: accounts, mails to players, season and

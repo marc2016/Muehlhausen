@@ -53,6 +53,8 @@ const GROWS: Record<Habitat, { cover: number } & Record<SeasonName, Mix>> = {
       ['stalks', 4],
       ['plume', 3],
       ['grass', 1],
+      ['christmasrose', 1.5],
+      ['snowdrop', 1.5],
     ],
   },
   // Lawns of the gardens are mown.
@@ -74,7 +76,10 @@ const GROWS: Record<Habitat, { cover: number } & Record<SeasonName, Mix>> = {
       ['mushrooms', 0.4],
       ['daisy', 1],
     ],
-    winter: [['grass', 1]],
+    winter: [
+      ['grass', 5],
+      ['snowdrop', 1],
+    ],
   },
   meadow: {
     cover: 0.55,
@@ -225,6 +230,7 @@ const GROWS: Record<Habitat, { cover: number } & Record<SeasonName, Mix>> = {
       ['fern', 3],
       ['grass', 3],
       ['stalks', 1],
+      ['snowdrop', 1],
       ['bramble', 0.9],
       ['log', 0.12],
       ['stump', 0.18],
@@ -253,6 +259,8 @@ const LOW: Record<SeasonName, Mix> = {
   winter: [
     ['grass', 2],
     ['stalks', 1],
+    ['christmasrose', 1],
+    ['snowdrop', 1],
   ],
 }
 const LOW_SHRUBS: Mix = [

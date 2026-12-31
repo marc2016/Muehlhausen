@@ -122,6 +122,27 @@ class AdminTests {
     }
 
     @Test
+    void mute() throws Exception {
+        String user = "/api/users/" + anna.id() + "/muted";
+        Cookie player = new Cookie(AccountController.COOKIE, accounts.open(anna));
+        send(HttpMethod.PUT, user, player, "{'minutes':60}").andExpect(status().isForbidden());
+        send(HttpMethod.PUT, user, mod, "{'minutes':60}").andExpect(status().isNoContent());
+        get("/api/users?state=muted", mod).andExpect(jsonPath("$.total").value(1))
+            .andExpect(jsonPath("$.users[0].name").value("Anna")).andExpect(jsonPath("$.users[0].mutedUntil").isNotEmpty());
+        get("/api/admin/log", chef).andExpect(jsonPath("$[0].action").value("mute"))
+            .andExpect(jsonPath("$[0].detail").value("60"));
+        for (int wrong : new int[] { -1, 43_201 }) {
+            send(HttpMethod.PUT, user, mod, "{'minutes':" + wrong + "}").andExpect(status().isBadRequest());
+        }
+        send(HttpMethod.PUT, user, mod, "{'minutes':0}").andExpect(status().isNoContent());
+        get("/api/users?state=muted", mod).andExpect(jsonPath("$.total").value(0));
+
+        long chefId = accounts.signedIn(chef.getValue()).orElseThrow().id();
+        send(HttpMethod.PUT, "/api/users/" + chefId + "/muted", mod, "{'minutes':60}").andExpect(status().isForbidden());
+        send(HttpMethod.PUT, "/api/users/" + chefId + "/muted", chef, "{'minutes':60}").andExpect(status().isConflict());
+    }
+
+    @Test
     void renameAndSignOut() throws Exception {
         String user = "/api/users/" + anna.id();
         send(HttpMethod.PUT, user + "/name", chef, "{'name':'mod'}").andExpect(status().isConflict());

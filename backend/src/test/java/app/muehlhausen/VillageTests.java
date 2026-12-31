@@ -140,14 +140,23 @@ class VillageTests {
         avatars.set(account.id(), Map.of("skin", 4));
         Client anna = connect();
         int annaId = anna.id();
-        anna.await(m -> m.contains("\"looks\"") && m.contains("{\"id\":%d,\"avatar\":{\"skin\":4}}".formatted(annaId)));
+        anna.await(m -> m.contains("\"looks\"") && m.contains("{\"id\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":4}}".formatted(annaId)));
 
         Client ben = connect(accounts.register("Ben", "password"));
         int benId = ben.id();
-        ben.await(m -> m.contains("{\"id\":%d,\"avatar\":{\"skin\":4}},{\"id\":%d}".formatted(annaId, benId)));
+        ben.await(m -> m.contains("{\"id\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":4}},{\"id\":%d,\"name\":\"Ben\"}".formatted(annaId, benId)));
 
         village.dress(account.id(), Map.of("skin", 5));
-        ben.await(m -> m.contains("{\"id\":%d,\"avatar\":{\"skin\":5}}".formatted(annaId)));
+        ben.await(m -> m.contains("{\"id\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":5}}".formatted(annaId)));
+    }
+
+    @Test
+    void everybodyHearsANewName() throws Exception {
+        Client anna = connect();
+        int id = anna.id();
+        anna.await(m -> m.contains("{\"id\":%d,\"name\":\"Anna\"}".formatted(id)));
+        village.rename(account.id(), "Annä");
+        anna.await(m -> m.contains("{\"id\":%d,\"name\":\"Annä\"}".formatted(id)));
     }
 
     @Test
@@ -184,13 +193,16 @@ class VillageTests {
         anna.send(move(13, 23, 2));
         ben.await(shows(annaId, 13, 23, 2));
 
-        String gear = "\"gear\":{\"held\":7,\"on\":true,\"lamp\":true}}";
+        String gear = "\"gear\":{\"held\":7,\"on\":true,\"lamp\":true,\"flowers\":[6,7,6]}}";
         anna.send(move(14, 24, 2).replace("}", "," + gear));
         ben.await(m -> m.contains(gear));
 
         String camp = "\"camp\":{\"x\":14.0,\"y\":2.5,\"tent\":2,\"colour\":4,\"fire\":true,\"bare\":true},\"pose\":4}";
         anna.send(move(15, 25, 2).replace("}", "," + camp));
         ben.await(m -> m.contains(camp));
+
+        anna.send(move(16, 26, 2).replace("}", ",\"aboard\":" + benId + "}"));
+        ben.await(m -> m.contains("\"y\":26.0,\"side\":2,\"aboard\":" + benId + "}"));
 
         ben.session.close();
         anna.await(m -> !m.contains("\"id\":" + benId + ","));
@@ -338,6 +350,76 @@ class VillageTests {
         assertThat(anna.closed.poll(5, TimeUnit.SECONDS)).isEqualTo(CloseStatus.POLICY_VIOLATION);
     }
 
+    private static String say(String text) {
+        return "{\"type\":\"say\",\"text\":\"%s\"}".formatted(text);
+    }
+
+    private static String said(Accounts.Account account, String name, String text) {
+        return "{\"type\":\"said\",\"account\":%d,\"name\":\"%s\",\"text\":\"%s\"}".formatted(account.id(), name, text);
+    }
+
+    @Test
+    void aMessageThatIsTooLongClosesTheConnection() throws Exception {
+        Client anna = connect();
+        anna.send(say("x".repeat(Chat.LONGEST)));
+        anna.await(m -> m.contains("\"said\""));
+        anna.send(say("x".repeat(Chat.LONGEST + 1)));
+        assertThat(anna.closed.poll(5, TimeUnit.SECONDS)).isEqualTo(CloseStatus.BAD_DATA);
+    }
+
+    @Test
+    void everybodyReadsWhatAPlayerWrites() throws Exception {
+        Client anna = connect(), ben = connect(accounts.register("Ben", "password"));
+        anna.send(say("  Hallo\\n\\u202e <b>Ben</b> "));
+        anna.await(said(account, "Anna", "Hallo <b>Ben</b>")::equals);
+        ben.await(said(account, "Anna", "Hallo <b>Ben</b>")::equals);
+        // The name of now, and nothing of a message without anything to see.
+        accounts.rename(account.id(), "Annika");
+        anna.send(say(" \\u200b "));
+        anna.send(say("da"));
+        assertThat(ben.await(m -> m.contains("\"said\""))).isEqualTo(said(account, "Annika", "da"));
+    }
+
+    @Test
+    void nobodyWritesTooFastNotEvenOnTwoDevices() throws Exception {
+        Client anna = connect(), phone = connect(), ben = connect(accounts.register("Ben", "password"));
+        for (int i = 0; i < Chat.MOST; i++) {
+            (i % 2 == 0 ? anna : phone).send(say("Nummer " + i));
+            ben.await(said(account, "Anna", "Nummer " + i)::equals);
+        }
+        phone.send(say("zu viel"));
+        phone.await("{\"type\":\"unsaid\",\"reason\":\"fast\",\"minutes\":0}"::equals);
+        ben.send(say("ich darf"));
+        assertThat(ben.await(m -> m.contains("\"said\""))).contains("ich darf");
+    }
+
+    @Test
+    void whoIsMutedReadsButDoesNotWrite() throws Exception {
+        Accounts.Account other = accounts.register("Ben", "password");
+        Client anna = connect(), ben = connect(other);
+        accounts.setMuted(account.id(), 60);
+        village.hush(account.id());
+        ben.await("{\"type\":\"hush\",\"account\":%d}".formatted(account.id())::equals);
+        anna.send(say("Hallo"));
+        anna.await("{\"type\":\"unsaid\",\"reason\":\"muted\",\"minutes\":60}"::equals);
+        ben.send(say("Ruhe"));
+        assertThat(anna.await(m -> m.contains("\"said\""))).isEqualTo(said(other, "Ben", "Ruhe"));
+        assertThat(ben.await(m -> m.contains("\"said\""))).isEqualTo(said(other, "Ben", "Ruhe"));
+        // It ends by itself.
+        database.sql("update account set muted_until = now() - interval '1 second'").update();
+        anna.send(say("wieder da"));
+        ben.await(said(account, "Anna", "wieder da")::equals);
+    }
+
+    @Test
+    void messagesAreCleanedButEmojisStay() {
+        String family = "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67";
+        assertThat(Chat.clean("Grüße \u2764\ufe0f " + family)).isEqualTo("Grüße \u2764\ufe0f " + family);
+        assertThat(Chat.clean("a\0\tb\u2028c")).isEqualTo("a b c");
+        assertThat(Chat.clean("x" + "\u0335".repeat(50) + "y")).isEqualTo("x\u0335\u0335y");
+        assertThat(Chat.clean("\u200d\u3164")).isEmpty();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {
         "hello", "null", "[]", "{}", "{\"type\":\"move\"}",
@@ -348,12 +430,16 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"pose\":-1}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"camp\":{\"x\":1,\"y\":1}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"gear\":{\"held\":-1}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"gear\":{\"held\":1,\"flowers\":[-1]}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":-1,\"angle\":0}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":\"NaN\"}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"trailer\":2}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"pushed\":[{\"vehicle\":2}]}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"load\":{\"vehicle\":2,\"part\":2}}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"aboard\":0}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0},\"aboard\":2}",
         "{\"type\":\"mark\"}",
+        "{\"type\":\"say\"}",
         "{\"type\":\"mark\",\"kind\":\"house\",\"sort\":0,\"x\":1,\"y\":1}",
         "{\"type\":\"mark\",\"kind\":\"tree\",\"sort\":-1,\"x\":1,\"y\":1}",
         "{\"type\":\"mark\",\"kind\":\"tree\",\"sort\":0,\"x\":-1,\"y\":1}",

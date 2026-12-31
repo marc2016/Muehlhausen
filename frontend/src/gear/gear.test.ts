@@ -56,6 +56,7 @@ const village = (more: Partial<Surroundings> = {}) => ({
   rockets: () => 3,
   launch: vi.fn(),
   ride: vi.fn(),
+  bouquet: () => [],
   ...more,
 })
 const run = (gear: Gear, seconds: number, at = man, free = true) => {
@@ -81,6 +82,21 @@ test('a sparkler burns down, and goes out in a vehicle', () => {
   run(gear, 29)
   expect(gear.on).toBe(true)
   run(gear, 2)
+  expect(gear.on).toBe(false)
+  gear.use(man)
+  run(gear, 0.1, man, false)
+  expect(gear.on).toBe(false)
+})
+
+test('an umbrella stays open until it is closed or in the way', () => {
+  const gear = new Gear(village())
+  gear.take('umbrella')
+  expect(gear.label(false)).toBe('Aufspannen')
+  gear.use(man)
+  run(gear, 60, { ...man, x: 200 })
+  expect(gear.label(false)).toBe('Zuklappen')
+  expect(gear.seen).toEqual({ held: DEVICES.indexOf('umbrella'), on: true })
+  gear.use(man)
   expect(gear.on).toBe(false)
   gear.use(man)
   run(gear, 0.1, man, false)
