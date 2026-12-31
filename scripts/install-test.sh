@@ -42,7 +42,7 @@ cd "$work"
 printf '%s\n' 2 "" install-test "$port" "" y | sh "$repository/deploy/install.sh"
 cd "$place"
 curl --silent --show-error --fail --noproxy 127.0.0.1 --max-time 15 --cookie-jar "$work/cookies" --output /dev/null \
-  -H 'Content-Type: application/json' -d '{"name":"Install","password":"install-test"}' "http://127.0.0.1:$port/api/account"
+  -H 'Content-Type: application/json' -d '{"name":"Install","password":"install-test","address":"install@example.org"}' "http://127.0.0.1:$port/api/account"
 save -X PUT -d '{"game":"first"}'
 expect "the game is saved" "$(save)" '{"game":"first"}'
 

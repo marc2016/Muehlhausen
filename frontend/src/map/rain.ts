@@ -5,9 +5,9 @@ import { type Brush, chance } from './snow'
 
 const NEAR = 0xe1eeff
 const FAR = 0xb0c8eb
-const MOST = 620
+const MOST = 1000
 /** So many square units have one drop in the hardest rain. */
-const ROOM = 105
+const ROOM = 90
 
 const wrap = (n: number) => n - Math.floor(n)
 
@@ -53,9 +53,9 @@ export class Rain {
         Math.min(MOST, (view.w * view.h) / (ROOM * grain * grain)) * strength,
       wide = pixel * grain
     this.drops.forEach((d, i) => {
-      const alpha = Math.min(1, count - i) * (0.35 + 0.4 * d.near)
+      const alpha = Math.min(1, count - i) * (0.45 + 0.45 * d.near)
       if (alpha <= 0) return
-      const long = (3 + 9 * strength) * (0.6 + 0.6 * d.near) * grain,
+      const long = (3 + 12 * strength) * (0.6 + 0.6 * d.near) * grain,
         steps = Math.max(2, Math.ceil((long * wind) / wide)),
         x = view.x + d.u * view.w,
         y = view.y + d.v * view.h
@@ -218,7 +218,7 @@ export class Puddles {
       r = SIZES[Math.floor(chance(seed, 31) * SIZES.length)],
       x = Math.round((u + chance(seed, 32)) * CELL),
       y = Math.round((v + chance(seed, 33)) * CELL)
-    if (chance(seed, 34) > 0.35) return null
+    if (chance(seed, 34) > 0.5) return null
     const firm = (x: number, y: number) =>
       this.map.paved(x, y) < -1 || this.map.dirt(x, y) < -1
     // Both ends lie on the street too, or it would flow over the kerb.

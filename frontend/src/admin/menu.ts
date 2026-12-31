@@ -31,7 +31,8 @@ export function createAdminMenu(box: Element, parts: Part[]): () => void {
     panel = it.panel
     panel.prepend(...parts.map((part) => part()))
     document.body.append(panel)
-    it.find('.notes-close').focus()
+    // The menu shall open at its top, also where it has to be scrolled.
+    it.find('.notes-close').focus({ preventScroll: true })
   }
   box.append(button)
   return () => {
