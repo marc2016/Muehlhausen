@@ -159,8 +159,11 @@ export class Life {
   }
 
   /** Somebody who is on this street, for a place that nobody has seen yet. */
-  stranger([from, to]: [Corner, Corner]) {
-    const person = Math.floor(this.random() * PEOPLE.length)
+  stranger([from, to]: [Corner, Corner], unlike: Passer[] = []) {
+    let person = Math.floor(this.random() * PEOPLE.length)
+    for (let i = 0; i < PEOPLE.length; i++)
+      if (unlike.some((p) => p.person === person))
+        person = (person + 1) % PEOPLE.length
     return new Passer(this.map, this.random, from, to, person, this.air)
   }
 

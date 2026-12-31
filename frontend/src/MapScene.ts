@@ -1995,9 +1995,6 @@ export class MapScene extends Scene {
       }))
     for (const { x, y } of this.post.out) signs.push({ kind: 'post', x, y })
     for (const { x, y } of this.buses.out) signs.push({ kind: 'bus', x, y })
-    if (this.fleet.driven?.kind === 'bus')
-      for (const { stop } of this.buses.shelters)
-        signs.push({ kind: 'stop', x: stop.x, y: stop.y })
     const { own } = this.camping
     if (own) signs.push({ kind: 'camp', x: own.x, y: own.y })
     if (goal) signs.push({ kind: 'goal', x: goal.x, y: goal.y })

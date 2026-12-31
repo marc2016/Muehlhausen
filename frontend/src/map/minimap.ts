@@ -17,17 +17,16 @@ const WATER = '#4fa3d2',
   /** Where the player is led, and the way there. */
   AIM = '#4aa3ff',
   WAY = '#2456c8'
-/** The buses, and the stops for whoever drives one. */
-const COLOURS = { post: POST, guest: GUEST, bus: '#ff5a3c', stop: '#4fc463' }
+const COLOURS = { post: POST, guest: GUEST, bus: '#ff5a3c' }
 /** The button on the mini map, as in the style sheet. */
 const CORNER = 28
 
 /**
- * Who or what else is on the map, in units: another player, the post, a bus, a bus stop, the player's camp,
+ * Who or what else is on the map, in units: another player, the post, a bus, the player's camp,
  * the goal of an errand or the place to which the player is led.
  */
 export interface Sign {
-  kind: 'guest' | 'post' | 'bus' | 'stop' | 'camp' | 'goal' | 'aim'
+  kind: 'guest' | 'post' | 'bus' | 'camp' | 'goal' | 'aim'
   x: number
   y: number
 }
@@ -248,15 +247,7 @@ export function drawSigns(
     if (u > -BADGE && v > -BADGE && u < view.w + BADGE && v < view.h + BADGE)
       c.drawImage(badge(p.kind), u - BADGE / 2, v - BADGE / 2)
   }
-  for (const kind of [
-    'stop',
-    'post',
-    'bus',
-    'camp',
-    'guest',
-    'goal',
-    'aim',
-  ] as const)
+  for (const kind of ['post', 'bus', 'camp', 'guest', 'goal', 'aim'] as const)
     for (const sign of signs) {
       const at = sign.kind === kind && place(sign, view)
       if (!at) continue

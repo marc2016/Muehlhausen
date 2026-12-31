@@ -1,5 +1,6 @@
 import { bubble, type Car } from '../map/creatures'
 import { type Life, SAID, type View } from '../map/life'
+import { dislike } from '../map/footway'
 import { type GameMap, type Item, M } from '../map/map'
 import { type Corner, type Passer, PEOPLE } from '../map/passers'
 import { fits } from '../map/player'
@@ -32,6 +33,8 @@ const LUCK = 0.12
 /** The doors are open at least and at most so long, in seconds. */
 const SHORT = 4
 const LONG = 16
+/** Out of sight a bus waits so long at a stop if another is shortly ahead. */
+const PAUSE = 40
 /** Between two who get off. */
 const NEXT = 0.9
 /** Whoever gets on rides so many stops at the most. */
@@ -94,10 +97,24 @@ class Bus implements Halts {
   }
 
   get next() {
-    return this.service?.calls[this.call]?.front ?? null
+    const call = this.service?.calls[this.call]
+    // Not right after it at the same one, where a line has a single stop.
+    if (!call || (call.stop === this.served && this.corner < this.left + 2))
+      return null
+    return call.front
   }
   get holds() {
     return !!this.opening
+  }
+  /** So many corners are behind it, and were when it left the last stop. */
+  get corner() {
+    return this.way?.passed ?? 0
+  }
+  left = 0
+  /** Which part of the line is behind it. */
+  get part() {
+    const n = this.service?.way.length ?? 1
+    return ((this.from + this.corner) % n) / n
   }
   /** Set by the traffic when it stands at the next stop. */
   there = false
@@ -199,12 +216,14 @@ export class Buses {
       v = (b.y - a.y) / long,
       spots: Spot[] = []
     // Beside the sign, away from the street, and not too close to each other.
-    for (const along of [-14, -28, 14, -42, 28, -56])
-      for (const out of [2, 6, 10, -2]) {
+    for (const along of [-14, -28, 14, -42, 28, -56, 42, -70])
+      for (const out of [2, 0, 4, -2, 6, -4]) {
         const x = stop.x + u * along - v * out,
           y = stop.y + v * along + u * out
         if (spots.length >= WAIT) break
-        if (this.map.edge(1, x, y) < 4 || !fits(this.fleet, x, y)) continue
+        // On the pavement or the verge, not in somebody's garden.
+        if (this.map.edge(1, x, y) < 2 || dislike(this.map, x, y) > 3) continue
+        if (!fits(this.fleet, x, y)) continue
         spots.push({ x, y })
         break
       }
@@ -227,7 +246,7 @@ export class Buses {
       shelter.awake = true
       const n = Math.floor(this.random() * (spots.length + 1))
       for (let i = 0; i < n; i++) {
-        const p = this.life.stranger(street)
+        const p = this.life.stranger(street, waiting)
         Object.assign(p, spots[i])
         p.await(spots[i], shelter.side, true)
         waiting.push(p)
@@ -278,6 +297,7 @@ export class Buses {
     )
     bus.opening = null
     bus.there = false
+    bus.served = null
     bus.idle = 0
     this.traffic.send(
       bus.car,
@@ -385,6 +405,7 @@ export class Buses {
   private close(bus: Bus) {
     const { shelter } = bus.opening!
     bus.opening = null
+    bus.left = bus.corner
     if (bus.there) this.skip(bus)
     this.line(shelter)
   }
@@ -430,10 +451,21 @@ export class Buses {
       this.close(bus)
   }
 
+  /** Is another bus of the same direction shortly ahead? */
+  private follows(bus: Bus) {
+    return this.mine.some((other) => {
+      if (other === bus || other.service !== bus.service) return false
+      const ahead = (other.part - bus.part + 1) % 1
+      return this.fleet.hired.has(other.car) && ahead < 0.25
+    })
+  }
+
   /** Nobody sees who gets on and off. */
   private unseen(bus: Bus) {
-    const { riders } = bus
-    if (bus.opening!.time < SHORT * 1.5) return
+    const { riders } = bus,
+      { time } = bus.opening!
+    // Right behind another bus it lets some time pass.
+    if (time < (this.follows(bus) ? PAUSE : SHORT * 1.5)) return
     for (let i = riders.length; i--;)
       if (riders[i].left <= 0) riders.splice(i, 1)
     for (let n = Math.floor(this.random() * 3); n > 0; n--)

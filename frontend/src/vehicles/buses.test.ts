@@ -1,0 +1,200 @@
+import type { Scene } from 'phaser'
+import { expect, test } from 'vitest'
+
+import { Life } from '../map/life'
+import { type GameMap, M, type World } from '../map/map'
+import type { TextureStore } from '../map/textures'
+import { Buses } from './buses'
+import { distance } from './drive'
+import { Fleet } from './fleet'
+import { calls, route, stopsOf } from './line'
+import { Traffic } from './traffic'
+
+const SIZE = 200
+const RING: [number, number][] = [
+  [50, 50],
+  [100, 50],
+  [150, 50],
+  [150, 100],
+  [150, 150],
+  [100, 150],
+  [50, 150],
+  [50, 100],
+  [50, 50],
+]
+const LINE: [number, number][] = [
+  [100, 50],
+  [150, 100],
+  [100, 150],
+  [50, 100],
+]
+
+/** Always the same numbers, but not all alike. */
+function lots() {
+  let seed = 7
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647
+}
+
+/** A ring of streets with a stop outside in the north and one inside in the south. */
+function village() {
+  const chance = lots(),
+    middle = SIZE / 2,
+    world = {
+      width: SIZE,
+      height: SIZE,
+      streets: { Ring: [RING] },
+      buildings: [],
+      things: [
+        ['bus_stop', 110, 44, 'Nord'],
+        ['bus_stop', 90, 144, 'Süd'],
+      ],
+      lights: [],
+      barriers: [],
+      zebras: [],
+      animals: [],
+      streams: [],
+    } as unknown as World,
+    map = {
+      season: 'sommer',
+      W: SIZE,
+      H: SIZE,
+      world,
+      blocked: () => false,
+      walk: () => 1,
+      cover: () => 'yard',
+      homely: () => true,
+      water: () => 99,
+      edge: (channel: number, x: number, y: number) =>
+        channel !== 1
+          ? 99
+          : (Math.abs(
+              Math.max(Math.abs(x / M - middle), Math.abs(y / M - middle)) - 50,
+            ) -
+              4) *
+            M,
+    } as unknown as GameMap,
+    fleet = new Fleet({} as Scene, {} as TextureStore, map, world),
+    life = new Life(map, fleet, chance),
+    traffic = new Traffic(
+      map,
+      fleet,
+      life.net,
+      (...who) => life.alight(...who),
+      chance,
+    ),
+    buses = new Buses(map, fleet, traffic, life, chance, LINE),
+    view = { x: 0, y: 0, w: SIZE * M, h: SIZE * M },
+    man = { x: 0, y: 0, side: 0 as const, step: 0 },
+    run = (seconds: number, each: () => boolean | void = () => {}) => {
+      for (let t = 0; t < seconds; t += 1 / 30) {
+        buses.update(1 / 30, view)
+        life.visitors = buses.waiting
+        traffic.update(1 / 30, null, [], view, 1)
+        life.update(1 / 30, man, view)
+        if (each()) return true
+      }
+      return false
+    }
+  return { map, fleet, life, traffic, buses, view, run }
+}
+
+const at = (buses: Buses, name: string) =>
+  buses.shelters.find(({ stop }) => stop.name === name)!
+
+test('a line is a closed way without turning round, with the stops on its right', () => {
+  const { map, traffic } = village(),
+    { roads } = traffic,
+    there = route(roads, LINE),
+    back = route(roads, [...LINE].reverse()),
+    names = (way: typeof there) =>
+      calls(roads, way, stopsOf(map)).map(({ stop }) => stop.name)
+  for (const way of [there, back]) {
+    expect(way).toHaveLength(8)
+    way.forEach((c, i) => {
+      expect(c.next).toContain(way[(i + 1) % 8])
+      expect(way[(i + 2) % 8]).not.toBe(c)
+    })
+  }
+  // Clockwise the right-hand side is inside, the other way outside.
+  expect(names(there)).toEqual(['Süd'])
+  expect(names(back)).toEqual(['Nord'])
+})
+
+test('a bus stops with its door at the stop and takes people along', () => {
+  const { buses, fleet, run } = village(),
+    nord = at(buses, 'Nord')
+  run(0.1)
+  expect(nord.waiting.length).toBeGreaterThan(0)
+  const before = nord.waiting.length
+  let bus: (typeof fleet.buses)[number] | undefined
+  expect(
+    run(90, () => {
+      bus = fleet.buses.find(
+        (b) =>
+          b.speed === 0 && distance(b, b.size, nord.stop.x, nord.stop.y) < 40,
+      )
+      return !!bus && nord.waiting.length < before
+    }),
+  ).toBe(true)
+  expect(buses.riders(bus!)).toBeGreaterThan(0)
+  // Then it drives on.
+  expect(run(25, () => bus!.speed > 40)).toBe(true)
+  // Later they walk away as passers-by.
+  let riders = buses.riders(bus!)
+  expect(
+    run(400, () => {
+      const less = buses.riders(bus!) < riders
+      riders = buses.riders(bus!)
+      return less
+    }),
+  ).toBe(true)
+})
+
+test('people get on when the player drives a bus to a stop', () => {
+  const { buses, fleet, run } = village(),
+    nord = at(buses, 'Nord'),
+    [bus] = fleet.buses
+  run(0.1)
+  const waiting = nord.waiting.length,
+    before = buses.riders(bus)
+  // Heading west on the northern street, with the stop on the right.
+  fleet.enter(bus)
+  Object.assign(bus, { x: 114 * M, y: 47.8 * M, angle: Math.PI, speed: 0 })
+  run(1.2)
+  const [first] = nord.waiting
+  expect(buses.view()).toHaveLength(1)
+  // Whoever is still on the way goes back when the bus leaves too early.
+  bus.speed = 60
+  run(4)
+  expect(first.gone).toBe(false)
+  expect(nord.waiting).toContain(first)
+  bus.speed = 0
+  run(12)
+  expect(buses.riders(bus)).toBeGreaterThanOrEqual(before + waiting)
+})
+
+test('nobody gets on at the wrong side of the street', () => {
+  const { buses, fleet, run } = village(),
+    [bus] = fleet.buses
+  run(0.1)
+  fleet.enter(bus)
+  Object.assign(bus, { x: 110 * M, y: 47.8 * M, angle: 0, speed: 0 })
+  run(8)
+  expect(buses.riders(bus)).toBe(0)
+})
+
+test('a bus that was left alone is back on its line after a while', () => {
+  const { buses, fleet, view, run } = village(),
+    [bus] = fleet.buses
+  fleet.enter(bus)
+  Object.assign(bus, { x: 10 * M, y: 10 * M, speed: 0 })
+  run(5)
+  fleet.driven = null
+  run(60)
+  // As long as somebody is near it stays.
+  expect(fleet.hired.has(bus)).toBe(false)
+  Object.assign(view, { x: 190 * M, y: 190 * M, w: 1, h: 1 })
+  run(200)
+  expect(fleet.hired.has(bus)).toBe(true)
+  expect(buses.out).toContain(bus)
+})
