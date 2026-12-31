@@ -31,6 +31,7 @@ EU-DEM, SRTM.</sub>
 - **Work in the fields.** Tractors pull trailers, ploughs, seed drills, balers and more,
   and leave their traces on the ground. Combine harvesters reap the corn.
 - **Take the horses along.** Lead them into a horse trailer and out again on another meadow.
+- **Load a trailer.** Cars pull open trailers for firewood, pumpkins, a go-kart or bicycles.
 - **Play together.** Players see each other, their vehicles and their work in the fields.
 - **Run errands and find things.** Villagers ask for help, and what you find goes into
   your bag. The game is saved with your account.
@@ -45,18 +46,18 @@ EU-DEM, SRTM.</sub>
 
 It runs on computers and phones. On touch screens a joystick and buttons appear.
 
-| Key                      | What it does                                                       |
-| ------------------------ | ------------------------------------------------------------------ |
-| Arrow keys or W, A, S, D | walk and drive                                                     |
-| Shift, Space             | sprint, jump                                                       |
-| Q                        | open or close the bag                                              |
-| P                        | take out the phone or put it away                                  |
-| J                        | open the to-do list                                                |
-| E                        | get in or out, sit down, pet an animal, pick flowers, lead a horse |
-| F                        | hitch or unhitch a trailer, load or unload a car, pet a horse      |
-| G                        | start or stop the work of a farm machine                           |
-| H, L                     | horn, blue lights                                                  |
-| Mouse wheel, + and -     | zoom                                                               |
+| Key                      | What it does                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------- |
+| Arrow keys or W, A, S, D | walk and drive                                                                     |
+| Shift, Space             | sprint, jump                                                                       |
+| Q                        | open or close the bag                                                              |
+| P                        | take out the phone or put it away                                                  |
+| J                        | open the to-do list                                                                |
+| E                        | get in or out, sit down, pet an animal, pick flowers, lead a horse, load a trailer |
+| F                        | hitch or unhitch a trailer, load or unload a car, pet a horse                      |
+| G                        | start or stop the work of a farm machine                                           |
+| H, L                     | horn, blue lights                                                                  |
+| Mouse wheel, + and -     | zoom                                                                               |
 
 ## Install it on your own server
 

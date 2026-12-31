@@ -90,3 +90,10 @@ The saved game SHALL keep on which meadow the player let go of a horse. When two
 #### Scenario: Play again
 - **WHEN** the player let go of a horse on another meadow and opens the game again
 - **THEN** the horse grazes there
+
+### Requirement: Loads of trailers are kept
+The saved game SHALL keep what the player has in open trailers. When two copies of a game are put together, what was loaded and unloaded in both SHALL count.
+
+#### Scenario: Play again
+- **WHEN** the player left firewood in a trailer and opens the game again
+- **THEN** the trailer stands in its place with the firewood in it
