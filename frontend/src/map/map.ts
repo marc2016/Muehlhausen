@@ -31,6 +31,9 @@ import {
   TILES,
   doorsOf,
   house,
+  type Roof,
+  roofOf,
+  shedFrame,
   panels,
   barrier,
   goalCorners,
@@ -1860,6 +1863,16 @@ export class GameMap {
       this.edge(2, x, y) > 1
     )
   }
+  /** The roofs on which presents can be delivered in a part of the map. */
+  roofs(x: number, y: number, w: number, h: number): Roof[] {
+    const list: Roof[] = []
+    for (const o of this.between(y, y + h + 400)) {
+      if (!('b' in o) || (o.b.x + o.b.w) * M < x || o.b.x * M > x + w) continue
+      const roof = roofOf(o.b, o.i)
+      if (roof) list.push(roof)
+    }
+    return list
+  }
   /** The door of a home right in front of this point. */
   door(x: number, y: number) {
     for (const o of this.between(y - 8, y)) {
@@ -1914,8 +1927,7 @@ function shed(b: Building, w: number, h: number, mat: string, sn: boolean) {
         ? ['#b9bcc0', '#c9ccd0']
         : null,
     hall = form === 'halle',
-    wh = hall ? 40 : 24,
-    D = Math.max(12, h - (hall ? 24 : 12)),
+    { wh, D } = shedFrame(b),
     ov = 2,
     W = w + 4,
     [c, g] = mk(W, D + wh)
