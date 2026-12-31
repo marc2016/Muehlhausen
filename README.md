@@ -89,7 +89,8 @@ Accounts, saved games and notes are in a PostgreSQL database. The backend finds 
 
 Players register with a mail address, a nickname and a password and sign in
 before they play. A browser that finds no server, such as that of the preview, plays
-without an account.
+without an account. In their account players can add passkeys and then sign in without a
+password.
 
 | Role      | May also                                                                                  |
 | --------- | ----------------------------------------------------------------------------------------- |
