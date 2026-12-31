@@ -2,6 +2,7 @@ import { beforeEach, expect, test } from 'vitest'
 
 import { GameMap, M, type MapImages, type World } from './map'
 import { type Walker, fits, walk } from './player'
+import { findSpots } from '../play/spots'
 
 const SIZE = 32
 
@@ -38,6 +39,7 @@ function meadow(changes: Partial<World> = {}): GameMap {
       height: SIZE,
       lowest: 50,
       start: { x: 5, y: 5 },
+      places: [],
       land: ['grass'],
       buildings: [],
       things: [],
@@ -151,14 +153,18 @@ test('walks into a goal and is stopped by its net', () => {
 })
 
 test('has a Christmas tree in its season only', () => {
-  const world = { ...meadow().world, tree: [6, 12] as [number, number] }
-  const at = (advent: boolean) =>
-    new GameMap(world, meadow()['images'], 'winter', advent)
+  const map = meadow({ tree: [6, 12] }),
+    lights = () => map.lamps(0, 0, SIZE * M, SIZE * M)
+  expect(map.blocked(6 * M, 12 * M - 2)).toBe(false)
+  expect(lights()).toHaveLength(0)
 
-  expect(at(true).blocked(6 * M, 12 * M - 2)).toBe(true)
-  expect(at(true).lamps(0, 0, SIZE * M, SIZE * M)).toHaveLength(1)
-  expect(at(false).blocked(6 * M, 12 * M - 2)).toBe(false)
-  expect(at(false).lamps(0, 0, SIZE * M, SIZE * M)).toHaveLength(0)
+  map.setSeason('winter', true)
+  expect(map.blocked(6 * M, 12 * M - 2)).toBe(true)
+  expect(lights()).toHaveLength(1)
+
+  // Another season keeps what is not mentioned.
+  map.setSeason('sommer', false)
+  expect(map.blocked(6 * M, 12 * M - 2)).toBe(false)
 })
 
 test('does not leave the map', () => {
@@ -184,4 +190,25 @@ test('names the nearest street and the height of the place', () => {
   expect(map.street(5 * M, 12 * M)).toBe('Mühlenweg')
   expect(map.street(5 * M, 25 * M)).toBe('')
   expect(map.height(5 * M, 10 * M)).toBeCloseTo(52.5)
+})
+
+test('things lie beside the street, where the player can go', () => {
+  const map = meadow({
+    streets: {
+      Dorfstraße: [
+        [
+          [0, 10],
+          [32, 10],
+        ],
+      ],
+    },
+  })
+  const spots = findSpots(map)
+
+  expect(spots.length).toBeGreaterThan(0)
+  expect(findSpots(map)).toEqual(spots)
+  for (const { x, y } of spots) {
+    expect(fits(map, x, y)).toBe(true)
+    expect(map.edge(1, x, y)).toBeGreaterThan(0)
+  }
 })

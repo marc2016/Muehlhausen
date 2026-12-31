@@ -98,11 +98,11 @@ function drawMap(map, g, cx, cy, w, h, extra) {
   const $ = id => document.getElementById(id), view = $('view'), out = view.getContext('2d');
   const pixels = async src => { const i = new Image(); i.src = src; await i.decode(); const [c, g] = raw(i.width, i.height); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
   const [world, land, edges, walks, heights] = await Promise.all([fetch('world.json').then(r => r.json()), pixels('land.png'), pixels('edges.png'), pixels('walks.png'), pixels('height.png')]);
-  const today = momentOf(wallClock(new Date())), images = { land, edges, walks, heights }, fireworks = new Fireworks();
+  const today = momentOf(wallClock(new Date())), fireworks = new Fireworks();
   // The feasts to choose from; it begins with the one of today.
   const feasts = [['Alltag', false, 0, 0], ['Advent', true, 0, 0], ['Silvester', true, 1.5, 1]];
   let feast = today.night || today.rockets ? 2 : today.advent ? 1 : 0;
-  let map = new GameMap(world, images, today.season, feasts[feast][1]), start = { x: world.car.x * M, y: world.car.y * M };
+  const map = new GameMap(world, { land, edges, walks, heights }, today.season, feasts[feast][1]), start = { x: world.car.x * M, y: world.car.y * M };
   const car = { ...start, vx: 0, vy: 0, d: 0, f: 0 }, man = { x: 0, y: 0, d: 0, f: 0 }, puffs = [];
   let seen = { x: 0, y: 0, w: 0, h: 0 }, driving = true, zoom = 2, w = 0, h = 0, scene, g, small = overview(map);
   const seasons = Object.keys(SEASONS), touch = matchMedia('(pointer: coarse)').matches;
@@ -130,7 +130,7 @@ function drawMap(map, g, cx, cy, w, h, extra) {
   const big = () => $('map').classList.toggle('big');
   $('map').onclick = e => { big(); e.currentTarget.blur(); }; $('act').onclick = e => { toggle(); e.currentTarget.blur(); };
   $('season').textContent = SEASONS[map.season].n; $('feast').textContent = feasts[feast][0];
-  $('feast').onclick = e => { feast = (feast + 1) % 3; map = new GameMap(world, images, map.season, feasts[feast][1]); $('feast').textContent = feasts[feast][0]; e.currentTarget.blur(); };
+  $('feast').onclick = e => { feast = (feast + 1) % 3; map.setSeason(map.season, feasts[feast][1]); $('feast').textContent = feasts[feast][0]; e.currentTarget.blur(); };
   $('season').onclick = e => { map.setSeason(seasons[(seasons.indexOf(map.season) + 1) % 4]); small = overview(map); $('season').textContent = SEASONS[map.season].n; e.currentTarget.blur(); };
   const names = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' }, keys = new Set(), stick = { id: null, x: 0, y: 0 };
   addEventListener('keydown', e => { if (names[e.code]) { keys.add(names[e.code]); e.preventDefault(); } else if (!e.repeat && e.code === 'KeyE') toggle(); else if (!e.repeat && e.code === 'KeyM') big(); });
@@ -190,5 +190,5 @@ function drawMap(map, g, cx, cy, w, h, extra) {
     draw(); if (now > next) { hud(); next = now + 200; } requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
-  window.preview = { get map() { return map; }, car, man, toggle, get driving() { return driving; } };
+  window.preview = { map, car, man, toggle, get driving() { return driving; } };
 })().catch(e => { document.getElementById('street').textContent = 'Die Karte konnte nicht geladen werden: ' + e.message; });

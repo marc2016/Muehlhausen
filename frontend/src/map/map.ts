@@ -90,6 +90,8 @@ export interface World {
   mainRoads: Point[][]
   throughRoads: Point[][]
   streets: Record<string, Point[][]>
+  /** Buildings with a name, such as the fire station; the point is below their front. */
+  places: { name: string; x: number; y: number }[]
   zebras: number[][]
   lights: number[][]
   drains: number[][]
@@ -134,7 +136,7 @@ export class GameMap {
   readonly H: number
   season: SeasonName = 'sommer'
   /** Christmas lights on houses and firs, and a tree in the village. */
-  readonly advent: boolean
+  advent = false
   /** Light in the windows. */
   private night = false
   private readonly images: MapImages
@@ -152,7 +154,6 @@ export class GameMap {
     advent = false,
   ) {
     this.world = world
-    this.advent = advent
     this.images = images
     this.W = world.width
     this.H = world.height
@@ -169,9 +170,12 @@ export class GameMap {
       block(b.x, b.y, b.w, b.h)
       add({ b, i, base: (b.y + b.h) * M }, b.y + b.h)
     })
-    const lit: Thing[] =
-      advent && world.tree ? [['christmas_tree', ...world.tree]] : []
-    for (const t of [...world.things, ...lit]) {
+    if (world.tree)
+      add(
+        { t: ['christmas_tree', ...world.tree], base: world.tree[1] * M },
+        world.tree[1],
+      )
+    for (const t of world.things) {
       const [a, b] = {
         car: [1.9, 3.6],
         table: [1.6, 1.2],
@@ -185,7 +189,6 @@ export class GameMap {
         pool_square: [2.1, 6],
         cabinet: [1.1, 0.6],
         bins: [2, 0.6],
-        christmas_tree: [0.8, 1],
         culvert: [1.6, 0.8],
         culvert_back: [1.6, 0.8],
       }[t[0]] || [0.3, 0.6]
@@ -230,10 +233,11 @@ export class GameMap {
           this.solids.add(Math.floor((y - 2) / M) * this.W + Math.floor(x / M))
         }
       }
-    this.setSeason(season)
+    this.setSeason(season, advent)
   }
-  setSeason(s: SeasonName) {
+  setSeason(s: SeasonName, advent = this.advent) {
     this.season = s
+    this.advent = advent
     this.sprites = new Map()
     this.chunks = new Map()
     this.deck = null
@@ -1143,7 +1147,12 @@ export class GameMap {
     const out: Placed[] = []
     for (let r = Math.floor(y0 / M / 32); r <= Math.floor(y1 / M / 32); r++)
       for (const o of this.rows.get(r) || [])
-        if (o.base >= y0 && o.base <= y1) out.push(o)
+        if (
+          o.base >= y0 &&
+          o.base <= y1 &&
+          (this.advent || !('t' in o) || o.t[0] !== 'christmas_tree')
+        )
+          out.push(o)
     return out
   }
   private sprite<T extends { c: Canvas }>(key: string, make: () => T): T {
@@ -1395,6 +1404,9 @@ export class GameMap {
       j >= this.H ||
       this.solids.has(j * this.W + i)
     )
+      return true
+    const { tree } = this.world
+    if (this.advent && tree && Math.abs(i - tree[0]) < 1 && j === tree[1] - 1)
       return true
     return (
       this.edge(0, x, y) < -2 &&
