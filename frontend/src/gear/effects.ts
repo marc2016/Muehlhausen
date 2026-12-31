@@ -4,6 +4,7 @@ import type { Item } from '../map/map'
 import type { Walker } from '../map/player'
 import type { View } from '../map/life'
 import { CHIPS } from '../marks/trunk'
+import { lanternAt } from '../lanterns/look'
 import { AHEAD, type GearSeen, type Place } from './gear'
 import { heldOf } from './held'
 import { float, flyingKite, TIPS } from './look'
@@ -66,6 +67,10 @@ export function sparklerLight(
     const [dx, dy] = TIPS.fuse[side]
     return [{ x: x + dx, y: y + dy, size: 40, strength: 0.7 }]
   }
+  if (on && what === 'lantern') {
+    const [dx, dy] = TIPS.lantern[side]
+    return [{ x: x + dx, y: y + dy - 6, size: 62, strength: 0.85 }]
+  }
   if (!on || what !== 'sparkler') return []
   const [dx, dy] = TIPS.sparkler[side]
   return [
@@ -103,6 +108,7 @@ export class GearEffects {
   /** Where the kites are; they follow their players on a loose line. */
   private readonly kites = new Map<string, Place & { id: object }>()
   private readonly floats = new Map<string, object>()
+  private readonly lanterns = new Map<string, object>()
 
   /** Returns the pictures to show and paints the rest: `sparks` is above the night. */
   draw(
@@ -123,14 +129,25 @@ export class GearEffects {
       if (device === 'rod' && holder.float)
         items.push(this.line(key, holder, holder.float, time, paint))
       else this.floats.delete(key)
+      if (device === 'lantern') items.push(this.lantern(key, holder, time))
+      else this.lanterns.delete(key)
       if (device === 'detector') rings(man, time, paint)
       if (device === 'sparkler') spray(man, time, sparks)
       if (device === 'rocket') fuse(man, time, sparks)
       if (device === 'saw') chips(man, !!holder.cutting, time, paint)
     }
-    for (const kept of [this.kites, this.floats])
+    for (const kept of [this.kites, this.floats, this.lanterns])
       for (const key of kept.keys()) if (!holders.has(key)) kept.delete(key)
     return items
+  }
+
+  /** The lit lantern in somebody's hand, just as it looks when it leaves. */
+  private lantern(key: string, { man, gear }: Holder, time: number): Item {
+    let id = this.lanterns.get(key)
+    if (!id) this.lanterns.set(key, (id = {}))
+    const [dx, dy] = TIPS.lantern[man.side],
+      at = { x: man.x + dx, y: man.y + dy, size: 1 }
+    return { id, ...lanternAt(gear.toy ?? 0, at, time) }
   }
 
   private kite(

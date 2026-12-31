@@ -19,6 +19,7 @@ import { pumpkin } from '../camp/food'
 import { type GoodName, PIXELS } from '../play/goods'
 import { isFood } from '../play/pantry'
 import { picture } from '../play/things'
+import { lantern, lanternIcon } from '../lanterns/look'
 import { inHand, toyIcon } from '../toys/look'
 import { firstOf } from '../toys/toys'
 import type { Device } from './gear'
@@ -358,7 +359,10 @@ function iceSkate(g: Ctx, x: number, y: number) {
   R(g, x + 9.5, y + 8, 1, 1, STEEL)
 }
 
-const ICONS: Record<Exclude<Device, 'bouquet' | 'duck' | 'boat'>, Draw> = {
+const ICONS: Record<
+  Exclude<Device, 'bouquet' | 'duck' | 'boat' | 'lantern'>,
+  Draw
+> = {
   torch: (g) => {
     R(g, 1, 6, 9, 4, RED)
     R(g, 1, 6, 9, 1, '#ef7a62')
@@ -514,6 +518,7 @@ export function icon(
 ): Canvas {
   if (device === 'bouquet') return bouquetIcon(flowers)
   if (device === 'duck' || device === 'boat') return toyIcon(firstOf(device))
+  if (device === 'lantern') return lanternIcon()
   let c = icons.get(device)
   if (!c) {
     const [d, g] = mk(16, 16)
@@ -530,6 +535,8 @@ export const TIPS = {
   /** Where the fuse of a rocket hangs. */
   fuse: { 0: [10.5, -25], 1: [-10.5, -25], 2: [10.5, -25], 3: [10.5, -25] },
   sparkler: { 0: [15, -34], 1: [-15, -31], 2: [15, -31], 3: [15, -34] },
+  /** The lower rim of a sky lantern. */
+  lantern: { 0: [12, -25], 1: [-14, -23], 2: [14, -23], 3: [12, -25] },
   /** The middle of the blade of the running saw. */
   saw: { 0: [6, 1], 1: [-29, -11], 2: [29, -11], 3: [9, -27] },
 } as const
@@ -775,6 +782,13 @@ function hold(
       else arm(5, -17, 8, -13)
       inHand(g, toy ?? firstOf(device), aside ? 13 : 12, -12)
       break
+    case 'lantern': {
+      const [x, y] = TIPS.lantern[side]
+      up()
+      // A lit one shines above the night; GearEffects shows it.
+      if (!on) lantern(g, toy ?? 0, x, y, false)
+      break
+    }
     case 'football':
       // Under the arm.
       if (aside) arm(1, -16, 6, -12)

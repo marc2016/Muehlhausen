@@ -57,8 +57,10 @@ const village = (more: Partial<Surroundings> = {}) => ({
   launch: vi.fn(),
   ride: vi.fn(),
   bouquet: () => [],
-  toy: (kind: 'duck' | 'boat') => (kind === 'duck' ? 3 : 10),
+  toy: (kind: 'duck' | 'boat' | 'lantern') =>
+    ({ duck: 3, boat: 10, lantern: 2 })[kind],
   float: vi.fn(),
+  rise: vi.fn(),
   football: vi.fn(),
   push: vi.fn(),
   ...more,
@@ -455,4 +457,29 @@ test('the snow shovel works as long as its button is held', () => {
   run(gear, 0.5)
   expect(gear.on).toBe(false)
   expect(gear.seen).toEqual({ held: 21 })
+})
+
+test('a lantern is lit first and then rises', () => {
+  const around = village(),
+    gear = new Gear(around)
+  gear.take('lantern')
+  expect(gear.label(false)).toBe('Anzünden')
+  gear.use(man)
+  expect(gear.label(false)).toBe('Steigen lassen')
+  expect(gear.seen).toEqual({ held: numberOf('lantern'), on: true, toy: 2 })
+  run(gear, 60)
+  expect(around.rise).not.toHaveBeenCalled()
+  gear.use(man)
+  expect(around.rise).toHaveBeenCalledExactlyOnceWith(man)
+  expect(gear.label(false)).toBe('Anzünden')
+})
+
+test('a lit lantern that is put away does not rise', () => {
+  const around = village(),
+    gear = new Gear(around)
+  gear.take('lantern')
+  gear.use(man)
+  gear.take('torch')
+  expect(gear.on).toBe(false)
+  expect(around.rise).not.toHaveBeenCalled()
 })
