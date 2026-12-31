@@ -400,7 +400,8 @@ export class MapScene extends Scene {
         run: () => this.couple(),
       })
     const { lever } = fleet
-    if (lever) list.push({ label: LEVER[lever], run: () => this.lever() })
+    if (lever)
+      list.push({ label: LEVER[lever], button: 'A', run: () => this.lever() })
     const horn = fleet.driven && HORNS[fleet.driven.kind]
     if (horn)
       list.push({
