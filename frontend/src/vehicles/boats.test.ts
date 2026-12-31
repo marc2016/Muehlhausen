@@ -134,7 +134,7 @@ test('a boat is launched from the car and pulled up again', () => {
   )
   fleet.enter(car)
   const launch = freight.slip(man)!
-  expect(launch.label).toBe('Zu Wasser lassen')
+  expect(launch.label).toBe('Abladen')
   launch.run()
   wait()
   expect(fleet.carried(boat)).toBe(false)
@@ -183,7 +183,7 @@ test('on foot it works, too, and a small trailer takes no motorboat', () => {
     ),
     labels = () => freight.deeds(man).map(({ label }) => label)
   ;[man.x, man.y] = place(trailer, 0, 20)
-  expect(labels()).toEqual(['Zu Wasser lassen'])
+  expect(labels()).toEqual(['Abladen'])
   freight.deeds(man)[0].run()
   wait()
   expect(fleet.floats(boat)).toBe(true)
@@ -287,7 +287,7 @@ test('the boats lie at the jetty, and stand on land in winter', () => {
 test('nothing is launched onto the ice', () => {
   const { fleet, freight, man, car } = team('smallBoatTrailer', 'rowboat')
   fleet.enter(car)
-  expect(freight.slip(man)?.label).toBe('Zu Wasser lassen')
+  expect(freight.slip(man)?.label).toBe('Abladen')
   fleet.freeze(true)
   expect(freight.slip(man)).toBeNull()
 })

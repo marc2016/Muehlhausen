@@ -23,9 +23,10 @@ type Box = readonly [x: number, y: number, w: number, h: number]
 const MOORED: [KindName, number][] = [
   ['pedalo', 0],
   ['motorboat', 0],
-  ['swan', 0],
-  ['rowboat', 0],
   ['pedalo', 1],
+  ['rowboat', 0],
+  // Nearest to the shore, because its neck would hide a boat behind it.
+  ['swan', 0],
   ['sailboat', 0],
   ['dinghy', 0],
   ['motorboat', 1],

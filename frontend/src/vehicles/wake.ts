@@ -14,7 +14,7 @@ interface Fleck {
 }
 
 /** A boat makes one line of foam for each so many units of its way. */
-const EVERY = 1.6
+const EVERY = 1.1
 /** Never more than this, whatever is going on. */
 const MOST = 900
 /** Slower boats leave none. */
@@ -67,7 +67,7 @@ export class Wakes {
         dy: Math.cos(at.angle) * out + (random() - 0.5) * 3,
         age: 0,
         life: (0.7 + 1.5 * strong) * (0.6 + 0.6 * random()),
-        wide: 1 + random() * 1.5,
+        wide: 2 + random() * 3.5,
       })
     }
   }
@@ -79,7 +79,7 @@ export class Wakes {
         x - wide / 2,
         y,
         Math.max(pixel, wide),
-        Math.max(pixel, 0.5),
+        Math.max(pixel, wide * 0.3),
         part < 0.45 ? FOAM : STIRRED,
         0.9 * (1 - part),
       )

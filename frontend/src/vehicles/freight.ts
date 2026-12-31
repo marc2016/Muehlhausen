@@ -163,7 +163,7 @@ export class Freighter {
       return this.clear(deck, last)
         ? [
             {
-              label: 'Zu Wasser lassen',
+              label: 'Abladen',
               first: true,
               run: () => this.letDown(deck, last),
             },

@@ -122,3 +122,10 @@ On large screens the map of the village SHALL use the width of the screen and sh
 #### Scenario: See everything
 - **WHEN** the player clicks "Ganzes Dorf"
 - **THEN** the whole village is visible at once
+
+### Requirement: Maps show boats
+The maps SHALL be able to show the boats as a kind of their own in the filter.
+
+#### Scenario: Show boats
+- **WHEN** the player switches on "Boote" in the filter of the map
+- **THEN** every boat has a sign on the maps

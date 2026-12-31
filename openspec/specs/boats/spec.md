@@ -1,6 +1,10 @@
-# Spec Delta
+# boats Specification
 
-## ADDED Requirements
+## Purpose
+
+Defines the boats on the lake, how they come into the water and where they are in winter.
+
+## Requirements
 
 ### Requirement: Player drives boats
 The game SHALL have pedal boats, a swan pedal boat, a motorboat, a rowing boat, a sailing boat and a rubber dinghy at the lake. The player SHALL be able to get into each of them from the shore or the jetty and to steer it like a vehicle. The motorboat SHALL be the fastest. A moving boat SHALL leave a wake.
@@ -34,7 +38,7 @@ The sailing boat SHALL be faster in rain and fastest in a storm.
 The player SHALL be able to launch a boat from a trailer whose rear is close to open water with enough room, and to pull a boat up that floats behind a trailer with room for it. Both SHALL be possible from the car that pulls the trailer and on foot beside it, and pulling up also from the boat.
 
 #### Scenario: Launch a boat
-- **WHEN** the player backs a trailer with a boat down to the water and presses F or the button "Zu Wasser lassen"
+- **WHEN** the player backs a trailer with a boat down to the water and presses F or the button "Abladen"
 - **THEN** the boat slides off the trailer and floats behind it
 
 #### Scenario: No water
