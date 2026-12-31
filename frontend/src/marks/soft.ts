@@ -11,4 +11,4 @@ export const soft = (map: GameMap, x: number, y: number) =>
   map.walk(x, y) > 3 &&
   !map.door(x, y) &&
   !CROP.has(map.cover(x, y)) &&
-  !map.railsNear(x, y, 1, 1)(x, y)
+  !map.onRails(x, y)

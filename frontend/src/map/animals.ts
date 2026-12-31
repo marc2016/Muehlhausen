@@ -667,6 +667,18 @@ function families(map: GameMap, herds: Home[]): Home[] {
         x: x + Math.cos((i * Math.PI) / 4) * far * M,
         y: y + Math.sin((i * Math.PI) / 4) * far * M,
       })),
+    // Asked for every eighth metre of the map, so without lists.
+    woods = (x: number, y: number) => {
+      for (let i = 0; i < 8; i++)
+        if (
+          map.cover(
+            x + Math.cos((i * Math.PI) / 4) * 20 * M,
+            y + Math.sin((i * Math.PI) / 4) * 20 * M,
+          ) === 'forest'
+        )
+          return true
+      return false
+    },
     open = ({ x, y }: Point) =>
       x > 0 &&
       y > 0 &&
@@ -675,13 +687,15 @@ function families(map: GameMap, herds: Home[]): Home[] {
       map.edge(0, x, y) > 10 &&
       map.edge(1, x, y) > 25 &&
       room(map, x, y, 10)
+  let cover: string
   for (let v = 40; v < map.H - 40; v += 8)
     for (let u = 40; u < map.W - 40; u += 8) {
       const x = u * M,
         y = v * M
       if (
-        ['meadow', 'grass'].includes(map.cover(x, y)) &&
-        ring(x, y, 20).some((p) => map.cover(p.x, p.y) === 'forest') &&
+        (cover = map.cover(x, y)) &&
+        (cover === 'meadow' || cover === 'grass') &&
+        woods(x, y) &&
         herds.every((h) => Math.hypot(h.x - x, h.y - y) > 60 * M) &&
         buildings.every(
           (b) =>

@@ -231,12 +231,23 @@ export function pace(long: number, stops: number): number {
     : long / PERIOD
 }
 
+/**
+ * Is the place surely further than `reach` from the train, measured along its
+ * track? As the crow flies it is never further than along the track.
+ */
+const away = (run: Running, x: number, y: number, reach: number) =>
+  Math.hypot(x - run.x, y - run.y) > run.train.long + reach
+
 /** A train on its way; `head` is its front, along the track. */
 interface Running {
   key: string
   train: Train
   track: Track
   head: number
+  /** Where its front is on the map, and how far it gets before a crossing closes. */
+  x: number
+  y: number
+  ahead: number
   /** Where its front will be after so many more seconds. */
   soon: (seconds: number) => number
   /** From 0, standing, to 1 at full speed. */
@@ -563,11 +574,15 @@ export class Trains {
       const key = `${i},${round}`,
         last = before.get(key),
         pace = (soon(0.05) - soon(-0.05)) / 0.1 / this.runs[i].speed,
+        [x, y] = track.point(head),
         run: Running = {
           key,
           train,
           track,
           head,
+          x,
+          y,
+          ahead: soon(CLOSING) - head,
           soon,
           pace,
           warned: last?.warned ?? false,
@@ -596,6 +611,13 @@ export class Trains {
 
   /** Does a train pass this place on the street soon, or right now? */
   closed(x: number, y: number): boolean {
+    // Most of the time no train is anywhere near; that is quick to tell.
+    if (
+      this.running.every((run) =>
+        away(run, x, y, Math.max(40, run.ahead) + BESIDE + 20),
+      )
+    )
+      return false
     const on = (t: Track) => t.nearby(x, y) && t.locate(x, y).far <= SIDE + 9
     if (!this.tracks.some(on) || this.below({ x, y })) return false
     return this.running.some(({ track, head, soon, train }) => {
@@ -653,6 +675,11 @@ export class Trains {
     return best
   }
 
+  /** Is a train so near that something here may have to get out of its way? */
+  busy(x: number, y: number): boolean {
+    return this.running.some((run) => !away(run, x, y, 2 * NEARBY))
+  }
+
   /**
    * How far something on a track has to move in these `seconds` to get out of
    * the way of a train. Its parts move together. `free` tells if there is room
@@ -666,8 +693,9 @@ export class Trains {
     const { x, y } = parts[0]
     if (!this.tracks.some((t) => t.nearby(x, y)) || this.below(parts[0]))
       return null
-    for (const { track, head, soon, train } of this.running) {
-      if (!track.nearby(x, y)) continue
+    for (const run of this.running) {
+      const { track, head, soon, train } = run
+      if (!track.nearby(x, y) || away(run, x, y, 2 * NEARBY)) continue
       const { u, v, far } = track.locate(x, y)
       if (far > NEARBY) continue
       // The part nearest to each side of the track, and to the train's ends.

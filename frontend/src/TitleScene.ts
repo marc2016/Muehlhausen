@@ -12,7 +12,7 @@ import { isReminded, session, whoPlays } from './account/account'
 import { openBuilder } from './avatar/builder'
 import { dress } from './avatar/own'
 import { fetchServerInfo, serverStatusText } from './server'
-import { safeArea } from './screen'
+import { pixelRatio, safeArea } from './screen'
 import { artZoom, placeGate } from './title/plan'
 import { TitleVillage } from './title/village'
 
@@ -200,9 +200,9 @@ export class TitleScene extends Scene {
   private placeGate() {
     const { gate } = this
     if (!gate) return
-    const pixel = this.frontCamera.zoom / devicePixelRatio,
+    const pixel = this.frontCamera.zoom / pixelRatio(),
       safe = safeArea(),
-      whole = this.scale.height / devicePixelRatio,
+      whole = this.scale.height / pixelRatio(),
       view = window.visualViewport,
       // Whoever zooms into the page moves nothing.
       height = view && view.scale < 1.01 ? view.height : whole
@@ -286,8 +286,8 @@ export class TitleScene extends Scene {
       art = artZoom(this.scale.height, zoom),
       { top, bottom } = safeArea()
     this.free = {
-      top: Math.ceil((top * devicePixelRatio) / zoom),
-      bottom: Math.ceil((bottom * devicePixelRatio) / zoom),
+      top: Math.ceil((top * pixelRatio()) / zoom),
+      bottom: Math.ceil((bottom * pixelRatio()) / zoom),
     }
     this.cameras.main.setOrigin(0, 0).setZoom(art)
     this.frontCamera

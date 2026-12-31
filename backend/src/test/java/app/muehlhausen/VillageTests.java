@@ -227,6 +227,53 @@ class VillageTests {
     }
 
     @Test
+    void whatHappensFarAwayIsToldLessOften() throws Exception {
+        Client anna = connect();
+        int annaId = anna.id();
+        anna.send(move(10, 20, 0));
+        anna.await(shows(annaId, 10, 20, 0));
+        Client ben = connect();
+        int benId = ben.id();
+        ben.send(move(30000, 40, 1));
+        ben.await(shows(benId, 30000, 40, 1));
+        anna.await(shows(benId, 30000, 40, 1));
+        Thread.sleep(1100);
+        anna.messages.clear();
+        ben.messages.clear();
+
+        for (int i = 1; i <= 12; i++) {
+            anna.send(move(10 + i, 20, 0));
+            Thread.sleep(110);
+        }
+        Thread.sleep(1300);
+        List<String> near = new ArrayList<>();
+        List<String> far = new ArrayList<>();
+        anna.messages.drainTo(near);
+        ben.messages.drainTo(far);
+        near.removeIf(m -> !m.contains("\"players\""));
+        far.removeIf(m -> !m.contains("\"players\""));
+        // Anna sees herself move all the time; Ben, far away, hears of it about once a second.
+        assertThat(near.size()).isGreaterThanOrEqualTo(8);
+        assertThat(far.size()).isBetween(1, 4);
+        assertThat(far.getLast()).matches(shows(annaId, 22, 20, 0));
+
+        // Whoever comes near is told at once again.
+        ben.send(move(40, 20, 1));
+        anna.await(shows(benId, 40, 20, 1));
+        ben.await(shows(benId, 40, 20, 1));
+        ben.messages.clear();
+        for (int i = 1; i <= 8; i++) {
+            anna.send(move(22 + i, 20, 0));
+            Thread.sleep(110);
+        }
+        Thread.sleep(300);
+        far.clear();
+        ben.messages.drainTo(far);
+        far.removeIf(m -> !m.contains("\"players\""));
+        assertThat(far.size()).isGreaterThanOrEqualTo(5);
+    }
+
+    @Test
     void everybodyHearsTheTimeAtTheStartAndWhenItChanges() throws Exception {
         Client anna = connect();
         anna.await(m -> m.contains("\"time\"") && m.contains("\"start\":null"));

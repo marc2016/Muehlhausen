@@ -1299,15 +1299,20 @@ export class Fleet implements Ground {
         seconds: number,
         free: (dx: number, dy: number) => boolean,
       ): [number, number] | null
+      /** Can anything at this place be in the way at the moment? */
+      busy?(x: number, y: number): boolean
     },
     seconds: number,
   ) {
-    // What is pulled or carried moves with its vehicle.
-    const taken = new Set([
-      ...this.vehicles.flatMap((v) => [v.tows, v.load?.car]),
-      ...this.stowed.keys(),
-    ])
+    let taken: Set<Vehicle | null | undefined> | null = null
     for (const v of this.all) {
+      // Nearly always nothing comes, and that is quick to tell.
+      if (trains.busy && !trains.busy(v.x, v.y)) continue
+      // What is pulled or carried moves with its vehicle.
+      taken ??= new Set([
+        ...this.vehicles.flatMap((v) => [v.tows, v.load?.car]),
+        ...this.stowed.keys(),
+      ])
       // A helicopter in the air is above it all.
       if (this.lent.has(v) || taken.has(v) || v.high) continue
       const all = [v, v.tows, v.load?.car].filter((one) => !!one),

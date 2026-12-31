@@ -147,7 +147,8 @@ import {
   weatherAt,
 } from './map/weather'
 import { PX, type Zoom, zooms } from './map/zoom'
-import { fetchedAhead, IMAGES } from './map/files'
+import { fetchedAhead, GREY, IMAGES } from './map/files'
+import { pixelRatio } from './screen'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
 import { type ChatView, createChat } from './chat/panel'
@@ -548,9 +549,6 @@ export class MapScene extends Scene {
     if (ahead) {
       if (!this.cache.json.exists('world'))
         this.cache.json.add('world', ahead.world)
-      for (const name of IMAGES)
-        if (!this.textures.exists(name))
-          this.textures.addImage(name, ahead.images[name])
       return
     }
     this.load.json('world', 'map/world.json')
@@ -566,9 +564,12 @@ export class MapScene extends Scene {
       this.input.keyboard?.once('keydown', again)
       return
     }
-    const [land, edges, walks, heights] = IMAGES.map((name) =>
-      this.pixels(name, name === 'land' || name === 'walks' ? 1 : 4),
-    )
+    // Usually a helper has unpacked the pictures while the title was shown.
+    const ahead = fetchedAhead()?.pixels,
+      [land, edges, walks, heights] = IMAGES.map(
+        (name) =>
+          ahead?.[name] ?? this.pixels(name, GREY.includes(name) ? 1 : 4),
+      )
     this.moment = this.clock.moment()
     this.meant = this.forecast()
     this.weather = { ...this.meant }
@@ -3597,7 +3598,7 @@ export class MapScene extends Scene {
 
   private resize() {
     const { width, height } = this.scale
-    this.steps = zooms(width, height, devicePixelRatio)
+    this.steps = zooms(width, height, pixelRatio())
     this.zoom(0)
   }
 
