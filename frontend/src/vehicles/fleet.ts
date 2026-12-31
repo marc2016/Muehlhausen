@@ -319,6 +319,11 @@ export class Fleet implements Ground {
     }
   }
 
+  /** Does it stand somewhere without anybody in it? */
+  waits(v: Vehicle) {
+    return v.x > AWAY && !this.moved(v)
+  }
+
   /** Could a villager drive it away? Not with a trailer, a load or wings. */
   loose(v: Vehicle) {
     return (
