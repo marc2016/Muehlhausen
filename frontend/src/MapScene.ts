@@ -155,6 +155,8 @@ const overhead = (man: Guest) =>
       // An open umbrella is above the head.
       (man.gear?.on && heldOf(man.gear.held) === 'umbrella' ? 14 : 0)
 
+/** So far from somebody the player appears who teleports to them, in units. */
+const BESIDE = 14
 /** Whoever is so close to a place is there, in units. */
 const NEXT_TO = 40 * M
 /** Things are put into the scene this many units before they come into view. */
@@ -797,6 +799,7 @@ export class MapScene extends Scene {
                 .present(session.account?.id)
                 .find((one) => one.account === account) ?? null,
           ),
+        join: (to) => this.join(to),
       })
     }
     if (wantsAdmin()) this.play.account()
@@ -3321,7 +3324,22 @@ export class MapScene extends Scene {
     this.scene.wake()
   }
 
-  /** Takes an admin to another place, out of a vehicle or a house, or only their view. */
+  /** Puts the player next to somebody, not onto them. */
+  private join({ x, y }: { x: number; y: number }) {
+    let at = { x, y }
+    for (let turn = 0; turn < 8; turn++) {
+      const beside = {
+        x: Math.round(x + BESIDE * Math.cos((turn * Math.PI) / 4)),
+        y: Math.round(y + BESIDE * Math.sin((turn * Math.PI) / 4)),
+      }
+      if (!fits(this.fleet, beside.x, beside.y)) continue
+      at = beside
+      break
+    }
+    this.teleport(at.x, at.y)
+  }
+
+  /** Takes the player to another place, out of a vehicle or a house, or only their view. */
   private teleport(x: number, y: number) {
     this.leaveHouse()
     // Beside a vehicle, not in it.

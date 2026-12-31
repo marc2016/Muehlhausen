@@ -8,7 +8,7 @@ Defines the list of friends in the phone and how the player finds them in the vi
 
 ### Requirement: Players keep a list of friends
 
-Players with an account SHALL be able to add others who are in the village to their friends and to take them off again. The server SHALL keep the list for the account, SHALL refuse the player's own account and accounts that are not in the village, and SHALL take at most 100. The other player SHALL NOT need to agree.
+The phone SHALL have an app "Kontakte" with the player's friends. Players with an account SHALL be able to add others who are in the village to it and to take them off again. The server SHALL keep the list for the account, SHALL refuse the player's own account and accounts that are not in the village, and SHALL take at most 100. The other player SHALL NOT need to agree.
 
 #### Scenario: Add somebody
 - **WHEN** a player taps "Dazu" beside another player in the village

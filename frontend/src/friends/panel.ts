@@ -19,6 +19,8 @@ interface Guide {
   kind(vehicle: number): KindName | undefined
   /** Leads the player to somebody, also while they move on. */
   lead(to: Present): void
+  /** Puts the player next to somebody at once. */
+  join(to: Present): void
 }
 
 export interface FriendsPanel {
@@ -67,7 +69,7 @@ const button = (text: string, label: string, run: () => void) => {
   return b
 }
 
-/** The friends of the player, as an app on the phone. */
+/** The friends of the player, as the app "Kontakte" on the phone. */
 export function createFriends(guide: Guide): FriendsPanel {
   const friends = new Friends(),
     panel = make('div', 'friends phone-page'),
@@ -134,9 +136,12 @@ export function createFriends(guide: Guide): FriendsPanel {
       words,
     )
     if (!friend) {
-      const b = button('Dazu', `${name} zu deinen Freunden`, () => {
+      const b = button('Dazu', `${name} zu deinen Kontakten`, () => {
         b.disabled = true
-        void change(friends.add(account), `${name} steht jetzt auf der Liste.`)
+        void change(
+          friends.add(account),
+          `${name} ist jetzt in deinen Kontakten.`,
+        )
           // If it did not work, it can be tried again.
           .finally(() => (b.disabled = false))
       })
@@ -144,24 +149,29 @@ export function createFriends(guide: Guide): FriendsPanel {
       it.append(b)
     } else if (chosen === account)
       it.append(
-        button('Entfernen', `${name} aus der Liste nehmen`, () => {
+        button('Entfernen', `${name} aus den Kontakten nehmen`, () => {
           chosen = null
           void change(
             friends.remove(account),
-            `${name} steht nicht mehr auf der Liste.`,
+            `${name} ist nicht mehr in deinen Kontakten.`,
           )
         }),
       )
-    else if (here)
-      it.append(
-        button('Hin', `Zu ${name} hinführen`, () => {
+    else if (here) {
+      const go = (how: (to: Present) => void) => () => {
           // They have moved on since the row was made.
           const now = guide.present().find((one) => one.account === account)
           if (!now) return fill()
-          guide.lead(now)
           leave()
-        }),
+          how(now)
+        },
+        ways = make('div', 'friends-ways')
+      ways.append(
+        button('Hinführen', `Zu ${name} hinführen`, go(guide.lead)),
+        button('Teleportieren', `Zu ${name} teleportieren`, go(guide.join)),
       )
+      it.append(ways)
+    }
     return it
   }
 
@@ -210,8 +220,8 @@ export function createFriends(guide: Guide): FriendsPanel {
     none.textContent = !connected
       ? 'Gerade keine Verbindung zu den anderen.'
       : alone
-        ? 'Noch steht niemand auf der Liste, und außer dir ist gerade niemand im Dorf. Schau später noch einmal nach.'
-        : 'Noch steht niemand auf der Liste. Tippe auf „Dazu“, dann findest du die anderen hier und auf der Karte wieder.'
+        ? 'Du hast noch keine Kontakte, und außer dir ist gerade niemand im Dorf. Schau später noch einmal nach.'
+        : 'Du hast noch keine Kontakte. Tippe auf „Dazu“, dann findest du die anderen hier und auf der Karte wieder.'
   }
 
   const load = () =>
@@ -224,7 +234,7 @@ export function createFriends(guide: Guide): FriendsPanel {
     state.textContent = ''
     drawn = ''
     order = []
-    leave = onPhone('Freunde', panel, () => {
+    leave = onPhone('Kontakte', panel, () => {
       clearInterval(timer)
       timer = undefined
     })
@@ -236,7 +246,7 @@ export function createFriends(guide: Guide): FriendsPanel {
   const removeApp = addApp({
     id: 'friends',
     order: 3.5,
-    label: () => 'Freunde',
+    label: () => 'Kontakte',
     icon: () => 'M2 3h3v3H2zM1 7h5v4H1zM8 1h3v3H8zM7 5h5v4H7z',
     colour: '#8a5bb0',
     run: show,
