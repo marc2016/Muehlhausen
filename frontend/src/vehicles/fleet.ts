@@ -1508,7 +1508,7 @@ export class Fleet implements Ground {
     for (const v of this.vehicles) {
       if (!(KINDS[v.kind] as Kind).living || !this.waits(v)) continue
       const d = distance(v, v.size, x, y)
-      if (d >= least || this.slid.has(v)) continue
+      if (d >= least || this.slid.has(v) || this.carried(v)) continue
       least = d
       best = v
     }

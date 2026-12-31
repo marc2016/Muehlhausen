@@ -379,11 +379,14 @@ export const KINDS = {
     WINE,
     FOREST,
   ]),
-  camper: car(
-    CAMPER,
-    { speed: 155, offroad: 75, power: 85, radius: 40, hitch: -27 },
-    [ORANGE, PETROL, MINT],
-  ),
+  camper: {
+    ...car(
+      CAMPER,
+      { speed: 155, offroad: 75, power: 85, radius: 40, hitch: -27 },
+      [ORANGE, PETROL, MINT],
+    ),
+    living: LIVING.camper,
+  },
   // Larger and heavier than cars; no tow truck takes them.
   alcove: {
     size: { ...CAR, length: 57, width: 22, ...MOTORHOME },

@@ -240,5 +240,7 @@ export const LIVING = {
   alcove: { door: ALCOVE_BOX.door },
   sleek: { door: SLEEK_BOX.door },
   liner: { door: LINER_BOX.door },
+  // The small van, whose model is among the cars, has a sliding door.
+  camper: { door: -0.5 },
 } satisfies Record<string, Living>
 export type MotorhomeKind = keyof typeof LIVING

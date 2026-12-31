@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import type { Scene } from 'phaser'
 import { expect, test } from 'vitest'
 
-import { GameMap, type World } from '../map/map'
+import { GameMap, M, type World } from '../map/map'
 import { png } from '../map/png'
 import type { TextureStore } from '../map/textures'
 import { Fleet } from './fleet'
@@ -52,6 +52,12 @@ test('everything that has a place of its own finds room on the real map', () => 
   for (const kind of ['pedalo', 'dinghy'] as const)
     expect(count(kind), kind).toBe(2)
   expect(count('motorboat')).toBe(3)
+  const { x, y } = world.car!
+  expect(
+    vehicles.some(
+      (v) => v.kind === 'camper' && Math.hypot(v.x / M - x, v.y / M - y) < 40,
+    ),
+  ).toBe(true)
   expect(count('kart')).toBe(5)
   // Two more are on their round.
   expect(vehicles.filter((v) => v.kind === 'sweeper' && v.x > 0)).toHaveLength(

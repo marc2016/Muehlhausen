@@ -345,5 +345,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   add('alcove', 877 * M, 775 * M, 0, 0)
   add('sleek', 777 * M, 701 * M, 0, 1)
   add('liner', 942.5 * M, 700.5 * M, DOWN, 0)
+  // Most camper vans stand far out; one is near the start.
+  add('camper', 874.5 * M, 782 * M, 0, 1)
   return all
 }

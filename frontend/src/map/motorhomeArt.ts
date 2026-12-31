@@ -41,6 +41,10 @@ const FABRIC: Record<MotorhomeKind, { seat: Tones; curtain: Tones }> = {
     seat: ['#7a3038', '#a04650', '#c06a70'],
     curtain: ['#4a7044', '#6c9460', '#98bc88'],
   },
+  camper: {
+    seat: ['#a8542a', '#cf7440', '#eca06c'],
+    curtain: ['#2f6a70', '#4f9a9c', '#8cc8c4'],
+  },
 }
 
 /** Doors or drawers side by side, each with a handle. */
@@ -296,7 +300,10 @@ function pane(
   }
 }
 
-/** What is over the driver: a second bed, a cupboard or a television. */
+/**
+ * What is over the driver: a second bed, a cupboard or a television, or in the small
+ * van the cloth of the raised roof.
+ */
 function overDriver(g: Ctx, kind: MotorhomeKind) {
   const { seat, curtain } = FABRIC[kind]
   if (kind === 'sleek') {
@@ -304,6 +311,11 @@ function overDriver(g: Ctx, kind: MotorhomeKind) {
     R(g, 196, -40, 34, 1.5, OAK[1])
     doors(g, 196, -38.5, 34, 12, 2, PALE)
     R(g, 196, -26.5, 34, 1, OAK[0])
+  } else if (kind === 'camper') {
+    R(g, 190, -44, 40, 22, curtain[1])
+    for (let x = 192; x < 230; x += 5) R(g, x, -44, 1, 22, curtain[0])
+    for (let x = 194; x < 230; x += 5) R(g, x, -44, 0.5, 22, curtain[2])
+    R(g, 190, -23, 40, 1.5, OAK[0])
   } else if (kind === 'liner') {
     R(g, 200, -40, 26, 17, '#23252c')
     R(g, 201, -39, 24, 14, '#33465a')
@@ -330,15 +342,23 @@ export function ladder(): Canvas {
   return c
 }
 
+function rug(g: Ctx) {
+  R(g, 118, 44, 54, 15, '#8c3a3a')
+  R(g, 119, 45, 52, 13, '#c9655c')
+  R(g, 121, 47, 48, 9, '#e9dcc0')
+  R(g, 122, 48, 46, 7, '#c9655c')
+  for (let x = 125; x < 166; x += 6) R(g, x, 51, 2, 1, '#e9dcc0')
+}
+
 /**
  * The empty motorhome: outer walls, floor, windows and what hangs on the wall. As
  * with the houses the floor begins EDGE to the right and EDGE + WALL below the top.
  */
-export function motorhomeShell(
-  { w, h, door, kind, fittings }: Motorhome,
-  night: boolean,
-): Canvas {
-  const [c, g] = mk(w + EDGE * 2 + 18, WALL + h + EDGE * 2 + 12),
+export function motorhomeShell(home: Motorhome, night: boolean): Canvas {
+  const { w, h, door, kind, fittings } = home,
+    stove = home.left('kitchen')!,
+    table = home.left('dinette'),
+    [c, g] = mk(w + EDGE * 2 + 18, WALL + h + EDGE * 2 + 12),
     { curtain } = FABRIC[kind]
   skin(g, w, WALL + h, night)
   g.translate(EDGE, EDGE + WALL)
@@ -360,28 +380,27 @@ export function motorhomeShell(
   R(g, 0, 0, w, 3, SHADOW)
   for (const at of [
     [18, -32, 18, 13],
-    [103, -20, 18, 9],
-    [158, -34, 24, 15],
+    [stove + 3, -20, 18, 9],
+    ...(table ? [[table + 8, -34, 24, 15]] : []),
   ])
     pane(g, at, curtain, night)
   // Cupboards over the kitchen, a picture and a lamp over the bed
-  R(g, 101, -40, 44, 14, PALE[1])
-  R(g, 101, -40, 44, 1.5, OAK[1])
-  doors(g, 101, -38.5, 44, 12, 3, PALE)
-  R(g, 101, -26.5, 44, 1, OAK[0])
+  R(g, stove + 1, -40, 44, 14, PALE[1])
+  R(g, stove + 1, -40, 44, 1.5, OAK[1])
+  doors(g, stove + 1, -38.5, 44, 12, 3, PALE)
+  R(g, stove + 1, -26.5, 44, 1, OAK[0])
   R(g, 3, -30, 11, 9, OAK[0])
   R(g, 4, -29, 9, 7, '#a9cddd')
   R(g, 4, -25, 9, 3, '#5da544')
   R(g, 7, -27, 2, 4, '#e8d9b8')
   R(g, 40, -34, 6, 6, night ? '#fff0bd' : '#f2d98a')
   R(g, 42.5, -28, 1, 3, '#8a8f98')
+  g.save()
+  // From the front, as the large ones have it
+  g.translate(w - 230, 0)
   overDriver(g, kind)
-  // The rug
-  R(g, 118, 44, 54, 15, '#8c3a3a')
-  R(g, 119, 45, 52, 13, '#c9655c')
-  R(g, 121, 47, 48, 9, '#e9dcc0')
-  R(g, 122, 48, 46, 7, '#c9655c')
-  for (let x = 125; x < 166; x += 6) R(g, x, 51, 2, 1, '#e9dcc0')
+  g.restore()
+  if (table) rug(g)
   // The open door with its step, and a mat
   R(g, door - 12, h, 24, EDGE + 1, '#8a8f98')
   R(g, door - 10, h, 20, EDGE + 1, night ? '#4a5a8a' : '#e9dcb4')
@@ -392,10 +411,7 @@ export function motorhomeShell(
   for (const f of fittings) R(g, f.x + 1, f.y - 1, f.w - 1, 3, SHADOW)
   if (night) return c
   g.fillStyle = 'rgba(255,244,200,.14)'
-  for (const [x, y] of [
-    [22, 44],
-    [166, 24],
-  ]) {
+  for (const [x, y] of [[22, 44], ...(table ? [[table + 16, 24]] : [])]) {
     g.beginPath()
     g.moveTo(x, y)
     g.lineTo(x + 18, y)
@@ -407,13 +423,15 @@ export function motorhomeShell(
 }
 
 /** Lies over everything at night and darkens it, but for the light of the lamps. */
-export function dusk({ w, h }: Motorhome): Canvas {
-  const [c, g] = mk(w, WALL + h)
+export function dusk(home: Motorhome): Canvas {
+  const { w, h } = home,
+    [c, g] = mk(w, WALL + h),
+    table = home.left('dinette')
   R(g, 0, 0, w, WALL + h, '#a98f8c')
   for (const [x, y, size] of [
     [43, 18, 56],
-    [122, 28, 60],
-    [170, 28, 60],
+    [home.left('kitchen')! + 22, 28, 60],
+    ...(table ? [[table + 20, 28, 60]] : []),
   ]) {
     const light = g.createRadialGradient(x, y, 2, x, y, size)
     light.addColorStop(0, 'rgba(255,240,196,1)')

@@ -956,6 +956,16 @@ test('whoever parks with the door at a wall gets out on the other side', () => {
   expect(man.y).toBeLessThan(home.y)
 })
 
+test('the player gets into a camper van, but not on a tow truck', () => {
+  const { fleet, home, door } = campsite()
+  Object.assign(home, { kind: 'camper', size: KINDS.camper.size })
+  expect(fleet.home(door)).toBe(home)
+  const truck: Vehicle = { ...home, kind: 'tow', size: KINDS.tow.size }
+  fleet.vehicles.push(truck)
+  fleet.loadUp(truck, home)
+  expect(fleet.home(walker(home.x, home.y + 19))).toBeUndefined()
+})
+
 test('nobody walks into a motorhome that another player has', () => {
   const { fleet, home, door } = campsite(),
     ride = { vehicle: fleet.vehicles.indexOf(home), angle: 0 }

@@ -3314,6 +3314,7 @@ export class MapScene extends Scene {
             alcove: LIVED_IN,
             sleek: LIVED_IN,
             liner: LIVED_IN,
+            camper: '. F: nach hinten in den Campingbus gehen. H: hupen',
           }
       return (
         (touch
@@ -3402,7 +3403,7 @@ export class MapScene extends Scene {
     }
     this.visit({ home })
     this.hud!.help(
-      'Im Wohnmobil: Bett, Küche, Sitzecke und vorne das Steuer. Essen zum Kochen gibt es im Dorfladen.',
+      `${home.kind === 'camper' ? 'Im Campingbus: Bett, Küche' : 'Im Wohnmobil: Bett, Küche, Sitzecke'} und vorne das Steuer. Essen zum Kochen gibt es im Dorfladen.`,
     )
   }
 
