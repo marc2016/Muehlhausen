@@ -282,6 +282,59 @@ export const EFFECTS = {
     )
   },
 
+  /* Father Christmas */
+  jingle: (kit) => {
+    for (const after of [0, 0.13, 0.26])
+      for (const hertz of [3900, 5150, 6700])
+        tone(kit, {
+          after,
+          long: after ? 0.16 : 0.3,
+          volume: after ? 0.05 : 0.09,
+          pitch: [hertz * vary(0.02)],
+        })
+  },
+  hoho: (kit) => {
+    ;[0, 0.3, 0.6].forEach((after, i) => {
+      hiss(kit, {
+        after,
+        long: 0.07,
+        volume: 0.12,
+        filter: 'bandpass',
+        hertz: [900],
+      })
+      tone(kit, {
+        after: after + 0.03,
+        long: i > 1 ? 0.38 : 0.24,
+        rise: 0.04,
+        volume: 0.4,
+        type: 'sawtooth',
+        pitch: [150 - i * 8, 168 - i * 8, 112 - i * 8],
+        dull: 620,
+      })
+    })
+  },
+  beam: (kit) => {
+    for (const [hertz, volume] of [
+      [520, 0.12],
+      [783, 0.1],
+      [1046, 0.07],
+      [1571, 0.05],
+    ])
+      tone(kit, {
+        long: 1.5,
+        rise: 0.5,
+        volume,
+        pitch: [hertz, hertz * 1.5, hertz * 1.46],
+      })
+    for (let i = 0; i < 10; i++)
+      tone(kit, {
+        after: 0.2 + i * 0.11,
+        long: 0.12,
+        volume: 0.04,
+        pitch: [2100 + Math.random() * 1900],
+      })
+  },
+
   /* Fireworks */
   rocket: (kit) =>
     hiss(kit, {
