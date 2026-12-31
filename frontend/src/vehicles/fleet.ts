@@ -61,13 +61,16 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   for (const [kind, x, y] of world.things)
     if (kind === 'car')
       add(x * M, (y - 3) * M, !((y * 10) & 1), ((x * 3 + y * 7) | 0) % 6)
-  for (const { form, x, y, w, h } of world.buildings) {
-    const luck = hash(x, y, 90)
+  for (const { form, x, y, w, h, back } of world.buildings) {
+    const luck = hash(x, y, 90),
+      half = CAR.length / 2
     if (form !== 'garage' || luck > 0.6) continue
-    const at = [(x + w / 2) * M, (y + h) * M + CAR.length / 2 + 4] as const
+    // On the side of the street; behind the garage clear of its roof.
+    const left = (x + w / 2) * M,
+      top = back ? y * M - half - 14 : (y + h) * M + half + 4
     // A car in front of a garage does not stand on the street.
-    if (!ground.road(at[0], at[1] + CAR.length / 2))
-      add(...at, luck < 0.3, ((luck * 60) % 6) | 0)
+    if (!ground.road(left, back ? top - half : top + half))
+      add(left, top, luck < 0.3, ((luck * 60) % 6) | 0)
   }
   return cars
 }

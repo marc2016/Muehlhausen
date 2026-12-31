@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest'
 
+import type { World } from '../map/map'
 import { CAR } from './car'
 import { distance, drive, type Ground, hasRoom, type Motion } from './drive'
+import { parked } from './fleet'
 
 const open: Ground = { blocked: () => false, road: () => true }
 const start = (): Motion => ({ x: 0, y: 0, angle: 0, speed: 0 })
@@ -107,4 +109,27 @@ test('measures the distance from its edge', () => {
   expect(distance(car, CAR, 0, CAR.length / 2 + 5)).toBeCloseTo(5)
   expect(distance(car, CAR, CAR.width / 2 + 5, 0)).toBeCloseTo(5)
   expect(distance(car, CAR, 3, 3)).toBeLessThan(0)
+})
+
+test('cars park on the side of the garage where the street is', () => {
+  const garages = Array.from({ length: 20 }, (_, i) => ({
+      form: 'garage',
+      x: 20 + i * 10,
+      y: 40,
+      w: 3,
+      h: 6,
+      back: i % 2,
+    })),
+    world = { things: [], buildings: garages } as unknown as World,
+    cars = parked({ blocked: () => false, road: () => false }, world)
+
+  const sides = garages.map((b) =>
+    cars
+      .filter((v) => Math.abs(v.x / 8 - b.x - 1.5) < 1)
+      .map((v) => (v.y / 8 < b.y ? 1 : 0)),
+  )
+  expect(sides.flat().length).toBeGreaterThan(5)
+  sides.forEach((found, i) =>
+    found.forEach((side) => expect(side).toBe(garages[i].back)),
+  )
 })
