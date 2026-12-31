@@ -1,5 +1,8 @@
 import type { Input, Types } from 'phaser'
 
+import { recall, remember } from './storage'
+import type { Wheel } from './vehicles/drive'
+
 export type Keys = Types.Input.Keyboard.CursorKeys &
   Record<string, { isDown: boolean }>
 
@@ -20,6 +23,26 @@ export function pressed(keys: Keys): [number, number] {
     down('RIGHT', 'D') - down('LEFT', 'A'),
     down('DOWN', 'S') - down('UP', 'W'),
   ]
+}
+
+const TANK = 'tank'
+let tank = recall(TANK) === '1'
+
+/** Do the keys drive vehicles as seen from the driver instead of the screen? */
+export const tankKeys = () => tank
+
+/** Chooses how the keys drive vehicles, and keeps the choice in the browser. */
+export function setTankKeys(on: boolean) {
+  tank = on
+  remember(TANK, on ? '1' : '0')
+}
+
+/** What the keys do as a wheel, if the player wants that and holds one. */
+export function wheelOf(keys: Keys): Wheel | undefined {
+  if (!tank) return undefined
+  const [turn, back] = pressed(keys)
+  // Adding 0 turns -0 into 0.
+  return turn || back ? { turn, gas: 0 - back } : undefined
 }
 
 /** The direction from the keys, the joystick or the finger; at most 1 long. */

@@ -1,3 +1,4 @@
+import { setTankKeys, tankKeys } from '../controls'
 import { type App, addApp, allApps, waiting } from './apps'
 import { icon, onPhone, phoneShown, putAway, setUp, tick } from './case'
 import { type Display, DISPLAYS, hiddenDisplays, setDisplay } from './displays'
@@ -159,6 +160,21 @@ export function createPhone(side: Element, village: Village): () => void {
     // Large screens have room for all displays.
     const head = make('h3', 'switches-small', 'Anzeigen')
     shows.classList.add('switches-small')
+    // Without a keyboard there is nothing to choose.
+    if (!matchMedia('(pointer: coarse)').matches) {
+      const keys = make('div', 'switches')
+      keys.append(
+        toggle('Panzersteuerung in Fahrzeugen', tankKeys(), (on) => {
+          setTankKeys(on)
+          return true
+        }),
+      )
+      box.append(
+        make('h3', '', 'Tastatur'),
+        make('p', '', 'W und S fahren vor und zurück, A und D lenken.'),
+        keys,
+      )
+    }
     box.append(
       make('h3', '', 'Schnellknöpfe'),
       hint,

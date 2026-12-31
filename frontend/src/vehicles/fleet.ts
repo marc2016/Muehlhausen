@@ -26,6 +26,7 @@ import {
   place,
   rim,
   type Towed,
+  type Wheel,
 } from './drive'
 import {
   aboard,
@@ -1002,9 +1003,9 @@ export class Fleet implements Ground {
     else this.leaving = true
   }
 
-  drive(x: number, y: number, seconds: number) {
+  drive(x: number, y: number, seconds: number, wheel?: Wheel) {
     const v = this.driven!
-    if (flies(v)) return this.steer(v, x, y, seconds)
+    if (flies(v)) return this.steer(v, x, y, seconds, wheel)
     this.air = Math.max(0, this.air - seconds)
     this.way += Math.abs(v.speed) * seconds
     // The truck has to stand while its bed is down.
@@ -1014,7 +1015,7 @@ export class Fleet implements Ground {
       v.speed =
         Math.abs(v.speed) <= brake ? 0 : v.speed - Math.sign(v.speed) * brake
       drive(this, v, v.size, 0, 0, seconds, this.towed)
-    } else drive(this, v, gentle(v), x, y, seconds, this.towed)
+    } else drive(this, v, gentle(v), x, y, seconds, this.towed, wheel)
     if (v.load) carry(v, v.load)
   }
 
@@ -1119,7 +1120,13 @@ export class Fleet implements Ground {
   }
 
   /** Pushing a direction takes off as well. */
-  private steer(v: Vehicle, x: number, y: number, seconds: number) {
+  private steer(
+    v: Vehicle,
+    x: number,
+    y: number,
+    seconds: number,
+    wheel?: Wheel,
+  ) {
     if (this.leaving) v.aloft = false
     else if (v.high) this.still = false
     else if (Math.hypot(x, y) < 0.15) this.still = true
@@ -1127,7 +1134,7 @@ export class Fleet implements Ground {
     const { width, height } = this.map.world,
       inside = (a: number, b: number) =>
         a > 40 && b > 60 && a < width * M - 40 && b < height * M - 40
-    fly(this, inside, v, x, y, seconds)
+    fly(this, inside, v, x, y, seconds, wheel)
     // There was no room to land.
     if (v.aloft) this.leaving = false
   }

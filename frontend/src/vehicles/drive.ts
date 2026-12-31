@@ -31,6 +31,14 @@ export interface Drive {
   eye?: number
 }
 
+/** What the driver does, seen from the vehicle; each from -1 to 1. */
+export interface Wheel {
+  /** Negative brakes and then goes backwards. */
+  gas: number
+  /** Positive is to the right. */
+  turn: number
+}
+
 /** A trailer has no speed of its own. */
 export interface Towed {
   at: Motion
@@ -55,6 +63,8 @@ const BRAKES = 420
 const ROLLING = 110
 /** Quarter turns per second would make a fast car spin; this is the limit. */
 const SPIN = 3.2
+/** The same for the wheel: a key is held or not, so it turns more calmly. */
+const WHEEL = 2.2
 
 /** The same angle between minus and plus half a turn. */
 export const wrap = (angle: number) =>
@@ -140,6 +150,9 @@ export const folded = (ahead: Motion, trailer: Motion) =>
  * and then going backwards. Along an obstacle it slides. With a trailer the
  * direction backwards is that of the trailer: the vehicle steers so that it
  * gets there, which is hard to do by hand.
+ *
+ * With a wheel the direction does not count. Backwards the rear goes to the side
+ * that the wheel is turned to, and so does the trailer.
  */
 export function drive(
   ground: Ground,
@@ -149,12 +162,17 @@ export function drive(
   dy: number,
   seconds: number,
   towed?: Towed,
+  wheel?: Wheel,
 ) {
   const push = Math.min(1, Math.hypot(dx, dy)),
     top = ground.road(at.x, at.y) ? size.speed : size.offroad
   let goal = 0,
     off = 0
-  if (push >= 0.15) {
+  if (wheel) {
+    const { gas, turn } = wheel
+    goal = top * gas * (turn ? 0.85 : 1)
+    if (gas < 0) goal *= size.light ? 0.15 : 0.35
+  } else if (push >= 0.15) {
     off = wrap(Math.atan2(dy, dx) - at.angle)
     // Once backwards, a vehicle stays so until the direction is clearly in front.
     const back = !size.light && Math.abs(off) > (at.speed < -1 ? 1.4 : 2.3)
@@ -182,6 +200,13 @@ export function drive(
     Math.sign(goal - at.speed) *
     Math.min(change * seconds, Math.abs(goal - at.speed))
   if (!at.speed) return
+  if (wheel) {
+    const back = at.speed < 0
+    off =
+      back && towed
+        ? wrap(towed.at.angle + wheel.turn * 0.5 - at.angle)
+        : wheel.turn * WHEEL * seconds * (back ? -1 : 1)
+  }
   const slow = size.light && Math.abs(at.speed) < 50,
     most =
       (slow ? 7 : Math.min(SPIN, Math.abs(at.speed) / size.radius)) * seconds,
@@ -211,7 +236,7 @@ export function drive(
     return
   }
   // What is light is pulled back a little while it turns away.
-  if (size.light && Math.abs(off) > 0.5) {
+  if (size.light && (wheel ? wheel.turn : Math.abs(off) > 0.5)) {
     const [x, y] = place(at, -1, 0)
     if (go({ ...at, x, y, angle, speed: 5 })) return
   }
