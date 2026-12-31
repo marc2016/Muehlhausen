@@ -55,6 +55,10 @@ The game SHALL offer notes only to admins, and the server SHALL refuse to list, 
 - **WHEN** a request for notes comes from no admin and carries no code or a wrong one, or the server has no code
 - **THEN** the server answers 403
 
+#### Scenario: Many wrong codes
+- **WHEN** 100 requests within 15 minutes carried a wrong code
+- **THEN** the server accepts no code for up to 15 minutes, and admins who are signed in notice nothing
+
 ### Requirement: Notes in the preview without a server
 In the published preview the game SHALL keep notes in the database of the artifact, and SHALL keep them on the device when that database is not available.
 

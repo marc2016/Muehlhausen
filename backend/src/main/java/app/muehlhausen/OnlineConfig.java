@@ -49,6 +49,7 @@ class OnlineConfig implements WebSocketConfigurer, HandshakeInterceptor {
             return false;
         }
         attributes.put(Village.ACCOUNT, account.get().id());
+        attributes.put(Village.SESSION, Secrets.hash(cookie.getValue()));
         return true;
     }
 
