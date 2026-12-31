@@ -3,6 +3,7 @@ import type { GameObjects, Scene } from 'phaser'
 import type { Working } from '../farm/fields'
 import { Album } from './album'
 import { type Canvas, hash, type Look, mk } from '../map/art'
+import type { Car } from '../map/creatures'
 import type { Lamp } from '../map/darkness'
 import { type GameMap, M, type World } from '../map/map'
 import type { Part as Moved } from '../map/trains'
@@ -18,8 +19,10 @@ import {
   drive,
   folded,
   follow,
+  type Drive,
   type Ground,
   hasRoom,
+  type Motion,
   place,
   rim,
   type Towed,
@@ -43,6 +46,7 @@ import { type Kind, KINDS } from './kinds'
 import { type Clothes, clothes } from './rider'
 import { HEADINGS, type Model, paint, type Picture, SHADOW } from './model'
 import { AWAY, parked, spare, type Vehicle } from './parked'
+import { type Body, shove } from './shove'
 import { laden, loadTones, STEPS, towTruck, WINCH } from './towtruck'
 
 /** From this far away the player can get in, in units. */
@@ -99,6 +103,15 @@ interface Lent {
 /** Milliseconds of each picture for vehicles that come into view. */
 const BUDGET = 6
 
+/** A car pushes another car this fast; what is heavier goes slower. */
+const PUSH = 60
+const SLOWEST = 15
+const FASTEST = 85
+/** The others hear for so many seconds where a pushed vehicle is. */
+const TOLD = 2
+/** The server takes no more pushed vehicles at once. */
+const MOST = 8
+
 /** All vehicles on the map, and the one that the player drives. */
 export class Fleet implements Ground {
   readonly vehicles: Vehicle[]
@@ -120,6 +133,10 @@ export class Fleet implements Ground {
   readonly hired = new Map<Vehicle, Clothes>()
   /** Cars that are not on the map until a villager needs one. */
   private readonly spare: Vehicle[]
+  /** What the player has just pushed, and how long the others still hear of it. */
+  private readonly pushed = new Map<Vehicle, number>()
+  /** What other players push at the moment. */
+  private slid = new Set<Vehicle>()
   private leaving = false
   /** How far the driven vehicle has come, and how long it is still in the air. */
   private way = 0
@@ -246,6 +263,14 @@ export class Fleet implements Ground {
           ...(v.load.turned && { turned: true }),
         },
       }),
+      ...(this.pushed.size && {
+        pushed: [...this.pushed.keys()].map((one) => ({
+          vehicle: this.vehicles.indexOf(one),
+          x: one.x,
+          y: one.y,
+          angle: one.angle,
+        })),
+      }),
     }
   }
 
@@ -304,6 +329,18 @@ export class Fleet implements Ground {
       if (workOf(trailer)) lower(trailer, !!ride!.work)
       this.lent.set(trailer, { way, clothes: wears })
     }
+    this.slid = new Set()
+    for (const { ride } of guests.values())
+      for (const { vehicle, x, y, angle } of ride?.pushed ?? []) {
+        const v = this.vehicles[vehicle]
+        // What the player pushes is where the player sees it.
+        if (!free(v) || this.cargo.has(v) || flies(v) || this.pushed.has(v))
+          continue
+        this.slid.add(v)
+        this.hired.delete(v)
+        Object.assign(v, { x, y, angle, speed: 0 })
+        if (v.load) carry(v, v.load)
+      }
     // What someone has left is folded up again.
     for (const v of before.keys()) {
       if (this.lent.has(v)) continue
@@ -397,6 +434,18 @@ export class Fleet implements Ground {
       }
     }
     return best
+  }
+
+  /** What the player pushes right now; people and animals get out of its way. */
+  get sliding(): Car[] {
+    return [...this.pushed]
+      .filter(([, left]) => left > TOLD - 0.2)
+      .map(([{ x, y, angle, size }]) => ({ x, y, angle, size, speed: 40 }))
+  }
+
+  /** Has another player just pushed it? */
+  slides(v: Vehicle) {
+    return this.slid.has(v)
   }
 
   /** Is somebody still beside the vehicle that was made free for them? */
@@ -514,6 +563,9 @@ export class Fleet implements Ground {
 
   tick(seconds: number) {
     this.time += seconds
+    for (const [v, left] of this.pushed)
+      if (left > seconds) this.pushed.set(v, left - seconds)
+      else this.pushed.delete(v)
     for (const v of this.lent.keys()) if (flies(v)) climb(v, seconds)
     for (const [car, truck] of this.cargo) {
       const load = truck.load!
@@ -585,6 +637,63 @@ export class Fleet implements Ground {
       drive(this, v, v.size, 0, 0, seconds, this.towed)
     } else drive(this, v, v.size, x, y, seconds, this.towed)
     if (v.load) carry(v, v.load)
+  }
+
+  /** The driven vehicle pushes others aside; see `Ground`. */
+  shove(at: Motion, next: Motion, size: Drive): number {
+    const { driven } = this
+    // Nobody pushes a car with a bicycle.
+    if (!driven || size.light) return 0
+    const own = new Set([driven, driven.tows, driven.load?.car]),
+      hanging = new Set(
+        this.vehicles.flatMap(({ tows, load }) => [tows, load?.car]),
+      ),
+      near = this.vehicles.filter(
+        (v) =>
+          !own.has(v) &&
+          !hanging.has(v) &&
+          !this.lent.has(v) &&
+          Math.abs(v.x - next.x) + Math.abs(v.y - next.y) < 400,
+      ),
+      // A helicopter stays where it is.
+      still = near.filter(flies),
+      groups = new Map(
+        near
+          .filter((v) => !flies(v))
+          .map((v) => {
+            const all = [v, v.tows, v.load?.car].filter((one) => !!one),
+              body: Body = {
+                parts: all.map((one) => ({ at: one, size: one.size })),
+              }
+            return [body, all]
+          }),
+      ),
+      blocked = (x: number, y: number) =>
+        this.map.blocked(x, y) ||
+        !!this.others?.covers(x, y) ||
+        still.some((v) => covers(v, v.size, x, y))
+    // Against a wall nothing is pushed.
+    if (rim(next, size).some(([x, y]) => blocked(x, y))) return 0
+    const found = shove(
+      next,
+      size,
+      [next.x - at.x, next.y - at.y],
+      [...groups.keys()],
+      blocked,
+    )
+    if (!found) return 0
+    for (const [body, spots] of found.moves)
+      groups.get(body)!.forEach((v, i) => {
+        Object.assign(v, spots[i], { speed: 0 })
+        // Each game has villagers of its own; the others see only what stands.
+        if (this.hired.has(v) || this.cargo.has(v)) return
+        if (this.pushed.has(v) || this.pushed.size < MOST)
+          this.pushed.set(v, TOLD)
+      })
+    return Math.max(
+      SLOWEST,
+      Math.min(FASTEST, (PUSH * size.length * size.width) / (found.heavy || 1)),
+    )
   }
 
   /**

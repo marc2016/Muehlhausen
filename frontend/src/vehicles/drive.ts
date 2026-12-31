@@ -5,6 +5,11 @@ export interface Ground {
   blocked(x: number, y: number): boolean
   /** Is there a street or a track, where vehicles go at full speed? */
   road(x: number, y: number): boolean
+  /**
+   * Pushes other vehicles out of the way of one that moves from `at` to `next`.
+   * Returns how fast it can go meanwhile, or 0 if there is no room.
+   */
+  shove?(at: Motion, next: Motion, size: Drive): number
 }
 
 /** How a kind of vehicle moves. Lengths are in units, times in seconds. */
@@ -200,6 +205,11 @@ export function drive(
     return true
   }
   if (go(ahead)) return
+  const pushing = ground.shove?.(at, ahead, size)
+  if (pushing && go(ahead)) {
+    at.speed = Math.sign(way) * Math.min(Math.abs(at.speed), pushing)
+    return
+  }
   // What is light is pulled back a little while it turns away.
   if (size.light && Math.abs(off) > 0.5) {
     const [x, y] = place(at, -1, 0)
