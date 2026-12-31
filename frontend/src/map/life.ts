@@ -114,8 +114,17 @@ export class Life {
     ]
   }
 
-  /** Moves everything on by `seconds`. The player may sit in `car`. */
-  update(seconds: number, man: Walker, view: View, car: Car | null = null) {
+  /**
+   * Moves everything on by `seconds`. The player may sit in `car`. Nobody `pushes`
+   * them where they are not on foot, such as on a bench or in the air.
+   */
+  update(
+    seconds: number,
+    man: Walker,
+    view: View,
+    car: Car | null = null,
+    pushes = true,
+  ) {
     this.obstacles = this.all.sorted?.() ?? this.all
     const time = `${this.map.season}${this.map.dark}`
     if (time !== this.time) {
@@ -158,7 +167,7 @@ export class Life {
       c.update(seconds, man, nearest(all, c) ?? null)
     }
     if (car) this.halt(car)
-    else this.pushAside(man)
+    else if (pushes) this.pushAside(man)
   }
 
   /** The pictures of all who are awake, and of what they say. */
