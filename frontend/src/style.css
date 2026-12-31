@@ -138,6 +138,11 @@ canvas {
   font-size: 8px;
 }
 
+/* In one line with the clock. */
+.hud-place .hud-height > span {
+  display: inline;
+}
+
 .hud-place em {
   margin-top: 4px;
   font-size: 8px;
@@ -153,6 +158,8 @@ canvas {
   position: absolute;
   left: 12px;
   bottom: 40px;
+  /* The buttons for what can be done here are on the right. */
+  max-width: calc(var(--wide) - 280px);
   font-size: 8px;
 }
 
@@ -328,6 +335,12 @@ canvas {
   pointer-events: auto;
 }
 
+/* A question comes first. What else is told waits behind it. */
+.play:has(.play-ask:not([hidden])) .play-say,
+body:has(.play-ask:not([hidden])) .notice {
+  display: none;
+}
+
 /* Above the messages of the game, so that neither covers the other. */
 .notice {
   position: fixed;
@@ -338,6 +351,7 @@ canvas {
   width: max-content;
   max-width: min(420px, calc(100vw - 24px));
   padding: 8px 12px;
+  text-align: left;
   transform: translateX(-50%);
   font:
     8px/1.8 'Press Start 2P',
@@ -359,7 +373,8 @@ canvas {
   top: 50%;
   left: 50%;
   width: min(440px, calc(var(--wide) - 24px));
-  max-height: calc(var(--high) - 48px);
+  /* On phones it covers the displays at the top whole and not in part. */
+  max-height: calc(var(--high) - 24px);
   overflow-y: auto;
   transform: translate(-50%, -50%);
   pointer-events: auto;
@@ -1049,6 +1064,8 @@ canvas {
   .pad-right {
     flex-direction: row;
     align-items: flex-end;
+    /* The names below the buttons are wider than the buttons. */
+    gap: 26px;
   }
 
   .pad-shoulder {
@@ -1182,13 +1199,24 @@ canvas {
   }
 
   .notice {
-    top: 228px;
+    top: 154px;
     bottom: auto;
+  }
+
+  /* There is one place for texts. The notice stays, so it waits for the others. */
+  body:has(.play-say:not([hidden])) .notice,
+  body:has(.hud-help:not([hidden])) .notice {
+    display: none;
   }
 
   .play-ask {
     top: 66px;
     bottom: auto;
+  }
+
+  /* It would look out from behind the question. */
+  .play:has(.play-ask:not([hidden])) .play-way {
+    display: none;
   }
 
   .no-map .hud-map,
@@ -1256,6 +1284,13 @@ canvas {
 
 /* Held sideways there is room between the mini map and the errand. */
 @media (max-height: 480px) and (orientation: landscape) {
+  .notice {
+    top: calc(56px + var(--safe-top));
+    left: calc(114px + var(--safe-left));
+    max-width: calc(var(--wide) - 236px);
+    transform: none;
+  }
+
   .hud-help,
   .play-say {
     position: absolute;
@@ -1302,6 +1337,13 @@ canvas {
 
 /* The lowest phones have no room below the mini map, so texts go over it. */
 @media (max-height: 500px) and (max-width: 480px) and (orientation: portrait) {
+  .notice {
+    top: 12px;
+    left: 12px;
+    max-width: calc(var(--wide) - 88px);
+    transform: none;
+  }
+
   .hud-help,
   .play-say {
     position: absolute;
@@ -1363,6 +1405,12 @@ canvas {
   padding: 4px 0;
 }
 
+/* A long name takes two lines instead of running over the edge. */
+.menu-tiles span {
+  line-height: 1.4;
+  text-align: center;
+}
+
 .menu-shown {
   margin-top: 12px;
 }
@@ -1414,7 +1462,7 @@ canvas {
 @media (max-height: 480px) and (orientation: landscape) {
   .menu {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 3fr 2fr;
     gap: 0 16px;
     width: min(660px, calc(var(--wide) - 20px));
     padding: 8px 12px;
@@ -1428,6 +1476,11 @@ canvas {
 
   .menu .menu-about {
     margin: 0 0 6px;
+  }
+
+  /* With all its tiles the menu still fits without scrolling. */
+  .menu-tiles {
+    grid-template-columns: repeat(4, 1fr);
   }
 
   .menu-shown {
@@ -1585,7 +1638,7 @@ canvas {
 }
 
 /* Held sideways, the figure stands beside the choices. */
-@media (max-height: 480px) {
+@media (max-height: 480px) and (orientation: landscape) {
   .avatar {
     display: grid;
     grid-template: auto auto 1fr auto / 192px 1fr;
@@ -1807,8 +1860,8 @@ canvas {
   overflow-wrap: anywhere;
 }
 
-/* The longest names just fit on the narrowest phones. */
-@media (max-width: 374px) {
+/* The longest names just fit on narrow phones. */
+@media (max-width: 400px) {
   .play .play-devices button {
     gap: 4px;
     padding: 4px;
@@ -1821,7 +1874,7 @@ canvas {
 }
 
 /* On a phone held sideways the buttons stand beside the picture. */
-@media (max-height: 480px) {
+@media (max-height: 480px) and (orientation: landscape) {
   .photo {
     width: max-content;
   }
