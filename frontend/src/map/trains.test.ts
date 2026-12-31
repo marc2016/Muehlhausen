@@ -300,3 +300,64 @@ test('places near a track are found without looking at all of it', () => {
   // Most of the map has nothing to do with it.
   expect(far * 170 ** 2).toBeGreaterThan(0.7 * real.width * real.height * M * M)
 })
+
+/** The train of the loop as it stops in the timetable that begins at START. */
+const LOOPED = START + 64
+
+test('the loop leads from one station to the other, and only it takes people along', () => {
+  const t = trains(real),
+    south = { x: 1101 * M, y: 1119 * M }
+  let seat = null
+  for (let s = 0; s < PERIOD && !seat; s += 0.5) {
+    t.update(LOOPED + s, nobody)
+    const found = t.boards(south)
+    if (found?.loops) seat = found
+  }
+  expect(t.at(south)).toBe('Mühlhausen')
+  expect(seat).toBeTruthy()
+  expect(t.stop(seat!)).toEqual({ name: 'Mühlhausen', open: true })
+  // Until the other station the doors stay closed, and the seat stays in the train.
+  let away = false,
+    arrived = null
+  let last = t.ride(seat!)
+  for (let s = 0; s < PERIOD * 2 && !arrived; s += 0.1) {
+    t.update(LOOPED + s, nobody)
+    const at = t.ride(seat!)
+    expect(t.carries(at.x, at.y)).toBe(true)
+    if (s > 0.2)
+      expect(Math.hypot(at.x - last.x, at.y - last.y)).toBeLessThan(40)
+    last = at
+    const { name, open } = t.stop(seat!)
+    if (!open) away = true
+    if (away && open && name === 'Mühlhausen Nord')
+      arrived = t.exit(seat!, always)
+    if (!open) expect(t.exit(seat!, always)).toBeNull()
+  }
+  expect(t.at(arrived!)).toBe('Mühlhausen Nord')
+})
+
+test('the board counts down to the trains that leave', () => {
+  const t = trains(real)
+  for (let s = 0; s < PERIOD; s += 7) {
+    t.update(START + s, nobody)
+    const north = t.departures('Mühlhausen Nord'),
+      south = t.departures('Mühlhausen')
+    expect(north.map(({ to }) => to)).toEqual(['Mühlhausen'])
+    expect(south.map(({ to }) => to).sort()).toEqual(
+      ['Mühlhausen Nord', null, null].sort(),
+    )
+    for (const { seconds } of [...north, ...south]) {
+      expect(seconds).toBeGreaterThan(0)
+      expect(seconds).toBeLessThanOrEqual(PERIOD)
+    }
+    expect(new Set(south.filter((d) => !d.to).map((d) => d.west)).size).toBe(2)
+  }
+})
+
+test('whoever stands beside the track is not in the train', () => {
+  const t = trains(real)
+  t.update(LOOPED + 30, nobody)
+  const { x, y } = t.ride({ line: 4, behind: 180 })
+  expect(t.carries(x, y)).toBe(true)
+  expect(t.carries(x + 15, y + 15) && t.carries(x - 15, y + 15)).toBe(false)
+})

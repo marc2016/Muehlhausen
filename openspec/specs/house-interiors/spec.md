@@ -22,7 +22,7 @@ The player SHALL enter a house by walking into its front door, without a further
 - **THEN** the player stays outside
 
 ### Requirement: Homes are open, other buildings are closed
-Every house with a visible front door SHALL be open to the player. The cow barn of the dairy farm SHALL be open, too. Garages, other barns, halls and named public buildings SHALL stay closed.
+Every house with a visible front door SHALL be open to the player. The cow barn of the dairy farm and both station buildings SHALL be open, too. Garages, other barns, halls and other named public buildings SHALL stay closed.
 
 #### Scenario: Walk against a garage
 - **WHEN** the player walks against the gate of a garage
@@ -49,3 +49,14 @@ A home SHALL have a kitchen, a bedroom and, when the house is large enough, furt
 #### Scenario: Walk through the rooms
 - **WHEN** a player is in a house
 - **THEN** walls and furniture stop the character, and every room can be reached from the door
+
+### Requirement: The station hall shows the next trains
+Inside a station building there SHALL be a waiting hall with a board that shows the next departures from this station and counts down to them, and a counter where the player is told the next train of the loop.
+
+#### Scenario: Look at the board
+- **WHEN** a player is in the hall
+- **THEN** the board shows where the next trains go and in how many minutes and seconds they leave
+
+#### Scenario: Ask at the counter
+- **WHEN** the player presses the button at the counter
+- **THEN** the game says when the next train of the loop leaves and where it stops next
