@@ -146,6 +146,7 @@ import {
   weatherAt,
 } from './map/weather'
 import { PX, type Zoom, zooms } from './map/zoom'
+import { fetchedAhead, IMAGES } from './map/files'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
 import { type ChatView, createChat } from './chat/panel'
@@ -231,7 +232,6 @@ const BUDGET = 11
 const AROUND = 100
 /** Two fingers have to move this much apart or together for the next step. */
 const PINCH = 1.4
-const IMAGES = ['land', 'edges', 'walks', 'height'] as const
 
 /** The light of a torch: a little all around, more in front. */
 const torch = ({ x, y, side }: Walker): Lamp[] => [
@@ -532,6 +532,16 @@ export class MapScene extends Scene {
     this.failed = false
     this.message('Karte wird geladen ...')
     this.load.on('loaderror', () => (this.failed = true))
+    // Usually it was fetched while the title was shown.
+    const ahead = fetchedAhead()
+    if (ahead) {
+      if (!this.cache.json.exists('world'))
+        this.cache.json.add('world', ahead.world)
+      for (const name of IMAGES)
+        if (!this.textures.exists(name))
+          this.textures.addImage(name, ahead.images[name])
+      return
+    }
     this.load.json('world', 'map/world.json')
     for (const name of IMAGES) this.load.image(name, `map/${name}.png`)
   }
