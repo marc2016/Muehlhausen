@@ -11,7 +11,7 @@ class FakeSocket {
   sent: unknown[] = []
   readonly url: string
   onmessage?: (event: { data: string }) => void
-  onclose?: () => void
+  onclose?: (event: { code: number }) => void
 
   constructor(url: URL) {
     this.url = url.href
@@ -20,9 +20,9 @@ class FakeSocket {
   send(text: string) {
     this.sent.push(JSON.parse(text))
   }
-  close() {
+  close(code = 1006) {
     this.readyState = 3
-    this.onclose?.()
+    this.onclose?.({ code })
   }
   hear(message: unknown) {
     this.readyState = 1
@@ -53,13 +53,13 @@ test('goes on alone where the browser forbids the connection', () => {
       }
     },
   )
-  const connection = new Connection(vi.fn())
+  const connection = new Connection(vi.fn(), vi.fn())
   connection.send(at(1))
   connection.close()
 })
 
 test('sends where the player is, but not too often and only news', () => {
-  const connection = new Connection(vi.fn())
+  const connection = new Connection(vi.fn(), vi.fn())
   const [socket] = FakeSocket.all
   expect(socket.url).toBe('wss://example.org/api/play')
   connection.send(at(1))
@@ -78,7 +78,7 @@ test('sends where the player is, but not too often and only news', () => {
 
 test('passes on the players and ignores messages it does not know', () => {
   const listen = vi.fn()
-  new Connection(listen)
+  new Connection(listen, vi.fn())
   const [socket] = FakeSocket.all,
     players = [{ id: 7, ...at(1) }]
   socket.hear({ type: 'welcome', id: 7 })
@@ -89,7 +89,7 @@ test('passes on the players and ignores messages it does not know', () => {
 
 test('comes back after the server was gone and says again where it is', () => {
   const listen = vi.fn()
-  const connection = new Connection(listen)
+  const connection = new Connection(listen, vi.fn())
   FakeSocket.all[0].hear({ type: 'welcome', id: 7 })
   connection.send(at(1))
   FakeSocket.all[0].close()
@@ -107,10 +107,19 @@ test('comes back after the server was gone and says again where it is', () => {
 })
 
 test('stays closed once the map is left', () => {
-  const connection = new Connection(vi.fn())
+  const connection = new Connection(vi.fn(), vi.fn())
   connection.close()
   vi.advanceTimersByTime(60_000)
   expect(FakeSocket.all).toHaveLength(1)
+})
+
+test('whoever is sent away does not come back on their own', () => {
+  const signedOut = vi.fn()
+  new Connection(vi.fn(), signedOut)
+  FakeSocket.all[0].close(4001)
+  vi.advanceTimersByTime(60_000)
+  expect(FakeSocket.all).toHaveLength(1)
+  expect(signedOut).toHaveBeenCalledOnce()
 })
 
 test('others walk evenly between two positions and then stand', () => {

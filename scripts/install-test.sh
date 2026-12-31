@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Installs the game with deploy/install.sh and real containers, saves a game, backs
-# it up, restores the backup, installs again and checks that the game is still there.
+# Installs the game with deploy/install.sh and real containers, registers a player,
+# saves a game, backs it up, restores the backup, installs again and checks that the
+# game is still there.
 # Needs both images under their published names with the tag `install-test`:
 #
 #   scripts/install-test.sh
@@ -29,7 +30,7 @@ trap cleanup EXIT
 
 save() {
   curl --silent --show-error --fail --noproxy 127.0.0.1 --max-time 15 --retry 15 --retry-delay 1 \
-    -H 'Save-Code: NSTATESTNSTATEST' -H 'Content-Type: application/json' "$@" "http://127.0.0.1:$port/api/save"
+    --cookie "$work/cookies" -H 'Content-Type: application/json' "$@" "http://127.0.0.1:$port/api/save"
 }
 expect() {
   if [[ "$2" != "$3" ]]; then echo "  FAIL  $1 (expected '$3', got '$2')"; exit 1; fi
@@ -40,6 +41,8 @@ cd "$work"
 # Place, subfolder, version, port, password, start.
 printf '%s\n' 2 "" install-test "$port" "" y | sh "$repository/deploy/install.sh"
 cd "$place"
+curl --silent --show-error --fail --noproxy 127.0.0.1 --max-time 15 --cookie-jar "$work/cookies" --output /dev/null \
+  -H 'Content-Type: application/json' -d '{"name":"Install","password":"install-test"}' "http://127.0.0.1:$port/api/account"
 save -X PUT -d '{"game":"first"}'
 expect "the game is saved" "$(save)" '{"game":"first"}'
 

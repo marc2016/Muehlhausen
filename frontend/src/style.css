@@ -371,15 +371,8 @@ canvas {
   filter: brightness(0) opacity(0.35);
 }
 
-.play-code {
-  padding: 8px;
-  font-size: 12px;
-  background: #fff6dc;
-  user-select: all;
-}
-
-.play-bag form {
-  margin-bottom: 12px;
+.play-bag details {
+  margin: 14px 0;
 }
 
 .play-bag input {
@@ -612,6 +605,69 @@ canvas {
 
 .notes-all {
   margin-top: 12px;
+}
+
+/* Signing in and managing accounts. */
+.gate {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.notes form > h2,
+.notes > h2:first-child {
+  margin-top: 0;
+}
+
+.notes .gate-privacy {
+  font-size: 13px;
+  white-space: normal;
+}
+
+.notes label > input {
+  margin-top: 6px;
+}
+
+.notes summary {
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.notes .users-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.notes .users-open[hidden] {
+  display: none;
+}
+
+.users-open input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+
+.notes li small {
+  display: block;
+}
+
+.notes li .notes-row button {
+  margin-top: 0;
+}
+
+.notes select {
+  min-height: 48px;
+  padding: 0 8px;
+  /* Smaller text makes phones zoom in. */
+  font:
+    16px system-ui,
+    sans-serif;
+  color: inherit;
+  background: #fff6dc;
+  border: 2px solid #8a4b20;
+  border-radius: 0;
 }
 
 /* Below the zoom buttons, which stay in the corner. */

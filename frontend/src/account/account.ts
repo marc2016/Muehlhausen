@@ -1,0 +1,185 @@
+import { forget, recall, remember } from '../storage'
+
+export type Role = 'player' | 'moderator' | 'admin'
+
+export interface Account {
+  id: number
+  name: string
+  role: Role
+}
+
+/** Somebody else's account, as moderators and admins see it. */
+export interface User extends Account {
+  blocked: boolean
+  createdAt: string
+  seenAt: string
+}
+
+export const ROLES: Record<Role, string> = {
+  player: 'Spieler',
+  moderator: 'Moderator',
+  admin: 'Admin',
+}
+
+/** Who plays, and whether the server takes new players. */
+export const session: { account: Account | null; registration: boolean } = {
+  account: null,
+  registration: false,
+}
+
+const PATIENCE = 10_000
+
+const REASONS: Record<string, string> = {
+  name: 'Der Name braucht 3 bis 20 Zeichen: Buchstaben und Ziffern, dazwischen einzelne Leerzeichen, Punkte oder Striche.',
+  password:
+    'Das Passwort braucht mindestens 8 Zeichen und darf nicht zu lang sein.',
+  taken: 'Diesen Namen gibt es schon.',
+  closed: 'Neue Konten sind gerade nicht möglich.',
+  full: 'Es gibt keinen Platz mehr für neue Konten.',
+  blocked: 'Dieses Konto ist gesperrt.',
+  'signed-out': 'Du bist nicht mehr angemeldet. Lade die Seite neu.',
+  'too-often': 'Zu viele Versuche. Bitte warte eine Viertelstunde.',
+  role: 'Das darfst du nicht.',
+  unknown: 'Dieses Konto gibt es nicht mehr.',
+}
+
+/** The server refused, or did not answer. The message is for the player. */
+export class Refused extends Error {}
+
+/** Asks the server for something and returns its answer. */
+async function ask<T>(
+  method: string,
+  path: string,
+  body?: object,
+  wrong = 'Name oder Passwort stimmt nicht.',
+): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(`/api/${path}`, {
+      method,
+      headers: body && { 'Content-Type': 'application/json' },
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(PATIENCE),
+    })
+    if (response.status === 204) return undefined as T
+    if (response.ok) return (await response.json()) as T
+  } catch {
+    throw new Refused('Der Server antwortet nicht.')
+  }
+  const { error } = (await response.json().catch(() => ({}))) as {
+    error?: string
+  }
+  throw new Refused(
+    error === 'wrong'
+      ? wrong
+      : (REASONS[error ?? ''] ?? 'Das hat nicht geklappt.'),
+  )
+}
+
+function enter(account: Account) {
+  session.account = account
+  remember('account', JSON.stringify(account))
+}
+
+function lastAccount(): Account | null {
+  try {
+    const account = JSON.parse(recall('account') ?? 'null') as Account | null
+    return Number.isInteger(account?.id) ? account : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Finds out who plays. Without a server, as in the preview, everybody gets in; whoever
+ * was signed in here before then goes on with their own game.
+ */
+export async function whoPlays(): Promise<'in' | 'out' | 'offline'> {
+  // Before there were accounts, the browser kept this secret.
+  forget('admin-code', 'muehlhausen-')
+  try {
+    const response = await fetch('/api/account', {
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!response.ok) throw new Error(`Status ${response.status}`)
+    const state = (await response.json()) as typeof session
+    if (typeof state.registration !== 'boolean') throw new Error('No server')
+    session.registration = state.registration
+    if (state.account) {
+      enter(state.account)
+      return 'in'
+    }
+    session.account = null
+    return 'out'
+  } catch {
+    session.account = lastAccount()
+    return 'offline'
+  }
+}
+
+export async function register(name: string, password: string) {
+  enter(await ask<Account>('POST', 'account', { name, password }))
+}
+
+export async function signIn(name: string, password: string) {
+  enter(await ask<Account>('POST', 'session', { name, password }))
+}
+
+export async function signOut() {
+  await ask('DELETE', 'session')
+  leave()
+}
+
+export async function becomeAdmin(code: string) {
+  enter(
+    await ask<Account>(
+      'POST',
+      'account/admin',
+      { code },
+      'Der Code stimmt nicht.',
+    ),
+  )
+}
+
+const WRONG_PASSWORD = 'Dein jetziges Passwort stimmt nicht.'
+
+export async function changePassword(password: string, newPassword: string) {
+  enter(
+    await ask<Account>(
+      'PUT',
+      'account/password',
+      { password, newPassword },
+      WRONG_PASSWORD,
+    ),
+  )
+}
+
+export async function deleteAccount(password: string) {
+  await ask('POST', 'account/delete', { password }, WRONG_PASSWORD)
+  leave()
+}
+
+function leave() {
+  session.account = null
+  forget('account')
+}
+
+/** What moderators and admins do with the accounts of others. */
+export const users = {
+  list: (search: string, from: number) =>
+    ask<{ total: number; users: User[] }>(
+      'GET',
+      `users?${new URLSearchParams({ search, from: String(from) })}`,
+    ),
+  block: (id: number, blocked: boolean) =>
+    ask<void>('PUT', `users/${id}/blocked`, { blocked }),
+  setRole: (id: number, role: Role) =>
+    ask<void>('PUT', `users/${id}/role`, { role }),
+  newPassword: async (id: number) =>
+    (await ask<{ password: string }>('PUT', `users/${id}/password`)).password,
+  remove: (id: number) => ask<void>('DELETE', `users/${id}`),
+  openRegistration: async (open: boolean) => {
+    await ask<void>('PUT', 'registration', { open })
+    session.registration = open
+  },
+}

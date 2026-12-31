@@ -32,17 +32,23 @@ const PAUSE = 100
 const fine = (angle: number) => Math.round(wrap(angle) * 128) / 128
 const LONGEST_WAIT = 30_000
 
+/** The server closes with this code when the player has to sign in again. */
+const SIGNED_OUT = 4001
+
 /** The connection to the village on the server. It comes back on its own. */
 export class Connection {
   private readonly listen: Listener
+  private readonly signedOut: () => void
   private socket?: WebSocket
   private self: number | null = null
   private sent = { text: '', time: -Infinity }
   private wait = 1000
   private timer?: ReturnType<typeof setTimeout>
 
-  constructor(listen: Listener) {
+  /** `signedOut` is called when the player's account is blocked, deleted or needs a new sign-in. */
+  constructor(listen: Listener, signedOut: () => void) {
     this.listen = listen
+    this.signedOut = signedOut
     this.open()
   }
 
@@ -90,11 +96,12 @@ export class Connection {
       if (socket === this.socket) this.receive(JSON.parse(data as string))
     }
     // Also called when the connection could not be opened.
-    socket.onclose = () => {
+    socket.onclose = ({ code }) => {
       if (socket !== this.socket) return
       this.self = null
       this.sent = { text: '', time: -Infinity }
       this.listen(null, null)
+      if (code === SIGNED_OUT) return this.signedOut()
       this.timer = setTimeout(() => this.open(), this.wait)
       this.wait = Math.min(LONGEST_WAIT, this.wait * 2)
     }

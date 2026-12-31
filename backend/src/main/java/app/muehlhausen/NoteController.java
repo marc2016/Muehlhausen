@@ -1,7 +1,6 @@
 package app.muehlhausen;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
+import app.muehlhausen.Accounts.Role;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -9,11 +8,11 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.regex.Pattern;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,11 +20,10 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Keeps what admins note while they walk through the village.
- * Every request needs the admin code. Without a configured code there are no notes.
+ * Only admins may see and change them. Scripts send the admin code instead of a session.
  */
 @RestController
 class NoteController {
@@ -50,29 +48,28 @@ class NoteController {
     private static final int MAX_NOTES = 1000;
 
     private final JdbcClient database;
-    private final byte[] code;
+    private final AdminCode adminCode;
+    private final Accounts accounts;
 
-    NoteController(JdbcClient database, @Value("${muehlhausen.admin-code}") String code) {
-        // Browsers send the code in a header, which takes plain characters only.
-        if (!code.isEmpty() && !code.matches("[!-~]{12,}")) {
-            throw new IllegalStateException(
-                "MUEHLHAUSEN_ADMIN_CODE must have at least 12 letters, digits or signs, without spaces or umlauts");
-        }
+    NoteController(JdbcClient database, AdminCode adminCode, Accounts accounts) {
         this.database = database;
-        this.code = code.getBytes(StandardCharsets.US_ASCII);
+        this.adminCode = adminCode;
+        this.accounts = accounts;
     }
 
     @GetMapping("/api/notes")
-    ResponseEntity<List<Note>> list(@RequestHeader(name = "Admin-Code", defaultValue = "") String code) {
-        check(code);
+    ResponseEntity<List<Note>> list(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @RequestHeader(name = "Admin-Code", defaultValue = "") String code) {
+        check(token, code);
         List<Note> notes = database.sql("select * from note order by at, id").query(NoteController::read).list();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(notes);
     }
 
     @PutMapping("/api/notes/{id}")
-    ResponseEntity<Void> save(@RequestHeader(name = "Admin-Code", defaultValue = "") String code,
+    ResponseEntity<Void> save(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @RequestHeader(name = "Admin-Code", defaultValue = "") String code,
         @PathVariable String id, @RequestBody Note note) {
-        check(code);
+        check(token, code);
         if (!note.isValid() || !note.id().equals(id)) {
             return ResponseEntity.badRequest().build();
         }
@@ -92,9 +89,10 @@ class NoteController {
     }
 
     @DeleteMapping("/api/notes/{id}")
-    ResponseEntity<Void> delete(@RequestHeader(name = "Admin-Code", defaultValue = "") String code,
+    ResponseEntity<Void> delete(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @RequestHeader(name = "Admin-Code", defaultValue = "") String code,
         @PathVariable String id) {
-        check(code);
+        check(token, code);
         if (!ID.matcher(id).matches()) {
             return ResponseEntity.badRequest().build();
         }
@@ -108,9 +106,10 @@ class NoteController {
             row.getObject("at", OffsetDateTime.class).toInstant(), row.getString("version"));
     }
 
-    private void check(String given) {
-        if (code.length == 0 || !MessageDigest.isEqual(code, given.getBytes(StandardCharsets.UTF_8))) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    private void check(String token, String code) {
+        if (!adminCode.matches(code)
+            && accounts.signedIn(token).filter(account -> account.role() == Role.ADMIN).isEmpty()) {
+            throw new Refusal(HttpStatus.FORBIDDEN, "role");
         }
     }
 }

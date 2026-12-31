@@ -1,3 +1,4 @@
+import type { Account } from '../account/account'
 import type { Note } from './note'
 
 /** A place to keep notes. */
@@ -8,9 +9,6 @@ export interface NoteStore {
   save(note: Note): Promise<void>
   remove(id: string): Promise<void>
 }
-
-/** The server does not accept the admin code. */
-export class Refused extends Error {}
 
 /** The part of an artifact's runtime that is used here. */
 export interface Claude {
@@ -29,7 +27,6 @@ interface Database {
   }
 }
 
-const CODE = 'muehlhausen-admin-code'
 const NOTES = 'muehlhausen-notes'
 const PATIENCE = 10_000
 
@@ -64,17 +61,15 @@ function inTime<T>(work: Promise<T>): Promise<T> {
   return Promise.race([work, late]).finally(() => clearTimeout(timer))
 }
 
-export function serverStore(code: string): NoteStore {
+/** Keeps notes on the server, which knows from the session that an admin asks. */
+export function serverStore(): NoteStore {
   const ask = async (method: string, id = '', note?: Note) => {
-    // Other characters cannot be sent, and the server allows no such code.
-    if (!/^[!-~]+$/.test(code)) throw new Refused()
     const response = await fetch(`/api/notes${id && `/${id}`}`, {
       method,
-      headers: { 'Admin-Code': code, 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json' },
       body: note && JSON.stringify(note),
       signal: AbortSignal.timeout(PATIENCE),
     })
-    if (response.status === 403) throw new Refused()
     if (!response.ok) throw new Error(`Status ${response.status}`)
     return response
   }
@@ -115,44 +110,20 @@ export function deviceStore(): NoteStore {
   }
 }
 
-/** Remembers the code if the server accepts it; otherwise throws. */
-export async function signIn(code: string): Promise<NoteStore> {
-  const store = serverStore(code)
-  await store.list()
-  memory.set(CODE, code)
-  return store
-}
-
-/**
- * Finds the place for the notes of whoever plays. Gives 'locked' when the admin
- * code is still to be entered, and null to players who are no admins.
- */
+/** Finds the place for the notes of whoever plays. Gives null to players who are no admins. */
 export async function openStore(
   claude: Claude | undefined,
-  hash: string,
-): Promise<NoteStore | 'locked' | null> {
-  if (claude) {
-    try {
-      const user = await inTime(claude.use('user'))
-      if (user && (await inTime(Promise.resolve(user.canEdit()))) === false)
-        return null
-      const db = await inTime(claude.use('db'))
-      if (db) return artifactStore(db)
-    } catch {
-      // Without the database, notes can still be copied.
-    }
-    return deviceStore()
+  account: Account | null,
+): Promise<NoteStore | null> {
+  if (!claude) return account?.role === 'admin' ? serverStore() : null
+  try {
+    const user = await inTime(claude.use('user'))
+    if (user && (await inTime(Promise.resolve(user.canEdit()))) === false)
+      return null
+    const db = await inTime(claude.use('db'))
+    if (db) return artifactStore(db)
+  } catch {
+    // Without the database, notes can still be copied.
   }
-  const code = memory.get(CODE)
-  if (code) {
-    const store = serverStore(code)
-    try {
-      await store.list()
-      return store
-    } catch (error) {
-      // The code was right before, so a server that is away changes nothing.
-      if (!(error instanceof Refused)) return store
-    }
-  }
-  return hash === '#admin' ? 'locked' : null
+  return deviceStore()
 }
