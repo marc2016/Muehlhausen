@@ -60,6 +60,13 @@ export const M = 8
 export const CHUNK = 128
 /** Metres of height between two banks. */
 const RISE = 3
+/** What a traffic light shows now: 0 is red, 1 red and yellow, 2 green, 3 yellow. */
+export function lightOf(number: number) {
+  // Twenty seconds for both directions; in between all wait.
+  const t = (performance.now() / 1000 + number * 10) % 20
+  return t < 1 ? 1 : t < 7 ? 2 : t < 8.5 ? 3 : 0
+}
+
 /** Ground without grass, on which no banks are drawn. */
 const BARE = new Set(['yard', 'concrete', 'gravel', 'sand', 'pitch'])
 
@@ -1833,9 +1840,7 @@ export class GameMap {
         },
       )
     if (kind === 'traffic_light') {
-      // Twenty seconds for both directions; in between all wait.
-      const t = (performance.now() / 1000 + Number(more) * 10) % 20,
-        p = t < 1 ? 1 : t < 7 ? 2 : t < 8.5 ? 3 : 0
+      const p = lightOf(Number(more))
       return this.sprite(kind + p, () => trafficLight(p, sn))
     }
     if (kind === 'summit')

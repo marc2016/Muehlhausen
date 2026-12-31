@@ -1,3 +1,19 @@
+/*
+ * What the notch, the round corners and the home indicator of a phone take from
+ * each side once the game has the whole screen. In a browser it is nothing.
+ */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  /* The size and the middle of what is left. */
+  --wide: calc(100vw - var(--safe-left) - var(--safe-right));
+  --high: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+  --centre: calc(50% + (var(--safe-left) - var(--safe-right)) / 2);
+  --middle: calc(50% + (var(--safe-top) - var(--safe-bottom)) / 2);
+}
+
 html,
 body {
   height: 100%;
@@ -23,7 +39,7 @@ canvas {
 
 .hud {
   position: fixed;
-  inset: 0;
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   /* What stands on the left at the top is stacked; the rest has its own place. */
   display: flex;
   flex-direction: column;
@@ -40,7 +56,7 @@ canvas {
 
 .hud-place,
 .hud-help {
-  max-width: calc(100vw - 24px);
+  max-width: calc(var(--wide) - 24px);
   box-sizing: border-box;
   padding: 8px 12px;
   background: #f7d592;
@@ -225,7 +241,7 @@ canvas {
   position: fixed;
   /* Above the display of the place, which the open bag covers on phones. */
   z-index: 1;
-  inset: 0;
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   pointer-events: none;
   font:
     8px/1.8 'Press Start 2P',
@@ -304,7 +320,7 @@ canvas {
   left: 50%;
   bottom: 96px;
   width: max-content;
-  max-width: min(420px, calc(100vw - 24px));
+  max-width: min(420px, calc(var(--wide) - 24px));
   transform: translateX(-50%);
 }
 
@@ -342,8 +358,8 @@ canvas {
   position: absolute;
   top: 50%;
   left: 50%;
-  width: min(440px, calc(100vw - 24px));
-  max-height: calc(100dvh - 48px);
+  width: min(440px, calc(var(--wide) - 24px));
+  max-height: calc(var(--high) - 48px);
   overflow-y: auto;
   transform: translate(-50%, -50%);
   pointer-events: auto;
@@ -406,7 +422,7 @@ canvas {
 
 /* A shelf of the village shop. */
 .play .shop {
-  width: min(660px, calc(100vw - 24px));
+  width: min(660px, calc(var(--wide) - 24px));
 }
 
 .shop header,
@@ -479,14 +495,14 @@ canvas {
 .village {
   position: fixed;
   z-index: 2;
-  top: 50%;
-  left: 50%;
+  top: var(--middle);
+  left: var(--centre);
   display: flex;
   flex-direction: column-reverse;
   align-items: center;
   gap: 8px;
   width: max-content;
-  max-width: calc(100vw - 24px);
+  max-width: calc(var(--wide) - 24px);
   box-sizing: border-box;
   padding: 12px;
   transform: translate(-50%, -50%);
@@ -517,9 +533,9 @@ canvas {
 }
 
 .village canvas {
-  max-width: calc(100vw - 56px);
+  max-width: calc(var(--wide) - 56px);
   /* The credit below the map stays visible. */
-  max-height: calc(100dvh - 150px);
+  max-height: calc(var(--high) - 150px);
   cursor: crosshair;
   image-rendering: pixelated;
 }
@@ -542,7 +558,7 @@ canvas {
 /* On a phone held sideways the text stands beside the map. */
 @media (max-height: 480px) and (orientation: landscape) {
   .village {
-    top: 8px;
+    top: calc(8px + var(--safe-top));
     flex-direction: row;
     transform: translateX(-50%);
   }
@@ -554,8 +570,8 @@ canvas {
   }
 
   .village canvas {
-    max-width: calc(100vw - 240px);
-    max-height: calc(100dvh - 76px);
+    max-width: calc(var(--wide) - 240px);
+    max-height: calc(var(--high) - 76px);
   }
 }
 
@@ -583,7 +599,7 @@ canvas {
 .debug {
   /* Above the help, but not over the credit. */
   z-index: 1;
-  width: min(320px, calc(100vw - 24px));
+  width: min(320px, calc(var(--wide) - 24px));
   min-height: 100px;
   margin-bottom: 20px;
   box-sizing: border-box;
@@ -650,8 +666,8 @@ canvas {
     position: absolute;
     top: 56px;
     left: 12px;
-    width: calc(100vw - 130px);
-    max-height: calc(50dvh - 106px);
+    width: calc(var(--wide) - 130px);
+    max-height: calc(var(--high) / 2 - 106px);
     margin: 0;
   }
 }
@@ -662,8 +678,8 @@ canvas {
     position: absolute;
     top: 56px;
     left: 114px;
-    width: calc(50vw - 150px);
-    max-height: calc(100dvh - 190px);
+    width: calc(var(--wide) / 2 - 150px);
+    max-height: calc(var(--high) - 190px);
     margin: 0;
     font-size: 12px;
   }
@@ -682,10 +698,10 @@ canvas {
 .notes {
   position: fixed;
   z-index: 2;
-  top: 12px;
-  left: 12px;
-  width: min(480px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
+  top: calc(12px + var(--safe-top));
+  left: calc(12px + var(--safe-left));
+  width: min(480px, calc(var(--wide) - 24px));
+  max-height: calc(var(--high) - 24px);
   box-sizing: border-box;
   padding: 12px;
   overflow-y: auto;
@@ -773,9 +789,26 @@ canvas {
 
 /* Signing in and the own account. */
 .gate {
+  /* The title sets the place from above, below its sign. */
   top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
+  left: var(--centre);
+  transform: translateX(-50%);
+  transition: top 0.45s ease-out;
+  animation: gate 0.45s ease-out;
+}
+
+@keyframes gate {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 60px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gate {
+    transition: none;
+    animation: none;
+  }
 }
 
 .notes form > h2,
@@ -865,7 +898,7 @@ canvas {
 }
 
 .hud-place {
-  max-width: calc(100vw - 92px);
+  max-width: calc(var(--wide) - 92px);
 }
 
 @media (max-height: 480px) and (orientation: landscape) {
@@ -1076,7 +1109,7 @@ canvas {
     flex-wrap: wrap;
     align-items: center;
     gap: 0 10px;
-    max-width: calc(100vw - 88px);
+    max-width: calc(var(--wide) - 88px);
     padding: 4px 10px;
     font-size: 10px;
   }
@@ -1118,7 +1151,7 @@ canvas {
 
   .play .play-way {
     gap: 8px;
-    max-width: calc(100vw - 134px);
+    max-width: calc(var(--wide) - 134px);
     padding: 6px 8px;
     cursor: pointer;
     pointer-events: auto;
@@ -1230,7 +1263,7 @@ canvas {
     bottom: auto;
     left: 114px;
     width: max-content;
-    max-width: calc(100vw - 236px);
+    max-width: calc(var(--wide) - 236px);
     transform: none;
   }
 
@@ -1248,7 +1281,7 @@ canvas {
     grid-template-columns: 1fr auto auto;
     gap: 0 8px;
     align-items: center;
-    max-width: min(620px, calc(100vw - 84px));
+    max-width: min(620px, calc(var(--wide) - 84px));
   }
 
   .play-ask strong {
@@ -1275,7 +1308,7 @@ canvas {
     top: 12px;
     bottom: auto;
     left: 12px;
-    max-width: calc(100vw - 88px);
+    max-width: calc(var(--wide) - 88px);
     transform: none;
   }
 
@@ -1286,9 +1319,9 @@ canvas {
 
 /* The menu itself. */
 .menu {
-  top: 50%;
-  left: 50%;
-  width: min(360px, calc(100vw - 20px));
+  top: var(--middle);
+  left: var(--centre);
+  width: min(360px, calc(var(--wide) - 20px));
   transform: translate(-50%, -50%);
 }
 
@@ -1383,7 +1416,7 @@ canvas {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0 16px;
-    width: min(660px, calc(100vw - 20px));
+    width: min(660px, calc(var(--wide) - 20px));
     padding: 8px 12px;
   }
 
@@ -1408,12 +1441,12 @@ canvas {
 
 /* Building the own figure. Only the choices scroll; the figure stays in view. */
 .avatar {
-  top: 50%;
-  left: 50%;
+  top: var(--middle);
+  left: var(--centre);
   display: flex;
   flex-direction: column;
   gap: 8px;
-  height: min(680px, calc(100dvh - 24px));
+  height: min(680px, calc(var(--high) - 24px));
   overflow: hidden;
   transform: translate(-50%, -50%);
 }
@@ -1557,7 +1590,7 @@ canvas {
     display: grid;
     grid-template: auto auto 1fr auto / 192px 1fr;
     gap: 8px 12px;
-    width: min(760px, calc(100vw - 24px));
+    width: min(760px, calc(var(--wide) - 24px));
   }
 
   .avatar-stage {
@@ -1688,7 +1721,11 @@ canvas {
 
 .photo {
   box-sizing: border-box;
-  width: min(560px, calc(100vw - 24px), calc((100dvh - 150px) * 1.375));
+  width: min(
+    560px,
+    calc(var(--wide) - 24px),
+    calc((var(--high) - 150px) * 1.375)
+  );
   min-width: 280px;
   max-width: none;
   max-height: none;
@@ -1797,7 +1834,7 @@ canvas {
 
   .photo img {
     grid-row: 1 / 3;
-    width: min(calc(100vw - 200px), calc((100dvh - 60px) * 1.375));
+    width: min(calc(var(--wide) - 200px), calc((var(--high) - 60px) * 1.375));
   }
 
   .photo div {
@@ -1808,8 +1845,8 @@ canvas {
 
 /* The camp. */
 .camp {
-  top: 50%;
-  left: 50%;
+  top: var(--middle);
+  left: var(--centre);
   transform: translate(-50%, -50%);
 }
 
@@ -1910,10 +1947,10 @@ canvas {
 .camp-roast {
   position: fixed;
   z-index: 2;
-  top: 12px;
-  left: 50%;
+  top: calc(12px + var(--safe-top));
+  left: var(--centre);
   box-sizing: border-box;
-  width: min(340px, calc(100vw - 24px));
+  width: min(340px, calc(var(--wide) - 24px));
   padding: 10px 14px;
   font:
     8px/1.8 'Press Start 2P',
@@ -1998,7 +2035,8 @@ canvas {
   align-items: center;
   justify-content: space-between;
   box-sizing: border-box;
-  padding: 24px 24px 36px;
+  padding: calc(24px + var(--safe-top)) calc(24px + var(--safe-right))
+    calc(36px + var(--safe-bottom)) calc(24px + var(--safe-left));
   font:
     10px/1.8 'Press Start 2P',
     monospace;
@@ -2027,7 +2065,7 @@ canvas {
 
 @media (max-height: 480px) {
   .camp {
-    width: min(600px, calc(100vw - 24px));
+    width: min(600px, calc(var(--wide) - 24px));
   }
 
   .camp-dishes {

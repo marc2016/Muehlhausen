@@ -117,6 +117,15 @@ const ICONS: Record<Device, Draw> = {
     }
     R(g, 8, 4.5, 2, 2, '#ffffff')
   },
+  whistle: (g) => {
+    R(g, 7, 5, 8, 3, STEEL)
+    R(g, 7, 5, 8, 1, WHITE)
+    disc(g, 6, 8.5, 4, 4, STEEL)
+    disc(g, 5, 7.5, 2, 1.5, WHITE)
+    R(g, 7, 6, 2.5, 2.5, INK)
+    disc(g, 6, 9.5, 1, 1, WOOD)
+    line(g, 2, 10, 1, 14, 1, RED)
+  },
 }
 
 const icons = new Map<Device, Canvas>()
@@ -240,6 +249,20 @@ function hold(
       up()
       line(g, aside ? 9 : 10, -20, sx - 0.5, sy, 0.5, GREY)
       if (!on) R(g, sx - 0.5, sy, 1, 5, '#6b5a50')
+      break
+    case 'whistle': {
+      // In the mouth, or on a ribbon in front of the chest.
+      const x = aside ? (on ? 7 : 3) : -1.5,
+        y = on ? -20.5 : -14
+      if (on && aside) arm(1, -16, 5, -19)
+      if (on && !aside && !side) arm(5, -15, 1, -18)
+      if (!on) line(g, x + 1, y - 3, x + 1, y, 1, RED)
+      if (side !== 3 || on) {
+        R(g, x, y, 4, 2.5, STEEL)
+        R(g, x, y, 4, 1, WHITE)
+        R(g, x + 1, y + 1, 1, 1, INK)
+      }
+    }
   }
 }
 

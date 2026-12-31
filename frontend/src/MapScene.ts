@@ -44,6 +44,7 @@ import {
   type Walker,
   walk,
 } from './map/player'
+import { Post } from './map/post'
 import { pose } from './map/poses'
 import { drawStrike, Puddles, Rain, Splashes } from './map/rain'
 import { reduce } from './map/reduce'
@@ -55,6 +56,7 @@ import { Fallen, StreetSnow } from './map/streetsnow'
 import { TextureStore } from './map/textures'
 import { Trains } from './map/trains'
 import { Undergrowth } from './map/undergrowth'
+import { Glide } from './map/glide'
 import {
   clouded,
   drift,
@@ -81,6 +83,7 @@ import { FONT } from './TitleScene'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
 import { type Kind, KINDS } from './vehicles/kinds'
+import { type Being, HALT, HEARD, Traffic } from './vehicles/traffic'
 
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
@@ -156,6 +159,8 @@ export class MapScene extends Scene {
   private store!: TextureStore
   private fleet!: Fleet
   private trains!: Trains
+  private traffic!: Traffic
+  private post!: Post
   /** Who clears the streets, and the snow on them; only in winter. */
   private service?: Service
   private streets?: StreetSnow
@@ -213,7 +218,7 @@ export class MapScene extends Scene {
   /** The part of the map in view, in units. */
   private view = { x: 0, y: 0, w: 0, h: 0 }
   /** Where the things were last put into the scene, and when to do it again. */
-  private placed = { x: Infinity, y: 0, next: 0 }
+  private placed = { x: Infinity, y: 0, right: 0, bottom: 0, next: 0 }
   private frame = 0
   private readonly clock = new VillageClock(location.search)
   private moment!: Moment
@@ -253,6 +258,7 @@ export class MapScene extends Scene {
   private steps: Zoom[] = [{ coarse: 1, size: 1 }]
   /** Which of the steps is shown; 0 is the nearest. */
   private step = 0
+  private readonly glide = new Glide()
   private pinch = 0
   /** Sat down while walking: that key or finger has to be let go first. */
   private settling = false
@@ -305,6 +311,7 @@ export class MapScene extends Scene {
       winter: () => this.moment.season === 'winter',
       keep: (what) => this.play.caught(what),
       photograph: () => this.photograph(),
+      halt: () => this.halt(this.man),
     })
     this.play = new Play(
       this.map,
@@ -346,6 +353,18 @@ export class MapScene extends Scene {
     this.map.setNight(this.moment.night > 0.5)
     this.life = new Life(this.map, this.fleet)
     this.trains = new Trains(this.map)
+    this.traffic = new Traffic(
+      this.map,
+      this.fleet,
+      this.life.net,
+      (...who) => {
+        this.life.alight(...who)
+        sound.effect('carDoor', 0.8)
+      },
+    )
+    this.post = new Post(this.map)
+    this.fleet.others = this.post
+    this.life.visitors = this.post.couriers
     this.fallen = new Fallen(this.clock)
     this.streets = this.service = undefined
     this.serve()
@@ -432,7 +451,9 @@ export class MapScene extends Scene {
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
       this.move(x, y, Math.min(left, 1 / 60), pace)
     meter.mark('Bewegung')
+    this.runTraffic(Math.min(0.1, delta / 1000))
     this.runTrains(Math.min(0.1, delta / 1000))
+    this.runPost(Math.min(0.1, delta / 1000))
     meter.mark('Fahrzeuge')
     if (y < -Math.abs(x) && this.goIn()) return
     this.offer()
@@ -467,6 +488,7 @@ export class MapScene extends Scene {
       },
     )
     this.ears.rail(this.trains, this.man)
+    this.ears.post(this.post.deliveries, this.man)
     this.online?.send({
       ...this.man,
       ride: this.fleet.ride,
@@ -484,6 +506,7 @@ export class MapScene extends Scene {
     )
     this.walkers = this.others.at(performance.now())
     this.drawGuests()
+    this.widen(Math.min(0.1, delta / 1000))
     this.follow()
     meter.mark('Übriges Spiel')
     this.workFields(time)
@@ -494,7 +517,14 @@ export class MapScene extends Scene {
         this.service?.view(this.view, this.fallen.cover(SPACING) > 0.15) ?? []
     meter.mark('Fahrzeuge')
     this.drawMoving(
-      [...this.life.view(), ...trains, ...service, ...this.shadows()],
+      [
+        ...this.life.view(),
+        ...this.traffic.view(this.man),
+        ...trains,
+        ...service,
+        ...this.post.view(this.view),
+        ...this.shadows(),
+      ],
       this.living,
     )
     this.drawCamps(time / 1000)
@@ -522,6 +552,40 @@ export class MapScene extends Scene {
     meter.mark('Minikarte')
   }
 
+  /** Moves the cars of the villagers on, and lets the player have one. */
+  private runTraffic(seconds: number) {
+    const { traffic, fleet, man, life } = this,
+      others: Being[] = life.creatures.filter(
+        (c) => c.girth && !c.gone && c.height < 10,
+      )
+    for (const [id, { x, y, gear }] of this.walkers) {
+      if (this.seated.has(id)) continue
+      others.push({ x, y, player: true })
+      if (gear?.on && DEVICES[gear.held!] === 'whistle') this.halt({ x, y })
+    }
+    traffic.update(
+      seconds,
+      fleet.driven ? null : man,
+      others,
+      this.view,
+      this.moment.night,
+      this.trains,
+      [...this.post.out, ...(this.service?.out ?? [])],
+    )
+    const car = traffic.handed()
+    // Whoever has walked away meanwhile finds the car where it stands.
+    if (car && !fleet.driven && !this.sitting && fleet.reaches(car, man))
+      this.enter(car)
+  }
+
+  /** Whoever drives by and hears the whistle stops. */
+  private halt(at: { x: number; y: number }) {
+    this.traffic.whistle(at)
+    this.service?.whistle(at, HEARD, HALT)
+    for (const d of this.post.deliveries)
+      if (Math.hypot(d.x - at.x, d.y - at.y) < HEARD) d.halt = HALT
+  }
+
   /** Moves the trains on, and everyone else off their tracks. */
   private runTrains(seconds: number) {
     const { trains, fleet, man, life } = this
@@ -532,7 +596,11 @@ export class MapScene extends Scene {
     if (service) {
       const now = this.clock.real() / 1000
       this.fallen.update(now)
-      service.update(now, fleet.driven?.high ? null : (fleet.driven ?? man))
+      service.update(
+        now,
+        fleet.driven?.high ? null : (fleet.driven ?? man),
+        this.traffic.cars,
+      )
       fleet.makeWay(service, seconds)
     }
     if (fleet.driven) ({ x: man.x, y: man.y } = fleet.driven)
@@ -550,6 +618,30 @@ export class MapScene extends Scene {
         who.y += way[1]
       }
     }
+  }
+
+  /** Moves the parcel van and the postman on. */
+  private runPost(seconds: number) {
+    const { post, fleet, life, trains, man } = this,
+      guests = [...this.walkers].filter(([id]) => !this.seated.has(id))
+    post.update(
+      seconds,
+      this.clock.real() / 1000,
+      this.clock.now().getUTCHours(),
+      this.view,
+      {
+        taken: (x, y) => fleet.taken(x, y),
+        closed: (x, y) => trains.closed(x, y),
+        players: [
+          ...(fleet.driven ? [] : [man]),
+          ...guests.map(([, guest]) => guest),
+        ],
+        walkers: life.creatures.filter(
+          (c) => c.girth && !c.gone && !life.visitors.includes(c),
+        ),
+      },
+    )
+    life.traffic = [...post.out, ...this.traffic.pushing]
   }
 
   /** The winter service is there in winter only. */
@@ -691,6 +783,7 @@ export class MapScene extends Scene {
       ),
       ...fleet.headlights(),
       ...this.trains.lamps(),
+      ...this.post.lamps(),
       ...(this.service?.lamps() ?? []),
       ...this.campView.lamps(
         this.camps,
@@ -878,7 +971,7 @@ export class MapScene extends Scene {
       this.hud!.help(this.help())
     }
     if (fleet.driven || this.sitting || fits(fleet, man.x, man.y)) return
-    this.enter()
+    if (!fleet.hired.has(fleet.near(man)!)) this.enter()
     // In something that nobody drives, such as a trailer: out beside it.
     for (let far = 8; !fleet.driven && far < 200; far += 8)
       for (let turn = 0; turn < 8; turn++) {
@@ -1330,10 +1423,11 @@ export class MapScene extends Scene {
     this.life.pettable(this.man)?.pet(this.man)
   }
 
-  private enter() {
-    const { fleet, man } = this,
-      near = fleet.near(man)
+  private enter(near = this.fleet.near(this.man)) {
+    const { fleet, man } = this
     if (!near) return
+    // The driver is asked first.
+    if (fleet.hired.has(near)) return this.traffic.ask(near)
     fleet.enter(near)
     man.air = 0
     ;({ x: man.x, y: man.y } = near)
@@ -1476,16 +1570,33 @@ export class MapScene extends Scene {
 
   /** Goes so many steps out, or in if negative. */
   private zoom(by: number) {
-    const { width, height } = this.scale,
-      last = this.steps.length - 1
+    const last = this.steps.length - 1
     this.step = Math.max(0, Math.min(last, this.step + by))
-    const { coarse, size } = this.steps[this.step],
-      zoom = size / coarse
-    this.cameras.main.setOrigin(0, 0).setZoom(zoom)
-    this.view.w = Math.ceil(width / zoom / PX)
-    this.view.h = Math.ceil(height / zoom / PX)
+    this.widen(0)
     this.placed.x = Infinity
     this.hud?.zoom(this.step > 0, this.step < last)
+  }
+
+  /** Shows more around a fast vehicle than the chosen step does. */
+  private widen(seconds: number) {
+    const { glide, steps, view } = this,
+      { width, height } = this.scale,
+      { coarse, size } = steps[this.step],
+      furthest = steps.at(-1)!,
+      most = (size / coarse) * (furthest.coarse / furthest.size)
+    glide.update(seconds, this.fleet.driven?.speed ?? 0, most)
+    const zoom = size / coarse / glide.wide,
+      // Rounded, the middle would jump to and fro while the view glides.
+      round = this.gliding ? (units: number) => units : Math.ceil
+    this.cameras.main.setOrigin(0, 0).setZoom(zoom)
+    view.w = round(width / zoom / PX)
+    view.h = round(height / zoom / PX)
+    this.store.smooth(this.gliding)
+  }
+
+  /** Between two steps, where pixels of the picture are not whole on the screen. */
+  private get gliding() {
+    return this.glide.wide > 1
   }
 
   private zoomKey({ key, ctrlKey, metaKey }: KeyboardEvent) {
@@ -1536,8 +1647,13 @@ export class MapScene extends Scene {
   private follow() {
     const { map, spot, view } = this,
       { gaze } = this.gear,
-      at = (middle: number, seen: number, all: number) =>
-        this.snap(Math.max(0, Math.min(all - seen, middle - seen / 2))) / PX
+      at = (middle: number, seen: number, all: number) => {
+        const inside = (from: number) => Math.max(0, Math.min(all - seen, from))
+        // The vehicle moves by whole pixels, and the view has to keep to it.
+        return this.gliding
+          ? inside(this.snap(middle) / PX - seen / 2)
+          : this.snap(inside(middle - seen / 2)) / PX
+      }
     view.x = at(spot.x + gaze.x, view.w, map.W * M)
     view.y = at(spot.y - RISE + gaze.y, view.h, map.H * M)
     this.cameras.main.setScroll(view.x * PX, view.y * PX)
@@ -1604,6 +1720,7 @@ export class MapScene extends Scene {
         x,
         y,
       }))
+    for (const { x, y } of this.post.out) signs.push({ kind: 'post', x, y })
     const { own } = this.camping
     if (own) signs.push({ kind: 'camp', x: own.x, y: own.y })
     if (goal) signs.push({ kind: 'goal', x: goal.x, y: goal.y })
@@ -1718,7 +1835,10 @@ export class MapScene extends Scene {
       drawn = false
     each(0, (u, v) => {
       // A wide view fills up over some pictures, by one piece each at the least.
-      whole = coarse === 1 || !drawn || performance.now() < this.until
+      whole =
+        (coarse === 1 && !this.gliding) ||
+        !drawn ||
+        performance.now() < this.until
       if (whole && add(u, v)) drawn = true
       return !whole
     })
@@ -1748,10 +1868,18 @@ export class MapScene extends Scene {
     if (
       time < placed.next &&
       Math.abs(view.x - placed.x) < margin / 2 &&
-      Math.abs(view.y - placed.y) < margin / 2
+      Math.abs(view.y - placed.y) < margin / 2 &&
+      Math.abs(view.x + view.w - placed.right) < margin / 2 &&
+      Math.abs(view.y + view.h - placed.bottom) < margin / 2
     )
       return
-    this.placed = { x: view.x, y: view.y, next: time + 250 }
+    this.placed = {
+      x: view.x,
+      y: view.y,
+      right: view.x + view.w,
+      bottom: view.y + view.h,
+      next: time + 250,
+    }
     const gone = new Map(this.things)
     const part = [
       view.x - margin,
