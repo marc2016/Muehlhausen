@@ -73,6 +73,8 @@ export interface Building {
   /** Where the doors are, in metres from the left, if not in the usual place. */
   door?: number[]
   wing?: number
+  /** The street is behind the building; the side that one sees faces the garden. */
+  back?: number
   solar?: number
 }
 
@@ -1871,6 +1873,17 @@ function shed(b: Building, w: number, h: number, mat: string, sn: boolean) {
   } else {
     const a = Math.min(24, w - 6),
       n = Math.max(1, Math.floor(w / 32))
+    if (b.back) {
+      // The gates are on the other side, so this one has a small window.
+      if (w > 18) {
+        const x = ov + Math.round(w / 2) - 6
+        R(g, x - 1, D + 8, 14, 9, '#4a3a34')
+        R(g, x, D + 9, 12, 7, '#fbfaf5')
+        for (const k of [1, 6.5]) R(g, x + k, D + 10, 4.5, 5, '#7fa9c0')
+        R(g, x - 1, D + 16.5, 14, 1.5, sn ? '#fff' : '#c4c0b6')
+      }
+      return { c: outline(c), ov }
+    }
     for (let i = 0; i < n; i++)
       gate(ov + Math.round(((i + 0.5) * w) / n - a / 2), a, 17)
   }
