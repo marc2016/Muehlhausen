@@ -212,7 +212,7 @@ class AccountController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(addresses.of(account));
     }
 
-    private ResponseEntity<Me> enter(Account account, HttpServletRequest request) {
+    ResponseEntity<Me> enter(Account account, HttpServletRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
             .header(HttpHeaders.SET_COOKIE, cookie(accounts.open(account), Accounts.SESSION, request))
             .body(Me.of(account));

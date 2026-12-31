@@ -1,5 +1,6 @@
 import { sheet } from '../sheet'
 import { register, session, signIn } from './account'
+import { canUsePasskeys, signInWithPasskey } from './passkey'
 
 const FORM = `
   <form>
@@ -18,6 +19,9 @@ const FORM = `
       <button type="button" class="gate-other"></button>
       <button type="button" class="notes-close">Zurück</button>
     </div>
+    <div class="notes-row gate-passkey">
+      <button type="button">Mit Passkey anmelden</button>
+    </div>
     <p class="notes-state" role="status"></p>
   </form>`
 
@@ -32,7 +36,8 @@ export function openGate(entered: () => void, closed: () => void) {
     name = find<HTMLInputElement>('[name=name]'),
     password = find<HTMLInputElement>('[name=password]'),
     send = find<HTMLButtonElement>('.notes-row button'),
-    other = find<HTMLButtonElement>('.gate-other')
+    other = find<HTMLButtonElement>('.gate-other'),
+    passkey = find<HTMLButtonElement>('.gate-passkey button')
   panel.classList.add('gate')
   let isNew = false
   const turn = (to: boolean) => {
@@ -43,6 +48,7 @@ export function openGate(entered: () => void, closed: () => void) {
     password.autocomplete = isNew ? 'new-password' : 'current-password'
     password.minLength = isNew ? 8 : 0
     find('.gate-privacy').hidden = !isNew
+    find('.gate-passkey').hidden = isNew || !canUsePasskeys()
     say(
       isNew || session.registration
         ? ''
@@ -54,19 +60,23 @@ export function openGate(entered: () => void, closed: () => void) {
     turn(!isNew)
     name.focus()
   }
-  form.onsubmit = async (event) => {
-    event.preventDefault()
-    send.disabled = true
+  const enter = async (work: () => Promise<void>) => {
+    send.disabled = passkey.disabled = true
     say('Einen Moment ...')
     try {
-      await (isNew ? register : signIn)(name.value, password.value)
+      await work()
       panel.remove()
       entered()
     } catch (error) {
       say((error as Error).message)
-      send.disabled = false
+      send.disabled = passkey.disabled = false
     }
   }
+  form.onsubmit = (event) => {
+    event.preventDefault()
+    void enter(() => (isNew ? register : signIn)(name.value, password.value))
+  }
+  passkey.onclick = () => enter(signInWithPasskey)
   turn(false)
   document.body.append(panel)
   name.focus()

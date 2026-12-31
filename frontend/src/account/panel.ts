@@ -11,6 +11,7 @@ import {
   type User,
   users,
 } from './account'
+import { canUsePasskeys, type Passkey, passkeys } from './passkey'
 
 const ACCOUNT = `
   <h2></h2>
@@ -27,6 +28,18 @@ const ACCOUNT = `
     <button type="button" class="notes-close">Schließen</button>
   </div>
   <p class="notes-state" role="status"></p>
+  <details class="account-passkeys">
+    <summary>Passkeys</summary>
+    <p>Mit einem Passkey meldest du dich mit Finger, Gesicht oder der PIN deines Geräts an, ohne Passwort. Dein Finger und dein Gesicht verlassen das Gerät nicht.</p>
+    <ol></ol>
+    <form>
+      <input type="hidden" autocomplete="username">
+      <label>Dein Passwort
+        <input type="password" autocomplete="current-password" required>
+      </label>
+      <div class="notes-row"><button>Passkey hinzufügen</button></div>
+    </form>
+  </details>
   <details>
     <summary>Passwort ändern</summary>
     <form class="account-password">
@@ -128,10 +141,48 @@ export function openAccount(account: Account, farewell: Farewell) {
       location.reload()
     })
 
+  const list = find('.account-passkeys ol')
+  const showPasskeys = (all: Passkey[]) =>
+    list.replaceChildren(
+      ...all.map((passkey) => {
+        const item = document.createElement('li'),
+          when = document.createElement('small'),
+          row = document.createElement('div'),
+          remove = document.createElement('button')
+        when.textContent = `seit ${day(passkey.createdAt)}, ${passkey.usedAt ? `zuletzt benutzt ${day(passkey.usedAt)}` : 'noch nicht benutzt'}`
+        remove.type = 'button'
+        remove.textContent = 'Entfernen'
+        remove.onclick = () =>
+          attempt(remove, say, async () => {
+            showPasskeys(await passkeys.remove(passkey.id))
+            say(
+              'Der Passkey ist entfernt. Lösche ihn auch in den Passwörtern deines Geräts.',
+            )
+          })
+        row.className = 'notes-row'
+        row.append(remove)
+        item.append(passkey.name, when, row)
+        return item
+      }),
+    )
+  const [owner, proof] = submit('.account-passkeys form', async () => {
+    showPasskeys(await passkeys.add(proof.value))
+    proof.value = ''
+    say('Der Passkey ist da. Damit kannst du dich ab jetzt anmelden.')
+  })
+  owner.value = account.name
+  find('.account-passkeys form').hidden = !canUsePasskeys()
+  find<HTMLDetailsElement>('.account-passkeys').ontoggle = () =>
+    void passkeys
+      .list()
+      .then(showPasskeys, (error: Error) => say(error.message))
+
   const [name, old, fresh] = submit('.account-password', async () => {
     await changePassword(old.value, fresh.value)
     old.value = fresh.value = ''
-    say('Das Passwort ist geändert. Andere Geräte sind abgemeldet.')
+    say(
+      'Das Passwort ist geändert. Andere Geräte sind abgemeldet, deine Passkeys gelten weiter.',
+    )
   })
   name.value = account.name
 
