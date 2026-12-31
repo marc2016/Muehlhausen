@@ -18,7 +18,7 @@ The game SHALL place findable things all over the village at the same places for
 - **THEN** that player still finds the thing there
 
 ### Requirement: Bag
-The player SHALL be able to open a bag that shows what they carry, which kinds of things they have found and how many of each, and how many errands they have done.
+The player SHALL be able to open a bag that shows what they carry, how many Taler they have, which kinds of things they have found and how many of each, and how many errands they have done.
 
 #### Scenario: Open the bag
 - **WHEN** the player presses the button of the bag or the key I
