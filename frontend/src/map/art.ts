@@ -937,15 +937,22 @@ export interface Look {
   long?: boolean
   beard?: boolean
 }
-export function person(p: Look, d: number, f: number) {
+/** Side `d` and step `f` of someone; whoever sits is seen from the front. */
+export function person(p: Look, d: number, f: number, sitting = false) {
   const [c, g] = mk(18, 31),
     s = f === 1 ? 1 : f === 3 ? -1 : 0,
     b = f % 2 ? 1 : 0,
     X = 1,
-    Y = b
+    Y = sitting ? 3 : b
   const dk = 'rgba(40,15,30,.22)',
     side = d === 1 || d === 2
-  if (side) {
+  if (sitting) {
+    for (const x of [3, 9]) {
+      R(g, X + x, 25, 5, 4, p.pants)
+      R(g, X + x, 28, 5, 1, dk)
+      R(g, X + x, 29, 5, 2, p.shoe)
+    }
+  } else if (side) {
     R(g, X + 5 + s * 2, 24, 4, 5, p.pants)
     R(g, X + 7 - s * 2, 24, 4, 5, p.pants)
     R(g, X + 5 + s * 2, 28, 5, 2, p.shoe)

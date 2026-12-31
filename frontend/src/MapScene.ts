@@ -3,6 +3,7 @@ import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
 import { direction, type Keys, walkKeys } from './controls'
 import type { Visit } from './HouseScene'
 import { type Canvas, type Look, P, person, SEASONS } from './map/art'
+import { freeSeat, seatAt, standUp } from './map/bench'
 import { createClock, type Moment, momentOf } from './map/calendar'
 import { Fireworks } from './map/fireworks'
 import { createHud, type Hud } from './map/hud'
@@ -83,6 +84,8 @@ export class MapScene extends Scene {
   /** Which of the steps is shown; 0 is the nearest. */
   private step = 0
   private pinch = 0
+  /** Sat down while walking: that key or finger has to be let go first. */
+  private settling = false
   private wheel = { sum: 0, at: 0 }
   private until = 0
 
@@ -184,7 +187,8 @@ export class MapScene extends Scene {
     this.offer()
     this.life.update(
       Math.min(0.1, delta / 1000),
-      this.man,
+      // Nobody pushes someone off a bench.
+      this.sitting ? { ...this.man } : this.man,
       this.view,
       this.fleet.driven,
     )
@@ -302,7 +306,7 @@ export class MapScene extends Scene {
       fleet.driven = null
       this.hud!.help(this.help())
     }
-    if (fleet.driven || fits(fleet, man.x, man.y)) return
+    if (fleet.driven || this.sitting || fits(fleet, man.x, man.y)) return
     this.enter()
     // In something that nobody drives, such as a trailer: out beside it.
     for (let far = 8; !fleet.driven && far < 200; far += 8)
@@ -318,6 +322,12 @@ export class MapScene extends Scene {
 
   private move(x: number, y: number, seconds: number) {
     const { fleet, man } = this
+    if (this.sitting) {
+      const still = Math.hypot(x, y) < 0.15
+      if (still) this.settling = false
+      if (still || this.settling) return
+      this.getUp()
+    }
     if (!fleet.driven) return walk(fleet, man, x, y, seconds)
     fleet.drive(x, y, seconds)
     if (fleet.leave(man)) this.hud!.help(this.help())
@@ -341,11 +351,13 @@ export class MapScene extends Scene {
         run: () => this.horn(),
       })
     if (fleet.canJump) list.push({ label: 'Springen', run: () => fleet.jump() })
-    if (fleet.driven || fleet.near(man))
+    if (!this.sitting && (fleet.driven || fleet.near(man)))
       list.push({
         label: this.verb(),
         run: () => this.act(),
       })
+    if (this.sitting) list.push({ label: 'Aufstehen', run: () => this.getUp() })
+    else if (this.seat) list.push({ label: 'Hinsetzen', run: () => this.sit() })
     this.hud!.actions(list)
   }
 
@@ -372,7 +384,32 @@ export class MapScene extends Scene {
 
   private act() {
     if (this.fleet.driven) this.fleet.stop()
-    else this.enter()
+    else if (this.sitting) this.getUp()
+    else if (this.fleet.near(this.man)) this.enter()
+    else this.sit()
+  }
+
+  private get sitting() {
+    return !!seatAt(this.map.seats, this.man.x, this.man.y)
+  }
+
+  /** The free seat that the player can reach. */
+  private get seat() {
+    if (this.fleet.driven) return undefined
+    return freeSeat(this.map.seats, this.man, [...this.walkers.values()])
+  }
+
+  private sit() {
+    const { seat } = this
+    if (!seat) return
+    Object.assign(this.man, { ...seat, side: 0, step: 0 })
+    this.settling = true
+    this.hud!.help(this.help())
+  }
+
+  private getUp() {
+    Object.assign(this.man, standUp(this.fleet, this.man))
+    this.hud!.help(this.help())
   }
 
   private enter() {
@@ -406,9 +443,10 @@ export class MapScene extends Scene {
         ((more as Record<string, string>)[driven.kind] ?? '')
       )
     }
+    if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
       ? 'Finger ziehen zum Laufen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. E: einsteigen. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. E: einsteigen, hinsetzen. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -540,9 +578,14 @@ export class MapScene extends Scene {
 
   private picture(look: Look, man: Walker) {
     const f = Math.floor(man.step) % 4,
-      key = `${Object.values(look).join()}${man.side}${f}`
+      sitting = !!seatAt(this.map.seats, man.x, man.y),
+      key = `${Object.values(look).join()}${sitting ? 'sitting' : `${man.side}${f}`}`
     let c = this.poses.get(key)
-    if (!c) this.poses.set(key, (c = person(look, man.side, f)))
+    if (!c)
+      this.poses.set(
+        key,
+        (c = person(look, sitting ? 0 : man.side, sitting ? 0 : f, sitting)),
+      )
     return c
   }
 
