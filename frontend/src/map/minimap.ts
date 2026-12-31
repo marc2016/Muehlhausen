@@ -9,7 +9,18 @@ const WATER = '#4fa3d2',
   STREET_IN_SNOW = '#7f8a9e',
   RAIL = '#565260',
   ROOF = '#a8442f',
-  MARK = '#e0261b'
+  MARK = '#e0261b',
+  GUEST = '#28a0a0',
+  GOAL = '#ffd23e'
+/** The button on the mini map, as in the style sheet. */
+const CORNER = 28
+
+/** Who or what else is on the map, in units: another player or the goal of an errand. */
+export interface Sign {
+  kind: 'guest' | 'goal'
+  x: number
+  y: number
+}
 
 /** The whole village from above, four bytes for each pixel. */
 export function overview(map: GameMap) {
@@ -112,6 +123,72 @@ export function mark(
   }
 }
 
+/** An arrow whose tip is at a place. */
+function arrow(c: CanvasRenderingContext2D, x: number, y: number) {
+  for (const [fill, r] of [
+    ['#4a2410', 5],
+    [GOAL, 3],
+  ] as const) {
+    c.fillStyle = fill
+    const tip = y - (5 - r)
+    for (let i = 0; i <= r; i++) c.fillRect(x - i, tip - i, i * 2 + 1, 1)
+    c.fillRect(x - r + 2, y - 10 + (5 - r), r * 2 - 3, 6)
+  }
+}
+
+/** A part of the overview, in its pixels. */
+interface View {
+  left: number
+  top: number
+  w: number
+  h: number
+  /** The size of the button in the upper right corner that hides a part of it. */
+  corner?: number
+}
+
+/**
+ * Where a sign appears in a view that begins at `left` and `top`, or null if it is outside.
+ * A goal outside is shown at the edge, in the direction in which it lies.
+ */
+export function place({ kind, x, y }: Sign, view: View) {
+  const u = Math.floor(x / M / SCALE) - view.left,
+    v = Math.floor(y / M / SCALE) - view.top
+  if (kind === 'guest')
+    return u < 0 || v < 0 || u >= view.w || v >= view.h ? null : { x: u, y: v }
+  // The whole arrow is to be seen.
+  const at = {
+      x: Math.max(6, Math.min(view.w - 7, u)),
+      y: Math.max(11, Math.min(view.h - 2, v)),
+    },
+    { corner = 0 } = view
+  if (at.x + 6 > view.w - corner && at.y - 10 < corner) at.y = corner + 10
+  return at
+}
+
+/** Draws the signs, the goal above the players. */
+export function drawSigns(
+  c: CanvasRenderingContext2D,
+  signs: readonly Sign[],
+  view: View,
+) {
+  for (const kind of ['guest', 'goal'] as const)
+    for (const sign of signs) {
+      const at = sign.kind === kind && place(sign, view)
+      if (!at) continue
+      if (kind === 'goal') arrow(c, at.x, at.y)
+      else mark(c, at.x, at.y, GUEST)
+    }
+}
+
+/** Tells whether signs have moved on the map. */
+export const trace = (signs: readonly Sign[]) =>
+  signs
+    .map(
+      ({ kind, x, y }) =>
+        `${kind}${Math.floor(x / M / SCALE)},${Math.floor(y / M / SCALE)}`,
+    )
+    .join()
+
 /** Where a view of `size` pixels begins, so that `at` is in its middle but nothing beyond `all` shows. */
 export function begin(at: number, size: number, all: number) {
   return Math.max(0, Math.min(all - size, Math.round(at - size / 2)))
@@ -129,8 +206,8 @@ export class MiniMap {
     this.canvas = canvas
   }
 
-  /** Shows the surroundings of a place, given in units. */
-  show(map: GameMap, x: number, y: number) {
+  /** Shows the surroundings of a place, given in units, and what else is there. */
+  show(map: GameMap, x: number, y: number, signs: readonly Sign[]) {
     const { canvas } = this
     if (this.drawn !== map.season) {
       this.whole = picture(map)
@@ -143,7 +220,7 @@ export class MiniMap {
       h = canvas.clientHeight,
       u = Math.floor(x / M / SCALE),
       v = Math.floor(y / M / SCALE),
-      seen = `${u},${v},${w},${h}`
+      seen = `${u},${v},${w},${h},${trace(signs)}`
     if (!w || !h || seen === this.seen) return
     this.seen = seen
     canvas.width = w
@@ -152,6 +229,7 @@ export class MiniMap {
       top = begin(v, h, whole.height),
       c = canvas.getContext('2d')!
     c.drawImage(whole, -left, -top)
+    drawSigns(c, signs, { left, top, w, h, corner: CORNER })
     mark(c, u - left, v - top)
   }
 }
