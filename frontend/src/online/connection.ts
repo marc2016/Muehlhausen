@@ -57,6 +57,8 @@ export interface Position {
   /** The id of the player in whose vehicle they ride along. */
   aboard?: number
   horses?: HorseNews
+  /** Where they are in the room behind the door at which they stand. */
+  inside?: { x: number; y: number }
 }
 
 /** Another player, or this one, as the server knows them. */
@@ -137,7 +139,7 @@ export class Connection {
 
   /** Tells the server where the player is. May be called for every frame. */
   send(position: Position) {
-    const { x, y, side, ride, gear, camp, pose, jump, aboard, horses } =
+    const { x, y, side, ride, gear, camp, pose, jump, aboard, horses, inside } =
       position
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
     const now = performance.now()
@@ -165,6 +167,7 @@ export class Connection {
         jump,
         aboard,
         horses,
+        inside: inside && { x: tenth(inside.x), y: tenth(inside.y) },
       })
     if (text === this.sent.text) return
     this.socket.send(text)

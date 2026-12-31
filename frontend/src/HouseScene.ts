@@ -2,10 +2,14 @@ import { type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
 import { direction, held, moves, type Keys, walkKeys } from './controls'
 import { own } from './avatar/own'
+import { type Cellar, Taproom } from './brew/taproom'
 import { type Canvas, shadow } from './map/art'
+import { Brewery } from './map/brewery'
+import { breweryShell } from './map/breweryArt'
 import { EDGE, furniture, partition, shell } from './map/furniture'
 import { Interior, PARTITION, WALL } from './map/interior'
 import { Shop, shopShell } from './map/shop'
+import { FEET } from './gear/look'
 import { SHELVES, type Shelf } from './play/goods'
 import { bubble, HEART } from './map/creatures'
 import type { Action } from './map/hud'
@@ -47,6 +51,8 @@ export interface Visit {
   offer(more: Action[]): void
   /** The shopping of the player. */
   shop: Shopping
+  /** What goes on in the brewery. */
+  cellar: Cellar
 }
 
 export interface Shopping {
@@ -59,7 +65,9 @@ export interface Shopping {
 
 /** The inside of a house. The map sleeps until the player goes out again. */
 export class HouseScene extends Scene {
-  private house!: Interior | Shop | Stable
+  private house!: Interior | Shop | Stable | Brewery
+  private cellar!: Cellar
+  private taproom?: Taproom
   private shopping!: Shopping
   private shelf: Shelf | null = null
   private offer!: Visit['offer']
@@ -82,25 +90,30 @@ export class HouseScene extends Scene {
     super('house')
   }
 
-  create({ building, id, door, night, stamina, offer, shop }: Visit) {
+  create({ building, id, door, night, stamina, offer, shop, cellar }: Visit) {
     this.stamina = stamina
     this.offer = offer
     this.shopping = shop
+    this.cellar = cellar
+    this.taproom = undefined
     this.shelf = null
     this.since = 0
     this.herd.clear()
     this.brush = this.heart = undefined
-    this.house = building.shop
-      ? new Shop(shop.clock())
-      : building.look === 'cows'
-        ? new Stable()
-        : new Interior(building, id, door)
+    this.house = building.brewery
+      ? new Brewery()
+      : building.shop
+        ? new Shop(shop.clock())
+        : building.look === 'cows'
+          ? new Stable()
+          : new Interior(building, id, door)
     this.man = { x: this.house.door, y: this.house.h - 1, side: 3, step: 0 }
     this.store = new TextureStore(this.textures)
     this.steps.clear()
     const { house } = this
     if (house instanceof Shop) this.fillShop(house, night)
     else if (house instanceof Stable) this.fillStable(house, night)
+    else if (house instanceof Brewery) this.fillBrewery(house, building, night)
     else this.fillHome(house, night)
     this.shadow = this.show(shadow(), 0, 0, 0).setVisible(false)
     this.figure = this.show(this.picture(), 0, 0, 0)
@@ -110,6 +123,8 @@ export class HouseScene extends Scene {
     this.input.keyboard!.on('keydown-SPACE', this.jump, this)
     this.input.keyboard!.on('keydown-E', this.look)
     this.input.keyboard!.on('keydown-E', this.pet, this)
+    this.input.keyboard!.on('keydown-E', this.useTaproom, this)
+    this.input.keyboard!.on('keydown-T', this.drink, this)
     this.resize()
     this.cameras.main.fadeIn(200)
     this.scale.on(Scale.Events.RESIZE, this.resize, this)
@@ -118,6 +133,9 @@ export class HouseScene extends Scene {
       this.input.keyboard?.off('keydown-E', this.look)
       this.shopping.browse(null)
       this.input.keyboard?.off('keydown-E', this.pet, this)
+      this.input.keyboard?.off('keydown-E', this.useTaproom, this)
+      this.input.keyboard?.off('keydown-T', this.drink, this)
+      this.taproom?.close()
       this.scale.off(Scale.Events.RESIZE, this.resize, this)
       this.store.clear()
       this.taken.clear()
@@ -130,6 +148,49 @@ export class HouseScene extends Scene {
       const c = stand.draw()
       this.show(c, stand.x, stand.y - c.h + 1, stand.y)
     }
+  }
+
+  private fillBrewery(house: Brewery, building: Building, night: boolean) {
+    this.show(breweryShell(house, night), -EDGE, -EDGE - WALL, -1)
+    for (const stand of house.stands) {
+      const c = stand.draw()
+      this.show(c, stand.x, stand.y - c.h + 1, stand.y)
+    }
+    this.taproom = new Taproom(house, this.cellar, building, this.man, {
+      show: (...what) => this.show(...what),
+      change: (image, c, x, y, depth) =>
+        image
+          .setTexture(this.key(c))
+          .setPosition(Math.floor(x * PX), Math.floor(y * PX))
+          .setDepth(depth),
+      once: (key, draw) => this.once(key, draw),
+    })
+  }
+
+  /** Does the first thing that can be done here in the brewery. */
+  private useTaproom() {
+    this.taproom
+      ?.actions()
+      .find(({ button }) => button === 'A')
+      ?.run()
+  }
+
+  private drink() {
+    if (this.cellar.holds() && this.taproom && !this.cellar.brewing.busy)
+      this.cellar.drink()
+  }
+
+  /** The names of all in the brewery, above their heads. */
+  private writeNames(taproom: Taproom) {
+    const { scrollX, scrollY, zoom } = this.cameras.main,
+      size = zoom * this.scale.zoom
+    this.cellar.names(
+      taproom.everybody().map(({ id, x, y }) => ({
+        id,
+        x: (x * PX - scrollX) * size,
+        y: ((y - 39) * PX - scrollY) * size,
+      })),
+    )
   }
 
   private fillHome(house: Interior, night: boolean) {
@@ -257,12 +318,16 @@ export class HouseScene extends Scene {
       return
     }
     if (house instanceof Shop) this.reach(house)
+    const { taproom } = this
+    taproom?.update(Math.min(0.1, delta / 1000), this.since)
+    const news = taproom?.news()
+    if (news) this.offer(news)
     const c = this.picture()
     this.figure
       .setTexture(this.key(c))
       .setPosition(
         Math.floor((man.x - c.w / 2) * PX),
-        Math.floor((man.y + 1 - c.h - height(man)) * PX),
+        Math.floor((man.y + 1 - Math.min(c.h, FEET) - height(man)) * PX),
       )
       .setDepth(man.y)
     this.shadow
@@ -276,6 +341,7 @@ export class HouseScene extends Scene {
         .fillRect(Math.round(x * PX), Math.round(y * PX), w * PX, h * PX),
     )
     this.follow()
+    if (taproom) this.writeNames(taproom)
   }
 
   /** The texture of a picture; all are kept until the player goes out. */
@@ -293,6 +359,8 @@ export class HouseScene extends Scene {
   }
 
   private picture() {
+    if (this.taproom)
+      return this.cellar.figure(own.look, this.man, this.cellar.gear())
     const f = jumping(this.man) ? 1 : Math.floor(this.man.step) % 4
     return pose(own.look, this.man.side, f)
   }

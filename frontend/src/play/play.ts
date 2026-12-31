@@ -4,6 +4,7 @@ import { session } from '../account/account'
 import { openAccount } from '../account/panel'
 import { openBuilder } from '../avatar/builder'
 import { undress } from '../avatar/own'
+import { type Beer, drink, isBeer } from '../brew/beer'
 import { bouquetIcon, flowerIcon } from '../flowers/bouquet'
 import { bind, FLOWERS, missing } from '../flowers/flowers'
 import { seatAt } from '../map/bench'
@@ -27,6 +28,7 @@ import {
   goodsOn,
   nameOf,
   PAY,
+  sell,
   type Shelf,
   takeBottle,
 } from './goods'
@@ -125,6 +127,7 @@ export class Play {
       game: () => this.saves.game,
       clock,
       buy: (name) => this.buy(name),
+      sell: (beer) => this.sell(beer),
     })
     this.resume()
     void this.saves.refresh(true).then((news) => {
@@ -149,6 +152,11 @@ export class Play {
     )
       this.keep()
     void this.saves.send(now)
+  }
+
+  /** Sends what has changed. Call it for every frame in which `update` is not called. */
+  sync() {
+    void this.saves.send(performance.now())
   }
 
   /** Shows what a shelf of the shop holds, or closes it again. */
@@ -266,16 +274,33 @@ export class Play {
     this.take(held)
   }
 
-  /** Eats what is in hand. Returns whether there was something. */
-  eat(food: Food): boolean {
+  /**
+   * Eats what is in hand. Returns whether there was something. `cheers` is the name
+   * of whoever drinks beer with the player.
+   */
+  eat(food: Food, cheers?: string): boolean {
     const left = eat(this.game, food)
     if (left === null) return false
+    const told = cheers
+      ? `Prost, ${cheers}!`
+      : `${SNACKS[food]}: ${DRINKS.includes(food) ? 'erfrischend' : 'lecker'}!`
+    if (isBeer(food)) drink(this.game, food, Date.now())
     this.tell(
-      `${SNACKS[food]}: ${DRINKS.includes(food) ? 'erfrischend' : 'lecker'}! ${left ? `Du hast noch ${left}.` : 'Das war der Rest.'}`,
+      `${told} ${left ? `Du hast noch ${left}.` : 'Das war der Rest.'}`,
       foodIcon(food),
     )
     if (left) this.keep()
     else this.hold(null)
+    return true
+  }
+
+  private sell(beer: Beer) {
+    if (!sell(this.game, beer)) return false
+    this.keep()
+    sound.effect('accept')
+    this.panel.refresh()
+    // The last one may have been in the hand.
+    if (this.game.device === beer && !this.game.pantry?.[beer]) this.hold(null)
     return true
   }
 

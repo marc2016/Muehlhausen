@@ -25,6 +25,15 @@ export const FOODS = {
   easterEggs: 'Ostereier',
   strawberries: 'Erdbeeren',
   plums: 'Pflaumen',
+  barley: 'Gerste',
+  wheat: 'Weizen',
+  darkMalt: 'Röstmalz',
+  hops: 'Hopfen',
+  water: 'Quellwasser',
+  lager: 'Helles',
+  wheatBeer: 'Weizenbier',
+  darkBeer: 'Dunkles',
+  maltBeer: 'Malzbier',
 } as const
 export type Food = keyof typeof FOODS
 export type Pantry = Partial<Record<Food, number>>
@@ -48,8 +57,19 @@ export const SNACKS: Partial<Record<Food, string>> = {
   easterEggs: 'Osterei',
   strawberries: 'Erdbeeren',
   plums: 'Pflaume',
+  lager: 'Helles',
+  wheatBeer: 'Weizenbier',
+  darkBeer: 'Dunkles',
+  maltBeer: 'Malzbier',
 }
-export const DRINKS: readonly Food[] = ['milk', 'lemonade']
+export const DRINKS: readonly Food[] = [
+  'milk',
+  'lemonade',
+  'lager',
+  'wheatBeer',
+  'darkBeer',
+  'maltBeer',
+]
 
 export function addFood(game: Game, food: Food, count = 1) {
   const pantry = (game.pantry ??= {})
@@ -60,6 +80,7 @@ export function addFood(game: Game, food: Food, count = 1) {
 export const campingGear = ({ shop }: Game) => ({
   tent: !!shop?.gear.includes('tent'),
   stove: !!shop?.gear.includes('stove'),
+  kettle: !!shop?.gear.includes('kettle'),
 })
 
 /** What the shop sells at some times of the year, besides food and rockets. */

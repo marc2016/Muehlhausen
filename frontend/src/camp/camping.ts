@@ -7,6 +7,7 @@ import type { Game } from '../play/game'
 import type { Effect } from '../sound/effects'
 import {
   atFire,
+  atKeg,
   atStove,
   atTent,
   BURNS,
@@ -50,6 +51,13 @@ export interface Surroundings {
   rest(seconds: number): void
   /** Is the button held that roasts? */
   holding(): boolean
+  /** Brewing at the camp, which goes on in `brew/brewing.ts`. */
+  beer?: {
+    brew(): void
+    /** Is there a cask at the camp, and what is in it? */
+    hasCask(): boolean
+    casks(): void
+  }
 }
 
 /** Something that can be done here, for a button. */
@@ -116,6 +124,7 @@ export class Camping {
         colour,
         ...(burns > this.now() && { fire: true as const }),
         ...(!campingGear(this.around.game()).stove && { bare: true as const }),
+        ...(this.around.beer?.hasCask() && { keg: true as const }),
       }
     )
   }
@@ -167,7 +176,11 @@ export class Camping {
     if (this.busy) return []
     const deeds: Deed[] = [],
       camp = [...(own ? [own] : []), ...around.others()].find(
-        (c) => atFire(c, man) || atStove(c, man) || atTent(c, man),
+        (c) =>
+          atFire(c, man) ||
+          atStove(c, man) ||
+          atTent(c, man) ||
+          (!!c.keg && atKeg(c, man)),
       )
     if (camp) {
       const mine = camp === own,
@@ -188,6 +201,12 @@ export class Camping {
           deeds.push({ label: 'Sterne', run: () => this.stars() })
         return deeds
       }
+      const { beer } = around
+      if (mine && camp.fire && atFire(camp, man))
+        if (beer && campingGear(around.game()).kettle)
+          deeds.push({ label: 'Brauen', run: () => beer.brew() })
+      if (mine && camp.keg && atKeg(camp, man))
+        deeds.push({ label: 'Fass', run: () => beer!.casks() })
       if (atStove(camp, man) && (mine || !camp.bare))
         deeds.push({
           label: 'Kochen',

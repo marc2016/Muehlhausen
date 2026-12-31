@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
 class Village extends TextWebSocketHandler {
 
     /** What a client sends when its player moved. `aboard` is the id of the player in whose vehicle they ride along. */
-    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses) {
+    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses, Inside inside) {
 
         boolean valid() {
             return "move".equals(type) && inRange(x) && inRange(y) && side != null && side >= 0 && side <= 3
@@ -42,7 +42,8 @@ class Village extends TextWebSocketHandler {
                 && (camp == null || camp.valid()) && (pose == null || pose >= 0 && pose < 100)
                 // Nobody drives and rides along at once.
                 && (aboard == null || aboard > 0 && ride == null)
-                && (horses == null || horses.valid());
+                && (horses == null || horses.valid())
+                && (inside == null || inside.valid());
         }
 
         /** The server knows no map, only that no map is larger than this. */
@@ -111,9 +112,17 @@ class Village extends TextWebSocketHandler {
         }
     }
 
-    /** A player's tent, where it stands, whether the fire in front of it burns, and whether its table is without a stove. The games know the kinds and colours. */
+    /** Where a player is in the room behind the door in front of which they stand on the map. */
+    record Inside(Double x, Double y) {
+
+        boolean valid() {
+            return Move.inRange(x) && Move.inRange(y);
+        }
+    }
+
+    /** A player's tent, where it stands, whether the fire in front of it burns, whether its table is without a stove, and whether a cask stands beside it. The games know the kinds and colours. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Camp(Double x, Double y, Integer tent, Integer colour, Boolean fire, Boolean bare) {
+    record Camp(Double x, Double y, Integer tent, Integer colour, Boolean fire, Boolean bare, Boolean keg) {
 
         boolean valid() {
             return Move.inRange(x) && Move.inRange(y) && tent != null && tent >= 0 && tent < 100
@@ -140,7 +149,7 @@ class Village extends TextWebSocketHandler {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses) {
+    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses, Inside inside) {
     }
 
     record Players(String type, List<Position> players) {

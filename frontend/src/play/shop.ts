@@ -1,4 +1,5 @@
 import { foodIcon } from '../camp/food'
+import { type Beer, BEER_NAMES } from '../brew/beer'
 import { copy } from '../gear/panel'
 import type { Game } from './game'
 import {
@@ -10,11 +11,12 @@ import {
   goodsOn,
   nameOf,
   owns,
+  PAY,
   PIXELS,
   type Shelf,
   SHELVES,
 } from './goods'
-import { isFood } from './pantry'
+import { FOODS, isFood } from './pantry'
 import { picture } from './things'
 
 interface Actions {
@@ -23,6 +25,8 @@ interface Actions {
   clock(): Date
   /** Buys one piece. Returns whether that was possible. */
   buy(name: GoodName): boolean
+  /** Sells one beer. Returns whether there was one. */
+  sell(beer: Beer): boolean
 }
 
 /** What stands on a shelf of the shop, to be bought with a tap. */
@@ -37,7 +41,12 @@ const image = (name: GoodName) =>
     ? copy(foodIcon(name), 2)
     : copy(picture({ name, pixels: PIXELS[name] }), 2.6)
 
-export function createShopPanel({ game, clock, buy }: Actions): ShopPanel {
+export function createShopPanel({
+  game,
+  clock,
+  buy,
+  sell,
+}: Actions): ShopPanel {
   const root = document.createElement('div')
   root.className = 'play'
   root.innerHTML = `
@@ -70,6 +79,31 @@ export function createShopPanel({ game, clock, buy }: Actions): ShopPanel {
       }
     }
   }
+  /** The beers of the player, which the shop buys. */
+  const offers = () =>
+    BEER_NAMES.filter((beer) => game().pantry?.[beer]).map((beer) => {
+      const button = document.createElement('button'),
+        label = document.createElement('span'),
+        price = document.createElement('span'),
+        write = () =>
+          (label.textContent = `${FOODS[beer]} verkaufen (${game().pantry?.[beer] ?? 0})`)
+      button.type = 'button'
+      button.className = 'shop-sell'
+      write()
+      price.className = 'shop-price'
+      price.replaceChildren(`+${PAY.beer}`, copy(picture(COIN), 1.5))
+      price.setAttribute('aria-label', `bringt ${PAY.beer} Taler`)
+      button.append(copy(foodIcon(beer), 2), label, price)
+      button.onclick = () => {
+        status.textContent = sell(beer)
+          ? `${FOODS[beer]} verkauft. Danke!`
+          : 'Davon hast du keins mehr.'
+        write()
+        button.setAttribute('aria-disabled', String(!game().pantry?.[beer]))
+        refresh()
+      }
+      return button
+    })
   const pick = (name: GoodName) => {
     const [price] = GOODS[name],
       missing = price - balance(game())
@@ -86,7 +120,10 @@ export function createShopPanel({ game, clock, buy }: Actions): ShopPanel {
     dialog.hidden = !shelf
     if (!shelf) return
     get('strong').textContent = SHELVES[shelf]
-    status.textContent = 'Antippen zum Kaufen'
+    status.textContent =
+      shelf === 'brewing'
+        ? 'Antippen zum Kaufen. Bier nehmen wir auch!'
+        : 'Antippen zum Kaufen'
     buttons.clear()
     for (const name of goodsOn(shelf, clock())) {
       const button = document.createElement('button'),
@@ -99,7 +136,10 @@ export function createShopPanel({ game, clock, buy }: Actions): ShopPanel {
       button.onclick = () => pick(name)
       buttons.set(name, button)
     }
-    list.replaceChildren(...buttons.values())
+    list.replaceChildren(
+      ...buttons.values(),
+      ...(shelf === 'brewing' ? offers() : []),
+    )
     refresh()
     dialog.scrollTop = 0
   }
