@@ -1,0 +1,4 @@
+- [x] 1. Show the village map at full width in a frame that can be moved
+- [x] 2. Open it at the player, show a place chosen from the list, and switch to the whole village
+- [x] 3. Enlarge the mini map on large screens
+- [x] 4. Check desktop, tablet and phones

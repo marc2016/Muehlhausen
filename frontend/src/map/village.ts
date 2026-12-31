@@ -50,6 +50,8 @@ export interface Guide {
 
 /** A place that was touched so many pixels away is meant. */
 const TOUCH = 14
+/** From so many pixels on, the mouse moves the map and chooses nothing. */
+const DRAG = 4
 /** What can be chosen from the list besides the points of interest. */
 const OWN = { goal: 'Ziel des Botengangs', camp: 'Mein Zelt' }
 
@@ -124,6 +126,7 @@ export class VillageMap {
       <div class="village-bar">
         <div>
           <select aria-label="Ort aussuchen"><option value="">Ort suchen</option></select>
+          <button type="button" class="village-size" aria-pressed="false">Ganzes Dorf</button>
           <button type="button" class="village-filter" aria-label="Filter" aria-expanded="false">${icon('M1 2h10v2H9v2H7v5H5V6H3V4H1z')}</button>
           <button type="button" class="village-close" aria-label="Schließen">${icon('M1 1h2v1h1v1h1v1h2V3h1V2h1V1h2v2h-1v1H9v1H8v2h1v1h1v1h1v2H9v-1H8V9H7V8H5v1H4v1H3v1H1V9h1V8h1V7h1V5H3V4H2V3H1z')}</button>
         </div>
@@ -143,7 +146,9 @@ export class VillageMap {
       list = get<HTMLSelectElement>('select'),
       lead = get('.village-lead'),
       jump = get('.village-jump')
-    get('.village-map').prepend(ground)
+    const frame = get('.village-map'),
+      size = get('.village-size')
+    frame.prepend(ground)
     list.append(...named.map(({ name }, i) => new Option(name, String(i))))
     let spot: Chosen | null = null
     const filter = get('.village-filter'),
@@ -177,8 +182,12 @@ export class VillageMap {
       const ride = shows.rides.find(({ id }) => spot && id === spot.id)
       if (spot && ride) Object.assign(spot, { x: ride.x, y: ride.y })
       else if (spot?.id !== undefined) spot = null
-      canvas.width = w
-      canvas.height = h
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w
+        canvas.height = h
+        // On large screens it is higher than its frame.
+        canvas.style.height = `${h}px`
+      } else c.clearRect(0, 0, w, h)
       // The chosen place has the arrow until the player decides.
       const signs = spot
         ? [
@@ -199,7 +208,7 @@ export class VillageMap {
       lead.hidden = !spot && !guide.to()
       jump.hidden = !go || !spot
     }
-    const aim = (event: PointerEvent) => {
+    const aim = (event: MouseEvent) => {
       const box = canvas.getBoundingClientRect(),
         u = (event.clientX - box.left) / box.width,
         v = (event.clientY - box.top) / box.height
@@ -229,17 +238,41 @@ export class VillageMap {
       if (list.selectedIndex < 0) list.value = ''
       show()
     }
-    // The name of the street follows a finger that slides over the map.
+    // On large screens only a part of the map is in its frame.
+    const part = () => frame.scrollHeight > frame.clientHeight + 1,
+      reveal = ({ y }: Spot) => {
+        frame.scrollTop =
+          (y / (map.H * M)) * ground.clientHeight - frame.clientHeight / 2
+      }
+    let drag: { y: number; top: number; far: boolean } | null = null
+    // The name of the street follows a finger that slides over the whole map.
     canvas.onpointerdown = (event) => {
+      drag = { y: event.clientY, top: frame.scrollTop, far: false }
+      // The browser itself moves the map with a finger.
+      if (part() && event.pointerType !== 'mouse') return
       canvas.setPointerCapture(event.pointerId)
-      aim(event)
+      if (!part()) aim(event)
     }
     canvas.onpointermove = (event) => {
-      if (canvas.hasPointerCapture(event.pointerId)) aim(event)
+      if (!canvas.hasPointerCapture(event.pointerId)) return
+      if (!part()) return aim(event)
+      if (!drag) return
+      drag.far ||= Math.abs(event.clientY - drag.y) > DRAG
+      if (drag.far) frame.scrollTop = drag.top + drag.y - event.clientY
+    }
+    canvas.onclick = (event) => {
+      if (part() && !drag?.far) aim(event)
+    }
+    size.onclick = () => {
+      const whole = sheet.classList.toggle('village-whole')
+      size.setAttribute('aria-pressed', String(whole))
+      show()
+      reveal(spot ?? here())
     }
     list.onchange = () => {
       spot = named[Number(list.value || -1)] ?? null
       show()
+      if (spot) reveal(spot)
     }
     lead.onclick = () => {
       if (spot) guide.start(spot.name, spot, spot.id)
@@ -260,6 +293,8 @@ export class VillageMap {
         if ((event as KeyboardEvent).key === 'Escape') this.close()
       })
     this.show = show
+    // Once it is on the page.
+    requestAnimationFrame(() => reveal(here()))
     return sheet
   }
 }

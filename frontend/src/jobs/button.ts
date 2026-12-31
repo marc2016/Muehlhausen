@@ -8,14 +8,14 @@ export function createJobButton(jobs: Jobs) {
   button.type = 'button'
   button.className = 'play-job'
   button.hidden = true
-  button.title = 'Taste J'
-  button.setAttribute('aria-keyshortcuts', 'J')
+  button.title = 'Taste K'
+  button.setAttribute('aria-keyshortcuts', 'K')
   button.append(title, label)
   document.querySelector('.play-side')!.append(button)
   const press = () => (jobs.current ? jobs.cancel() : jobs.accept()),
     onKey = ({ key, repeat, ctrlKey, metaKey, altKey }: KeyboardEvent) => {
       if (repeat || ctrlKey || metaKey || altKey) return
-      if (key.toLowerCase() === 'j') press()
+      if (key.toLowerCase() === 'k') press()
     }
   button.onclick = () => {
     press()

@@ -696,6 +696,36 @@ body:has(.play-ask:not([hidden])) .notice {
   outline-color: #fff;
 }
 
+.village .village-size {
+  display: none;
+}
+
+/* A large screen shows a part of the map at its full width; the rest is a scroll away. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .village .village-size {
+    display: block;
+    flex: none;
+  }
+
+  .village:not(.village-whole) .village-map {
+    width: min(1100px, calc(var(--wide) - 56px));
+    height: calc(var(--high) - 198px);
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+  }
+
+  .village:not(.village-whole) canvas {
+    width: 100%;
+    max-width: none;
+    max-height: none;
+  }
+
+  .village:not(.village-whole) canvas + canvas {
+    inset: 0 0 auto;
+    touch-action: pan-y;
+  }
+}
+
 /* On a phone held sideways the controls stand beside the map. */
 @media (max-height: 480px) and (orientation: landscape) {
   .village {
@@ -1206,7 +1236,8 @@ body:has(.play-ask:not([hidden])) .notice {
 }
 
 /* Small screens show only what is needed all the time. The rest is in the menu. */
-.hud-menu {
+.hud-menu,
+.play-open svg {
   display: none;
 }
 
@@ -1219,7 +1250,7 @@ body:has(.play-ask:not([hidden])) .notice {
   .hud-place .hud-online,
   .hud-place .hud-height > span,
   .hud-credit span,
-  .play .play-open {
+  .play-open span {
     display: none;
   }
 
@@ -1227,6 +1258,10 @@ body:has(.play-ask:not([hidden])) .notice {
     position: absolute;
     top: 12px;
     right: 12px;
+  }
+
+  .hud-menu,
+  .play .play-open {
     display: grid;
     place-items: center;
     width: 48px;
@@ -1245,7 +1280,9 @@ body:has(.play-ask:not([hidden])) .notice {
     outline-color: #fff;
   }
 
-  .hud-menu svg {
+  .hud-menu svg,
+  .play-open svg {
+    display: block;
     width: 24px;
     height: 24px;
     fill: currentColor;
@@ -1293,13 +1330,16 @@ body:has(.play-ask:not([hidden])) .notice {
     font-size: 10px;
   }
 
+  /* The bag is right below the menu, and the way to the errand beside it. */
   .play .play-side {
     top: 72px;
+    flex-direction: row-reverse;
+    align-items: center;
   }
 
   .play .play-way {
     gap: 8px;
-    max-width: calc(var(--wide) - 134px);
+    max-width: calc(var(--wide) - 192px);
     padding: 6px 8px;
     cursor: pointer;
     pointer-events: auto;
@@ -1308,6 +1348,15 @@ body:has(.play-ask:not([hidden])) .notice {
   .play-arrow {
     width: 16px;
     height: 16px;
+  }
+
+  /* The whole name needs the room of the mini map until the next tap. */
+  .play .play-way.play-wide {
+    position: absolute;
+    top: 0;
+    right: 58px;
+    width: max-content;
+    max-width: calc(var(--wide) - 82px);
   }
 
   /* Only screen readers get it until the player taps the distance. */
@@ -1329,13 +1378,42 @@ body:has(.play-ask:not([hidden])) .notice {
     bottom: auto;
   }
 
-  /* The button for a job reaches further down. */
+  /* Below the way, and beside the place right below the bag. */
+  .play .play-job {
+    position: absolute;
+    top: 58px;
+    right: 58px;
+    max-width: calc(var(--wide) - 186px);
+    white-space: nowrap;
+  }
+
+  .play-job small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* It reaches further down than the mini map. */
   .play:has(.play-job:not([hidden])) .play-say {
     top: 182px;
   }
 
   body:has(.play-job:not([hidden])) .hud-help {
     margin-top: 30px;
+  }
+
+  @media (orientation: landscape) {
+    .play:has(.play-job:not([hidden])) .play-say {
+      top: 154px;
+    }
+
+    body:has(.play-job:not([hidden])) .hud-help {
+      margin-top: 48px;
+    }
+  }
+
+  /* What was just said is newer than the help. */
+  body:has(.play-say:not([hidden])) .hud-help {
+    display: none;
   }
 
   .notice {
@@ -1354,8 +1432,8 @@ body:has(.play-ask:not([hidden])) .notice {
     bottom: auto;
   }
 
-  /* It would look out from behind the question. */
-  .play:has(.play-ask:not([hidden])) .play-way {
+  /* They would look out from behind the question. */
+  .play:has(.play-ask:not([hidden])) .play-side {
     display: none;
   }
 
@@ -1444,7 +1522,22 @@ body:has(.play-ask:not([hidden])) .notice {
 
   .hud-place {
     flex-wrap: nowrap;
+    max-width: calc(var(--wide) - 146px);
     white-space: nowrap;
+  }
+
+  /* The bag stands beside the menu, and the way to the errand below both. */
+  .play .play-side {
+    top: 12px;
+    right: 70px;
+  }
+
+  .play .play-way,
+  .play .play-way.play-wide {
+    position: absolute;
+    top: 60px;
+    right: -58px;
+    width: max-content;
   }
 
   /* The answers stand beside the question. */
@@ -1477,6 +1570,10 @@ body:has(.play-ask:not([hidden])) .notice {
 
 /* The lowest phones have no room below the mini map, so texts go over it. */
 @media (max-height: 500px) and (max-width: 480px) and (orientation: portrait) {
+  .play:has(.play-say:not([hidden])) .play-way {
+    display: none;
+  }
+
   .notice {
     top: 12px;
     left: 12px;
@@ -2317,5 +2414,13 @@ body:has(.play-ask:not([hidden])) .notice {
 
   .camp .notes-row {
     margin: 8px 0 0;
+  }
+}
+
+/* Large screens have room for more of the surroundings. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .hud-map canvas {
+    width: 240px;
+    height: 170px;
   }
 }
