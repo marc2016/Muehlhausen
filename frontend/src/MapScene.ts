@@ -10,6 +10,8 @@ import { Life } from './map/life'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import { fits, type Walker, walk } from './map/player'
 import { TextureStore } from './map/textures'
+import { FACING } from './notes/note'
+import { createNotes } from './notes/panel'
 import { Connection } from './online/connection'
 import { lookOf, Others } from './online/others'
 import { Play } from './play/play'
@@ -39,6 +41,7 @@ export class MapScene extends Scene {
   private online?: Connection
   private readonly others = new Others()
   private readonly guests = new Map<number, Shown>()
+  private removeNotes?: () => void
   private readonly ground = new Map<string, Shown>()
   private readonly things = new Map<object, Shown>()
   /** Animals, passers-by and what they say. */
@@ -122,6 +125,9 @@ export class MapScene extends Scene {
       this.hud?.online(players && players.length)
       this.others.receive(players ?? [], self, performance.now())
     })
+    this.removeNotes = createNotes(document.querySelector('.hud-place')!, () =>
+      this.here(),
+    )
     this.placed.x = Infinity
     this.resize()
     this.follow()
@@ -477,6 +483,19 @@ export class MapScene extends Scene {
     )
   }
 
+  /** Where the player stands, for a note. */
+  private here() {
+    const { map, man } = this
+    return {
+      x: man.x / M,
+      y: man.y / M,
+      street:
+        (this.scene.isSleeping() ? 'Im Haus, ' : '') +
+        (map.street(man.x, man.y) || 'Mühlhausen'),
+      facing: FACING[man.side],
+    }
+  }
+
   private showItem(item: Item) {
     const shown = this.show(item.c, item.x, item.y)
     shown.image.setDepth(item.base)
@@ -504,6 +523,7 @@ export class MapScene extends Scene {
     this.online = undefined
     this.others.receive([], null, 0)
     this.guests.clear()
+    this.removeNotes?.()
     this.hud?.remove()
     this.hud = undefined
     this.ground.clear()
