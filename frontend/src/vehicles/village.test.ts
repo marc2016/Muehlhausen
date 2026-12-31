@@ -1,0 +1,39 @@
+import { readFileSync } from 'node:fs'
+
+import type { Scene } from 'phaser'
+import { expect, test } from 'vitest'
+
+import { GameMap, type World } from '../map/map'
+import { png } from '../map/png.fixture'
+import type { TextureStore } from '../map/textures'
+import { Fleet } from './fleet'
+import type { KindName } from './kinds'
+
+const world = JSON.parse(
+    readFileSync('public/map/world.json', 'utf8'),
+  ) as World,
+  picture = (name: string) => png(`public/map/${name}.png`),
+  map = new GameMap(world, {
+    land: picture('land'),
+    edges: picture('edges'),
+    walks: picture('walks'),
+    heights: picture('height'),
+  })
+
+test('everything that has a place of its own finds room on the real map', () => {
+  const { vehicles } = new Fleet({} as Scene, {} as TextureStore, map, world),
+    count = (kind: KindName) => vehicles.filter((v) => v.kind === kind).length,
+    // What stands in the way is left out without a word.
+    twice: KindName[] = ['tow', 'bus', 'fire'],
+    once: KindName[] = [
+      ...(['police', 'policeVan', 'ambulance', 'doctor'] as const),
+      ...(['policeHelicopter', 'rescueHelicopter'] as const),
+      ...(['giant', 'chopper', 'beet', 'telehandler', 'plough'] as const),
+      ...(['harrow', 'drill', 'sprayer', 'slurry', 'spreader'] as const),
+      ...(['baler', 'mower', 'rake', 'wagon'] as const),
+    ]
+  for (const kind of twice) expect(count(kind), kind).toBe(2)
+  for (const kind of once) expect(count(kind), kind).toBe(1)
+  expect(count('kart')).toBe(5)
+  expect(count('combine')).toBe(4)
+})
