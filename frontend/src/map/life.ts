@@ -22,6 +22,9 @@ const FAR = 50 * M
 const outside = (view: View, { x, y }: { x: number; y: number }) =>
   Math.max(view.x - x, x - view.x - view.w, view.y - y, y - view.y - view.h)
 
+/** How far in front words are drawn: before everything else. */
+export const SAID = 1e7
+
 /** Everything that moves by itself near the player: animals and passers-by. */
 export class Life {
   private readonly map: GameMap
@@ -161,7 +164,7 @@ export class Life {
         c: words,
         x: c.x - words.w / 2,
         y: c.y - picture.h - words.h,
-        base: 1e7,
+        base: SAID,
       })
     }
     return list
