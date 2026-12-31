@@ -15,6 +15,7 @@ export const LAYERS = {
   sweeper: ['Kehrmaschinen', 'Kehrmaschine'],
   tow: ['Abschleppwagen', 'Abschleppwagen'],
   bike: ['Fahrräder und Karts', 'Kleines Fahrzeug'],
+  boat: ['Boote', 'Boot'],
   air: ['Hubschrauber', 'Hubschrauber'],
 } as const satisfies Record<string, [string, string]>
 export type MapLayer = keyof typeof LAYERS
@@ -50,6 +51,12 @@ const KINDS_OF: Partial<Record<KindName, RideKind>> = {
   bicycle: 'bike',
   skateboard: 'bike',
   kart: 'bike',
+  pedalo: 'boat',
+  swan: 'boat',
+  motorboat: 'boat',
+  rowboat: 'boat',
+  sailboat: 'boat',
+  dinghy: 'boat',
   policeHelicopter: 'air',
   rescueHelicopter: 'air',
 }

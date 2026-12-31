@@ -37,6 +37,7 @@ function meadow(...kinds: KindName[]) {
       (name) => opened.push(name),
     ),
     man: Walker = { x: 566, y: 618, side: 0, step: 0 }
+  fleet.stowed.clear()
   fleet.vehicles.splice(0, Infinity, deck, ...rides)
   const wait = (others = new Map<number, { freight?: FreightNews }>()) => {
     for (let i = 0; i < 120; i++) freight.update(1 / 60, man, others)

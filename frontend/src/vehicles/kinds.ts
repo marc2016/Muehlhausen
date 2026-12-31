@@ -17,6 +17,23 @@ import {
   TINY,
   VAN,
 } from './cars'
+import {
+  BOAT_TONES,
+  BOATS,
+  type BoatLook,
+  DINGHY,
+  MOTORBOAT,
+  PEDALO,
+  ROWBOAT,
+  SAILBOAT,
+  SWAN,
+} from './boats'
+import {
+  type Berth,
+  boatTrailer,
+  LARGE_BOAT_TRAILER,
+  SMALL_BOAT_TRAILER,
+} from './boattrailer'
 import { build, type Shape } from './body'
 import { COMBINE, COMBINE_MODELS } from './combine'
 import type { Drive } from './drive'
@@ -161,6 +178,10 @@ export interface Kind {
   deck?: (riders: readonly Rider[], open: boolean) => Model
   /** It is small enough for such a deck. */
   stows?: true
+  /** It floats: how large it is, and what it looks like out of the water. */
+  boat?: BoatLook & { berth: Berth }
+  /** The deck is for one boat of this size or a smaller one. */
+  berth?: Berth
   /** So light that cars pull it too, not only tractors: strong ones, or every one. */
   light?: 'strong' | 'every'
   /** A car that pulls more than others. */
@@ -252,6 +273,32 @@ const carrier = (
   }
 }
 const BARE = rampTrailer([], false)
+
+const boat = (
+  size: Drive,
+  look: BoatLook,
+  berth: Berth,
+  colours: Record<string, Tones>[],
+) => ({
+  size,
+  empty: look.empty,
+  driven: look.driven,
+  boat: { ...look, berth },
+  colours: colours.map((one) => ({ ...BOAT_TONES, ...one })),
+})
+const boatCarrier = (size: Drive, berth: Berth) => {
+  const deck = boatTrailer(berth),
+    empty = deck([])
+  return {
+    size,
+    empty,
+    driven: [empty],
+    deck,
+    berth,
+    light: berth === 'small' ? ('every' as const) : ('strong' as const),
+    colours: [BOAT_TONES],
+  }
+}
 
 export const KINDS = {
   car: {
@@ -392,6 +439,24 @@ export const KINDS = {
     light: 'every',
     colours: [POPPY],
   },
+  smallBoatTrailer: boatCarrier(SMALL_BOAT_TRAILER, 'small'),
+  largeBoatTrailer: boatCarrier(LARGE_BOAT_TRAILER, 'large'),
+  pedalo: boat(PEDALO, BOATS.pedalo, 'small', [
+    {},
+    {
+      float: ['#ee8a6a', '#d9573f', '#9c3526'],
+      trim: ['#fff6e2', '#f0e2c0', '#c8b48a'],
+    },
+    {
+      float: ['#8fd4b8', '#56b08c', '#37795f'],
+      trim: ['#ffe07a', '#f0bc30', '#b88618'],
+    },
+  ]),
+  swan: boat(SWAN, BOATS.swan, 'large', [{}]),
+  motorboat: boat(MOTORBOAT, BOATS.motorboat, 'large', [POPPY, SEA, NIGHT]),
+  rowboat: boat(ROWBOAT, BOATS.rowboat, 'small', [MINT, WINE]),
+  sailboat: boat(SAILBOAT, BOATS.sailboat, 'large', [SEA, WINE]),
+  dinghy: boat(DINGHY, BOATS.dinghy, 'small', [ORANGE, GREY]),
   combine: {
     size: COMBINE,
     ...COMBINE_MODELS,

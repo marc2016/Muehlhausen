@@ -34,6 +34,17 @@ const ROTOR: Sort = {
   rollAt: 900,
 }
 
+/** Without an engine only the water is heard. */
+const WATER: Sort = {
+  idle: 1,
+  full: 1,
+  beat: 0,
+  volume: 0,
+  dull: 100,
+  roll: 0.18,
+  rollAt: 480,
+}
+
 /** What runs or rolls. A bicycle only ticks, see Ears. */
 const SORTS: Partial<Record<KindName, Sort>> = {
   car: CAR,
@@ -182,6 +193,28 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     roll: 0.04,
     rollAt: 900,
   },
+  motorboat: {
+    idle: 24,
+    full: 105,
+    beat: 0.35,
+    volume: 0.15,
+    dull: 480,
+    roll: 0.2,
+    rollAt: 520,
+  },
+  dinghy: {
+    idle: 34,
+    full: 130,
+    beat: 0.35,
+    volume: 0.1,
+    dull: 700,
+    roll: 0.14,
+    rollAt: 520,
+  },
+  pedalo: WATER,
+  swan: WATER,
+  rowboat: WATER,
+  sailboat: WATER,
   skateboard: {
     idle: 1,
     full: 1,

@@ -7,7 +7,7 @@ import { jumping, type Walker } from '../map/player'
 import type { Delivery } from '../map/post'
 import type { Trains } from '../map/trains'
 import { Hen } from '../map/wildlife'
-import type { KindName } from '../vehicles/kinds'
+import { type Kind, type KindName, KINDS } from '../vehicles/kinds'
 import type { Vehicle } from '../vehicles/parked'
 import type { Effect } from './effects'
 import type { Sound } from './sound'
@@ -26,6 +26,8 @@ export interface Driven {
   driven: Vehicle | null
   jumping: boolean
 }
+
+const isBoat = (kind: KindName) => !!(KINDS[kind] as Kind).boat
 
 export const HORNS: Partial<Record<KindName, Effect>> = {
   car: 'horn',
@@ -59,6 +61,7 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   gritter: 'deepHorn',
   smallGritter: 'deepHorn',
   sweeper: 'horn',
+  motorboat: 'horn',
 }
 
 /** What the ears need of the weather. */
@@ -209,14 +212,15 @@ export class Ears {
   private ride(seconds: number, { driven, jumping }: Driven) {
     const { sound } = this
     if (driven !== this.driven) {
-      const { light } = (driven ?? this.driven)!.size
-      sound.effect(light ? 'mount' : 'carDoor', 0.8)
+      const { size, kind } = (driven ?? this.driven)!
+      sound.effect(size.light || isBoat(kind) ? 'mount' : 'carDoor', 0.8)
       if (!driven) sound.motor(null)
     } else if (driven) {
       // Brakes are slower than this: something was in the way.
       const lost = Math.abs(this.speed) - driven.speed * Math.sign(this.speed)
       if (lost > 45 + 450 * seconds)
-        sound.effect('crash', Math.min(1, lost / 260))
+        if (isBoat(driven.kind)) sound.effect('puddle', 1)
+        else sound.effect('crash', Math.min(1, lost / 260))
       if (jumping !== this.jumping) sound.effect(jumping ? 'pop' : 'land', 0.7)
     }
     this.driven = driven

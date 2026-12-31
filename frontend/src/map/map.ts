@@ -589,6 +589,15 @@ export class GameMap {
       (noise(x, y, 60, 6) - 0.5) * 6
     )
   }
+  /** Water that is not under a bridge or a path. */
+  openWater(x: number, y: number) {
+    return (
+      this.water(x, y) < -2 &&
+      this.edge(1, x, y) > 5 &&
+      this.edge(2, x, y) > 4 &&
+      this.walk(x, y) > 5
+    )
+  }
   /** Where a point lies in a stream: how far to its left or right, and how far down. */
   static flow(segs: number[][], x: number, y: number) {
     let best = 1e9,
