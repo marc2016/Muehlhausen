@@ -511,6 +511,45 @@ class VillageTests {
         assertThat(late.await(m -> m.contains("\"balls\""))).matches(ball(-2, 1000 + Village.MAX_KICKS - 1, id));
     }
 
+    private static String toss(int x, int u) {
+        return "{\"type\":\"throw\",\"x\":%d,\"y\":1000,\"u\":%d,\"v\":0}".formatted(x, u);
+    }
+
+    private static Predicate<String> thrown(int by, int x, int u) {
+        return ("{\"type\":\"thrown\",\"by\":%d,\"x\":%d.0,\"y\":1000.0,\"u\":%d.0,\"v\":0.0}").formatted(by, x, u)::equals;
+    }
+
+    @Test
+    void playersNearbySeeSnowballs() throws Exception {
+        Client anna = connect(), ben = connect(accounts.register("Ben", "password"));
+        int id = anna.id(), other = ben.id();
+        anna.send(move(1000, 1000, 0));
+        ben.send(move(1100, 1000, 0));
+        anna.await(shows(other, 1100, 1000, 0));
+        // Too far away, so the first that is heard of is the next one.
+        anna.send(toss(1121, 160));
+        anna.send(toss(1010, 160));
+        assertThat(ben.await(m -> m.contains("\"thrown\""))).matches(thrown(id, 1010, 160));
+        // Whoever throws hears nothing of their own snowball.
+        ben.send(toss(1100, -160));
+        assertThat(anna.await(m -> m.contains("\"thrown\""))).matches(thrown(other, 1100, -160));
+    }
+
+    @Test
+    void whoThrowsTooOftenIsNotSeen() throws Exception {
+        Client anna = connect(), ben = connect(accounts.register("Ben", "password"));
+        int id = anna.id(), other = ben.id();
+        anna.send(move(1000, 1000, 0));
+        ben.send(move(1100, 1000, 0));
+        anna.await(shows(other, 1100, 1000, 0));
+        for (int i = 0; i <= Village.MAX_THROWS; i++) {
+            anna.send(toss(1000, i + 1));
+        }
+        anna.send(say("fertig"));
+        ben.await(thrown(id, 1000, Village.MAX_THROWS));
+        assertThat(ben.await(m -> m.contains("\"thrown\"") || m.contains("\"said\""))).contains("\"said\"");
+    }
+
     private static String say(String text) {
         return "{\"type\":\"say\",\"text\":\"%s\"}".formatted(text);
     }
@@ -675,6 +714,8 @@ class VillageTests {
         "{\"type\":\"mark\"}",
         "{\"type\":\"say\"}", "{\"type\":\"tell\"}",
         "{\"type\":\"kick\"}",
+        "{\"type\":\"throw\"}",
+        "{\"type\":\"throw\",\"x\":1,\"y\":1,\"u\":0,\"v\":-301}",
         "{\"type\":\"kick\",\"ball\":-1,\"x\":1,\"y\":1,\"u\":501,\"v\":0}",
         "{\"type\":\"mark\",\"kind\":\"house\",\"sort\":0,\"x\":1,\"y\":1}",
         "{\"type\":\"mark\",\"kind\":\"tree\",\"sort\":-1,\"x\":1,\"y\":1}",

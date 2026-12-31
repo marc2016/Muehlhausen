@@ -31,6 +31,7 @@ export const DEVICES = [
   'grit',
   'lantern',
   'sled',
+  'snowball',
 ] as const
 export type Device = (typeof DEVICES)[number]
 
@@ -60,6 +61,7 @@ export const NAMES: Record<Device, string> = {
   grit: 'Streueimer',
   lantern: 'Himmels\u00adlaterne',
   sled: 'Schlitten',
+  snowball: 'Schneeball',
 }
 
 /** What others see of a player's devices. */
@@ -142,6 +144,10 @@ export interface Surroundings {
   rise(man: Standing): void
   /** Puts the football down in front of the player. */
   football(man: Standing): void
+  /** Does snow lie within reach? */
+  snow(): boolean
+  /** Throws the snowball that is in hand. */
+  toss(): void
 }
 
 /** The detector notices things from so many units away: 60 metres. */
@@ -160,6 +166,8 @@ const BLOW = 0.8
 const MEAL = 1.6
 /** Seconds that a fuse burns, which is also how long others see it. */
 const FUSE = 0.8
+/** Seconds that it takes to form a snowball. */
+const FORM = 0.4
 /** With a worm on the hook, only this part of the time passes. */
 const BAIT = 0.4
 /** The same where a fish swims next to the float. */
@@ -216,6 +224,8 @@ export class Gear {
   /** Has the player been told of the treasure below them? */
   private told = false
   private baited = false
+  /** Is the snowball to be thrown as soon as it is formed? */
+  private eager = false
   /** Does the saw run because its button is held, and not after a click? */
   private gripped = false
   /** What is after the hook. */
@@ -236,6 +246,11 @@ export class Gear {
   putAway() {
     if (this.held === 'torch') this.lamp = false
     this.take(null)
+  }
+
+  /** Are the hands free to reach into the snow? A torch that is off is not in the way. */
+  get bare() {
+    return this.held === null || (this.held === 'torch' && !this.lamp)
   }
 
   /** What the button says, or null if there is nothing to do. */
@@ -289,6 +304,8 @@ export class Gear {
         return 'Ins Wasser setzen'
       case 'football':
         return 'Hinlegen'
+      case 'snowball':
+        return on ? 'Werfen' : 'Formen'
       default:
         return null
     }
@@ -379,6 +396,9 @@ export class Gear {
       case 'football':
         around.football(man)
         break
+      case 'snowball':
+        this.handleSnow()
+        break
       case 'umbrella':
         this.on = !this.on
         around.sound('swish')
@@ -401,7 +421,7 @@ export class Gear {
   /** Puts down what is in use; the torch stays as it is. */
   stop() {
     if (this.float) this.around.release(false)
-    this.on = this.biting = false
+    this.on = this.biting = this.eager = false
     this.float = null
     this.gaze.x = this.gaze.y = 0
   }
@@ -443,6 +463,7 @@ export class Gear {
       this.on = false
       this.around.launch()
     }
+    if (this.held === 'snowball' && this.eager && this.wait <= 0) this.toss()
     if (
       ['net', 'whistle', 'shovel', 'axe'].includes(this.held!) &&
       this.wait <= 0
@@ -476,6 +497,29 @@ export class Gear {
         toy: this.around.toy(held),
       }),
     }
+  }
+
+  /** Forms a snowball, or throws the one that is there. */
+  private handleSnow() {
+    const { around } = this
+    if (this.on) {
+      if (this.wait > 0) this.eager = true
+      else this.toss()
+    } else if (around.snow()) {
+      this.on = true
+      this.wait = FORM
+      around.sound('snow')
+    } else
+      around.say(
+        around.winter()
+          ? 'Hier liegt kein Schnee. Geh ein Stück weiter, zum Beispiel auf eine Wiese.'
+          : 'Für einen Schneeball braucht es Schnee. Warte auf den Winter!',
+      )
+  }
+
+  private toss() {
+    this.on = this.eager = false
+    this.around.toss()
   }
 
   private run(seconds: number) {

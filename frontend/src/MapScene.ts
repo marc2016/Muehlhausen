@@ -101,6 +101,8 @@ import { choosePlant } from './marks/panel'
 import { chooseToy } from './toys/panel'
 import { firstOf, reachOf, type ToyKind, Toys } from './toys/toys'
 import { ToysView } from './toys/view'
+import { paintPuffs, snowItems } from './snowballs/look'
+import { Snowballs, type Target } from './snowballs/snowballs'
 import { HAND, PAPERS } from './lanterns/lanterns'
 import { LanternsView } from './lanterns/view'
 import { soft } from './marks/soft'
@@ -111,6 +113,7 @@ import { type Heap, lying, ROLLED, type Stroke, strokesOf } from './map/slabs'
 import { SlabsView } from './map/slabsview'
 import { Treasures } from './marks/treasures'
 import { MarksView } from './marks/view'
+import { Creature } from './map/creatures'
 import { Passer } from './map/passers'
 import { Courier, Post } from './map/post'
 import { pose } from './map/poses'
@@ -129,7 +132,7 @@ import { Santa } from './map/santa'
 import { Service, SWEEPING } from './map/service'
 import { type Brush as Pen, Snow } from './map/snow'
 import { Stamina } from './map/stamina'
-import { Prints } from './map/prints'
+import { Ground, groundAt, Prints } from './map/prints'
 import { PrintsView } from './map/printsview'
 import { Fallen, StreetSnow } from './map/streetsnow'
 import { type Shared, TextureStore } from './map/textures'
@@ -218,6 +221,8 @@ const CHEERS = 40
 const LIVED_IN = '. F: nach hinten ins Wohnmobil gehen. H: hupen'
 /** From so many units away the saw of somebody else is heard. */
 const FAR_SAW = 400
+/** What the button for the device says when empty hands reach into the snow. */
+const FORM_ONE = 'Schnee'
 /** How the button for a jump on foot looks; the space bar does the same. */
 const JUMP = { label: 'Springen', button: 'B', elsewhere: true } as const
 const WHEEL_KEYS = 'W und S vor und zurück, A und D lenken'
@@ -442,6 +447,10 @@ export class MapScene extends Scene {
   private readonly skyward = new Map<object, Shown>()
   private closeToys?: () => void
   private football!: Football
+  private snowballs!: Snowballs
+  private readonly thrown = new Map<object, Shown>()
+  /** Does snow lie within the player's reach, and when to look again? */
+  private snowNear = { is: false, next: 0 }
   private readonly rolling = new Map<object, Shown>()
   /** What there is to do now, and the list that shows it. */
   private todo!: Todo
@@ -650,6 +659,8 @@ export class MapScene extends Scene {
         this.toy.lantern = (this.toy.lantern + 1) % PAPERS.length
       },
       football: (man) => this.putBall(man),
+      snow: () => this.snowHere,
+      toss: () => this.snowballs.toss(this.man),
     })
     this.play = new Play(
       this.map,
@@ -786,6 +797,8 @@ export class MapScene extends Scene {
     this.map.setNight(this.moment.night > 0.5)
     this.life = new Life(this.map, this.fleet)
     this.football = this.playFootball()
+    this.snowballs = this.playSnowballs()
+    this.snowNear.next = 0
     this.horses = new Horses(
       this.map,
       this.life,
@@ -961,6 +974,11 @@ export class MapScene extends Scene {
         news ? this.marks.hear(news) : this.marks.disconnect()
       this.online.onBalls = (news, self) =>
         this.football.hear(news, self, performance.now())
+      this.online.onToss = (toss, by) => {
+        // In a house nothing of it is seen, and later it is over.
+        if (!this.scene.isSleeping())
+          this.snowballs.hear(toss, this.walkers.get(by) ?? null)
+      }
       this.online.onGifts = (gifts) => this.play.receive(gifts)
       const chat = (this.chat = createChat(
         (circle, text) => this.online?.say(circle, text) ?? false,
@@ -1056,6 +1074,10 @@ export class MapScene extends Scene {
       performance.now(),
       this.handsFree && !jumping(this.man) ? this.man : null,
       this.fleet.flying ? null : this.fleet.driven,
+    )
+    this.snowballs.update(
+      Math.min(0.1, delta / 1000),
+      this.handsFree ? this.man : null,
     )
     if (!this.freight.reaches(this.man)) this.play.closeHold()
     if (this.play.browsing && !this.atCocoaHut) this.play.browse(null)
@@ -1157,6 +1179,7 @@ export class MapScene extends Scene {
       this.coarse < TINY ? ballItems(this.football.all(), this.view) : [],
       this.rolling,
     )
+    this.drawMoving(snowItems(this.snowballs, this.view), this.thrown)
     this.drawMoving(this.jobItems(time / 1000), this.jobShown)
     this.drawMoving(this.eve.items(this.view), this.presents)
     this.drawSanta(delta)
@@ -2534,7 +2557,7 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.tools.build(),
       })
-    const device = this.handsFree && this.gear.label(this.moment.night > 0.1)
+    const device = this.handsFree && this.deviceLabel
     if (device)
       list.push({
         label: device,
@@ -2776,6 +2799,102 @@ export class MapScene extends Scene {
     )
   }
 
+  /** The snowballs in the air, and what is heard and said of them. */
+  private playSnowballs() {
+    const loud = ({ x, y }: { x: number; y: number }) =>
+        1 - Math.hypot(x - this.man.x, y - this.man.y) / 400,
+      play = (effect: 'swish' | 'poof', at: { x: number; y: number }) => {
+        if (loud(at) > 0) sound.effect(effect, loud(at))
+      }
+    return new Snowballs({
+      wall: (x, y) =>
+        this.map.built(x, y) ||
+        // Vehicles, but neither fences nor water.
+        (!this.map.blocked(x, y) && this.fleet.blocked(x, y)),
+      targets: () => this.targets(),
+      tell: (toss) => this.online?.toss(toss),
+      thrown: (ball) => play('swish', ball),
+      burst: (ball, hit) => {
+        play('poof', ball)
+        if (hit?.body instanceof Passer) hit.body.struck()
+        else if (hit?.body instanceof Creature) hit.body.say('Hömma!', 2)
+        const { walkers, others } = this,
+          nameOf = (body: object | null) => {
+            for (const [id, guest] of walkers)
+              if (guest === body) return others.name(id)
+            return undefined
+          }
+        if (hit?.kind === 'me' && ball.kind === 'player')
+          this.play.say(
+            `${nameOf(ball.by) ?? 'Jemand'} hat dich mit einem Schneeball getroffen!`,
+          )
+        if (hit?.kind === 'player' && ball.kind === 'me')
+          this.play.say(
+            `Treffer! Du hast ${nameOf(hit.body) ?? 'jemanden'} erwischt.`,
+          )
+      },
+    })
+  }
+
+  /** Everybody outdoors whom a snowball can hit. */
+  private targets(): Target[] {
+    const list: Target[] = []
+    if (!this.fleet.ridden && !this.trip && !this.inside)
+      list.push({ body: this.man, kind: 'me' })
+    for (const [id, guest] of this.walkers)
+      if (!this.seated.has(id) && !guest.inside && guest.pose !== POSES.sleep)
+        list.push({ body: guest, kind: 'player' })
+    for (const who of this.life.creatures)
+      if (
+        !who.gone &&
+        (who instanceof Passer ||
+          who instanceof Courier ||
+          who instanceof Resident)
+      )
+        list.push({
+          body: who,
+          kind: 'villager',
+          answers: who instanceof Passer && !who.busy,
+        })
+    return list
+  }
+
+  /** Can the player reach into the snow from here? */
+  private get snowHere() {
+    const { streets, snowNear, man, map } = this,
+      now = performance.now()
+    // There are streets with snow in winter only.
+    if (!streets) return false
+    if (now < snowNear.next) return snowNear.is
+    snowNear.next = now + 150
+    snowNear.is = [
+      [0, 0],
+      [-12, 0],
+      [12, 0],
+      [0, -12],
+      [0, 12],
+    ].some(([a, b]) => {
+      const x = man.x + a,
+        y = man.y + b,
+        ground = groundAt(map, x, y)
+      return (
+        ground === Ground.Snow ||
+        (ground === Ground.Street &&
+          streets.bareAt(x, y, this.coarse)?.(0, 0) === false)
+      )
+    })
+    return snowNear.is
+  }
+
+  /** What the button for the device says. Empty hands reach into the snow. */
+  private get deviceLabel() {
+    const { gear } = this
+    return (
+      gear.label(this.moment.night > 0.1) ??
+      (gear.bare && this.snowHere ? FORM_ONE : null)
+    )
+  }
+
   private putBall(man: Standing) {
     if (!this.football.putDown(this.ownBall, man, performance.now())) {
       this.play.say('Hier ist zu wenig Platz für den Ball.')
@@ -2983,8 +3102,10 @@ export class MapScene extends Scene {
   private useGear() {
     // The same key packs it up again.
     if (this.fleet.unpacked) this.fleet.stop()
-    if (this.handsFree) this.gear.use(this.man)
-    else if (this.swimming && this.gear.held)
+    if (this.handsFree) {
+      if (this.deviceLabel === FORM_ONE) this.play.hold('snowball')
+      this.gear.use(this.man)
+    } else if (this.swimming && this.gear.held)
       this.play.say('Beim Schwimmen geht das nicht. Schwimm erst ans Ufer.')
   }
 
@@ -3091,6 +3212,7 @@ export class MapScene extends Scene {
       this.aloft,
     )
     for (const job of this.jobs.shown) job.paint?.(brush(lines), time)
+    paintPuffs(this.snowballs, brush(lines))
     this.hearSaws(holders, time)
     if (this.gloom > 0.5) this.toysView.flames(brush(sparks), time)
     if (gear.on && gear.held === 'sparkler' && time > this.sizzled) {

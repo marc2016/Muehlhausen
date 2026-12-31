@@ -22,6 +22,7 @@ import { picture } from '../play/things'
 import { lantern, lanternIcon } from '../lanterns/look'
 import { inHand, toyIcon } from '../toys/look'
 import { firstOf } from '../toys/toys'
+import { snowball } from '../snowballs/look'
 import type { Device } from './gear'
 import type { Held } from './held'
 
@@ -525,6 +526,19 @@ const ICONS: Record<
     line(g, 6.5, 9.5, 5, 11.5, 0.5, INK)
     line(g, 9.5, 9.5, 11, 11, 0.5, INK)
   },
+  snowball: (g) => {
+    snowball(g, 7, 6.5, 5.5)
+    for (const [x, y] of [
+      [9, 4],
+      [5, 9],
+      [10, 8],
+    ])
+      R(g, x, y, 1, 1, '#c4d4e8')
+    // It lies in a red mitten.
+    R(g, 2, 11, 11, 4, RED)
+    R(g, 11.5, 8, 2.5, 5, RED)
+    R(g, 2, 14, 11, 1, '#a02e24')
+  },
   whistle: (g) => {
     R(g, 7, 5, 8, 3, STEEL)
     R(g, 7, 5, 8, 1, WHITE)
@@ -833,6 +847,16 @@ function hold(
       else arm(5, -17, 9, -13)
       drawBall(g, aside ? 4 : 7, aside ? -15.5 : -16.5)
       break
+    case 'snowball': {
+      // Red mittens; the ball is held up, ready to be thrown.
+      const [x, y] = on ? (aside ? [7, -19] : [8, -21]) : [aside ? 6 : 8, -13]
+      if (on) up()
+      else arm(aside ? 1 : 5, aside ? -16 : -17, x, y)
+      if (on) snowball(g, x + 1.5, y - 2.5, 3)
+      R(g, x - 0.5, y, 4, 3, RED)
+      R(g, x - 0.5, y + 2, 4, 1, WHITE)
+      break
+    }
     case 'bouquet':
       up()
       bouquet(g, aside ? 11 : 12, -19, flowers)

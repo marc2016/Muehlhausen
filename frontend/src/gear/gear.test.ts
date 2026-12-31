@@ -63,6 +63,8 @@ const village = (more: Partial<Surroundings> = {}) => ({
   rise: vi.fn(),
   football: vi.fn(),
   push: vi.fn(),
+  snow: () => true,
+  toss: vi.fn(),
   ...more,
 })
 const run = (gear: Gear, seconds: number, at = man, free = true) => {
@@ -498,4 +500,57 @@ test('a lit lantern that is put away does not rise', () => {
   gear.take('torch')
   expect(gear.on).toBe(false)
   expect(around.rise).not.toHaveBeenCalled()
+})
+
+test('a snowball is formed first and then thrown', () => {
+  const around = village(),
+    gear = new Gear(around)
+  gear.take('snowball')
+  expect(gear.label(false)).toBe('Formen')
+  gear.use(man)
+  expect(gear.label(false)).toBe('Werfen')
+  expect(gear.seen).toEqual({ held: numberOf('snowball'), on: true })
+  run(gear, 60)
+  expect(around.toss).not.toHaveBeenCalled()
+  gear.use(man)
+  expect(around.toss).toHaveBeenCalledOnce()
+  expect(gear.label(false)).toBe('Formen')
+})
+
+test('whoever presses too early throws as soon as the snowball is formed', () => {
+  const around = village(),
+    gear = new Gear(around)
+  gear.take('snowball')
+  gear.use(man)
+  gear.use(man)
+  expect(around.toss).not.toHaveBeenCalled()
+  run(gear, 1)
+  expect(around.toss).toHaveBeenCalledOnce()
+  // One that is put away is not thrown later.
+  gear.use(man)
+  gear.use(man)
+  gear.take('torch')
+  gear.take('snowball')
+  run(gear, 1)
+  expect(around.toss).toHaveBeenCalledOnce()
+})
+
+test('without snow there is no snowball', () => {
+  const around = village({ snow: () => false }),
+    gear = new Gear(around)
+  gear.take('snowball')
+  gear.use(man)
+  expect(gear.on).toBe(false)
+  expect(around.say).toHaveBeenCalledOnce()
+})
+
+test('empty hands and a torch that is off can reach into the snow', () => {
+  const gear = new Gear(village())
+  expect(gear.bare).toBe(true)
+  gear.use(man)
+  expect(gear.bare).toBe(false)
+  gear.take('camera')
+  expect(gear.bare).toBe(false)
+  gear.take(null)
+  expect(gear.bare).toBe(true)
 })
