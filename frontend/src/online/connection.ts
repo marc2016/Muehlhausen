@@ -7,6 +7,8 @@ export interface Ride {
   angle: number
   /** Are its blue lights on? */
   blue?: true
+  /** Is it in the air? */
+  air?: true
   /** Is the machine down that it pulls, or that it is? */
   work?: true
   /** The trailer behind it, and the direction of that. */

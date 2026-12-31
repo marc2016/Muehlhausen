@@ -59,6 +59,10 @@ const LEVER = {
   off: 'Ausschalten',
 }
 
+/** What the button of a helicopter says. */
+const FLIGHT = { start: 'Abheben', land: 'Landen', full: 'Kein Platz' }
+const SIREN = '. L: Blaulicht. H: Martinshorn'
+
 /** What the button for the horn says where it is not a horn. */
 const HORN_LABELS: Partial<Record<Effect, string>> = {
   bell: 'Klingeln',
@@ -243,7 +247,7 @@ export class MapScene extends Scene {
       // Nobody pushes someone off a bench.
       this.sitting ? { ...this.man } : this.man,
       this.view,
-      this.fleet.driven,
+      this.fleet.flying ? null : this.fleet.driven,
     )
     meter.mark('Tiere und Passanten')
     this.lookAtClock(time)
@@ -306,7 +310,7 @@ export class MapScene extends Scene {
   private workFields(time: number) {
     const { fields, fleet } = this
     fields.update(fleet.working())
-    if (fleet.driven) {
+    if (fleet.driven && !fleet.flying) {
       const { size } = fleet.driven
       fields.push(fleet.driven, size.length, size.width)
     }
@@ -402,8 +406,7 @@ export class MapScene extends Scene {
     const { fleet, man } = this,
       { driven } = fleet
     if (driven && (man.x !== driven.x || man.y !== driven.y)) {
-      driven.speed = 0
-      fleet.driven = null
+      fleet.abandon()
       this.hud!.help(this.help())
     }
     if (fleet.driven || this.sitting || fits(fleet, man.x, man.y)) return
@@ -463,6 +466,13 @@ export class MapScene extends Scene {
         button: 'A',
         run: () => fleet.flash(),
       })
+    const { flight } = fleet
+    if (flight)
+      list.push({
+        label: FLIGHT[flight],
+        button: 'A',
+        run: () => this.jump(),
+      })
     if (fleet.canJump)
       list.push({ label: 'Springen', button: 'A', run: () => fleet.jump() })
     if (!fleet.driven && this.play.asking)
@@ -478,7 +488,7 @@ export class MapScene extends Scene {
       (['A', 'R1', 'L1'] as const).find((name) =>
         list.every(({ button }) => button !== name),
       ) ?? 'B'
-    if (!this.sitting && (fleet.driven || fleet.near(man)))
+    if (!this.sitting && !fleet.flying && (fleet.driven || fleet.near(man)))
       list.push({
         label: this.verb(),
         button: fleet.driven ? 'B' : free(),
@@ -498,7 +508,8 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.pet(),
       })
-    this.hud!.actions(list, !!fleet.driven)
+    // The stick alone flies a helicopter.
+    this.hud!.actions(list, !!fleet.driven && !flight)
   }
 
   private verb() {
@@ -509,8 +520,10 @@ export class MapScene extends Scene {
     return driven ? 'Aussteigen' : 'Einsteigen'
   }
 
+  /** What can fly takes off or lands instead. */
   private jump() {
-    this.fleet.jump()
+    if (this.fleet.flight) this.fleet.lift()
+    else this.fleet.jump()
   }
 
   private lever() {
@@ -577,6 +590,10 @@ export class MapScene extends Scene {
   private help() {
     const touch = matchMedia('(pointer: coarse)').matches
     const { driven } = this.fleet
+    if (driven && (KINDS[driven.kind] as Kind).flies)
+      return touch
+        ? 'Joystick zum Fliegen, A: abheben und landen. Aussteigen geht am Boden.'
+        : 'Fliegen: Pfeiltasten oder WASD. Leertaste: abheben und landen. E: landen und aussteigen'
     if (driven) {
       const { light } = KINDS[driven.kind].size as Drive
       const more = touch
@@ -597,7 +614,11 @@ export class MapScene extends Scene {
             car: '. H: hupen',
             combine: '. G: Vorsatz heben und senken. H: hupen',
             bus: '. H: hupen',
-            fire: '. L: Blaulicht. H: Martinshorn',
+            fire: SIREN,
+            police: SIREN,
+            policeVan: SIREN,
+            ambulance: SIREN,
+            doctor: SIREN,
           }
       return (
         (touch
