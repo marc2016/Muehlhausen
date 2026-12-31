@@ -25,11 +25,18 @@ A player SHALL have at most one camp. It SHALL be kept with the saved game, be s
 - **THEN** the camp still stands
 
 ### Requirement: Campfire
-The player SHALL be able to light the fire with three pieces of firewood and to add more. It SHALL burn for five minutes for every lighting or adding, shine at night and crackle. Firewood SHALL be found under trees near the player's own camp, up to nine pieces at a time.
+
+The player SHALL be able to light the fire with three pieces of firewood and to add more. It SHALL burn for five minutes for every lighting or adding, shine at night and crackle. Firewood SHALL be found under trees near the player's own camp, also by felling them with the axe, up to 30 pieces at a time. Trees that were felled SHALL have none until they are grown again.
 
 #### Scenario: No wood
+
 - **WHEN** the player wants to light the fire with too little wood
 - **THEN** the game says to look under trees nearby
+
+#### Scenario: Wood from the axe
+
+- **WHEN** the player has felled a tree
+- **THEN** the logs light the fire like any other firewood
 
 ### Requirement: Sleep in the tent
 The player SHALL be able to sleep in any tent. The figure SHALL then be inside, and the tent SHALL glow at night. After five seconds the player SHALL be rested, so that sprinting uses up half as much stamina for five minutes. Walking or the button SHALL end the sleep.

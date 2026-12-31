@@ -26,17 +26,17 @@ function free(map: GameMap, a: Spot, b: Spot): boolean {
   return true
 }
 
-/** The place of every find; the kind is the number modulo the kinds. */
-export const findSpots = (map: GameMap) => scatter(map, FINDS.length * EACH)
-
-/** How many deposit bottles lie around on one day. */
-export const BOTTLES = 20
-/** Where they lie; every day in other places, but the same for everybody. */
-export const bottleSpots = (map: GameMap, day: number) =>
-  scatter(map, BOTTLES, (1 + (day % 10_000)) * 1000)
-
-/** Free places near the streets; another `first` number gives others. */
-function scatter(map: GameMap, count: number, first = 0): Spot[] {
+/**
+ * Finds places beside the streets that can be reached on foot: `near` metres from the
+ * middle and up to `wide` further. The same number always gives the same place.
+ */
+export function besideStreets(
+  map: GameMap,
+  salt: number,
+  near: number,
+  wide: number,
+  suits: (spot: Spot) => boolean,
+): (n: number) => Spot | undefined {
   const parts: { ax: number; ay: number; bx: number; by: number }[] = [],
     ends: number[] = []
   let length = 0
@@ -48,30 +48,46 @@ function scatter(map: GameMap, count: number, first = 0): Spot[] {
         parts.push({ ax, ay, bx, by })
         ends.push((length += Math.hypot(bx - ax, by - ay)))
       }
-  const spots: Spot[] = []
-  for (let n = first; n < first + count; n++) {
-    let spot: Spot | undefined
-    for (let k = 0; k < 400 && !spot; k++) {
-      const at = hash(n, k, 101) * length,
+  return (n) => {
+    for (let k = 0; k < 400; k++) {
+      const at = hash(n, k, salt) * length,
         part = parts[ends.findIndex((end) => end >= at)]
-      if (!part) break
+      if (!part) return undefined
       const { ax, ay, bx, by } = part,
-        t = hash(n, k, 102),
+        t = hash(n, k, salt + 1),
         long = Math.hypot(bx - ax, by - ay) || 1,
-        // Seven to 28 metres beside the middle of the street.
-        far = (7 + hash(n, k, 103) * 21) * (hash(n, k, 104) < 0.5 ? -1 : 1),
+        far =
+          (near + hash(n, k, salt + 2) * wide) *
+          (hash(n, k, salt + 3) < 0.5 ? -1 : 1),
         from = { x: (ax + (bx - ax) * t) * M, y: (ay + (by - ay) * t) * M },
         to = {
           x: from.x - ((by - ay) / long) * far * M,
           y: from.y + ((bx - ax) / long) * far * M,
         }
-      if (
-        map.edge(1, to.x, to.y) > 0 &&
-        spots.every((s) => Math.hypot(s.x - to.x, s.y - to.y) > 20 * M) &&
-        free(map, from, to)
-      )
-        spot = to
+      if (map.edge(1, to.x, to.y) > 0 && suits(to) && free(map, from, to))
+        return to
     }
+    return undefined
+  }
+}
+
+/** The place of every find; the kind is the number modulo the kinds. */
+export const findSpots = (map: GameMap) => scatter(map, FINDS.length * EACH)
+
+/** How many deposit bottles lie around on one day. */
+export const BOTTLES = 20
+/** Where they lie; every day in other places, but the same for everybody. */
+export const bottleSpots = (map: GameMap, day: number) =>
+  scatter(map, BOTTLES, (1 + (day % 10_000)) * 1000)
+
+/** Free places near the streets; another `first` number gives others. */
+function scatter(map: GameMap, count: number, first = 0): Spot[] {
+  const spots: Spot[] = [],
+    place = besideStreets(map, 101, 7, 21, (to) =>
+      spots.every((s) => Math.hypot(s.x - to.x, s.y - to.y) > 20 * M),
+    )
+  for (let n = first; n < first + count; n++) {
+    const spot = place(n)
     // A number without a place would move the kinds of all that follow.
     if (!spot) break
     spots.push(spot)

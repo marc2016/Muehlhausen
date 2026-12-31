@@ -231,6 +231,76 @@ class VillageTests {
         assertThat(connect().closed.poll(5, TimeUnit.SECONDS)).isEqualTo(Village.FULL);
     }
 
+    private static String mark(String kind, int sort, int x, int y) {
+        return "{\"type\":\"mark\",\"kind\":\"%s\",\"sort\":%d,\"x\":%d,\"y\":%d}".formatted(kind, sort, x, y);
+    }
+
+    private static Predicate<String> marks(String kind, int sort, int x, int y) {
+        return m -> m.contains("\"kind\":\"%s\",\"sort\":%d,\"x\":%d.0,\"y\":%d.0,\"age\":".formatted(kind, sort, x, y));
+    }
+
+    private static long markId(String message) {
+        return Long.parseLong(message.replaceAll(".*\"id\":(\\d+),\"kind.*", "$1"));
+    }
+
+    /** Sends a mark after the pause that the server wants between two. */
+    private static void change(Client client, String mark) throws Exception {
+        Thread.sleep(250);
+        client.send(mark);
+    }
+
+    @Test
+    void everybodySeesWhatAPlayerChanges() throws Exception {
+        Client anna = connect();
+        int id = anna.id();
+        anna.await(m -> m.contains("\"marks\""));
+        anna.send(move(1000, 1000, 0));
+        anna.await(shows(id, 1000, 1000, 0));
+        // Too far away, so the first that is heard of is the next one.
+        change(anna, mark("felled", 0, 1200, 1000));
+        change(anna, mark("felled", 0, 1010, 1000));
+        String felled = anna.await(m -> m.contains("\"felled\""));
+        assertThat(felled).matches(marks("felled", 0, 1010, 1000));
+
+        // Whoever comes later sees it too, also after a restart.
+        Client ben = connect(accounts.register("Ben", "password"));
+        ben.await(marks("felled", 0, 1010, 1000));
+        assertThat(new Marks(database).all().getFirst().marks())
+            .anyMatch(mark -> mark.id() == markId(felled) && mark.age() < 60_000);
+
+        // What is planted closes the hole.
+        change(anna, mark("hole", 0, 990, 1010));
+        long hole = markId(ben.await(marks("hole", 0, 990, 1010)));
+        change(anna, mark("tree", 2, 990, 1011));
+        String planted = ben.await(marks("tree", 2, 990, 1011));
+        assertThat(planted).contains("\"gone\":[%d]".formatted(hole));
+
+        // A planted tree that is felled starts anew.
+        change(anna, mark("felled", 0, 990, 1011));
+        assertThat(ben.await(marks("tree", 2, 990, 1011))).contains("\"gone\":[%d]".formatted(markId(planted)));
+    }
+
+    @Test
+    void theOldestMarkGivesWay() {
+        Marks marks = new Marks(database);
+        long first = marks.add(account.id(), "hole", 0, 5000, 5000).marks().getFirst().id();
+        assertThat(marks.add(account.id(), "hole", 0, 5001, 5000)).isNull();
+        for (int i = 1; i < 5; i++) {
+            assertThat(marks.add(account.id(), "hole", 0, 5000 + 50 * i, 5000).gone()).isEmpty();
+        }
+        assertThat(marks.add(account.id(), "hole", 0, 5500, 5000).gone()).containsExactly(first);
+    }
+
+    @Test
+    void oldMarksAreForgotten() {
+        database.sql("insert into mark (account_id, kind, sort, x, y, created_at) values (?, 'felled', 0, 7000, 7000, now() - interval '25 hours')")
+            .param(account.id()).update();
+        Marks marks = new Marks(database);
+        assertThat(marks.all().getFirst().marks()).noneMatch(mark -> mark.x() == 7000);
+        assertThat(marks.add(account.id(), "felled", 0, 7000, 7000)).isNotNull();
+        assertThat(database.sql("select count(*) from mark where x = 7000").query(Long.class).single()).isEqualTo(1);
+    }
+
     @Test
     void aNewPasswordSendsOnlyOtherBrowsersAway() throws Exception {
         String here = accounts.open(account);
@@ -269,6 +339,10 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":\"NaN\"}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"trailer\":2}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"load\":{\"vehicle\":2,\"part\":2}}}",
+        "{\"type\":\"mark\"}",
+        "{\"type\":\"mark\",\"kind\":\"house\",\"sort\":0,\"x\":1,\"y\":1}",
+        "{\"type\":\"mark\",\"kind\":\"tree\",\"sort\":-1,\"x\":1,\"y\":1}",
+        "{\"type\":\"mark\",\"kind\":\"tree\",\"sort\":0,\"x\":-1,\"y\":1}",
         "{\"type\":\"fly\",\"x\":1,\"y\":1,\"side\":0}",
     })
     void invalidMessagesCloseOnlyTheirOwnConnection(String message) throws Exception {

@@ -67,7 +67,8 @@ export function readCamp(value: Partial<CampSaved>): CampSaved {
 
 /** So much wood lights the fire or keeps it going, for so many milliseconds. */
 export const WOOD = 3
-export const MOST_WOOD = 9
+/** Room for the logs of a few trees. */
+export const MOST_WOOD = 30
 export const BURNS = 5 * 60_000
 
 /** Where everything stands, seen from the middle of the tent's front, in units. */

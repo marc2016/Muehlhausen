@@ -31,8 +31,16 @@ export interface Game {
   /** How much food of each kind there is. */
   pantry?: Pantry
   camp?: CampSaved
+  /** How often each of the buried treasures was dug up. */
+  treasures?: number[]
+  /** Bait for the fishing rod. */
+  worms?: number
   shop?: ShopSaved
 }
+
+/** So many treasures are buried at the same time. */
+export const SLOTS = 12
+export const MOST_WORMS = 20
 
 /** How many errands are offered at the same time. */
 export const OFFERS = 3
@@ -101,6 +109,10 @@ export function readGame(value: unknown): Game | null {
       ),
     }),
     ...(game.camp && { camp: readCamp(game.camp) }),
+    ...(Array.isArray(game.treasures) &&
+      game.treasures.length === SLOTS &&
+      game.treasures.every(isCount) && { treasures: [...game.treasures] }),
+    ...(isCount(game.worms) && { worms: Math.min(MOST_WORMS, game.worms) }),
     ...(game.shop && { shop: readShop(game.shop) }),
   }
 }
