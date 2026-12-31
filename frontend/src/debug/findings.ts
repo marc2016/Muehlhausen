@@ -80,8 +80,10 @@ export function findings(state: State): Finding[] {
       `Gerade ${times(stutters)} gestockt, bis zu ${ms(longest)}. Ursache: ${where(longestPart)}.`,
     )
   else {
-    const often = state.spots.reduce((sum, { count }) => sum + count, 0),
-      [worst] = state.spots
+    // What happened behind the dark screen was not felt.
+    const spots = state.spots.filter(({ loading }) => !loading),
+      often = spots.reduce((sum, { count }) => sum + count, 0),
+      [worst] = spots
     if (often >= OFTEN && fps && worst.longest > 2000 / fps)
       add(
         false,
@@ -105,7 +107,7 @@ export function findings(state: State): Finding[] {
 
 /** All figures as pairs of a name and a value. */
 export function rows(state: State): [name: string, value: string][] {
-  const { answer, errors } = state
+  const { answer, errors, pauses } = state
   return [
     ['Rechenzeit je Bild', ms(state.work)],
     ...PARTS.map((part): [string, string] => [
@@ -120,6 +122,14 @@ export function rows(state: State): [name: string, value: string][] {
             `${times(count)}, bis ${ms(longest)}, ${where(part)}`,
           ])
       : [['Gestockt', 'nirgends'] as [string, string]]),
+    ...(pauses.count
+      ? [
+          [
+            'Pausen des Browsers',
+            `${times(pauses.count)}, bis ${ms(pauses.longest)}, davon ${pauses.away} mit anderem Fenster im Vordergrund`,
+          ] as [string, string],
+        ]
+      : []),
     ['Ort', state.place],
     ['Objekte', String(state.things)],
     [

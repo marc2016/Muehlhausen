@@ -14,6 +14,10 @@ export type Part = (typeof PARTS)[number]
 
 /** Longer frames are felt as a stutter, in milliseconds. */
 export const STUTTER = 50
+/** Only waits longer than this can be pauses of the browser, in milliseconds. */
+export const PAUSE = 1000
+/** So often the page shows that it is not frozen, in milliseconds. */
+export const BEAT = 100
 /** The figures are about this many milliseconds. */
 const WINDOW = 5000
 
@@ -31,6 +35,16 @@ export interface Spot {
   longest: number
   /** What took most of the longest one; null if it was not the game itself. */
   part: Part | null
+  /** The map was still dark, so that nobody saw it. */
+  loading: boolean
+}
+
+/** Times in which the browser asked for no frames although the page was not frozen. */
+export interface Pauses {
+  count: number
+  longest: number
+  /** How many of them passed while another window was in use. */
+  away: number
 }
 
 /** How the last seconds went. Lengths are in milliseconds. */
@@ -46,6 +60,8 @@ export interface Figures {
   parts: Record<Part, number>
   /** Since the display was opened, the worst first. */
   spots: Spot[]
+  /** Since the display was opened. */
+  pauses: Pauses
 }
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
@@ -64,6 +80,12 @@ export class Meter {
   private parts: number[] = PARTS.map(() => 0)
   private frames: Frame[] = []
   private readonly spots = new Map<string, Spot>()
+  private pauses: Pauses = { count: 0, longest: 0, away: 0 }
+  /** The last sign that the page is not frozen, and the longest wait for one in this frame. */
+  private alive = 0
+  private silence = 0
+  private away = false
+  private loading = false
   private readonly now: () => number
 
   constructor(now = () => performance.now()) {
@@ -74,6 +96,7 @@ export class Meter {
     this.on = true
     this.frames = []
     this.spots.clear()
+    this.pauses = { count: 0, longest: 0, away: 0 }
     this.skip()
   }
 
@@ -86,12 +109,33 @@ export class Meter {
     this.begun = null
   }
 
-  /** A frame begins, and the one before it ends. */
-  begin(street: () => string) {
+  /**
+   * A timer went off, so the page is not frozen, even if the browser asks for no frames.
+   * `away` says that another window is in use.
+   */
+  beat(away: boolean) {
+    if (!this.on || this.begun === null) return
+    this.stir(this.now())
+    this.away ||= away
+  }
+
+  private stir(now: number) {
+    this.silence = Math.max(this.silence, now - this.alive)
+    this.alive = now
+  }
+
+  /** A frame begins, and the one before it ends. `loading` says that the map is still dark. */
+  begin(street: () => string, loading = false) {
     if (!this.on) return
     const now = this.now()
-    if (this.begun !== null) this.end(now, now - this.begun, street)
-    this.begun = this.last = now
+    if (this.begun !== null) {
+      this.stir(now)
+      this.end(now, now - this.begun, street)
+    }
+    this.begun = this.last = this.alive = now
+    this.silence = 0
+    this.away = false
+    this.loading = loading
     this.parts = PARTS.map(() => 0)
   }
 
@@ -104,16 +148,27 @@ export class Meter {
   }
 
   private end(end: number, length: number, street: () => string) {
+    // Timers may go off only once a second in a covered window, but in a frozen page
+    // none does. What the game itself did still counts.
+    if (length > PAUSE && this.silence < length / 2) {
+      this.pauses.count++
+      this.pauses.longest = Math.max(this.pauses.longest, length)
+      if (this.away) this.pauses.away++
+      length = sum(this.parts)
+      if (length <= STUTTER) return
+    }
     const frame = { end, length, parts: this.parts }
     this.frames.push(frame)
     while (this.frames[0].end < end - WINDOW) this.frames.shift()
     if (length <= STUTTER) return
-    const name = street(),
+    const { loading } = this,
+      name = loading ? 'Aufbau der Karte' : street(),
       spot = this.spots.get(name) ?? {
         street: name,
         count: 0,
         longest: 0,
         part: null,
+        loading,
       }
     spot.count++
     if (length > spot.longest) {
@@ -143,6 +198,7 @@ export class Meter {
         PARTS.map((part, i) => [part, means[i]]),
       ) as Figures['parts'],
       spots: [...this.spots.values()].sort((a, b) => b.longest - a.longest),
+      pauses: { ...this.pauses },
     }
   }
 }

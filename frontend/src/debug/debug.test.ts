@@ -64,7 +64,13 @@ test('looks at the last seconds only, but remembers where it stuttered', () => {
   const { longest, stutters, spots } = meter.figures()
   expect([longest, stutters]).toEqual([16, 0])
   expect(spots).toEqual([
-    { street: 'Heerener Straße', count: 1, longest: 120, part: 'Boden' },
+    {
+      street: 'Heerener Straße',
+      count: 1,
+      longest: 120,
+      part: 'Boden',
+      loading: false,
+    },
   ])
 })
 
@@ -76,6 +82,62 @@ test('leaves out the time in the background', () => {
   wait(16)
   meter.begin(() => '')
   expect(meter.figures().longest).toBe(16)
+})
+
+/** One smooth frame, then `parts` of work and a wait with a sign of life every `beat` ms. */
+function waiting(length: number, beat: number, work = 2, away = false) {
+  let now = 0
+  const meter = new Meter(() => now),
+    begin = () => meter.begin(() => 'Kusenkamp')
+  meter.start()
+  begin()
+  now += 16
+  begin()
+  now += work
+  meter.mark('Boden')
+  for (; now + beat < 16 + length; now += beat) meter.beat(away)
+  now = 16 + length
+  begin()
+  return meter
+}
+
+test('does not call it a stutter when the browser asks for no frames', () => {
+  for (const beat of [100, 1000]) {
+    const meter = waiting(31_265, beat, 2, true),
+      { longest, spots, pauses } = meter.figures()
+    expect([longest, spots]).toEqual([16, []])
+    expect(pauses).toEqual({ count: 1, longest: 31_265, away: 1 })
+    expect(texts(meter)).toEqual([])
+    expect(report(state(meter), 'Test')).toContain(
+      'Pausen des Browsers: einmal, bis 31.265 ms, davon 1 mit anderem Fenster im Vordergrund',
+    )
+  }
+})
+
+test('still reports a frozen page', () => {
+  // No timer goes off until the page moves again.
+  const { spots, pauses } = waiting(5000, 4900).figures()
+  expect(pauses.count).toBe(0)
+  expect(spots[0]).toMatchObject({ longest: 5000, part: null })
+})
+
+test('still reports a short wait and the work of the game in a pause', () => {
+  expect(waiting(424, 100).figures().spots[0].longest).toBe(424)
+  const { spots, pauses } = waiting(10_000, 100, 600).figures()
+  expect(pauses.count).toBe(1)
+  expect(spots[0]).toMatchObject({ longest: 600, part: 'Boden' })
+})
+
+test('names stutters behind the dark screen, but does not count them as trouble', () => {
+  let now = 0
+  const meter = new Meter(() => now)
+  meter.start()
+  for (let i = 0; i < 7; i++, now += 424) meter.begin(() => 'Mühlhausen', true)
+  for (let i = 0; i < 400; i++, now += 16) meter.begin(() => 'Mühlhausen')
+  expect(meter.figures().spots).toMatchObject([
+    { street: 'Aufbau der Karte', count: 7, longest: 424, loading: true },
+  ])
+  expect(texts(meter)).toEqual([])
 })
 
 test('measures nothing while it is off', () => {
