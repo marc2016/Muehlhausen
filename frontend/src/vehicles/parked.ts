@@ -73,9 +73,12 @@ const SERVICES: [KindName, number, number, number][] = [
   ['rescueHelicopter', 911, 822.5, 0.6],
 ]
 
+const reach = ({ size }: Vehicle) => (size.length + size.width) / 2
 const apart = (a: Vehicle, b: Vehicle) =>
-  rim(a, a.size).every(([x, y]) => distance(b, b.size, x, y) > 3) &&
-  rim(b, b.size).every(([x, y]) => distance(a, a.size, x, y) > 3)
+  // Most are far from each other, which is seen without measuring.
+  Math.hypot(a.x - b.x, a.y - b.y) > reach(a) + reach(b) + 3 ||
+  (rim(a, a.size).every(([x, y]) => distance(b, b.size, x, y) > 3) &&
+    rim(b, b.size).every(([x, y]) => distance(a, a.size, x, y) > 3))
 
 /** Where cars of the villagers are while they are not on the map. */
 export const AWAY = -1e6

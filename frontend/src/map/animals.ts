@@ -460,7 +460,7 @@ export class Frog extends Animal {
   override allowed(x: number, y: number) {
     if (this.leaving) return true
     const water = this.map.edge(0, x, y)
-    return super.allowed(x, y) && water > 1 && water < 14
+    return water > 1 && water < 14 && super.allowed(x, y)
   }
   look() {
     return `frog${this.side}${this.leap > 0}`
@@ -685,7 +685,8 @@ function families(map: GameMap, herds: Home[]): Home[] {
 function residents(map: GameMap): Home[] {
   return (map.world.animals ?? []).map(([kind, x, y], i) => {
     const home = { x: x * M, y: y * M }
-    if (kind === 'cow') return { ...home, make: herd(map, home, false) }
+    if (kind === 'cow' || kind === 'horse')
+      return { ...home, make: herd(map, home, kind === 'horse') }
     const Kind = kind === 'dog' ? Dog : Calf
     return { ...home, make: (random) => [new Kind(map, random, home, i % 3)] }
   })

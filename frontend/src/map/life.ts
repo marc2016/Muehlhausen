@@ -23,11 +23,15 @@ const FAR = 50 * M
 const outside = (view: View, { x, y }: { x: number; y: number }) =>
   Math.max(view.x - x, x - view.x - view.w, view.y - y, y - view.y - view.h)
 
-const nearest = (cars: Car[], c: Creature) =>
-  cars.reduce<Car | undefined>(
-    (best, car) => (best && c.distance(best) <= c.distance(car) ? best : car),
-    undefined,
-  )
+const nearest = (cars: Car[], { x, y }: Creature) => {
+  let best: Car | undefined,
+    least = Infinity
+  for (const car of cars) {
+    const far = (car.x - x) ** 2 + (car.y - y) ** 2
+    if (far < least) [best, least] = [car, far]
+  }
+  return best
+}
 
 /** How far in front words are drawn: before everything else. */
 export const SAID = 1e7

@@ -175,11 +175,12 @@ export class Fleet implements Ground {
       !!this.others?.covers(x, y) ||
       this.vehicles.some(
         (v) =>
+          // First, because it rules out nearly all of them at once
+          covers(v, v.size, x, y) &&
           v !== this.driven &&
           v !== this.driven?.tows &&
           !this.lent.has(v) &&
-          !this.cargo.has(v) &&
-          covers(v, v.size, x, y),
+          !this.cargo.has(v),
       )
     )
   }
