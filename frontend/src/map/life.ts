@@ -1,5 +1,6 @@
 import { Animal, type Home, homes } from './animals'
 import type { Canvas } from './art'
+import { fewer } from './crowd'
 import { bubble, type Car, Creature, seenFrom } from './creatures'
 import { type GameMap, type Item, M } from './map'
 import { type Air, type Corner, corners, FAIR, Passer, PEOPLE } from './passers'
@@ -74,8 +75,8 @@ export class Life {
     }) as GameMap
     this.random = random
     this.net = corners(map)
-    this.wild = new Set(wildlife(this.map))
-    this.homes = [...homes(this.map), ...this.wild]
+    this.wild = new Set(fewer(wildlife(this.map)))
+    this.homes = [...fewer(homes(this.map)), ...this.wild]
     this.corners = this.net.filter(
       (c) => c.lively && c.next.some((n) => n.lively),
     )
