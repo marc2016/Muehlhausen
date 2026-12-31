@@ -135,6 +135,19 @@ export const EFFECTS = {
   },
   horn: (kit) => honk(kit, 415, 523, 0.5),
   deepHorn: (kit) => honk(kit, 233, 277, 0.8),
+  /** The two tones of a German siren, a fourth apart. */
+  siren: (kit) => {
+    for (let i = 0; i < 6; i++)
+      tone(kit, {
+        after: i * 0.42,
+        long: 0.44,
+        rise: 0.02,
+        volume: 0.3,
+        type: 'sawtooth',
+        pitch: [i % 2 ? 580 : 435],
+        dull: 2200,
+      })
+  },
   bell: (kit) => {
     ring(kit, 0)
     ring(kit, 0.14)

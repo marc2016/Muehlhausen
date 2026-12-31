@@ -170,3 +170,74 @@ test('a combine harvester is slower than a tractor and keeps its pace on fields'
   expect(combine.size.speed).toBeLessThan(tractor.size.speed)
   expect(combine.size.offroad / combine.size.speed).toBeGreaterThan(0.8)
 })
+
+test('only a fire engine has blue lights, and they stay on without the driver', () => {
+  const fleet = meadow(),
+    engine = {
+      kind: 'fire' as const,
+      size: KINDS.fire.size,
+      colour: 0,
+      angle: 0,
+      speed: 0,
+      x: 500,
+      y: 500,
+    }
+  fleet.vehicles.push(engine)
+  fleet.enter(fleet.vehicles[0])
+  fleet.flash()
+  expect(fleet.beacons()).toEqual([])
+  expect(fleet.ride).not.toHaveProperty('blue')
+
+  fleet.enter(engine)
+  fleet.flash()
+  expect(fleet.ride).toMatchObject({ vehicle: 1, blue: true })
+  const [before] = fleet.beacons()
+  fleet.tick(0.3)
+  expect(fleet.beacons()[0]).not.toEqual(before)
+
+  fleet.stop()
+  expect(fleet.leave(walker(0, 0))).toBe(true)
+  expect(fleet.beacons()).toHaveLength(1)
+  fleet.enter(engine)
+  fleet.flash()
+  expect(fleet.beacons()).toEqual([])
+})
+
+test('another player switches the blue lights of what they drive', () => {
+  const fleet = meadow(),
+    engine = {
+      kind: 'fire' as const,
+      size: KINDS.fire.size,
+      colour: 0,
+      angle: 0,
+      speed: 0,
+      x: 500,
+      y: 500,
+    },
+    guest = (vehicle: number) =>
+      new Map([
+        [
+          7,
+          {
+            x: 510,
+            y: 500,
+            side: 0 as const,
+            step: 0,
+            ride: { vehicle, angle: 0, blue: true as const },
+          },
+        ],
+      ])
+  fleet.vehicles.push(engine)
+  fleet.lend(guest(1), lookOf)
+  expect(fleet.beacons()).toHaveLength(1)
+  // What has no blue lights gets none.
+  fleet.lend(guest(0), lookOf)
+  expect(fleet.vehicles[0]).toHaveProperty('blue', false)
+})
+
+test('a bus needs more room to turn than a car', () => {
+  const { bus, car, combine } = KINDS
+  expect(bus.size.radius).toBeGreaterThan(car.size.radius)
+  expect(bus.size.speed).toBeLessThan(car.size.speed)
+  expect(bus.size.speed).toBeGreaterThan(combine.size.speed)
+})

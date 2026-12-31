@@ -18,6 +18,7 @@ import {
   place,
   type Towed,
 } from './drive'
+import { BEACON_HEIGHT, BEACONS } from './fire'
 import { type Kind, KINDS } from './kinds'
 import { type Clothes, clothes } from './rider'
 import { HEADINGS, type Model, paint, type Picture } from './model'
@@ -31,9 +32,13 @@ const SLOW = 25
 const STEP = 7
 /** How long a jump takes, in seconds. */
 const JUMP = 0.5
+/** The blue lights take turns after so many seconds. */
+const FLASH = 0.28
 
 /** The eye of a trailer has to be this close to the hitch. */
 const COUPLING = 28
+
+const hasBlue = (v: Vehicle) => !!(KINDS[v.kind] as Kind).blue
 
 /** A vehicle that another player moves. */
 interface Lent {
@@ -53,6 +58,8 @@ export class Fleet implements Ground {
   /** How far the driven vehicle has come, and how long it is still in the air. */
   private way = 0
   private air = 0
+  /** Time for the blue lights, in seconds. */
+  private time = 0
   private readonly pictures = new Map<string, Picture>()
   private readonly shown = new Map<
     Vehicle,
@@ -96,6 +103,7 @@ export class Fleet implements Ground {
     return {
       vehicle: this.vehicles.indexOf(v),
       angle: v.angle,
+      ...(v.blue && { blue: true }),
       ...(v.tows && {
         trailer: this.vehicles.indexOf(v.tows),
         trailerAngle: v.tows.angle,
@@ -121,7 +129,13 @@ export class Fleet implements Ground {
       const way = (before.get(v)?.way ?? 0) + Math.hypot(x - v.x, y - v.y),
         wears = this.wardrobe.get(id) ?? clothes(look(id))
       this.wardrobe.set(id, wears)
-      Object.assign(v, { x, y, angle: ride!.angle, speed: 0 })
+      Object.assign(v, {
+        x,
+        y,
+        angle: ride!.angle,
+        speed: 0,
+        blue: hasBlue(v) && !!ride!.blue,
+      })
       this.lent.set(v, { way, clothes: wears })
       seated.add(id)
       const trailer =
@@ -180,6 +194,34 @@ export class Fleet implements Ground {
 
   jump() {
     if (this.canJump && !this.air) this.air = JUMP
+  }
+
+  get canFlash() {
+    return !!this.driven && hasBlue(this.driven)
+  }
+
+  /** Switches the blue lights; they stay as they are when the player leaves. */
+  flash() {
+    if (this.canFlash) this.driven!.blue = !this.driven!.blue
+  }
+
+  tick(seconds: number) {
+    this.time += seconds
+  }
+
+  private get phase() {
+    return Math.floor(this.time / FLASH) % 2
+  }
+
+  /** Where blue lights shine at this moment, in units. */
+  beacons(): [number, number][] {
+    return this.vehicles
+      .filter((v) => v.blue)
+      .map((v) => {
+        const [along, across] = BEACONS[this.phase],
+          [x, y] = place(v, along, across)
+        return [x, y - BEACON_HEIGHT]
+      })
   }
 
   /** The vehicle brakes, and the player gets out as soon as it stands. */
@@ -313,7 +355,8 @@ export class Fleet implements Ground {
       kind: Kind = KINDS[v.kind],
       [name, model] = this.pose(v, kind),
       worn = this.lent.get(v)?.clothes,
-      key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''}`
+      light = kind.blue && (v.blue ? this.phase : kind.blue.length - 1),
+      key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''},${light}`
     let p = this.pictures.get(key)
     if (!p)
       this.pictures.set(
@@ -321,6 +364,7 @@ export class Fleet implements Ground {
         (p = paint(model, heading, {
           ...kind.colours[v.colour],
           ...worn?.tones,
+          ...(light !== undefined && kind.blue![light]),
         })),
       )
     return p
