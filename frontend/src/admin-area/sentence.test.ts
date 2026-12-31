@@ -14,6 +14,9 @@ test('the log speaks in sentences', () => {
   expect(sentence({ ...entry, action: 'block' })).toBe(
     'Marc hat Anna gesperrt.',
   )
+  expect(sentence({ ...entry, action: 'mute', detail: '60' })).toBe(
+    'Marc hat Anna für 1 Stunde stummgeschaltet.',
+  )
   expect(sentence({ ...entry, action: 'role', detail: 'moderator' })).toBe(
     'Marc hat Anna die Rolle Moderator gegeben.',
   )

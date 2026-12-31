@@ -93,6 +93,7 @@ import {
 import { PX, type Zoom, zooms } from './map/zoom'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
+import { type ChatView, createChat } from './chat/panel'
 import { Connection } from './online/connection'
 import { type NameAt, Names } from './online/names'
 import { type Guest, Others } from './online/others'
@@ -257,6 +258,7 @@ export class MapScene extends Scene {
   private hud?: Hud
   private play!: Play
   private online?: Connection
+  private chat?: ChatView
   /** How many are online, or null without a connection. */
   private players: number | null = null
   private readonly others = new Others()
@@ -649,6 +651,7 @@ export class MapScene extends Scene {
         (players, self) => {
           this.players = players && players.length
           this.hud?.online(this.players)
+          this.chat?.online(self !== null)
           this.others.receive(players ?? [], self, performance.now())
         },
         () => location.reload(),
@@ -658,9 +661,20 @@ export class MapScene extends Scene {
         },
         (looks) => this.others.dress(looks),
       )
-    if (this.online)
+    if (this.online) {
       this.online.onMarks = (news) =>
         news ? this.marks.hear(news) : this.marks.disconnect()
+      const chat = (this.chat = createChat(
+        document.querySelector('.hud-place')!,
+        (text) => this.online?.say(text) ?? false,
+        // The player may be in a house, which is a scene of its own.
+        () => {
+          for (const { input } of this.scene.manager.getScenes(true))
+            input.keyboard?.resetKeys()
+        },
+      ))
+      this.online.onChat = (news) => chat.hear(news)
+    }
     if (session.account)
       this.names = new Names(document.getElementById('game')!)
     if (wantsAdmin()) this.play.account()
@@ -2918,6 +2932,8 @@ export class MapScene extends Scene {
     this.play.close()
     this.online?.close()
     this.online = undefined
+    this.chat?.remove()
+    this.chat = undefined
     this.players = null
     this.others.receive([], null, 0)
     this.guests.clear()

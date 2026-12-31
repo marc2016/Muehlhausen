@@ -250,6 +250,12 @@ class Accounts {
             .param("id", id).param("blocked", blocked).update();
     }
 
+    /** The player may read the chat but not write for so long; 0 ends it. */
+    void setMuted(long id, int minutes) {
+        database.sql("update account set muted_until = case when :minutes > 0 then now() + :minutes * interval '1 minute' end where id = :id")
+            .param("id", id).param("minutes", minutes).update();
+    }
+
     /** Deletes the account with its game and its sessions. */
     void delete(long id) {
         database.sql("delete from account where id = ?").param(id).update();

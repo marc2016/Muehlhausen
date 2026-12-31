@@ -210,17 +210,20 @@ class Village extends TextWebSocketHandler {
     private final VillageTime time;
     private final Avatars avatars;
     private final Marks marks;
+    private final Chat chat;
     private final Map<String, Player> players = new ConcurrentHashMap<>();
     private final AtomicInteger lastId = new AtomicInteger();
     /** The list that was sent last. Only the scheduler's thread uses it. */
     private List<Position> sent = List.of();
     private List<Look> sentLooks = List.of();
 
-    Village(JsonMapper json, VillageTime time, Avatars avatars, Marks marks, @Value("${muehlhausen.max-players}") int maxPlayers) {
+    Village(JsonMapper json, VillageTime time, Avatars avatars, Marks marks, Chat chat,
+        @Value("${muehlhausen.max-players}") int maxPlayers) {
         this.json = json;
         this.time = time;
         this.avatars = avatars;
         this.marks = marks;
+        this.chat = chat;
         this.maxPlayers = maxPlayers;
     }
 
@@ -278,19 +281,27 @@ class Village extends TextWebSocketHandler {
         }
         Move move = null;
         Change change = null;
+        Chat.Say say = null;
         try {
             JsonNode content = json.readTree(message.getPayload());
             if ("mark".equals(content.path("type").asString(""))) {
                 change = json.treeToValue(content, Change.class);
+            } else if ("say".equals(content.path("type").asString(""))) {
+                say = json.treeToValue(content, Chat.Say.class);
             } else {
                 move = json.treeToValue(content, Move.class);
             }
         } catch (JacksonException e) {
-            // Neither of them.
+            // None of them.
         }
         if (change != null && change.valid()) {
             player.lastHeard = System.nanoTime();
             change(player, change);
+            return;
+        }
+        if (say != null && say.valid()) {
+            player.lastHeard = System.nanoTime();
+            say(player, say.text());
             return;
         }
         if (move == null || !move.valid()) {
@@ -316,6 +327,28 @@ class Village extends TextWebSocketHandler {
         TextMessage message = new TextMessage(json.writeValueAsString(news));
         for (Player other : players.values()) {
             send(other, message);
+        }
+    }
+
+    private void say(Player player, String text) {
+        switch (chat.say(accountOf(player), text)) {
+            case Chat.Said said -> tellAll(said);
+            case Chat.Unsaid unsaid -> send(player, new TextMessage(json.writeValueAsString(unsaid)));
+            case null -> {
+                // Nothing is left of it.
+            }
+        }
+    }
+
+    /** Takes what a player wrote out of all games. */
+    void hush(long account) {
+        tellAll(new Chat.Hush("hush", account));
+    }
+
+    private void tellAll(Object news) {
+        TextMessage message = new TextMessage(json.writeValueAsString(news));
+        for (Player player : players.values()) {
+            send(player, message);
         }
     }
 

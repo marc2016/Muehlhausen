@@ -38,6 +38,7 @@ export const showPlayers: Page = (place) => {
       '': 'Alle',
       present: 'Gerade im Dorf',
       blocked: 'Gesperrt',
+      muted: 'Stummgeschaltet',
       ...(isAdmin() && {
         address: 'E-Mail bestätigt',
         'no-address': 'E-Mail nicht bestätigt',
@@ -114,6 +115,9 @@ const addressOf = (user: User) =>
     ? user.address + (user.confirmed ? '' : ' (nicht bestätigt)')
     : 'keine E-Mail'
 
+const isMuted = (user: User) =>
+  !!user.mutedUntil && Date.parse(user.mutedUntil) > Date.now()
+
 const tags = (user: User) =>
   h(
     'span',
@@ -121,6 +125,7 @@ const tags = (user: User) =>
     user.role !== 'player' && h('em', { className: 'role' }, ROLES[user.role]),
     user.present && h('em', { className: 'good' }, 'im Dorf'),
     user.blocked && h('em', { className: 'bad' }, 'gesperrt'),
+    isMuted(user) && h('em', { className: 'bad' }, 'stumm'),
   )
 
 function openPlayer(user: User, changed: () => void) {
@@ -213,7 +218,50 @@ function openPlayer(user: User, changed: () => void) {
           user.blocked ? '' : 'danger',
         ),
       )
-    if (self.role !== 'admin') return block ? [block] : []
+    const mute = (label: string, minutes: number) =>
+      button(
+        label,
+        (from) =>
+          change(
+            from,
+            async () => {
+              await users.mute(user.id, minutes)
+              user.mutedUntil = minutes
+                ? new Date(Date.now() + minutes * 60_000).toISOString()
+                : null
+            },
+            minutes
+              ? `${user.name} kann im Chat nicht mehr schreiben.`
+              : `${user.name} kann im Chat wieder schreiben.`,
+          ),
+        minutes ? 'plain' : '',
+      )
+    const chat =
+      mayBlock &&
+      h(
+        'section',
+        {},
+        h('h3', {}, isMuted(user) ? 'Stummgeschaltet' : 'Stummschalten'),
+        h(
+          'p',
+          {},
+          isMuted(user)
+            ? `Kann im Chat bis ${moment(user.mutedUntil!)} nur lesen.`
+            : 'Der Spieler kann weiterspielen und im Chat lesen, aber nicht schreiben. Seine Nachrichten verschwinden bei allen.',
+        ),
+        h(
+          'div',
+          { className: 'row' },
+          ...(isMuted(user)
+            ? [mute('Wieder schreiben lassen', 0)]
+            : [
+                mute('1 Stunde', 60),
+                mute('1 Tag', 1440),
+                mute('30 Tage', 43_200),
+              ]),
+        ),
+      )
+    if (self.role !== 'admin') return chat && block ? [chat, block] : []
 
     const role = select(`Rolle von ${user.name}`, ROLES),
       name = h('input', { value: user.name, maxLength: 20, required: true })
@@ -238,7 +286,7 @@ function openPlayer(user: User, changed: () => void) {
         field(
           'Rolle',
           role,
-          'Moderatoren sperren Spieler. Admins dürfen alles.',
+          'Moderatoren sperren Spieler und schalten sie stumm. Admins dürfen alles.',
         ),
         h(
           'form',
@@ -332,6 +380,7 @@ function openPlayer(user: User, changed: () => void) {
         ),
         secret,
       ),
+      chat,
       block,
       h(
         'section',
