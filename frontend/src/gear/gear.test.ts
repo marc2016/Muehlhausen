@@ -3,8 +3,16 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { newGame, readGame } from '../play/game'
 import { Album, caption, MOST } from './album'
 import { type Catch, CATCHES } from './catches'
-import { frameOf } from './effects'
-import { beepEvery, castAt, Gear, RANGE, type Surroundings } from './gear'
+import { Fuses, frameOf } from './effects'
+import {
+  beepEvery,
+  castAt,
+  DEVICES,
+  Gear,
+  type GearSeen,
+  RANGE,
+  type Surroundings,
+} from './gear'
 
 let stored: Map<string, string>
 let room: number
@@ -38,6 +46,8 @@ const village = (more: Partial<Surroundings> = {}) => ({
   work: () => ({ label: 'Graben', run: vi.fn() }),
   buried: () => false,
   bait: () => false,
+  rockets: () => 3,
+  launch: vi.fn(),
   bouquet: () => [],
   ...more,
 })
@@ -263,4 +273,45 @@ test('the detector tells once of what is buried', () => {
   gear.use(man)
   run(gear, 2)
   expect(around.say).toHaveBeenCalledTimes(1)
+})
+
+test('a rocket flies when its fuse has burned down, but not from a vehicle', () => {
+  const around = village(),
+    gear = new Gear(around)
+  gear.take('rocket')
+  expect(gear.label(false)).toBe('Abfeuern (3)')
+  gear.use(man)
+  gear.use(man)
+  run(gear, 0.5)
+  expect(gear.seen).toEqual({ held: DEVICES.indexOf('rocket'), on: true })
+  expect(around.launch).not.toHaveBeenCalled()
+  run(gear, 0.5)
+  expect(around.launch).toHaveBeenCalledTimes(1)
+  expect(gear.on).toBe(false)
+  gear.use(man)
+  run(gear, 1, man, false)
+  expect(around.launch).toHaveBeenCalledTimes(1)
+})
+
+test('without rockets there is nothing to light', () => {
+  const around = village({ rockets: () => 0 }),
+    gear = new Gear(around)
+  gear.take('rocket')
+  gear.use(man)
+  expect(gear.on).toBe(false)
+  expect(around.say).toHaveBeenCalledTimes(1)
+})
+
+test('the rocket of another player is seen when their fuse is out', () => {
+  const fuses = new Fuses(),
+    held = DEVICES.indexOf('rocket'),
+    now = (gear?: GearSeen) => fuses.out(new Map([[7, { gear }]]))
+  expect(now({ held })).toEqual([])
+  expect(now({ held, on: true })).toEqual([])
+  expect(now({ held })).toEqual([7])
+  expect(now({ held })).toEqual([])
+  // Getting into a car puts it out.
+  now({ held, on: true })
+  expect(now()).toEqual([])
+  expect(now({ held })).toEqual([])
 })

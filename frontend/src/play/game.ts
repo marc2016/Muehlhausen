@@ -37,6 +37,8 @@ export interface Game {
   treasures?: number[]
   /** Bait for the fishing rod. */
   worms?: number
+  /** Rockets to fire; missing before the first one is fired or bought. */
+  rockets?: number
   shop?: ShopSaved
   /** The flowers that were picked and are not in the bouquet. */
   flowers?: Picked
@@ -118,6 +120,7 @@ export function readGame(value: unknown): Game | null {
       game.treasures.length === SLOTS &&
       game.treasures.every(isCount) && { treasures: [...game.treasures] }),
     ...(isCount(game.worms) && { worms: Math.min(MOST_WORMS, game.worms) }),
+    ...(isCount(game.rockets) && { rockets: game.rockets }),
     ...(game.flowers && {
       flowers: Object.fromEntries(
         Object.entries(game.flowers).filter(

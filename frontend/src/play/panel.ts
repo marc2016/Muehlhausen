@@ -12,6 +12,7 @@ import { addTile } from '../menu/tiles'
 import { COIN } from './goods'
 import type { Game } from './game'
 import { FOODS } from './pantry'
+import { rocketsOf } from './rockets'
 import { TREASURES, unearthed } from '../marks/treasures'
 import { EACH } from './spots'
 import { FINDS, picture, type Thing } from './things'
@@ -192,6 +193,7 @@ export function createPanel(actions: Actions): Panel {
           actions.take(chosen)
           show(false)
         },
+        rocketsOf(game),
         game.bouquet,
       ),
     )

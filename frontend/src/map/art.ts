@@ -643,15 +643,69 @@ export function streetLamp(sn: boolean) {
   R(g, 4, 0, 3, 2, '#566276')
   return outline(c, '#1c2230')
 }
+/** Snow in the light from the top left, from its shadow to where the sun hits it. */
+const POWDER = [
+  '#7f99bd',
+  '#9db4d1',
+  '#bccfe4',
+  '#d9e6f3',
+  '#f0f6fd',
+  '#ffffff',
+]
+
+/** The tone of snow whose surface leans so far to the right and down, from -1 to 1. */
+function powder(dx: number, dy: number, X: number, Y: number, seed: number) {
+  const light = 2.9 - dx * 1.5 - dy * 2.3 + (noise(X, Y, 5, seed) - 0.5) * 1.7
+  // Neighbouring tones mix only where they meet.
+  return POWDER[
+    Math.max(0, Math.min(5, Math.round(light + (hash(X, Y, seed) - 0.5) * 0.5)))
+  ]
+}
+
+/** Heaps of snow; each has a middle at its foot, half a width and a height. */
+export function snowHeap(
+  g: Ctx,
+  w: number,
+  h: number,
+  heaps: readonly (readonly [x: number, y: number, r: number, tall: number])[],
+  seed: number,
+) {
+  for (const [i, [cx, cy, r, tall]] of heaps.entries()) {
+    const s = seed * 7 + i
+    // Its shadow falls to the bottom right.
+    g.fillStyle = 'rgba(48,66,108,.26)'
+    for (let v = -1; v < 2.5; v += 0.5) {
+      const q = half((r + 1) * Math.sqrt(1 - ((v - 0.5) / 2.2) ** 2 || 0))
+      if (q > 0) g.fillRect(cx + 1 - q, cy + v, q * 2, 0.5)
+    }
+    pixels(g, 0, 0, w, h, (X, Y) => {
+      const dx = (X / 2 + 0.25 - cx) / r,
+        up = cy - Y / 2 - 0.25,
+        // The foot is round, too, but much flatter than the top.
+        dy = up > 0 ? -up / tall : -up / 2.6,
+        rough = (noise(X, Y, 4, s) - 0.5) * 0.5,
+        d = dx * dx + dy * dy + rough
+      if (d > 1) return null
+      const low = up < 0.6 || d > 0.88
+      return low && dy > -0.75 && (dx > -0.4 || up < 0.6)
+        ? POWDER[up < 0 ? 0 : 1]
+        : powder(dx, (up > 0 ? 1 - up / tall : 1) * 1.7 - 1, X, Y, s)
+    })
+    // Clods that rolled down
+    for (let k = 0; k < r * 0.6; k++) {
+      const a = hash(k, s, 21) * 2 - 1,
+        x = half(cx + a * (r + 2.5)),
+        y = half(cy + 1.5 + hash(s, k, 22) * 3 * (1 - a * a))
+      R(g, x, y, 1.5, 1, '#eef5fc')
+      R(g, x, y + 1, 1.5, 0.5, POWDER[0])
+    }
+  }
+}
+
 export function bush(season: SeasonName, seed: number) {
   const S = SEASONS[season],
-    p =
-      season === 'winter'
-        ? ['#a9bfd8', '#cddcec', '#eef5fc', '#ffffff']
-        : S.leaf![0],
-    c = blob(
-      24,
-      18,
+    winter = season === 'winter',
+    lobes =
       seed % 2
         ? [
             [8, 11, 7],
@@ -663,10 +717,37 @@ export function bush(season: SeasonName, seed: number) {
             [6, 13, 5],
             [18, 13, 5],
           ],
-      p,
+    c = blob(
+      24,
+      18,
+      lobes,
+      winter ? ['#2f4a3c', '#41644a', '#5d8459', '#8aa67c'] : S.leaf![0],
       seed,
     ),
     g = c.getContext('2d')!
+  if (winter) {
+    // Snow lies on top of each part, and the leaves look out below it.
+    for (const [cx, cy, r] of lobes)
+      pixels(g, 0, 0, 24, 18, (X, Y) => {
+        const dx = (X / 2 + 0.25 - cx) / r,
+          dy = (Y / 2 + 0.25 - cy) / r,
+          edge =
+            0.02 - dx * dx * 0.35 + (noise(X, 1, 3, seed + cx) - 0.5) * 0.75
+        if (dx * dx + dy * dy > 0.92 || dy > edge) return null
+        return dy > edge - 0.13
+          ? POWDER[1]
+          : powder(dx, dy * 1.5 + 0.55, X, Y, seed + cx)
+      })
+    for (let i = 0; i < 9; i++)
+      R(
+        g,
+        half(4 + hash(i, seed, 23) * 15),
+        half(10 + hash(seed, i, 24) * 5),
+        1.5,
+        0.5,
+        '#e3edf8',
+      )
+  }
   if (S.fl && seed % 3)
     for (let i = 0; i < 11; i++) {
       const x = 4 + hash(i, seed) * 16,
@@ -675,7 +756,7 @@ export function bush(season: SeasonName, seed: number) {
       R(g, x, y, 1.5, 1.5, f)
       R(g, x + 0.5, y + 0.5, 0.5, 0.5, '#ffe88a')
     }
-  return outline(c, season === 'winter' ? '#6f86a5' : '#1f3a20')
+  return outline(c, winter ? '#2b3a44' : '#1f3a20')
 }
 
 /* Häuser */
