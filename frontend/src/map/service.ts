@@ -10,8 +10,11 @@ import { type Part, reach, sidestep } from './trains'
 
 /** So many seconds after one vehicle the next one comes; whole rounds of the trains. */
 export const SPACING = 480
-/** So many vehicles share the round. */
-export const VEHICLES = 4
+/**
+ * So many units a vehicle drives in a second, about 27 km/h with all bends. As many
+ * vehicles share the round as it takes for that, so a larger map does not make them race.
+ */
+export const PACE = 60
 /** A vehicle waits for a player for so long, and is never later than this. */
 const PATIENCE = 60
 const LATEST = 120
@@ -82,9 +85,11 @@ export class Service {
 
   constructor(map: GameMap, closings: Closing[] = []) {
     this.closings = closings
-    this.round = new Round(map, SPACING * VEHICLES, closings)
+    const count = (length: number) =>
+      Math.max(1, Math.round(length / PACE / SPACING))
+    this.round = new Round(map, (length) => SPACING * count(length), closings)
     this.vehicles = Array.from(
-      { length: this.round.length ? VEHICLES : 0 },
+      { length: this.round.length && this.round.period / SPACING },
       (_, i) => ({
         id: {},
         salt: {},
@@ -312,7 +317,7 @@ export class Service {
           paint(shape.models[+busy], heading, SERVICE),
         )
       items.push({ id: v.id, c: p.canvas, x: x - p.dx, y: y - p.dy, base: y })
-      if (spot.speed < 20) return
+      if (spot.speed < 8) return
       const frame = Math.floor(this.time * 12) % 4
       const spray = (
         id: object,

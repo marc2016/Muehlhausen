@@ -6,7 +6,7 @@ import { expect, test } from 'vitest'
 import { GameMap, M, type World } from './map'
 import { VillageClock } from './calendar'
 import { CLEAR, GAP, open } from './rounds'
-import { Service, SPACING, VEHICLES } from './service'
+import { PACE, Service, SPACING } from './service'
 import { Fallen, SALT } from './streetsnow'
 import { Trains } from './trains'
 
@@ -63,7 +63,7 @@ const world = JSON.parse(
   trains = new Trains(map),
   closings = trains.closings(),
   { round } = new Service(map, closings),
-  PERIOD = SPACING * VEHICLES,
+  PERIOD = round.period,
   always = () => true,
   indices = Array.from({ length: round.length }, (_, i) => i),
   inside = (x: number, y: number) =>
@@ -111,6 +111,16 @@ test('the round goes on without jumps, in time', () => {
     expect(round.time[i]).toBeGreaterThan(round.time[i - 1])
   }
   expect(round.time.at(-1)).toBeLessThan(PERIOD)
+})
+
+test('the vehicles drive slowly, and still clear each lane every eight minutes', () => {
+  const { vehicles } = new Service(map, closings)
+  expect(PERIOD).toBe(vehicles.length * SPACING)
+  const kmh = indices
+    .slice(1)
+    .map((i) => ((GAP / (round.time[i] - round.time[i - 1])) * 3.6) / M)
+  expect(Math.max(...kmh)).toBeLessThan(33)
+  expect((round.length * GAP) / PERIOD).toBeGreaterThan(PACE * 0.9)
 })
 
 test('no vehicle is on the level crossing with a train', () => {
