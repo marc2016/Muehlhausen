@@ -18,6 +18,8 @@ export const DEVICES = [
   'shovel',
   'axe',
   'rocket',
+  'skateboard',
+  'skates',
 ] as const
 export type Device = (typeof DEVICES)[number]
 
@@ -34,6 +36,8 @@ export const NAMES: Record<Device, string> = {
   shovel: 'Schaufel',
   axe: 'Axt',
   rocket: 'Rakete',
+  skateboard: 'Skateboard',
+  skates: 'Inliner',
 }
 
 /** What others see of a player's devices. */
@@ -82,6 +86,8 @@ export interface Surroundings {
   rockets(): number
   /** Sends one up from the player's hand. */
   launch(): void
+  /** Rides off on what is in the bag. */
+  ride(what: 'skateboard' | 'skates'): void
 }
 
 /** The detector notices things from so many units away: 60 metres. */
@@ -191,6 +197,10 @@ export class Gear {
         return this.around.work(held).label
       case 'rocket':
         return `Abfeuern (${this.around.rockets()})`
+      case 'skateboard':
+        return 'Aufsteigen'
+      case 'skates':
+        return 'Anziehen'
       default:
         return null
     }
@@ -250,6 +260,10 @@ export class Gear {
         this.on = true
         this.wait = FUSE
         around.sound('fuse')
+        break
+      case 'skateboard':
+      case 'skates':
+        around.ride(held)
         break
       case 'binoculars':
       case 'kite':
