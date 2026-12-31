@@ -69,6 +69,8 @@ import {
   trafficLight,
   windowsOf,
 } from './houses'
+import type { Role } from './guards'
+import { FENCES, FLASHING, LARGE, WORKS } from './works'
 // Draws the map from land.png, edges.png and world.json with the art of the drafts.
 // One metre is eight units of two pixels. The ground is drawn in chunks when they come into view.
 /** Units per metre. */
@@ -99,6 +101,9 @@ export type Thing = [string, number, number, (string[] | string | number)?]
 
 /** A goal: the middle of its line in metres and the direction out of the pitch. */
 export type Goal = [x: number, y: number, u: number, v: number]
+
+/** A street ends here: the middle, the direction out of the map, and half of its width. */
+export type Closure = [x: number, y: number, u: number, v: number, half: number]
 
 export interface Building {
   x: number
@@ -145,6 +150,12 @@ export interface World {
   /** Animals with a place of their own, such as those on the farm. */
   animals?: [string, number, number][]
   barriers: [string, Point[]][]
+  /** Where streets are closed near the rim of the map, see `Closure`. */
+  closures?: Closure[]
+  /** What stands at the closed streets. */
+  works?: Thing[]
+  /** Who stands there. */
+  guards?: [Role, number, number][]
   rails: Point[][]
   railBridges: Point[]
   /** The carriageways of the motorway on the ground, with half of their width. */
@@ -211,7 +222,8 @@ function extent(o: Placed): [number, number] {
   if ('goal' in o) return [o.goal[0] * M - 60, o.goal[0] * M + 60]
   if ('span' in o) return [o.span.x, o.span.x + o.span.w]
   if ('b' in o) return [o.b.x * M - 10, (o.b.x + o.b.w) * M + 10]
-  return [o.t[1] * M - 40, o.t[1] * M + 40]
+  const far = o.t[0] in LARGE ? 64 : 40
+  return [o.t[1] * M - far, o.t[1] * M + far]
 }
 /** No thing reaches higher than this. */
 function topOf(o: Placed) {
@@ -336,7 +348,8 @@ export class GameMap {
       }
       if (
         't' in o &&
-        ['traffic_light', 'christmas_tree', 'spruce'].includes(o.t[0])
+        (['traffic_light', 'christmas_tree', 'spruce'].includes(o.t[0]) ||
+          FLASHING.has(o.t[0]))
       )
         this.changing.push(o)
     }
@@ -366,7 +379,7 @@ export class GameMap {
         { t: ['christmas_tree', ...world.tree], base: world.tree[1] * M },
         world.tree[1],
       )
-    for (const t of world.things) {
+    for (const t of [...world.things, ...(world.works ?? [])]) {
       const [a, b] = {
         car: [1.9, 3.6],
         table: [1.6, 1.2],
@@ -406,6 +419,19 @@ export class GameMap {
         kennel: [1.2, 1],
         trough: [1.8, 0.8],
         hay_rack: [1.8, 1],
+        beacon: [0.6, 0.6],
+        pipes: [2, 1.2],
+        police_barrier: [2.2, 0.8],
+        digger: [2.6, 3],
+        loader: [3.6, 3],
+        police_along: [2.7, 2],
+        police_across: [1.2, 5],
+        sand_heap: [3.4, 1.6],
+        earth_heap: [2.7, 1.2],
+        site_office: [3.9, 1.6],
+        site_unna: [6, 0.6],
+        fallen_tree: [5, 1.6],
+        fallen_tree_down: [0.9, 9],
       }[t[0]] || [0.3, 0.6]
       if (
         ![
@@ -471,7 +497,7 @@ export class GameMap {
               Math.max(y, y + dy) / M,
             )
           // A square metre on both sides would close a narrow bridge.
-          if (kind === 'handrail' || kind === 'parapet')
+          if (kind === 'handrail' || kind === 'parapet' || kind in FENCES)
             this.addRail([x, y, x + dx, y + dy])
           else
             this.solids.add(
@@ -1904,7 +1930,11 @@ export class GameMap {
           out.push({ x: at, y: o.base - 4, size: 92, strength: 0.85 })
           if (this.advent)
             out.push({ x: at + 7, y: o.base - 23, size: 26, strength: 0.9 })
-        } else if (kind === 'lantern')
+        } else if (kind === 'beacon')
+          out.push({ x: at, y: o.base - 23, size: 18, strength: 0.7 })
+        else if (FLASHING.has(kind))
+          out.push({ x: at, y: o.base - 26, size: 52, white: true })
+        else if (kind === 'lantern')
           out.push({ x: at, y: o.base - 10, size: 26, strength: 0.75 })
         else if (kind === 'christmas_tree')
           out.push({ x: at, y: o.base - 45, size: 90 })
@@ -2159,6 +2189,20 @@ export class GameMap {
       return this.sprite(kind + more, () => summit(more as string[], sn))
     if (kind === 'street_sign')
       return this.sprite(kind + more, () => streetSign(more as string[]))
+    if (LARGE[kind]) {
+      const on = FLASHING.has(kind)
+        ? Math.floor(performance.now() / 500) % 2
+        : 0
+      return this.sprite(kind + on, () => LARGE[kind](this.season, on))
+    }
+    if (WORKS[kind])
+      return this.sprite(kind, () => {
+        const [c, g] = mk(40, 40),
+          [w, h] = WORKS[kind](g, sn),
+          [d, q] = mk(w, h)
+        put(q, c, 0, 0)
+        return { c: outline(d), dx: w / 2 + 1 }
+      })
     const draw = PROPS[kind] || SIGNS[kind] || FARM[kind] || DECOR[kind]
     if (draw)
       return this.sprite(kind, () => {
@@ -2331,6 +2375,7 @@ export class GameMap {
     return (
       kind === 'traffic_light' ||
       kind === 'christmas_tree' ||
+      FLASHING.has(kind) ||
       (kind === 'spruce' && this.advent && this.inGarden(x, y))
     )
   }

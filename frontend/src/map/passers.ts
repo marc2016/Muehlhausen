@@ -1,5 +1,6 @@
 import type { Look, SeasonName } from './art'
 import { type Car, Creature } from './creatures'
+import { open } from './closures'
 import { footway, sides, type Spot } from './footway'
 import { type GameMap, M } from './map'
 import { type Side, SPEED, type Walker, walk } from './player'
@@ -140,8 +141,9 @@ export function corners(map: GameMap): Corner[] {
   for (const lines of Object.values(map.world.streets))
     for (const line of lines)
       for (let i = 1; i < line.length; i++) {
-        const a = corner(line[i - 1]),
-          b = corner(line[i])
+        const part = open(map.world.closures, line[i - 1], line[i])
+        if (!part) continue
+        const [a, b] = part.map(corner)
         if (a === b || a.next.includes(b)) continue
         a.next.push(b)
         b.next.push(a)
