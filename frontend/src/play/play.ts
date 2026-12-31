@@ -107,6 +107,12 @@ export class Play {
     return items
   }
 
+  /** Where the current errand leads, if there is one. */
+  get goal(): Spot | null {
+    const { active } = this.saves.game.errands
+    return (active !== null && this.offers[active]?.to) || null
+  }
+
   close() {
     this.leave()
     document.removeEventListener('visibilitychange', this.leave)

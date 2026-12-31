@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 
 import { rgb } from './art'
 import { type Building, GameMap, M, type World } from './map'
-import { begin, overview, SCALE } from './minimap'
+import { begin, overview, place, SCALE } from './minimap'
 import { fits } from './player'
 import { landing } from './village'
 
@@ -67,6 +67,22 @@ test('the view keeps the player in the middle but ends with the map', () => {
   expect(begin(300, 100, 700)).toBe(250)
   expect(begin(10, 100, 700)).toBe(0)
   expect(begin(690, 100, 700)).toBe(600)
+})
+
+test('others show only in the view, the goal also at its edge', () => {
+  const view = { left: 100, top: 50, w: 90, h: 70 },
+    at = (kind: 'guest' | 'goal', u: number, v: number) =>
+      place({ kind, x: u * SCALE * M, y: v * SCALE * M }, view)
+  expect(at('guest', 120, 80)).toEqual({ x: 20, y: 30 })
+  expect(at('guest', 99, 80)).toBeNull()
+  expect(at('guest', 120, 120)).toBeNull()
+  expect(at('goal', 120, 80)).toEqual({ x: 20, y: 30 })
+  expect(at('goal', 900, 80)).toEqual({ x: 83, y: 30 })
+  expect(at('goal', 120, 0)).toEqual({ x: 20, y: 11 })
+  // Not behind the button in the corner.
+  expect(
+    place({ kind: 'goal', x: 900 * SCALE * M, y: 0 }, { ...view, corner: 28 }),
+  ).toEqual({ x: 83, y: 38 })
 })
 
 test('teleporting ends at the nearest free place', () => {
