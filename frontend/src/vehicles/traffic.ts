@@ -2,6 +2,7 @@ import { bubble, type Car } from '../map/creatures'
 import { SAID, type View } from '../map/life'
 import { type GameMap, type Item, lightOf, M } from '../map/map'
 import { type Corner, PEOPLE } from '../map/passers'
+import { dressed } from '../map/wardrobe'
 import { distance, type Ground, hasRoom } from './drive'
 import type { Fleet } from './fleet'
 import type { Vehicle } from './parked'
@@ -272,7 +273,10 @@ export class Traffic {
         )
         if (!car) continue
         const person = Math.floor(this.random() * PEOPLE.length)
-        fleet.hired.set(car, clothes(PEOPLE[person]))
+        fleet.hired.set(
+          car,
+          clothes(dressed(PEOPLE[person], person, this.map.season)),
+        )
         way.go(WHEEL)
         this.trips.push({
           car,
@@ -405,6 +409,8 @@ export class Traffic {
           still.some((v) => distance(v, v.size, x, y) <= 0),
       },
       wide = { ...car.size, width: car.size.width + 4 },
+      // Shoved against something, as by a snow plough, it first has to get off.
+      off = hasRoom(ground, car, car.size) ? 0 : 5,
       /** How many steps along this way there is room; all are `SIGHT`. */
       steps = (to: number) => {
         const pose = { ...car }
@@ -418,7 +424,8 @@ export class Traffic {
           pose.angle = Math.atan2(wheel.y - pose.y, wheel.x - pose.x)
           pose.x = wheel.x - Math.cos(pose.angle) * WHEEL
           pose.y = wheel.y - Math.sin(pose.angle) * WHEEL
-          if (!hasRoom(ground, pose, k < 4 ? car.size : wide)) return k
+          if (k >= off && !hasRoom(ground, pose, k < 4 ? car.size : wide))
+            return k
         }
         return SIGHT
       }
