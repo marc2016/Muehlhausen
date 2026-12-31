@@ -119,7 +119,7 @@ import { type Guest, Others } from './online/others'
 import { pedals } from './pad/pedals'
 import { Play } from './play/play'
 import { rocketsOf, useRocket } from './play/rockets'
-import { Ears, footOf, HORNS } from './sound/ears'
+import { Ears, footOf, HORNS, type Runner } from './sound/ears'
 import type { Effect } from './sound/effects'
 import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
@@ -921,7 +921,11 @@ export class MapScene extends Scene {
     this.ears.update(
       Math.min(0.1, delta / 1000),
       this.man,
-      { driven: this.fleet.ridden, jumping: this.fleet.jumping },
+      {
+        driven: this.fleet.ridden,
+        jumping: this.fleet.jumping,
+        along: this.fleet.aboard !== undefined,
+      },
       this.life.creatures,
       this.moment,
       {
@@ -930,6 +934,7 @@ export class MapScene extends Scene {
       },
     )
     this.ears.rail(this.trains, this.man)
+    this.ears.traffic(this.runners(), this.traffic.honks, this.man)
     this.ears.post(this.post.deliveries, this.man)
     this.tellOthers()
     this.drawFigure(this.figure, own.look, this.man, this.gearSeen)
@@ -998,6 +1003,17 @@ export class MapScene extends Scene {
     this.drawNames()
     this.hud.around(this.map, this.spot.x, this.spot.y, this.shows())
     meter.mark('Minikarte')
+  }
+
+  /** All vehicles with an engine that others drive. */
+  private *runners(): Iterable<Runner> {
+    for (const { vehicle: who, speed } of this.fleet.running())
+      yield { who, kind: who.kind, x: who.x, y: who.y, speed }
+    for (const crew of this.crews) yield* crew.running()
+    for (const who of this.post.out)
+      // At the doors the engine is off.
+      if (who.name === 'van' && !who.walker)
+        yield { who, kind: 'parcelVan', x: who.x, y: who.y, speed: who.speed }
   }
 
   /** Everything the jobs of the vehicles need, and who has some. */

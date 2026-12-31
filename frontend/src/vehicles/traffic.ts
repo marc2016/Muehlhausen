@@ -196,6 +196,8 @@ export class Traffic {
   private readonly random: () => number
   private readonly helpers?: Helpers
   private readonly jams = new Map<Vehicle, Jam>()
+  /** Who honks in this moment. */
+  honks: Vehicle[] = []
   /** Nobody drives this away: the player has called it and is about to get in. */
   reserved: Vehicle | null = null
 
@@ -242,6 +244,7 @@ export class Traffic {
     post: Car[] = [],
   ) {
     this.post = post
+    this.honks = []
     const { fleet } = this,
       beings = man ? [{ x: man.x, y: man.y, player: true }, ...others] : others
     this.request.left -= seconds
@@ -859,8 +862,10 @@ export class Traffic {
         if (Math.hypot(b.x - at.x, b.y - at.y) > b.reach) continue
         best = Math.min(best, stop(k, 2))
         if (b.player && car.speed < 5) this.wait(trip)
-        else if (trip.stood > HONK && trip.speaking < -6)
+        else if (trip.stood > HONK && trip.speaking < -6) {
           this.say(trip, TOOT, 1.5)
+          this.honks.push(car)
+        }
       }
       for (const v of others) {
         if (!this.crosses(trip, v, at, wide + 3)) continue
