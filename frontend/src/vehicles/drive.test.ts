@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest'
 
+import type { World } from '../map/map'
 import { CAR } from './car'
 import { BICYCLE } from './bicycle'
 import { distance, drive, type Ground, hasRoom, type Motion } from './drive'
+import { parked } from './parked'
 
 const open: Ground = { blocked: () => false, road: () => true }
 const start = (): Motion => ({ x: 0, y: 0, angle: 0, speed: 0 })
@@ -130,4 +132,27 @@ test('a bicycle gets away from a wall', () => {
   for (let i = 0; i < 180; i++) drive(wall, bicycle, BICYCLE, 0, -1, 1 / 60)
 
   expect(bicycle.y).toBeLessThan(-100)
+})
+
+test('cars park on the side of the garage where the street is', () => {
+  const garages = Array.from({ length: 20 }, (_, i) => ({
+      form: 'garage',
+      x: 20 + i * 10,
+      y: 40,
+      w: 3,
+      h: 6,
+      back: i % 2,
+    })),
+    world = { things: [], buildings: garages } as unknown as World,
+    cars = parked({ blocked: () => false, road: () => false }, world)
+
+  const sides = garages.map((b) =>
+    cars
+      .filter((v) => Math.abs(v.x / 8 - b.x - 1.5) < 1)
+      .map((v) => (v.y / 8 < b.y ? 1 : 0)),
+  )
+  expect(sides.flat().length).toBeGreaterThan(5)
+  sides.forEach((found, i) =>
+    found.forEach((side) => expect(side).toBe(garages[i].back)),
+  )
 })

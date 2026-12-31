@@ -63,12 +63,63 @@ ROADS = {
 WALK = 1.9  # width of the pavement
 LOW = 50  # metres above the sea, the zero of source/height.png
 TRAFFIC_SIGNS = ("give_way", "priority", "zone30", "living_street", "crossing", "parking_sign")
+# Turning circles as the aerial images show them: the middle, the radius of the middle of the lane
+# and the ends of the loop in the data that they replace. The island is what the lane leaves free.
+CIRCLES = [((874.4, 1356.0), 7.6, (861.6, 1364.1), (875.8, 1348.7))]
 STREAM = {"stream": 1.3, "ditch": 0.8, "drain": 0.8}
 
 
 def load(kind):
     data = json.loads((HERE / "source" / f"{kind}.geojson").read_text())
     return [(shapely.transform(shape(f["geometry"]), to_tiles), f["properties"]) for f in data["features"]]
+
+
+def half_width(p):
+    """Half of the width of a stream in metres. The Mühlenbach gave the village its name and is the widest."""
+    return 1.7 if p.get("name") == "Mühlenbach" else STREAM[p["class"]]
+
+
+def rounded(line):
+    """The line without its corners; water does not turn on the spot. Its ends stay."""
+    at = np.array(line.coords)[:, :2]
+    for _ in range(3):
+        if len(at) < 3:
+            break
+        a, b = at[:-1], at[1:]
+        at = np.vstack([at[:1], np.stack([a * 0.75 + b * 0.25, a * 0.25 + b * 0.75], 1).reshape(-1, 2)[1:-1], at[-1:]])
+    return LineString(at)
+
+
+def streams():
+    """Every stream as (line in the direction of its water, half of its width)."""
+    return [(rounded(line), half_width(p)) for g, p in load("water") if not polygons(g) and p["class"] in STREAM
+            for line in getattr(g, "geoms", [g])]
+
+
+def turning_circles(roads):
+    """The roads with round turning circles in place of the crooked loops in the data."""
+    out = list(roads)
+    for (cx, cy), r, into, back in CIRCLES:
+        def ends(g):
+            return {tuple(round(float(v), 1) for v in c[:2]) for c in (g.coords[0], g.coords[-1])}
+
+        loop = [(g, p) for g, p in out if g.geom_type == "LineString" and ends(g) == {into, back}]
+        assert len(loop) == 2, "The loop in the data has changed."
+        out = [q for q in out if all(q[0] is not g for g, _ in loop)]
+        a, b = (math.atan2(y - cy, x - cx) for x, y in (into, back))
+
+        def arc(start, end):
+            return [(cx + r * math.cos(t), cy + r * math.sin(t)) for t in np.linspace(start, end, 25)]
+
+        while b > a:
+            b -= math.tau
+        out += [(LineString([into, *arc(a, b), back]), loop[0][1]), (LineString(arc(a, b + math.tau)), loop[1][1])]
+    return out
+
+
+def islands():
+    """The planted islands of the turning circles: middle and radius."""
+    return [(x, y, r - ROADS["residential"][1] / 2) for (x, y), r, *_ in CIRCLES]
 
 
 def loose_ends():
@@ -97,7 +148,8 @@ def loose_ends():
 def load_water():
     """The waters of the data and a small pool at every spring."""
     pools = [(Point(x, y).buffer(2.2), {"class": "spring"}) for kind, x, y, *_ in loose_ends() if kind == "spring"]
-    return load("water") + pools
+    lakes = [(g, p) for g, p in load("water") if polygons(g)]
+    return lakes + [(line, {"class": "stream", "half": half}) for line, half in streams()] + pools
 
 
 def polygons(geometry):
@@ -179,12 +231,12 @@ def build_ground():
         if polygons(geometry):
             ground[raster(geometry)] = G["water"]
         elif p["class"] in STREAM:
-            ground[raster(geometry.buffer(STREAM[p["class"]]))] = G["water"]
+            ground[raster(geometry.buffer(p["half"]))] = G["water"]
     water = ground == G["water"]
 
     segments = load("segment")
     rails = [(g, p) for g, p in segments if p["subtype"] == "rail"]
-    roads = [(g, p) for g, p in segments if p["subtype"] == "road" and g.length > 0]
+    roads = turning_circles([(g, p) for g, p in segments if p["subtype"] == "road" and g.length > 0])
     for g, _ in rails:
         ground[raster(g.buffer(2.4))] = G["gravel"]
     for geometry, p in load("infrastructure"):
@@ -200,6 +252,8 @@ def build_ground():
         ground[cells] = G[name]
         if name == "path":
             ground[cells & water] = G["planks"]
+    for x, y, r in islands():
+        ground[raster(Point(x, y).buffer(r))] = G["lawn"]
     return ground, village, roads, rails
 
 
@@ -505,11 +559,36 @@ def door_paths(ground, taken, buildings):
     street = np.isin(ground, list(ROAD | {G["sidewalk"]}))
     on_foot, by_car = routes(street | np.isin(ground, [G["path"], G["yard"]]), 60), routes(street | (ground == G["yard"]), 40)
     walks, drives, driven = [], [], set()
+
+    def faces_north(b, x):
+        """Whether the street is behind the building, seen from the south, where the player sees it from."""
+        def far(y, table):
+            free = 0 <= y - 1 and y + 1 < HEIGHT and 0 <= x < WIDTH and not solid[y - 1:y + 2, int(x)].any()
+            return table[0][y, int(x)] if free else np.inf
+
+        front, behind = far(b["y"] + b["h"] + 1, by_car), far(b["y"] - 2, by_car)
+        if b["form"] == "haus" and far(b["y"] + b["h"] + 1, on_foot) < 8:
+            return False
+        return behind + b["h"] * 0.6 < front
+
+    for b in buildings:
+        if b["form"] in ("haus", "garage") and not (b.get("wing") and b["form"] == "haus"):
+            side = [faces_north(b, b["x"] + d) for d in doors_of(b)]
+            if side and all(side):
+                b["back"] = 1
     for b in buildings:
         if b.get("wing") and b["form"] != "garage":
             continue
         for door in doors_of(b):
             x, y = b["x"] + door, b["y"] + b["h"]
+            if b.get("back"):
+                car = b["form"] != "haus"
+                line = way(x, b["y"] - 1.5, by_car if car else on_foot, beside if car else solid)
+                if line:
+                    (drives if car else walks).append(LineString([(x, b["y"]), *line]))
+                    if car:
+                        driven.add((b["x"], b["y"]))
+                continue
             if not (0 <= x < WIDTH and y + 2 < HEIGHT) or solid[y:y + 2, int(x)].any():
                 continue
             if on_foot[0][y, int(x)] == 0:
@@ -578,6 +657,97 @@ def garden_fences(ground, taken, roads, buildings, paths):
                         kind = seeded("fence", b_["x"], b_["y"]).choices((None, "fence", "white", "hedge", "low_wall", "mesh"), (20, 20, 12, 26, 12, 10))[0]
                 add(kind, run)
     return out
+
+
+def back_gardens(ground, taken, buildings, paths):
+    """The gardens south of the houses that face north, with their borders.
+
+    Each is as wide as its house and half the way to the neighbours, and as long as the lawn, at
+    most 32 metres. The borders are invented; they begin behind the terraces, so that one can
+    walk along the row and into every garden.
+    """
+    free = (ground == G["lawn"]) & ~taken
+    for line, room in paths:
+        free &= ~raster(line.buffer(room))
+    row = [b for b in buildings if b.get("back") and b["form"] == "haus"]
+    gardens, borders = [], []
+    for b in row:
+        foot = b["y"] + b["h"]
+        beside = [o for o in row if o is not b and abs(o["y"] + o["h"] - foot) < 12]
+        left = max((o["x"] + o["w"] for o in beside if o["x"] + o["w"] <= b["x"] + 1), default=-99)
+        right = min((o["x"] for o in beside if o["x"] >= b["x"] + b["w"] - 1), default=9999)
+        near, x0 = b["x"] - left < 14, max(b["x"] - 5, (b["x"] + left) / 2)
+        next_, x1 = right - b["x"] - b["w"] < 14, min(b["x"] + b["w"] + 5, (b["x"] + b["w"] + right) / 2)
+        # Garages beside the house may reach a little into the garden.
+        cells = free[foot:min(HEIGHT, foot + 32), max(0, b["x"] + 1):b["x"] + b["w"] - 1]
+        if cells.size == 0:
+            continue
+        open_ = cells[3:].all(axis=1)
+        depth = 3 + (len(open_) if open_.all() else int(np.argmin(open_)))
+        if depth < 9:
+            continue
+        gardens.append({"x0": x0, "x1": x1, "y0": foot, "y1": foot + depth, "doors": [b["x"] + d for d in doors_of(b)], "right": next_, "left": near})
+    for a in gardens:
+        rng = seeded("garden", int(a["x0"]), a["y0"])
+        end = a["y1"] - 1
+        a["kind"] = rng.choices(("hedge", "fence", "mesh", "white"), (40, 28, 22, 10))[0]
+        other = next((o for o in gardens if o is not a and abs(o["x0"] - a["x1"]) < 0.1 and abs(o["y0"] - a["y0"]) < 12), None)
+        if a["right"] and other:
+            y = max(a["y0"], other["y0"]) + 5
+            if end - y > 3:
+                borders.append([a["kind"], [[round(a["x1"], 1), y], [round(a["x1"], 1), min(end, other["y1"] - 1)]]])
+        if end - a["y0"] > 12:
+            borders.append(["hedge" if rng.random() < 0.7 else a["kind"], [[round(a["x0"] + 0.6, 1), end], [round(a["x1"] - 0.6, 1), end]]])
+    return gardens, [b for b in borders if LineString(b[1]).length > 2.5]
+
+
+def furnish(gardens, put, things, blocked, hidden):
+    """What stands in the back gardens: a terrace at the house, play and beds in the middle, the shed at the end."""
+    for a in gardens:
+        rng = seeded("furnish", int(a["x0"]), a["y0"])
+        x0, x1, y0, y1 = a["x0"], a["x1"], a["y0"], a["y1"]
+        wide = x1 - x0
+
+        def place(kind, x, y, w, h):
+            """Put a thing that takes w by h metres, if there is room for it."""
+            room = np.s_[math.floor(y - h):math.ceil(y), math.floor(x - w / 2):math.ceil(x + w / 2)]
+            if x - w / 2 < x0 + 0.8 or x + w / 2 > x1 - 0.8 or y > y1 - 1.5 or blocked[room].any() or not put(kind, x, y):
+                return False
+            blocked[room] = True
+            return True
+
+        def somewhere(kind, w, h, top, bottom):
+            for _ in range(12):
+                if top + h < bottom and place(kind, rng.uniform(x0 + 1 + w / 2, max(x0 + 1 + w / 2, x1 - 1 - w / 2)), rng.uniform(top + h, bottom), w, h):
+                    return True
+            return False
+
+        # On the terrace, beside the door.
+        for n, kind in enumerate(rng.choices(("table", "barbecue", "loungers"), (60, 20, 20))):
+            for x in (a["doors"][0] + 3.4, a["doors"][0] - 3.4):
+                spot = np.s_[y0 + 1:y0 + 4, math.floor(x - 2):math.ceil(x + 2)]
+                if x0 + 2 < x < x1 - 2 and not hidden[y0 + 1:y0 + 6, math.floor(x - 2):math.ceil(x + 2)].any() and not any(abs(d - x) < 2.6 for d in a["doors"]):
+                    things.append([kind, round(x, 2), y0 + 3.4])
+                    blocked[spot] = True
+                    break
+        middle, end = y0 + 5, y1 - 1.5
+        side = rng.choice((-1, 1))
+        corner = x0 + 3.2 if side < 0 else x1 - 3.2
+        if y1 - y0 > 14:
+            place(rng.choices(("garden_shed", "greenhouse"), (70, 30))[0], corner, end, 4.4, 3) or \
+                somewhere("garden_shed", 4.4, 3, end - 8, end)
+            place("compost", x0 + 1.9 if side > 0 else x1 - 1.9, end - 0.2, 2, 2)
+            for _ in range(rng.choice((1, 2, 2, 3))):
+                somewhere("vegetables", 4.6, 3, (middle + end) / 2, end)
+        for kind in rng.sample(("trampoline", "swing", "laundry", "sandpit", "table", "pool"), 2 if y1 - y0 > 14 else 1):
+            somewhere(kind, 5.4, 4, middle, (middle + 2 * end) / 3)
+        for _ in range(int((y1 - y0) / 6)):  # Beds along the borders.
+            x = x0 + 2.1 if rng.random() < 0.5 else x1 - 2.1
+            place(rng.choices(("flowerbed", "hydrangea", "raised_bed", "bush"), (40, 25, 20, 15))[0], x, rng.uniform(middle, end), 2.4, 1.6)
+        for _ in range(rng.choice((1, 1, 2)) if wide > 7 else 1):
+            somewhere(rng.choice(("blossom", "blossom", "tree")), 2, 2, middle + 4, end)
+        # Trees of the aerial images stand only in the last third, so that the garden stays visible.
+        blocked[int(y0):int(y0 + (y1 - y0) * 0.6), math.floor(x0):math.ceil(x1)] = True
 
 
 def walls(ground, taken, paths):
@@ -710,6 +880,52 @@ def pitches():
     return out
 
 
+def bridge_rails(roads, ground):
+    """Walls beside the streets and handrails beside the paths where they cross a stream."""
+    out = []
+    for line, half in streams():
+        for g, p in roads:
+            _, width, pavement = ROADS[p["class"]]
+            street = surface_of(p) == "asphalt"
+            off = width / 2 + (WALK if pavement else 0) + 0.3
+            others = unary_union([o.buffer(ROADS[q["class"]][1] / 2 + (0.8 if surface_of(q) == "asphalt" else 0)) for o, q in roads if o is not g and o.distance(line) < 30]) \
+                if g.intersects(line) else None
+            cross = g.intersection(line)
+            for at in getattr(cross, "geoms", [cross]):
+                if at.is_empty or at.geom_type != "Point":
+                    continue
+                (ux, uy), (vx, vy) = (direction(o, at) for o in (g, line))
+                sine = abs(ux * vy - uy * vx)
+                if sine < 0.5:
+                    continue
+                reach = half / sine + 1
+                pair = []
+                own = g.buffer(width / 2 + (0.8 if street else 0.1))
+                for side in (-1, 1):
+                    for more in (0, 0.5, 1, 1.5):  # Beside a way that bends, a straight rail needs more room.
+                        out_by = side * (off + more)
+                        # On a crossing at an angle the water leaves the bridge a bit further along.
+                        lean = out_by * (ux * vx + uy * vy) / (ux * vy - uy * vx)
+                        x, y = at.x - uy * out_by + ux * lean, at.y + ux * out_by + uy * lean
+                        rail = LineString([(x - ux * reach, y - uy * reach), (x + ux * reach, y + uy * reach)])
+                        cells = [rail.interpolate(k / 16, normalized=True) for k in range(17)]
+                        inside = [c for c in cells if 0 <= c.x < WIDTH and 0 <= c.y < HEIGHT]
+                        if not rail.intersects(own) and not any(ground[int(c.y), int(c.x)] in ROAD for c in inside):
+                            if not rail.intersects(others):
+                                pair.append(["parapet" if street else "handrail", points(rail)])
+                            break
+                if len(pair) == 2:  # At a junction there is no room for a bridge with two sides.
+                    out += pair
+    return out
+
+
+def direction(line, at):
+    s = line.project(at)
+    a, b = line.interpolate(max(0, s - 1)), line.interpolate(min(line.length, s + 1))
+    d = a.distance(b) or 1
+    return (b.x - a.x) / d, (b.y - a.y) / d
+
+
 def goals(grounds):
     """Two goals for every football pitch: middle of the goal line and direction out of the pitch."""
     out = []
@@ -721,7 +937,7 @@ def goals(grounds):
     return out
 
 
-def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, lights, zebras, village, edges):
+def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, lights, zebras, village, edges, gardens):
     """Trees, bushes and street furniture, as [kind, x, y] with the foot of each in metres."""
     things = []
     hidden = taken  # by buildings
@@ -730,6 +946,8 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
         for door in doors_of(b) if b["form"] != "haus" or not b.get("wing") else []:
             x, y = b["x"] + door, b["y"] + b["h"]
             taken[y:y + 3, max(0, math.floor(x - 1)):max(0, math.ceil(x + 1))] = True
+            if b.get("back"):
+                taken[max(0, b["y"] - 3):b["y"], max(0, math.floor(x - 1)):max(0, math.ceil(x + 1))] = True
     fenced, tracks = np.zeros_like(taken), np.zeros_like(taken)
     for _, line in barriers:
         fenced |= raster(LineString(line).buffer(0.8))
@@ -750,10 +968,10 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
             return False
         if blocked[cy - room:cy + room + 1, cx - room:cx + room + 1].any() or blocked[max(0, int(y - 0.1)), cx]:
             return False
-        if kind in ("tree", "spruce", "willow", "blossom") and \
+        if kind in ("tree", "spruce", "willow", "pollard", "ivy_tree", "blossom") and \
                 any(abs(t[1] - x) < 4.5 and 0 < y - t[2] < 8 for t in things if t[0] in ("place_sign", "traffic_light", "street_sign", *TRAFFIC_SIGNS)):
             return False  # It would hide the sign behind it.
-        if kind in ("tree", "spruce", "willow", "blossom") and any(abs(g[0] - x) < 7 and 0 < y - g[1] < 9 for g in frames):
+        if kind in ("tree", "spruce", "willow", "pollard", "ivy_tree", "blossom") and any(abs(g[0] - x) < 7 and 0 < y - g[1] < 9 for g in frames):
             return False  # Or the goal.
         blocked[cy, cx] = True
         things.append([kind, round(float(x), 2), round(float(y), 2)])
@@ -845,12 +1063,21 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
                             not lanes.intersects(shapely.box(x - 1.5, y - 3.5, x + 1.5, y)) and not taken[int(y) - 4:int(y) + 1, int(x) - 2:int(x) + 3].any():
                         park(x, y)
     for b in buildings:
-        if b["form"] == "garage" and (b["x"], b["y"]) in driven and seeded("drive", b["x"], b["y"]).random() < 0.4:
+        if b["form"] == "garage" and (b["x"], b["y"]) in driven and seeded("drive", b["x"], b["y"]).random() < (0.6 if b.get("back") else 0.4):
             x, y = b["x"] + b["w"] / 2, b["y"] + b["h"] + 6
             if 3 < x < WIDTH - 3 and y < HEIGHT - 1:
                 room = np.s_[b["y"] + b["h"]:int(y) + 2, int(x) - 2:int(x) + 2]
+                if b.get("back"):  # The gate is on the far side.
+                    y = b["y"] - 1.9
+                    room = np.s_[max(0, int(y - 6)):b["y"], int(x) - 2:int(x) + 2]
                 if not np.isin(ground[room], list(no_go | {G["sidewalk"]})).any():
                     park(x, y)
+
+    for x, y, r in islands():
+        for n, kind in enumerate(("bush", "hydrangea", "box", "bush", "hydrangea", "box", "bush")):
+            d, turn = (0, 0) if not n else (r * 0.55, n * math.tau / 6)
+            things.append([kind, round(x + d * math.cos(turn), 2), round(y + 0.4 + d * math.sin(turn), 2)])
+        blocked[raster(Point(x, y).buffer(r))] = True
 
     # Lamps along the streets of the village.
     def lamp_fits(q, room):
@@ -865,7 +1092,7 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
                 a, b = line.interpolate(at), line.interpolate(at + 0.5)
                 off = (ROADS[p["class"]][1] / 2 + 1.1) * 2
                 x, y = a.x - (b.y - a.y) * off, a.y + (b.x - a.x) * off
-                if 0 <= x < WIDTH and 0 <= y < HEIGHT and not taken[int(y), int(x)] and int(ground[int(y), int(x)]) not in no_go \
+                if 0 <= x < WIDTH and 0 <= y < HEIGHT and all(math.dist((x, y), c[:2]) > c[2] for c in islands()) and not taken[int(y), int(x)] and int(ground[int(y), int(x)]) not in no_go \
                         and int(ground[max(0, int(y - 0.1)), int(x)]) not in no_go \
                         and not tracks[int(y), int(x)] and all(math.dist((x, y), t[1:3]) > 2.5 for t in things):
                     if not blocked[int(y), int(x)] or ground[int(y), int(x)] == G["sidewalk"]:
@@ -875,6 +1102,8 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
     # From here on nothing stands at the very edge of water, roads and pavements either.
     blocked |= (edges < 128 + np.array([10, 16, 12, 12])).any(axis=2)
     blocked |= ground == G["pitch"]
+
+    furnish(gardens, put, things, blocked, hidden)
 
     # Pools and trees that the aerial images show. Trees keep away from each other in reality
     # already, so they only have to find a free place.
@@ -895,6 +1124,8 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
             for x in (b["x"] - 1, b["x"] + b["w"] + 1):
                 if rng.random() < 0.4:
                     put("bush", x, b["y"] + b["h"] + rng.random())
+            if b.get("back"):
+                continue
             if b["form"] == "haus" and not b.get("wing"):  # The front garden
                 doors = doors_of(b)
                 for at in np.arange(1.2, b["w"] - 1, 2.2):
@@ -937,9 +1168,21 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
                 if luck < 0.05:
                     put("bush", px, py)
     near_water = neighbours(ground == G["water"]) > 0
+    rng = random.Random(30)
+    brook = raster(unary_union([line for line, half in streams() if half > 1.5]).buffer(5))
     for y, x in zip(*np.nonzero(near_water & np.isin(ground, list(GREEN)))):
         luck = rng.random()
-        if luck < 0.12:
+        if brook[y, x]:  # Plants of one kind stand together along the Mühlenbach.
+            kind = ("reeds", "iris", "butterbur", "reeds", "fern", "iris")[int(x // 9 * 7 + y // 9 * 5) % 6]
+            if luck < 0.3:
+                put(kind, x + 0.5, y + 0.9)
+            elif luck < 0.36:
+                put("boulder", x + 0.5, y + 0.9)
+            elif luck < 0.4:
+                put(rng.choice(("pollard", "pollard", "ivy_tree", "tree")), x + 0.5, y + 0.9)
+            elif luck < 0.407:
+                put("hollow_tree", x + 0.5, y + 0.9)
+        elif luck < 0.12:
             put("reeds", x + 0.5, y + 0.9)
         elif luck < 0.128:
             put("willow", x + 0.5, y + 0.9)
@@ -1089,7 +1332,7 @@ def points(line):
 
 def tree_place(ground, taken, things, barriers, buildings, start):
     """The nearest place to the start with room for a big Christmas tree. Bushes and small trees make way."""
-    plants = ("tree", "blossom", "bush", "hydrangea", "flowerbed", "reeds")
+    plants = ("tree", "blossom", "bush", "hydrangea", "flowerbed", "reeds", "iris", "butterbur", "fern")
     free = np.isin(ground, [G["grass"], G["meadow"], G["lawn"]]) & ~taken
     for _, line in barriers:
         free &= ~raster(LineString(line).buffer(1))
@@ -1113,21 +1356,28 @@ def build():
     free_doors(taken, buildings)
     walks, drives, driven = door_paths(ground, taken, buildings)
     paths = [(line, 1.4) for line in walks] + [(line, 2.4) for line in drives]
-    barriers = untangle(off_road(walls(ground, taken, paths) + garden_fences(ground, taken, roads, buildings, paths), ground))
+    gardens, borders = back_gardens(ground, taken, buildings, paths)
+    terraces = [(shapely.box(max(a["x0"] + 0.6, a["doors"][0] - 5), a["y0"] - 0.5, min(a["x1"] - 0.6, a["doors"][-1] + 5), a["y0"] + 3.6), 0) for a in gardens]
+    terraces += [(shapely.box(b["x"] + d - 1.6, b["y"] + b["h"] - 0.5, b["x"] + d + 1.6, b["y"] + b["h"] + 2.4), 0)
+                 for b in buildings if b.get("back") and b["form"] == "haus" for d in doors_of(b)]
+    barriers = untangle(off_road(walls(ground, taken, paths) + garden_fences(ground, taken, roads, buildings, paths + [(t, 0.6) for t, _ in terraces]) + borders, ground))
+    barriers += bridge_rails(roads, ground)
     bridges = rail_bridges(roads, rails)
     zebras, lights = road_marks(roads, bridges)
 
     parking = [(g, 0) for g, p in load("infrastructure") if p["class"] == "parking"]
-    water = [(g, 0 if polygons(g) else STREAM[p["class"]]) for g, p in load_water() if polygons(g) or p["class"] in STREAM]
-    kinds = {"asphalt": parking, "slabs": [(line, 0.8) for line in walks] + [(line, 1.6) for line in drives], "dirt": []}
+    water = [(g, 0 if polygons(g) else p["half"]) for g, p in load_water()]
+    kinds = {"asphalt": parking, "slabs": [(line, 0.8) for line in walks] + [(line, 1.6) for line in drives] + terraces, "dirt": []}
     for g, p in roads:
         kinds[surface_of(p)].append((g, ROADS[p["class"]][1] / 2))
     edges = np.dstack([edge_field(water), edge_field(kinds["asphalt"]), edge_field(kinds["dirt"])])
     beside = [(g, ROADS[p["class"]][1] / 2 + WALK) for g, p in roads if ROADS[p["class"]][2]]
     pavement = edge_field(beside)
     pavement[~village] = 255
+    for x, y, r in islands():
+        pavement[raster(Point(x, y).buffer(r + 1))] = 255
     slabs = np.minimum(pavement, edge_field(kinds["slabs"]))
-    things = plant(ground, taken, roads, rails, paths, driven, buildings, barriers, lights, zebras, village, np.dstack([edges, slabs]))
+    things = plant(ground, taken, roads, rails, paths, driven, buildings, barriers, lights, zebras, village, np.dstack([edges, slabs]), gardens)
     seen, fits, car = reachable(ground, taken, roads)
     # On foot the game starts on the pavement beside the place where a car would start.
     free = (ground == G["sidewalk"]) & ~taken
@@ -1150,7 +1400,7 @@ def build():
     tracks = [points(line) for g, _ in rails for line in getattr(g.intersection(frame), "geoms", [g.intersection(frame)])]
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
-        "start": {"x": start[0], "y": start[1]}, "tree": tree, "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "railBridges": bridges,
+        "start": {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "railBridges": bridges,
         "mainRoads": main, "throughRoads": through, "zebras": zebras, "drains": drains(roads), "lowest": LOW, "lights": lights, "pitches": pitches(), "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things,
     }
     OUT.mkdir(parents=True, exist_ok=True)
@@ -1164,7 +1414,7 @@ def build():
     report = {"buildings": len(placed), "without room": dropped, "parts": Counter(b["form"] for b in buildings),
               "things": Counter(t[0] for t in things), "barriers": Counter(b[0] for b in barriers), "zebras": len(zebras), "streets": len(names), "start": start,
               "rail bridges": world["railBridges"], "reachable by car": round(float(seen.sum() / fits.sum()), 4)}
-    return {"ground": ground, "taken": taken, "edges": edges, "world": world, "seen": seen, "report": report}
+    return {"ground": ground, "taken": taken, "edges": edges, "world": world, "gardens": gardens, "seen": seen, "report": report}
 
 
 if __name__ == "__main__":

@@ -108,3 +108,31 @@ On 31 December and 1 January the village SHALL show fireworks, most of them in t
 #### Scenario: Midnight
 - **WHEN** the new year begins in Germany while someone plays
 - **THEN** many rockets burst over the village and the game wishes a happy new year
+
+### Requirement: Streams look alive
+Streams SHALL show shallow and deep water, natural banks and a current that moves in the direction of the real stream.
+
+#### Scenario: Stand beside the Mühlbach
+- **WHEN** a player stands at the Mühlbach
+- **THEN** light drifts downstream over a bed with stones, between banks with plants
+
+### Requirement: Bridges have sides
+Where a path or street crosses a stream with room on both sides, the bridge SHALL have a handrail or a wall on each side and stay passable.
+
+#### Scenario: Cross a footbridge
+- **WHEN** a player walks along a path over the Mühlbach
+- **THEN** the player gets across between two handrails
+
+### Requirement: Buildings face their street
+Drives, parked cars and front paths SHALL be on the side of a building where its street is, and the other side SHALL face a garden that a player can enter.
+
+#### Scenario: Walk behind the houses of Heggeweg
+- **WHEN** a player walks along the south side of the houses south of Heggeweg
+- **THEN** there are terraces and gardens, and no garage doors, drives or cars
+
+### Requirement: Turning circles are round
+A turning circle SHALL be round, with a planted island in the middle that a car can drive around.
+
+#### Scenario: Turn at the end of Heggeweg
+- **WHEN** a player drives to the end of Heggeweg
+- **THEN** the player can drive around an island with bushes

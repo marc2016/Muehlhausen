@@ -7,6 +7,7 @@ import unittest
 import numpy as np
 import shapely
 from PIL import Image
+from shapely.ops import unary_union
 from shapely.geometry import LineString, Point
 
 import build_map
@@ -85,6 +86,44 @@ class MapTest(unittest.TestCase):
                 lonely += walks[y:y + 3, int(x) - 1:int(x) + 2].min() > 128 and self.map["ground"][y, int(x)] == build_map.G["lawn"]
         self.assertLess(lonely, 10)
 
+    def test_garages_and_gardens_are_on_the_right_side(self):
+        world, taken = self.map["world"], self.map["taken"]
+        # South of Heggeweg all drives lead north to the street; the aerial images show gardens in the south.
+        row = [b for b in world["buildings"] if 770 < b["x"] < 910 and 1370 < b["y"] < 1390 and not (b["form"] == "haus" and b.get("wing"))]
+        self.assertGreater(len(row), 20)
+        self.assertEqual([], [b for b in row if not b.get("back")])
+        walks = np.array(Image.open(build_map.OUT / "walks.png"))
+        for b in world["buildings"]:
+            for t in world["things"]:
+                if t[0] == "car" and b["form"] == "garage" and b.get("back"):
+                    self.assertFalse(b["x"] < t[1] < b["x"] + b["w"] and 0 < t[2] - b["y"] - b["h"] < 8, (b, t))
+        self.assertTrue((walks[1402:1412, 780:900] > 128).all())  # No paths and drives in the gardens.
+
+        # Nobody is shut in or out: every terrace door can be reached from the start.
+        shut = taken.copy()
+        for kind, line in world["barriers"]:
+            shut |= build_map.raster(LineString(line).buffer(0.6))
+        x, y = world["start"]["x"], world["start"]["y"]
+        seen, todo = np.zeros_like(shut), [(y, x)]
+        seen[y, x] = True
+        while todo:
+            y, x = todo.pop()
+            for a, b in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if 0 <= a < HEIGHT and 0 <= b < WIDTH and not shut[a, b] and not seen[a, b]:
+                    seen[a, b] = True
+                    todo.append((a, b))
+        lost = [g for g in self.map["gardens"] for d in g["doors"] if g["y0"] + 2 < HEIGHT and not seen[g["y0"]:g["y0"] + 3, int(d)].any()]
+        self.assertEqual([], lost)
+
+    def test_turning_circles_are_round(self):
+        for x, y, r in build_map.islands():
+            ground = self.map["ground"]
+            for t in np.arange(0, math.tau, 0.3):
+                on = lambda d: ground[int(y + d * math.sin(t)), int(x + d * math.cos(t))]
+                self.assertEqual(build_map.G["lawn"], on(r - 1.5))
+                self.assertIn(on(r + 2), build_map.ROAD)
+            self.assertGreater(len([t for t in self.map["world"]["things"] if math.dist(t[1:3], (x, y)) < r]), 4)
+
     def test_fences_do_not_cross(self):
         lines = [LineString(line) for _, line in self.map["world"]["barriers"]]
         tree = shapely.STRtree(lines)
@@ -115,6 +154,23 @@ class MapTest(unittest.TestCase):
             box = LineString([(x, y), (x + 2 * u, y + 2 * v)]).buffer(3.7, cap_style="flat")
             self.assertEqual([], [o.wkt for o in solid if o.intersects(box)])
             self.assertFalse(self.map["taken"][int(y), int(x)])
+
+    def test_bridges_have_two_sides_beside_the_way(self):
+        rails = [LineString(line) for kind, line in self.map["world"]["barriers"] if kind in ("handrail", "parapet")]
+        self.assertGreater(len(rails), 3)
+        self.assertEqual(0, len(rails) % 2)
+        ways = unary_union([g.buffer(build_map.ROADS[p["class"]][1] / 2) for g, p in build_map.load("segment")
+                            if p["subtype"] == "road" and p["class"] in build_map.ROADS])
+        for rail in rails:
+            self.assertFalse(rail.intersects(ways), rail.wkt)
+            self.assertTrue(any(line.distance(rail) < 1.5 for line, _ in build_map.streams()), rail.wkt)
+
+    def test_muehlenbach_is_a_stream_with_old_willows(self):
+        brook = unary_union([line for line, half in build_map.streams() if half > 1.5])
+        self.assertGreater(brook.length, 1000)
+        willows = [Point(t[1], t[2]) for t in self.map["world"]["things"] if t[0] == "pollard"]
+        self.assertGreater(len(willows), 20)
+        self.assertTrue(all(brook.distance(w) < 7 for w in willows))
 
     def test_christmas_tree_stands_near_the_start(self):
         world = self.map["world"]
