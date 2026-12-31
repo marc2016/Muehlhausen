@@ -36,6 +36,8 @@ EU-DEM, SRTM.</sub>
   your bag. The game is saved with your account.
 - **See what there is to do.** A to-do list shows errands and chores that come and go with
   the time, such as clearing snow or reaping corn, and leads you there.
+- **Take out your phone.** It holds the map, the tasks, the chat and more. You choose which
+  apps and things from your bag get a quick button.
 - **Watch the seasons.** Date, daylight and season follow the real time in Germany, with
   snow in winter, Father Christmas in December and fireworks on New Year's Eve.
 - **Meet the neighbours.** Passers-by, cows, horses, dogs and cats, shy deer, and trains
@@ -48,6 +50,7 @@ It runs on computers and phones. On touch screens a joystick and buttons appear.
 | Arrow keys or W, A, S, D | walk and drive                                                     |
 | Shift, Space             | sprint, jump                                                       |
 | Q                        | open or close the bag                                              |
+| P                        | take out the phone or put it away                                  |
 | J                        | open the to-do list                                                |
 | E                        | get in or out, sit down, pet an animal, pick flowers, lead a horse |
 | F                        | hitch or unhitch a trailer, load or unload a car, pet a horse      |
@@ -177,8 +180,8 @@ Whoever has no figure yet builds one before the map opens: hair, face, clothes, 
 scarf. The bag has a button to change it. The server keeps it with the account and shows it
 to everybody.
 
-Players in the village can write to each other: with Enter or the button "Chat", on a phone
-in the menu. A tap on a name hides that player's messages. Moderators can mute players
+Players in the village can write to each other: with Enter or the app
+"Chat" on the phone. A tap on a name hides that player's messages. Moderators can mute players
 there. The server passes messages on and does not store them.
 
 | Role      | May also                                                                                                             |

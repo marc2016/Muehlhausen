@@ -16,7 +16,9 @@ export function sheet(label: string, html: string, close: () => void) {
       e.stopPropagation()
       if (e.type === 'keydown' && (e as KeyboardEvent).key === 'Escape') close()
     })
-  panel.querySelector<HTMLElement>('.notes-close')!.onclick = close
+  // On the phone, its case has the button.
+  const cross = panel.querySelector<HTMLElement>('.notes-close')
+  if (cross) cross.onclick = close
   const state = panel.querySelector('.notes-state')!
   return {
     panel,

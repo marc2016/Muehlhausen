@@ -1,4 +1,4 @@
-import { addTile } from '../menu/tiles'
+import { addApp } from '../phone/apps'
 import { sheet } from '../sheet'
 
 /** A part of the menu: a section with its own heading. */
@@ -39,8 +39,10 @@ export function createAdminMenu(box: Element, parts: Part[]): () => void {
     open()
   }
   box.append(button)
-  const removeTile = addTile({
-    order: 6,
+  const removeApp = addApp({
+    id: 'admin',
+    colour: '#3c4250',
+    order: 11,
     label: () => 'Admin',
     icon: () =>
       'M5 0h2v2h2v1h1v2h2v2h-2v2H9v1H7v2H5v-2H3V9H2V7H0V5h2V3h1V2h2zM5 5v2h2V5z',
@@ -49,6 +51,6 @@ export function createAdminMenu(box: Element, parts: Part[]): () => void {
   return () => {
     close()
     button.remove()
-    removeTile()
+    removeApp()
   }
 }
