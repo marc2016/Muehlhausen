@@ -61,3 +61,26 @@ A help text SHALL disappear when the player moves on or after some seconds.
 
 - **WHEN** the player reads the help and does nothing for ten seconds
 - **THEN** the help is gone
+
+### Requirement: Turning the phone keeps the size
+
+The game and all its displays SHALL fill the screen at their normal size after the phone is turned, however often. The size of the game SHALL NOT depend on a value that its own canvas can enlarge.
+
+#### Scenario: Turn sideways and back
+
+- **WHEN** a player turns the phone sideways and upright again
+- **THEN** the displays and the controller are as large as before, and the game fills the screen
+
+### Requirement: Displays keep clear of notch and home indicator
+
+When the game has the whole screen, its picture SHALL reach all edges, and displays, controller, windows and the texts of the title SHALL keep clear of the notch, the round corners and the home indicator. In a browser with its bars the layout SHALL be the same as without such a phone.
+
+#### Scenario: iPhone held sideways
+
+- **WHEN** a player opens the game from the home screen and holds the phone sideways
+- **THEN** the village fills the screen, and the joystick stands beside the notch, not under it
+
+#### Scenario: Large menu on a small phone
+
+- **WHEN** a player opens the menu, the bag or the map
+- **THEN** the window lies completely in the free part of the screen

@@ -70,12 +70,15 @@ echo "Game"
 check "/ answers 200" "$(status /)" "200"
 check "/ is the game page" "$(grep -c '<div id="game"' "$work/body" || true)" "1"
 check "/ must be revalidated" "$(header Cache-Control)" "no-cache"
+manifest="$(grep -o '[^"]*webmanifest' "$work/body" || true)"
 asset="$(grep -o '/assets/[^"]*\.js' "$work/body" | head -1 || true)"
 check "$asset answers 200" "$(status "${asset:-/assets/none.js}")" "200"
 check "$asset may be cached for a year" "$(header Cache-Control)" "public, max-age=31536000, immutable"
 if [[ -n "${SMOKE_VERSION:-}" ]]; then
   check "the game has version $SMOKE_VERSION" "$(grep -cF "$SMOKE_VERSION" "$work/body" | sed 's/^[1-9].*/yes/')" "yes"
 fi
+check "${manifest:-the manifest} answers 200" "$(status "${manifest:-/none}")" "200"
+check "it is a manifest" "$(header Content-Type)" "application/manifest\+json.*"
 for page in admin konto; do
   check "/$page/ answers 200" "$(status "/$page/")" "200"
   check "/$page answers 200 too" "$(status "/$page")" "200"

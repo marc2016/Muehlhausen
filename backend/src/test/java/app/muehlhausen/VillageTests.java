@@ -94,9 +94,13 @@ class VillageTests {
     }
 
     private Client connect(Accounts.Account player) throws Exception {
+        return connectWith(player == null ? null : accounts.open(player));
+    }
+
+    private Client connectWith(String token) throws Exception {
         WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
-        if (player != null) {
-            headers.add("Cookie", AccountController.COOKIE + "=" + accounts.open(player));
+        if (token != null) {
+            headers.add("Cookie", AccountController.COOKIE + "=" + token);
         }
         Client client = new Client();
         client.session = new StandardWebSocketClient()
@@ -181,7 +185,7 @@ class VillageTests {
         anna.send(move(14, 24, 2).replace("}", "," + gear));
         ben.await(m -> m.contains(gear));
 
-        String camp = "\"camp\":{\"x\":14.0,\"y\":2.5,\"tent\":2,\"colour\":4,\"fire\":true},\"pose\":4}";
+        String camp = "\"camp\":{\"x\":14.0,\"y\":2.5,\"tent\":2,\"colour\":4,\"fire\":true,\"bare\":true},\"pose\":4}";
         anna.send(move(15, 25, 2).replace("}", "," + camp));
         ben.await(m -> m.contains(camp));
 
@@ -225,6 +229,30 @@ class VillageTests {
             connect().id();
         }
         assertThat(connect().closed.poll(5, TimeUnit.SECONDS)).isEqualTo(Village.FULL);
+    }
+
+    @Test
+    void aNewPasswordSendsOnlyOtherBrowsersAway() throws Exception {
+        String here = accounts.open(account);
+        Client other = connect(), own = connectWith(here), ben = connect(accounts.register("Ben", "password"));
+        own.id();
+        ben.id();
+        village.disconnectOthers(account.id(), here);
+        assertThat(other.closed.poll(5, TimeUnit.SECONDS)).isEqualTo(Village.SIGNED_OUT);
+        assertThat(own.closed.poll(300, TimeUnit.MILLISECONDS)).isNull();
+        assertThat(ben.closed).isEmpty();
+    }
+
+    @Test
+    void whoSendsFarTooMuchHasToLeave() throws Exception {
+        Client anna = connect();
+        anna.id();
+        for (int i = 0; i < Village.MAX_MESSAGES; i++) {
+            anna.send(move(i, 1, 0));
+        }
+        assertThat(anna.closed.poll(300, TimeUnit.MILLISECONDS)).isNull();
+        anna.send(move(1, 1, 0));
+        assertThat(anna.closed.poll(5, TimeUnit.SECONDS)).isEqualTo(CloseStatus.POLICY_VIOLATION);
     }
 
     @ParameterizedTest

@@ -51,7 +51,7 @@ The game SHALL stay playable when the server is not reachable or the browser for
 - **THEN** the map appears, the display says that the game is offline, and the player can walk
 
 ### Requirement: The server protects itself
-The server SHALL limit the number of players, SHALL close connections that send invalid messages or no longer answer, and SHALL NOT let one slow connection delay the others.
+The server SHALL limit the number of players and of the connections of one account, SHALL let an account play on five devices at once, SHALL close connections that send invalid messages, far more than a game sends or no longer answer, and SHALL NOT let one slow connection delay the others.
 
 #### Scenario: Server is full
 - **WHEN** a player connects while the highest number of players is reached
@@ -60,6 +60,14 @@ The server SHALL limit the number of players, SHALL close connections that send 
 #### Scenario: Invalid message
 - **WHEN** a client sends something that is not a valid message
 - **THEN** the server closes that connection and the other players notice nothing
+
+#### Scenario: Many devices
+- **WHEN** an account opens a sixth connection while five others answer
+- **THEN** the server closes the new one with the code 4002
+
+#### Scenario: Lost connection
+- **WHEN** an account opens a sixth connection and one of the others has not answered the last ping
+- **THEN** that one makes room for the new one
 
 ### Requirement: Players see the vehicles of others
 The game SHALL show another player who drives in the vehicle they took, with its direction and its trailer, and with that player's clothes where the driver can be seen. While somebody else drives a vehicle, a player SHALL NOT be able to get into it.
@@ -77,7 +85,7 @@ The game SHALL show another player who drives in the vehicle they took, with its
 - **THEN** both can drive on, and each sees the other on foot
 
 ### Requirement: Only players with an account get in
-The server SHALL accept a connection to the shared map only from whoever is signed in, and SHALL close it when the account is blocked, deleted or gets a new password from an admin.
+The server SHALL accept a connection to the shared map only from whoever is signed in, and SHALL close it when the account is blocked, deleted or gets a new password. After a player has changed the password, the browser in which they did so SHALL stay.
 
 #### Scenario: Not signed in
 - **WHEN** a connection is opened without a valid session

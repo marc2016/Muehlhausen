@@ -62,6 +62,13 @@ export const CHUNK = 128
 const RISE = 3
 /** The sides of the squares in which `covers` looks for things, in units. */
 const CELL = 256
+/** What a traffic light shows now: 0 is red, 1 red and yellow, 2 green, 3 yellow. */
+export function lightOf(number: number) {
+  // Twenty seconds for both directions; in between all wait.
+  const t = (performance.now() / 1000 + number * 10) % 20
+  return t < 1 ? 1 : t < 7 ? 2 : t < 8.5 ? 3 : 0
+}
+
 /** Ground without grass, on which no banks are drawn. */
 const BARE = new Set(['yard', 'concrete', 'gravel', 'sand', 'pitch'])
 
@@ -93,6 +100,8 @@ export interface Building {
   wing?: number
   /** The street is behind the building; the side that one sees faces the garden. */
   back?: number
+  /** The village shop is in here. */
+  shop?: number
   solar?: number
   /** What it is on the farm, if it does not look like others of its form. */
   look?: FarmLook
@@ -311,6 +320,8 @@ export class GameMap {
         culvert: [1.6, 0.8],
         culvert_back: [1.6, 0.8],
         bench: [1.8, 0.6],
+        crates: [2, 1.2],
+        shop_board: [0.8, 0.6],
         feed_silo: [1.4, 1.4],
         calf_hutch: [1, 1.2],
         wrapped_bales: [2.4, 1.4],
@@ -872,7 +883,8 @@ export class GameMap {
                     ? [38, 38, 44]
                     : [116, 116, 124]
           }
-          if (win && r > -13 && noise(x, y, 16, 51) > 0.45 + Math.abs(r) / 40)
+          // What else lies on the street in winter is in streetsnow.ts.
+          if (win && r > -5 && noise(x, y, 16, 51) > 0.45 + Math.abs(r) / 12)
             k = G[0]
         }
         if (!k && r < 2.4 && e < 0) {
@@ -1872,9 +1884,7 @@ export class GameMap {
         },
       )
     if (kind === 'traffic_light') {
-      // Twenty seconds for both directions; in between all wait.
-      const t = (performance.now() / 1000 + Number(more) * 10) % 20,
-        p = t < 1 ? 1 : t < 7 ? 2 : t < 8.5 ? 3 : 0
+      const p = lightOf(Number(more))
       return this.sprite(kind + p, () => trafficLight(p, sn))
     }
     if (kind === 'summit')

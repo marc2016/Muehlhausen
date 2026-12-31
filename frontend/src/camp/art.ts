@@ -389,9 +389,9 @@ export const logPart = () =>
     }),
   )
 
-/** The table with the stove, on which a pot stands while someone cooks. */
-export const tablePart = (cooking: boolean) =>
-  once(`table${cooking}`, () =>
+/** The table with the stove, if there is one, on which a pot stands while someone cooks. */
+export const tablePart = (cooking: boolean, bare = false) =>
+  once(`table${cooking}${bare}`, () =>
     part(48, 48, 22, 42, (g, edged) => {
       shade(g, 0, -1, 23, 4)
       edged((g) => {
@@ -399,16 +399,18 @@ export const tablePart = (cooking: boolean) =>
         R(g, -20, -13, 40, 1, '#e2b27c')
         R(g, -17, -10, 2, 10, WOOD)
         R(g, 15, -10, 2, 10, WOOD)
-        // The cartridge, the burner and its grate.
-        R(g, -6, -19, 8, 6, BLUE)
-        R(g, -6, -19, 8, 1, '#9cc6f4')
-        R(g, -6, -16.5, 8, 1.5, WHITE)
-        R(g, 1, -19, 1, 6, '#2f62a8')
-        R(g, -3.5, -21, 3, 2, GREY)
-        R(g, -0.5, -21, 4, 1, RED)
-        R(g, -8, -24, 12, 1, INK)
-        line(g, -8, -24, -4, -21, 0.5, INK)
-        line(g, 3.5, -24, 0, -21, 0.5, INK)
+        if (!bare) {
+          // The cartridge, the burner and its grate.
+          R(g, -6, -19, 8, 6, BLUE)
+          R(g, -6, -19, 8, 1, '#9cc6f4')
+          R(g, -6, -16.5, 8, 1.5, WHITE)
+          R(g, 1, -19, 1, 6, '#2f62a8')
+          R(g, -3.5, -21, 3, 2, GREY)
+          R(g, -0.5, -21, 4, 1, RED)
+          R(g, -8, -24, 12, 1, INK)
+          line(g, -8, -24, -4, -21, 0.5, INK)
+          line(g, 3.5, -24, 0, -21, 0.5, INK)
+        }
         if (cooking) {
           for (let i = -6; i < 3; i += 2) {
             R(g, i, -23, 1, 2, '#6fb8ff')
