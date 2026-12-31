@@ -4,6 +4,7 @@ import type { ChatNews, Circle } from '../chat/chat'
 import type { TimeNews } from '../map/calendar'
 import type { BallNews, Kick } from '../football/football'
 import type { MarkNews } from '../marks/marks'
+import type { Toss } from '../snowballs/snowballs'
 import type { GearSeen } from '../gear/gear'
 import type { Side } from '../map/player'
 import { fetchServerInfo } from '../server'
@@ -90,6 +91,11 @@ export interface Dressed {
 /** Hears where everybody is; `players` is null without a connection. */
 type Listener = (players: Player[] | null, self: number | null) => void
 
+type TossNews = Toss & { type: 'thrown'; by: number }
+
+const isToss = (message: { type: string }): message is TossNews =>
+  message.type === 'thrown'
+
 type News = TimeNews & { type: 'time' }
 
 const isTime = (message: { type: string }): message is News =>
@@ -128,6 +134,8 @@ export class Connection {
   onMarks?: (news: MarkNews | null) => void
   /** Hears who has kicked which ball. */
   onBalls?: (news: BallNews, self: number | null) => void
+  /** Hears which player nearby has thrown a snowball. */
+  onToss?: (toss: Toss, by: number) => void
   /** Hears how many Taler admins ever gave the player. */
   onGifts?: (gifts: number) => void
   /** Hears the chat. */
@@ -223,6 +231,12 @@ export class Connection {
   kick(kick: Kick) {
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
     this.socket.send(JSON.stringify({ type: 'kick', ...kick }))
+  }
+
+  /** Tells the server that the player has thrown a snowball. */
+  toss({ x, y, u, v }: Toss) {
+    if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
+    this.socket.send(JSON.stringify({ type: 'throw', x, y, u, v }))
   }
 
   /** Writes to everybody. Returns whether there is a connection. */
@@ -323,9 +337,11 @@ export class Connection {
       | (BallNews & { type: 'balls' })
       | { type: 'gifts'; gifts: number }
       | ChatNews
+      | TossNews
       | News,
   ) {
     if (isTime(message)) this.time?.(message)
+    else if (isToss(message)) this.onToss?.(message, message.by)
     else if (isChat(message)) this.onChat?.(message)
     else if ('gifts' in message) this.onGifts?.(message.gifts)
     else if ('balls' in message) this.onBalls?.(message, this.self)

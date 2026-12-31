@@ -167,6 +167,26 @@ class Village extends TextWebSocketHandler {
         }
     }
 
+    /** What a client sends when its player throws a snowball: from where, and how fast in units per second. */
+    record Toss(String type, Double x, Double y, Double u, Double v) {
+
+        boolean valid() {
+            return Move.inRange(x) && Move.inRange(y) && isSpeed(u) && isSpeed(v);
+        }
+
+        boolean near(Position position) {
+            return position != null && Math.hypot(x - position.x(), y - position.y()) < THROWN_FROM;
+        }
+
+        private static boolean isSpeed(Double value) {
+            return value != null && Math.abs(value) <= FASTEST_THROW;
+        }
+    }
+
+    /** What the games nearby get of it. */
+    record Thrown(String type, int by, double x, double y, double u, double v) {
+    }
+
     record Welcome(String type, int id) {
     }
 
@@ -208,6 +228,8 @@ class Village extends TextWebSocketHandler {
         int messages;
         /** And the kicks among them. */
         int kicks;
+        /** And the snowballs. */
+        int throwing;
 
         Player(int id, WebSocketSession session) {
             this.id = id;
@@ -221,6 +243,7 @@ class Village extends TextWebSocketHandler {
                 countedSince = now;
                 messages = 0;
                 kicks = 0;
+                throwing = 0;
             }
             return ++messages > MAX_MESSAGES;
         }
@@ -239,6 +262,11 @@ class Village extends TextWebSocketHandler {
     static final int MAX_MESSAGES = 1_000;
     /** Whoever dribbles touches the ball a few times a second. */
     static final int MAX_KICKS = 100;
+    /** Forming a snowball takes nearly half a second. */
+    static final int MAX_THROWS = 40;
+    /** So far from their last known place somebody can throw, 15 metres, and so fast. */
+    private static final double THROWN_FROM = 120;
+    private static final double FASTEST_THROW = 300;
     private static final long COUNTED_NANOS = Duration.ofSeconds(10).toNanos();
     /** The attribute of a connection that holds the id of the player's account. */
     static final String ACCOUNT = "account";
@@ -356,6 +384,7 @@ class Village extends TextWebSocketHandler {
         Chat.Say say = null;
         boolean toFriends = false;
         Balls.Kick kick = null;
+        Toss toss = null;
         try {
             JsonNode content = json.readTree(message.getPayload());
             if ("mark".equals(content.path("type").asString(""))) {
@@ -366,6 +395,8 @@ class Village extends TextWebSocketHandler {
                 say = json.treeToValue(content, Chat.Say.class);
             } else if ("kick".equals(content.path("type").asString(""))) {
                 kick = json.treeToValue(content, Balls.Kick.class);
+            } else if ("throw".equals(content.path("type").asString(""))) {
+                toss = json.treeToValue(content, Toss.class);
             } else {
                 move = json.treeToValue(content, Move.class);
             }
@@ -389,6 +420,11 @@ class Village extends TextWebSocketHandler {
         if (kick != null && kick.valid()) {
             player.lastHeard = System.nanoTime();
             kick(player, kick);
+            return;
+        }
+        if (toss != null && toss.valid()) {
+            player.lastHeard = System.nanoTime();
+            toss(player, toss);
             return;
         }
         if (move == null || !move.valid()) {
@@ -426,6 +462,22 @@ class Village extends TextWebSocketHandler {
         Balls.News news = balls.kick(accountOf(player), player.id, kick);
         if (news != null) {
             tellAll(news);
+        }
+    }
+
+    /** Tells the others nearby. The game of the player who throws shows it already. */
+    private void toss(Player player, Toss toss) {
+        if (++player.throwing > MAX_THROWS || !toss.near(player.position)) {
+            return;
+        }
+        TextMessage message = new TextMessage(json.writeValueAsString(
+            new Thrown("thrown", player.id, toss.x(), toss.y(), toss.u(), toss.v())));
+        for (Player other : players.values()) {
+            Position position = other.position;
+            if (other != player && position != null
+                && Math.hypot(position.x() - toss.x(), position.y() - toss.y()) < NEAR) {
+                send(other, message);
+            }
         }
     }
 

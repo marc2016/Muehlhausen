@@ -77,6 +77,12 @@ export const PEOPLE: Look[] = [
   },
 ]
 const WARNINGS = ['Hömma!', 'Vorsicht!', 'Ey, langsam!']
+const STRUCK = [
+  'Na warte!',
+  'Hömma, kalt!',
+  'Gleich gibbet wat!',
+  'Volltreffer!',
+]
 const GREETINGS = [
   'Moin!',
   'Tach!',
@@ -352,6 +358,13 @@ export class Passer extends Creature {
       list =
         storm > 0.5 ? STORMY_GREETINGS : rain > 0.4 ? WET_GREETINGS : GREETINGS
     return list[Math.floor(this.random() * list.length)]
+  }
+
+  /** A snowball has hit this one, who stops and looks around for the player. */
+  struck() {
+    this.say(STRUCK[Math.floor(this.random() * STRUCK.length)], 2)
+    if (!this.errand) this.pause = 2.4
+    this.shy = 25
   }
 
   protected override startled() {

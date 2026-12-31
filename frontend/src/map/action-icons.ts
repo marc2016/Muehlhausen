@@ -5,6 +5,7 @@ const ICONS: Record<string, string> = {
   Fässer: 'cup',
   Heizen: 'fire',
   Hinstellen: 'down',
+  Formen: 'snow',
   'Hopfen pflücken': 'flower',
   'Hopfen rein': 'flower',
   'Wasser holen': 'drop',
@@ -85,6 +86,7 @@ const ICONS: Record<string, string> = {
   Schießen: 'ball',
   Schippen: 'shovel',
   Schlafen: 'moon',
+  Schneeball: 'snow',
   Schneemann: 'snow',
   Schlagen: 'axe',
   Senken: 'down',
@@ -100,6 +102,7 @@ const ICONS: Record<string, string> = {
   Sägen: 'saw',
   Trinken: 'cup',
   Wegstecken: 'bag',
+  Werfen: 'snow',
   Zersägen: 'saw',
   Zuklappen: 'umbrella',
 }

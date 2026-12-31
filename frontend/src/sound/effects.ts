@@ -103,6 +103,17 @@ export const EFFECTS = {
       sharp: 2,
     })
   },
+  /** A snowball bursts. */
+  poof: (kit) => {
+    hiss(kit, {
+      long: 0.14,
+      rise: 0.01,
+      volume: 0.7,
+      filter: 'lowpass',
+      hertz: [1500 * vary(0.15), 500],
+    })
+    tone(kit, { long: 0.08, volume: 0.35, pitch: [150 * vary(0.1), 70] })
+  },
   puddle: (kit) => {
     hiss(kit, {
       long: 0.18,
