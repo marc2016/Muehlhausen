@@ -36,11 +36,15 @@ The game SHALL show the number of players online, the player included, or that i
 - **THEN** both see that two players are online
 
 ### Requirement: Playing without a server
-The game SHALL stay playable when the server is not reachable, and SHALL reconnect on its own.
+The game SHALL stay playable when the server is not reachable or the browser forbids the connection. When the server was only not reachable, the game SHALL reconnect on its own.
 
 #### Scenario: Server restarts
 - **WHEN** the server stops while a player walks and starts again later
 - **THEN** the player can walk on the whole time, the others disappear, and they come back after the restart without reloading
+
+#### Scenario: Forbidden connection
+- **WHEN** the browser does not let the page open a connection
+- **THEN** the map appears, the display says that the game is offline, and the player can walk
 
 ### Requirement: The server protects itself
 The server SHALL limit the number of players, SHALL close connections that send invalid messages or no longer answer, and SHALL NOT let one slow connection delay the others.
