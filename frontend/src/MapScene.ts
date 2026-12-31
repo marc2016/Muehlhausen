@@ -100,6 +100,9 @@ import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
 import { FieldsView } from './farm/view'
 import { FONT } from './TitleScene'
+import { createTodoPanel, type TodoPanel } from './todo/panel'
+import { bottleTasks, Chores, partyTasks } from './todo/chores'
+import { Todo } from './todo/todo'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
 import { type Kind, KINDS } from './vehicles/kinds'
@@ -282,6 +285,9 @@ export class MapScene extends Scene {
   /** The trees that can be felled, by their place in units. */
   private fellable = new Map<string, World['things'][number]>()
   private closePlants?: () => void
+  /** What there is to do now, and the list that shows it. */
+  private todo!: Todo
+  private todoPanel?: TodoPanel
   private felled = 0
   /** What was last looked at, and when to look again. */
   private trees = { version: -1, next: 0 }
@@ -573,6 +579,7 @@ export class MapScene extends Scene {
       layers: () => this.layers,
       setLayer: (name, shown) => (this.layers = setLayer(name, shown)),
     })
+    this.listTasks()
     this.nextLook = 0
     this.hud.online(null)
     // Without an account there is no server, or it would not let the player in.
@@ -661,6 +668,7 @@ export class MapScene extends Scene {
     this.play.update()
     this.jobs.update(Math.min(0.1, delta / 1000))
     this.jobButton?.refresh()
+    if (this.todo.update(time / 1000)) this.todoPanel?.refresh()
     this.ears.update(
       Math.min(0.1, delta / 1000),
       this.man,
@@ -771,6 +779,8 @@ export class MapScene extends Scene {
         navigation.start(job.title, job.at)
       },
       pay: (trade) => play.worked(trade),
+      // Otherwise the list would say that it has solved itself.
+      dropped: ({ id }) => this.todo.forget(id),
       say: (text) => play.say(text),
     })
     this.jobs.add(fireBrigade(village))
@@ -821,6 +831,36 @@ export class MapScene extends Scene {
     this.clearing.update(fleet, this.clock.real() / 1000)
     fleet.snowy =
       !!this.service && this.fallen.cover(this.service.spacing) > 0.15
+  }
+
+  /** Every part of the village that has tasks tells the to-do list about them here. */
+  private listTasks() {
+    const { map, marks, treasures, fields, play, navigation } = this,
+      chores = new Chores({
+        map,
+        marks,
+        treasures,
+        fields,
+        doors: play.doors,
+        season: () => this.moment.season,
+        now: () => this.clock.real() / 1000,
+      })
+    this.todo = new Todo()
+    this.todo.add(() => play.errands())
+    this.todo.add(() => {
+      const job = this.jobs.current
+      return job ? [{ ...job, cancel: () => this.jobs.cancel() }] : []
+    })
+    this.todo.add(() => chores.tasks())
+    this.todo.add(() =>
+      partyTasks(this.moment.rockets, this.clock.now(), rocketsOf(play.game)),
+    )
+    this.todo.add(() => bottleTasks(this.clock.real(), play.bottlesLeft))
+    this.todoPanel = createTodoPanel(document.querySelector('.play-side')!, {
+      todo: this.todo,
+      far: ({ x, y }) => Math.hypot(x - this.man.x, y - this.man.y) / M,
+      lead: ({ title, at }) => navigation.start(title, at!),
+    })
   }
 
   /** Whoever drives by and hears the whistle stops. */
@@ -1895,7 +1935,7 @@ export class MapScene extends Scene {
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. K: Job übernehmen. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. J: Aufgaben. K: Job übernehmen. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -2626,6 +2666,8 @@ export class MapScene extends Scene {
     this.lens = undefined
     this.aloft.clear()
     this.ears.leave()
+    this.todoPanel?.remove()
+    this.todoPanel = undefined
     this.play.close()
     this.online?.close()
     this.online = undefined

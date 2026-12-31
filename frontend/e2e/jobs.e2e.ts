@@ -23,7 +23,9 @@ for (const [width, height] of [
         '.hud-map',
         '.hud-menu',
         '.hud-help',
+        '.hud-place',
         '.play-open',
+        '.todo-open',
         '.play-way',
         '.pad-r1',
       ].filter((name) => {

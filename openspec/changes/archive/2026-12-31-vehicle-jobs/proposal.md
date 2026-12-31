@@ -15,13 +15,12 @@ The fire engine and the police cars can be driven, but there is nothing to do wi
 - Each job pays 10 Taler.
 - Other vehicles can add jobs of their own. Farm machinery has none for now.
 
-The owner asked for jobs by button, a way to cancel them, the cat and the fire. The police jobs were left open.
+The owner asked for jobs by button, a way to cancel them, the cat and the fire. The police jobs were left open; the owner approved all jobs on pictures, together with the pay.
 
 ### Assumptions (not yet confirmed by the owner)
 
 - Each player has their own jobs, and others do not see the cat or the fire.
 - A running job is not kept when the page is closed.
-- A job pays 10 Taler, as much as an errand.
 - Ambulance, tow truck, bus and winter service follow later.
 
 ## Capabilities

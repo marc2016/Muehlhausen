@@ -55,6 +55,8 @@ export interface JobSurroundings {
   /** Counts the job and returns how many Taler there are for it. */
   pay(trade: string): number
   say(text: string): void
+  /** The player has given up the job. */
+  dropped?(job: Job): void
 }
 
 /** What was done stays to be seen for so many seconds. */
@@ -117,6 +119,7 @@ export class Jobs {
     const job = this.current
     if (!job) return
     this.stop(job)
+    this.around.dropped?.(job)
     this.around.say('Job abgebrochen.')
   }
 

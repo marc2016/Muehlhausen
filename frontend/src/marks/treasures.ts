@@ -110,6 +110,11 @@ export class Treasures {
     return this.known.get(key)
   }
 
+  /** Where the treasure with this number lies, and how many lay there before it. */
+  at(slot: number): { spot: Spot | undefined; dug: number } {
+    return { spot: this.spot(slot), dug: this.dug[slot] }
+  }
+
   nearest({ x, y }: Spot): { slot: number; far: number } {
     let best = { slot: -1, far: Infinity }
     for (let slot = 0; slot < SLOTS; slot++) {
