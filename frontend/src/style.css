@@ -1665,7 +1665,7 @@ body:has(.play-ask:not([hidden])) .notice {
 
 /* Usual amounts of Taler, for admins. */
 .gift-coins {
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
