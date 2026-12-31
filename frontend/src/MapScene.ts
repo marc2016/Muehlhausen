@@ -56,6 +56,7 @@ import { Fallen, StreetSnow } from './map/streetsnow'
 import { TextureStore } from './map/textures'
 import { Trains } from './map/trains'
 import { Undergrowth } from './map/undergrowth'
+import { Glide } from './map/glide'
 import {
   clouded,
   drift,
@@ -217,7 +218,7 @@ export class MapScene extends Scene {
   /** The part of the map in view, in units. */
   private view = { x: 0, y: 0, w: 0, h: 0 }
   /** Where the things were last put into the scene, and when to do it again. */
-  private placed = { x: Infinity, y: 0, next: 0 }
+  private placed = { x: Infinity, y: 0, right: 0, bottom: 0, next: 0 }
   private frame = 0
   private readonly clock = new VillageClock(location.search)
   private moment!: Moment
@@ -257,6 +258,7 @@ export class MapScene extends Scene {
   private steps: Zoom[] = [{ coarse: 1, size: 1 }]
   /** Which of the steps is shown; 0 is the nearest. */
   private step = 0
+  private readonly glide = new Glide()
   private pinch = 0
   /** Sat down while walking: that key or finger has to be let go first. */
   private settling = false
@@ -504,6 +506,7 @@ export class MapScene extends Scene {
     )
     this.walkers = this.others.at(performance.now())
     this.drawGuests()
+    this.widen(Math.min(0.1, delta / 1000))
     this.follow()
     meter.mark('Übriges Spiel')
     this.workFields(time)
@@ -1567,16 +1570,33 @@ export class MapScene extends Scene {
 
   /** Goes so many steps out, or in if negative. */
   private zoom(by: number) {
-    const { width, height } = this.scale,
-      last = this.steps.length - 1
+    const last = this.steps.length - 1
     this.step = Math.max(0, Math.min(last, this.step + by))
-    const { coarse, size } = this.steps[this.step],
-      zoom = size / coarse
-    this.cameras.main.setOrigin(0, 0).setZoom(zoom)
-    this.view.w = Math.ceil(width / zoom / PX)
-    this.view.h = Math.ceil(height / zoom / PX)
+    this.widen(0)
     this.placed.x = Infinity
     this.hud?.zoom(this.step > 0, this.step < last)
+  }
+
+  /** Shows more around a fast vehicle than the chosen step does. */
+  private widen(seconds: number) {
+    const { glide, steps, view } = this,
+      { width, height } = this.scale,
+      { coarse, size } = steps[this.step],
+      furthest = steps.at(-1)!,
+      most = (size / coarse) * (furthest.coarse / furthest.size)
+    glide.update(seconds, this.fleet.driven?.speed ?? 0, most)
+    const zoom = size / coarse / glide.wide,
+      // Rounded, the middle would jump to and fro while the view glides.
+      round = this.gliding ? (units: number) => units : Math.ceil
+    this.cameras.main.setOrigin(0, 0).setZoom(zoom)
+    view.w = round(width / zoom / PX)
+    view.h = round(height / zoom / PX)
+    this.store.smooth(this.gliding)
+  }
+
+  /** Between two steps, where pixels of the picture are not whole on the screen. */
+  private get gliding() {
+    return this.glide.wide > 1
   }
 
   private zoomKey({ key, ctrlKey, metaKey }: KeyboardEvent) {
@@ -1627,8 +1647,13 @@ export class MapScene extends Scene {
   private follow() {
     const { map, spot, view } = this,
       { gaze } = this.gear,
-      at = (middle: number, seen: number, all: number) =>
-        this.snap(Math.max(0, Math.min(all - seen, middle - seen / 2))) / PX
+      at = (middle: number, seen: number, all: number) => {
+        const inside = (from: number) => Math.max(0, Math.min(all - seen, from))
+        // The vehicle moves by whole pixels, and the view has to keep to it.
+        return this.gliding
+          ? inside(this.snap(middle) / PX - seen / 2)
+          : this.snap(inside(middle - seen / 2)) / PX
+      }
     view.x = at(spot.x + gaze.x, view.w, map.W * M)
     view.y = at(spot.y - RISE + gaze.y, view.h, map.H * M)
     this.cameras.main.setScroll(view.x * PX, view.y * PX)
@@ -1810,7 +1835,10 @@ export class MapScene extends Scene {
       drawn = false
     each(0, (u, v) => {
       // A wide view fills up over some pictures, by one piece each at the least.
-      whole = coarse === 1 || !drawn || performance.now() < this.until
+      whole =
+        (coarse === 1 && !this.gliding) ||
+        !drawn ||
+        performance.now() < this.until
       if (whole && add(u, v)) drawn = true
       return !whole
     })
@@ -1840,10 +1868,18 @@ export class MapScene extends Scene {
     if (
       time < placed.next &&
       Math.abs(view.x - placed.x) < margin / 2 &&
-      Math.abs(view.y - placed.y) < margin / 2
+      Math.abs(view.y - placed.y) < margin / 2 &&
+      Math.abs(view.x + view.w - placed.right) < margin / 2 &&
+      Math.abs(view.y + view.h - placed.bottom) < margin / 2
     )
       return
-    this.placed = { x: view.x, y: view.y, next: time + 250 }
+    this.placed = {
+      x: view.x,
+      y: view.y,
+      right: view.x + view.w,
+      bottom: view.y + view.h,
+      next: time + 250,
+    }
     const gone = new Map(this.things)
     const part = [
       view.x - margin,

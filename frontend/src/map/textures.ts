@@ -1,4 +1,4 @@
-import type { Textures } from 'phaser'
+import { Textures } from 'phaser'
 
 import type { Canvas } from './art'
 
@@ -9,6 +9,7 @@ import type { Canvas } from './art'
 export class TextureStore {
   private readonly textures: Textures.TextureManager
   private readonly used = new Map<Canvas, { key: string; count: number }>()
+  private smoothed = false
   /** Counts for all stores, since they share the names of Phaser's textures. */
   private static last = 0
 
@@ -25,9 +26,24 @@ export class TextureStore {
       this.textures
         .create(entry.key, canvas, canvas.width, canvas.height)!
         .add('__BASE', 0, 0, 0, canvas.width, canvas.height)
+      if (this.smoothed) this.filter(entry.key)
     }
     entry.count++
     return entry.key
+  }
+
+  /** Smooths the edges of the pixels, for sizes at which they are not whole. */
+  smooth(on: boolean) {
+    if (on === this.smoothed) return
+    this.smoothed = on
+    for (const { key } of this.used.values()) this.filter(key)
+  }
+
+  private filter(key: string) {
+    const { LINEAR, NEAREST } = Textures.FilterMode,
+      texture = this.textures.get(key)
+    texture.setSmoothPixelArt(this.smoothed)
+    texture.setFilter(this.smoothed ? LINEAR : NEAREST)
   }
 
   release(canvas: Canvas) {
