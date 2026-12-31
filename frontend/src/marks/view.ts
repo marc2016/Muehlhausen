@@ -46,7 +46,7 @@ export class MarksView {
         seed = Math.floor(hash(x, y, 9) * 6)
       if (kind === 'hole') lie(mark, hole(), mark, 11)
       else if (kind === 'cleared') {
-        if (season === 'winter') lie(mark, cleared(seed), mark, 13)
+        if (season === 'winter') lie(mark, cleared(seed), mark, 17)
       } else if (kind === 'flower')
         stand(mark, flower(sort, stageAt(age)), mark)
       else if (kind === 'tree')
