@@ -30,6 +30,8 @@ interface Point {
 export interface Home extends Point {
   /** Lived in however few animals there are. */
   always?: boolean
+  /** Who lives here depends on the season and the time of day. */
+  changes?: boolean
   make(random: () => number): Creature[]
   /** A herd of horses, and the number of its first one. */
   horses?: boolean

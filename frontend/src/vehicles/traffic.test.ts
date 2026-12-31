@@ -63,7 +63,7 @@ function village(lights: number[][] = [], helpers?: Helpers) {
       each: () => void = () => {},
     ) => {
       for (let t = 0; t < seconds; t += 1 / 60) {
-        traffic.update(1 / 60, man, [], view, 1)
+        traffic.update(1 / 60, man, [], view, 2)
         each()
       }
     }
@@ -180,7 +180,7 @@ test('cars drive around what is parked on the street', () => {
   Object.assign(parked, at, { angle: car.angle })
   let passed = false
   for (let i = 0; i < 60 * 8; i++) {
-    traffic.update(1 / 60, null, [], { x: 0, y: 0, w: 1, h: 1 }, 1)
+    traffic.update(1 / 60, null, [], { x: 0, y: 0, w: 1, h: 1 }, 2)
     expect(distance(car, car.size, parked.x, parked.y)).toBeGreaterThan(5)
     const u = Math.cos(parked.angle),
       v = Math.sin(parked.angle)
@@ -239,7 +239,7 @@ function jammed(helpers?: Helpers) {
 }
 const steps = (all: ReturnType<typeof jammed>, seconds: number, view: View) => {
   for (let t = 0; t < seconds; t += 1 / 60)
-    all.traffic.update(1 / 60, null, [], view, 1)
+    all.traffic.update(1 / 60, null, [], view, 2)
 }
 
 test('somebody drives away what keeps others waiting', () => {
@@ -276,7 +276,7 @@ test('out of sight a jam dissolves without anybody', () => {
   // The driver who waits is gone first, others come and meet the same.
   const { fleet, traffic } = all
   for (let i = 0; i < 60 * 240 && walls.every((w) => w.x > 0); i++)
-    traffic.update(1 / 60, null, [], view, 1)
+    traffic.update(1 / 60, null, [], view, 2)
   expect(walls.some((w) => w.x < 0 || fleet.hired.has(w))).toBe(true)
 })
 
@@ -305,7 +305,7 @@ test('long cars from both sides get past parked ones', () => {
     view = { x: 0, y: 0, w: SIZE * M, h: SIZE * M }
   let longest = 0
   for (let i = 0; i < 300 * 30; i++) {
-    traffic.update(1 / 30, null, [], view, 0)
+    traffic.update(1 / 30, null, [], view, 5)
     for (const car of traffic.cars) {
       const left = car.speed ? 0 : (stood.get(car) ?? 0) + 1 / 30
       stood.set(car, left)

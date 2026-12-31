@@ -12,9 +12,6 @@ import { clothes } from './rider'
 import { Roads, type Spot, Way } from './roads'
 import { ANSWER, ASK, FULL, HANDOVER, YES } from './talk'
 
-/** So many cars are on their way near the player by day, and at night. */
-const DAY = 5
-const NIGHT = 2
 /** How far outside the view they start, and how far they may go. */
 const NEAR = 8 * M
 const FAR = 55 * M
@@ -239,7 +236,8 @@ export class Traffic {
     man: Spot | null,
     others: Being[],
     view: View,
-    night: number,
+    /** So many cars are on their way near the player. */
+    wanted: number,
     trains?: Crossing,
     post: Car[] = [],
   ) {
@@ -261,7 +259,7 @@ export class Traffic {
       return !gone
     })
     fleet.settle((at) => outside(view, at) > NEAR)
-    this.invite(view, Math.round(DAY + (NIGHT - DAY) * night), beings)
+    this.invite(view, wanted, beings)
     for (const trip of this.trips)
       if (trip.line && this.unseen(trip, view, seconds))
         this.glide(trip, seconds, trains)

@@ -18,11 +18,15 @@ Buses SHALL drive a line through the village in both directions and SHALL stop a
 - **THEN** it waits in front of the crossing
 
 ### Requirement: Villagers ride along
-Passers-by SHALL wait at the stops of the line, get on when a bus stands there, and get off at a later stop, from where they walk on. They SHALL NOT appear or vanish in view other than through the door of a bus.
+Passers-by SHALL wait at the stops of the line, get on when a bus stands there, and get off at a later stop, from where they walk on. They SHALL NOT appear or vanish in view other than through the door of a bus. Late at night nobody SHALL wait there.
 
 #### Scenario: The bus comes
 - **WHEN** a bus stands at a stop where someone waits
 - **THEN** first those get off who want to, then those who wait walk to the door and get on, and the bus drives on
+
+#### Scenario: A stop at night
+- **WHEN** the player comes to a stop at three in the morning
+- **THEN** nobody waits there
 
 ### Requirement: The player drives a bus
 The player SHALL be able to ask for a bus as for any other car. While the player drives a bus and stands with its doors at a stop, passengers SHALL get off and on as in any other bus. Passengers who are in it when the player takes over SHALL stay.

@@ -115,6 +115,7 @@ import { Treasures } from './marks/treasures'
 import { MarksView } from './marks/view'
 import { Creature } from './map/creatures'
 import { Passer } from './map/passers'
+import { dayOf } from './map/routine'
 import { Courier, Post } from './map/post'
 import { pose } from './map/poses'
 import { depthAt, SLOW, SUNK, swimmer } from './map/swim'
@@ -468,6 +469,8 @@ export class MapScene extends Scene {
   private lines!: GameObjects.Graphics
   /** The reins of the horses that somebody leads. */
   private reins!: GameObjects.Graphics
+  /** The leashes of the dogs that villagers take for a walk. */
+  private leashes!: GameObjects.Graphics
   private sparks!: GameObjects.Graphics
   /** The round view through the binoculars. */
   private lens?: HTMLElement
@@ -777,7 +780,8 @@ export class MapScene extends Scene {
     this.fields = new Fields(this.map)
     this.fieldsView = new FieldsView(this, this.store, this.fields)
     this.map.setNight(this.moment.night > 0.5)
-    this.life = new Life(this.map, this.fleet)
+    this.life = new Life(this.map, this.fleet, Math.random, this.play.doors)
+    this.life.day = this.today()
     this.football = this.playFootball()
     this.snowballs = this.playSnowballs()
     this.snowNear.next = 0
@@ -891,6 +895,7 @@ export class MapScene extends Scene {
         .setVisible(false)
     })
     this.reins = this.add.graphics()
+    this.leashes = this.add.graphics()
     this.lines = this.add.graphics().setDepth(1.55e6)
     this.sparks = this.add.graphics().setDepth(2e6 + 2)
     this.glow = this.add
@@ -1067,6 +1072,7 @@ export class MapScene extends Scene {
     const { rain, snow, storm, grey } = this.weather
     Object.assign(this.life.air, {
       season: this.moment.season,
+      hour: this.life.day.hour,
       rain,
       snow,
       storm,
@@ -1080,6 +1086,7 @@ export class MapScene extends Scene {
       // Off a bench, or out of a helicopter that flies over them.
       !this.sitting && !this.trip && !this.fleet.ridden,
     )
+    this.drawLeashes()
     meter.mark('Tiere und Passanten')
     this.lookAtClock(time)
     this.navigate(Math.min(0.1, delta / 1000))
@@ -1273,25 +1280,53 @@ export class MapScene extends Scene {
     // Whoever got into a car has let go of it.
     if (led !== horses.leading) this.hud!.help(this.help())
     this.reins.clear().fillStyle(0x8a2f28)
-    const { coarse } = this,
-      snap = (units: number) => Math.floor((units * PX) / coarse) * coarse
     for (const [who, horse] of horses.reins(man, this.walkers)) {
       const aside = [0, -1, 1, 0],
         x = who.x + aside[who.side] * 5,
         y = who.y - 13,
         dx = horse.x + aside[horse.side] * 21 - x,
-        dy = horse.y - (horse.side ? 36 : 26) - y,
-        n = Math.ceil((Math.max(Math.abs(dx), Math.abs(dy)) * PX) / coarse)
+        dy = horse.y - (horse.side ? 36 : 26) - y
       this.reins.setDepth(Math.max(who.y, horse.y) + 0.1)
-      for (let i = 0; i <= n; i++) {
-        const t = i / (n || 1)
-        this.reins.fillRect(
-          snap(x + dx * t),
-          snap(y + dy * t + Math.sin(t * Math.PI) * 4),
-          coarse,
-          coarse,
-        )
-      }
+      this.slack(this.reins, x, y, dx, dy)
+    }
+  }
+
+  /** Draws the leashes between the villagers and their dogs. */
+  private drawLeashes() {
+    this.leashes.clear().fillStyle(0x3a2a30)
+    for (const [who, dog] of this.life.leashes()) {
+      const x = who.x + [5, -3, 3, 5][who.side],
+        y = who.y - 11
+      this.leashes.setDepth(Math.max(who.y, dog.y) + 0.1)
+      this.slack(
+        this.leashes,
+        x,
+        y,
+        dog.x + [0, -5, 5, 0][dog.side] - x,
+        dog.y - 9 - y,
+      )
+    }
+  }
+
+  /** A line that hangs down a bit, in the pixels of the figures. */
+  private slack(
+    on: GameObjects.Graphics,
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+  ) {
+    const { coarse } = this,
+      snap = (units: number) => Math.floor((units * PX) / coarse) * coarse,
+      n = Math.ceil((Math.max(Math.abs(dx), Math.abs(dy)) * PX) / coarse)
+    for (let i = 0; i <= n; i++) {
+      const t = i / (n || 1)
+      on.fillRect(
+        snap(x + dx * t),
+        snap(y + dy * t + Math.sin(t * Math.PI) * 4),
+        coarse,
+        coarse,
+      )
     }
   }
 
@@ -1320,7 +1355,7 @@ export class MapScene extends Scene {
       fleet.ridden || this.trip ? null : man,
       others,
       this.view,
-      this.moment.night,
+      life.day.cars,
       this.trains,
       [...this.post.out, ...this.crews.flatMap(({ out }) => out)],
     )
@@ -1823,6 +1858,7 @@ export class MapScene extends Scene {
     this.nextLook = at + 200
     const before = this.moment
     this.moment = this.clock.moment()
+    this.life.day = this.today()
     const { season, advent, greeting, time } = this.moment
     this.meant = this.forecast()
     this.hud!.day(SEASONS[season].n, time, greeting)
@@ -1837,6 +1873,12 @@ export class MapScene extends Scene {
     for (const shown of this.things.values()) this.hide(shown)
     this.things.clear()
     this.placed.x = Infinity
+  }
+
+  /** What the villagers do at this time. */
+  private today() {
+    const { night, party } = this.moment
+    return dayOf(this.clock.now(), night, party)
   }
 
   /** Machines leave their traces, and vehicles roll bales away. */
