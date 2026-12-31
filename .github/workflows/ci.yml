@@ -23,6 +23,17 @@ jobs:
   backend:
     name: Backend
     runs-on: ubuntu-latest
+    services:
+      database:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: muehlhausen
+          POSTGRES_PASSWORD: muehlhausen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --host 127.0.0.1 --username muehlhausen"
+          --health-interval 2s --health-retries 30
     defaults:
       run:
         working-directory: backend
@@ -84,9 +95,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Check the shell scripts
-        run: shellcheck scripts/*.sh
+        run: shellcheck scripts/*.sh deploy/*.sh
       - name: Test the issue status script
         run: scripts/sync-issue-status.test.sh
+      - name: Test the setup and update scripts
+        run: scripts/update-test.sh
+      - name: Test the backup and restore scripts
+        run: scripts/backup-test.sh
 
   images:
     name: Container images
@@ -168,6 +183,13 @@ jobs:
           MUEHLHAUSEN_FRONTEND_IMAGE: muehlhausen-frontend:ci
           SMOKE_VERSION: ${{ env.VERSION }}
         run: scripts/smoke-test.sh --no-build
+
+      - name: Install, back up and restore with both images
+        run: |
+          for part in backend frontend; do
+            docker tag "muehlhausen-$part:ci" "ghcr.io/marc2016/muehlhausen-$part:install-test"
+          done
+          scripts/install-test.sh
 
       # ---- Build both images for all platforms before pushing either ----------
       - name: Build the backend image for all platforms
