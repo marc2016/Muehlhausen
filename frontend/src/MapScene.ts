@@ -1320,8 +1320,11 @@ export class MapScene extends Scene {
   private admin() {
     if (!this.hud) return
     this.hud.teleport((x, y) => this.teleport(x, y))
-    this.debug = createDebug(document.querySelector('.hud')!, this.game, () =>
-      this.running(),
+    this.debug = createDebug(
+      document.querySelector('.hud')!,
+      this.game,
+      () => this.running(),
+      () => this.hidden !== undefined,
     )
     this.removeMenu = createAdminMenu(document.querySelector('.hud-place')!, [
       lookPart(() => this.beginLook()),
