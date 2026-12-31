@@ -106,7 +106,7 @@ const HELLOS = ['Moin!', 'Tach!', 'Schönen Tag noch!', 'Glück auf!']
 const outside = (view: View, { x, y }: { x: number; y: number }) =>
   Math.max(view.x - x, x - view.x - view.w, view.y - y, y - view.y - view.h)
 
-function parcel(): Canvas {
+export function parcel(): Canvas {
   const [c, g] = mk(10, 9)
   R(g, 0, 0, 10, 9, '#c8934f')
   R(g, 0, 0, 10, 3, '#deb070')
@@ -115,7 +115,7 @@ function parcel(): Canvas {
   R(g, 1, 5, 2, 1, '#d40511')
   return outline(c)
 }
-function letter(): Canvas {
+export function letter(): Canvas {
   const [c, g] = mk(7, 5)
   R(g, 0, 0, 7, 5, '#fffdf4')
   for (const [x, y] of [
@@ -249,6 +249,8 @@ export class Delivery implements Car, Regular {
   private taken = false
   private readonly map: GameMap
   private readonly lane: Lane
+  /** The doors on its round. */
+  readonly stops: readonly Stop[]
   private readonly pictures = new Map<string, Picture>()
   private readonly said = {}
   private readonly left = new Map<Stop, object>()
@@ -265,6 +267,7 @@ export class Delivery implements Car, Regular {
     this.trade = trade
     this.size = trade.size
     this.lane = lane
+    this.stops = stops
     this.table = new Timetable(lane, stops, {
       speed: trade.speed,
       power: 90,

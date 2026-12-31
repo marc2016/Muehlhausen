@@ -415,7 +415,7 @@ export const PAY = {
   find: 2,
   bottle: 1,
   /** For each job done with a vehicle. */
-  jobs: { fire: 10, police: 10 } as Partial<Record<string, number>>,
+  jobs: { fire: 10, police: 10, parcel: 10 } as Partial<Record<string, number>>,
 }
 
 /** What the player keeps of shopping. */

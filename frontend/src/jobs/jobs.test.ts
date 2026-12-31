@@ -69,7 +69,14 @@ function work(next: () => Job | null) {
   const lead = vi.fn(),
     pay = vi.fn(() => 10),
     say = vi.fn(),
-    jobs = new Jobs({ man: { x: 0, y: 0 }, driven: () => kind, lead, pay, say })
+    jobs = new Jobs({
+      man: { x: 0, y: 0 },
+      driven: () => kind,
+      walking: () => !kind,
+      lead,
+      pay,
+      say,
+    })
   jobs.add({ name: 'fire', kinds: ['fire'], next })
   return {
     jobs,
