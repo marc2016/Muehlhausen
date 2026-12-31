@@ -1,7 +1,8 @@
 import type { Canvas } from '../map/art'
 import { AHEAD, type Saw } from '../gear/gear'
 import { M, type GameMap } from '../map/map'
-import type { Side, Walker } from '../map/player'
+import { fits, type Side, type Walker } from '../map/player'
+import { ACROSS, UPWARDS } from '../map/slabs'
 import { MOST_WOOD, newCamp } from '../camp/camp'
 import { type Game, MOST_WORMS } from '../play/game'
 import { addFood } from '../play/pantry'
@@ -28,6 +29,12 @@ export interface Surroundings {
   winter(): boolean
   /** The front doors of all homes. */
   doors(): readonly Door[]
+  /** The neighbour behind this door comes out and says thank you. */
+  thank(door: Door, words: string): void
+  /** Counts a job that was done and returns what it pays. */
+  worked(trade: string): number
+  /** The heaps of snow close to the player. */
+  heaps(): readonly { x: number; y: number }[]
   /** Lets the player choose what to plant. */
   choose(plant: (what: Plant) => void): void
 }
@@ -53,6 +60,12 @@ const DEEP = 22
 export const CLEARED = 4
 export const YARD = 6 * M
 const CELL = 64
+/** Units between two pieces of a lane, and between two handfuls of grit. */
+const PIECE = { scoop: 14, grit: 18 }
+/** So many gritted places in front of a door are paid for. */
+export const GRITTED = 3
+/** So many heaps make a snowman. */
+export const BALLS = 3
 
 /** Seconds that the saw needs for a tree or a trunk. */
 const THROUGH = 1
@@ -76,6 +89,9 @@ export class Tools {
   /** The tree that the player strikes, and how often so far. */
   private struck: { tree: string; times: number } = { tree: '', times: 0 }
   private readonly thanked = new Set<Door>()
+  private readonly paid = new Set<Door>()
+  /** Where the last piece of a lane was cleared. */
+  private pushed: Tree | null = null
   /** What the saw is in, and for how many seconds. */
   private cut: { target: string; seconds: number } = { target: '', seconds: 0 }
   /** Has the player been told that there is nothing to saw? */
@@ -316,6 +332,13 @@ export class Tools {
     }
     around.sound('scrape')
     marks.add('cleared', x, y)
+    this.cocoa(x, y)
+  }
+
+  /** Whoever clears enough in front of a door is thanked. */
+  private cocoa(x: number, y: number) {
+    const { around } = this,
+      { marks } = around
     const door = around
       .doors()
       .find((d) => !this.thanked.has(d) && Math.hypot(d.x - x, d.y - y) < YARD)
@@ -335,6 +358,101 @@ export class Tools {
     around.keep()
     around.sound('thanks')
     around.say('Danke fürs Schippen! Hier, ein Kakao für dich.')
+    around.thank(door, 'Danke fürs Schippen!')
+  }
+
+  /** Clears or grits the ground in front of the player, piece by piece. */
+  push(tool: 'scoop' | 'grit', first: boolean) {
+    const { around } = this,
+      { man, map, marks } = around,
+      [u, v] = AHEAD[man.side],
+      x = Math.round(man.x + u * 14),
+      y = Math.round(man.y + v * 10),
+      snow = tool === 'scoop'
+    if (first) this.pushed = null
+    if (!around.winter()) {
+      if (first)
+        around.say(
+          snow ? 'Hier liegt kein Schnee.' : 'Streuen musst du nur im Winter.',
+        )
+      return
+    }
+    if (map.edge(1, x, y) >= 0 && map.walk(x, y) >= 0) {
+      if (first)
+        around.say(
+          `Hier ${snow ? 'musst du nicht schippen' : 'musst du nicht streuen'}. Versuch es auf einem Gehweg.`,
+        )
+      return
+    }
+    const last = this.pushed
+    if (last && Math.hypot(last.x - x, last.y - y) < PIECE[tool]) return
+    this.pushed = { x, y }
+    const kind = snow ? 'cleared' : 'grit',
+      there = marks.near(kind, x, y, PIECE[tool] - 4)
+    // The round place of the other shovel does not count as a lane.
+    if (there && (!snow || there.sort)) return
+    around.sound(snow ? 'scrape' : 'strew')
+    marks.add(kind, x, y, snow ? (u ? ACROSS : UPWARDS) : 0)
+    if (snow) this.cocoa(x, y)
+    else this.pay(x, y)
+  }
+
+  /** Whoever grits in front of a door gets some Taler. */
+  private pay(x: number, y: number) {
+    const { around } = this,
+      door = around
+        .doors()
+        .find((d) => !this.paid.has(d) && Math.hypot(d.x - x, d.y - y) < YARD)
+    if (!door) return
+    const gritted =
+      around.marks
+        .all()
+        .filter(
+          (m) =>
+            m.kind === 'grit' &&
+            Math.hypot(m.x - x, m.y - y) > 4 &&
+            Math.hypot(m.x - door.x, m.y - door.y) < YARD,
+        ).length + 1
+    if (gritted < GRITTED) return
+    this.paid.add(door)
+    // There was enough before, so somebody has been paid for this door.
+    if (gritted >= 2 * GRITTED) return
+    const coins = around.worked('grit')
+    around.say(`Danke fürs Streuen! +${coins} Taler`)
+    around.thank(door, 'Danke fürs Streuen!')
+  }
+
+  /** The place for a snowman in front of the player, if there is enough snow. */
+  get snowman(): Tree | null {
+    const { around } = this,
+      { man, map, marks } = around
+    if (!around.winter() || around.heaps().length < BALLS) return null
+    // In front of the player, or beside them where that would be on the road.
+    for (const [u, v] of [AHEAD[man.side], ...Object.values(AHEAD)])
+      for (const far of [1, 1.6]) {
+        const x = Math.round(man.x + u * 20 * far),
+          y = Math.round(man.y + v * 16 * far)
+        if (
+          map.edge(1, x, y) > 4 &&
+          fits(map, x, y) &&
+          !map.openWater(x, y) &&
+          !marks.near('snowman', x, y, 24)
+        )
+          return { x, y }
+      }
+    return null
+  }
+  build() {
+    const { around, snowman } = this
+    if (!snowman) return
+    around.marks.add(
+      'snowman',
+      snowman.x,
+      snowman.y,
+      Math.floor(this.random() * 3),
+    )
+    around.sound('find')
+    around.say('Fertig ist der Schneemann! Er bleibt einen Tag stehen.')
   }
 
   private show(text: string, thing: Thing) {
