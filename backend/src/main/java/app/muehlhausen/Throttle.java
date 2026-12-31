@@ -28,10 +28,11 @@ class Throttle {
         }
     }
 
-    void count(Object key) {
+    /** Returns whether the limit is reached now. */
+    boolean count(Object key) {
         counts.values().removeIf(this::isOver);
-        counts.compute(key, (k, count) -> count == null
-            ? new Count(1, System.nanoTime()) : new Count(count.times + 1, count.since));
+        return counts.compute(key, (k, count) -> count == null
+            ? new Count(1, System.nanoTime()) : new Count(count.times + 1, count.since)).times >= limit;
     }
 
     void forget(Object key) {
