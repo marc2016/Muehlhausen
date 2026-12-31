@@ -85,7 +85,12 @@ export class CampView {
       LOGS.forEach((log, n) =>
         add(`${who}log${n}`, logPart(), x + log.x, y + log.y),
       )
-      add(`${who}table`, tablePart(cooking), x + TABLE.x, y + TABLE.y)
+      add(
+        `${who}table`,
+        tablePart(cooking, camp.bare),
+        x + TABLE.x,
+        y + TABLE.y,
+      )
       if (cooking)
         add(
           `${who}steam`,

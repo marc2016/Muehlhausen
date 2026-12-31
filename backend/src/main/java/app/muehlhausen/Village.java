@@ -84,9 +84,9 @@ class Village extends TextWebSocketHandler {
         }
     }
 
-    /** A player's tent, where it stands, and whether the fire in front of it burns. The games know the kinds and colours. */
+    /** A player's tent, where it stands, whether the fire in front of it burns, and whether its table is without a stove. The games know the kinds and colours. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Camp(Double x, Double y, Integer tent, Integer colour, Boolean fire) {
+    record Camp(Double x, Double y, Integer tent, Integer colour, Boolean fire, Boolean bare) {
 
         boolean valid() {
             return Move.inRange(x) && Move.inRange(y) && tent != null && tent >= 0 && tent < 100

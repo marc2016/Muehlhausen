@@ -7,80 +7,102 @@ Defines what the map of Mühlhausen shows, where its data comes from and how pla
 ## Requirements
 
 ### Requirement: Map shows the real village
+
 The map SHALL show the streets, waters, woods, fields, railway and buildings of Mühlhausen at their real position, taken from OpenStreetMap, with one scale for the whole map.
 
 #### Scenario: Follow a known street
+
 - **WHEN** a player follows the Heerener Straße through the village
 - **THEN** the junctions come in the same order and at the same distances as in reality
 
 ### Requirement: Streets look like those of the village
+
 Village streets SHALL be asphalt, with room for two cars side by side, and SHALL show the traffic lights and zebra crossings that OpenStreetMap has at their real position.
 
 #### Scenario: Arrive at the railway bridge
+
 - **WHEN** a player follows the Heerener Straße to the railway bridge
 - **THEN** traffic lights stand on both sides of it
 
 ### Requirement: Heights are visible
+
 The map SHALL show where the ground rises and falls, and the player SHALL be able to read the height of the place.
 
 #### Scenario: Go up to the Hellweg
+
 - **WHEN** a player goes from the middle of the village to the south
 - **THEN** banks and light show the slope and the displayed height rises
 
 ### Requirement: Source is credited
+
 Wherever the map is shown, the game SHALL show "© OpenStreetMap contributors" with a link to the licence.
 
 #### Scenario: Open the map
+
 - **WHEN** the map is visible
 - **THEN** the credit is visible without any further step
 
 ### Requirement: Streets are usable by car
+
 Every street on the map SHALL be wide enough for a car, free of obstacles and connected to the other streets, unless its only connection lies outside the map.
 
 #### Scenario: Drive to another street
+
 - **WHEN** a car drives from the middle of the village to any other connected street
 - **THEN** it can get there without leaving the roads
 
 #### Scenario: Drive under the railway
+
 - **WHEN** a car follows the Heerener Straße to the railway bridge
 - **THEN** it passes below the tracks
 
 ### Requirement: Map is reproducible
+
 Building the map twice from the same data SHALL give the same files.
 
 #### Scenario: Rebuild the map
+
 - **WHEN** a developer runs the build script without changing data or script
 - **THEN** no file of the map changes
 
 ### Requirement: Player walks through the village
+
 The game SHALL let the player walk through the map and stop at buildings, water and other obstacles.
 
 #### Scenario: Walk into a house
+
 - **WHEN** the player walks against the wall of a house
 - **THEN** the character stops in front of it
 
 ### Requirement: Village is plausible
+
 Things on the map SHALL stand where they make sense: every house whose front is not hidden by another building SHALL have a free door with a path to the street wherever there is room for one, fences SHALL NOT cross each other, and traffic lights for opposing streets or for both sides of the railway bridge SHALL NOT be green at the same time.
 
 #### Scenario: Visit a house
+
 - **WHEN** a player follows the path from the street to a house
 - **THEN** it leads to the door, and neither a fence nor a tree is in the way
 
 #### Scenario: Wait at the railway bridge
+
 - **WHEN** the light on one side of the bridge is green
 - **THEN** the light on the other side is red
 
 ### Requirement: Football pitches have goals
+
 Every football pitch SHALL have a goal at both ends, in the direction of the pitch.
 
 #### Scenario: Walk into a goal
+
 - **WHEN** a player walks from the pitch into a goal
 - **THEN** the player gets through between the posts and is stopped by the net
 
 ### Requirement: Streams have a beginning
+
 A stream SHALL NOT begin or end on open ground: it SHALL begin at a spring, or lead through a pipe where it meets a road, unless it reaches other water or the edge of the map.
 
 #### Scenario: Follow a stream upwards
+
 - **WHEN** a player follows a stream up to its first point
 - **THEN** there is a spring, a pipe, other water or the edge of the map
 
@@ -128,82 +150,119 @@ In winter it SHALL snow in the village now and then, with pauses in between, and
 - **THEN** it does not snow
 
 ### Requirement: Village is decorated for Christmas
+
 From 1 December to 6 January the village SHALL have a Christmas tree near the start and lights on houses and in gardens.
 
 #### Scenario: Visit the village in Advent
+
 - **WHEN** a player starts the game on 10 December
 - **THEN** a Christmas tree with lights stands near the start and some houses have lights
 
 ### Requirement: Village celebrates New Year
+
 On 31 December and 1 January the village SHALL show fireworks, most of them in the first hour of the new year, and SHALL be dark in that night.
 
 #### Scenario: Midnight
+
 - **WHEN** the new year begins in Germany while someone plays
 - **THEN** many rockets burst over the village and the game wishes a happy new year
 
 ### Requirement: Streams look alive
+
 Streams SHALL show shallow and deep water, natural banks and a current that moves in the direction of the real stream.
 
 #### Scenario: Stand beside the Mühlbach
+
 - **WHEN** a player stands at the Mühlbach
 - **THEN** light drifts downstream over a bed with stones, between banks with plants
 
 ### Requirement: Bridges have sides
+
 Where a path or street crosses a stream with room on both sides, the bridge SHALL have a handrail or a wall on each side and stay passable.
 
 #### Scenario: Cross a footbridge
+
 - **WHEN** a player walks along a path over the Mühlbach
 - **THEN** the player gets across between two handrails
 
 ### Requirement: Buildings face their street
+
 Drives, parked cars and front paths SHALL be on the side of a building where its street is, and the other side SHALL face a garden that a player can enter.
 
 #### Scenario: Walk behind the houses of Heggeweg
+
 - **WHEN** a player walks along the south side of the houses south of Heggeweg
 - **THEN** there are terraces and gardens, and no garage doors, drives or cars
 
 ### Requirement: Turning circles are round
+
 A turning circle SHALL be round, with a planted island in the middle that a car can drive around.
 
 #### Scenario: Turn at the end of Heggeweg
+
 - **WHEN** a player drives to the end of Heggeweg
 - **THEN** the player can drive around an island with bushes
 
 ### Requirement: Hills are recognisable
+
 Slopes SHALL be shown by banks and by light and shade, on meadows and fields and on the mini map, and SHALL NOT block the way.
 
 #### Scenario: Walk up the Mühlhauser Berg
+
 - **WHEN** a player walks up the slope of the Mühlhauser Berg
 - **THEN** the player crosses one bank after another, and a board at the top shows the name and the height of the hill
 
 ### Requirement: Hedges look grown
+
 A hedge SHALL look like one plant from end to end, without lines between its pieces, and with an uneven top. Hedges in different places SHALL be of different kinds, and each kind SHALL suit the season.
 
 #### Scenario: Look at a garden
+
 - **WHEN** a player stands in front of a garden with a hedge
 - **THEN** the hedge goes on without seams, also around corners, and its height varies
 
 #### Scenario: Winter
+
 - **WHEN** the season is winter
 - **THEN** snow lies on top of the hedges, evergreen ones stay green and hornbeams keep their brown leaves
 
 ### Requirement: Trees suit their place
+
 Broad-leaved trees SHALL be of different kinds that fit where they stand, such as alders at the water, beeches and oaks in woods and fruit trees in gardens, and SHALL show the season of their kind.
 
 #### Scenario: Walk along the Mühlbach
+
 - **WHEN** a player walks along the Mühlbach
 - **THEN** mostly alders and ashes stand beside the water
 
+### Requirement: Streets are snowed over
+
+While it snows in winter, the paved streets SHALL slowly turn white, and SHALL stay so until they are cleared or it rains. This SHALL also hold for weather that an admin chose. All players SHALL see the same snow on the streets.
+
+#### Scenario: A long shower
+
+- **WHEN** it snows for some minutes and a street is not cleared
+- **THEN** more and more of the asphalt disappears under the snow
+
+#### Scenario: Come back from a house
+
+- **WHEN** a player leaves a house after some minutes of snow
+- **THEN** the streets are as white as for a player who stayed outside
+
 ### Requirement: A nest for storks
+
 The map SHALL have one pole with a stork nest on an open meadow near a stream.
 
 #### Scenario: Follow the stream
+
 - **WHEN** a player walks along the stream near the start
 - **THEN** a pole with a nest stands on the meadow
 
 ### Requirement: The dairy farm looks like one
+
 The farm in the Heerener Straße SHALL have the buildings that its aerial image shows, among them a round slurry tank, bunker silos and a cow barn, and SHALL have things of a farm in its yard.
 
 #### Scenario: Walk onto the farm
+
 - **WHEN** the player walks onto the yard from the Heerener Straße
 - **THEN** barns, slurry tank, silos, dung heap and bales stand around a yard of concrete

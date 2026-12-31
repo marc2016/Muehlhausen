@@ -1,6 +1,7 @@
 import { type Catch, isCatch } from '../gear/catches'
 import { type CampSaved, readCamp } from '../camp/camp'
 import { type Device, DEVICES } from '../gear/gear'
+import { readShop, type ShopSaved } from './goods'
 import { isFood, type Pantry } from './pantry'
 
 /** What is kept of a player's game between visits. */
@@ -28,6 +29,7 @@ export interface Game {
   treasures?: number[]
   /** Bait for the fishing rod. */
   worms?: number
+  shop?: ShopSaved
 }
 
 /** So many treasures are buried at the same time. */
@@ -94,5 +96,6 @@ export function readGame(value: unknown): Game | null {
       game.treasures.length === SLOTS &&
       game.treasures.every(isCount) && { treasures: [...game.treasures] }),
     ...(isCount(game.worms) && { worms: Math.min(MOST_WORMS, game.worms) }),
+    ...(game.shop && { shop: readShop(game.shop) }),
   }
 }

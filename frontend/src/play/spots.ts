@@ -72,12 +72,21 @@ export function besideStreets(
 }
 
 /** The place of every find; the kind is the number modulo the kinds. */
-export function findSpots(map: GameMap): Spot[] {
+export const findSpots = (map: GameMap) => scatter(map, FINDS.length * EACH)
+
+/** How many deposit bottles lie around on one day. */
+export const BOTTLES = 20
+/** Where they lie; every day in other places, but the same for everybody. */
+export const bottleSpots = (map: GameMap, day: number) =>
+  scatter(map, BOTTLES, (1 + (day % 10_000)) * 1000)
+
+/** Free places near the streets; another `first` number gives others. */
+function scatter(map: GameMap, count: number, first = 0): Spot[] {
   const spots: Spot[] = [],
     place = besideStreets(map, 101, 7, 21, (to) =>
       spots.every((s) => Math.hypot(s.x - to.x, s.y - to.y) > 20 * M),
     )
-  for (let n = 0; n < FINDS.length * EACH; n++) {
+  for (let n = first; n < first + count; n++) {
     const spot = place(n)
     // A number without a place would move the kinds of all that follow.
     if (!spot) break

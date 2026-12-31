@@ -181,7 +181,7 @@ class VillageTests {
         anna.send(move(14, 24, 2).replace("}", "," + gear));
         ben.await(m -> m.contains(gear));
 
-        String camp = "\"camp\":{\"x\":14.0,\"y\":2.5,\"tent\":2,\"colour\":4,\"fire\":true},\"pose\":4}";
+        String camp = "\"camp\":{\"x\":14.0,\"y\":2.5,\"tent\":2,\"colour\":4,\"fire\":true,\"bare\":true},\"pose\":4}";
         anna.send(move(15, 25, 2).replace("}", "," + camp));
         ben.await(m -> m.contains(camp));
 

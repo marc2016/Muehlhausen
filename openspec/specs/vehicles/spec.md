@@ -21,178 +21,227 @@ The game SHALL let a player on foot get into any car within reach, by key and by
 - **THEN** no button to get in is shown, or on touch screens it is dimmed
 
 ### Requirement: Player gets out again
+
 The game SHALL let the player leave the car. A moving car SHALL brake first, and the player SHALL never end up inside an obstacle.
 
 #### Scenario: Get out beside a wall
+
 - **WHEN** the player gets out and the driver's side stands against a wall
 - **THEN** the character appears on another side that is free
 
 ### Requirement: Cars drive like cars
+
 A car SHALL turn only while it moves, in a curve, SHALL be faster than walking and slower off the streets than on them, and SHALL be able to go backwards.
 
 #### Scenario: Turn around a corner
+
 - **WHEN** the player drives and chooses another direction
 - **THEN** the car follows a curve and is shown in the direction it points to
 
 #### Scenario: Opposite direction
+
 - **WHEN** the player chooses the direction behind the moving car
 - **THEN** it brakes and then goes backwards
 
 ### Requirement: Obstacles stop cars
+
 Buildings, fences, trees, water, other vehicles and the edge of the map SHALL stop a car, and the player SHALL always be able to drive away again.
 
 #### Scenario: Hit a house
+
 - **WHEN** a car drives against a house
 - **THEN** it stops there and can go back
 
 ### Requirement: Cars stand in the village
+
 Cars SHALL stand in car parks, in front of garages and near the place where the game starts, without blocking the streets.
 
 #### Scenario: Start the game
+
 - **WHEN** a player starts the game
 - **THEN** a car is only a few steps away
 
 ### Requirement: Player drives tractors
+
 The game SHALL have tractors that the player gets into like a car. They SHALL be slower than cars on streets and faster than cars on fields.
 
 #### Scenario: Cross a field
+
 - **WHEN** the player drives a tractor from a street onto a field
 - **THEN** it keeps most of its speed
 
 ### Requirement: Tractors pull trailers
+
 The player SHALL be able to hitch a trailer that stands behind the tractor and to unhitch it anywhere, by key and by button. A trailer SHALL follow the tractor on its drawbar and SHALL stop at obstacles like any vehicle.
 
 #### Scenario: Drive a curve
+
 - **WHEN** a tractor with a trailer turns
 - **THEN** the trailer turns later and takes the shorter way through the curve
 
 #### Scenario: Go backwards
+
 - **WHEN** the player drives backwards with a trailer
 - **THEN** the trailer goes in the chosen direction and does not fold up
 
 #### Scenario: Leave a trailer
+
 - **WHEN** the player unhitches the trailer and drives away
 - **THEN** it stays there and can be hitched again
 
 ### Requirement: Player rides bicycles and skateboards
+
 The game SHALL have bicycles and skateboards that the player gets on and off like a vehicle, and the player SHALL stay visible on them. On streets both SHALL be faster than walking and slower than a car.
 
 #### Scenario: Ride a bicycle
+
 - **WHEN** the player gets on a bicycle and rides
 - **THEN** the character sits on it and the pedals turn
 
 #### Scenario: Turn around
+
 - **WHEN** the player chooses the opposite direction on a bicycle
 - **THEN** it turns around instead of going backwards
 
 ### Requirement: Skateboard can jump
+
 The player SHALL be able to jump with a skateboard by key and by button, and SHALL NOT get off in the air.
 
 #### Scenario: Jump
+
 - **WHEN** the player presses the space bar on a skateboard
 - **THEN** the skateboard and the character leave the ground for a moment while the shadow stays on it
 
 ### Requirement: Player drives combine harvesters
+
 The game SHALL have combine harvesters on the corn fields that the player gets into like a car. They SHALL be the slowest vehicles with an engine, SHALL keep most of their speed on fields and SHALL reap the corn while their header is down.
 
 #### Scenario: Drive over a field
+
 - **WHEN** the player drives a combine harvester with its header down
 - **THEN** its reel turns, stubble and a row of straw stay behind it, and the reel stands still again when the machine stops
 
 ### Requirement: Player drives buses
+
 The game SHALL have buses that the player gets into like a car, one of them at a bus stop. They SHALL be slower than cars and need more room to turn.
 
 #### Scenario: Drive a bus
+
 - **WHEN** the player gets into the bus at the stop and drives
 - **THEN** it takes wide curves and is slower than a car
 
 ### Requirement: Player drives fire engines
+
 The game SHALL have fire engines that the player gets into like a car, one of them at the station of the volunteer fire brigade. The player SHALL be able to switch the blue lights by key and by button, and other players SHALL see them.
 
 #### Scenario: Switch the blue lights on
+
 - **WHEN** the player presses L or the button in a fire engine
 - **THEN** its two blue lights flash in turn until they are switched off
 
 #### Scenario: Leave with blue lights
+
 - **WHEN** the player gets out while the blue lights are on
 - **THEN** they go on flashing
 
 ### Requirement: Tractors work with implements
+
 The game SHALL have a plough, a disc harrow, a seed drill, a sprayer, a slurry tanker, a manure spreader, a mower, a rake, a round baler and a loader wagon, which are hitched like trailers.
 
 #### Scenario: Hitch a plough
+
 - **WHEN** the player backs up to the plough and hitches it
 - **THEN** it follows the tractor and is ready for work
 
 ### Requirement: Machines are lowered or unfolded for work
+
 The player SHALL be able to start and stop the work of a machine by key and by button. A wide machine SHALL be folded on the road and SHALL unfold only where there is room.
 
 #### Scenario: Unfold beside a wall
+
 - **WHEN** the player unfolds the mower and a wall is in the way
 - **THEN** it stays folded
 
 #### Scenario: Leave a machine
+
 - **WHEN** the player unhitches an unfolded machine
 - **THEN** it folds up
 
 ### Requirement: Player drives more farm machines
+
 The game SHALL have a large tractor that pulls the same implements, a forage harvester, a beet harvester and a telescopic loader.
 
 #### Scenario: Harvest beets
+
 - **WHEN** the player drives the beet harvester over a beet field
 - **THEN** the beets are gone behind it
 
 ### Requirement: Player drives emergency vehicles
+
 The game SHALL have a patrol car, a police van, an ambulance and a car of the emergency doctor, spread over the village. They SHALL have blue lights and a siren that work like those of a fire engine.
 
 #### Scenario: Drive with blue lights
+
 - **WHEN** the player gets into the ambulance and presses L or the button
 - **THEN** its blue lights flash in turn until they are switched off
 
 ### Requirement: Player flies helicopters
+
 The game SHALL have a police helicopter and a rescue helicopter that the player gets into like a car. In the air nothing on the ground SHALL be in their way, and they SHALL stay over the map.
 
 #### Scenario: Fly over a house
+
 - **WHEN** the player takes off by key, by button or by pushing a direction, and flies towards a house
 - **THEN** the helicopter flies over it and its shadow falls below it
 
 #### Scenario: Seen by others
+
 - **WHEN** another player flies a helicopter
 - **THEN** it is shown in the air with its rotor turning
 
 ### Requirement: Helicopters land only where there is room
+
 A helicopter SHALL land only where all the ground below it is free, and nobody SHALL get out in the air.
 
 #### Scenario: Land on a roof
+
 - **WHEN** the player wants to land or get out above a house
 - **THEN** the helicopter stays in the air and the button says that there is no room
 
 #### Scenario: Land on a meadow
+
 - **WHEN** the player presses E above a free meadow
 - **THEN** the helicopter lands and the player gets out
 
 #### Scenario: Player is gone in the air
+
 - **WHEN** a player leaves the game while they fly
 - **THEN** the helicopter stands on its pad again
 
 ### Requirement: Player drives go-karts
+
 The game SHALL have go-karts that the player gets into like a car and stays visible in. They SHALL turn more tightly than a car and SHALL be slow on open ground.
 
 #### Scenario: Drive a go-kart
+
 - **WHEN** the player gets into a go-kart and drives
 - **THEN** the character sits in it with a helmet on
 
 ### Requirement: Tow trucks take cars away
+
 The game SHALL have tow trucks that pull a car, a patrol car or a go-kart from behind onto their bed, by key and by button, carry it and put it down elsewhere. The truck SHALL stand still meanwhile, and the action SHALL be offered only where the bed and the car have room.
 
 #### Scenario: Load a car
+
 - **WHEN** the player backs up to a parked car, stops and presses F or the button
 - **THEN** the bed comes down, a rope pulls the car up, and the bed goes back with the car on it
 
 #### Scenario: Put a car down
+
 - **WHEN** the player stops elsewhere with a loaded car and presses F or the button
 - **THEN** the car stands on the ground behind the truck and can be driven again
 
 #### Scenario: No room
+
 - **WHEN** a wall is between the truck and the car
 - **THEN** loading is not offered

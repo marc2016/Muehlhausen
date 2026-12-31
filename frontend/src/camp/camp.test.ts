@@ -4,7 +4,7 @@ import type { GameMap } from '../map/map'
 import type { Walker } from '../map/player'
 import { SPRINT, Stamina } from '../map/stamina'
 import { type Game, newGame, readGame } from '../play/game'
-import { fillBasket, FOODS } from '../play/pantry'
+import { addFood, FOODS } from '../play/pantry'
 import {
   BURNS,
   type Camp,
@@ -121,7 +121,7 @@ test('the fire takes wood, burns for a while, and trees nearby have more', () =>
 })
 
 test('food let go in time is perfect, and later it is burnt', () => {
-  fillBasket(game)
+  addFood(game, 'marshmallows', 2)
   camping.make('marshmallow')
   expect(camping.pose).toBe(POSES.roast)
   holding = true
@@ -149,7 +149,8 @@ test('food let go in time is perfect, and later it is burnt', () => {
 })
 
 test('whoever walks away or stops loses no food', () => {
-  fillBasket(game)
+  addFood(game, 'milk', 2)
+  addFood(game, 'cocoa', 2)
   camping.make('hotCocoa')
   wait(1)
   man.x += 10
@@ -219,4 +220,13 @@ test('rest makes sprinting last twice as long', () => {
   const rested = new Stamina()
   rested.rest(60)
   expect(lasts(rested) / lasts(new Stamina())).toBeCloseTo(2, 1)
+})
+
+test('without a stove from the shop the table is empty', () => {
+  camping.pitch()
+  expect(camping.own!.bare).toBe(true)
+  camping.open()
+  expect(said.at(-1)).toContain('Dorfladen')
+  game.shop = { spent: 65, gear: ['tent', 'stove'], bottles: 0 }
+  expect(camping.own!.bare).toBeUndefined()
 })
