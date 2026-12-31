@@ -31,11 +31,12 @@ import tools.jackson.databind.json.JsonMapper;
 class Village extends TextWebSocketHandler {
 
     /** What a client sends when its player moved. */
-    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Boolean jump) {
+    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump) {
 
         boolean valid() {
             return "move".equals(type) && inRange(x) && inRange(y) && side != null && side >= 0 && side <= 3
-                && (ride == null || ride.valid()) && (gear == null || gear.valid());
+                && (ride == null || ride.valid()) && (gear == null || gear.valid())
+                && (camp == null || camp.valid()) && (pose == null || pose >= 0 && pose < 100);
         }
 
         /** The server knows no map, only that no map is larger than this. */
@@ -82,11 +83,21 @@ class Village extends TextWebSocketHandler {
         }
     }
 
+    /** A player's tent, where it stands, and whether the fire in front of it burns. The games know the kinds and colours. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Camp(Double x, Double y, Integer tent, Integer colour, Boolean fire) {
+
+        boolean valid() {
+            return Move.inRange(x) && Move.inRange(y) && tent != null && tent >= 0 && tent < 100
+                && colour != null && colour >= 0 && colour < 100;
+        }
+    }
+
     record Welcome(String type, int id) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Boolean jump) {
+    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump) {
     }
 
     record Players(String type, List<Position> players) {
@@ -166,7 +177,8 @@ class Village extends TextWebSocketHandler {
             return;
         }
         player.lastHeard = System.nanoTime();
-        player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride(), move.gear(), move.jump());
+        player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride(), move.gear(),
+            move.camp(), move.pose(), move.jump());
     }
 
     @Override

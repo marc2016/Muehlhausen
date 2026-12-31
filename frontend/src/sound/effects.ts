@@ -30,6 +30,15 @@ const ring = (kit: Kit, after: number) => {
     tone(kit, { after, long: 0.7, volume, pitch: [hertz] })
 }
 
+/** What the guitar at the campfire plays: C, G, A minor and F, each twice. */
+const CHORDS = [
+  [131, 196, 262, 330, 392],
+  [98, 196, 247, 294, 392],
+  [110, 165, 262, 330, 440],
+  [87, 175, 262, 349, 440],
+]
+let chords = 0
+
 /** Everything that sounds once. Each entry is a recipe of tones and noise. */
 export const EFFECTS = {
   /* Steps */
@@ -74,6 +83,57 @@ export const EFFECTS = {
   wood: (kit) => {
     tone(kit, { long: 0.09, volume: 0.45, pitch: [240 * vary(0.08), 120] })
     hiss(kit, { long: 0.04, volume: 0.15, filter: 'lowpass', hertz: [900] })
+  },
+
+  /* At a camp */
+  pitch: (kit) => {
+    for (const after of [0, 0.18, 0.36])
+      tone(kit, { after, long: 0.07, volume: 0.3, pitch: [900, 500] })
+    hiss(kit, {
+      long: 0.5,
+      rise: 0.1,
+      volume: 0.25,
+      filter: 'lowpass',
+      hertz: [1400, 500],
+    })
+  },
+  crackle: (kit) => {
+    for (let i = 0; i < 3; i++)
+      hiss(kit, {
+        after: Math.random() * 0.25,
+        long: 0.02 + Math.random() * 0.03,
+        volume: 0.2 + Math.random() * 0.25,
+        filter: 'bandpass',
+        hertz: [1500 + Math.random() * 2500],
+      })
+    hiss(kit, {
+      long: 0.4,
+      rise: 0.15,
+      volume: 0.1,
+      filter: 'lowpass',
+      hertz: [500],
+    })
+  },
+  hiss: (kit) =>
+    hiss(kit, {
+      long: 0.7,
+      rise: 0.02,
+      volume: 0.35,
+      filter: 'highpass',
+      hertz: [3000, 1200],
+    }),
+  strum: (kit) => {
+    const chord = CHORDS[Math.floor(chords++ / 2) % CHORDS.length]
+    chord.forEach((hertz, i) =>
+      tone(kit, {
+        after: i * 0.03,
+        long: 1.1,
+        volume: 0.12,
+        type: 'triangle',
+        pitch: [hertz],
+        dull: 2200,
+      }),
+    )
   },
 
   /* Doors and vehicles */
