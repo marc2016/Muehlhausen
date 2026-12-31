@@ -90,7 +90,7 @@ check "/api/play greets the player" "$(grep -ac '"type":"welcome"' <<<"$greeting
 
 echo "Saved games"
 save=(curl --silent --noproxy 127.0.0.1 --max-time 15 -H 'Save-Code: SMKETESTSMKETEST' "$base/api/save")
-check "a game can be saved" "$("${save[@]}" -X PUT -d '{"smoke":"yes"}' -o /dev/null -w '%{http_code}')" "204"
+check "a game can be saved" "$("${save[@]}" -X PUT -H 'Content-Type: application/json' -d '{"smoke":"yes"}' -o /dev/null -w '%{http_code}')" "204"
 "${compose[@]}" up --detach --wait --no-build --force-recreate backend >/dev/null 2>&1 || true
 # The frontend may remember the old container's address for ten seconds.
 for _ in {1..15}; do
