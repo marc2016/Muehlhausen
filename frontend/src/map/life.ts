@@ -1,4 +1,4 @@
-import { Frog, type Home, homes } from './animals'
+import { Animal, Frog, type Home, homes } from './animals'
 import type { Canvas } from './art'
 import { bubble, type Car, Creature, seenFrom } from './creatures'
 import { type GameMap, type Item, M } from './map'
@@ -77,6 +77,19 @@ export class Life {
   /** The pictures of all who are awake, and of what they say. */
   view(): Item[] {
     return this.creatures.flatMap((c) => (c.gone ? [] : this.items(c)))
+  }
+
+  /** The nearest animal that the player can pet from here. */
+  pettable(man: Walker): Animal | undefined {
+    let best: Animal | undefined
+    for (const c of [...this.awake.values()].flat())
+      if (
+        c instanceof Animal &&
+        c.canBePetted(man) &&
+        (!best || c.distance(man) < best.distance(man))
+      )
+        best = c
+    return best
   }
 
   /** Lets new passers-by start at street corners, out of view once the map is open. */

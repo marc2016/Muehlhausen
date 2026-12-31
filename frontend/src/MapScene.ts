@@ -354,6 +354,8 @@ export class MapScene extends Scene {
         label: this.verb(),
         run: () => this.act(),
       })
+    if (!fleet.driven && this.life.pettable(man))
+      list.push({ label: 'Streicheln', run: () => this.pet() })
     this.hud!.actions(list)
   }
 
@@ -380,7 +382,12 @@ export class MapScene extends Scene {
 
   private act() {
     if (this.fleet.driven) this.fleet.stop()
-    else this.enter()
+    else if (this.fleet.near(this.man)) this.enter()
+    else this.pet()
+  }
+
+  private pet() {
+    this.life.pettable(this.man)?.pet(this.man)
   }
 
   private enter() {
@@ -416,7 +423,7 @@ export class MapScene extends Scene {
     }
     return touch
       ? 'Finger ziehen zum Laufen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. E: einsteigen. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. E: einsteigen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 
 import { Cat, Cow, Dog, Frog, homes } from './animals'
-import type { Car } from './creatures'
+import { type Car, HEART } from './creatures'
 import { Life } from './life'
 import { corners, Passer } from './passers'
 import { GameMap, M, type Thing, type World } from './map'
@@ -371,4 +371,66 @@ test('a car stops in front of a cow that cannot get away', () => {
   car.speed = -50
   life.update(1 / 30, man, { x: 0, y: 0, w: 96 * M, h: 96 * M }, car)
   expect(car.speed).toBe(-50)
+})
+
+test('a dog, a cat and a cow stay and show a heart when they are petted', () => {
+  const map = village()
+  for (const Kind of [Dog, Cat, Cow]) {
+    const one = new Kind(map, numbers(), at(40, 55), 0),
+      man = at(42, 55),
+      { x, y } = one
+    expect(one.canBePetted(man)).toBe(true)
+    one.pet(man)
+    expect(man.side).toBe(1)
+    pass(one, 2, man)
+
+    expect(one.words).toBe(HEART)
+    expect([one.x, one.y]).toEqual([x, y])
+    pass(one, 1, man)
+    expect(one.words).not.toBe(HEART)
+  }
+})
+
+test('a petted animal goes on when the player leaves', () => {
+  const dog = new Dog(village(), numbers(), at(40, 55), 0)
+  dog.pet(at(42, 55))
+  pass(dog, 60)
+
+  expect(dog.distance(at(40, 55))).toBeGreaterThan(0)
+})
+
+test('a frog cannot be petted', () => {
+  const frog = new Frog(village(), numbers(), at(40, 79), 0)
+
+  expect(frog.canBePetted(at(40, 79))).toBe(false)
+})
+
+test('a cat comes to someone who stands still and trusts after petting', () => {
+  const cat = new Cat(village(), numbers(), at(40, 55), 0),
+    man = at(46, 55)
+  pass(cat, 6, man)
+  expect(cat.canBePetted(man)).toBe(true)
+
+  // Someone new who walks up is not trusted.
+  const shy = new Cat(village(), numbers(), at(40, 55), 0),
+    walker = at(43, 55)
+  pass(shy, 1, walker, () => (walker.x += 0.1))
+  expect(shy.distance(walker)).toBeGreaterThan(4 * M)
+
+  cat.pet(man)
+  pass(cat, 3, man)
+  const { x, y } = cat
+  pass(cat, 0.5, man, () => (man.y += 0.1))
+  expect(cat.distance({ x, y })).toBeLessThan(M)
+})
+
+test('only an animal within reach is offered for petting', () => {
+  const map = village({ barriers: [['pasture', fence]] }),
+    { life, man } = live(map, 1, 41, 58),
+    cow = life.creatures.find((c) => c instanceof Cow)!
+  Object.assign(man, { x: cow.x + 20, y: cow.y })
+  expect(life.pettable(man)).toBeInstanceOf(Cow)
+
+  Object.assign(man, { x: 2 * M, y: 2 * M })
+  expect(life.pettable(man)).toBeUndefined()
 })
