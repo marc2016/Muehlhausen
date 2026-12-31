@@ -12,6 +12,8 @@ const RULES = {
   cleared: { life: 2 * HOUR, most: 40 },
   flower: { life: 7 * 24 * HOUR, most: 20 },
   tree: { life: 365 * 24 * HOUR, most: 20 },
+  /** A toy in a stream; it drifts, so many may start in one place. */
+  toy: { life: 15 * MINUTE, most: 8 },
 } as const
 export type MarkKind = keyof typeof RULES
 
@@ -22,7 +24,7 @@ export const HOLE = 16
 export interface Mark {
   id: number
   kind: MarkKind
-  /** Which flower or tree was planted. */
+  /** Which flower or tree was planted, or which toy it is. */
   sort: number
   x: number
   y: number
@@ -139,7 +141,11 @@ export class Marks {
         ? { ...planted, again: true, id: this.next--, born: this.now() }
         : { id: this.next--, kind, sort, x, y, born: this.now() }
     if (planted) marks.delete(planted.id)
-    else if (here.some((m) => m.kind === kind && near(m, x, y, SAME))) return
+    else if (
+      kind !== 'toy' &&
+      here.some((m) => m.kind === kind && near(m, x, y, SAME))
+    )
+      return
     if (kind === 'flower' || kind === 'tree')
       for (const m of here)
         if (m.kind === 'hole' && near(m, x, y, HOLE)) marks.delete(m.id)
