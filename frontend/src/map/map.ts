@@ -3,6 +3,7 @@ import { covers, type Place, seatsAt } from '../camp/camp'
 import { grow, hedge, type Piece } from './hedges'
 import type { Lamp } from './darkness'
 import { isPine, treeAt } from './flora'
+import { FARM, type FarmLook, farmBuilding } from './farm'
 import { species } from './foliage'
 import { reduce } from './reduce'
 import {
@@ -60,7 +61,7 @@ export const CHUNK = 128
 /** Metres of height between two banks. */
 const RISE = 3
 /** Ground without grass, on which no banks are drawn. */
-const BARE = new Set(['yard', 'gravel', 'sand', 'pitch'])
+const BARE = new Set(['yard', 'concrete', 'gravel', 'sand', 'pitch'])
 
 /** An x and a y in metres. */
 export type Point = [number, number]
@@ -91,6 +92,8 @@ export interface Building {
   /** The street is behind the building; the side that one sees faces the garden. */
   back?: number
   solar?: number
+  /** What it is on the farm, if it does not look like others of its form. */
+  look?: FarmLook
 }
 
 /** What build_map.py writes to world.json. All positions are in metres. */
@@ -106,6 +109,8 @@ export interface World {
   land: string[]
   buildings: Building[]
   things: Thing[]
+  /** Animals with a place of their own, such as those on the farm. */
+  animals?: [string, number, number][]
   barriers: [string, Point[]][]
   rails: Point[][]
   railBridges: Point[]
@@ -176,7 +181,8 @@ let NOTHING: Canvas | undefined
 const LATE = { x: 0, y: 0, dx: 0, ov: 0 }
 
 /** Does it have the windows of a house? Sheds and most barns do not. */
-const isHouse = ({ form, w, wing }: Building) =>
+const isHouse = ({ form, w, wing, look }: Building) =>
+  !look &&
   form !== 'garage' &&
   form !== 'halle' &&
   !(form === 'scheune' && w * M >= 92 && w * M < 190 && !wing)
@@ -261,6 +267,17 @@ export class GameMap {
         culvert: [1.6, 0.8],
         culvert_back: [1.6, 0.8],
         bench: [1.8, 0.6],
+        feed_silo: [1.4, 1.4],
+        calf_hutch: [1, 1.2],
+        wrapped_bales: [2.4, 1.4],
+        straw_bales: [2, 1.2],
+        water_tank: [1.2, 1],
+        wheelbarrow: [1, 0.6],
+        milk_cans: [1, 0.6],
+        pallets: [1.4, 1],
+        kennel: [1.2, 1],
+        trough: [1.8, 0.8],
+        hay_rack: [1.8, 1],
       }[t[0]] || [0.3, 0.6]
       if (
         ![
@@ -598,6 +615,11 @@ export class GameMap {
           : ['#b7b2a8', '#c5c0b6', '#98938a'],
       ),
       kerb = list(win ? ['#eef4fb', '#9fb0c6'] : ['#d5d1c7', '#8b877f'])
+    const co = list(
+      win
+        ? ['#dbe4ee', '#e9f0f7', '#b9c6d6', '#c9b783', '#ccd7e4']
+        : ['#b4afa4', '#beb9ae', '#98938a', '#d2b25c', '#a69f90'],
+    )
     const ba = list(['#a39a8e', '#b5ac9f', '#877e74'])
     const forest = win
       ? G
@@ -1011,6 +1033,22 @@ export class GameMap {
                   : h > 0.92 || Fn[I] > 0.6
                     ? P[2]
                     : P[0]
+          } else if (v === 'concrete') {
+            // Slabs of five metres, with tracks of tyres and lost straw
+            const m = hash(X >> 2, Y >> 1, 46),
+              joint = X % 80 < 1 || Y % 80 < 1,
+              dirt = Fn[I] > 0.58
+            k = joint
+              ? co[2]
+              : !win && m < (dirt ? 0.05 : 0.012)
+                ? co[3]
+                : h < 0.08
+                  ? co[1]
+                  : h > 0.95
+                    ? co[2]
+                    : dirt
+                      ? co[4]
+                      : co[0]
           } else if (v === 'gravel') {
             const m = hash(X >> 1, Y >> 1, 32)
             k = m < 0.12 ? ba[2] : h < 0.22 ? ba[1] : ba[0]
@@ -1415,6 +1453,7 @@ export class GameMap {
         yard: path[0],
         sand: winter ? green[0] : '#ecd69a',
         gravel: '#a39a8e',
+        concrete: winter ? green[0] : '#b0aba0',
       },
       colours = this.world.land.map((name) =>
         rgb(plain[name] ?? (winter ? undefined : CROPS[name]?.[0]) ?? green[0]),
@@ -1680,6 +1719,7 @@ export class GameMap {
   }
   building(b: Building, i: number) {
     return this.sprite('b' + i, () => {
+      if (b.look) return farmBuilding(b, this.season === 'winter')
       const w = b.w * M,
         h = b.h * M,
         sn = this.season === 'winter',
@@ -1790,10 +1830,14 @@ export class GameMap {
       return this.sprite(kind + more, () => summit(more as string[], sn))
     if (kind === 'street_sign')
       return this.sprite(kind + more, () => streetSign(more as string[]))
-    if (PROPS[kind] || SIGNS[kind])
+    if (PROPS[kind] || SIGNS[kind] || FARM[kind])
       return this.sprite(kind, () => {
         const [c, g] = mk(60, 72),
-          [w, h] = (PROPS[kind] || SIGNS[kind])(g, SEASONS[this.season], sn),
+          [w, h] = (PROPS[kind] || SIGNS[kind] || FARM[kind])(
+            g,
+            SEASONS[this.season],
+            sn,
+          ),
           [d, q] = mk(w, h)
         put(q, c, 0, 0)
         return { c: outline(d, '#2f2a20'), dx: (w >> 1) + 1 }
@@ -1988,7 +2032,7 @@ export class GameMap {
   /** The door of a home right in front of this point. */
   door(x: number, y: number) {
     for (const o of this.between(y - 8, y)) {
-      if (!('b' in o) || o.b.form !== 'haus') continue
+      if (!('b' in o) || (o.b.form !== 'haus' && o.b.look !== 'cows')) continue
       const { b, i } = o,
         door = doorsOf(b).findIndex((d) => Math.abs(b.x * M + d - x) < 7),
         named = this.world.places.some(

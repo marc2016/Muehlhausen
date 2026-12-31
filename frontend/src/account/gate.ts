@@ -1,5 +1,6 @@
 import { sheet } from '../sheet'
 import { addAddress, register, session, signIn } from './account'
+import { canUsePasskeys, signInWithPasskey } from './passkey'
 
 /** Accounts from before there were addresses are asked for theirs. */
 type Step = 'signIn' | 'register' | 'address'
@@ -34,6 +35,9 @@ const FORM = `
       <button type="button" class="gate-other"></button>
       <button type="button" class="notes-close">Zurück</button>
     </div>
+    <div class="notes-row gate-passkey">
+      <button type="button">Mit Passkey anmelden</button>
+    </div>
     <p class="notes-state" role="status"></p>
     <p class="gate-forgotten" hidden><a href="/konto/">Passwort vergessen?</a></p>
   </form>`
@@ -57,7 +61,8 @@ export function openGate(entered: () => void, closed: () => void) {
     address = find<HTMLInputElement>('[name=address]'),
     news = find<HTMLInputElement>('[name=news]'),
     send = find<HTMLButtonElement>('.notes-row button'),
-    other = find<HTMLButtonElement>('.gate-other')
+    other = find<HTMLButtonElement>('.gate-other'),
+    passkey = find<HTMLButtonElement>('.gate-passkey button')
   panel.classList.add('gate')
   let step: Step
   const turn = (to: Step) => {
@@ -83,6 +88,7 @@ export function openGate(entered: () => void, closed: () => void) {
       !isNew && !isAddress
     find('.gate-stored').hidden = !isNew
     find('.gate-why').hidden = !isAddress
+    find('.gate-passkey').hidden = step !== 'signIn' || !canUsePasskeys()
     find('.gate-forgotten').hidden = step !== 'signIn' || !session.mail
     say(
       step !== 'signIn' || session.registration
@@ -93,20 +99,11 @@ export function openGate(entered: () => void, closed: () => void) {
     setTimeout(() => (step === 'signIn' ? name : address).focus())
   }
   other.onclick = () => turn(step === 'register' ? 'signIn' : 'register')
-  form.onsubmit = async (event) => {
-    event.preventDefault()
-    send.disabled = true
+  const enter = async (work: () => Promise<void>) => {
+    send.disabled = passkey.disabled = true
     say('Einen Moment ...')
     try {
-      if (step === 'register')
-        await register(
-          name.value,
-          password.value,
-          address.value.trim(),
-          news.checked,
-        )
-      else if (step === 'signIn') await signIn(name.value, password.value)
-      else await addAddress(address.value.trim(), news.checked)
+      await work()
       if (mustAsk()) turn('address')
       else {
         panel.remove()
@@ -116,8 +113,23 @@ export function openGate(entered: () => void, closed: () => void) {
     } catch (error) {
       say((error as Error).message)
     }
-    send.disabled = false
+    send.disabled = passkey.disabled = false
   }
+  form.onsubmit = (event) => {
+    event.preventDefault()
+    void enter(() => {
+      if (step === 'register')
+        return register(
+          name.value,
+          password.value,
+          address.value.trim(),
+          news.checked,
+        )
+      if (step === 'signIn') return signIn(name.value, password.value)
+      return addAddress(address.value.trim(), news.checked)
+    })
+  }
+  passkey.onclick = () => enter(signInWithPasskey)
   document.body.append(panel)
   turn(session.account ? 'address' : 'signIn')
   return panel

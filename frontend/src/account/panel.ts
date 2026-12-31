@@ -9,6 +9,7 @@ import {
   session,
   signOut,
 } from './account'
+import { passkeyForm } from './passkey-form'
 
 const ACCOUNT = `
   <h2></h2>
@@ -27,6 +28,9 @@ const ACCOUNT = `
   <p class="notes-state" role="status"></p>
   <details class="account-mail">
     <summary>E-Mail-Adresse</summary>
+  </details>
+  <details class="account-passkeys">
+    <summary>Passkeys</summary>
   </details>
   <details>
     <summary>Passwort ändern</summary>
@@ -107,6 +111,7 @@ export function openAccount(account: Account, farewell: Farewell) {
   manage.onclick = () => window.open('/admin/', 'muehlhausen-admin')
 
   find('.account-mail').append(addressForm())
+  find('.account-passkeys').append(passkeyForm())
 
   const leave = find<HTMLButtonElement>('.account-leave')
   leave.onclick = () =>
@@ -120,7 +125,9 @@ export function openAccount(account: Account, farewell: Farewell) {
   const [name, old, fresh] = submit('.account-password', async () => {
     await changePassword(old.value, fresh.value)
     old.value = fresh.value = ''
-    say('Das Passwort ist geändert. Andere Geräte sind abgemeldet.')
+    say(
+      'Das Passwort ist geändert. Andere Geräte sind abgemeldet, deine Passkeys gelten weiter.',
+    )
   })
   name.value = account.name
 

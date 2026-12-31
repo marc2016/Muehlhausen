@@ -35,7 +35,7 @@ OUT = HERE.parent.parent / "frontend" / "public" / "map"
 GROUND = ["grass", "lawn", "meadow", "forest", "wheat", "maize", "beet", "furrow", "soil", "yard", "pitch", "sand",
           "gravel", "water", "path", "track", "sidewalk", "planks", "paving", "asphalt", "main_road"]
 G = {name: i for i, name in enumerate(GROUND)}
-LAND = ["grass", "meadow", "forest", "wheat", "maize", "beet", "furrow", "yard", "pitch", "sand", "gravel"]
+LAND = ["grass", "meadow", "forest", "wheat", "maize", "beet", "furrow", "yard", "pitch", "sand", "gravel", "concrete"]
 CROPS = ["", "wheat", "maize", "beet", "furrow"]  # numbers in source/fields.png
 GREEN = {G[n] for n in ("grass", "lawn", "meadow", "forest")}
 ROAD = {G[n] for n in ("track", "paving", "asphalt", "main_road")}
@@ -398,7 +398,34 @@ def land_cover(rails):
     sow(land, LAND, 2)
     for g, _ in rails:
         land[fine(g.buffer(3.2))] = LAND.index("grass")
+    land[fine(shapely.Polygon(farm()["concrete"]))] = LAND.index("concrete")
+    land[fine(shapely.Polygon(farm()["garden"]))] = LAND.index("grass")
     return land
+
+
+def farm():
+    """The dairy farm in the Heerener Straße, which was drawn after the aerial images by hand."""
+    return json.loads((HERE / "source" / "farm.json").read_text())
+
+
+def rebuild_farm(buildings, things, taken):
+    """Give the buildings of the farm their shape and fill its yard.
+
+    This comes last, so that nothing else on the map moves when the farm changes."""
+    plan = farm()
+    for change in plan["buildings"]:
+        (b,) = [b for b in buildings if [b["x"], b["y"]] == change["at"]]
+        b.update({k: v for k, v in change.items() if k != "at"})
+        if b.get("look") == "slurry":
+            b.pop("door", None)
+    plain = {"form": "halle", "wall": "grau", "floors": 1, "shape": "flat", "ridge": "front"}
+    buildings += [plain | b for b in plan["new"]]
+    for b in buildings:
+        if b.get("look"):
+            taken[b["y"]:b["y"] + b["h"], b["x"]:b["x"] + b["w"]] = True
+    things[:] = [t for t in things if not any(x0 < t[1] < x1 and y0 < t[2] < y1 for x0, y0, x1, y1 in plan["clear"])]
+    things += plan["things"]
+    return plan["animals"]
 
 
 def rectangles(mask):
@@ -1438,6 +1465,7 @@ def build():
 
     lookouts(ground, taken, things, on_foot(start, taken, barriers))
     tree = tree_place(ground, taken, things, barriers, buildings, start)
+    animals = rebuild_farm(buildings, things, taken)
 
     frame = shapely.box(-20, -20, WIDTH + 20, HEIGHT + 20)
     names, main, through = {}, [], []
@@ -1453,7 +1481,7 @@ def build():
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
         "start": {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "railBridges": bridges,
-        "mainRoads": main, "throughRoads": through, "zebras": zebras, "drains": drains(roads), "lowest": LOW, "lights": lights, "pitches": pitches(), "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things,
+        "mainRoads": main, "throughRoads": through, "zebras": zebras, "drains": drains(roads), "lowest": LOW, "lights": lights, "pitches": pitches(), "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things, "animals": animals,
     }
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()

@@ -22,11 +22,15 @@ The player SHALL enter a house by walking into its front door, without a further
 - **THEN** the player stays outside
 
 ### Requirement: Homes are open, other buildings are closed
-Every house with a visible front door SHALL be open to the player. Garages, barns, halls and named public buildings SHALL stay closed.
+Every house with a visible front door SHALL be open to the player. The cow barn of the dairy farm SHALL be open, too. Garages, other barns, halls and named public buildings SHALL stay closed.
 
 #### Scenario: Walk against a garage
 - **WHEN** the player walks against the gate of a garage
 - **THEN** the character stops in front of it
+
+#### Scenario: Visit the cows
+- **WHEN** the player walks into the open gate of the cow barn
+- **THEN** the inside of the barn appears, with the player in the alley between the cows
 
 ### Requirement: Interiors are made up
 The inside of a house SHALL be invented and SHALL NOT show names or other details of the people who live there in reality.
