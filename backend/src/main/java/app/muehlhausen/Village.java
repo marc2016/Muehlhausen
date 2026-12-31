@@ -198,6 +198,9 @@ class Village extends TextWebSocketHandler {
         volatile long lastChange = System.nanoTime() - CHANGE_NANOS;
         /** The messages since then. Only the connection's own thread counts them. */
         long countedSince = lastHeard;
+        /** The list of positions this player got last, and when. Only the scheduler's thread uses them. */
+        List<Position> got = List.of();
+        long gotAt;
         int messages;
         /** And the kicks among them. */
         int kicks;
@@ -249,6 +252,10 @@ class Village extends TextWebSocketHandler {
     private static final int SEND_BUFFER_BYTES = 64 * 1024;
     /** Nobody works faster than this. */
     private static final long CHANGE_NANOS = Duration.ofMillis(200).toNanos();
+    /** Players within so many units of the map, 500 metres, are told about each other at once. */
+    private static final double NEAR = 4000;
+    /** What happens further away is told after this time at the latest. */
+    private static final long FAR_NANOS = Duration.ofSeconds(1).toNanos();
     private static final long SILENCE_NANOS = Duration.ofSeconds(60).toNanos();
     /** Whoever has not answered the last ping is probably gone, such as a phone that changed its network. */
     private static final long DOUBT_NANOS = Duration.ofSeconds(25).toNanos();
@@ -265,6 +272,7 @@ class Village extends TextWebSocketHandler {
     private final AtomicInteger lastId = new AtomicInteger();
     /** The list that was sent last. Only the scheduler's thread uses it. */
     private List<Position> sent = List.of();
+    private TextMessage sentMessage;
     private List<Look> sentLooks = List.of();
 
     Village(JsonMapper json, VillageTime time, Avatars avatars, Marks marks, Chat chat, Friends friends, Balls balls,
@@ -550,17 +558,48 @@ class Village extends TextWebSocketHandler {
             .filter(Objects::nonNull)
             .sorted((a, b) -> Integer.compare(a.id(), b.id()))
             .toList();
-        if (now.equals(sent)) {
-            return;
+        if (!now.equals(sent)) {
+            sent = now;
+            sentMessage = new TextMessage(json.writeValueAsString(new Players("players", now)));
         }
-        sent = now;
-        TextMessage message = new TextMessage(json.writeValueAsString(new Players("players", now)));
+        long time = System.nanoTime();
         for (Player player : players.values()) {
             // Whoever has just connected is in one of the next lists, and gets it then.
-            if (player.position != null) {
-                send(player, message);
+            if (player.position == null || player.got == sent) {
+                continue;
+            }
+            // What happens far away is told only now and then; nobody sees it move.
+            if (time - player.gotAt < FAR_NANOS && !concerns(player, sent)) {
+                continue;
+            }
+            player.got = sent;
+            player.gotAt = time;
+            send(player, sentMessage);
+        }
+    }
+
+    /** Has somebody come or gone, or has anybody near this player changed, since the player's last list? */
+    private static boolean concerns(Player player, List<Position> now) {
+        List<Position> got = player.got;
+        if (got.size() != now.size()) {
+            return true;
+        }
+        Position own = player.position;
+        for (int i = 0; i < now.size(); i++) {
+            Position after = now.get(i);
+            Position before = got.get(i);
+            if (after.id() != before.id()) {
+                return true;
+            }
+            if (!after.equals(before) && (isNear(own, after) || isNear(own, before))) {
+                return true;
             }
         }
+        return false;
+    }
+
+    private static boolean isNear(Position a, Position b) {
+        return Math.abs(a.x() - b.x()) < NEAR && Math.abs(a.y() - b.y()) < NEAR;
     }
 
     /** Keeps connections open through proxies and drops those that no longer answer. */
