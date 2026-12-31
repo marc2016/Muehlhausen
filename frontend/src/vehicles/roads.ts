@@ -90,6 +90,10 @@ export class Way {
   private readonly random: () => number
   /** How far the car has come from the first point. */
   private at: number
+  /** A way that is known from the beginning, as that of a bus. */
+  private readonly fixed?: (corner: number) => Corner
+  /** So many corners are behind the car. */
+  passed = 0
 
   constructor(
     roads: Roads,
@@ -97,11 +101,18 @@ export class Way {
     to: Corner,
     along: number,
     random: () => number,
+    fixed?: (corner: number) => Corner,
   ) {
     this.roads = roads
     this.random = random
+    this.fixed = fixed
     this.nodes = [from, to]
     this.at = along
+  }
+
+  /** How far the car is from the last corner, in units. */
+  get along() {
+    return this.at
   }
 
   /** The corners between which the car is. */
@@ -119,6 +130,7 @@ export class Way {
       this.at -= long
       this.nodes.shift()
       this.points.shift()
+      this.passed++
     }
   }
 
@@ -180,6 +192,7 @@ export class Way {
   }
 
   private choose(): Corner | undefined {
+    if (this.fixed) return this.fixed(this.passed + this.nodes.length)
     const [before, at] = this.nodes.slice(-2),
       ways = this.roads.next.get(at)!.filter((c) => c !== before),
       from = this.side(before, at),

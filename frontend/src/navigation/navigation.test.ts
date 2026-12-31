@@ -241,6 +241,8 @@ test('places come from the map, two of a name are told apart', () => {
           ['bus_stop', 10, 10],
           ['bus_stop', 14, 20],
           ['bus_stop', 400, 10],
+          ['bus_stop', 200, 10, 'Denkmal'],
+          ['bus_stop', 212, 12, 'Denkmal'],
           ['tree', 1, 1],
           ['summit', 50, 60, ['Berg', '90 m']],
         ],
@@ -253,6 +255,7 @@ test('places come from the map, two of a name are told apart', () => {
     'Berg',
     'Bushaltestelle Ost',
     'Bushaltestelle West',
+    'Haltestelle Denkmal',
     'Löschgruppe Dorf',
   ])
   map.advent = true
