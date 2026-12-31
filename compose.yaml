@@ -6,6 +6,11 @@ services:
   backend:
     build: backend
     image: ${MUEHLHAUSEN_BACKEND_IMAGE:-muehlhausen-backend:local}
+    environment:
+      # Whoever knows this code may leave notes in the village. Empty: nobody.
+      MUEHLHAUSEN_ADMIN_CODE: ${MUEHLHAUSEN_ADMIN_CODE:-}
+    volumes:
+      - saves:/data
 
   # Browsers talk to this container only; it forwards the API to `backend`.
   frontend:
@@ -15,3 +20,6 @@ services:
       MUEHLHAUSEN_BACKEND_URL: http://backend:8080
     ports:
       - "127.0.0.1:${MUEHLHAUSEN_PORT:-8080}:8080"
+
+volumes:
+  saves:

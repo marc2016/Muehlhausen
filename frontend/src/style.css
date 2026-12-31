@@ -78,3 +78,125 @@ canvas {
     font-size: 10px;
   }
 }
+
+/* Notes of admins. */
+.notes-open,
+.notes button {
+  min-height: 40px;
+  padding: 8px 12px;
+  font:
+    8px/1.8 'Press Start 2P',
+    monospace;
+  color: #fff6dc;
+  background: #b8372a;
+  border: 4px solid #8a4b20;
+  outline: 2px solid #4a2410;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.notes-open {
+  display: block;
+  margin-top: 8px;
+}
+
+.notes-open:focus-visible,
+.notes button:focus-visible {
+  outline-color: #fff;
+}
+
+.notes button:disabled {
+  opacity: 0.6;
+}
+
+/* At the top, because the keyboard of a phone covers the lower half. */
+.notes {
+  position: fixed;
+  z-index: 2;
+  top: 12px;
+  left: 12px;
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  box-sizing: border-box;
+  padding: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font:
+    16px/1.45 system-ui,
+    sans-serif;
+  color: #4a2410;
+  background: #f7d592;
+  border: 4px solid #8a4b20;
+  outline: 2px solid #4a2410;
+}
+
+.notes [hidden] {
+  display: none;
+}
+
+.notes label,
+.notes h2 {
+  display: block;
+  margin: 0 0 8px;
+  font:
+    12px/1.6 'Press Start 2P',
+    monospace;
+}
+
+.notes h2 {
+  margin-top: 16px;
+}
+
+/* Below 16 pixels, iPhones zoom into the field. */
+.notes input,
+.notes textarea {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  font: inherit;
+  color: inherit;
+  background: #fff6dc;
+  border: 2px solid #8a4b20;
+  border-radius: 0;
+  resize: vertical;
+}
+
+.notes p {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.notes small,
+.notes-place,
+.notes-hint {
+  font-size: 13px;
+}
+
+.notes-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0 8px;
+}
+
+.notes ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notes li {
+  padding: 8px 0 12px;
+  border-top: 2px solid #d9a35a;
+}
+
+.notes li button {
+  display: block;
+  margin-top: 8px;
+}
+
+.notes-all {
+  margin-top: 12px;
+}

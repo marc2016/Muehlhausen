@@ -84,6 +84,24 @@ them only for questions, reviews and other work that changes nothing.
 7. **New ideas** that come up along the way become new issues with `status: open`,
    instead of being done on the side.
 
+## Notes from the game
+
+Admins leave notes while they walk through the village (button "Notiz"). When the user
+says that there are notes, fetch them:
+
+- **From the preview**, an artifact: its database holds them in the collection `notes`.
+- **From a server**: `curl -H "Admin-Code: $MUEHLHAUSEN_ADMIN_CODE" <address>/api/notes`,
+  if you have been given the code.
+- **As text**, if the user pastes them.
+
+`x` and `y` are metres from the top left of the map, as in `frontend/public/map/world.json`.
+A note is what the user wants done at that place. Make an issue of each, with its text and
+place (several notes on one thing can share one), and delete the note once its issue exists.
+
+The preview is built with `npx vite build --base ./` in `frontend/`. For notes, its artifact
+declares `{"user": {}, "db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}}`.
+Keep that declaration when you publish a new version.
+
 ## Issues and OpenSpec
 
 Every task is done as an OpenSpec change in [`openspec/`](openspec/), and every change

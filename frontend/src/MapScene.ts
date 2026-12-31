@@ -5,6 +5,8 @@ import { createHud, type Hud } from './map/hud'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import { type Walker, walk } from './map/player'
 import { TextureStore } from './map/textures'
+import { FACING } from './notes/note'
+import { createNotes } from './notes/panel'
 import { FONT } from './TitleScene'
 
 /** The map is drawn with two pixels per unit. */
@@ -24,6 +26,7 @@ export class MapScene extends Scene {
   private man!: Walker
   private store!: TextureStore
   private hud?: Hud
+  private removeNotes?: () => void
   private readonly ground = new Map<string, Shown>()
   private readonly things = new Map<object, Shown>()
   private readonly steps = new Map<string, Canvas>()
@@ -80,6 +83,9 @@ export class MapScene extends Scene {
       matchMedia('(pointer: coarse)').matches
         ? 'Finger ziehen zum Laufen'
         : 'Laufen: Pfeiltasten oder WASD',
+    )
+    this.removeNotes = createNotes(document.querySelector('.hud-place')!, () =>
+      this.here(),
     )
     this.placed.x = Infinity
     this.resize()
@@ -265,6 +271,17 @@ export class MapScene extends Scene {
     )
   }
 
+  /** Where the player stands, for a note. */
+  private here() {
+    const { map, man } = this
+    return {
+      x: man.x / M,
+      y: man.y / M,
+      street: map.street(man.x, man.y) || 'Mühlhausen',
+      facing: FACING[man.side],
+    }
+  }
+
   private showItem(item: Item) {
     const shown = this.show(item.c, item.x, item.y)
     shown.image.setDepth(item.base)
@@ -285,6 +302,7 @@ export class MapScene extends Scene {
 
   private close() {
     this.scale.off(Scale.Events.RESIZE, this.resize, this)
+    this.removeNotes?.()
     this.hud?.remove()
     this.hud = undefined
     this.ground.clear()
