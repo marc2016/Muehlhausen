@@ -133,6 +133,35 @@ export const spare = (): Vehicle[] =>
     }
   })
 
+/**
+ * What drives by timetable, for the time that a player has it. Vehicles are told
+ * to others by their number, so all are there in every game and season.
+ */
+export const regulars = (): Map<string, Vehicle> =>
+  new Map(
+    (
+      [
+        ...Array.from({ length: 8 }, (_, i) => [
+          `plough${i}`,
+          i % 2 ? 'smallGritter' : 'gritter',
+        ]),
+        ['van', 'parcelVan'],
+        ['bike', 'postBike'],
+      ] as [string, KindName][]
+    ).map(([id, kind], i) => [
+      id,
+      {
+        kind,
+        size: KINDS[kind].size,
+        x: AWAY * (i + 101),
+        y: AWAY,
+        angle: 0,
+        speed: 0,
+        colour: 0,
+      },
+    ]),
+  )
+
 /** Where the vehicles stand when the game starts, the same in every game. */
 export function parked(ground: Ground, world: World): Vehicle[] {
   const all: Vehicle[] = [],

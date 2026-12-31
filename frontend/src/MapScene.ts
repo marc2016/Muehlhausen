@@ -34,6 +34,7 @@ import { bubble } from './map/creatures'
 import { Darkness, type Lamp } from './map/darkness'
 import { type Brush, Fireworks } from './map/fireworks'
 import { type Action, createHud, type Hud } from './map/hud'
+import { Clearing } from './map/clearing'
 import { Life, SAID } from './map/life'
 import { GameMap, type Item, M, type World } from './map/map'
 import type { Shows, Sign } from './map/minimap'
@@ -56,6 +57,7 @@ import { soft } from './marks/soft'
 import { Tools } from './marks/tools'
 import { Treasures } from './marks/treasures'
 import { MarksView } from './marks/view'
+import type { Passer } from './map/passers'
 import { Post } from './map/post'
 import { pose } from './map/poses'
 import { drawStrike, Puddles, Rain, Splashes } from './map/rain'
@@ -98,6 +100,7 @@ import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
 import type { Vehicle } from './vehicles/parked'
 import { type Kind, KINDS } from './vehicles/kinds'
+import { Loans, type Regular } from './vehicles/loans'
 import { along, Navigation, type Traveller } from './navigation/navigation'
 import {
   type MapLayer,
@@ -214,6 +217,9 @@ export class MapScene extends Scene {
   private trains!: Trains
   private traffic!: Traffic
   private post!: Post
+  private loans!: Loans
+  /** What players clear themselves. */
+  private clearing!: Clearing
   private navigation!: Navigation
   private trail!: GameObjects.Graphics
   /** What the player wants to see on the maps. */
@@ -503,7 +509,19 @@ export class MapScene extends Scene {
         this.life.alight(...who)
         sound.effect('carDoor', 0.8)
       },
+      Math.random,
+      {
+        find: (...where) => this.life.help(...where),
+        board: (helper) => {
+          this.life.board(helper as Passer)
+          sound.effect('carDoor', 0.5)
+        },
+      },
     )
+    this.loans = new Loans(this.fleet, this.life.net, (...who) =>
+      this.life.alight(...who),
+    )
+    this.clearing = new Clearing(this.clock.real() / 1000)
     this.places = null
     this.navigation = new Navigation(
       this.map,
@@ -688,11 +706,7 @@ export class MapScene extends Scene {
     this.fleet.draw(this.view, this.coarse)
     // The pictures of the cars are drawn here when a train first comes into view.
     const trains = this.trains.view(this.view),
-      service =
-        this.service?.view(
-          this.view,
-          this.fallen.cover(this.service.spacing) > 0.15,
-        ) ?? []
+      service = this.service?.view(this.view, this.fleet.snowy) ?? []
     meter.mark('Fahrzeuge')
     this.drawMoving(
       [
@@ -700,7 +714,9 @@ export class MapScene extends Scene {
         ...this.traffic.view(this.man),
         ...trains,
         ...service,
+        ...this.clearing.view(this.fleet.snowy),
         ...this.post.view(this.view),
+        ...this.loans.view(this.man),
         ...this.shadows(),
       ],
       this.living,
@@ -758,9 +774,27 @@ export class MapScene extends Scene {
       [...this.post.out, ...(this.service?.out ?? [])],
     )
     const car = traffic.handed()
+    this.lendRegulars(seconds)
     // Whoever has walked away meanwhile finds the car where it stands.
     if (car && !fleet.driven && !this.sitting && fleet.reaches(car, man))
       this.enter(car)
+  }
+
+  /** All that drives by timetable and can be lent. */
+  private get regulars(): Regular[] {
+    return [...this.post.deliveries, ...(this.service?.vehicles ?? [])]
+  }
+
+  /** Lets the player have what drives by timetable, and clear the snow with it. */
+  private lendRegulars(seconds: number) {
+    const { loans, fleet, man } = this
+    loans.update(this.regulars, seconds, fleet.driven ? null : man, this.view)
+    const v = loans.handed()
+    if (v && !fleet.driven && !this.sitting && fleet.reaches(v, man))
+      this.enter(v)
+    this.clearing.update(fleet, this.clock.real() / 1000)
+    fleet.snowy =
+      !!this.service && this.fallen.cover(this.service.spacing) > 0.15
   }
 
   /** Whoever drives by and hears the whistle stops. */
@@ -837,7 +871,13 @@ export class MapScene extends Scene {
     this.streets = this.service = undefined
     if (!winter) return
     this.service = new Service(this.map, this.trains.closings())
-    this.streets = new StreetSnow(this, this.store, this.map, this.service)
+    this.streets = new StreetSnow(
+      this,
+      this.store,
+      this.map,
+      this.service,
+      this.clearing,
+    )
   }
 
   /** An admin plays, who can do more than others. */
@@ -1178,7 +1218,11 @@ export class MapScene extends Scene {
     this.fleet.tick(Math.min(0.1, delta / 1000))
     for (const [colour, strong, lights] of [
       [0x4f9cff, 1, this.fleet.beacons()],
-      [0xffa21c, 0.5, this.service?.beacons() ?? []],
+      [
+        0xffa21c,
+        0.5,
+        [...(this.service?.beacons() ?? []), ...this.clearing.beacons()],
+      ],
     ] as const)
       for (const [x, y] of lights)
         for (const part of [1, 0.7, 0.4])
@@ -1319,7 +1363,11 @@ export class MapScene extends Scene {
       (['A', 'R1', 'L1'] as const).find((name) =>
         list.every(({ button }) => button !== name),
       ) ?? 'B'
-    if (!this.sitting && !fleet.flying && (fleet.driven || fleet.near(man)))
+    if (
+      !this.sitting &&
+      !fleet.flying &&
+      (fleet.driven || fleet.near(man) || this.regular)
+    )
       list.push({
         label: this.verb(),
         button: fleet.driven ? 'B' : free(),
@@ -1501,7 +1549,9 @@ export class MapScene extends Scene {
   private verb() {
     const { fleet, man } = this,
       { driven } = fleet,
-      { kind } = (driven ?? fleet.near(man))!
+      { regular } = this,
+      { kind } = (driven ??
+        (regular ? fleet.regulars.get(regular.name) : fleet.near(man)))!
     if ((KINDS[kind] as Kind).open) return driven ? 'Absteigen' : 'Aufsteigen'
     return driven ? 'Aussteigen' : 'Einsteigen'
   }
@@ -1694,6 +1744,7 @@ export class MapScene extends Scene {
     else if (this.camping.asleep) this.camping.stop()
     else if (this.camping.busy) return
     else if (this.sitting) this.getUp()
+    else if (this.regular) this.loans.ask(this.regular)
     else if (this.fleet.near(this.man)) this.enter()
     else if (this.camping.deeds()[0]) this.deed(0)
     else if (this.seat) this.sit()
@@ -1725,6 +1776,11 @@ export class MapScene extends Scene {
 
   private pet() {
     this.life.pettable(this.man)?.pet(this.man)
+  }
+
+  /** What drives by timetable and stands or passes right here. */
+  private get regular() {
+    return this.loans.near(this.regulars, this.man)
   }
 
   private enter(near = this.fleet.near(this.man)) {
