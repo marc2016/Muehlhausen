@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import { type Account, session } from '../account/account'
 import { type Game, newGame, readGame } from './game'
+import { buy, takeBottle } from './goods'
 import { readCode, Saves } from './saves'
 import { type Door, errand } from './spots'
 import { FINDS, STORIES } from './things'
@@ -232,6 +233,32 @@ test('what arrived without an answer does not count twice', async () => {
   computer.play((game) => (game.catches!.boot = 4))
   await computer.send()
   expect(state.game!.catches).toEqual({ boot: 4 })
+})
+
+test('what two devices bought and picked up is paid once', async () => {
+  const state = server(),
+    both = [device(), device()]
+  await both[0].open()
+  both[0].play((game) => (game.finds = Array.from({ length: 60 }, (_, n) => n)))
+  await both[0].send()
+  await both[1].open()
+  for (const [i, one] of both.entries()) {
+    one.play((game) => {
+      expect(buy(game, 'tent')).toBe(true)
+      expect(buy(game, i ? 'milk' : 'bread')).toBe(true)
+      takeBottle(game, 9, 0)
+      takeBottle(game, 9, i + 1)
+    })
+    await one.send()
+  }
+  expect(state.game!.shop).toEqual({
+    spent: 44,
+    gear: ['tent'],
+    bottles: 3,
+    day: 9,
+    taken: [0, 1, 2],
+  })
+  expect(state.game!.pantry).toEqual({ bread: 1, milk: 1 })
 })
 
 test('an errand is not delivered twice', async () => {

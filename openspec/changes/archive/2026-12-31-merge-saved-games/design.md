@@ -34,6 +34,6 @@ They share one place in the browser. Each tab adds finds and errands that anothe
 
 ## Risks / Trade-offs
 
-- [Two tabs, both without a connection, and one is closed] → Its catches, food and firewood since the last sending are lost; finds and errands are not.
+- [Two tabs, both without a connection, and one is closed] → Its catches, food, firewood and purchases since the last sending are lost; finds and errands are not.
 - [The database is restored from a backup] → The version is lower than the one the browser knows, so no base counts and the browser brings back what it has.
 - [A page that was open during the update] → Its game is not stored on the server until it is loaded anew.

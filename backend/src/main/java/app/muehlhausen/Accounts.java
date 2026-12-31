@@ -1,6 +1,7 @@
 package app.muehlhausen;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.text.Normalizer;
@@ -42,6 +43,14 @@ class Accounts {
     private record Login(Account account, String hash, boolean blocked) {
     }
 
+    /** From where somebody enters a password. */
+    private enum From {
+        KNOWN_BROWSER, SESSION, ELSEWHERE
+    }
+
+    private record Attempts(long account, From from) {
+    }
+
     /** How long a browser stays signed in after the last visit. */
     static final Duration SESSION = Duration.ofDays(90);
     private static final Pattern NAME =
@@ -58,6 +67,10 @@ class Accounts {
     private final String nobody = encoder.encode(Secrets.random(20));
     /** Hashing is slow on purpose; it must not take the whole machine. */
     private final Semaphore hashing = new Semaphore(Math.max(2, Runtime.getRuntime().availableProcessors() / 2));
+    /**
+     * Counted for each account, and there apart for browsers that know the account, for
+     * whoever is signed in and for all others, so that strangers cannot shut its player out.
+     */
     private final Throttle wrongPasswords = new Throttle(10, Duration.ofMinutes(15));
     private final Throttle wrongCodes = new Throttle(10, Duration.ofMinutes(15));
     private final Throttle registrations = new Throttle(100, Duration.ofHours(1));
@@ -103,14 +116,14 @@ class Accounts {
         return new Account(id.get(), name, Role.PLAYER);
     }
 
-    /** With the name or the mail address. */
-    Account signIn(String who, String password) {
+    /** With the name or the mail address. The browser may show that it knows the account. */
+    Account signIn(String who, String password, String browser) {
         Optional<Login> login = find(who == null ? "" : who);
         if (login.isEmpty()) {
             matches(password, nobody);
             throw new Refusal(HttpStatus.UNAUTHORIZED, "wrong");
         }
-        verify(login.get(), password);
+        verify(login.get(), password, isKnown(login.get(), browser) ? From.KNOWN_BROWSER : From.ELSEWHERE);
         if (login.get().blocked()) {
             throw new Refusal(HttpStatus.FORBIDDEN, "blocked");
         }
@@ -119,7 +132,29 @@ class Accounts {
 
     /** Refuses unless this is the account's password. */
     void confirm(Account account, String password) {
-        verify(find(account.name()).orElseThrow(() -> new Refusal(HttpStatus.UNAUTHORIZED, "signed-out")), password);
+        verify(login(account), password, From.SESSION);
+    }
+
+    /**
+     * What a browser keeps to show later that somebody has signed in to this account there.
+     * It does not sign anybody in, and it is worth nothing after a new password.
+     */
+    String knownBrowser(Account account) {
+        return knownBrowser(login(account));
+    }
+
+    /** The hash of the password holds a random salt that never leaves the server. */
+    private static String knownBrowser(Login login) {
+        return Secrets.sign("browser " + login.account().id(), login.hash());
+    }
+
+    private static boolean isKnown(Login login, String browser) {
+        return browser != null && MessageDigest.isEqual(knownBrowser(login).getBytes(StandardCharsets.UTF_8),
+            browser.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private Login login(Account account) {
+        return find(account.name()).orElseThrow(() -> new Refusal(HttpStatus.UNAUTHORIZED, "signed-out"));
     }
 
     /** Begins a session and returns the secret that the browser keeps. */
@@ -186,13 +221,15 @@ class Accounts {
             update account set password_hash = :hash where id = :id
             """)
             .param("id", id).param("hash", hash).update();
-        wrongPasswords.forget(id);
+        for (From from : From.values()) {
+            wrongPasswords.forget(new Attempts(id, from));
+        }
     }
 
     void becomeAdmin(Account account, String code) {
-        wrongCodes.check("");
+        wrongCodes.check(account.id());
         if (!adminCode.matches(code)) {
-            wrongCodes.count("");
+            wrongCodes.count(account.id());
             throw new Refusal(HttpStatus.FORBIDDEN, "wrong");
         }
         setRole(account.id(), Role.ADMIN);
@@ -243,14 +280,14 @@ class Accounts {
             .optional();
     }
 
-    private void verify(Login login, String password) {
-        long id = login.account().id();
-        wrongPasswords.check(id);
+    private void verify(Login login, String password, From from) {
+        Attempts attempts = new Attempts(login.account().id(), from);
+        wrongPasswords.check(attempts);
         if (!matches(password, login.hash())) {
-            wrongPasswords.count(id);
+            wrongPasswords.count(attempts);
             throw new Refusal(HttpStatus.UNAUTHORIZED, "wrong");
         }
-        wrongPasswords.forget(id);
+        wrongPasswords.forget(attempts);
     }
 
     private boolean matches(String password, String hash) {

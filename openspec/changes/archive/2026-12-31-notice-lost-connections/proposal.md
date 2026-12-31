@@ -9,7 +9,7 @@ A connection that dies without being closed, as usual on a phone, goes unnoticed
 ## What Changes
 
 - If nothing arrives for 45 seconds, the game closes the connection, shows "Offline", removes the others and connects anew.
-- A message says when the village is full. It stays until there is room or the player taps it.
+- A message says when the village is full, or when the account is there too often already. It stays until there is room or the player taps it.
 - Whoever is no longer signed in comes back to the sign-in, which says why. This also happens when the server refuses to save for that reason.
 
 ### Assumptions (chosen without asking, easy to change)

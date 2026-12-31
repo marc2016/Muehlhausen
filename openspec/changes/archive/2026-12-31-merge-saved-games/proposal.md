@@ -14,7 +14,7 @@ Whoever plays with one account on two devices, or in two tabs, can lose finds an
 
 ### Assumptions (chosen without asking, easy to change)
 
-- What was found stays found. The same errand delivered on two devices counts once. Of catches, food and firewood, both changes count.
+- What was found stays found. The same errand delivered on two devices counts once. Of catches, food, firewood and coins, both changes count. A tent bought on both is paid once.
 - Nobody is moved while they play: place and device in hand of each page stay. A page that is opened begins where the account was last.
 - A game loaded with an old code still replaces everything, as the game says before.
 

@@ -1,8 +1,14 @@
 html,
-body,
-#game {
+body {
   height: 100%;
   margin: 0;
+}
+
+/* It gives the game its size, so the canvas must not stretch it or the page. */
+#game {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
 }
 
 body {
@@ -390,6 +396,83 @@ canvas {
   color: inherit;
   background: #fff6dc;
   border: 2px solid #8a4b20;
+}
+
+.play-coins {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* A shelf of the village shop. */
+.play .shop {
+  width: min(660px, calc(100vw - 24px));
+}
+
+.shop header,
+.shop footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.shop-coins,
+.shop-price {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.shop-coins {
+  font-size: 12px;
+}
+
+.shop-goods {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.play .shop-goods button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 72px;
+  padding: 4px 2px;
+  color: #4a2410;
+  background: #fff6dc;
+  border-width: 2px;
+  outline: 0;
+}
+
+.play .shop-goods button:focus-visible {
+  outline: 3px solid #b8372a;
+}
+
+.play .shop-goods [aria-disabled='true'] {
+  opacity: 0.55;
+}
+
+@media (max-height: 600px) {
+  .shop-goods {
+    margin: 6px 0;
+  }
+
+  .play .shop-goods button {
+    gap: 2px;
+    min-height: 64px;
+    padding: 2px;
+  }
+
+  .shop-goods button > .play-icon {
+    max-height: 26px;
+    object-fit: contain;
+  }
 }
 
 /* The map of the whole village. */
@@ -1066,7 +1149,7 @@ canvas {
   }
 
   .notice {
-    top: 214px;
+    top: 228px;
     bottom: auto;
   }
 

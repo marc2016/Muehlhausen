@@ -1,5 +1,6 @@
 import { type CampSaved, MOST_WOOD, newCamp } from '../camp/camp'
 import type { Game } from './game'
+import { GOODS, newShop, type ShopSaved } from './goods'
 
 /**
  * Puts two copies of a game together that went on apart, so that neither loses anything.
@@ -107,6 +108,54 @@ function mergeCamp(
   }
 }
 
+function mergeShop({
+  mine,
+  theirs,
+  base,
+}: Copies<ShopSaved | undefined>): ShopSaved | undefined {
+  if (!mine || !theirs) return mine ?? theirs
+  const start = base === null ? null : (base ?? newShop()),
+    /** What both did since is there only once, so it is also paid only once. */
+    twice = <T>(a: readonly T[], b: readonly T[], before: readonly T[] = []) =>
+      start ? a.filter((one) => b.includes(one) && !before.includes(one)) : [],
+    taken = ({ day, taken = [] }: ShopSaved, on?: number) =>
+      day === on ? taken : [],
+    day = Math.max(mine.day ?? -1, theirs.day ?? -1),
+    spent = count({
+      mine: mine.spent,
+      theirs: theirs.spent,
+      base: start && start.spent,
+    }),
+    bottles = count({
+      mine: mine.bottles,
+      theirs: theirs.bottles,
+      base: start && start.bottles,
+    })
+  return {
+    spent: twice(mine.gear, theirs.gear, start?.gear).reduce(
+      (sum, name) => sum - GOODS[name][0],
+      spent,
+    ),
+    gear: [
+      ...new Set([
+        ...theirs.gear,
+        ...mine.gear.filter((name) => !start?.gear.includes(name)),
+      ]),
+    ],
+    bottles:
+      bottles -
+      twice(
+        taken(mine, day),
+        taken(theirs, day),
+        start ? taken(start, day) : [],
+      ).length,
+    ...(day >= 0 && {
+      day,
+      taken: [...new Set([...taken(theirs, day), ...taken(mine, day)])],
+    }),
+  }
+}
+
 type Rules = {
   [K in keyof Required<Game>]: (
     copies: Copies<Game[K]>,
@@ -125,6 +174,7 @@ const RULES: Rules = {
   catches: counts,
   pantry: counts,
   camp: mergeCamp,
+  shop: mergeShop,
 }
 
 /** Does this version of the game know what this part of a saved game means? */

@@ -3,6 +3,7 @@ package app.muehlhausen;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -83,9 +84,9 @@ class Village extends TextWebSocketHandler {
         }
     }
 
-    /** A player's tent, where it stands, and whether the fire in front of it burns. The games know the kinds and colours. */
+    /** A player's tent, where it stands, whether the fire in front of it burns, and whether its table is without a stove. The games know the kinds and colours. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Camp(Double x, Double y, Integer tent, Integer colour, Boolean fire) {
+    record Camp(Double x, Double y, Integer tent, Integer colour, Boolean fire, Boolean bare) {
 
         boolean valid() {
             return Move.inRange(x) && Move.inRange(y) && tent != null && tent >= 0 && tent < 100
@@ -118,10 +119,22 @@ class Village extends TextWebSocketHandler {
         volatile Position position;
         volatile Map<String, Integer> avatar;
         volatile long lastHeard = System.nanoTime();
+        /** The messages since then. Only the connection's own thread counts them. */
+        long countedSince = lastHeard;
+        int messages;
 
         Player(int id, WebSocketSession session) {
             this.id = id;
             this.session = session;
+        }
+
+        boolean isTooFast() {
+            long now = System.nanoTime();
+            if (now - countedSince > COUNTED_NANOS) {
+                countedSince = now;
+                messages = 0;
+            }
+            return ++messages > MAX_MESSAGES;
         }
     }
 
@@ -130,11 +143,22 @@ class Village extends TextWebSocketHandler {
     static final CloseStatus FULL = new CloseStatus(4000, "full");
     /** Tells the game that the player has to sign in again. */
     static final CloseStatus SIGNED_OUT = new CloseStatus(4001, "signed out");
+    /** Tells the game that this account is in the village too often already. */
+    static final CloseStatus TOO_MANY = new CloseStatus(4002, "too many");
+    /** Enough for a phone, a tablet, a computer and a few forgotten tabs. */
+    static final int MAX_PER_ACCOUNT = 5;
+    /** A game sends ten messages a second at most. After a pause of the network many can come at once. */
+    static final int MAX_MESSAGES = 1_000;
+    private static final long COUNTED_NANOS = Duration.ofSeconds(10).toNanos();
     /** The attribute of a connection that holds the id of the player's account. */
     static final String ACCOUNT = "account";
+    /** The attribute that holds the hash of the session with which it was opened. */
+    static final String SESSION = "session";
     private static final int SEND_TIMEOUT_MILLIS = 5_000;
     private static final int SEND_BUFFER_BYTES = 64 * 1024;
     private static final long SILENCE_NANOS = Duration.ofSeconds(60).toNanos();
+    /** Whoever has not answered the last ping is probably gone, such as a phone that changed its network. */
+    private static final long DOUBT_NANOS = Duration.ofSeconds(25).toNanos();
 
     private final JsonMapper json;
     private final int maxPlayers;
@@ -158,15 +182,31 @@ class Village extends TextWebSocketHandler {
         Player player = new Player(lastId.incrementAndGet(),
             new ConcurrentWebSocketSessionDecorator(session, SEND_TIMEOUT_MILLIS, SEND_BUFFER_BYTES));
         player.avatar = avatars.of(accountOf(player)).orElse(null);
-        boolean full;
+        CloseStatus refusal = null;
+        Player gone = null;
         synchronized (players) {
-            full = players.size() >= maxPlayers;
-            if (!full) {
+            List<Player> own = players.values().stream().filter(other -> accountOf(other) == accountOf(player)).toList();
+            if (own.size() >= MAX_PER_ACCOUNT) {
+                long now = System.nanoTime();
+                gone = own.stream().filter(other -> now - other.lastHeard > DOUBT_NANOS)
+                    .max(Comparator.comparingLong(other -> now - other.lastHeard)).orElse(null);
+                refusal = gone == null ? TOO_MANY : null;
+                if (gone != null) {
+                    players.values().remove(gone);
+                }
+            }
+            if (refusal == null && players.size() >= maxPlayers) {
+                refusal = FULL;
+            }
+            if (refusal == null) {
                 players.put(session.getId(), player);
             }
         }
-        if (full) {
-            session.close(FULL);
+        if (gone != null) {
+            close(gone, CloseStatus.SESSION_NOT_RELIABLE);
+        }
+        if (refusal != null) {
+            session.close(refusal);
             return;
         }
         send(player, new TextMessage(json.writeValueAsString(new Welcome("welcome", player.id))));
@@ -177,6 +217,10 @@ class Village extends TextWebSocketHandler {
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws IOException {
         Player player = players.get(session.getId());
         if (player == null) {
+            return;
+        }
+        if (player.isTooFast()) {
+            session.close(CloseStatus.POLICY_VIOLATION);
             return;
         }
         Move move;
@@ -227,6 +271,16 @@ class Village extends TextWebSocketHandler {
     void disconnect(long account) {
         for (Player player : players.values()) {
             if (accountOf(player) == account) {
+                close(player, SIGNED_OUT);
+            }
+        }
+    }
+
+    /** Sends away a player's other browsers after a new password, but not the one with this session. */
+    void disconnectOthers(long account, String token) {
+        String kept = Secrets.hash(token);
+        for (Player player : players.values()) {
+            if (accountOf(player) == account && !kept.equals(player.session.getAttributes().get(SESSION))) {
                 close(player, SIGNED_OUT);
             }
         }

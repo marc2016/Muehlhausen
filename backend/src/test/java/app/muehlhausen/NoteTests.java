@@ -120,6 +120,21 @@ class NoteTests {
     }
 
     @Test
+    void guessingTheCodeEndsAndLeavesAdminsAlone() throws Exception {
+        for (int i = 0; i < 100; i++) {
+            mvc.perform(get("/api/notes").header("Admin-Code", "wrong")).andExpect(status().isForbidden());
+        }
+        mvc.perform(get("/api/notes").header("Admin-Code", CODE)).andExpect(status().isTooManyRequests());
+        mvc.perform(get("/api/notes")).andExpect(status().isForbidden());
+
+        database.sql("delete from account").update();
+        Accounts.Account anna = accounts.register("Anna", "password");
+        accounts.setRole(anna.id(), Accounts.Role.ADMIN);
+        mvc.perform(get("/api/notes").cookie(new Cookie(AccountController.COOKIE, accounts.open(anna))))
+            .andExpect(status().isOk());
+    }
+
+    @Test
     void refusesBadNotes() throws Exception {
         String good = note(FIRST, "x", "2026-12-31T05:00:00Z");
         for (String bad : new String[] { "{}", "nothing", good.replace("\"x\",", "\"a\\u0000\","), good.replace("\"x\",", "\" \","),

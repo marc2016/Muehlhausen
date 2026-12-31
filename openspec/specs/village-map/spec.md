@@ -194,6 +194,17 @@ Broad-leaved trees SHALL be of different kinds that fit where they stand, such a
 - **WHEN** a player walks along the Mühlbach
 - **THEN** mostly alders and ashes stand beside the water
 
+### Requirement: Streets are snowed over
+While it snows in winter, the paved streets SHALL slowly turn white, and SHALL stay so until they are cleared or it rains. This SHALL also hold for weather that an admin chose. All players SHALL see the same snow on the streets.
+
+#### Scenario: A long shower
+- **WHEN** it snows for some minutes and a street is not cleared
+- **THEN** more and more of the asphalt disappears under the snow
+
+#### Scenario: Come back from a house
+- **WHEN** a player leaves a house after some minutes of snow
+- **THEN** the streets are as white as for a player who stayed outside
+
 ### Requirement: A nest for storks
 The map SHALL have one pole with a stork nest on an open meadow near a stream.
 
