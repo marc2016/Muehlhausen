@@ -1250,7 +1250,7 @@ export class MapScene extends Scene {
     })
     this.todo.add(() => chores.tasks())
     this.todo.add(() =>
-      partyTasks(this.moment.rockets, this.clock.now(), rocketsOf(play.game)),
+      partyTasks(this.moment.party, this.clock.now(), rocketsOf(play.game)),
     )
     this.todo.add(() => bottleTasks(this.clock.real(), play.bottlesLeft))
     // The one that the player has a job for is in the list already.

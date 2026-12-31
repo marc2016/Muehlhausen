@@ -18,6 +18,8 @@ export interface Moment {
   santa: boolean
   /** Rockets per second in view. */
   rockets: number
+  /** From the afternoon of New Year's Eve until the night is over, people celebrate. */
+  party: boolean
   /** From 0 for day to 1 for night. */
   night: number
   /** The colour of the light under the open sky. */
@@ -236,13 +238,16 @@ export function momentOf(
     advent: month === 12 || (month === 1 && day <= 6),
     santa: month === 12 && day === 24,
     rockets: 0,
+    party: (eve && hour >= 17) || (newYear && hour < 2),
     ...lightOf(sun),
     time: clock.toISOString().slice(11, 16),
     greeting: '',
   }
   if (eve) {
     moment.greeting = 'Silvester'
-    moment.rockets = hour < 17 ? 0.12 : hour < 23 ? 0.5 : 1
+    // Until late in the evening only about one a minute.
+    moment.rockets =
+      hour < 21 ? 0.015 : hour < 22 ? 0.04 : hour < 23 ? 0.12 : 0.4
   } else if (newYear) {
     moment.greeting = `Frohes neues Jahr ${clock.getUTCFullYear()}!`
     moment.rockets = hour < 0.75 ? 4 : hour < 2 ? 1 : 0.06
