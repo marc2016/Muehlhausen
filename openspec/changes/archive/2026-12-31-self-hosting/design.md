@@ -2,19 +2,23 @@
 
 ## Context
 
-Both images are public on ghcr.io. The frontend container is the only entry point and speaks plain HTTP on port 8080. See proposal.md for the motivation.
+Both images are public on ghcr.io. The frontend container is the only entry point and speaks plain HTTP on port 8080. The owner already runs Boardcraft, which has scripts for setup, update, backup and restore. See proposal.md for the motivation.
 
 ## Goals / Non-Goals
 
-**Goals:** two files and one command on the server; HTTPS without manual certificates; data that survives updates.
+**Goals:** one script to install; the same handling as Boardcraft; settings and data that survive every run.
 
-**Non-Goals:** automatic deployment, monitoring, other platforms than Docker Compose.
+**Non-Goals:** TLS certificates, monitoring, other platforms than Docker Compose.
 
 ## Decisions
 
-### Caddy as an optional part
+### Adapt the scripts of Boardcraft
 
-Caddy gets and renews certificates on its own and lets WebSocket connections through without settings. Its command line does all that is needed, so there is no third file. It is a Compose profile: a server that already has a web server on the ports 80 and 443 leaves it out and forwards to port 8080, which only listens on the server itself.
+They are tested and the owner knows them. What the game does not have is left out: uploaded files, a public address and an encryption key. The admin code is new. The alternative, one shared script for both projects, would tie their releases together.
+
+### Secrets are made on the server
+
+`install.sh` generates the database password and the admin code into `.env`, readable by its owner only, and does not print them. An admin code that was emptied on purpose stays empty.
 
 ### A folder of its own
 
@@ -22,4 +26,5 @@ The `compose.yaml` in the root builds from the source, for development and the s
 
 ## Risks / Trade-offs
 
-- [The tag `edge` changes with every merge] → An update only happens when the owner pulls; `MUEHLHAUSEN_VERSION` pins a release.
+- [The tag `edge` changes with every merge] → An update only happens when the owner runs it or switches automatic updates on; `MUEHLHAUSEN_VERSION` pins a release.
+- [The scripts are copies] → Fixes in Boardcraft have to be carried over by hand.

@@ -1,4 +1,5 @@
-# Runs the published images on a server. See README.md in this folder.
+# Runs the game from the published images. install.sh sets it up; see README.md.
+# All settings come from `.env`; nothing has to be changed in this file.
 name: muehlhausen
 
 services:
@@ -7,10 +8,11 @@ services:
     image: postgres:18-alpine
     restart: unless-stopped
     environment:
+      POSTGRES_DB: muehlhausen
       POSTGRES_USER: muehlhausen
       POSTGRES_PASSWORD: ${MUEHLHAUSEN_DB_PASSWORD:?is missing in .env}
     volumes:
-      - database:/var/lib/postgresql
+      - ./data:/var/lib/postgresql
     healthcheck:
       test: pg_isready --host 127.0.0.1 --username muehlhausen
       interval: 30s
@@ -35,23 +37,5 @@ services:
     environment:
       MUEHLHAUSEN_BACKEND_URL: http://backend:8080
     ports:
-      # Only reachable from the server itself, for a web server that runs there.
-      - "127.0.0.1:${MUEHLHAUSEN_PORT:-8080}:8080"
-
-  # HTTPS with a certificate that Caddy gets and renews on its own. Starts only
-  # with COMPOSE_PROFILES=https.
-  caddy:
-    image: caddy:2
-    profiles: [https]
-    restart: unless-stopped
-    command: caddy reverse-proxy --from ${MUEHLHAUSEN_DOMAIN:-localhost} --to frontend:8080
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    volumes:
-      - certificates:/data
-
-volumes:
-  database:
-  certificates:
+      # For your reverse proxy with TLS.
+      - "${MUEHLHAUSEN_PORT:-8081}:8080"
