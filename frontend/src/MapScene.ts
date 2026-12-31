@@ -50,6 +50,7 @@ import { createNotes } from './notes/panel'
 import { Connection } from './online/connection'
 import { type Guest, lookOf, Others } from './online/others'
 import { pedals } from './pad/pedals'
+import { SHELVES } from './play/goods'
 import { Play } from './play/play'
 import { Ears, HORNS } from './sound/ears'
 import type { Effect } from './sound/effects'
@@ -254,7 +255,12 @@ export class MapScene extends Scene {
       keep: (what) => this.play.caught(what),
       photograph: () => this.photograph(),
     })
-    this.play = new Play(this.map, this.man, (device) => this.gear.take(device))
+    this.play = new Play(
+      this.map,
+      this.man,
+      (device) => this.gear.take(device),
+      () => Math.floor(this.clock.real() / 864e5),
+    )
     this.store = new TextureStore(this.textures)
     this.figure = this.show(this.picture(P.du, this.man), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
@@ -977,20 +983,47 @@ export class MapScene extends Scene {
     this.gear.stop()
     this.lens?.remove()
     this.lens = undefined
-    this.hud!.actions([
-      {
-        ...JUMP,
-        run: () => (this.scene.get('house') as HouseScene).jump(),
-      },
-      RUN,
-    ])
+    const { play } = this,
+      inside: Action[] = [
+        {
+          ...JUMP,
+          run: () => (this.scene.get('house') as HouseScene).jump(),
+        },
+        RUN,
+      ]
+    this.hud!.actions(inside)
     this.ears.leave()
     sound.effect('door')
     const visit: Visit = {
       ...door,
       night: this.moment.night > 0.5,
       stamina: this.stamina,
+      shop: {
+        get browsing() {
+          return play.browsing
+        },
+        browse: (shelf) => play.browse(shelf),
+        offer: (shelf) =>
+          this.hud!.actions(
+            shelf
+              ? [
+                  {
+                    label: SHELVES[shelf],
+                    button: 'A',
+                    run: () => play.browse(play.browsing ? null : shelf),
+                  },
+                  ...inside,
+                ]
+              : inside,
+          ),
+      },
     }
+    if (door.building.shop)
+      this.hud!.help(
+        matchMedia('(pointer: coarse)').matches
+          ? 'Im Dorfladen: Geh zu einem Regal und drück A.'
+          : 'Im Dorfladen: Geh zu einem Regal und drück E.',
+      )
     this.scene.launch('house', visit)
     this.scene.sleep()
     return true

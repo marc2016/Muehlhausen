@@ -89,6 +89,8 @@ export interface Building {
   wing?: number
   /** The street is behind the building; the side that one sees faces the garden. */
   back?: number
+  /** The village shop is in here. */
+  shop?: number
   solar?: number
 }
 
@@ -258,6 +260,8 @@ export class GameMap {
         culvert: [1.6, 0.8],
         culvert_back: [1.6, 0.8],
         bench: [1.8, 0.6],
+        crates: [2, 1.2],
+        shop_board: [0.8, 0.6],
       }[t[0]] || [0.3, 0.6]
       if (
         ![

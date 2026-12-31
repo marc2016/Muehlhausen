@@ -20,6 +20,14 @@ const COLOURS: Record<string, string> = {
   l: '#5a9be0',
   L: '#2f62a8',
   p: '#e88ab4',
+  P: '#c9608f',
+  W: '#e2d6c0',
+  R: '#9c2c26',
+  o: '#f08a3c',
+  t: '#e8c890',
+  T: '#cda66a',
+  n: '#5a3420',
+  k: '#3a2f36',
 }
 
 export const FINDS: Thing[] = [
