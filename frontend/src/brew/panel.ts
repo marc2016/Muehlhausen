@@ -34,7 +34,11 @@ export function chooseBeer(
   at: Site,
   brew: (beer: Beer) => void,
 ): () => void {
-  const { find, close } = dialog('Brauen', '<div class="camp-dishes"></div>')
+  const { find, close } = dialog(
+    'Brauen',
+    '<div class="camp-dishes"></div>',
+    true,
+  )
   find('.camp-dishes').append(
     ...BEER_NAMES.map((beer) => {
       const without = lacks(beer, at, game.pantry),
@@ -67,6 +71,7 @@ export function chooseCask(
   const { find, close } = dialog(
       'Meine Fässer',
       '<p class="brew-empty">Hier gärt noch nichts von dir.</p><div class="camp-dishes"></div>',
+      true,
     ),
     casks = casksAt(game, at)
   find('.brew-empty').hidden = casks.length > 0

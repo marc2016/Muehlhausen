@@ -1,7 +1,7 @@
+import { notForGame, showKey } from '../map/action-keys'
 import { setTankKeys, tankKeys } from '../controls'
-import { showKey } from '../map/action-keys'
 import { type App, addApp, allApps, waiting } from './apps'
-import { icon, onPhone, phoneShown, putAway, setUp, tick } from './case'
+import { icon, onPhone, onScreen, putAway, setUp, tick } from './case'
 import { type Display, DISPLAYS, hiddenDisplays, setDisplay } from './displays'
 import { type Choice, choices, choose, chosen, MOST } from './quick'
 
@@ -87,21 +87,45 @@ export function createPhone(side: Element, village: Village): () => void {
   side.prepend(button)
   side.querySelector('.play-open')!.after(quick)
 
+  /** The app that was started last, and what it put on the screen. */
+  let running: { app: App; screen: object | undefined } | undefined
+  /** The faces of the apps, as long as all of them are on the screen. */
+  let faces = new Map<string, () => void>()
   const start = (app: App) => {
     app.run()
+    running = { app, screen: onScreen() }
+    faces.get(app.id)?.()
     refresh()
+  }
+  /** The key of an app opens it, or puts the phone away if it shows that app. */
+  const press = (app: App) => {
+    const screen = onScreen()
+    if (screen && running?.app === app && running.screen === screen)
+      return putAway()
+    start(app)
+    // Otherwise nothing would tell what the key has changed.
+    if (app.stays && !faces.size) tell(app.label())
+  }
+  let read: ReturnType<typeof setTimeout>
+  const tell = (text: string) => {
+    const name = button.querySelector('span')!
+    name.textContent = text
+    clearTimeout(read)
+    read = setTimeout(() => (name.textContent = 'Handy'), 2000)
   }
 
   const open = () => {
     const wall = make('div', 'phone-wall'),
       place = make('p', 'phone-clock'),
-      grid = make('div', 'phone-apps')
+      grid = make('div', 'phone-apps'),
+      shows = new Map<string, () => void>()
     place.append(make('time', '', village.time()), village.place())
     grid.append(
       ...allApps().map((app) => {
         const b = make('button', 'phone-app')
         b.type = 'button'
         b.dataset.app = app.id
+        if (app.key) showKey(b, app.key)
         const show = () => {
           const it = face({ app })
           badge(it, app.count?.() ?? 0)
@@ -110,14 +134,15 @@ export function createPhone(side: Element, village: Village): () => void {
         b.onclick = () => {
           if (!app.stays) putAway()
           start(app)
-          show()
         }
         show()
+        shows.set(app.id, show)
         return b
       }),
     )
     wall.append(place, grid)
-    onPhone('Handy', wall, undefined, true)
+    onPhone('Handy', wall, () => (faces = new Map()), true)
+    faces = shows
   }
 
   const settings = () => {
@@ -242,10 +267,14 @@ export function createPhone(side: Element, village: Village): () => void {
   }
 
   const onKey = (event: KeyboardEvent) => {
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
-    const key = event.key.toLowerCase()
-    if (key === 'p') {
-      if (phoneShown()) putAway()
+    if (notForGame(event)) return
+    const key = event.key.toLowerCase(),
+      app =
+        key.length === 1 &&
+        allApps().find((one) => one.key?.toLowerCase() === key)
+    if (app) press(app)
+    else if (key === 'p') {
+      if (onScreen()) putAway()
       else open()
     }
     // The quick buttons have numbers.
@@ -275,6 +304,7 @@ export function createPhone(side: Element, village: Village): () => void {
   refresh()
   return () => {
     clearInterval(timer)
+    clearTimeout(read)
     removeEventListener('keydown', onKey)
     putAway()
     removeApp()

@@ -69,9 +69,10 @@ test('two players meet in the brewery, and one puts a beer down', async ({
   await walk('ArrowUp', () => !!inside())
   await expect(tag).toBeVisible()
 
-  // To the counter, where the beer goes to everybody.
-  await walk('ArrowUp', () => inside()!.y < 108)
-  await walk('ArrowRight', () => inside()!.x > 112)
+  // To the counter, where the beer goes to everybody. It reaches 16 units far, and
+  // both ways count together.
+  await walk('ArrowUp', () => inside()!.y < 100)
+  await walk('ArrowRight', () => inside()!.x > 116)
   await page.keyboard.press('e')
   await expect
     .poll(() => heard.find(({ type }) => type === 'mark'))

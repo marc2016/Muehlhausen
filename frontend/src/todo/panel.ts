@@ -105,13 +105,6 @@ export function createTodoPanel(guide: Guide): TodoPanel {
     leave = onPhone('Aufgaben', panel, () => (open = false))
     open = true
   }
-  const onKey = (event: KeyboardEvent) => {
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
-    if (event.key.toLowerCase() !== 'j') return
-    if (open) leave()
-    else show()
-  }
-  addEventListener('keydown', onKey)
   const removeApp = addApp({
     id: 'todo',
     order: 2,
@@ -119,13 +112,13 @@ export function createTodoPanel(guide: Guide): TodoPanel {
     icon: () =>
       'M1 1h3v3H1zM2 2v1h1V2zM5 2h6v1H5zM1 5h3v3H1zM5 6h6v1H5zM1 9h3v2H1zM5 9h6v1H5z',
     colour: '#e07a22',
+    key: 'J',
     run: show,
     count: () => todo.open.length,
   })
   return {
     refresh,
     remove() {
-      removeEventListener('keydown', onKey)
       leave()
       removeApp()
     },

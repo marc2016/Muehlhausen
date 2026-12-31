@@ -1,5 +1,4 @@
 import { session, users } from '../account/account'
-import { showKey } from '../map/action-keys'
 import { addApp } from '../phone/apps'
 import { onPhone } from '../phone/case'
 import { sheet } from '../sheet'
@@ -38,26 +37,16 @@ const span = (className: string, text: string) => {
 }
 
 /**
- * Adds the ways into the chat: a button to `box` for large screens, an app on
- * the phone, the Enter key and each new message. `say` sends a text and returns whether
+ * Adds the ways into the chat: an app on the phone, the Enter key and each new message. `say` sends a text and returns whether
  * there was a connection; `freeze` lets go of all keys, because the game does not hear
  * when they come up while the player types.
  */
 export function createChat(
-  box: Element,
   say: (text: string) => boolean,
   freeze: () => void,
 ): ChatView {
   const chat = new Chat(),
     fresh = document.createElement('div'),
-    way = button(
-      'Chat',
-      () => {
-        way.blur()
-        open()
-      },
-      'chat',
-    ),
     mayMute = session.account?.role !== 'player'
   let connected = false,
     sheetOpen: ReturnType<typeof sheet> | undefined,
@@ -68,15 +57,8 @@ export function createChat(
     sent = ''
   fresh.className = 'chat-new'
   fresh.setAttribute('role', 'status')
-  way.className = 'notes-open'
-  showKey(way, 'Enter')
 
-  const field = () => sheetOpen!.find<HTMLInputElement>('input'),
-    title = () => (chat.unread ? `Chat (${chat.unread})` : 'Chat')
-  const count = (unread: number) => {
-    chat.unread = unread
-    way.textContent = title()
-  }
+  const field = () => sheetOpen!.find<HTMLInputElement>('input')
 
   /** The phone shows something else, or nothing. */
   const gone = () => {
@@ -198,8 +180,7 @@ export function createChat(
         sheetOpen!.say('')
         find('.chat-view').scrollTop = find('.chat-view').scrollHeight
       }
-      count(0)
-      panel.removeAttribute('role')
+      chat.unread = 0
       leave = onPhone('Chat', panel, gone)
       fill()
       find('.chat-view').scrollTop = find('.chat-view').scrollHeight
@@ -240,20 +221,17 @@ export function createChat(
       if (now === connected) return
       connected = now
       if (now) {
-        box.append(way)
         removeApp = addApp({
           id: 'chat',
           order: 3,
           label: () => 'Chat',
           icon: () => BUBBLE,
           colour: '#4a8f3a',
+          key: 'Enter',
           count: () => chat.unread,
           run: () => open(),
         })
-      } else {
-        way.remove()
-        removeApp?.()
-      }
+      } else removeApp?.()
       sheetOpen?.say(now ? '' : 'Gerade keine Verbindung zu den anderen.')
     },
     hear(news) {
@@ -275,7 +253,7 @@ export function createChat(
       } else if (chat.add(news)) {
         if (sheetOpen) return fill()
         if (news.account === session.account?.id) return
-        count(chat.unread + 1)
+        chat.unread++
         announce(news)
       }
     },
@@ -283,9 +261,7 @@ export function createChat(
       leave()
       removeEventListener('keydown', onKey)
       removeApp?.()
-      way.remove()
       fresh.remove()
-      count(0)
     },
   }
 }

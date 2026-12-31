@@ -130,9 +130,9 @@ test('a rumour leads near a treasure and ends when that one is dug up', () => {
 test('rockets and bottles are there only as long as some are left', () => {
   const eve = new Date('2026-12-31T20:00Z'),
     later = new Date('2027-01-01T00:20Z')
-  expect(partyTasks(0.5, eve, 3)[0].id).toBe(partyTasks(4, later, 1)[0].id)
-  expect(partyTasks(0.12, eve, 3)).toEqual([])
-  expect(partyTasks(4, later, 0)).toEqual([])
+  expect(partyTasks(true, eve, 3)[0].id).toBe(partyTasks(true, later, 1)[0].id)
+  expect(partyTasks(false, eve, 3)).toEqual([])
+  expect(partyTasks(true, later, 0)).toEqual([])
   expect(bottleTasks(1e12, 1)[0].text).toContain('Eine liegt')
   expect(bottleTasks(1e12, 0)).toEqual([])
 })

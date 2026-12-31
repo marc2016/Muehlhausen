@@ -1,4 +1,5 @@
 import { copy } from '../gear/panel'
+import { onPhone } from '../phone/case'
 import type { Pantry } from '../play/pantry'
 import { sheet } from '../sheet'
 import { tentPart } from './art'
@@ -6,20 +7,27 @@ import { type CampSaved, COLOUR_NAMES, COLOURS, TENTS } from './camp'
 import { type Dish, dishesOf, GOLDEN, missing, recipe } from './dishes'
 import { dishIcon } from './food'
 
-const CROSS =
-  '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h2v1h1v1h1v1h2V3h1V2h1V1h2v2h-1v1H9v1H8v2h1v1h1v1h1v2H9v-1H8V9H7V8H5v1H4v1H3v1H1V9h1V8h1V7h1V5H3V4H2V3H1z"/></svg>'
+/** How far the player may walk while they choose something that is only here, in units. */
+const REACH = 32
+/** The choice on the phone that belongs to a place, and where that is. */
+let bound: { close(): void; at?: { x: number; y: number } } | undefined
 
-export function dialog(title: string, html: string) {
-  const close = () => it.panel.remove(),
-    it = sheet(
-      title,
-      `<header><h2>${title}</h2>
-        <button type="button" class="notes-close" aria-label="Schließen">${CROSS}</button></header>${html}`,
-      close,
-    )
+/** Call it for every frame: whoever walks away from the fire no longer chooses a dish. */
+export function choosing({ x, y }: { x: number; y: number }) {
+  if (!bound) return
+  bound.at ??= { x, y }
+  if (Math.hypot(x - bound.at.x, y - bound.at.y) > REACH) bound.close()
+}
+
+/** Shows something to choose from on the phone. `here`: It belongs to where the player is. */
+export function dialog(title: string, html: string, here = false) {
+  const it = sheet(title, html, () => close())
   it.panel.classList.add('camp')
-  document.body.append(it.panel)
-  it.find('.notes-close').focus()
+  const close = onPhone(title, it.panel, () => {
+    if (bound === mine) bound = undefined
+  })
+  const mine = here ? { close } : undefined
+  if (mine) bound = mine
   return { ...it, close }
 }
 
@@ -89,7 +97,7 @@ export function chooseDish(
   make: (dish: Dish) => void,
   title = fire ? 'Lagerfeuer' : 'Campingkocher',
 ): () => void {
-  const { find, close } = dialog(title, '<div class="camp-dishes"></div>')
+  const { find, close } = dialog(title, '<div class="camp-dishes"></div>', true)
   find('.camp-dishes').append(
     ...dishesOf(fire).map((dish) => {
       const b = document.createElement('button'),
