@@ -7,8 +7,8 @@ import { timePart } from './admin/time'
 import { direction, held, type Keys, walkKeys } from './controls'
 import { meter } from './debug/meter'
 import { createDebug, type Debug } from './debug/panel'
-import type { Visit } from './HouseScene'
-import { type Canvas, type Look, P, person, SEASONS } from './map/art'
+import type { HouseScene, Visit } from './HouseScene'
+import { type Canvas, type Look, P, person, SEASONS, shadow } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
 import { type Moment, VillageClock } from './map/calendar'
 import { bubble } from './map/creatures'
@@ -18,7 +18,15 @@ import { type Action, createHud, type Hud } from './map/hud'
 import { Life, SAID } from './map/life'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import type { Sign } from './map/minimap'
-import { fits, type Walker, walk } from './map/player'
+import {
+  fall,
+  fits,
+  height,
+  jump,
+  jumping,
+  type Walker,
+  walk,
+} from './map/player'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
 import { Snow, snowfall } from './map/snow'
@@ -44,6 +52,8 @@ import { type Kind, KINDS } from './vehicles/kinds'
 
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
+/** How the button for a jump on foot looks; the space bar does the same. */
+const JUMP = { label: 'Springen', button: 'B', elsewhere: true } as const
 /** Milliseconds of each picture for drawing what a wide view still lacks. */
 const BUDGET = 11
 /** Two fingers have to move this much apart or together for the next step. */
@@ -126,6 +136,7 @@ export class MapScene extends Scene {
   private readonly living = new Map<object, Shown>()
   private readonly poses = new Map<string, Canvas>()
   private figure!: Shown
+  private readonly shadow = shadow()
   private overview!: Shown
   private keys!: Keys
   private failed = false
@@ -304,7 +315,11 @@ export class MapScene extends Scene {
       this.moment,
     )
     this.ears.rail(this.trains, this.man)
-    this.online?.send({ ...this.man, ride: this.fleet.ride })
+    this.online?.send({
+      ...this.man,
+      ride: this.fleet.ride,
+      jump: jumping(this.man) || undefined,
+    })
     this.drawFigure(this.figure, P.du, this.man)
     this.figure.image.setVisible(!this.fleet.driven)
     this.walkers = this.others.at(performance.now())
@@ -316,7 +331,10 @@ export class MapScene extends Scene {
     // The pictures of the cars are drawn here when a train first comes into view.
     const trains = this.trains.view(this.view)
     meter.mark('Fahrzeuge')
-    this.drawMoving([...this.life.view(), ...trains], this.living)
+    this.drawMoving(
+      [...this.life.view(), ...trains, ...this.shadows()],
+      this.living,
+    )
     this.drawSanta(delta)
     meter.mark('Tiere und Passanten')
     this.drawGround()
@@ -526,6 +544,7 @@ export class MapScene extends Scene {
 
   private move(x: number, y: number, seconds: number) {
     const { fleet, man } = this
+    fall(man, seconds)
     if (this.sitting) {
       const still = Math.hypot(x, y) < 0.15
       if (still) this.settling = false
@@ -584,6 +603,8 @@ export class MapScene extends Scene {
           elsewhere: true,
           run: () => this.play.answer(yes),
         })
+    else if (!fleet.driven && !this.sitting)
+      list.push({ ...JUMP, run: () => this.jump() })
     // On foot the first thing to do is on A, as on the key E; the next follow.
     const free = () =>
       (['A', 'R1', 'L1'] as const).find((name) =>
@@ -624,7 +645,8 @@ export class MapScene extends Scene {
   /** What can fly takes off or lands instead. */
   private jump() {
     if (this.fleet.flight) this.fleet.lift()
-    else this.fleet.jump()
+    else if (this.fleet.driven) this.fleet.jump()
+    else if (!this.sitting) jump(this.man)
   }
 
   private lever() {
@@ -665,7 +687,7 @@ export class MapScene extends Scene {
   private sit() {
     const { seat } = this
     if (!seat) return
-    Object.assign(this.man, { ...seat, side: 0, step: 0 })
+    Object.assign(this.man, { ...seat, side: 0, step: 0, air: 0 })
     this.settling = true
     this.hud!.help(this.help())
   }
@@ -684,6 +706,7 @@ export class MapScene extends Scene {
       near = fleet.near(man)
     if (!near) return
     fleet.enter(near)
+    man.air = 0
     ;({ x: man.x, y: man.y } = near)
     this.hud!.help(this.help())
   }
@@ -733,8 +756,8 @@ export class MapScene extends Scene {
     }
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
-      ? 'Joystick zum Laufen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      ? 'Joystick zum Laufen, B: springen, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. E: einsteigen, hinsetzen, streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -743,7 +766,12 @@ export class MapScene extends Scene {
     if (this.fleet.driven || this.play.asking) return false
     const door = this.map.door(this.man.x, this.man.y)
     if (!door) return false
-    this.hud!.actions([])
+    this.hud!.actions([
+      {
+        ...JUMP,
+        run: () => (this.scene.get('house') as HouseScene).jump(),
+      },
+    ])
     this.ears.leave()
     sound.effect('door')
     const visit: Visit = { ...door, night: this.moment.night > 0.5 }
@@ -758,6 +786,7 @@ export class MapScene extends Scene {
     this.input.keyboard?.resetKeys()
     this.man.side = 0
     this.man.step = 0
+    this.man.air = 0
     this.placed.next = 0
     this.cameras.main.fadeIn(200)
   }
@@ -865,7 +894,7 @@ export class MapScene extends Scene {
   }
 
   private picture(look: Look, man: Walker) {
-    const f = Math.floor(man.step) % 4,
+    const f = jumping(man) ? 1 : Math.floor(man.step) % 4,
       sitting = !!seatAt(this.map.seats, man.x, man.y),
       key = `${Object.values(look).join()}${sitting ? 'sitting' : `${man.side}${f}`}`
     let c = this.poses.get(key)
@@ -882,9 +911,20 @@ export class MapScene extends Scene {
     this.put(figure, {
       c,
       x: man.x - c.w / 2,
-      y: man.y + 1 - c.h,
+      y: man.y + 1 - c.h - height(man),
       base: man.y,
     })
+  }
+
+  /** Under everybody who jumps. */
+  private shadows(): Item[] {
+    return [this.man, ...this.walkers.values()].filter(jumping).map((man) => ({
+      id: man,
+      c: this.shadow,
+      x: man.x - 6,
+      y: man.y - 3,
+      base: man.y - 0.01,
+    }))
   }
 
   /** The other players and the goal of the errand, for the mini map. */
