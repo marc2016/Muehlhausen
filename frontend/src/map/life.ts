@@ -32,6 +32,8 @@ export class Life {
   private readonly random: () => number
   private readonly homes: Home[]
   private readonly corners: Corner[]
+  /** All streets, also those where nobody lives. */
+  readonly net: Corner[]
   private readonly awake = new Map<Home, Creature[]>()
   private passers: Passer[] = []
   private readonly pictures = new Map<string, Canvas>()
@@ -51,7 +53,8 @@ export class Life {
     }) as GameMap
     this.random = random
     this.homes = [...homes(this.map), ...wildlife(this.map)]
-    this.corners = corners(map).filter(
+    this.net = corners(map)
+    this.corners = this.net.filter(
       (c) => c.lively && c.next.some((n) => n.lively),
     )
   }
@@ -91,6 +94,18 @@ export class Life {
       )
         best = c
     return best
+  }
+
+  /** Somebody gets out of a car and goes on along the street on foot. */
+  alight(
+    person: number,
+    at: { x: number; y: number },
+    [from, to]: [Corner, Corner],
+    words: string,
+  ) {
+    const passer = new Passer(this.map, this.random, from, to, person)
+    passer.start(at, words)
+    this.passers.push(passer)
   }
 
   /** Lets new passers-by start at street corners, out of view once the map is open. */

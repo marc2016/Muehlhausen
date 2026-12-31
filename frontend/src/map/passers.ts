@@ -182,6 +182,20 @@ export class Passer extends Creature {
     this.y = this.goal.y
   }
 
+  /** Begins somewhere on the way, with a word to the player. */
+  start({ x, y }: { x: number; y: number }, words: string) {
+    const { from, to } = this,
+      long = Math.hypot(to.x - from.x, to.y - from.y) || 1,
+      along =
+        ((x - from.x) * (to.x - from.x) + (y - from.y) * (to.y - from.y)) / long
+    this.along = Math.max(0, Math.min(long, along))
+    this.advance()
+    Object.assign(this, { x, y })
+    this.say(words, 3)
+    this.pause = 1.6
+    this.shy = 25
+  }
+
   look() {
     return `person${this.person}${this.side}${this.frame}`
   }

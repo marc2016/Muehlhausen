@@ -50,6 +50,7 @@ import { FONT } from './TitleScene'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
 import { type Kind, KINDS } from './vehicles/kinds'
+import { type Being, Traffic } from './vehicles/traffic'
 
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
@@ -123,6 +124,7 @@ export class MapScene extends Scene {
   private store!: TextureStore
   private fleet!: Fleet
   private trains!: Trains
+  private traffic!: Traffic
   private ears!: Ears
   private hud?: Hud
   private play!: Play
@@ -240,6 +242,15 @@ export class MapScene extends Scene {
     this.fieldsView = new FieldsView(this, this.store, this.fields)
     this.life = new Life(this.map, this.fleet)
     this.trains = new Trains(this.map)
+    this.traffic = new Traffic(
+      this.map,
+      this.fleet,
+      this.life.net,
+      (...who) => {
+        this.life.alight(...who)
+        sound.effect('carDoor', 0.8)
+      },
+    )
     this.ears = new Ears(sound, this.map)
     sound.play(this.moment.season)
     // Above everything on the ground: the night and the lights in it.
@@ -311,6 +322,7 @@ export class MapScene extends Scene {
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
       this.move(x, y, Math.min(left, 1 / 60), pace)
     meter.mark('Bewegung')
+    this.runTraffic(Math.min(0.1, delta / 1000))
     this.runTrains(Math.min(0.1, delta / 1000))
     meter.mark('Fahrzeuge')
     if (y < -Math.abs(x) && this.goIn()) return
@@ -352,7 +364,12 @@ export class MapScene extends Scene {
     const trains = this.trains.view(this.view)
     meter.mark('Fahrzeuge')
     this.drawMoving(
-      [...this.life.view(), ...trains, ...this.shadows()],
+      [
+        ...this.life.view(),
+        ...this.traffic.view(this.man),
+        ...trains,
+        ...this.shadows(),
+      ],
       this.living,
     )
     this.drawSanta(delta)
@@ -375,6 +392,27 @@ export class MapScene extends Scene {
     meter.mark('Licht, Wasser, Schnee')
     this.hud.around(this.map, this.man.x, this.man.y, this.signs())
     meter.mark('Minikarte')
+  }
+
+  /** Moves the cars of the villagers on, and lets the player have one. */
+  private runTraffic(seconds: number) {
+    const { traffic, fleet, man, life } = this,
+      others: Being[] = life.creatures.filter(
+        (c) => c.girth && !c.gone && c.height < 10,
+      )
+    for (const [id, { x, y }] of this.walkers)
+      if (!this.seated.has(id)) others.push({ x, y, player: true })
+    traffic.update(
+      seconds,
+      fleet.driven ? null : man,
+      others,
+      this.view,
+      this.moment.night,
+    )
+    const car = traffic.handed()
+    // Whoever has walked away meanwhile finds the car where it stands.
+    if (car && !fleet.driven && !this.sitting && fleet.near(man) === car)
+      this.enter()
   }
 
   /** Moves the trains on, and everyone else off their tracks. */
@@ -549,7 +587,7 @@ export class MapScene extends Scene {
       this.hud!.help(this.help())
     }
     if (fleet.driven || this.sitting || fits(fleet, man.x, man.y)) return
-    this.enter()
+    if (!fleet.hired.has(fleet.near(man)!)) this.enter()
     // In something that nobody drives, such as a trailer: out beside it.
     for (let far = 8; !fleet.driven && far < 200; far += 8)
       for (let turn = 0; turn < 8; turn++) {
@@ -726,6 +764,8 @@ export class MapScene extends Scene {
     const { fleet, man } = this,
       near = fleet.near(man)
     if (!near) return
+    // The driver is asked first.
+    if (fleet.hired.has(near)) return this.traffic.ask(near)
     fleet.enter(near)
     man.air = 0
     ;({ x: man.x, y: man.y } = near)

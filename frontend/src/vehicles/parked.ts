@@ -77,6 +77,26 @@ const apart = (a: Vehicle, b: Vehicle) =>
   rim(a, a.size).every(([x, y]) => distance(b, b.size, x, y) > 3) &&
   rim(b, b.size).every(([x, y]) => distance(a, a.size, x, y) > 3)
 
+/** Where cars of the villagers are while they are not on the map. */
+export const AWAY = -1e6
+
+/** The cars that villagers drive around, also the same in every game. */
+export const spare = (): Vehicle[] =>
+  Array.from({ length: 24 }, (_, i) => {
+    // Now and then a farmer passes on a tractor.
+    const kind = i % 8 === 5 ? 'tractor' : 'car',
+      { size, colours } = KINDS[kind]
+    return {
+      kind,
+      size,
+      x: AWAY * (i + 1),
+      y: AWAY,
+      angle: 0,
+      speed: 0,
+      colour: i % colours.length,
+    }
+  })
+
 /** Where the vehicles stand when the game starts, the same in every game. */
 export function parked(ground: Ground, world: World): Vehicle[] {
   const all: Vehicle[] = [],
