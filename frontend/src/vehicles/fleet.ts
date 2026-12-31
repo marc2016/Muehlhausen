@@ -47,6 +47,7 @@ import { type Clothes, clothes } from './rider'
 import { secondTones, withCompanion } from './companion'
 import { HEADINGS, type Model, paint, type Picture, SHADOW } from './model'
 import { AWAY, parked, regulars, spare, type Vehicle } from './parked'
+import { made, nameOf, type Pocket, unpacked } from './pocket'
 import { type Body, shove } from './shove'
 import { laden, loadTones, STEPS, towTruck, WINCH } from './towtruck'
 
@@ -123,6 +124,12 @@ const BUDGET = 6
 const PUSH = 60
 const SLOWEST = 15
 const FASTEST = 85
+/** Vehicles are sorted into squares of this size, in units. */
+const CELL = 128
+/** More squares than there are in a row, also for what is off the map. */
+const ROW = 1 << 20
+/** No vehicle gets this far within one picture. */
+const DRIFT = 24
 /** The others hear for so many seconds where a pushed vehicle is. */
 const TOLD = 2
 /** The server takes no more pushed vehicles at once. */
@@ -142,6 +149,11 @@ export class Fleet implements Ground {
   private lent = new Map<Vehicle, Lent>()
   /** What else is in the way of everyone: the vehicles of the post. */
   others?: { covers(x: number, y: number): boolean }
+  /** What the player and the others have taken out of their bags and ride on. */
+  private own: Vehicle | null = null
+  private readonly bags = new Map<number, Vehicle>()
+  /** What went back into a bag and has to leave the scene. */
+  private readonly packed: Vehicle[] = []
   private readonly wardrobe = new WeakMap<Look, Clothes>()
   /** What the player wears. */
   private worn?: Clothes
@@ -197,19 +209,40 @@ export class Fleet implements Ground {
     this.pads = this.vehicles.flatMap(({ home }) => (home ? [{ ...home }] : []))
   }
 
+  /** Everything on wheels, also what comes out of a bag. */
+  get all(): Vehicle[] {
+    return [
+      ...this.vehicles,
+      ...(this.own ? [this.own] : []),
+      ...this.bags.values(),
+    ]
+  }
+
   /** Obstacles for everyone else: the map and all vehicles but those that
    * a player moves. */
   blocked(x: number, y: number) {
     return this.shut(this.vehicles, x, y)
   }
 
-  /** What is in the way around a place, as long as nothing moves. */
-  around(x: number, y: number, far: number): Obstacles {
-    const close = this.vehicles.filter(({ x: a, y: b, size }) => {
-      const reach = far + size.length + size.width
-      return Math.abs(a - x) <= reach && Math.abs(b - y) <= reach
-    })
-    return { blocked: (a, b) => this.shut(close, a, b) }
+  /** The vehicles sorted by place, as long as none moves further than `DRIFT`. */
+  sorted(): Obstacles {
+    const cells = new Map<number, Vehicle[]>(),
+      cell = (a: number) => Math.floor(a / CELL),
+      none: Vehicle[] = []
+    for (const v of this.vehicles) {
+      const far = (v.size.length + v.size.width) / 2 + DRIFT
+      for (let j = cell(v.y - far); j <= cell(v.y + far); j++)
+        for (let i = cell(v.x - far); i <= cell(v.x + far); i++) {
+          const key = j * ROW + i,
+            there = cells.get(key)
+          if (there) there.push(v)
+          else cells.set(key, [v])
+        }
+    }
+    return {
+      blocked: (x, y) =>
+        this.shut(cells.get(cell(y) * ROW + cell(x)) ?? none, x, y),
+    }
   }
 
   private shut(vehicles: Vehicle[], x: number, y: number) {
@@ -230,8 +263,13 @@ export class Fleet implements Ground {
 
   /** Is any vehicle here, whoever drives it? */
   taken(x: number, y: number) {
-    return this.vehicles.some(
-      (v) => !v.high && !this.cargo.has(v) && distance(v, v.size, x, y) <= 0,
+    const here = (v: Vehicle) =>
+      covers(v, v.size, x, y) && !v.high && !this.cargo.has(v)
+    // Asked for many places, so without a list of its own.
+    return (
+      this.vehicles.some(here) ||
+      (!!this.own && here(this.own)) ||
+      [...this.bags.values()].some(here)
     )
   }
 
@@ -359,7 +397,7 @@ export class Fleet implements Ground {
     const v = this.driven
     if (!v) return undefined
     return {
-      vehicle: this.vehicles.indexOf(v),
+      vehicle: v === this.own ? nameOf(v) : this.vehicles.indexOf(v),
       angle: v.angle,
       ...(v.blue && { blue: true }),
       ...(v.aloft && { air: true }),
@@ -403,7 +441,7 @@ export class Fleet implements Ground {
     const free = (v?: Vehicle): v is Vehicle =>
       !!v && !mine.includes(v) && !this.lent.has(v)
     for (const [id, { x, y, ride }] of guests) {
-      const v = ride && this.vehicles[ride.vehicle]
+      const v = ride && (this.fromBag(id, ride) ?? this.vehicles[ride.vehicle])
       if (!free(v) || v.size.eye) continue
       // Whoever drives a car has it, whatever truck it was on here.
       this.unload(v)
@@ -462,6 +500,11 @@ export class Fleet implements Ground {
         this.hired.delete(v)
         Object.assign(v, { x, y, angle, speed: 0 })
         if (v.load) carry(v, v.load)
+      }
+    for (const [id, v] of this.bags)
+      if (!this.lent.has(v)) {
+        this.bags.delete(id)
+        this.packed.push(v)
       }
     // What someone has left is folded up again.
     for (const v of before.keys()) {
@@ -530,6 +573,43 @@ export class Fleet implements Ground {
     // Without room beside it the player is put where there is some.
     Object.assign(man, at ?? { x: v.x, y: v.y }, { step: 0 })
     return true
+  }
+
+  /** What another player rides that was in their bag, if that is so. */
+  private fromBag(id: number, { vehicle, angle }: Ride): Vehicle | undefined {
+    const old = this.bags.get(id)
+    if (old && nameOf(old) === vehicle) return old
+    const v = unpacked(vehicle, angle)
+    if (v) {
+      if (old) this.packed.push(old)
+      this.bags.set(id, v)
+    }
+    return v
+  }
+
+  /** Puts what is in the bag under the player's feet; returns whether there is room. */
+  unpack(kind: Pocket, { x, y, side }: Walker): boolean {
+    const v: Vehicle = {
+      ...made(kind),
+      x,
+      y,
+      angle: [Math.PI / 2, Math.PI, 0, -Math.PI / 2][side],
+    }
+    if (this.ridden || !hasRoom(this, v, v.size)) return false
+    this.own = v
+    this.enter(v)
+    return true
+  }
+
+  /** Does the player ride on what is from the bag? */
+  get unpacked() {
+    return !!this.own
+  }
+
+  /** What was ridden goes back into the bag. */
+  private pack() {
+    if (this.own) this.packed.push(this.own)
+    this.own = null
   }
 
   /** Tells what the player wears, who is seen in what they drive. */
@@ -718,6 +798,7 @@ export class Fleet implements Ground {
     v.speed = 0
     this.driven = null
     this.leaving = false
+    this.pack()
     if (flies(v)) this.rest(v)
   }
 
@@ -785,7 +866,7 @@ export class Fleet implements Ground {
   /** The headlights of all vehicles that somebody drives. */
   headlights(): Lamp[] {
     const out: Lamp[] = []
-    for (const v of this.vehicles) {
+    for (const v of this.all) {
       // A trailer has none.
       if (v.size.eye || !this.moved(v)) continue
       const front = v.size.length / 2 - 2,
@@ -906,7 +987,7 @@ export class Fleet implements Ground {
   ) {
     // What is pulled or carried moves with its vehicle.
     const taken = new Set(this.vehicles.flatMap((v) => [v.tows, v.load?.car]))
-    for (const v of this.vehicles) {
+    for (const v of this.all) {
       // A helicopter in the air is above it all.
       if (this.lent.has(v) || taken.has(v) || v.high) continue
       const all = [v, v.tows, v.load?.car].filter((one) => !!one),
@@ -1072,9 +1153,11 @@ export class Fleet implements Ground {
     v.speed = 0
     this.leaving = false
     this.driven = null
-    const at = this.beside(v)
+    // What goes into the bag is not in the way.
+    const at = v === this.own && fits(this, v.x, v.y) ? v : this.beside(v)
     if (at) {
-      Object.assign(man, { ...at, step: 0 })
+      this.pack()
+      Object.assign(man, { x: at.x, y: at.y, step: 0 })
       this.rest(v)
       this.rest(v.tows)
       return true
@@ -1119,8 +1202,9 @@ export class Fleet implements Ground {
           : [],
         coarse,
       )
+    for (const v of this.packed.splice(0)) this.show(v, [], coarse)
     const until = performance.now() + BUDGET
-    for (const v of this.vehicles) {
+    for (const v of this.all) {
       const near = seen(v.x, v.y, 95 + (v.high ?? 0))
       // A wide view can bring dozens at once; then some appear a moment later.
       if (

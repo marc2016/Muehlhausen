@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -360,5 +362,26 @@ class VillageTests {
         assertThat(bad.closed.poll(5, TimeUnit.SECONDS)).isEqualTo(CloseStatus.BAD_DATA);
         good.send(move(1, 2, 3));
         good.await(shows(id, 1, 2, 3));
+    }
+
+    @Test
+    void aMessageOnItsWayDoesNotHideWhyAConnectionCloses() throws Exception {
+        AtomicBoolean busy = new AtomicBoolean(true);
+        Thread sender = Thread.ofPlatform().start(() -> {
+            while (busy.get()) {
+                village.sendTime();
+                LockSupport.parkNanos(20_000);
+            }
+        });
+        try {
+            for (int i = 0; i < 50; i++) {
+                Client bad = connect();
+                bad.send("nonsense");
+                assertThat(bad.closed.poll(5, TimeUnit.SECONDS)).isEqualTo(CloseStatus.BAD_DATA);
+            }
+        } finally {
+            busy.set(false);
+            sender.join();
+        }
     }
 }

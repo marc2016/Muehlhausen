@@ -22,6 +22,7 @@ import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketMessage;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.adapter.standard.StandardWebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 import tools.jackson.core.JacksonException;
@@ -185,6 +186,12 @@ class Village extends TextWebSocketHandler {
     /** The attribute that holds the hash of the session with which it was opened. */
     static final String SESSION = "session";
     private static final int SEND_TIMEOUT_MILLIS = 5_000;
+    /**
+     * So long a message that is just being sent may keep the reason of a close waiting.
+     * Tomcat gives it only 50 ms and tries again every 50 ms, so the game often never got it.
+     */
+    private static final String CLOSE_TIMEOUT = "org.apache.tomcat.websocket.ABNORMAL_SESSION_CLOSE_SEND_TIMEOUT";
+    private static final long CLOSE_TIMEOUT_MILLIS = 1_000;
     private static final int SEND_BUFFER_BYTES = 64 * 1024;
     /** Nobody works faster than this. */
     private static final long CHANGE_NANOS = Duration.ofMillis(200).toNanos();
@@ -213,6 +220,9 @@ class Village extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) throws IOException {
+        if (session instanceof StandardWebSocketSession standard) {
+            standard.getNativeSession().getUserProperties().put(CLOSE_TIMEOUT, CLOSE_TIMEOUT_MILLIS);
+        }
         Player player = new Player(lastId.incrementAndGet(),
             new ConcurrentWebSocketSessionDecorator(session, SEND_TIMEOUT_MILLIS, SEND_BUFFER_BYTES));
         player.avatar = avatars.of(accountOf(player)).orElse(null);

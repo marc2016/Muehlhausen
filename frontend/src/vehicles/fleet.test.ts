@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 
 import type { GameMap, World } from '../map/map'
 import { SPEED, type Walker } from '../map/player'
+import { SPRINT } from '../map/stamina'
 import { type Guest, lookOf } from '../online/others'
 import type { TextureStore } from '../map/textures'
 import { PERIOD, Trains } from '../map/trains'
@@ -205,12 +206,68 @@ test('a skateboard jumps, a car does not', () => {
   expect(fleet.leave(man)).toBe(true)
 })
 
-test('a bicycle is faster than walking and slower than a car', () => {
-  const speeds = [KINDS.skateboard, KINDS.bicycle, KINDS.car].map(
-    ({ size }) => size.speed,
-  )
+test('a skateboard from the bag is there anywhere and goes back into the bag', () => {
+  const fleet = meadow(),
+    before = [...fleet.vehicles],
+    man = { ...walker(500, 500), side: 2 as const }
+  expect(fleet.unpack('skateboard', man)).toBe(true)
+  expect(fleet.driven).toMatchObject({ kind: 'skateboard', x: 500, angle: 0 })
+  for (let i = 0; i < 60; i++) fleet.drive(1, 0, 1 / 60)
+  const { x } = fleet.driven!
+  expect(x).toBeGreaterThan(520)
+  fleet.stop()
+  for (let i = 0; i < 60 && fleet.driven; i++) {
+    fleet.drive(0, 0, 1 / 60)
+    fleet.leave(man)
+  }
+  expect(fleet.driven).toBeNull()
+  expect(fleet.unpacked).toBe(false)
+  expect(man.x).toBeGreaterThan(x)
+  // Nothing is left behind.
+  expect(fleet.all).toEqual(before)
+  expect(fleet.near(man)).toBeUndefined()
+})
 
-  expect(speeds[0]).toBeGreaterThan(SPEED)
+test('without room nobody gets on, and nobody leaves a car for a skateboard', () => {
+  const man = walker(500, 500)
+  expect(meadow((x) => x < 505).unpack('skates', man)).toBe(false)
+  const fleet = meadow()
+  fleet.enter(fleet.vehicles[0])
+  expect(fleet.unpack('skates', man)).toBe(false)
+})
+
+test('several players ride what is from their own bags', () => {
+  const mine = meadow(),
+    theirs = meadow()
+  theirs.unpack('skates', walker(300, 300))
+  const ride = theirs.ride!,
+    lend = (...ids: number[]) =>
+      mine.lend(
+        new Map(ids.map((id) => [id, { ...walker(300 + id, 300), ride }])),
+        lookOf,
+      )
+  mine.unpack('skates', walker(500, 500))
+  expect([...lend(5, 6)]).toEqual([5, 6])
+  const riders = mine.all.filter(({ kind }) => kind === 'skates')
+  expect(riders.map(({ x }) => x)).toEqual([500, 305, 306])
+  lend(5, 6)
+  // The same ones go on.
+  expect(mine.all).toEqual(expect.arrayContaining(riders))
+  expect(mine.blocked(305, 300)).toBe(false)
+  lend(6)
+  expect(mine.all.filter(({ kind }) => kind === 'skates')).toHaveLength(2)
+})
+
+test('whatever has wheels is faster than a sprint and slower than a car', () => {
+  const speeds = [
+    KINDS.skates,
+    KINDS.skateboard,
+    KINDS.bicycle,
+    KINDS.kart,
+    KINDS.car,
+  ].map(({ size }) => size.speed)
+
+  expect(speeds[0]).toBeGreaterThan(SPEED * SPRINT)
   expect(speeds).toEqual([...speeds].sort((a, b) => a - b))
 })
 
@@ -592,17 +649,19 @@ test('a train pushes a tow truck off the track with the car on it', () => {
   expect(truck.load?.car).toBe(car)
 })
 
-test('around a place the same is in the way as when all are asked', () => {
+test('sorted by place the same is in the way as when all are asked', () => {
   const fleet = meadow((x) => x < 40),
-    [car] = fleet.vehicles
-  fleet.vehicles.push(other(car, 190, 120, 1), other(car, 2000, 2000))
-  const { x, y } = car,
-    near = fleet.around(x, y, 100)
-  for (let a = x - 100; a <= x + 100; a += 3)
-    for (let b = y - 100; b <= y + 100; b += 3)
-      expect(near.blocked(a, b)).toBe(fleet.blocked(a, b))
-  // Those far away are left out.
-  expect(near.blocked(2000, 2000)).toBe(false)
+    [car] = fleet.vehicles,
+    moving = other(car, 190, 120, 1)
+  fleet.vehicles.push(moving, other(car, -9000, 40), other(car, 1000, 1000, 2))
+  const sorted = fleet.sorted()
+  // It may move on a bit after they have been sorted.
+  moving.x += 15
+  moving.y -= 15
+  for (const { x, y } of fleet.vehicles)
+    for (let a = x - 90; a <= x + 90; a += 3)
+      for (let b = y - 90; b <= y + 90; b += 3)
+        expect(sorted.blocked(a, b)).toBe(fleet.blocked(a, b))
 })
 
 const MODELS: KindName[] = [
