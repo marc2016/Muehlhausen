@@ -50,10 +50,23 @@ class MapTest(unittest.TestCase):
         firm = [t for t in self.map["world"]["things"] if t[0] not in ("bush", "reeds", "car")]
         self.assertEqual([], [t for t in firm if road[int(t[2] - 0.1), int(t[1])]])
         for kind, line in self.map["world"]["barriers"]:
+            if kind in ("boards", "tape", "site_fence"):
+                continue  # They are there to close a street.
             for a, b in zip(line, line[1:]):
                 for t in np.linspace(0, 1, 9):
                     x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
                     self.assertFalse(road[int(y), int(x)], (kind, a, b))
+
+    def test_every_way_out_of_the_map_is_closed(self):
+        closed = self.map["world"]["closures"]
+        self.assertGreater(len(closed), 20)
+        for g, p in build_map.load("segment"):
+            if p["subtype"] != "road" or p["class"] == "motorway" or not p.get("name"):
+                continue
+            q = g.intersection(shapely.box(0, 0, WIDTH, HEIGHT).boundary)
+            for end in getattr(q, "geoms", [q]):
+                if not end.is_empty:
+                    self.assertLess(min(math.dist((end.x, end.y), c[:2]) for c in closed), 32, (p["name"], end))
 
     def test_manholes_lie_in_the_streets(self):
         paved = unary_union([g.buffer(build_map.ROADS[p["class"]][1] / 2) for g, p in build_map.load("segment")
@@ -261,6 +274,29 @@ class MapTest(unittest.TestCase):
         self.assertTrue(walked[2030:2040, 1155:1170].all())
         for kind, x, y in build_map.valley()["animals"]:
             self.assertFalse(self.map["taken"][y, x], (kind, x, y))
+
+    def test_lake_can_be_reached_by_car_and_walked_around(self):
+        world, ground = self.map["world"], self.map["ground"]
+        # Cars with trailers get to the upper end of the slipway.
+        [[x, y, w, _]] = world["slipways"]
+        self.assertTrue(self.map["seen"][int(y) - 2, int(x + w / 2)])
+        lake = build_map.shapely.Polygon(build_map.east()["lake"])
+        way = LineString(lake.buffer(build_map.east()["path"]).exterior.coords)
+        for at in range(0, int(way.length), 3):
+            q = way.interpolate(at)
+            near = ground[int(q.y) - 1:int(q.y) + 2, int(q.x) - 1:int(q.x) + 2]
+            self.assertTrue(np.isin(near, [build_map.G[n] for n in ("path", "track", "asphalt")]).any(), (q.x, q.y))
+        # Boats and those who swim have room beside the jetty and the slipway.
+        for x, y, w, h in world["slipways"] + world["jetties"]:
+            for t in world["things"]:
+                if t[0] in ("reeds", "willow"):
+                    self.assertFalse(x - 8 < t[1] < x + w + 8 and y - 8 < t[2] < y + h + 8, t)
+
+    def test_building_site_keeps_the_place_of_luenern(self):
+        x0, y0, x1, y1 = build_map.site().bounds
+        inside = lambda x, y: x0 + 20 < x < x1 and y0 < y < y1 - 200
+        self.assertEqual([], [b for b in self.map["world"]["buildings"] if inside(b["x"], b["y"]) and b["x"] > 2110])
+        self.assertGreater(len([t for t in self.map["world"]["works"] if t[0] in ("shell_house", "scaffold_house")]), 5)
 
     def test_through_tracks_come_first(self):
         rails = self.map["world"]["rails"]

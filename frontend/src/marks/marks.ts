@@ -12,6 +12,9 @@ const RULES = {
   cleared: { life: 2 * HOUR, most: 40 },
   flower: { life: 7 * 24 * HOUR, most: 20 },
   tree: { life: 365 * 24 * HOUR, most: 20 },
+  /** A beer that is there for everybody, and that somebody took it. */
+  beer: { life: 24 * HOUR, most: 12 },
+  taken: { life: 1000, most: 10 },
   /** A toy in a stream; it drifts, so many may start in one place. */
   toy: { life: 15 * MINUTE, most: 8 },
 } as const
@@ -24,7 +27,7 @@ export const HOLE = 16
 export interface Mark {
   id: number
   kind: MarkKind
-  /** Which flower or tree was planted, or which toy it is. */
+  /** Which flower or tree was planted, or which beer or toy it is. */
   sort: number
   x: number
   y: number
@@ -152,6 +155,9 @@ export class Marks {
     if (kind === 'sawdust')
       for (const m of here)
         if (m.kind === 'trunk' && near(m, x, y, SAME)) marks.delete(m.id)
+    if (kind === 'taken')
+      for (const m of here)
+        if (m.kind === 'beer' && near(m, x, y, SAME)) marks.delete(m.id)
     const own = here.filter((m) => m.kind === kind)
     if (own.length >= RULES[kind].most) marks.delete(own[0].id)
     marks.set(mark.id, mark)

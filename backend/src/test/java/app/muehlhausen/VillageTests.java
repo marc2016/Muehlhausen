@@ -205,6 +205,12 @@ class VillageTests {
         anna.send(move(16, 26, 2).replace("}", ",\"aboard\":" + benId + "}"));
         ben.await(m -> m.contains("\"y\":26.0,\"side\":2,\"aboard\":" + benId + "}"));
 
+        String inside = "\"inside\":{\"x\":20.5,\"y\":60.0}}";
+        anna.send(move(17, 27, 2).replace("}", "," + inside));
+        ben.await(m -> m.contains(inside));
+        String keg = "\"tent\":2,\"colour\":4,\"keg\":true},\"pose\":5}";
+        anna.send(move(17, 27, 2).replace("}", ",\"camp\":{\"x\":14.0,\"y\":2.5," + keg));
+        ben.await(m -> m.contains(keg));
         String horses = "\"horses\":{\"lead\":13,\"trailer\":8,\"inside\":[12,14]}}";
         anna.send(move(17, 27, 2).replace("}", "," + horses));
         ben.await(m -> m.contains(horses));
@@ -313,6 +319,13 @@ class VillageTests {
             assertThat(marks.add(account.id(), "hole", 0, 5000 + 50 * i, 5000).gone()).isEmpty();
         }
         assertThat(marks.add(account.id(), "hole", 0, 5500, 5000).gone()).containsExactly(first);
+    }
+
+    @Test
+    void aBeerCanBeTakenOnce() {
+        Marks marks = new Marks(database);
+        long beer = marks.add(account.id(), "beer", 1, 7000, 7000).marks().getFirst().id();
+        assertThat(marks.add(account.id(), "taken", 0, 7000, 7000).gone()).containsExactly(beer);
     }
 
     @Test
@@ -458,6 +471,7 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"load\":{\"vehicle\":2,\"part\":2}}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"aboard\":0}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0},\"aboard\":2}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"inside\":{\"x\":1}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"horses\":{\"trailer\":1}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"horses\":{\"trailer\":1,\"inside\":[1,2,3,4,5]}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"freight\":{\"deck\":1}}",

@@ -5,6 +5,7 @@ import type { TimeNews } from '../map/calendar'
 import type { MarkNews } from '../marks/marks'
 import type { GearSeen } from '../gear/gear'
 import type { Side } from '../map/player'
+import { fetchServerInfo } from '../server'
 import { wrap } from '../vehicles/drive'
 import { notice } from './notice'
 
@@ -66,6 +67,8 @@ export interface Position {
   /** The id of the player in whose vehicle they ride along. */
   aboard?: number
   horses?: HorseNews
+  /** Where they are in the room behind the door at which they stand. */
+  inside?: { x: number; y: number }
   freight?: FreightNews
 }
 
@@ -110,6 +113,10 @@ const REASONS: Partial<Record<number, string>> = {
   4002: 'Dein Konto ist schon zu oft im Dorf. Schließe das Spiel in anderen Tabs oder auf anderen Geräten.',
 }
 
+/** The server answers, but this connection fails: mostly a proxy that was not set up for it. */
+const BLOCKED =
+  'Du spielst gerade allein, weil die Verbindung zu den Mitspielern nicht klappt. Wer den Server betreibt: Oft lässt der Reverse-Proxy keine WebSockets durch.'
+
 /** The connection to the village on the server. It comes back on its own. */
 export class Connection {
   private readonly listen: Listener
@@ -124,6 +131,8 @@ export class Connection {
   private self: number | null = null
   private sent = { text: '', time: -Infinity }
   private wait = 1000
+  /** So many tries in a row have failed. */
+  private failed = 0
   private timer?: ReturnType<typeof setTimeout>
   private silence?: ReturnType<typeof setTimeout>
   private closed = false
@@ -162,6 +171,7 @@ export class Connection {
       jump,
       aboard,
       horses,
+      inside,
       freight,
     } = position
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
@@ -190,6 +200,7 @@ export class Connection {
         jump,
         aboard,
         horses,
+        inside: inside && { x: tenth(inside.x), y: tenth(inside.y) },
         freight,
       })
     if (text === this.sent.text) return
@@ -266,7 +277,11 @@ export class Connection {
     const reason = code && REASONS[code]
     if (reason) notice(reason)
     // The browser does not say if the server refused the player or is away.
-    else if (!wasIn) void this.check()
+    else if (!wasIn) {
+      void this.check()
+      // Once can be chance.
+      if (++this.failed > 1) void this.explain()
+    }
     this.timer = setTimeout(() => this.open(), this.wait)
     this.wait = Math.min(LONGEST_WAIT, this.wait * 2)
   }
@@ -274,6 +289,12 @@ export class Connection {
   private async check() {
     if (await isSignedIn()) return
     if (!this.closed) this.goAway()
+  }
+
+  /** Says so when only this connection fails. A server that is away comes back on its own. */
+  private async explain() {
+    if (!(await fetchServerInfo())) return
+    if (!this.closed && this.self === null) notice(BLOCKED)
   }
 
   private goAway() {
@@ -295,6 +316,7 @@ export class Connection {
     else if (message.type === 'welcome') {
       this.self = message.id!
       this.wait = 1000
+      this.failed = 0
       notice(null)
     } else if (message.type === 'players')
       this.listen(message.players!, this.self)

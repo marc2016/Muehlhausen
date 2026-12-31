@@ -86,6 +86,8 @@ test('two bicycles fit on the deck, but no third and no go-kart', () => {
   act('Aufladen')
   wait()
   expect(fleet.stowed.size).toBe(2)
+  // Nor does the phone call one of them away.
+  expect(fleet.idle(['bicycle'])).toHaveLength(1)
   expect(labels()).toEqual(['Abladen'])
 })
 

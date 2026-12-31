@@ -1,8 +1,10 @@
+import type { Beer } from '../brew/beer'
 import type { Game } from './game'
 import { sinceEaster } from '../map/calendar'
 import {
   addFood,
   addSupply,
+  eat,
   FOODS,
   type Food,
   isFood,
@@ -22,19 +24,25 @@ export const SHELVES = {
   fridge: 'Kühlregal',
   camping: 'Campingregal',
   season: 'Saisonware',
+  brewing: 'Braubedarf',
 } as const
 export type Shelf = keyof typeof SHELVES
 
 /** What a player buys once and keeps. */
-export const GEAR = { tent: 'Zelt', stove: 'Campingkocher' } as const
+export const GEAR = {
+  tent: 'Zelt',
+  stove: 'Campingkocher',
+  kettle: 'Braukessel',
+} as const
 export type GearName = keyof typeof GEAR
 const isGear = (name: string): name is GearName => Object.hasOwn(GEAR, name)
 
 /** A rocket is a device of its own, see `rockets.ts`. */
-export type GoodName = Exclude<Food, 'fish'> | GearName | Supply | 'rocket'
+export type GoodName =
+  Exclude<Food, 'fish' | Beer> | GearName | Supply | 'rocket'
 
 /** The small pictures on the shelves, one letter per colour as in `things.ts`. */
-export const PIXELS: Record<GoodName | 'coin', string[]> = {
+export const PIXELS: Record<GoodName | Beer | 'coin', string[]> = {
   bread: [
     '..tBBBBt..',
     '.tBBtBBtB.',
@@ -338,6 +346,119 @@ export const PIXELS: Record<GoodName | 'coin', string[]> = {
     '....bB....',
     '....bB....',
   ],
+  lager: [
+    '.wwwwww...',
+    'wwwwwwww..',
+    'wwwwwwwWss',
+    'wywyywYS.s',
+    'ywyyyyYS.s',
+    'ywyyyyYS.s',
+    'ywyyyyYSss',
+    'yyyyyyYS..',
+    'YYYYYYYS..',
+  ],
+  darkBeer: [
+    '.wwwwww...',
+    'wwwwwwww..',
+    'wwwwwwwWss',
+    'wbwbbwnS.s',
+    'bwbbbbnS.s',
+    'bwbbbbnS.s',
+    'bwbbbbnSss',
+    'bbbbbbnS..',
+    'nnnnnnnS..',
+  ],
+  maltBeer: [
+    '.wwwwww...',
+    'wwwwwwww..',
+    'wwwwwwwWss',
+    'wnwnnwkS.s',
+    'nwnnnnkS.s',
+    'nwnnnnkS.s',
+    'nwnnnnkSss',
+    'nnnnnnkS..',
+    'kkkkkkkS..',
+  ],
+  wheatBeer: [
+    '.wwwwwww..',
+    '.wwwwwww..',
+    '.owooooY..',
+    '.owooooY..',
+    '.owooooY..',
+    '..ooooY...',
+    '..wooY....',
+    '..wooY....',
+    '..ooYY....',
+  ],
+  barley: [
+    '....y.....',
+    '.y..Y..y..',
+    '..y.y.y...',
+    '.y.yYy.y..',
+    '..yyYyy...',
+    '.y.yYy.y..',
+    '..yyYyy...',
+    '....Y.....',
+    '....Y.....',
+    '....Y.....',
+  ],
+  wheat: [
+    '....t.....',
+    '...tTt....',
+    '..ttTtt...',
+    '...tTt....',
+    '..ttTtt...',
+    '...tTt....',
+    '..ttTtt...',
+    '....T.....',
+    '....T.....',
+    '....T.....',
+  ],
+  darkMalt: [
+    '..tttttt..',
+    '.tTttttTt.',
+    '.tnbnbnbt.',
+    'TtbnbnbntT',
+    'TttttttttT',
+    'TtttnntttT',
+    'TttnbbnttT',
+    'TtttnntttT',
+    '.TTTTTTTT.',
+  ],
+  hops: [
+    '....GG....',
+    '...gGg.G..',
+    '..gGggGg..',
+    '.ggggGggg.',
+    '.GggGgggG.',
+    '.gGgggGgg.',
+    '..ggGggG..',
+    '...Gggg...',
+    '....gG....',
+  ],
+  water: [
+    '...LLL....',
+    '...sss....',
+    '..lwlll...',
+    '.lwlllll..',
+    '.lwlllll..',
+    '.lllllLl..',
+    '.wwwwwww..',
+    '.wllllww..',
+    '.wwwwwww..',
+    '.LLLLLLL..',
+  ],
+  kettle: [
+    '...SSSS...',
+    '..S....S..',
+    '.kssssssk.',
+    'kttttttttk',
+    'kSsSSSSSkk',
+    'kSsSSSSSkk',
+    '.kSSSSSkk.',
+    '.kkkkkkkk.',
+    '..k....k..',
+  ],
   coin: [
     '..yyyyy..',
     '.yYYYYYy.',
@@ -380,6 +501,12 @@ export const GOODS: Record<GoodName, readonly [price: number, shelf: Shelf]> = {
   strawberries: [2, 'season'],
   plums: [1, 'season'],
   pumpkins: [3, 'season'],
+  barley: [1, 'brewing'],
+  wheat: [1, 'brewing'],
+  darkMalt: [2, 'brewing'],
+  hops: [1, 'brewing'],
+  water: [1, 'brewing'],
+  kettle: [20, 'brewing'],
 }
 /** Is this day, a month and a day of it, between two others? The turn of the year may be too. */
 const between = (clock: Date, from: number, to: number) => {
@@ -416,6 +543,8 @@ export const PAY = {
   bottle: 1,
   /** For each blocked gully, with a job or without. */
   gully: 5,
+  /** What the shop pays for a beer. */
+  beer: 2,
   /** For each other job done with a vehicle. */
   jobs: { fire: 10, police: 10, parcel: 10 } as Partial<Record<string, number>>,
 }
@@ -426,6 +555,8 @@ export interface ShopSaved {
   gear: GearName[]
   /** How many deposit bottles were ever picked up. */
   bottles: number
+  /** How many beers the player ever sold. */
+  sold?: number
   /** The day of the last bottle, counted from 1970, and which ones of that day are gone. */
   day?: number
   taken?: number[]
@@ -438,13 +569,14 @@ const isCount = (value: unknown): value is number =>
 
 /** Reads what a saved game holds; what is not understood starts anew. */
 export function readShop(value: Partial<ShopSaved>): ShopSaved {
-  const { spent, gear, bottles, day, taken } = value
+  const { spent, gear, bottles, sold, day, taken } = value
   return {
     spent: isCount(spent) ? spent : 0,
     gear: Array.isArray(gear)
       ? [...new Set(gear.filter((name) => isGear(String(name))))]
       : [],
     bottles: isCount(bottles) ? bottles : 0,
+    ...(isCount(sold) && { sold }),
     ...(isCount(day) &&
       Array.isArray(taken) && { day, taken: taken.filter(isCount) }),
   }
@@ -472,6 +604,7 @@ export function balance({
       earned +
       finds.length * PAY.find +
       shop.bottles * PAY.bottle +
+      (shop.sold ?? 0) * PAY.beer +
       (gullies?.freed ?? 0) * PAY.gully -
       shop.spent,
   )
@@ -503,6 +636,14 @@ export function buy(game: Game, name: GoodName): boolean {
   else if (isFood(name)) addFood(game, name)
   else if (isSupply(name)) addSupply(game, name)
   else addRockets(game, 1)
+  return true
+}
+
+/** Sells one beer to the shop. Returns whether there was one. */
+export function sell(game: Game, beer: Beer): boolean {
+  if (eat(game, beer) === null) return false
+  const shop = (game.shop ??= newShop())
+  shop.sold = (shop.sold ?? 0) + 1
   return true
 }
 

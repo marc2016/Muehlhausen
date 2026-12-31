@@ -13,7 +13,7 @@ import {
   rows,
   type State,
 } from './findings'
-import { meter } from './meter'
+import { BEAT, meter } from './meter'
 
 /** What only the village can say. */
 export type Village = Pick<
@@ -40,11 +40,12 @@ export interface Debug {
   remove(): void
 }
 
-/** Lets admins see how the game runs, on a display in `hud`. */
+/** Lets admins see how the game runs, on a display in `hud`. `loading`: Is the map still dark? */
 export function createDebug(
   hud: Element,
   game: Game,
   village: () => Village,
+  loading: () => boolean,
 ): Debug {
   const panel = document.createElement('section')
   panel.className = 'debug'
@@ -108,7 +109,7 @@ export function createDebug(
     answer = (await fetchServerInfo()) ? performance.now() - start : null
   }
 
-  const begin = () => meter.begin(() => village().street),
+  const begin = () => meter.begin(() => village().street, loading()),
     updated = () => meter.mark('Übriges Spiel'),
     drawn = () => meter.mark('Ausgabe'),
     skip = () => meter.skip(),
@@ -133,7 +134,11 @@ export function createDebug(
     events.on(POST_RENDER, drawn)
     events.on(HIDDEN, skip)
     events.on(VISIBLE, skip)
-    timers = [setInterval(show, REFRESH), setInterval(ask, ASK)]
+    timers = [
+      setInterval(show, REFRESH),
+      setInterval(ask, ASK),
+      setInterval(() => meter.beat(!document.hasFocus()), BEAT),
+    ]
     void ask()
     show()
     hud.append(panel)

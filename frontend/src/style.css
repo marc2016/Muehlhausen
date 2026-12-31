@@ -638,6 +638,10 @@ body:has(.play-ask:not([hidden])) .notice {
   outline: 0;
 }
 
+.play .shop-goods .shop-sell {
+  background: #dcecc0;
+}
+
 .play .shop-goods button:focus-visible {
   outline: 3px solid #b8372a;
 }
@@ -660,6 +664,15 @@ body:has(.play-ask:not([hidden])) .notice {
   .shop-goods button > .play-icon {
     max-height: 26px;
     object-fit: contain;
+  }
+
+  /* So that all beers fit beside what is for sale. */
+  .play .shop-goods .shop-sell {
+    min-height: 40px;
+  }
+
+  .shop-goods .shop-sell > .play-icon {
+    display: none;
   }
 }
 
@@ -2429,6 +2442,48 @@ body:has(.play-ask:not([hidden])) .notice {
   outline: 2px solid #4a2410;
 }
 
+/* The heat of a kettle: too cold, right, too hot. Then the moment for the hops. */
+.brew .camp-bar {
+  background: linear-gradient(
+    90deg,
+    #6fa8dc,
+    #a8d0ec var(--from),
+    #5fae45 var(--from) var(--to),
+    #e8863a var(--to),
+    #c8321f
+  );
+}
+
+.brew.brew-hops .camp-bar {
+  background: linear-gradient(
+    90deg,
+    #f3cf96 var(--from),
+    #5fae45 var(--from) var(--to),
+    #f3cf96 var(--to)
+  );
+}
+
+.brew-part {
+  height: 6px;
+  margin-top: 10px;
+  background: #fff6dc;
+  border: 2px solid #4a2410;
+}
+
+.brew-part i {
+  display: block;
+  height: 100%;
+  background: #b8791a;
+}
+
+.camp-dishes .brew-note {
+  color: #4a6a2a;
+}
+
+.brew-empty {
+  margin: 0 0 12px;
+}
+
 /* There the controller has the buttons. */
 @media (pointer: coarse) {
   .camp-hold {
@@ -3138,6 +3193,21 @@ body:has(.play-bag:not([hidden])) .chat-new {
   background: none;
   border: 0;
   outline: 0;
+}
+
+.friends .todo-list li {
+  flex-wrap: wrap;
+}
+
+/* Below the name, because both do not fit beside it on narrow phones. */
+.friends .todo-list .friends-ways {
+  display: flex;
+  flex: 0 0 100%;
+  gap: 10px;
+}
+
+.friends .todo-list .friends-ways button {
+  flex: 1 1 auto;
 }
 
 .friends .todo-list .friends-add {

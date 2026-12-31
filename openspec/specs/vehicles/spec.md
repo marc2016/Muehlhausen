@@ -264,6 +264,18 @@ Off-roaders and pickups SHALL be able to pull the two small horse trailers, hitc
 - **WHEN** a pickup stands in front of the large horse trailer or a tipper
 - **THEN** hitching is not offered
 
+### Requirement: No driving after a beer
+
+For five minutes after a beer with alcohol the player SHALL not be able to drive, and the game SHALL say how long that lasts. Riding along SHALL stay possible.
+
+#### Scenario: Get into a car
+- **WHEN** the player has just drunk a lager and wants to get into a parked car
+- **THEN** they stay outside, and the game says when they can drive again
+
+#### Scenario: Malt beer
+- **WHEN** the player has drunk a malt beer
+- **THEN** they can drive at once
+
 ### Requirement: Usual cars pull open trailers
 Cars SHALL be able to pull open trailers, hitched and unhitched as with a tractor, except sports cars and convertibles. Only off-roaders, pickups and tractors SHALL pull horse trailers, and only tractors farm trailers. Three open trailers SHALL stand near the start: a small one, a large flat one, and a low one with a ramp.
 
@@ -315,3 +327,14 @@ The game SHALL have small and large boat trailers, at the lake and near the star
 #### Scenario: Too large
 - **WHEN** a motorboat floats behind a small trailer
 - **THEN** pulling it up is not offered
+
+### Requirement: Ice skates for the frozen lake
+The player SHALL be able to put on ice skates from the bag while standing on the ice, and move faster with them than on foot. Ice skates SHALL NOT leave the ice.
+
+#### Scenario: Skate on the lake
+- **WHEN** it is winter and the player puts on the ice skates on the frozen lake
+- **THEN** they glide across the ice faster than on foot
+
+#### Scenario: Try ice skates elsewhere
+- **WHEN** the player chooses the ice skates away from the ice
+- **THEN** the game says that they are for the frozen lake

@@ -30,6 +30,7 @@ function coast(...vehicles: Vehicle[]) {
       blocked: (x: number) => x > SHORE,
       openWater: (x: number) => x > SHORE + 4,
       edge: () => 9,
+      ice: () => false,
     } as unknown as GameMap,
     world = { things: [], buildings: [] } as unknown as World,
     fleet = new Fleet({} as Scene, {} as TextureStore, map, world),
@@ -249,6 +250,7 @@ function lake() {
       blocked: (_: number, y: number) => y > shore,
       openWater: (_: number, y: number) => y > shore + 4,
       edge: () => 9,
+      ice: () => false,
     } as unknown as GameMap,
     world = {
       things: [],

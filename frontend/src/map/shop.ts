@@ -76,6 +76,7 @@ const FONT: Record<string, string> = {
   S: '111100111001111',
   T: '111010010010010',
   K: '101101110101101',
+  U: '101101101101111',
   Ü: '101000101101111',
   ' ': '000000000000000',
 }
@@ -210,6 +211,21 @@ function baskets(): Canvas {
   return outline(o, LINE)
 }
 
+/** A low rack with sacks in it and a kettle on top, for those who brew. */
+function brewing(w: number): Canvas {
+  const [o, g] = mk(w, 30),
+    kettle = picture({ name: 'kettle', pixels: PIXELS.kettle })
+  R(g, 0, 11, w, 19, DARK[1])
+  R(g, 0, 11, w, 2, DARK[2])
+  R(g, 2, 14, w - 4, 13, mix(DARK[0], '#2a1c1c', 0.35))
+  R(g, 0, 28, w, 2, DARK[0])
+  row(g, ['darkMalt', 'hops', 'water'], 3, 27, w - 5, 6.5)
+  g.drawImage(kettle, 2, 12 - kettle.h, kettle.w, kettle.h)
+  for (const [i, name] of (['barley', 'wheat', 'hops'] as const).entries())
+    mini(g, name, 15 + i * 5.5, 12)
+  return outline(o, LINE)
+}
+
 function parcels(): Canvas {
   const [o, g] = mk(20, 26)
   const b = (x: number, y: number, w: number, h: number) => {
@@ -263,7 +279,7 @@ function seasonal(goods: GoodName[]): Canvas {
   return outline(o, LINE)
 }
 
-function sign(s: string, c: string, k = 1): Canvas {
+export function sign(s: string, c: string, k = 1): Canvas {
   const [o, g] = mk(wide(s, k) + 6, 5 * k + 5)
   R(g, 0, 0, o.w, o.h, c)
   R(g, 0, 0, o.w, 1, 'rgba(255,255,255,.3)')
@@ -472,6 +488,14 @@ export class Shop {
         shelf(40, [['tent'], ['stove'], ['tent', 'stove']], DARK, '#5fae45'),
     },
     { x: 128, y: 112, w: 15, d: 8, draw: baskets },
+    {
+      x: 74,
+      y: 76,
+      w: 34,
+      d: 9,
+      shelf: 'brewing',
+      draw: () => brewing(32),
+    },
     { x: 150, y: 112, w: 22, d: 9, draw: parcels },
   ]
 

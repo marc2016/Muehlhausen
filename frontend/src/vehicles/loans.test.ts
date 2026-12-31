@@ -18,6 +18,7 @@ function start(returning?: Returning) {
       H: 200,
       world,
       blocked: () => false,
+      ice: () => false,
       edge: () => 1,
     } as unknown as GameMap,
     fleet = new Fleet({} as Scene, {} as TextureStore, map, world),

@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
 class Village extends TextWebSocketHandler {
 
     /** What a client sends when its player moved. `aboard` is the id of the player in whose vehicle they ride along. */
-    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses, Freight freight) {
+    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses, Inside inside, Freight freight) {
 
         boolean valid() {
             return "move".equals(type) && inRange(x) && inRange(y) && side != null && side >= 0 && side <= 3
@@ -43,6 +43,7 @@ class Village extends TextWebSocketHandler {
                 // Nobody drives and rides along at once.
                 && (aboard == null || aboard > 0 && ride == null)
                 && (horses == null || horses.valid())
+                && (inside == null || inside.valid())
                 && (freight == null || freight.valid());
         }
 
@@ -113,6 +114,14 @@ class Village extends TextWebSocketHandler {
         }
     }
 
+    /** Where a player is in the room behind the door in front of which they stand on the map. */
+    record Inside(Double x, Double y) {
+
+        boolean valid() {
+            return Move.inRange(x) && Move.inRange(y);
+        }
+    }
+
     /** What a player has in open trailers, and the trailer with a ramp they loaded last or pull with the vehicles on it. The games know what the piles are. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Freight(List<Load> loads, Integer deck, List<Integer> rides) {
@@ -133,9 +142,9 @@ class Village extends TextWebSocketHandler {
         }
     }
 
-    /** A player's tent, where it stands, whether the fire in front of it burns, and whether its table is without a stove. The games know the kinds and colours. */
+    /** A player's tent, where it stands, whether the fire in front of it burns, whether its table is without a stove, and whether a cask stands beside it. The games know the kinds and colours. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Camp(Double x, Double y, Integer tent, Integer colour, Boolean fire, Boolean bare) {
+    record Camp(Double x, Double y, Integer tent, Integer colour, Boolean fire, Boolean bare, Boolean keg) {
 
         boolean valid() {
             return Move.inRange(x) && Move.inRange(y) && tent != null && tent >= 0 && tent < 100
@@ -162,7 +171,7 @@ class Village extends TextWebSocketHandler {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses, Freight freight) {
+    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses, Inside inside, Freight freight) {
     }
 
     record Players(String type, List<Position> players) {
@@ -344,7 +353,7 @@ class Village extends TextWebSocketHandler {
         }
         player.lastHeard = System.nanoTime();
         player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride(), move.gear(),
-            move.camp(), move.pose(), move.jump(), move.aboard(), move.horses(), move.freight());
+            move.camp(), move.pose(), move.jump(), move.aboard(), move.horses(), move.inside(), move.freight());
     }
 
     /** Tells everybody at once. What is too far away or too fast is left out. */

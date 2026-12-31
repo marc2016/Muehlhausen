@@ -2,7 +2,7 @@ import { KINDS } from './kinds'
 import type { Vehicle } from './parked'
 
 /** What fits into a bag. Messages name it by its place here. */
-export const POCKETS = ['skateboard', 'skates'] as const
+export const POCKETS = ['skateboard', 'skates', 'iceskates'] as const
 export type Pocket = (typeof POCKETS)[number]
 
 /** Numbers from here on are not places in the list of vehicles on the map. */

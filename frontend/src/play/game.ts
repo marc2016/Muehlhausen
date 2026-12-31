@@ -1,4 +1,5 @@
 import { type Catch, isCatch } from '../gear/catches'
+import { type Brew, isBrew } from '../brew/beer'
 import { type CampSaved, readCamp } from '../camp/camp'
 import { isFlower, MOST, type Picked } from '../flowers/flowers'
 import type { FlowerName } from '../map/plants'
@@ -52,6 +53,10 @@ export interface Game {
   /** The flowers that were picked and are not in the bouquet. */
   flowers?: Picked
   bouquet?: FlowerName[]
+  /** The casks in which beer ferments. */
+  brews?: Brew[]
+  /** Until when the player does not drive after a beer, in milliseconds since 1970. */
+  sober?: number
 }
 
 /** How many blocked gullies the player has freed, and the numbers of the latest. */
@@ -182,6 +187,8 @@ export function readGame(value: unknown): Game | null {
       bouquet: game.bouquet.filter(isFlower).slice(0, MOST),
     }),
     ...(game.shop && { shop: readShop(game.shop) }),
+    ...(Array.isArray(game.brews) && { brews: game.brews.filter(isBrew) }),
+    ...(isCount(game.sober) && { sober: game.sober }),
     ...(game.gullies &&
       isCount(game.gullies.freed) &&
       Array.isArray(game.gullies.last) && {

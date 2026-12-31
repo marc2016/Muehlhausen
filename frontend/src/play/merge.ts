@@ -1,3 +1,4 @@
+import type { Brew } from '../brew/beer'
 import { type CampSaved, MOST_WOOD, newCamp } from '../camp/camp'
 import { type Game, LATEST_GULLIES, MOST_WORMS } from './game'
 import type { Carrier } from './freight'
@@ -170,7 +171,16 @@ function mergeShop({
       theirs: theirs.bottles,
       base: start && start.bottles,
     })
+  const sold =
+    mine.sold === undefined && theirs.sold === undefined
+      ? undefined
+      : count({
+          mine: mine.sold ?? 0,
+          theirs: theirs.sold ?? 0,
+          base: start && (start.sold ?? 0),
+        })
   return {
+    ...(sold !== undefined && { sold }),
     spent: twice(mine.gear, theirs.gear, start?.gear).reduce(
       (sum, name) => sum - GOODS[name][0],
       spent,
@@ -259,6 +269,20 @@ function mergeGullies({
   }
 }
 
+/** A cask that was emptied on either device stays gone. */
+function mergeBrews({
+  mine = [],
+  theirs = [],
+  base,
+}: Copies<Game['brews']>): Game['brews'] {
+  const has = (list: readonly Brew[], id: number) =>
+      list.some((brew) => brew.id === id),
+    all = [...theirs, ...mine.filter(({ id }) => !has(theirs, id))].filter(
+      ({ id }) => !has(base ?? [], id) || (has(mine, id) && has(theirs, id)),
+    )
+  return all.length ? all.sort((a, b) => a.id - b.id) : undefined
+}
+
 type Rules = {
   [K in keyof Required<Game>]: (
     copies: Copies<Game[K]>,
@@ -288,6 +312,9 @@ const RULES: Rules = {
   freight: mergeFreight,
   flowers: counts,
   bouquet: pick,
+  brews: mergeBrews,
+  sober: ({ mine, theirs }) =>
+    mine === undefined ? theirs : Math.max(mine, theirs ?? 0),
 }
 
 /** Does this version of the game know what this part of a saved game means? */
