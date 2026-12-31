@@ -70,6 +70,7 @@ export function createPad(parent: HTMLElement): Pad {
   const pedal = (name: string, down: boolean) => {
     if (name === 'R2') held.gas = down
     if (name === 'L2') held.brake = down
+    if (name === 'A') held.a = down
   }
   for (const b of buttons) {
     const name = b.dataset.button!
@@ -103,7 +104,7 @@ export function createPad(parent: HTMLElement): Pad {
   const release = () => {
     finger = null
     push(0, 0)
-    held.gas = held.brake = false
+    held.gas = held.brake = held.a = false
     for (const b of buttons) b.classList.remove('pad-down')
   }
   addEventListener('blur', release)

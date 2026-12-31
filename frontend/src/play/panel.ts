@@ -1,8 +1,13 @@
+import { stores } from '../camp/camping'
+import { foodIcon } from '../camp/food'
 import type { Album } from '../gear/album'
 import type { Catch } from '../gear/catches'
 import type { Device } from '../gear/gear'
 import { albumButtons, catchRows, copy, deviceButtons } from '../gear/panel'
+import type { Canvas } from '../map/art'
 import { addTile } from '../menu/tiles'
+import type { Game } from './game'
+import { FOODS } from './pantry'
 import { EACH } from './spots'
 import { FINDS, picture, type Thing } from './things'
 
@@ -18,12 +23,16 @@ export interface Contents {
   device: Device | null
   catches: Partial<Record<Catch, number>>
   album: Album
+  /** For what lies in the pantry. */
+  game: Game
 }
 
 interface Actions {
   contents(): Contents
   giveBack(): void
   account(): void
+  /** Shows the tents. */
+  camp(): void
   /** Lets the player change their figure. */
   avatar(): void
   /** Takes a device in hand, or none. */
@@ -41,7 +50,7 @@ export interface Panel {
   reply(yes: boolean): void
   /** Takes the question away without an answer. */
   unask(): void
-  say(text: string, thing?: Thing): void
+  say(text: string, thing?: Thing | Canvas): void
   /** Shows the bag anew if it is open. */
   refresh(): void
   remove(): void
@@ -71,6 +80,13 @@ export function createPanel(actions: Actions): Panel {
       <div class="play-carried"></div>
       <strong>Geräte</strong>
       <div class="play-devices"></div>
+      <strong>Zelten</strong>
+      <p class="play-wood"></p>
+      <button type="button" class="play-camp">Zelt auswählen</button>
+      <details>
+        <summary class="play-pantry"></summary>
+        <ul class="play-foods"></ul>
+      </details>
       <strong>Fundstücke</strong>
       <ul class="play-finds"></ul>
       <details>
@@ -114,7 +130,7 @@ export function createPanel(actions: Actions): Panel {
   let silence: ReturnType<typeof setTimeout> | undefined
 
   const fill = () => {
-    const { carried, finds, errands, player, device, catches, album } =
+    const { carried, finds, errands, player, device, catches, album, game } =
         actions.contents(),
       hands = get('.play-carried')
     hands.replaceChildren()
@@ -146,6 +162,18 @@ export function createPanel(actions: Actions): Panel {
       ...deviceButtons(device, (chosen) => {
         actions.take(chosen)
         show(false)
+      }),
+    )
+    const { foods, wood } = stores(game)
+    get('.play-wood').textContent = `Feuerholz: ${wood}`
+    get('.play-pantry').textContent = `Vorrat: ${foods.length} Lebensmittel`
+    get('.play-foods').replaceChildren(
+      ...foods.map((food) => {
+        const row = document.createElement('li'),
+          text = document.createElement('span')
+        text.textContent = `${FOODS[food]} ${game.pantry![food]}`
+        row.append(copy(foodIcon(food), 1), text)
+        return row
       }),
     )
     const rows = catchRows(catches),
@@ -209,6 +237,14 @@ export function createPanel(actions: Actions): Panel {
       run: () => show(true),
     }),
   ]
+  removeTiles.push(
+    addTile({
+      order: 3,
+      label: () => 'Zelten',
+      icon: () => 'M5 1h2l5 10H8L6 6l-2 5H0z',
+      run: actions.camp,
+    }),
+  )
   if (actions.contents().player)
     removeTiles.push(
       addTile({
@@ -224,6 +260,10 @@ export function createPanel(actions: Actions): Panel {
   get('.play-account').onclick = () => {
     show(false)
     actions.account()
+  }
+  get('.play-camp').onclick = () => {
+    show(false)
+    actions.camp()
   }
   get('.play-avatar').onclick = () => {
     show(false)
@@ -263,7 +303,10 @@ export function createPanel(actions: Actions): Panel {
       question.hidden = true
     },
     say(text, thing) {
-      message.replaceChildren(...(thing ? [icon(thing)] : []), text)
+      message.replaceChildren(
+        ...(thing ? ['pixels' in thing ? icon(thing) : copy(thing, 1.25)] : []),
+        text,
+      )
       message.hidden = false
       clearTimeout(silence)
       silence = setTimeout(() => (message.hidden = true), 5000)

@@ -1,8 +1,8 @@
-import type { GameObjects, Scene } from 'phaser'
+import { BlendModes, type GameObjects, type Scene } from 'phaser'
 
 import type { Canvas } from './art'
 import { type Plant, plantsOn } from './flora'
-import { Insects } from './insects'
+import { type Dot, Insects } from './insects'
 import type { View } from './life'
 import { CHUNK, type GameMap } from './map'
 import { bent, inBloom, plant, WOODY } from './plants'
@@ -34,6 +34,8 @@ export class Undergrowth {
   private readonly pictures = new Map<string, { canvas: Canvas; key: string }>()
   private readonly insects = new Insects()
   private readonly air: GameObjects.Graphics
+  /** Fireflies, in front of the darkness */
+  private readonly glow: GameObjects.Graphics
   /** Where the insects go. */
   private readonly places = {
     flowers: [] as Plant[],
@@ -53,6 +55,10 @@ export class Undergrowth {
     this.map = map
     this.cut = cut
     this.air = scene.add.graphics().setDepth(1.5e6)
+    this.glow = scene.add
+      .graphics()
+      .setDepth(2e6 + 2)
+      .setBlendMode(BlendModes.ADD)
   }
 
   update(
@@ -74,14 +80,24 @@ export class Undergrowth {
       this.collect(view, coarse)
     }
     this.air.clear()
+    this.glow.clear()
     if (coarse > NEAR) return
     this.sway(time / 1000, man)
-    this.insects.update(seconds, this.map.season, view, this.places, man)
-    this.insects.draw((x, y, w, h, colour, alpha) =>
-      this.air
-        .fillStyle(colour, alpha)
-        .fillRect(Math.round(x * PX), Math.round(y * PX), w * PX, h * PX),
+    this.insects.update(
+      seconds,
+      this.map.season,
+      view,
+      this.places,
+      man,
+      this.map.dark,
     )
+    const into =
+      (layer: GameObjects.Graphics): Dot =>
+      (x, y, w, h, colour, alpha) =>
+        layer
+          .fillStyle(colour, alpha)
+          .fillRect(Math.round(x * PX), Math.round(y * PX), w * PX, h * PX)
+    this.insects.draw(into(this.air), into(this.glow))
   }
 
   /** Takes an insect out of the air, see `Insects`. */
