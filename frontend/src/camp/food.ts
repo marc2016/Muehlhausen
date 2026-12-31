@@ -373,6 +373,20 @@ const FOOD: Record<Food, Draw> = {
     // A ring of green tells it from the ones with alcohol.
     R(g, 2.5, 9, 8, 2, GREEN)
   },
+  hotCocoa: (g) => {
+    R(g, 10.5, 7, 4, 1.5, '#a83426')
+    R(g, 13, 7, 1.5, 5.5, '#a83426')
+    R(g, 10.5, 11, 4, 1.5, '#a83426')
+    R(g, 2, 5.5, 9, 9.5, '#d9483a')
+    R(g, 2, 5.5, 1.5, 9.5, '#ef7a62')
+    R(g, 2, 10, 9, 1.5, WHITE)
+    disc(g, 6.5, 5.5, 4.5, 1.8, '#6a3a22')
+    disc(g, 5.5, 5, 2.2, 1.4, WHITE)
+    for (const x of [4.5, 8.5]) {
+      R(g, x, 2, 1, 1.5, '#cfe0ec')
+      R(g, x + 1, 0.5, 1, 1.5, '#cfe0ec')
+    }
+  },
 }
 /** An ear of corn that leans to the right; barley has long awns. */
 function ears(g: Ctx, light: string, dark: string, awns: boolean) {

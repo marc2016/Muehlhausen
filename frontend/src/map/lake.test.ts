@@ -5,6 +5,7 @@ import { expect, test } from 'vitest'
 
 import { Fleet } from '../vehicles/fleet'
 import { onFoot } from '../navigation/onfoot'
+import { placesOf } from '../navigation/places'
 import { homes } from './animals'
 import { swims } from './fish'
 import { GameMap, M, type World } from './map'
@@ -164,4 +165,14 @@ test('a swimmer is led ashore, and nobody on land into the water', () => {
   expect(out.way.length).toBeGreaterThan(1)
   const round = find({ x: jetty.x, y: (jy - 4) * M }, beach)
   expect(round.way.some(({ x, y }) => summer.swimmable(x, y))).toBe(false)
+})
+
+test('the hut sells cocoa in winter only, and one can stand at its counter', () => {
+  expect(summer.cocoaHut).toBeNull()
+  const { x, y } = winter.cocoaHut!
+  expect(winter.blocked(x, y - M)).toBe(true)
+  expect(winter.blocked(x, y + M)).toBe(false)
+  const names = (map: GameMap) => placesOf(map).map(({ name }) => name)
+  expect(names(winter)).toContain('Kakaohütte am See')
+  expect(names(summer)).not.toContain('Kakaohütte am See')
 })

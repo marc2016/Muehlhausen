@@ -114,3 +114,13 @@ test('a gift counts once, however often the server tells of it', () => {
   expect(balance(game)).toBe(80)
   expect(readGame(JSON.parse(JSON.stringify(game)))).toEqual(game)
 })
+
+test('a hot cocoa from the hut is in the pantry and is drunk', () => {
+  const game = rich(1)
+  expect(goodsOn('lake', new Date('2027-01-10Z'))).toEqual(['hotCocoa'])
+  expect(buy(game, 'hotCocoa')).toBe(true)
+  expect(balance(game)).toBe(8)
+  expect(countOf(game, 'hotCocoa')).toBe(1)
+  expect(eat(game, 'hotCocoa')).toBe(0)
+  expect(readGame(JSON.parse(JSON.stringify(game)))).toEqual(game)
+})
