@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 
 import type { GameMap, World } from '../map/map'
 import { SPEED, type Walker } from '../map/player'
-import { lookOf } from '../online/others'
+import { type Guest, lookOf } from '../online/others'
 import type { TextureStore } from '../map/textures'
 import { PERIOD, Trains } from '../map/trains'
 import { covers, rim } from './drive'
@@ -231,8 +231,9 @@ test('vehicles of other players move, are taken, and stay where they are left', 
   expect([...lend([5, guest], [6, farmer])]).toEqual([5, 6])
   expect(car).toMatchObject({ x: 300, y: 300, angle: 1 })
   expect(trailer.x).toBeCloseTo(700 + TRACTOR.hitch! - TRAILER.eye!)
-  // Nobody else can get in or bumps into it.
-  expect(fleet.near(guest)).toBeUndefined()
+  // Nobody bumps into it, and nobody else can drive it.
+  expect(fleet.near(guest)).toBe(car)
+  expect(fleet.joinable(car)).toBe(true)
   expect(fleet.blocked(300, 300)).toBe(false)
 
   lend()
@@ -660,4 +661,167 @@ test('a tow truck puts a long car down clear of its bed', () => {
   wait(fleet, 4.9)
   // The bed ends 60 units behind the middle of the truck.
   expect(truck.x - car.x - size.length / 2).toBeGreaterThan(60)
+})
+
+/** A meadow whose car another player drives, with this player beside it. */
+function lift(wall?: (x: number, y: number) => boolean) {
+  const fleet = meadow(wall),
+    [car] = fleet.vehicles,
+    man = walker(300, 320),
+    at = { x: 300, y: 300 }
+  Object.assign(car, { ...at, angle: 0 })
+  fleet.self = 9
+  fleet.wear(lookOf(9))
+  /** The next picture; `aboard` lists who else rides along, and with whom. */
+  const next = (
+    driver: number | null = 2,
+    aboard: [number, number][] = [],
+    seconds = 0.1,
+  ) => {
+    const guests = new Map<number, Guest>()
+    if (driver !== null)
+      guests.set(driver, {
+        ...walker(at.x, at.y),
+        ride: { vehicle: 0, angle: 0 },
+      })
+    for (const [id, host] of aboard)
+      guests.set(id, { ...walker(at.x, at.y), aboard: host })
+    const seated = fleet.lend(guests, lookOf, seconds)
+    return { seated, out: fleet.accompany(man, seconds) }
+  }
+  next()
+  return { fleet, car, man, at, next }
+}
+
+test('a player rides along with another one and gets out with them', () => {
+  const { fleet, car, man, at, next } = lift()
+  expect(fleet.near(man)).toBe(car)
+  fleet.enter(car)
+  expect(fleet).toMatchObject({ driven: null, ridden: car, aboard: 2 })
+  expect(fleet.ride).toBeUndefined()
+  for (let i = 0; i < 20; i++) {
+    at.x += 10
+    expect(next().out).toBe(false)
+  }
+  expect(man).toMatchObject({ x: 500, y: 300 })
+  expect(car.speed).toBeGreaterThan(80)
+
+  expect(next(null).out).toBe(true)
+  expect(fleet.ridden).toBeNull()
+  expect(car.speed).toBe(0)
+  // On the right, because the driver gets out on the left.
+  expect(man.y).toBeGreaterThan(300)
+  expect(fleet.blocked(man.x, man.y)).toBe(false)
+  expect(fleet.joinable(car)).toBe(false)
+  expect(fleet.near(man)).toBe(car)
+})
+
+test('whoever rides along gets out once the vehicle is slow, or after a while', () => {
+  const { fleet, car, at, next } = lift()
+  const pictures = () => {
+    let n = 0
+    while (!next().out && n < 100) {
+      at.x += 15
+      n++
+    }
+    return n
+  }
+  fleet.enter(car)
+  fleet.stop()
+  expect(pictures()).toBe(0)
+
+  next()
+  fleet.enter(car)
+  for (let i = 0; i < 20; i++) {
+    at.x += 15
+    next()
+  }
+  fleet.stop()
+  expect(pictures()).toBeGreaterThan(25)
+  // Nobody gets into a car that drives by.
+  next()
+  expect(fleet.joinable(car)).toBe(false)
+})
+
+test('there is one seat, and whoever came later loses it', () => {
+  const { fleet, car, next } = lift()
+  expect([...next(2, [[5, 2]]).seated]).toEqual([2, 5])
+  expect(fleet.joinable(car)).toBe(false)
+  // A second one with the same driver is seen on foot.
+  expect([
+    ...next(2, [
+      [7, 2],
+      [5, 2],
+    ]).seated,
+  ]).toEqual([2, 5])
+
+  next()
+  fleet.enter(car)
+  // The other game takes the seat away from the one with the higher id.
+  expect(next(2, [[12, 2]])).toMatchObject({ out: false })
+  expect([...next(2, [[12, 2]]).seated]).toEqual([2])
+  expect(next(2, [[5, 2]]).out).toBe(true)
+})
+
+test('the driver sees who rides along', () => {
+  const fleet = meadow(),
+    [car] = fleet.vehicles
+  fleet.self = 9
+  fleet.enter(car)
+  const guest = { ...walker(car.x, car.y), aboard: 9 }
+  expect([...fleet.lend(new Map([[5, guest]]), lookOf)]).toEqual([5])
+  expect(fleet.accompanied).toBe(true)
+  expect([...fleet.lend(new Map(), lookOf)]).toEqual([])
+  expect(fleet.accompanied).toBe(false)
+})
+
+test('nobody rides along where there is one seat, or in the air', () => {
+  const { fleet, car, next } = lift()
+  for (const kind of [
+    'bicycle',
+    'skateboard',
+    'kart',
+    'telehandler',
+  ] as const) {
+    Object.assign(car, { kind, size: KINDS[kind].size })
+    next()
+    expect(fleet.joinable(car)).toBe(false)
+  }
+  Object.assign(car, { kind: 'rescueHelicopter', high: 20 })
+  next()
+  expect(fleet.joinable(car)).toBe(false)
+  car.high = 0
+  expect(fleet.joinable(car)).toBe(true)
+})
+
+test('to ride along comes before a car that stands closer', () => {
+  const { fleet, car, man, next } = lift(),
+    close = other(car, 300, 345)
+  fleet.vehicles.push(close)
+  Object.assign(man, { x: 300, y: 325 })
+  next()
+  expect(fleet.near(man)).toBe(car)
+  next(null)
+  expect(fleet.near(man)).toBe(close)
+  fleet.vehicles.pop()
+  next()
+  expect(fleet.near(walker(300, 335))).toBeUndefined()
+})
+
+test('nobody gets out in the air, and when the pilot is gone it is on the ground', () => {
+  const { fleet, car, man, next } = lift()
+  Object.assign(car, {
+    kind: 'rescueHelicopter',
+    size: KINDS.rescueHelicopter.size,
+    home: { x: 600, y: 600, angle: 0 },
+  })
+  next()
+  fleet.enter(car)
+  car.high = 30
+  fleet.stop()
+  for (let i = 0; i < 50; i++) expect(next().out).toBe(false)
+  car.aloft = true
+  expect(next(null).out).toBe(true)
+  expect(car).toMatchObject({ x: 600, y: 600, high: 0 })
+  expect(Math.hypot(man.x - 600, man.y - 600)).toBeLessThan(80)
 })

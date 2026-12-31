@@ -98,6 +98,8 @@ export interface Kind {
   driven: Model[]
   /** The player sits or stands on it, not in it. */
   open?: true
+  /** There is no second seat, for somebody who rides along. */
+  single?: true
   /** The pictures of a jump, if it can do one. */
   jump?: Model[]
   /** What it does to the ground while it is down. */
@@ -380,6 +382,7 @@ export const KINDS = {
     size: TELEHANDLER,
     empty: telehandler(false),
     driven: [telehandler(true)],
+    single: true,
     colours: [farm('#ffe07a', '#f0bc30', '#b88618', CREAM)],
   },
   bus: {
@@ -413,6 +416,7 @@ export const KINDS = {
     size: KART,
     empty: kart(false),
     driven: [kart(true)],
+    single: true,
     towable: true,
     colours: [
       paint({ r: '#66a8e0', m: '#3f7fc0', d: '#2a5690' }),
