@@ -1,4 +1,5 @@
 import type { Canvas } from '../map/art'
+import { addTile } from '../menu/tiles'
 import { EACH } from './spots'
 import { FINDS, picture, type Thing } from './things'
 
@@ -171,6 +172,28 @@ export function createPanel(actions: Actions): Panel {
     if (event.target instanceof HTMLButtonElement) event.target.blur()
   })
   toggle.onclick = () => show(!!bag.hidden)
+  // On small screens only the distance is shown until it is tapped.
+  way.onclick = () => way.classList.toggle('play-wide')
+  const removeTiles = [
+    addTile({
+      order: 2,
+      label: () => 'Tasche',
+      icon: () => 'M4 1h4v1h1v2h2v7H1V4h2V2h1zM4 2v2h4V2zM4 6v1h4V6z',
+      run: () => show(true),
+    }),
+  ]
+  if (actions.contents().player)
+    removeTiles.push(
+      addTile({
+        order: 4,
+        label: () => 'Konto',
+        icon: () => 'M4 1h4v4H4zM2 6h8v5H2z',
+        run: () => {
+          show(false)
+          actions.account()
+        },
+      }),
+    )
   get('.play-account').onclick = () => {
     show(false)
     actions.account()
@@ -223,6 +246,7 @@ export function createPanel(actions: Actions): Panel {
     },
     remove() {
       clearTimeout(silence)
+      for (const remove of removeTiles) remove()
       removeEventListener('keydown', onKey)
       root.remove()
     },
