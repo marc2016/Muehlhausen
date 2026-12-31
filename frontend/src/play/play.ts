@@ -91,12 +91,12 @@ export class Play {
   private readonly album = new Album(session.account?.id ?? null)
   /** Hears which device is in hand. */
   private readonly camp: () => void
-  private readonly take: (held: Held | null) => void
+  private readonly take: (held: Held | null, chosen?: true) => void
 
   constructor(
     map: GameMap,
     man: Walker,
-    take: (held: Held | null) => void = () => {},
+    take: (held: Held | null, chosen?: true) => void = () => {},
     /** Shows the tents. */
     camp: () => void = () => {},
     today: () => number = () => Math.floor(Date.now() / 864e5),
@@ -271,7 +271,7 @@ export class Play {
   hold(held: Held | null) {
     this.game.device = held
     this.keep()
-    this.take(held)
+    this.take(held, true)
   }
 
   /**

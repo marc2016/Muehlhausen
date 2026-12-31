@@ -28,7 +28,8 @@ class Marks {
         "flower", new Rule(Duration.ofDays(7), 20),
         "tree", new Rule(Duration.ofDays(365), 20),
         "beer", new Rule(Duration.ofHours(24), 12),
-        "taken", new Rule(Duration.ofSeconds(1), 10));
+        "taken", new Rule(Duration.ofSeconds(1), 10),
+        "toy", new Rule(Duration.ofMinutes(15), 8));
     private static final int MOST = 2000;
     /** Two marks of a kind that are closer than this are the same. */
     private static final double SAME = 4;
@@ -99,7 +100,8 @@ class Marks {
                 return replace(account, "tree", planted.sort(), planted.x(), planted.y(), now, gone);
             }
         }
-        if (here.stream().anyMatch(mark -> mark.kind().equals(made) && mark.near(x, y, SAME))) {
+        // Toys drift away, so many may start in one place.
+        if (!kind.equals("toy") && here.stream().anyMatch(mark -> mark.kind().equals(made) && mark.near(x, y, SAME))) {
             return null;
         }
         if (kind.equals("flower") || kind.equals("tree")) {
