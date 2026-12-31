@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { Cat, Dog } from '../map/animals'
+import { Cat, Dog, Horse, Mouse } from '../map/animals'
 import { momentOf } from '../map/calendar'
 import { type Creature, HEART } from '../map/creatures'
 import { GameMap, M } from '../map/map'
@@ -153,20 +153,24 @@ test('a dog near the player barks once for each word', () => {
   expect(heard).toEqual(['bark'])
 })
 
-test('a cat answers when it is petted', () => {
+test.each([
+  [Cat, 'meow'],
+  [Horse, 'neigh'],
+  [Mouse, 'squeak'],
+])('a pet answers when it is petted: %#', (Kind, voice) => {
   const { heard, ears } = listen(),
-    cat = Object.assign(Object.create(Cat.prototype) as Creature, {
+    pet = Object.assign(Object.create(Kind.prototype) as Creature, {
       x: 210,
       y: 200,
       gone: false,
       words: '',
     }),
     look = () =>
-      ears.update(1e-9, man, { driven: null, jumping: false }, [cat], summer)
+      ears.update(1e-9, man, { driven: null, jumping: false }, [pet], summer)
   look()
-  cat.words = HEART
+  pet.words = HEART
   look()
   look()
 
-  expect(heard).toEqual(['meow'])
+  expect(heard).toEqual([voice])
 })
