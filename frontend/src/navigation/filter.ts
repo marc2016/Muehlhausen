@@ -22,6 +22,16 @@ export type RideKind = Exclude<MapLayer, 'places'>
 
 const KINDS_OF: Partial<Record<KindName, RideKind>> = {
   car: 'car',
+  tiny: 'car',
+  estate: 'car',
+  saloon: 'car',
+  offroader: 'car',
+  pickup: 'car',
+  van: 'car',
+  cabrio: 'car',
+  sport: 'car',
+  classic: 'car',
+  camper: 'car',
   police: 'police',
   policeVan: 'police',
   fire: 'fire',
