@@ -110,6 +110,10 @@ const WARNING = 2.5
 const CLOSING = 6
 /** At a crossing the trains on a track so near count too. */
 const BESIDE = 62
+/** Only what is so near to a track has to do with its trains, whatever its size. */
+const NEARBY = 200
+/** Squares of this size tell quickly what is far from a track. */
+const SQUARE = 256
 /** Twice as fine as one pixel at the end of a wagon needs. */
 const FINE = 8
 /** So many pictures are kept, and so far outside the view they are prepared. */
@@ -136,6 +140,8 @@ export class Track {
 
   /** Does its end lead back to its start? */
   readonly round: boolean
+  /** The squares that reach near the track. */
+  private readonly squares = new Set<number>()
 
   constructor(line: Point[], round = false) {
     this.round = round
@@ -148,8 +154,33 @@ export class Track {
       if (!long) continue
       this.pieces.push({ x, y, u: (a - x) / long, v: (b - y) / long, at, long })
       at += long
+      this.surround(this.pieces.at(-1)!)
     }
     this.long = at
+  }
+
+  private surround({ x, y, u, v, long }: Piece) {
+    const steps = Math.ceil(long / SQUARE),
+      reach = NEARBY + SQUARE / 2,
+      square = (n: number) => Math.floor(n / SQUARE)
+    for (let i = 0; i <= steps; i++) {
+      const a = x + (u * long * i) / steps,
+        b = y + (v * long * i) / steps
+      for (let c = square(a - reach); c <= square(a + reach); c++)
+        for (let d = square(b - reach); d <= square(b + reach); d++)
+          this.squares.add(c * 1e4 + d)
+    }
+  }
+
+  /**
+   * May this place be near the track? It is asked for every vehicle in every
+   * frame, so it does not look at the pieces of the track. Whatever is within
+   * `NEARBY` is, and some places a bit further away.
+   */
+  nearby(x: number, y: number): boolean {
+    return this.squares.has(
+      Math.floor(x / SQUARE) * 1e4 + Math.floor(y / SQUARE),
+    )
   }
 
   /** The point so far along the track. */
@@ -371,8 +402,8 @@ export class Trains {
 
   /** Does a train pass this place on the street soon, or right now? */
   closed(x: number, y: number): boolean {
-    if (this.below({ x, y })) return false
-    if (this.tracks.every((t) => t.locate(x, y).far > SIDE + 9)) return false
+    const on = (t: Track) => t.nearby(x, y) && t.locate(x, y).far <= SIDE + 9
+    if (!this.tracks.some(on) || this.below({ x, y })) return false
     return this.running.some(({ track, head, soon, train }) => {
       const { at, far } = track.locate(x, y),
         on = track.seen(at, head)
@@ -438,10 +469,13 @@ export class Trains {
     seconds: number,
     free: (dx: number, dy: number) => boolean,
   ): [number, number] | null {
-    if (this.below(parts[0])) return null
+    const { x, y } = parts[0]
+    if (!this.tracks.some((t) => t.nearby(x, y)) || this.below(parts[0]))
+      return null
     for (const { track, head, soon, train } of this.running) {
-      const { u, v, far } = track.locate(parts[0].x, parts[0].y)
-      if (far > 200) continue
+      if (!track.nearby(x, y)) continue
+      const { u, v, far } = track.locate(x, y)
+      if (far > NEARBY) continue
       // The part nearest to each side of the track, and to the train's ends.
       let left = Infinity,
         right = -Infinity,

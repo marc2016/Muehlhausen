@@ -287,3 +287,16 @@ test('trains on the same track keep far apart', () => {
         ).toBeGreaterThan(200 * M)
   }
 })
+
+test('places near a track are found without looking at all of it', () => {
+  const track = new Track(real.loop!, true)
+  let far = 0
+  for (let x = 0; x < real.width * M; x += 170)
+    for (let y = 0; y < real.height * M; y += 170)
+      if (!track.nearby(x, y)) {
+        far++
+        expect(track.locate(x, y).far).toBeGreaterThan(200)
+      }
+  // Most of the map has nothing to do with it.
+  expect(far * 170 ** 2).toBeGreaterThan(0.7 * real.width * real.height * M * M)
+})
