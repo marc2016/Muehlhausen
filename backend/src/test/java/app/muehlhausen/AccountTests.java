@@ -56,7 +56,8 @@ class AccountTests {
     }
 
     private static String person(String name, String password) {
-        return "{'name':'%s','password':'%s'}".formatted(name, password);
+        return "{'name':'%s','password':'%s','address':'%s@example.org'}".formatted(name, password,
+            Integer.toHexString(name.hashCode()));
     }
 
     private static Cookie session(ResultActions answer) {

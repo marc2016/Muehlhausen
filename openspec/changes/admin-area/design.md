@@ -22,7 +22,7 @@ The page only hides what a role may not do. Each request asks for the role again
 
 ### The mail server is a setting of the server
 
-It is in `.env` like the other secrets, so its password is neither in the database nor in its backups' tables, and no page shows it. The admin area shows which settings are missing and sends a test mail with the answer of the mail server. The mail library's own settings are not used, because they would make the container unhealthy whenever the mail server is away.
+It is in `.env` like the other secrets, so its password is not in the database, and no page shows it. The admin area shows which settings are missing and sends a test mail with the answer of the mail server. The mail library's own settings are not used, because they would make the container unhealthy whenever the mail server is away.
 
 ### Links are built from a setting
 
@@ -34,7 +34,15 @@ A link holds a random text whose hash is in the database: one hour for a passwor
 
 ### An address counts once it is confirmed
 
-Until then it exists only beside its token. So a mistyped address never gets a link that opens the account. Several accounts may share an address, for example in a family; this also means that no form has to say that an address is taken.
+Everybody has to enter one, but only the link shows that it is right. So a mistyped address never gets a link that opens the account. When a confirmed address is changed, the former one counts until the new one is confirmed. A confirmed address belongs to one account; one that is only claimed does not keep its owner from using it. The registration does not say that an address is taken, only the link does, which nobody but its owner gets.
+
+### The nickname is the name
+
+The name of an account was always freely chosen, so it becomes the nickname and stays unique. Names hold no `@`, so one field takes either when signing in.
+
+### No password for the first address
+
+Accounts from before give an address without the password. They may have been signed in for months, and must not lose their game because they forgot it. Replacing an address needs the password.
 
 ### Asking for a link gives nothing away
 

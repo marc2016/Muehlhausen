@@ -26,11 +26,8 @@ class AccountController {
 
     static final String COOKIE = "muehlhausen-session";
 
-    record Me(long id, String name, String role) {
-
-        static Me of(Account account) {
-            return new Me(account.id(), account.name(), account.role().text());
-        }
+    /** Accounts from before may have no address yet. The game then asks for one. */
+    record Me(long id, String name, String role, boolean hasAddress) {
     }
 
     /** Who is signed in, if anybody, whether new players may register, and whether there are mails. */
@@ -40,11 +37,11 @@ class AccountController {
     record Credentials(String name, String password) {
     }
 
-    /** The last two may be missing. */
+    /** The name is the nickname. The news may be missing. */
     record NewAccount(String name, String password, String address, Boolean news) {
     }
 
-    /** An empty address takes the former one away. */
+    /** Whoever has no address yet needs no password to give one. */
     record NewAddress(String password, String address) {
     }
 
@@ -92,25 +89,19 @@ class AccountController {
             accounts.visit(player, token);
             answer.header(HttpHeaders.SET_COOKIE, cookie(token, Accounts.SESSION, request));
         });
-        return answer.body(new State(account.map(Me::of).orElse(null), accounts.isRegistrationOpen(),
+        return answer.body(new State(account.map(this::me).orElse(null), accounts.isRegistrationOpen(),
             mailer.isReady()));
     }
 
     @PostMapping("/api/account")
     ResponseEntity<Me> register(@RequestBody NewAccount given, HttpServletRequest request) {
-        boolean hasAddress = given.address() != null && !given.address().isBlank();
-        if (hasAddress) {
-            Addresses.checked(given.address());
-            mailer.requireReady();
-        }
+        Addresses.checked(given.address());
         Account account = accounts.register(given.name(), given.password());
-        if (hasAddress) {
-            addresses.setNews(account, Boolean.TRUE.equals(given.news()));
-            try {
-                addresses.change(account, given.address());
-            } catch (Refusal tooOften) {
-                // The account is there. The player can enter the address again later.
-            }
+        addresses.setNews(account, Boolean.TRUE.equals(given.news()));
+        try {
+            addresses.change(account, given.address());
+        } catch (Refusal tooOften) {
+            // The address is noted. The player can have the link sent later.
         }
         return enter(account, request);
     }
@@ -124,12 +115,10 @@ class AccountController {
     ResponseEntity<Addresses.Contact> changeAddress(@CookieValue(name = COOKIE, defaultValue = "") String token,
         @RequestBody NewAddress given) {
         Account account = accounts.require(token, Role.PLAYER);
-        accounts.confirm(account, given.password());
-        if (given.address() == null || given.address().isBlank()) {
-            addresses.remove(account);
-        } else {
-            addresses.change(account, given.address());
+        if (addresses.of(account).address() != null) {
+            accounts.confirm(account, given.password());
         }
+        addresses.change(account, given.address());
         return contact(account);
     }
 
@@ -195,7 +184,7 @@ class AccountController {
         accounts.becomeAdmin(account, given.code());
         log.add(account, "code", null, null);
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .body(Me.of(new Account(account.id(), account.name(), Role.ADMIN)));
+            .body(me(new Account(account.id(), account.name(), Role.ADMIN)));
     }
 
     @PostMapping("/api/account/delete")
@@ -208,6 +197,10 @@ class AccountController {
         return leave(request);
     }
 
+    private Me me(Account account) {
+        return new Me(account.id(), account.name(), account.role().text(), addresses.of(account).address() != null);
+    }
+
     private ResponseEntity<Addresses.Contact> contact(Account account) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(addresses.of(account));
     }
@@ -215,7 +208,7 @@ class AccountController {
     ResponseEntity<Me> enter(Account account, HttpServletRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
             .header(HttpHeaders.SET_COOKIE, cookie(accounts.open(account), Accounts.SESSION, request))
-            .body(Me.of(account));
+            .body(me(account));
     }
 
     private static ResponseEntity<Void> leave(HttpServletRequest request) {

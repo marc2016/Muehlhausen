@@ -1,9 +1,13 @@
 alter table account
-    -- Only an address whose owner opened the link sent to it.
+    -- New accounts have one; those from before are asked for it.
     add column mail text,
+    -- Its owner opened the link sent to it. Only then anything else is sent there.
+    add column mail_confirmed boolean not null default false check (mail is not null or not mail_confirmed),
     add column news boolean not null default false,
     -- Stands in the news and does nothing but end them.
     add column news_key text not null unique default replace(gen_random_uuid()::text, '-', '');
+-- Whoever only claims an address must not keep its owner from using it.
+create unique index account_mail on account (lower(mail)) where mail_confirmed;
 create index on account (lower(mail));
 
 -- Links in mails. Only the hash of what stands in the mail.
@@ -11,7 +15,7 @@ create table link (
     token_hash text primary key,
     account_id bigint not null references account on delete cascade,
     purpose text not null check (purpose in ('password', 'address')),
-    -- The address that the link confirms.
+    -- The address that the link confirms, which may be another than the present one.
     address text,
     expires_at timestamptz not null,
     check ((purpose = 'address') = (address is not null))

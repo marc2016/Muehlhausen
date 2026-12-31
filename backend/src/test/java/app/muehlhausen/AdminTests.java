@@ -48,7 +48,7 @@ class AdminTests {
         chef = as(accounts.register("Chef", "geheim und lang"), Role.ADMIN);
         mod = as(accounts.register("Mod", "geheim und lang"), Role.MODERATOR);
         anna = accounts.register("Anna", "geheim und lang");
-        database.sql("update account set mail = 'anna@example.org' where id = ?").param(anna.id()).update();
+        database.sql("update account set mail = 'anna@example.org', mail_confirmed = true where id = ?").param(anna.id()).update();
     }
 
     private Cookie as(Account account, Role role) {
@@ -154,8 +154,12 @@ class AdminTests {
             .andExpect(jsonPath("$.missing.length()").value(3));
         send(HttpMethod.POST, "/api/account/forgotten", chef, "{'who':'Anna'}").andExpect(status().isConflict())
             .andExpect(jsonPath("$.error").value("no-mail"));
+        // The address is needed all the same, and waits for a mail server.
+        send(HttpMethod.POST, "/api/account", chef, "{'name':'Neu','password':'geheim und lang'}")
+            .andExpect(status().isBadRequest());
         send(HttpMethod.POST, "/api/account", chef, "{'name':'Neu','password':'geheim und lang','address':'a@example.org'}")
-            .andExpect(status().isConflict());
+            .andExpect(status().isOk());
+        assertThat(accounts.signIn("a@example.org", "geheim und lang").name()).isEqualTo("Neu");
         send(HttpMethod.POST, "/api/admin/letters", chef, "{'subject':'A','text':'B','audience':'all'}")
             .andExpect(status().isConflict());
     }

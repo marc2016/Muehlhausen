@@ -1,15 +1,19 @@
 ## ADDED Requirements
 
 ### Requirement: A confirmed mail address
-Players SHALL be able to add, change and remove a mail address, when registering or later, also in accounts from before. An address SHALL count only after the link sent to it was opened, and changing it SHALL need the password.
+Only after the link sent to an address was opened SHALL anything else be sent to it. A confirmed address SHALL belong to one account only, and replacing an address SHALL need the password.
 
-#### Scenario: Add an address
-- **WHEN** a player enters an address and opens the link in the mail
-- **THEN** the address belongs to the account
+#### Scenario: Confirm the address
+- **WHEN** a player opens the link in the mail and presses the button
+- **THEN** the address is confirmed
 
-#### Scenario: Not confirmed
-- **WHEN** the link was not opened
-- **THEN** the former address, if any, still counts, and nothing else is sent to the new one
+#### Scenario: Another address
+- **WHEN** a player replaces a confirmed address
+- **THEN** the former one counts until the link sent to the new one is opened
+
+#### Scenario: Address of somebody else
+- **WHEN** a second account wants to confirm an address that is confirmed for another
+- **THEN** the page says that it is taken, and the first account keeps it
 
 ### Requirement: Forgotten password
 Whoever enters a name or a confirmed address SHALL get a mail with a link that sets a new password. The link SHALL work once and for one hour. The answer SHALL NOT tell whether there is such an account.
@@ -50,4 +54,4 @@ Without a mail server the game SHALL work, SHALL not offer what needs mail, and 
 
 #### Scenario: Nothing set
 - **WHEN** no mail server is set
-- **THEN** players register without an address, and the admin area names the missing settings
+- **THEN** players register and play, their addresses stay unconfirmed, and the admin area names the missing settings
