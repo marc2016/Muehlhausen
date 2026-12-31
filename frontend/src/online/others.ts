@@ -20,6 +20,16 @@ export interface Guest extends Walker {
   pose?: Pose
 }
 
+/** Somebody else in the village: who they are and where they were last. */
+export interface Present {
+  account: number
+  name: string
+  look: Look
+  x: number
+  y: number
+  ride?: Ride
+}
+
 interface Track {
   /** What the server said and when, the oldest first. */
   heard: (Position & { time: number })[]
@@ -64,10 +74,12 @@ export class Others {
   private looks = new Map<number, { look: Look; from: string }>()
 
   private names = new Map<number, string | undefined>()
+  private accounts = new Map<number, number | undefined>()
 
   /** Takes the names and avatars of all players; without one the game chooses the clothes. */
   dress(all: Dressed[]) {
     this.names = new Map(all.map(({ id, name }) => [id, name]))
+    this.accounts = new Map(all.map(({ id, account }) => [id, account]))
     this.looks = new Map(
       all.map(({ id, avatar }) => {
         const from = JSON.stringify(avatar ?? null),
@@ -87,6 +99,27 @@ export class Others {
   /** The nickname of a player. */
   name(id: number): string | undefined {
     return this.names.get(id)
+  }
+
+  /** The number of a player's account. */
+  account(id: number): number | undefined {
+    return this.accounts.get(id)
+  }
+
+  /**
+   * Everybody else in the village, each account once. Unlike `at`, this is right
+   * also while nothing is drawn, such as in a house.
+   */
+  present(own?: number): Present[] {
+    const found = new Map<number, Present>()
+    for (const [id, { heard }] of this.tracks) {
+      const account = this.accounts.get(id),
+        name = this.names.get(id)
+      if (!account || !name || account === own || found.has(account)) continue
+      const { x, y, ride } = heard[heard.length - 1]
+      found.set(account, { account, name, look: this.look(id), x, y, ride })
+    }
+    return [...found.values()]
   }
 
   look(id: number): Look {

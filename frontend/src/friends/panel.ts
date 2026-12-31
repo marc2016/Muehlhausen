@@ -1,0 +1,255 @@
+import { lookFrom, readAvatar } from '../avatar/avatar'
+import { type Look, person } from '../map/art'
+import { M } from '../map/map'
+import { lookOf, type Present } from '../online/others'
+import { addApp } from '../phone/apps'
+import { onPhone } from '../phone/case'
+import type { KindName } from '../vehicles/kinds'
+import { driving, Friends, type Row } from './friends'
+
+/** What the list needs to know about the village. */
+interface Guide {
+  /** Everybody else who is there now. */
+  present(): Present[]
+  /** Where the player is. */
+  man(): { x: number; y: number }
+  /** The name of a place or street. */
+  where(x: number, y: number): string
+  /** What kind of vehicle has this number. */
+  kind(vehicle: number): KindName | undefined
+  /** Leads the player to somebody, also while they move on. */
+  lead(to: Present): void
+}
+
+export interface FriendsPanel {
+  /** Is this account a friend? */
+  has(account: number | undefined): boolean
+  /** Is there a connection to the others? */
+  online(connected: boolean): void
+  remove(): void
+}
+
+/** How often the open list is brought up to date, in milliseconds. */
+const PAUSE = 1000
+/** The size of a face, in the pixels of the figures. */
+const FACE = 36
+
+/** The head and shoulders of somebody. */
+function face(look: Look): HTMLCanvasElement {
+  const canvas = document.createElement('canvas'),
+    figure = person(look, 0, 0),
+    c = canvas.getContext('2d')!
+  canvas.width = canvas.height = FACE
+  canvas.setAttribute('aria-hidden', 'true')
+  c.fillStyle = '#8fd0ee'
+  c.fillRect(0, 0, FACE, FACE)
+  // The feet of all figures are at the lower edge, whatever they wear on the head.
+  c.drawImage(figure, (FACE - figure.width) / 2, 64 - figure.height)
+  return canvas
+}
+
+const make = <K extends keyof HTMLElementTagNameMap>(
+  name: K,
+  className = '',
+  text = '',
+) => {
+  const it = document.createElement(name)
+  it.className = className
+  it.textContent = text
+  return it
+}
+
+const button = (text: string, label: string, run: () => void) => {
+  const b = make('button', '', text)
+  b.type = 'button'
+  b.setAttribute('aria-label', label)
+  b.onclick = run
+  return b
+}
+
+/** The friends of the player, as an app on the phone. */
+export function createFriends(guide: Guide): FriendsPanel {
+  const friends = new Friends(),
+    panel = make('div', 'friends phone-page'),
+    none = make('p'),
+    list = make('ul', 'todo-list'),
+    title = make('h3', '', 'Auch gerade im Dorf'),
+    others = make('ul', 'todo-list'),
+    state = make('p')
+  state.setAttribute('role', 'status')
+  panel.append(state, none, list, title, others)
+  let connected = false,
+    timer: ReturnType<typeof setInterval> | undefined,
+    /** Whose name was tapped. */
+    chosen: number | null = null,
+    /** Puts the phone with the list away. */
+    leave = () => {},
+    /** What the rows on the page were made from. */
+    drawn = '',
+    order: number[] = [],
+    notes = new Map<number, HTMLElement>()
+
+  /** Where somebody is, such as "350 m · fährt Traktor". */
+  const about = ({ here }: Row) => {
+    if (!here) return 'nicht im Dorf'
+    const { x, y, ride } = here,
+      man = guide.man(),
+      metres = Math.round(Math.hypot(x - man.x, y - man.y) / M / 10) * 10,
+      kind = ride && guide.kind(ride.vehicle),
+      doing = kind ? driving(kind) : guide.where(x, y)
+    return `${metres} m${doing && ` · ${doing}`}`
+  }
+
+  const change = async (what: Promise<void>, done: string) => {
+    state.textContent = ''
+    state.textContent = await what.then(
+      () => done,
+      (error: Error) => error.message,
+    )
+    fill()
+  }
+
+  const build = (row: Row) => {
+    const { account, name, friend, here, avatar } = row,
+      it = make('li'),
+      words = make('div'),
+      built = readAvatar(avatar),
+      far = make('span')
+    notes.set(account, far)
+    if (friend) {
+      const b = button(name, `${name}, mehr`, () => {
+        chosen = chosen === account ? null : account
+        fill()
+      })
+      b.className = 'friends-name'
+      b.setAttribute('aria-expanded', String(chosen === account))
+      words.append(b, far)
+    } else words.append(make('b', '', name), far)
+    it.append(
+      face(here ? here.look : built ? lookFrom(built) : lookOf(account)),
+      words,
+    )
+    if (!friend) {
+      const b = button('Dazu', `${name} zu deinen Freunden`, () => {
+        b.disabled = true
+        void change(friends.add(account), `${name} steht jetzt auf der Liste.`)
+          // If it did not work, it can be tried again.
+          .finally(() => (b.disabled = false))
+      })
+      b.className = 'friends-add'
+      it.append(b)
+    } else if (chosen === account)
+      it.append(
+        button('Entfernen', `${name} aus der Liste nehmen`, () => {
+          chosen = null
+          void change(
+            friends.remove(account),
+            `${name} steht nicht mehr auf der Liste.`,
+          )
+        }),
+      )
+    else if (here)
+      it.append(
+        button('Hin', `Zu ${name} hinführen`, () => {
+          // They have moved on since the row was made.
+          const now = guide.present().find((one) => one.account === account)
+          if (!now) return fill()
+          guide.lead(now)
+          leave()
+        }),
+      )
+    return it
+  }
+
+  /** Changes rows only if they mean something else, so that none goes away under a finger. */
+  const fill = () => {
+    if (!timer) return
+    const rows = friends.rows(guide.present(), guide.man()),
+      ids = rows.map(({ account }) => account),
+      same =
+        ids.length === order.length && ids.every((id) => order.includes(id))
+    // Whoever only comes nearer does not change places while the player reads.
+    if (same)
+      rows.sort((a, b) => order.indexOf(a.account) - order.indexOf(b.account))
+    const now = JSON.stringify([
+      chosen,
+      rows.map(({ account, name, friend, here, avatar }) => [
+        account,
+        name,
+        friend,
+        here ? here.look : avatar,
+        !!here,
+      ]),
+    ])
+    if (now !== drawn) {
+      const sorted = friends.rows(guide.present(), guide.man())
+      drawn = now
+      order = sorted.map(({ account }) => account)
+      notes = new Map()
+      const focused = document.activeElement?.getAttribute('aria-label')
+      list.replaceChildren(...sorted.filter((r) => r.friend).map(build))
+      others.replaceChildren(...sorted.filter((r) => !r.friend).map(build))
+      // Whoever uses the keys stays where they were.
+      if (focused)
+        [...panel.querySelectorAll('button')]
+          .find((b) => b.getAttribute('aria-label') === focused)
+          ?.focus()
+    }
+    for (const row of rows) {
+      const far = notes.get(row.account)!,
+        text = about(row)
+      if (far.textContent !== text) far.textContent = text
+    }
+    const alone = !others.childElementCount
+    title.hidden = alone
+    none.hidden = !!list.childElementCount && connected
+    none.textContent = !connected
+      ? 'Gerade keine Verbindung zu den anderen.'
+      : alone
+        ? 'Noch steht niemand auf der Liste, und außer dir ist gerade niemand im Dorf. Schau später noch einmal nach.'
+        : 'Noch steht niemand auf der Liste. Tippe auf „Dazu“, dann findest du die anderen hier und auf der Karte wieder.'
+  }
+
+  const load = () =>
+    friends.load().then(fill, (error: Error) => {
+      state.textContent = error.message
+    })
+
+  const show = () => {
+    chosen = null
+    state.textContent = ''
+    drawn = ''
+    order = []
+    leave = onPhone('Freunde', panel, () => {
+      clearInterval(timer)
+      timer = undefined
+    })
+    timer = setInterval(fill, PAUSE)
+    fill()
+    void load()
+  }
+
+  const removeApp = addApp({
+    id: 'friends',
+    order: 3.5,
+    label: () => 'Freunde',
+    icon: () => 'M2 3h3v3H2zM1 7h5v4H1zM8 1h3v3H8zM7 5h5v4H7z',
+    colour: '#8a5bb0',
+    run: show,
+  })
+
+  return {
+    has: (account) => friends.has(account),
+    online(now) {
+      if (now === connected) return
+      connected = now
+      if (now) void load()
+      fill()
+    },
+    remove() {
+      leave()
+      clearInterval(timer)
+      removeApp()
+    },
+  }
+}

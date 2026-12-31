@@ -55,7 +55,8 @@ export interface Player extends Position {
 /** A player, their nickname and the avatar that they have built, if any. */
 export interface Dressed {
   id: number
-  /** Servers from before do not tell it. */
+  /** Servers from before do not tell these. The account stays the same after a new connection. */
+  account?: number
   name?: string
   avatar?: unknown
 }

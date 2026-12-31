@@ -13,7 +13,7 @@ Players with an account SHALL be able to add others who are in the village to th
 - **THEN** that one is among the friends, also after signing in on another device
 
 #### Scenario: Take somebody off
-- **WHEN** a player taps the name of a friend and then "Aus der Liste nehmen"
+- **WHEN** a player taps the name of a friend and then "Entfernen"
 - **THEN** that one is no longer among the friends
 
 #### Scenario: Deleted account
@@ -22,7 +22,7 @@ Players with an account SHALL be able to add others who are in the village to th
 
 ### Requirement: The list says where friends are
 
-The list SHALL show for each friend their face, their nickname and, while they are in the village, how far away they are and what they drive or which place or street they are at. It SHALL say who is not in the village, and SHALL stay current while it is open. Friends in the village SHALL come first, the nearest at the top.
+The list SHALL show for each friend their face, their nickname and, while they are in the village, how far away they are and what they drive or which place or street they are at. It SHALL say who is not in the village, and SHALL stay current while it is open. Friends in the village SHALL come first, the nearest at the top; while the list is open, its order SHALL only change when somebody comes, leaves, is added or is taken off.
 
 #### Scenario: A friend drives
 - **WHEN** a friend drives a tractor 350 metres away

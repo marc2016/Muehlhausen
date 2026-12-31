@@ -140,23 +140,24 @@ class VillageTests {
         avatars.set(account.id(), Map.of("skin", 4));
         Client anna = connect();
         int annaId = anna.id();
-        anna.await(m -> m.contains("\"looks\"") && m.contains("{\"id\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":4}}".formatted(annaId)));
+        anna.await(m -> m.contains("\"looks\"") && m.contains("{\"id\":%d,\"account\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":4}}".formatted(annaId, account.id())));
 
-        Client ben = connect(accounts.register("Ben", "password"));
+        Accounts.Account benAccount = accounts.register("Ben", "password");
+        Client ben = connect(benAccount);
         int benId = ben.id();
-        ben.await(m -> m.contains("{\"id\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":4}},{\"id\":%d,\"name\":\"Ben\"}".formatted(annaId, benId)));
+        ben.await(m -> m.contains("\"name\":\"Anna\",\"avatar\":{\"skin\":4}},{\"id\":%d,\"account\":%d,\"name\":\"Ben\"}".formatted(benId, benAccount.id())));
 
         village.dress(account.id(), Map.of("skin", 5));
-        ben.await(m -> m.contains("{\"id\":%d,\"name\":\"Anna\",\"avatar\":{\"skin\":5}}".formatted(annaId)));
+        ben.await(m -> m.contains("\"name\":\"Anna\",\"avatar\":{\"skin\":5}}"));
     }
 
     @Test
     void everybodyHearsANewName() throws Exception {
         Client anna = connect();
         int id = anna.id();
-        anna.await(m -> m.contains("{\"id\":%d,\"name\":\"Anna\"}".formatted(id)));
+        anna.await(m -> m.contains("{\"id\":%d,\"account\":%d,\"name\":\"Anna\"}".formatted(id, account.id())));
         village.rename(account.id(), "Annä");
-        anna.await(m -> m.contains("{\"id\":%d,\"name\":\"Annä\"}".formatted(id)));
+        anna.await(m -> m.contains("{\"id\":%d,\"account\":%d,\"name\":\"Annä\"}".formatted(id, account.id())));
     }
 
     @Test

@@ -95,6 +95,7 @@ import { createNotes } from './notes/panel'
 import { type ChatView, createChat } from './chat/panel'
 import { Connection } from './online/connection'
 import { type NameAt, Names } from './online/names'
+import { createFriends, type FriendsPanel } from './friends/panel'
 import { type Guest, Others } from './online/others'
 import { pedals } from './pad/pedals'
 import { Play } from './play/play'
@@ -135,6 +136,8 @@ const overhead = (man: Guest) =>
       // An open umbrella is above the head.
       (man.gear?.on && `${heldOf(man.gear.held)}` === 'umbrella' ? 14 : 0)
 
+/** Whoever is so close to a place is there, in units. */
+const NEXT_TO = 40 * M
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
 /** How the button for a jump on foot looks; the space bar does the same. */
@@ -260,6 +263,7 @@ export class MapScene extends Scene {
   private seated = new Set<number>()
   private readonly guests = new Map<number, Shown>()
   private names?: Names
+  private friends?: FriendsPanel
   /** This player's number in the village. */
   private self: number | null = null
   /** How far above their vehicle the names of those in one are, in units. */
@@ -600,7 +604,10 @@ export class MapScene extends Scene {
           spot,
           id === undefined
             ? undefined
-            : () => this.rides().find((ride) => ride.id === id) ?? null,
+            : () =>
+                [...this.friendSigns(), ...this.rides()].find(
+                  (one) => one.id === id,
+                ) ?? null,
         ),
       stop: () => this.navigation.stop(),
       places: () => this.allPlaces(),
@@ -619,6 +626,7 @@ export class MapScene extends Scene {
           this.self = self
           this.hud?.online(this.players)
           this.chat?.online(self !== null)
+          this.friends?.online(self !== null)
           this.others.receive(players ?? [], self, performance.now())
         },
         () => location.reload(),
@@ -642,8 +650,24 @@ export class MapScene extends Scene {
       ))
       this.online.onChat = (news) => chat.hear(news)
     }
-    if (session.account)
+    if (session.account) {
       this.names = new Names(document.getElementById('game')!)
+      this.friends = createFriends({
+        present: () => this.others.present(session.account?.id),
+        man: () => this.man,
+        where: (x, y) => this.whereabouts(x, y),
+        kind: (vehicle) => this.fleet.vehicles[vehicle]?.kind,
+        lead: ({ account, name, x, y }) =>
+          this.navigation.start(
+            name,
+            { x, y },
+            () =>
+              this.others
+                .present(session.account?.id)
+                .find((one) => one.account === account) ?? null,
+          ),
+      })
+    }
     if (wantsAdmin()) this.play.account()
     this.removeNotes = createNotes(
       document.querySelector('.hud-place')!,
@@ -2317,14 +2341,44 @@ export class MapScene extends Scene {
     return rides
   }
 
-  /** The other players and the goal of the errand, for the mini map. */
-  private signs(): Sign[] {
-    const { goal } = this.play,
-      signs = [...this.walkers.values()].map(({ x, y }): Sign => ({
-        kind: 'guest',
+  /** The friends who are in the village, for the maps. */
+  private friendSigns(): Sign[] {
+    const { friends, others } = this
+    if (!friends) return []
+    return others
+      .present(session.account?.id)
+      .filter(({ account }) => friends.has(account))
+      .map(({ account, name, x, y }) => ({
+        kind: 'friend',
+        id: `friend${account}`,
+        name,
         x,
         y,
       }))
+  }
+
+  /** The place next to a point, or else its street. */
+  private whereabouts(x: number, y: number) {
+    let near = NEXT_TO,
+      name = ''
+    for (const place of this.allPlaces()) {
+      const far = Math.hypot(place.x - x, place.y - y)
+      if (far < near) {
+        near = far
+        name = place.name
+      }
+    }
+    return name || this.map.street(x, y)
+  }
+
+  /** The other players and the goal of the errand, for the mini map. */
+  private signs(): Sign[] {
+    const { goal } = this.play,
+      friends = this.friendSigns(),
+      signs = [...this.walkers]
+        .filter(([id]) => !this.friends?.has(this.others.account(id)))
+        .map(([, { x, y }]): Sign => ({ kind: 'guest', x, y }))
+    signs.push(...friends)
     const { own } = this.camping
     if (own) signs.push({ kind: 'camp', x: own.x, y: own.y })
     if (goal) signs.push({ kind: 'goal', x: goal.x, y: goal.y })
@@ -2816,6 +2870,8 @@ export class MapScene extends Scene {
     this.online = undefined
     this.chat?.remove()
     this.chat = undefined
+    this.friends?.remove()
+    this.friends = undefined
     this.players = null
     this.others.receive([], null, 0)
     this.guests.clear()

@@ -1,6 +1,7 @@
 import { rgb, SEASONS } from './art'
 import type { Ride } from '../navigation/filter'
 import { badge, BADGE, type Place } from '../navigation/places'
+import { stack } from '../online/names'
 import { CROPS, type GameMap, M } from './map'
 
 /** Metres for one pixel of the overview. */
@@ -13,23 +14,30 @@ const WATER = '#4fa3d2',
   ROOF = '#a8442f',
   MARK = '#e0261b',
   GUEST = '#28a0a0',
+  FRIEND = '#a45ae0',
   GOAL = '#ffd23e',
   /** Where the player is led, and the way there. */
   AIM = '#4aa3ff',
   WAY = '#2456c8',
   CAR = '#ff9ad5',
   BIKE = '#7af0d0'
+/** The height of the box of a name. */
+const TALL = 15
+const FONT = '"Press Start 2P", monospace'
 /** The button on the mini map, as in the style sheet. */
 const CORNER = 28
 
 /**
- * Who or what else is on the map, in units: another player, the player's camp,
+ * Who or what else is on the map, in units: another player, a friend, the player's camp,
  * the goal of an errand or the place to which the player is led.
  */
 export interface Sign {
-  kind: 'guest' | 'camp' | 'goal' | 'aim'
+  kind: 'guest' | 'friend' | 'camp' | 'goal' | 'aim'
   x: number
   y: number
+  /** Who a friend is; the number stays the same while they move. */
+  name?: string
+  id?: unknown
 }
 
 /** What the maps show besides the village itself. */
@@ -264,15 +272,49 @@ export function drawSigns(
     c.fillStyle = p.kind === 'car' ? CAR : BIKE
     c.fillRect(u - 1, v - 1, 3, 3)
   }
-  for (const kind of ['camp', 'guest', 'goal', 'aim'] as const)
+  for (const kind of ['camp', 'guest', 'friend', 'goal', 'aim'] as const)
     for (const sign of signs) {
       const at = sign.kind === kind && place(sign, view)
       if (!at) continue
       if (kind === 'goal') arrow(c, at.x, at.y, GOAL)
       else if (kind === 'aim') arrow(c, at.x, at.y, AIM)
       else if (kind === 'camp') tent(c, at.x, at.y)
-      else mark(c, at.x, at.y, GUEST)
+      else mark(c, at.x, at.y, kind === 'friend' ? FRIEND : GUEST)
     }
+}
+
+/** Writes the names of friends above their marks, each in a box within the view. */
+export function drawFriends(
+  c: CanvasRenderingContext2D,
+  signs: readonly Sign[],
+  view: View,
+) {
+  c.font = `8px ${FONT}`
+  c.textBaseline = 'top'
+  const all = signs.flatMap((sign) => {
+      const at = sign.name && sign.kind === 'friend' && place(sign, view)
+      if (!at) return []
+      const wide = Math.ceil(c.measureText(sign.name!).width) + 8,
+        half = wide / 2
+      return {
+        name: sign.name!,
+        wide,
+        x: Math.max(half, Math.min(view.w - half, at.x)),
+        // At the upper edge the box is below the mark.
+        y: at.y < TALL + 6 ? at.y + TALL + 6 : at.y - 6,
+      }
+    }),
+    rows = stack(all, TALL)
+  all.forEach(({ name, wide, x }, i) => {
+    const left = Math.round(x - wide / 2),
+      top = Math.round(rows[i]) - TALL
+    c.fillStyle = '#4a2410'
+    c.fillRect(left, top, wide, TALL)
+    c.fillStyle = '#fffaf0'
+    c.fillRect(left + 1, top + 1, wide - 2, TALL - 2)
+    c.fillStyle = '#4a2410'
+    c.fillText(name, left + 4, top + 4)
+  })
 }
 
 /** Tells whether signs or the way have changed on the map. */
