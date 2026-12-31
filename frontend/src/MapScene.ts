@@ -2,6 +2,7 @@ import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
 import { session } from './account/account'
 import { closeAccount, wantsAdmin } from './account/panel'
+import { LookAround, lookPart, RISE } from './admin/look'
 import { createAdminMenu } from './admin/menu'
 import { timePart } from './admin/time'
 import { direction, held, type Keys, walkKeys } from './controls'
@@ -120,6 +121,8 @@ export class MapScene extends Scene {
   private removeNotes?: () => void
   private removeMenu?: () => void
   private debug?: Debug
+  /** An admin looks around, away from the character. */
+  private look?: LookAround
   private readonly ground = new Map<string, Shown>()
   private readonly things = new Map<object, Shown>()
   /** Animals, passers-by and what they say. */
@@ -274,7 +277,7 @@ export class MapScene extends Scene {
     if (!this.hud) return
     this.until = performance.now() + BUDGET
     this.zoomFingers()
-    const [x, y] = direction(this.input, this.keys)
+    const [x, y] = this.lookAround(delta) ?? direction(this.input, this.keys)
     if (x || y || (this.fleet.driven && held.gas)) this.hud.hideHelp()
     this.settle()
     // Small steps, so that a slow frame does not carry anyone through a fence.
@@ -335,7 +338,7 @@ export class MapScene extends Scene {
     this.drawSnow(delta)
     this.drawLights(delta)
     meter.mark('Licht, Wasser, Schnee')
-    this.hud.around(this.map, this.man.x, this.man.y, this.signs())
+    this.hud.around(this.map, this.spot.x, this.spot.y, this.signs())
     meter.mark('Minikarte')
   }
 
@@ -367,9 +370,45 @@ export class MapScene extends Scene {
       this.running(),
     )
     this.removeMenu = createAdminMenu(document.querySelector('.hud-place')!, [
+      lookPart(() => this.beginLook()),
       timePart(this.clock, () => (this.nextLook = 0)),
       this.debug.part,
     ])
+  }
+
+  private beginLook() {
+    this.endLook()
+    this.leaveHouse()
+    this.look = new LookAround(
+      document.querySelector('.hud')!,
+      this.man,
+      this.endLook,
+    )
+  }
+
+  private readonly endLook = () => {
+    if (!this.look) return
+    this.look.remove()
+    this.look = undefined
+    this.cameras.main.fadeIn(200)
+  }
+
+  /** Moves the view of an admin who looks around; the character stands still then. */
+  private lookAround(delta: number): [number, number] | undefined {
+    this.look?.update(
+      this.input,
+      this.keys,
+      Math.min(0.1, delta / 1000),
+      this.cameras.main.zoom * PX,
+      this.view,
+      { w: this.map.W * M, h: this.map.H * M },
+    )
+    return this.look && [0, 0]
+  }
+
+  /** What the view shows: the character, or where an admin looks around. */
+  private get spot() {
+    return this.look ?? this.man
   }
 
   /** The village changes with the date, also while someone plays. */
@@ -854,13 +893,13 @@ export class MapScene extends Scene {
     return Math.floor((units * PX) / this.coarse) * this.coarse
   }
 
-  /** Keeps the player in the middle, but shows nothing beyond the map. */
+  /** Keeps the player or the spot in view in the middle, but shows nothing beyond the map. */
   private follow() {
-    const { map, man, view } = this,
+    const { map, spot, view } = this,
       at = (middle: number, seen: number, all: number) =>
         this.snap(Math.max(0, Math.min(all - seen, middle - seen / 2))) / PX
-    view.x = at(man.x, view.w, map.W * M)
-    view.y = at(man.y - 12, view.h, map.H * M)
+    view.x = at(spot.x, view.w, map.W * M)
+    view.y = at(spot.y - RISE, view.h, map.H * M)
     this.cameras.main.setScroll(view.x * PX, view.y * PX)
   }
 
@@ -1070,30 +1109,34 @@ export class MapScene extends Scene {
       this.things.delete(id)
     }
     this.hud!.place(
-      map.street(this.man.x, this.man.y) || 'Mühlhausen',
-      map.height(this.man.x, this.man.y),
+      map.street(this.spot.x, this.spot.y) || 'Mühlhausen',
+      map.height(this.spot.x, this.spot.y),
     )
   }
 
-  /** Takes an admin to another place, out of a vehicle or a house. */
+  private leaveHouse() {
+    if (!this.scene.isActive('house')) return
+    this.scene.stop('house')
+    this.scene.wake()
+  }
+
+  /** Takes an admin to another place, out of a vehicle or a house, or only their view. */
   private teleport(x: number, y: number) {
-    if (this.scene.isActive('house')) {
-      this.scene.stop('house')
-      this.scene.wake()
-    }
-    Object.assign(this.man, { x, y, side: 0, step: 0 })
+    this.leaveHouse()
+    if (this.look) Object.assign(this.look, { x, y })
+    else Object.assign(this.man, { x, y, side: 0, step: 0 })
     this.cameras.main.fadeIn(200)
   }
 
-  /** Where the player stands, for a note. */
+  /** Where the player stands or looks around, for a note. */
   private here() {
-    const { map, man } = this
+    const { map, man, spot } = this
     return {
-      x: man.x / M,
-      y: man.y / M,
+      x: spot.x / M,
+      y: spot.y / M,
       street:
         (this.scene.isSleeping() ? 'Im Haus, ' : '') +
-        (map.street(man.x, man.y) || 'Mühlhausen'),
+        (map.street(spot.x, spot.y) || 'Mühlhausen'),
       facing: FACING[man.side],
     }
   }
@@ -1163,6 +1206,8 @@ export class MapScene extends Scene {
     this.removeMenu = undefined
     this.debug?.remove()
     this.debug = undefined
+    this.look?.remove()
+    this.look = undefined
     this.dark.remove()
     closeAccount()
     this.input.keyboard?.off('keydown', this.zoomKey, this)
