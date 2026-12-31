@@ -12,6 +12,7 @@ import {
 import { bouquet, bouquetIcon } from '../flowers/bouquet'
 import type { FlowerName } from '../map/plants'
 import type { Side } from '../map/player'
+import { sheltered } from '../map/umbrella'
 import { pumpkin } from '../camp/food'
 import { type GoodName, PIXELS } from '../play/goods'
 import { isFood } from '../play/pantry'
@@ -98,6 +99,31 @@ function rocket(g: Ctx, x: number, y: number) {
   R(g, x - 2, y + 4, 1, 7, '#8fc1f2')
 }
 
+/** Standing on its tail, seen from below; `w` is half its width. */
+function board(g: Ctx, x: number, y: number, long: number, w: number) {
+  for (let v = 0; v < long; v += 0.5) {
+    const end = Math.max(0, w - Math.min(v, long - v)),
+      half = w - (end * end) / (2 * w)
+    R(g, x - half, y + v, half * 2, 0.5, RED)
+    R(g, x - half, y + v, 1, 0.5, '#ef7a62')
+  }
+  for (const v of [long * 0.22, long * 0.72]) {
+    R(g, x - w, y + v, w * 2, 1, GREY)
+    R(g, x - w - 0.5, y + v - 1, 1.5, 3, WHITE)
+    R(g, x + w - 1, y + v - 1, 1.5, 3, WHITE)
+  }
+}
+
+/** A boot on wheels, 9 wide and 11 high, its toe on the right. */
+function skate(g: Ctx, x: number, y: number) {
+  R(g, x, y, 5, 7, RED)
+  R(g, x + 5, y + 4, 4, 3, RED)
+  R(g, x, y, 5, 1.5, WHITE)
+  R(g, x, y + 3, 5, 1, WHITE)
+  R(g, x, y + 7, 9, 1, INK)
+  for (const i of [0, 3.25, 6.5]) R(g, x + i, y + 8, 2.5, 2.5, YELLOW)
+}
+
 function kite(g: Ctx, x: number, y: number, r: number) {
   for (let v = -r; v < r * 1.4; v += 0.5) {
     const w = v < 0 ? r * (1 + v / r) : r * (1 - v / (r * 1.4))
@@ -166,6 +192,11 @@ const ICONS: Record<Exclude<Device, 'bouquet'>, Draw> = {
     line(g, 9.5, 5.5, 12, 3, 3, RED)
     R(g, 13, 1.5, 1.5, 1.5, RED)
   },
+  skateboard: (g) => board(g, 7.5, 0, 15, 3.5),
+  skates: (g) => {
+    skate(g, 0.5, 0)
+    skate(g, 5, 4)
+  },
   sparkler: (g) => {
     line(g, 2, 14, 8, 6, 0.5, GREY)
     for (let i = 0; i < 12; i++) {
@@ -182,6 +213,17 @@ const ICONS: Record<Exclude<Device, 'bouquet'>, Draw> = {
       )
     }
     R(g, 8, 4.5, 2, 2, '#ffffff')
+  },
+  umbrella: (g) => {
+    for (let x = 0; x < 14; x += 0.5) {
+      const u = (x + 0.25 - 7) / 7,
+        top = 8 - 6 * Math.sqrt(1 - u * u)
+      R(g, 1 + x, top, 0.5, 8.5 - top, Math.floor(x / 2.8) % 2 ? WHITE : RED)
+    }
+    R(g, 7.5, 1, 1, 1.5, LIGHT)
+    R(g, 7.5, 8, 1, 5, LIGHT)
+    line(g, 7.5, 13, 10, 13, 1, WOOD)
+    R(g, 10, 12, 1, 1, WOOD)
   },
   whistle: (g) => {
     R(g, 7, 5, 8, 3, STEEL)
@@ -348,6 +390,21 @@ function hold(
         axe(g, aside ? 8 : 9, -8, aside ? 11 : 12, -27)
       }
       break
+    case 'skateboard':
+      // Under the arm
+      if (aside) {
+        board(g, 3, -19, 16, 3)
+        arm(1, -16, 4, -11)
+      } else {
+        arm(5, -17, 8, -12)
+        board(g, 11, -20, 16, 3)
+      }
+      break
+    case 'skates':
+      if (aside) arm(1, -16, 6, -13)
+      else arm(5, -17, 8, -13)
+      skate(g, aside ? 6 : 7, -11)
+      break
     case 'kite':
       up()
       if (on) R(g, aside ? 9 : 8, -20, 2, 5, LIGHT)
@@ -362,6 +419,20 @@ function hold(
       up()
       rocket(g, 10.5, -37)
       break
+    case 'umbrella': {
+      // Closed it hangs down like a stick; open it is drawn by `sheltered`.
+      const x = aside ? 7 : 8
+      if (aside) arm(1, -16, 6, -14)
+      line(g, x, -15.5, x, -17, 1, WOOD)
+      line(g, x, -17, x + 2, -17, 1, WOOD)
+      for (let y = 0; y < 11; y += 0.5) {
+        const w = 3.5 * (1 - y / 13)
+        R(g, x + 0.5 - w / 2, y - 12, w, 0.5, RED)
+        R(g, x + 0.5, y - 12, w / 4, 0.5, WHITE)
+      }
+      R(g, x, -1.5, 1, 1.5, STEEL)
+      break
+    }
     case 'bouquet':
       up()
       bouquet(g, aside ? 11 : 12, -19, flowers)
@@ -408,15 +479,18 @@ function snack(
   g.drawImage(c, x - c.w / 4, y - c.h / 4, c.w / 2, c.h / 2)
 }
 
-/** The figure `body` with a device in hand. */
+/** The figure `body`, which is at step `step`, with a device in hand. */
 export function carrying(
   body: Canvas,
   look: Look,
   side: Side,
+  step: number,
   device: Held,
   on: boolean,
   flowers: readonly FlowerName[] = [],
 ): Canvas {
+  // An open umbrella is held as the passers-by hold theirs.
+  if (device === 'umbrella' && on) return sheltered(look, side, step, 'red')
   const [tool, t] = mk(W - 2, H - 2),
     [c, g] = mk(W, H)
   t.translate(W / 2 - 1, H - 6)

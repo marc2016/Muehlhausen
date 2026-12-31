@@ -128,11 +128,19 @@ In winter it SHALL snow in the village now and then, with pauses in between, and
 - **THEN** it does not snow
 
 ### Requirement: Village is decorated for Christmas
-From 1 December to 6 January the village SHALL have a Christmas tree near the start and lights on houses and in gardens.
+From 1 December to 6 January the village SHALL have a Christmas tree near the start and wear chains of lights: on the roofs of most houses, on many garages and barns, on bushes, firs and potted firs in the gardens, and as a star on every street lamp. Many front doors SHALL carry a wreath or a garland. In the dark the lights SHALL shine on what is around them, and a house SHALL hide the lights of the houses behind it.
 
 #### Scenario: Visit the village in Advent
 - **WHEN** a player starts the game on 10 December
-- **THEN** a Christmas tree with lights stands near the start and some houses have lights
+- **THEN** a Christmas tree with lights stands near the start and most houses in view have lights
+
+#### Scenario: Walk through the village after dark
+- **WHEN** a player walks along a street in the evening of 3 January
+- **THEN** warm and coloured chains light up the roofs and walls, and a star shines on each street lamp
+
+#### Scenario: Epiphany is over
+- **WHEN** a player starts the game on 7 January
+- **THEN** nothing in the village is decorated any more
 
 ### Requirement: Village celebrates New Year
 On 31 December and 1 January the village SHALL show fireworks, most of them in the first hour of the new year, and SHALL be dark in that night.
@@ -278,6 +286,34 @@ Most houses SHALL have bins beside them, and gardens SHALL be decorated with thi
 #### Scenario: Walk past a garden lantern at night
 - **WHEN** a player passes a garden with a lantern at night
 - **THEN** the lantern lights its surroundings
+
+### Requirement: Rows of garages have one row of roofs
+Garages that stand one directly behind the other SHALL show their roofs side by side without walls between them; only the garage at the front SHALL show its wall and gate.
+
+#### Scenario: Look at a garage yard
+- **WHEN** a player looks at a row of garages that runs from north to south
+- **THEN** the row shows one roof after the other and a single wall with a gate at its southern end
+
+### Requirement: Beds stay beds in winter
+A vegetable bed SHALL be recognisable as a bed in every season.
+
+#### Scenario: Snow in the garden
+- **WHEN** it is winter
+- **THEN** a vegetable bed shows rows under snow with earth between them
+
+### Requirement: Low things do not show above roofs
+A thing of a garden that is lower than a house SHALL NOT stand so close behind a building that only its top shows above the roof.
+
+#### Scenario: Look at a house from the front
+- **WHEN** a player looks at a house
+- **THEN** no table, clothes line, shed or bed seems to stand on its roof
+
+### Requirement: Parked cars stand on paved ground
+A car that the map parks at a garage SHALL stand on its drive, not on a lawn.
+
+#### Scenario: Garage with its gate on the far side
+- **WHEN** no drive leads behind such a garage
+- **THEN** no car is parked behind it
 
 ### Requirement: Trees and hedges look leafy
 The crowns of trees and the hedges SHALL consist of overlapping tufts of leaves or needles with light from the top left and shade below, without a visible grid. Trunks SHALL show the bark of their kind.

@@ -1,13 +1,15 @@
 name: CI
 
-# Verifies every push and pull request. After the checks have passed, the two
+# Verifies every pull request, merged with main, and every push to main. A push to
+# another branch starts nothing: its pull request does, and twice would only keep
+# the runs on main waiting for a machine. After the checks have passed, the two
 # container images (frontend and backend) are built, started together and checked
 # from the outside, and then built for all platforms. They are published to the
 # GitHub Container Registry only from main and from version tags, always both.
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
   pull_request:
 
@@ -91,8 +93,12 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Install the browser
         run: npx playwright install --with-deps --only-shell chromium
-      # Starts the game without the backend and measures how fast it is.
+      # Starts the game without the backend and measures how fast it is. The pull
+      # request has kept to the speed limits already, so after the merge a slow
+      # machine only leaves a warning and does not hold back the images.
       - name: Start the game in the browser
+        env:
+          SPEED_WARN_ONLY: ${{ github.event_name == 'push' }}
         run: npm run test:browser
       - name: Keep the pictures of a failure
         if: failure()

@@ -5,10 +5,10 @@ export const SPEED = 78
 export interface Obstacles {
   blocked(x: number, y: number): boolean
   /**
-   * The same, for many questions about places at most `far` from this one, so that
-   * not each of them has to look at every vehicle.
+   * The same for the picture that is being made, so that not each of the many
+   * questions has to look at every vehicle.
    */
-  around?(x: number, y: number, far: number): Obstacles
+  sorted?(): Obstacles
 }
 
 /** The side the character shows: front, left, right or back. */

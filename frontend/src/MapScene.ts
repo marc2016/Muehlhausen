@@ -27,6 +27,7 @@ import {
   sparklerLight,
 } from './gear/effects'
 import { carrying, FEET, TIPS } from './gear/look'
+import { Shoals } from './map/fish'
 import type { HouseScene, Visit } from './HouseScene'
 import { type Canvas, type Look, SEASONS, shadow } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
@@ -96,8 +97,12 @@ import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
 import { FieldsView } from './farm/view'
 import { FONT } from './TitleScene'
+import { createTodoPanel, type TodoPanel } from './todo/panel'
+import { bottleTasks, Chores, partyTasks } from './todo/chores'
+import { Todo } from './todo/todo'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
+import type { Pocket } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
 import { Loans, type Regular } from './vehicles/loans'
 import { along, Navigation, type Traveller } from './navigation/navigation'
@@ -279,10 +284,14 @@ export class MapScene extends Scene {
   /** The trees that can be felled, by their place in units. */
   private fellable = new Map<string, World['things'][number]>()
   private closePlants?: () => void
+  /** What there is to do now, and the list that shows it. */
+  private todo!: Todo
+  private todoPanel?: TodoPanel
   private felled = 0
   /** What was last looked at, and when to look again. */
   private trees = { version: -1, next: 0 }
   private gear!: Gear
+  private shoals!: Shoals
   private readonly gearEffects = new GearEffects()
   private readonly fuses = new Fuses()
   /** Pictures of kites and floats, and what is painted under and above the night. */
@@ -396,6 +405,7 @@ export class MapScene extends Scene {
     )
     const { start } = this.map.world
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
+    this.shoals = new Shoals(this.map)
     this.gear = new Gear({
       say: (text, what) => this.play.say(text, what),
       sound: (effect, volume) => sound.effect(effect, volume),
@@ -405,6 +415,8 @@ export class MapScene extends Scene {
       buried: () => this.treasures.nearest(this.man).far < 14,
       work: (tool) => this.tools.work(tool),
       bait: () => this.tools.bait(),
+      lure: (at) => this.shoals.lure(at),
+      release: (caught) => this.shoals.release(caught),
       bouquet: () => toNumbers(this.play.game.bouquet ?? []),
       eat: (food) => {
         if (this.play.eat(food)) this.stamina.rest(SNACK)
@@ -420,6 +432,7 @@ export class MapScene extends Scene {
         this.play.keep()
         this.launch(this.man)
       },
+      ride: (what) => this.rideOff(what),
     })
     this.play = new Play(
       this.map,
@@ -570,6 +583,7 @@ export class MapScene extends Scene {
       layers: () => this.layers,
       setLayer: (name, shown) => (this.layers = setLayer(name, shown)),
     })
+    this.listTasks()
     this.nextLook = 0
     this.hud.online(null)
     // Without an account there is no server, or it would not let the player in.
@@ -656,6 +670,7 @@ export class MapScene extends Scene {
     this.lookAtClock(time)
     this.navigate(Math.min(0.1, delta / 1000))
     this.play.update()
+    if (this.todo.update(time / 1000)) this.todoPanel?.refresh()
     this.ears.update(
       Math.min(0.1, delta / 1000),
       this.man,
@@ -715,7 +730,7 @@ export class MapScene extends Scene {
     this.drawGround(delta)
     this.streets?.draw(this.view, this.coarse, this.fallen, time)
     meter.mark('Boden')
-    this.drawCurrent(time)
+    this.drawCurrent(time, Math.min(0.1, delta / 1000))
     this.drawTrail(time)
     meter.mark('Licht, Wasser, Schnee')
     this.drawThings(time)
@@ -764,6 +779,32 @@ export class MapScene extends Scene {
     // Whoever has walked away meanwhile finds the car where it stands.
     if (car && !fleet.driven && !this.sitting && fleet.reaches(car, man))
       this.enter(car)
+  }
+
+  /** Every part of the village that has tasks tells the to-do list about them here. */
+  private listTasks() {
+    const { map, marks, treasures, fields, play, navigation } = this,
+      chores = new Chores({
+        map,
+        marks,
+        treasures,
+        fields,
+        doors: play.doors,
+        season: () => this.moment.season,
+        now: () => this.clock.real() / 1000,
+      })
+    this.todo = new Todo()
+    this.todo.add(() => play.errands())
+    this.todo.add(() => chores.tasks())
+    this.todo.add(() =>
+      partyTasks(this.moment.rockets, this.clock.now(), rocketsOf(play.game)),
+    )
+    this.todo.add(() => bottleTasks(this.clock.real(), play.bottlesLeft))
+    this.todoPanel = createTodoPanel(document.querySelector('.play-side')!, {
+      todo: this.todo,
+      far: ({ x, y }) => Math.hypot(x - this.man.x, y - this.man.y) / M,
+      lead: ({ title, at }) => navigation.start(title, at!),
+    })
   }
 
   /** All that drives by timetable and can be lent. */
@@ -952,7 +993,6 @@ export class MapScene extends Scene {
     this.fieldsView.draw(this.view, this.coarse, this.moment.season, time)
   }
 
-  /** The light that moves with the water of the streams. */
   /** Leads the player on, and says so on the signpost. */
   private navigate(seconds: number) {
     const { navigation, man, play } = this,
@@ -1015,11 +1055,20 @@ export class MapScene extends Scene {
     }
   }
 
-  private drawCurrent(time: number) {
+  /** The fish, and the light that moves with the water of the streams. */
+  private drawCurrent(time: number, seconds: number) {
     const { view, current } = this
     current.clear()
     // From far away the strokes are too fine to see.
     if (this.coarse > 1) return
+    this.shoals.update(seconds, view, this.gear.biting)
+    this.shoals.draw(
+      (x, y, w, h, colour, alpha) =>
+        current
+          .fillStyle(colour, alpha)
+          .fillRect(Math.round(x * PX), Math.round(y * PX), w * PX, h * PX),
+      view,
+    )
     this.map.ripples(
       time / 1000,
       view.x,
@@ -1544,6 +1593,7 @@ export class MapScene extends Scene {
       { regular } = this,
       { kind } = (driven ??
         (regular ? fleet.regulars.get(regular.name) : fleet.near(man)))!
+    if (driven && kind === 'skates') return 'Ausziehen'
     if ((KINDS[kind] as Kind).open) return driven ? 'Absteigen' : 'Aufsteigen'
     return driven ? 'Aussteigen' : 'Einsteigen'
   }
@@ -1577,7 +1627,20 @@ export class MapScene extends Scene {
     return !seatAt(this.map.seats, x, y)
   }
 
+  /** Puts what is in the bag under the player's feet. */
+  private rideOff(what: Pocket) {
+    const { fleet, man } = this
+    if (!fleet.unpack(what, man)) {
+      this.play.say('Hier ist zu wenig Platz. Geh ein paar Schritte weiter.')
+      return
+    }
+    man.air = 0
+    this.hud!.help(this.help())
+  }
+
   private useGear() {
+    // The same key packs it up again.
+    if (this.fleet.unpacked) this.fleet.stop()
     if (this.handsFree) this.gear.use(this.man)
   }
 
@@ -1823,6 +1886,7 @@ export class MapScene extends Scene {
             beet: '. G: Vorsatz heben und senken. H: hupen',
             telehandler: '. H: hupen',
             skateboard: '. Leertaste: springen',
+            skates: '. Leertaste: springen',
             bicycle: '. H: klingeln',
             car: '. H: hupen',
             combine: '. G: Vorsatz heben und senken. H: hupen',
@@ -1845,7 +1909,7 @@ export class MapScene extends Scene {
     if (this.sitting) return 'Aufstehen: einfach loslaufen.'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln, Blumen pflücken. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. J: Aufgaben. T: Gerät aus der Tasche. Z: Zelt. E: einsteigen, hinsetzen, streicheln, Blumen pflücken. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -2054,7 +2118,10 @@ export class MapScene extends Scene {
     if (!held) this.holding.set(plain, (held = new Map()))
     let c = held.get(key)
     if (!c)
-      held.set(key, (c = carrying(plain, look, man.side, device, on, flowers)))
+      held.set(
+        key,
+        (c = carrying(plain, look, man.side, f, device, on, flowers)),
+      )
     return c
   }
 
@@ -2070,12 +2137,13 @@ export class MapScene extends Scene {
 
   /** Above the head, so that it takes no room from the displays on phones. */
   private drawStamina() {
-    const { bar, man, coarse } = this
+    const { bar, man, coarse, gear } = this,
+      roof = gear.on && gear.held === 'umbrella' ? 14 : 0
     bar.clear()
     if (this.fleet.driven) return
     this.stamina.bar(
       man.x,
-      man.y - 32 - 4 * coarse - height(man),
+      man.y - 32 - roof - 4 * coarse - height(man),
       coarse,
       (x, y, w, h, colour) =>
         bar
@@ -2573,6 +2641,8 @@ export class MapScene extends Scene {
     this.lens = undefined
     this.aloft.clear()
     this.ears.leave()
+    this.todoPanel?.remove()
+    this.todoPanel = undefined
     this.play.close()
     this.online?.close()
     this.online = undefined
