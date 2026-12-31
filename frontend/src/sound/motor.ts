@@ -194,6 +194,16 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     roll: 0.3,
     rollAt: 1100,
   },
+  // The blades hiss over the ice.
+  iceskates: {
+    idle: 1,
+    full: 1,
+    beat: 0,
+    volume: 0,
+    dull: 100,
+    roll: 0.14,
+    rollAt: 3200,
+  },
   skates: {
     idle: 1,
     full: 1,

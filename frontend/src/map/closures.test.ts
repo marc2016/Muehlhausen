@@ -49,7 +49,12 @@ test('the way to Unna is a building site', () => {
 })
 
 test('nobody gets past a closed place on the street', () => {
-  for (const [x, y, u, v, half] of closures)
+  // Only at the rim; people may look around the building site of Lünern.
+  const rim = closures.filter(
+    ([x, y]) => Math.min(x, y, world.width - x, world.height - y) < 40,
+  )
+  expect(rim.length).toBe(closures.length - 1)
+  for (const [x, y, u, v, half] of rim)
     for (let side = -half; side <= half; side += 0.5) {
       let shut = false
       for (let out = -1.5; out <= 1.5; out += 0.1)

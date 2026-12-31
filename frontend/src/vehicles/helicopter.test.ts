@@ -17,7 +17,12 @@ function airfield() {
       things: [],
       buildings: [],
     } as unknown as World,
-    map = { blocked: (x: number) => x > 700, edge: () => 9, world },
+    map = {
+      blocked: (x: number) => x > 700,
+      ice: () => false,
+      edge: () => 9,
+      world,
+    },
     fleet = new Fleet(
       {} as Scene,
       {} as TextureStore,

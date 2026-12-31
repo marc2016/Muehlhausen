@@ -44,6 +44,7 @@ function village(lights: number[][] = [], helpers?: Helpers) {
       H: SIZE,
       world,
       blocked: () => false,
+      ice: () => false,
       edge: (_: number, x: number, y: number) =>
         (Math.abs(
           Math.max(Math.abs(x / M - middle), Math.abs(y / M - middle)) - 25,
