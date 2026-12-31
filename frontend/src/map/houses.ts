@@ -1,4 +1,4 @@
-import type { Building } from './map'
+import type { Building, Goal } from './map'
 import {
   raw,
   mk,
@@ -11,6 +11,7 @@ import {
   noise,
   rgb,
   line,
+  bulb,
   disc,
   outline,
   SEASONS,
@@ -155,7 +156,50 @@ function entrance(g: Ctx, x: number, y: number, c: string, sn: boolean) {
   R(g, x + 9.5, y - 15, 3, 3.5, '#d9dbde')
   R(g, x + 9.5, y - 14, 3, 0.5, '#7a7f88') // mat and letter box
 }
-export function house(b: Building, id: number, season: SeasonName) {
+/** A wooden arch with candles, as it stands in many windows in Advent. */
+function candleArch(g: Ctx, x: number, y: number) {
+  R(g, x - 4, y - 1, 9, 1, '#8a5631')
+  for (const [dx, h] of [
+    [-3.5, 3],
+    [-1.5, 5],
+    [0.5, 6],
+    [2.5, 5],
+    [4, 3],
+  ]) {
+    R(g, x + dx, y - h, 0.5, h - 1, '#f4ead2')
+    R(g, x + dx - 0.5, y - h - 1.5, 1.5, 1.5, 'rgba(255,205,90,.55)')
+    R(g, x + dx, y - h - 1, 0.5, 1, '#fff3b0')
+  }
+}
+function wreath(g: Ctx, x: number, y: number) {
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2
+    R(
+      g,
+      half(x + Math.cos(a) * 2.5 - 0.5),
+      half(y + Math.sin(a) * 2.5 - 0.5),
+      1.5,
+      1.5,
+      i % 3 ? '#2f6b3a' : '#4f9448',
+    )
+  }
+  R(g, x - 1, y + 2, 2.5, 1.5, '#d2322a')
+}
+/** The middle of each front door, in units from the left edge of the house. */
+export function doorsOf(b: Building): number[] {
+  const w = b.w * 8
+  if (b.door) return b.door.map((d) => d * 8)
+  if (b.wing) return []
+  if (b.ridge === 'front' && b.shape !== 'flat') return [w / 2]
+  return b.doors === 2 ? [w / 2 - 13, w / 2 + 13] : [w * 0.32]
+}
+export function house(
+  b: Building,
+  id: number,
+  season: SeasonName,
+  advent = false,
+  night = false,
+) {
   const M_ = 8,
     w = b.w * M_,
     h = b.h * M_,
@@ -189,15 +233,7 @@ export function house(b: Building, id: number, season: SeasonName) {
   R(g, ov, H - 5, w, 5, BRICK[b.wall] ? '#6f6a66' : '#8d8b88')
   R(g, ov, H - 5, w, 1, '#a5a29c')
   // Doors and windows, floor by floor.
-  const doors = b.door
-      ? b.door.map((d) => d * M_)
-      : b.wing
-        ? []
-        : front
-          ? [w / 2]
-          : b.doors === 2
-            ? [w / 2 - 13, w / 2 + 13]
-            : [w * 0.32],
+  const doors = doorsOf(b),
     gap = 24
   for (let f = 0; f < b.floors; f++) {
     const y = H - 24 - f * 23,
@@ -208,6 +244,17 @@ export function house(b: Building, id: number, season: SeasonName) {
       if (f === 0 && doors.some((d) => Math.abs(ov + d - x) < 11 + wide / 2))
         continue
       pane(g, x - (wide >> 1), y, wide, 13, sn, shutter(i + f * 9))
+      if (night && r(i + f * 9 + 120) < 0.55) {
+        // Someone is at home.
+        const top = shutter(i + f * 9)
+        g.globalCompositeOperation = 'multiply'
+        R(g, x - (wide >> 1), y + top, wide, 13 - top, '#ffb63c')
+        g.globalCompositeOperation = 'lighter'
+        R(g, x - (wide >> 1), y + top, wide, 13 - top, '#b07a28')
+        g.globalCompositeOperation = 'source-over'
+      }
+      if (advent && r(i + f * 9 + 90) < 0.3)
+        candleArch(g, x - (wide > 12 ? 5 : 0.5), y + 12.5)
       if (f === 0 && !sn && r(i + 60) < 0.16)
         flowers(g, x - 7, y + 14, 14, SEASONS[season].fl!)
     }
@@ -224,6 +271,8 @@ export function house(b: Building, id: number, season: SeasonName) {
       sn,
     ),
   )
+  if (advent && r(81) < 0.6)
+    for (const d of doors) wreath(g, ov + Math.round(d), H - 16)
   if (front) {
     if (gh > 24) pane(g, cx - 6, top + D + gh - 12, 12, 12, sn, shutter(3))
     if (gh > 38)
@@ -354,6 +403,14 @@ export function house(b: Building, id: number, season: SeasonName) {
     disc(g, x + 1, y, 2, 2, '#b3b7bd')
     R(g, x, y + 4, 1, 4, '#6a6f78')
   }
+  if (advent && r(80) < 0.45)
+    for (let x = 3; x < W - 3; x += 4)
+      bulb(
+        g,
+        x,
+        front ? top + D + slope(x) + 4 : y0 + 2.5 + ((x >> 2) % 2) * 0.5,
+        x % 8 === 3,
+      )
   R(g, ov + 1, y0, 2, H - y0 - 1, '#9aa0a8')
   R(g, ov + 2, y0, 1, H - y0 - 1, '#6f757e') // downpipe
   return { c: outline(c, '#2f2220'), ov }
@@ -517,6 +574,49 @@ export function barrier(
     y: Y(0) + 1,
   }
 }
+/* Football goals, 7.32 by 2.44 metres and two metres deep */
+/** The ground of a goal from post to post, around the net, in metres. */
+export function goalCorners([x, y, u, v]: Goal): [number, number][] {
+  const at = (side: number, deep: number): [number, number] => [
+    x - v * side + u * deep,
+    y + u * side + v * deep,
+  ]
+  return [at(-3.66, 0), at(-3.66, 2), at(3.66, 2), at(3.66, 0)]
+}
+/** A goal that looks in the direction (-u, -v); x and y are the middle of its line. */
+export function goalFrame(u: number, v: number) {
+  const [c, g] = mk(84, 92),
+    ox = 42,
+    oy = 56
+  // A place in the goal: along the line, behind it and above the ground.
+  const at = (side: number, deep: number, up: number): [number, number] => [
+    ox + (-v * side + u * deep) * 8,
+    oy + (u * side + v * deep - up) * 8,
+  ]
+  const bar = (
+    a: [number, number],
+    b: [number, number],
+    w: number,
+    col: string,
+  ) => line(g, a[0], a[1], b[0], b[1], w, col)
+  const net = 'rgba(235,240,245,.55)',
+    H = 2.44
+  // The net hangs from the bar to the back; its sides are triangles.
+  for (let s = -3.66; s <= 3.67; s += 0.366)
+    bar(at(s, 0, H), at(s, 2, 0), 0.5, net)
+  for (let t = 0.2; t < 1; t += 0.2)
+    bar(at(-3.66, 2 * t, H * (1 - t)), at(3.66, 2 * t, H * (1 - t)), 0.5, net)
+  for (const s of [-3.66, 3.66])
+    for (let t = 0.2; t < 1; t += 0.2) {
+      bar(at(s, 2 * t, 0), at(s, 2 * t, H * (1 - t)), 0.5, net)
+      bar(at(s, 0, H * t), at(s, 2 * (1 - t), H * t), 0.5, net)
+    }
+  bar(at(-3.66, 2, 0), at(3.66, 2, 0), 1, '#aab0b8')
+  for (const s of [-3.66, 3.66]) bar(at(s, 0, 0), at(s, 2, 0), 1, '#aab0b8')
+  for (const s of [-3.66, 3.66]) bar(at(s, 0, 0), at(s, 0, H), 1.5, '#ffffff')
+  bar(at(-3.66, 0, H), at(3.66, 0, H), 1.5, '#ffffff')
+  return { c: outline(c, 'rgba(40,50,40,.45)'), x: ox + 1, y: oy + 1 }
+}
 /* Things in gardens and streets; the last row is the ground */
 /** Draws a thing into its upper left corner and returns its width and height. */
 type Draw = (g: Ctx, S: Season, sn: boolean) => number[]
@@ -532,6 +632,49 @@ export const PROPS: Record<string, Draw> = {
         R(g, x, y - 1, 1, 1, '#ffe88a')
       }
     return [28, 16]
+  },
+  spring(g, _, sn) {
+    // Stones around the pool, which is part of the ground
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * Math.PI * 2,
+        r = 1 + hash(i, 5) * 0.14,
+        w = 3 + hash(i, 6) * 2,
+        x = 24 + Math.cos(a) * 19 * r,
+        y = 22 + Math.sin(a) * 18 * r
+      if (hash(i, 9) < 0.15) continue
+      disc(g, x, y, w, w * 0.75, '#6f7078')
+      disc(g, x, y - 1, w - 0.5, w * 0.6, i % 3 ? '#9a9ba2' : '#8b8478')
+      R(g, x - w / 2, y - w * 0.6 - 0.5, w * 0.8, 1, sn ? '#fff' : '#c6c7cc')
+    }
+    // The water wells up in rings.
+    for (const [x, y, w] of [
+      [19, 19, 8],
+      [21, 22, 5],
+      [27, 25, 7],
+    ])
+      R(g, x, y, w, 0.5, '#d9f1fa')
+    return [49, 43]
+  },
+  culvert(g, _, sn) {
+    R(g, 0, 2, 28, 15, '#96928b')
+    for (let y = 5; y < 17; y += 4)
+      for (let x = (y % 8) - 5; x < 28; x += 7) {
+        R(g, x, y, 0.5, 4, '#77736d')
+        R(g, 0, y, 28, 0.5, '#77736d')
+      }
+    R(g, 0, 0, 28, 3, sn ? '#fff' : '#c4c0b6')
+    disc(g, 14, 11, 7, 6, '#c4c0b6')
+    disc(g, 14, 11, 5.5, 5, '#17202a')
+    R(g, 9.5, 13, 9, 4, '#4fa3d2')
+    R(g, 10.5, 13.5, 4, 0.5, '#c4e2f0')
+    R(g, 14, 15.5, 4, 0.5, '#c4e2f0')
+    return [28, 17]
+  },
+  culvert_back(g, _, sn) {
+    R(g, 0, 2, 28, 4, '#96928b')
+    for (let x = 4; x < 28; x += 7) R(g, x, 3, 0.5, 3, '#77736d')
+    R(g, 0, 0, 28, 3, sn ? '#fff' : '#c4c0b6')
+    return [28, 6]
   },
   vegetables(g: Ctx, _: Season, sn: boolean) {
     R(g, 0, 0, 36, 22, sn ? '#cddcec' : '#7b5133')

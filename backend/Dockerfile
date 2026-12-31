@@ -38,6 +38,7 @@ COPY --from=build /build/healthcheck/ ./healthcheck/
 COPY --from=build /build/extracted/application/ ./
 # What the server keeps. A volume belongs here, or it is gone with the container.
 RUN install -d -o 10001 -g 10001 /data
+ENV MUEHLHAUSEN_SAVE_DIR=/data
 ENV MUEHLHAUSEN_NOTES_DIR=/data/notes
 USER 10001:10001
 EXPOSE 8080

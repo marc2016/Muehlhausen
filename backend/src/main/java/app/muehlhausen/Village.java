@@ -1,0 +1,191 @@
+package app.muehlhausen;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.PingMessage;
+import org.springframework.web.socket.PongMessage;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketMessage;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Knows all players on the map and tells each of them where the others are. */
+@Component
+class Village extends TextWebSocketHandler {
+
+    /** What a client sends when its player moved. */
+    record Move(String type, Double x, Double y, Integer side) {
+
+        boolean valid() {
+            return "move".equals(type) && inRange(x) && inRange(y) && side != null && side >= 0 && side <= 3;
+        }
+
+        /** The server knows no map, only that no map is larger than this. */
+        private static boolean inRange(Double value) {
+            return value != null && value >= 0 && value <= 100_000;
+        }
+    }
+
+    record Welcome(String type, int id) {
+    }
+
+    record Position(int id, double x, double y, int side) {
+    }
+
+    record Players(String type, List<Position> players) {
+    }
+
+    private static final class Player {
+        final int id;
+        final WebSocketSession session;
+        /** Empty until the player has said where they are. */
+        volatile Position position;
+        volatile long lastHeard = System.nanoTime();
+
+        Player(int id, WebSocketSession session) {
+            this.id = id;
+            this.session = session;
+        }
+    }
+
+    private static final Logger log = LoggerFactory.getLogger(Village.class);
+    /** Tells the game that there is no room. The standard code 1013 arrives as a protocol error. */
+    static final CloseStatus FULL = new CloseStatus(4000, "full");
+    private static final int SEND_TIMEOUT_MILLIS = 5_000;
+    private static final int SEND_BUFFER_BYTES = 64 * 1024;
+    private static final long SILENCE_NANOS = Duration.ofSeconds(60).toNanos();
+
+    private final JsonMapper json;
+    private final int maxPlayers;
+    private final Map<String, Player> players = new ConcurrentHashMap<>();
+    private final AtomicInteger lastId = new AtomicInteger();
+    /** The list that was sent last. Only the scheduler's thread uses it. */
+    private List<Position> sent = List.of();
+
+    Village(JsonMapper json, @Value("${muehlhausen.max-players}") int maxPlayers) {
+        this.json = json;
+        this.maxPlayers = maxPlayers;
+    }
+
+    @Override
+    public void afterConnectionEstablished(WebSocketSession session) throws IOException {
+        Player player = new Player(lastId.incrementAndGet(),
+            new ConcurrentWebSocketSessionDecorator(session, SEND_TIMEOUT_MILLIS, SEND_BUFFER_BYTES));
+        boolean full;
+        synchronized (players) {
+            full = players.size() >= maxPlayers;
+            if (!full) {
+                players.put(session.getId(), player);
+            }
+        }
+        if (full) {
+            session.close(FULL);
+            return;
+        }
+        send(player, new TextMessage(json.writeValueAsString(new Welcome("welcome", player.id))));
+    }
+
+    @Override
+    protected void handleTextMessage(WebSocketSession session, TextMessage message) throws IOException {
+        Player player = players.get(session.getId());
+        if (player == null) {
+            return;
+        }
+        Move move;
+        try {
+            move = json.readValue(message.getPayload(), Move.class);
+        } catch (JacksonException e) {
+            move = null;
+        }
+        if (move == null || !move.valid()) {
+            session.close(CloseStatus.BAD_DATA);
+            return;
+        }
+        player.lastHeard = System.nanoTime();
+        player.position = new Position(player.id, move.x(), move.y(), move.side());
+    }
+
+    @Override
+    protected void handlePongMessage(WebSocketSession session, PongMessage message) {
+        Player player = players.get(session.getId());
+        if (player != null) {
+            player.lastHeard = System.nanoTime();
+        }
+    }
+
+    @Override
+    public void handleTransportError(WebSocketSession session, Throwable error) {
+        // The connection is closed right after this.
+        log.debug("Connection {} failed", session.getId(), error);
+    }
+
+    @Override
+    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        players.remove(session.getId());
+    }
+
+    /** Tells everybody where everybody is, if that has changed. */
+    @Scheduled(fixedRate = 100)
+    void sendPositions() {
+        List<Position> now = players.values().stream()
+            .map(player -> player.position)
+            .filter(Objects::nonNull)
+            .sorted((a, b) -> Integer.compare(a.id(), b.id()))
+            .toList();
+        if (now.equals(sent)) {
+            return;
+        }
+        sent = now;
+        TextMessage message = new TextMessage(json.writeValueAsString(new Players("players", now)));
+        for (Player player : players.values()) {
+            // Whoever has just connected is in one of the next lists, and gets it then.
+            if (player.position != null) {
+                send(player, message);
+            }
+        }
+    }
+
+    /** Keeps connections open through proxies and drops those that no longer answer. */
+    @Scheduled(fixedRate = 20_000)
+    void ping() {
+        for (Player player : players.values()) {
+            if (System.nanoTime() - player.lastHeard > SILENCE_NANOS) {
+                close(player, CloseStatus.SESSION_NOT_RELIABLE);
+            } else {
+                send(player, new PingMessage());
+            }
+        }
+    }
+
+    private void send(Player player, WebSocketMessage<?> message) {
+        try {
+            player.session.sendMessage(message);
+        } catch (IOException | RuntimeException e) {
+            log.debug("Cannot reach player {}", player.id, e);
+            close(player, CloseStatus.SESSION_NOT_RELIABLE);
+        }
+    }
+
+    private void close(Player player, CloseStatus status) {
+        players.values().remove(player);
+        try {
+            player.session.close(status);
+        } catch (IOException | RuntimeException e) {
+            log.debug("Cannot close the connection of player {}", player.id, e);
+        }
+    }
+}
