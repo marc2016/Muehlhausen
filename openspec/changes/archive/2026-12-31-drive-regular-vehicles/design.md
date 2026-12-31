@@ -4,7 +4,7 @@
 
 What drives by timetable is no part of the fleet, as its place follows from the clock. Each of them has a twin in `Fleet.regulars` that is off the map until somebody borrows it. The timetable leaves out a vehicle exactly while its twin is on the map. Other players need no new message: they hear that somebody drives the twin, and their timetable leaves out the same vehicle.
 
-After 40 seconds without a driver the twin goes, once neither it nor its place on the round is in view.
+After five minutes without a driver the twin goes, once neither it nor its place on the round is in view.
 
 ## Cleared places
 

@@ -91,6 +91,9 @@ test('a van that was left goes back to its round, but not in view', () => {
   run(100, FAR, null)
   expect(own.x).toBe(500)
   fleet.abandon()
+  // There is time to come back to it.
+  run(290, FAR)
+  expect(own.x).toBe(500)
   run(100)
   expect(own.x).toBe(500)
   run(1, FAR)

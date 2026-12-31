@@ -13,7 +13,7 @@ import { ANSWER, ASK, FULL, HANDOVER, YES } from './talk'
 const REACH = 20
 const GONE = 60
 /** What nobody uses any more is fetched after so many seconds, out of view. */
-const REST = 40
+const REST = 300
 const HIDDEN = 100
 
 /** Something that drives by timetable and can be lent, such as the parcel van. */
