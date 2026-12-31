@@ -1,0 +1,253 @@
+import { type GameMap, type Item, M } from '../map/map'
+import { fits, type Walker } from '../map/player'
+import { type Contents, createPanel, type Panel } from './panel'
+import { Saves, showCode } from './saves'
+import {
+  type Door,
+  type Errand,
+  errand,
+  findSpots,
+  homes,
+  type Spot,
+} from './spots'
+import { FINDS, mark, picture, STORIES, type Story } from './things'
+
+/** From this many units a thing is picked up, and a door is reached. */
+const TOUCH = 10
+const AT_DOOR = 22
+/** Milliseconds between two saves in the browser. */
+const PAUSE = 3000
+
+const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y)
+
+/** What there is to do in the village: finds, errands, and saving both. */
+export class Play {
+  private readonly map: GameMap
+  private readonly man: Walker
+  private readonly saves = new Saves()
+  private readonly panel: Panel
+  private readonly spots: Spot[]
+  private readonly doors: Door[]
+  private readonly start: Spot
+  private found = new Set<number>()
+  private offers: (Errand | null)[] = []
+  /** The offer that was declined, until the player leaves its door. */
+  private declined: number | null = null
+  private asked: number | null = null
+  private saved = { x: 0, y: 0, next: 0 }
+
+  constructor(map: GameMap, man: Walker) {
+    this.map = map
+    this.man = man
+    this.start = { x: map.world.start.x * M, y: map.world.start.y * M }
+    this.spots = findSpots(map)
+    this.doors = homes(map)
+    this.panel = createPanel({
+      contents: () => this.contents(),
+      giveBack: () => this.giveBack(),
+      open: (code) => this.open(code),
+    })
+    this.resume()
+    void this.saves.refresh().then((newer) => {
+      if (newer) this.resume()
+    })
+    document.addEventListener('visibilitychange', this.leave)
+  }
+
+  /** Call it for every frame, after the player has moved. */
+  update() {
+    const { man } = this
+    this.spots.forEach((spot, n) => {
+      if (!this.found.has(n) && far(man, spot) < TOUCH) this.pick(n)
+    })
+    this.visit()
+    this.pointTheWay()
+    const now = performance.now()
+    if (
+      now > this.saved.next &&
+      (man.x !== this.saved.x || man.y !== this.saved.y)
+    )
+      this.keep()
+    void this.saves.send(now)
+  }
+
+  /** The things and marks in a part of the map. */
+  items(x: number, y: number, w: number, h: number): Item[] {
+    const items: Item[] = [],
+      add = (id: Spot, c: Item['c'], bottom: number, base: number) => {
+        if (id.x > x - c.w && id.x < x + w + c.w && bottom > y)
+          if (bottom - c.h < y + h)
+            items.push({
+              id,
+              c,
+              x: Math.floor(id.x - c.w / 2),
+              y: bottom - c.h,
+              base,
+            })
+      }
+    this.spots.forEach((spot, n) => {
+      if (!this.found.has(n))
+        add(spot, picture(FINDS[n % FINDS.length]), spot.y + 2, spot.y)
+    })
+    const { active } = this.saves.game.errands,
+      // Above the roof edge, in front of everything that stands around.
+      over = (door: Door, kind: 'offer' | 'goal') =>
+        add(door, mark(kind), door.y - 34, 1e6)
+    if (active !== null) {
+      const goal = this.offers[active]?.to
+      if (goal) over(goal, 'goal')
+    } else
+      for (const from of new Set(this.offers.map((offer) => offer?.from)))
+        if (from) over(from, 'offer')
+    return items
+  }
+
+  close() {
+    this.leave()
+    document.removeEventListener('visibilitychange', this.leave)
+    this.panel.remove()
+  }
+
+  private readonly leave = () => {
+    this.keep()
+    void this.saves.send(performance.now(), true)
+  }
+
+  /** Takes over a game that was loaded. */
+  private resume() {
+    const { game } = this.saves,
+      { place } = game
+    this.found = new Set(game.finds)
+    this.offers = game.errands.done.map((_, offer) => this.offer(offer))
+    // The map may have changed since: nobody shall be stuck in a wall.
+    const { x, y } =
+      place && fits(this.map, place.x, place.y) ? place : this.start
+    Object.assign(this.man, { x, y, step: 0 })
+    this.saved = { x, y, next: 0 }
+    this.asked = this.declined = null
+    this.panel.unask()
+    this.panel.refresh()
+  }
+
+  private keep() {
+    const { x, y } = this.man
+    this.saves.game.place = { x: Math.round(x), y: Math.round(y) }
+    this.saves.keep()
+    this.saved = { x, y, next: performance.now() + PAUSE }
+  }
+
+  private offer(offer: number) {
+    const done = this.saves.game.errands.done[offer]
+    return errand(this.doors, this.start, offer, done)
+  }
+
+  private story(errand: Errand): Story {
+    return STORIES[errand.story % STORIES.length]
+  }
+
+  private pick(n: number) {
+    const thing = FINDS[n % FINDS.length]
+    this.found.add(n)
+    this.saves.game.finds.push(n)
+    this.keep()
+    this.panel.say(
+      `${thing.name} gefunden! ${this.found.size} von ${this.spots.length}`,
+      thing,
+    )
+    this.panel.refresh()
+  }
+
+  /** Whoever stands at a door is asked, or hands over what they carry. */
+  private visit() {
+    const { errands } = this.saves.game,
+      at = (door?: Door) => !!door && far(this.man, door) < AT_DOOR
+    if (errands.active !== null) {
+      if (at(this.offers[errands.active]?.to)) this.deliver(errands.active)
+      return
+    }
+    const here = this.offers.findIndex((offer) => at(offer?.from))
+    if (here !== this.declined) this.declined = null
+    if (this.asked !== null && here !== this.asked) {
+      this.panel.unask()
+      this.asked = null
+    }
+    if (here < 0 || this.asked !== null || this.declined !== null) return
+    const story = this.story(this.offers[here]!)
+    this.asked = here
+    this.panel.ask(story.giver, story.asks, (yes) => {
+      this.asked = null
+      if (!yes) {
+        this.declined = here
+        return
+      }
+      errands.active = here
+      this.keep()
+      this.panel.say(`${story.gift.name} eingepackt.`, story.gift)
+      this.panel.refresh()
+    })
+  }
+
+  private deliver(offer: number) {
+    const { errands } = this.saves.game,
+      story = this.story(this.offers[offer]!)
+    errands.done[offer]++
+    errands.active = null
+    this.offers[offer] = this.offer(offer)
+    this.keep()
+    this.panel.say(`${story.receiver}: ${story.thanks}`)
+    this.panel.refresh()
+  }
+
+  private giveBack() {
+    this.saves.game.errands.active = null
+    this.keep()
+  }
+
+  private pointTheWay() {
+    const { man, offers } = this,
+      { active } = this.saves.game.errands
+    let text = 'Jemand braucht Hilfe',
+      goal: Door | undefined
+    if (active !== null && offers[active]) {
+      goal = offers[active].to
+      text = `${this.story(offers[active]).receiver}, ${goal.street}`
+    } else
+      for (const offer of offers)
+        if (offer && (!goal || far(man, offer.from) < far(man, goal)))
+          goal = offer.from
+    if (!goal) return
+    this.panel.way(
+      text,
+      Math.round(far(man, goal) / M / 5) * 5,
+      Math.atan2(goal.y - man.y, goal.x - man.x),
+    )
+  }
+
+  private contents(): Contents {
+    const { game, code } = this.saves,
+      { active, done } = game.errands,
+      errand = active === null ? null : this.offers[active],
+      finds = Array<number>(FINDS.length).fill(0)
+    for (const n of this.found) finds[n % FINDS.length]++
+    return {
+      carried: errand && {
+        ...this.story(errand),
+        street: errand.to.street,
+      },
+      finds,
+      errands: done.reduce((a, b) => a + b, 0),
+      code: showCode(code),
+    }
+  }
+
+  private async open(code: string) {
+    // What was played so far stays on the server under its own code.
+    this.keep()
+    await this.saves.send(performance.now(), true)
+    const result = await this.saves.open(code)
+    if (result === 'offline') return 'Der Server ist gerade nicht erreichbar.'
+    if (result === 'unknown') return 'Zu diesem Code gibt es keinen Spielstand.'
+    this.resume()
+    return 'Spielstand geladen.'
+  }
+}

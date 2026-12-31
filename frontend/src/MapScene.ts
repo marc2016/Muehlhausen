@@ -1,10 +1,13 @@
 import { type GameObjects, Scale, Scene, Scenes, type Types } from 'phaser'
 
-import { type Canvas, P, person } from './map/art'
+import { type Canvas, type Look, P, person } from './map/art'
 import { createHud, type Hud } from './map/hud'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import { type Walker, walk } from './map/player'
 import { TextureStore } from './map/textures'
+import { Connection } from './online/connection'
+import { lookOf, Others } from './online/others'
+import { Play } from './play/play'
 import { FONT } from './TitleScene'
 
 /** The map is drawn with two pixels per unit. */
@@ -24,6 +27,10 @@ export class MapScene extends Scene {
   private man!: Walker
   private store!: TextureStore
   private hud?: Hud
+  private play!: Play
+  private online?: Connection
+  private readonly others = new Others()
+  private readonly guests = new Map<number, Shown>()
   private readonly ground = new Map<string, Shown>()
   private readonly things = new Map<object, Shown>()
   private readonly steps = new Map<string, Canvas>()
@@ -68,8 +75,9 @@ export class MapScene extends Scene {
     })
     const { start } = this.map.world
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
+    this.play = new Play(this.map, this.man)
     this.store = new TextureStore(this.textures)
-    this.figure = this.show(this.picture(), 0, 0)
+    this.figure = this.show(this.picture(P.du, this.man), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
 
     this.input.addPointer(1)
@@ -81,6 +89,11 @@ export class MapScene extends Scene {
         ? 'Finger ziehen zum Laufen'
         : 'Laufen: Pfeiltasten oder WASD',
     )
+    this.hud.online(null)
+    this.online = new Connection((players, self) => {
+      this.hud?.online(players && players.length)
+      this.others.receive(players ?? [], self, performance.now())
+    })
     this.placed.x = Infinity
     this.resize()
     this.scale.on(Scale.Events.RESIZE, this.resize, this)
@@ -94,7 +107,10 @@ export class MapScene extends Scene {
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
       walk(this.map, this.man, x, y, Math.min(left, 1 / 60))
-    this.drawFigure()
+    this.play.update()
+    this.online!.send(this.man)
+    this.drawFigure(this.figure, P.du, this.man)
+    this.drawGuests()
     this.follow()
     this.drawGround()
     this.drawThings(time)
@@ -164,28 +180,47 @@ export class MapScene extends Scene {
     this.cameras.main.setScroll(view.x * PX, view.y * PX)
   }
 
-  private picture() {
-    const f = Math.floor(this.man.step) % 4,
-      key = `${this.man.side}${f}`
+  private picture(look: Look, man: Walker) {
+    const f = Math.floor(man.step) % 4,
+      key = `${Object.values(look).join()}${man.side}${f}`
     let c = this.steps.get(key)
-    if (!c) this.steps.set(key, (c = person(P.du, this.man.side, f)))
+    if (!c) this.steps.set(key, (c = person(look, man.side, f)))
     return c
   }
 
-  private drawFigure() {
-    const c = this.picture(),
-      { image } = this.figure
-    if (c !== this.figure.canvas) {
+  private drawFigure(figure: Shown, look: Look, man: Walker) {
+    const c = this.picture(look, man),
+      { image } = figure
+    if (c !== figure.canvas) {
       image.setTexture(this.store.take(c))
-      this.store.release(this.figure.canvas)
-      this.figure.canvas = c
+      this.store.release(figure.canvas)
+      figure.canvas = c
     }
     image
       .setPosition(
-        Math.floor((this.man.x - c.w / 2) * PX),
-        Math.floor((this.man.y + 1 - c.h) * PX),
+        Math.floor((man.x - c.w / 2) * PX),
+        Math.floor((man.y + 1 - c.h) * PX),
       )
-      .setDepth(this.man.y)
+      .setDepth(man.y)
+  }
+
+  /** Draws the other players and takes those who left out of the scene. */
+  private drawGuests() {
+    const walkers = this.others.at(performance.now())
+    for (const [id, man] of walkers) {
+      const look = lookOf(id)
+      let guest = this.guests.get(id)
+      if (!guest) {
+        guest = this.show(this.picture(look, man), 0, 0)
+        this.guests.set(id, guest)
+      }
+      this.drawFigure(guest, look, man)
+    }
+    for (const [id, guest] of this.guests)
+      if (!walkers.has(id)) {
+        this.hide(guest)
+        this.guests.delete(id)
+      }
   }
 
   private drawGround() {
@@ -240,12 +275,13 @@ export class MapScene extends Scene {
       return
     this.placed = { x: view.x, y: view.y, next: time + 250 }
     const gone = new Map(this.things)
-    for (const item of map.view(
+    const part = [
       view.x - MARGIN,
       view.y - MARGIN,
       view.w + MARGIN * 2,
       view.h + MARGIN * 2,
-    )) {
+    ] as const
+    for (const item of [...map.view(...part), ...this.play.items(...part)]) {
       const shown = this.things.get(item.id)
       // Traffic lights change their picture.
       if (shown?.canvas === item.c) gone.delete(item.id)
@@ -285,6 +321,11 @@ export class MapScene extends Scene {
 
   private close() {
     this.scale.off(Scale.Events.RESIZE, this.resize, this)
+    this.play.close()
+    this.online?.close()
+    this.online = undefined
+    this.others.receive([], null, 0)
+    this.guests.clear()
     this.hud?.remove()
     this.hud = undefined
     this.ground.clear()

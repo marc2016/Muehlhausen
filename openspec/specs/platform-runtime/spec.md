@@ -70,3 +70,10 @@ Each part SHALL report its own health on a path of its own, without internal det
 #### Scenario: Frontend without backend
 - **WHEN** the frontend's health path is requested while the backend is not reachable
 - **THEN** the frontend answers 200, because it can still deliver the game
+
+### Requirement: WebSocket through the frontend
+The frontend container SHALL forward WebSocket connections at `/api/play` to the backend.
+
+#### Scenario: Connect through the frontend
+- **WHEN** a browser opens a WebSocket connection to `/api/play` at the address of the frontend
+- **THEN** the backend accepts it and greets the player
