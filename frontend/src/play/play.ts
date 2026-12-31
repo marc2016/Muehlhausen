@@ -7,6 +7,7 @@ import { undress } from '../avatar/own'
 import { bouquetIcon, flowerIcon } from '../flowers/bouquet'
 import { bind, FLOWERS, missing } from '../flowers/flowers'
 import { seatAt } from '../map/bench'
+import { FREED } from '../map/gullies'
 import { Album, type Photo } from '../gear/album'
 import { type Catch, CATCHES, isFish } from '../gear/catches'
 import type { Held } from '../gear/held'
@@ -21,6 +22,7 @@ import {
   BOTTLE,
   bottlesTaken,
   buy,
+  COIN,
   type GoodName,
   goodsOn,
   nameOf,
@@ -28,6 +30,7 @@ import {
   type Shelf,
   takeBottle,
 } from './goods'
+import { LATEST_GULLIES } from './game'
 import { type Contents, createPanel, type Panel } from './panel'
 import {
   addFood,
@@ -301,6 +304,18 @@ export class Play {
     catches[what] = (catches[what] ?? 0) + 1
     if (isFish(what)) addFood(this.game, 'fish')
     this.keep()
+    this.panel.refresh()
+  }
+
+  /** The player has freed a blocked gully. */
+  freed(id: number) {
+    const gullies = (this.game.gullies ??= { freed: 0, last: [] })
+    if (gullies.last.includes(id)) return
+    gullies.freed++
+    gullies.last = [...gullies.last, id].slice(-LATEST_GULLIES)
+    this.keep()
+    sound.effect('thanks')
+    this.panel.say(FREED, COIN)
     this.panel.refresh()
   }
 

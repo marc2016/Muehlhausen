@@ -143,6 +143,16 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     roll: 0.12,
     rollAt: 700,
   },
+  // The brushes are louder than the engine.
+  sweeper: {
+    idle: 22,
+    full: 54,
+    beat: 0.45,
+    volume: 0.14,
+    dull: 620,
+    roll: 0.26,
+    rollAt: 1500,
+  },
   // Nothing of it is heard but the bell and the wheel.
   postBike: {
     idle: 1,

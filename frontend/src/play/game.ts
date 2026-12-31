@@ -41,12 +41,22 @@ export interface Game {
   /** Rockets to fire; missing before the first one is fired or bought. */
   rockets?: number
   shop?: ShopSaved
+  gullies?: GulliesSaved
   /** How many jobs were done with each kind of vehicle. */
   jobs?: Partial<Record<string, number>>
   /** The flowers that were picked and are not in the bouquet. */
   flowers?: Picked
   bouquet?: FlowerName[]
 }
+
+/** How many blocked gullies the player has freed, and the numbers of the latest. */
+export interface GulliesSaved {
+  freed: number
+  last: number[]
+}
+
+/** So many numbers are kept; older ones have been cleared by the sweeper anyway. */
+export const LATEST_GULLIES = 40
 
 /** So many treasures are buried at the same time. */
 export const SLOTS = 12
@@ -142,6 +152,14 @@ export function readGame(value: unknown): Game | null {
       bouquet: game.bouquet.filter(isFlower).slice(0, MOST),
     }),
     ...(game.shop && { shop: readShop(game.shop) }),
+    ...(game.gullies &&
+      isCount(game.gullies.freed) &&
+      Array.isArray(game.gullies.last) && {
+        gullies: {
+          freed: game.gullies.freed,
+          last: game.gullies.last.filter(isCount).slice(-LATEST_GULLIES),
+        },
+      }),
     ...(game.jobs && {
       jobs: Object.fromEntries(
         Object.entries(game.jobs).filter(([, count]) => isCount(count)),

@@ -397,6 +397,23 @@ export class Fleet implements Ground {
         yield v
   }
 
+  /** The sweepers that other players drive. */
+  get sweepersOfOthers(): Vehicle[] {
+    return [...this.lent.keys()].filter(({ kind }) => kind === 'sweeper')
+  }
+
+  /** The yellow lights of the sweepers that somebody drives, in units. */
+  ambers(seconds: number): [number, number][] {
+    const { driven } = this,
+      own = driven?.kind === 'sweeper' ? [driven] : [],
+      [along, high] = KINDS.sweeper.amber,
+      side = Math.floor(seconds / 0.35) % 2 ? 5.5 : -5.5
+    return [...own, ...this.sweepersOfOthers].map((v) => {
+      const [x, y] = place(v, along, side)
+      return [x, y - high]
+    })
+  }
+
   /** What the player drives, for the other players. */
   get ride(): Ride | undefined {
     const v = this.driven
