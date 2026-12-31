@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { MOST_WORMS, newGame, SLOTS } from './game'
+import { type Game, MOST_WORMS, newGame, SLOTS } from './game'
 import { mergeGames } from './merge'
 
 const dug = (...first: number[]) => [
@@ -36,4 +36,14 @@ test('a device that never dug takes over what the other one has', () => {
     treasures: dug(1),
     worms: 3,
   })
+})
+
+test('each horse is where it was taken last', () => {
+  const base = { ...newGame(), horses: { 1: [8, 8], 2: [16, 16] } } as Game,
+    merged = mergeGames({
+      base,
+      mine: { ...base, horses: { 1: [80, 80], 2: [16, 16] } },
+      theirs: { ...base, horses: { 1: [8, 8], 5: [40, 40] } },
+    })
+  expect(merged.horses).toEqual({ 1: [80, 80], 5: [40, 40] })
 })

@@ -30,6 +30,7 @@ EU-DEM, SRTM.</sub>
   police cars, ambulances, a tow truck that takes other cars away, and helicopters.
 - **Work in the fields.** Tractors pull trailers, ploughs, seed drills, balers and more,
   and leave their traces on the ground. Combine harvesters reap the corn.
+- **Take the horses along.** Lead them into a horse trailer and out again on another meadow.
 - **Play together.** Players see each other, their vehicles and their work in the fields.
 - **Run errands and find things.** Villagers ask for help, and what you find goes into
   your bag. The game is saved with your account.
@@ -42,17 +43,17 @@ EU-DEM, SRTM.</sub>
 
 It runs on computers and phones. On touch screens a joystick and buttons appear.
 
-| Key                      | What it does                                     |
-| ------------------------ | ------------------------------------------------ |
-| Arrow keys or W, A, S, D | walk and drive                                   |
-| Shift, Space             | sprint, jump                                     |
-| Q                        | open or close the bag                            |
-| J                        | open the to-do list                              |
-| E                        | get in or out, sit down, pet an animal           |
-| F                        | hitch or unhitch a trailer, load or unload a car |
-| G                        | start or stop the work of a farm machine         |
-| H, L                     | horn, blue lights                                |
-| Mouse wheel, + and -     | zoom                                             |
+| Key                      | What it does                                                  |
+| ------------------------ | ------------------------------------------------------------- |
+| Arrow keys or W, A, S, D | walk and drive                                                |
+| Shift, Space             | sprint, jump                                                  |
+| Q                        | open or close the bag                                         |
+| J                        | open the to-do list                                           |
+| E                        | get in or out, sit down, pet an animal, lead a horse          |
+| F                        | hitch or unhitch a trailer, load or unload a car, pet a horse |
+| G                        | start or stop the work of a farm machine                      |
+| H, L                     | horn, blue lights                                             |
+| Mouse wheel, + and -     | zoom                                                          |
 
 ## Install it on your own server
 
@@ -64,15 +65,14 @@ sh install.sh
 ```
 
 The script opens a menu. Installing asks a few questions, such as the folder, the version
-and the port, and then starts the game with its database. By default it answers on port
-8081. Run `sh install.sh` again later to manage the game: update, back up, restore, change
+and the port, and then starts the game with its database. By default it answers on port 8081. Run `sh install.sh` again later to manage the game: update, back up, restore, change
 settings, start and stop. The same works without it, in the installation folder:
 
-| Command                   | What it does                                                         |
-| ------------------------- | -------------------------------------------------------------------- |
-| `sh update.sh`            | shows the menu that manages the game; Enter updates                  |
-| `sh backup.sh`            | writes a backup of the database and the settings                     |
-| `sh restore.sh <archive>` | puts a backup back, after asking                                     |
+| Command                   | What it does                                        |
+| ------------------------- | --------------------------------------------------- |
+| `sh update.sh`            | shows the menu that manages the game; Enter updates |
+| `sh backup.sh`            | writes a backup of the database and the settings    |
+| `sh restore.sh <archive>` | puts a backup back, after asking                    |
 
 [`deploy/README.md`](deploy/README.md) explains the reverse proxy, the first admin and
 mails.

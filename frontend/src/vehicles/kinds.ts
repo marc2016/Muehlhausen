@@ -73,6 +73,14 @@ import {
   VAN_TONES,
 } from './delivery'
 import { BEACONS, FIRE, fireEngine, FLASHES } from './fire'
+import {
+  airy,
+  COATS,
+  covered,
+  HORSE_BOX,
+  HORSE_VAN,
+  large,
+} from './horsetrailer'
 import { KART, kart } from './kart'
 import type { Model, Tones } from './model'
 import { HELICOPTER, helicopter } from './helicopter'
@@ -129,6 +137,13 @@ export interface Kind {
   rest?: Model
   /** It has a bed that takes a car. */
   bed?: true
+  /** It takes so many horses; what it looks like with some, and with its ramp down. */
+  horses?: {
+    room: number
+    model: (coats: readonly number[], open: boolean) => Model
+  }
+  /** So light that cars pull it too, not only tractors. */
+  light?: true
   /** A tow truck can take it. */
   towable?: true
   /** The tones of its blue lights, which flash in turn; the last are off. */
@@ -197,6 +212,12 @@ const car = (
   colours,
 })
 
+type Stable = NonNullable<Kind['horses']>
+const stable = (room: number, model: Stable['model']) => {
+  const empty = model([], false)
+  return { empty, driven: [empty], horses: { room, model } }
+}
+
 export const KINDS = {
   car: {
     size: CAR,
@@ -224,12 +245,12 @@ export const KINDS = {
     SEA,
   ]),
   // Better on fields than other cars, but no better than a tractor
-  offroader: car(OFFROAD, { speed: 180, offroad: 104, power: 120 }, [
-    FOREST,
-    SAND,
-    NIGHT,
-  ]),
-  pickup: car(PICKUP, { speed: 185, offroad: 102, radius: 40 }, [
+  offroader: car(
+    OFFROAD,
+    { speed: 180, offroad: 104, power: 120, hitch: -24 },
+    [FOREST, SAND, NIGHT],
+  ),
+  pickup: car(PICKUP, { speed: 185, offroad: 102, radius: 40, hitch: -28 }, [
     POPPY,
     PETROL,
     WHITE,
@@ -284,6 +305,24 @@ export const KINDS = {
     empty: bales,
     driven: [bales],
     colours: [farm('#ee6a4a', '#b8372a', '#8f2a20', CREAM)],
+  },
+  // Horse trailers: a closed one, one of wood without a roof, and a large one.
+  horseBox: {
+    size: HORSE_BOX,
+    ...stable(2, covered),
+    light: true,
+    colours: [{ ...POPPY, ...COATS }],
+  },
+  horseCart: {
+    size: HORSE_BOX,
+    ...stable(2, airy),
+    light: true,
+    colours: [{ ...FOREST, ...COATS }],
+  },
+  horseVan: {
+    size: HORSE_VAN,
+    ...stable(4, large),
+    colours: [{ ...SEA, ...COATS }],
   },
   combine: {
     size: COMBINE,

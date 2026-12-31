@@ -39,6 +39,8 @@ export interface Game {
   /** Rockets to fire; missing before the first one is fired or bought. */
   rockets?: number
   shop?: ShopSaved
+  /** Where horses graze that the player took to another meadow, by their numbers. */
+  horses?: Partial<Record<string, readonly [x: number, y: number]>>
   /** How many jobs were done with each kind of vehicle. */
   jobs?: Partial<Record<string, number>>
 }
@@ -117,6 +119,17 @@ export function readGame(value: unknown): Game | null {
       supplies: Object.fromEntries(
         Object.entries(game.supplies).filter(
           ([name, count]) => isSupply(name) && isCount(count),
+        ),
+      ),
+    }),
+    ...(game.horses && {
+      horses: Object.fromEntries(
+        Object.entries(game.horses).filter(
+          ([id, at]) =>
+            isCount(Number(id)) &&
+            Array.isArray(at) &&
+            at.length === 2 &&
+            at.every(Number.isFinite),
         ),
       ),
     }),

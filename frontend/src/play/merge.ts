@@ -194,6 +194,25 @@ function mergeShop({
   }
 }
 
+/** Each horse is where it was taken last. */
+function mergeHorses(
+  { mine, theirs, base }: Copies<Game['horses']>,
+  newer: Newer,
+): Game['horses'] {
+  if (!mine && !theirs) return undefined
+  const all = Object.keys({ ...theirs, ...mine }).map(
+    (id) =>
+      [
+        id,
+        pick(
+          { mine: mine?.[id], theirs: theirs?.[id], base: base?.[id] },
+          newer,
+        ),
+      ] as const,
+  )
+  return Object.fromEntries(all.filter(([, place]) => place))
+}
+
 type Rules = {
   [K in keyof Required<Game>]: (
     copies: Copies<Game[K]>,
@@ -218,6 +237,7 @@ const RULES: Rules = {
   worms: mergeWorms,
   rockets: mergeRockets,
   jobs: counts,
+  horses: mergeHorses,
 }
 
 /** Does this version of the game know what this part of a saved game means? */
