@@ -7,6 +7,7 @@ import type { Stage } from '../marks/marks'
 import type { Lamp } from './darkness'
 import { isPine, treeAt } from './flora'
 import { Gardens } from './garden'
+import { DECOR, SMALL } from './decor'
 import { FARM, type FarmLook, farmBuilding } from './farm'
 import { species } from './foliage'
 import { reduce } from './reduce'
@@ -335,6 +336,13 @@ export class GameMap {
         solar_panel: [3, 1.6],
         communication_tower: [1.4, 1.2],
         bins: [2, 0.6],
+        bin_shed: [2, 0.8],
+        bins_three: [1.5, 0.6],
+        bins_two: [1, 0.6],
+        pond: [2.2, 1.8],
+        garden_bench: [1.4, 0.6],
+        canopy_swing: [2, 1.2],
+        fire_bowl: [0.9, 0.7],
         culvert: [1.6, 0.8],
         culvert_back: [1.6, 0.8],
         bench: [1.8, 0.6],
@@ -363,6 +371,12 @@ export class GameMap {
           'iris',
           'butterbur',
           'fern',
+          'planter',
+          'gnome',
+          'windmill',
+          'lantern',
+          'rose_arch',
+          'hammock',
         ].includes(t[0])
       )
         block(t[1] - a, t[2] - b, a * 2, b)
@@ -1500,7 +1514,7 @@ export class GameMap {
         g.lineTo(x1 + t, o.base + 3 - t * 0.1)
         g.lineTo(x1, o.base + 3)
         g.fill()
-      } else if (o.t[0] === 'flowerbed' || o.t[0] === 'vegetables') continue
+      } else if (['flowerbed', 'vegetables', 'pond'].includes(o.t[0])) continue
       else if (Math.abs(o.t[1] * M - ox - span / 2) < span / 2 + 64) {
         const big =
           !this.stage(o.t[1], o.t[2]) &&
@@ -1518,6 +1532,9 @@ export class GameMap {
             'box',
             'thuja',
             'hydrangea',
+            'water_butt',
+            'fire_bowl',
+            ...SMALL,
             ...Object.keys(SIGNS),
           ].includes(o.t[0])
         if (!['reeds', 'iris', 'butterbur', 'fern'].includes(o.t[0]))
@@ -1808,7 +1825,9 @@ export class GameMap {
           // The bright lamp, and what it throws on the ground.
           out.push({ x: at, y: o.base - 28, size: 22 })
           out.push({ x: at, y: o.base - 4, size: 92, strength: 0.85 })
-        } else if (kind === 'christmas_tree')
+        } else if (kind === 'lantern')
+          out.push({ x: at, y: o.base - 10, size: 26, strength: 0.75 })
+        else if (kind === 'christmas_tree')
           out.push({ x: at, y: o.base - 45, size: 90 })
         else if (kind === 'spruce' && this.advent && this.inGarden(tx, ty))
           out.push({ x: at, y: o.base - 32, size: 48 })
@@ -1988,14 +2007,11 @@ export class GameMap {
       return this.sprite(kind + more, () => summit(more as string[], sn))
     if (kind === 'street_sign')
       return this.sprite(kind + more, () => streetSign(more as string[]))
-    if (PROPS[kind] || SIGNS[kind] || FARM[kind])
+    const draw = PROPS[kind] || SIGNS[kind] || FARM[kind] || DECOR[kind]
+    if (draw)
       return this.sprite(kind, () => {
         const [c, g] = mk(60, 72),
-          [w, h] = (PROPS[kind] || SIGNS[kind] || FARM[kind])(
-            g,
-            SEASONS[this.season],
-            sn,
-          ),
+          [w, h] = draw(g, SEASONS[this.season], sn),
           [d, q] = mk(w, h)
         put(q, c, 0, 0)
         return { c: outline(d, '#2f2a20'), dx: (w >> 1) + 1 }
