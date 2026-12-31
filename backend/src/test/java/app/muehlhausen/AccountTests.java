@@ -65,6 +65,10 @@ class AccountTests {
         return answer.andReturn().getResponse().getCookie(AccountController.COOKIE);
     }
 
+    private static Cookie browser(ResultActions answer) {
+        return answer.andReturn().getResponse().getCookie(AccountController.BROWSER);
+    }
+
     private Cookie register(String name) throws Exception {
         return session(send(HttpMethod.POST, "/api/account", NOBODY, person(name, PASSWORD)).andExpect(status().isOk()));
     }
@@ -164,6 +168,42 @@ class AccountTests {
         send(HttpMethod.POST, "/api/account/admin", anna, "{'code':'correct-horse-battery'}")
             .andExpect(status().isTooManyRequests());
         signIn("Ben", PASSWORD).andExpect(status().isOk());
+        accounts.becomeAdmin(accounts.signIn("Ben", PASSWORD, ""), "correct-horse-battery");
+    }
+
+    @Test
+    void strangersDoNotShutAPlayerOut() throws Exception {
+        ResultActions registered = send(HttpMethod.POST, "/api/account", NOBODY, person("Anna", PASSWORD));
+        Cookie session = session(registered), browser = browser(registered);
+        assertThat(browser.isHttpOnly()).isTrue();
+        // Browsers from before get theirs with the next visit.
+        assertThat(browser(state(session)).getValue()).isEqualTo(browser.getValue());
+        Cookie other = browser(send(HttpMethod.POST, "/api/account", NOBODY, person("Ben", PASSWORD)));
+
+        for (int i = 0; i < 10; i++) {
+            signIn("Anna", "falsches Passwort").andExpect(status().isUnauthorized());
+        }
+        signIn("Anna", PASSWORD).andExpect(status().isTooManyRequests());
+        for (Cookie worthless : new Cookie[] { other, new Cookie(AccountController.BROWSER, "x") }) {
+            send(HttpMethod.POST, "/api/session", worthless, person("Anna", PASSWORD))
+                .andExpect(status().isTooManyRequests());
+        }
+        send(HttpMethod.POST, "/api/session", browser, person("Anna", PASSWORD)).andExpect(status().isOk());
+        signIn("Anna", PASSWORD).andExpect(status().isTooManyRequests());
+
+        String change = "{'password':'" + PASSWORD + "','newPassword':'neu und lang'}";
+        send(HttpMethod.PUT, "/api/account/password", session, change).andExpect(status().isOk());
+        signIn("Anna", "neu und lang").andExpect(status().isOk());
+    }
+
+    @Test
+    void aKnownBrowserMayNotGuessForEverEither() throws Exception {
+        Cookie browser = browser(send(HttpMethod.POST, "/api/account", NOBODY, person("Anna", PASSWORD)));
+        for (int i = 0; i < 10; i++) {
+            send(HttpMethod.POST, "/api/session", browser, person("Anna", "falsch")).andExpect(status().isUnauthorized());
+        }
+        send(HttpMethod.POST, "/api/session", browser, person("Anna", PASSWORD)).andExpect(status().isTooManyRequests());
+        signIn("Anna", PASSWORD).andExpect(status().isOk());
     }
 
     @Test

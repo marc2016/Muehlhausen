@@ -127,7 +127,7 @@ class AdminTests {
         send(HttpMethod.PUT, user + "/name", chef, "{'name':'mod'}").andExpect(status().isConflict());
         send(HttpMethod.PUT, user + "/name", chef, "{'name':'x'}").andExpect(status().isBadRequest());
         send(HttpMethod.PUT, user + "/name", chef, "{'name':'Bea'}").andExpect(status().isNoContent());
-        assertThat(accounts.signIn("bea", "geheim und lang").id()).isEqualTo(anna.id());
+        assertThat(accounts.signIn("bea", "geheim und lang", "").id()).isEqualTo(anna.id());
         String token = accounts.open(anna);
         send(HttpMethod.DELETE, user + "/sessions", chef, "").andExpect(status().isNoContent());
         assertThat(accounts.signedIn(token)).isEmpty();
@@ -159,7 +159,7 @@ class AdminTests {
             .andExpect(status().isBadRequest());
         send(HttpMethod.POST, "/api/account", chef, "{'name':'Neu','password':'geheim und lang','address':'a@example.org'}")
             .andExpect(status().isOk());
-        assertThat(accounts.signIn("a@example.org", "geheim und lang").name()).isEqualTo("Neu");
+        assertThat(accounts.signIn("a@example.org", "geheim und lang", "").name()).isEqualTo("Neu");
         send(HttpMethod.POST, "/api/admin/letters", chef, "{'subject':'A','text':'B','audience':'all'}")
             .andExpect(status().isConflict());
     }
