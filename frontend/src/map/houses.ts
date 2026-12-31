@@ -482,13 +482,12 @@ function dormer(
   R(g, x - 3, y, 29, 2, p[2])
   R(g, x - 3, y + 6, 29, 1, sn ? '#cfdeee' : '#e8e4da')
 }
-/* Fences, hedges and walls: one piece from (0, 0) to (dx, dy) */
+/* Fences and walls: one piece from (0, 0) to (dx, dy) */
 const BARRIERS: Record<string, number> = {
   fence: 11,
   white: 11,
   mesh: 13,
   pasture: 12,
-  hedge: 13,
   low_wall: 8,
   stone: 12,
   noise: 26,
@@ -547,24 +546,6 @@ export function barrier(
         R(g, x - 1, y - 12, 3, 13, '#7a5636')
         R(g, x - 1, y - 12, 1, 13, '#a8794c')
         R(g, x - 1, y - 12, 3, 1, sn ? '#fff' : '#c99a66')
-      }
-    } else if (kind === 'hedge') {
-      if (i === n) continue
-      const q = sn
-          ? ['#a9bfd8', '#cddcec', '#fff']
-          : season === 'herbst'
-            ? ['#6a5a28', '#8a7a34', '#b09a48']
-            : ['#23562f', '#34783a', '#58a045'],
-        k = hash(i, dx, 3)
-      R(g, x - 4, y - 11 + (k < 0.3 ? 1 : 0), 8, 12, q[0])
-      R(g, x - 4, y - 11, 7, 8, q[1])
-      R(g, x - 4, y - 12 + (k < 0.4 ? 1 : 0), 7, 4, k < 0.5 ? q[2] : q[1])
-      if (k > 0.7) R(g, x - 2, y - 6, 2, 2, q[2])
-      for (let m = 0; m < 9; m++) {
-        const a = hash(i, m, dx + 9),
-          e = hash(m, i, dy + 5)
-        R(g, x - 4 + a * 7, y - 11.5 + e * 11, 1, 0.5, q[(a * 3) | 0])
-        R(g, x - 4 + e * 7, y - 11 + a * 11, 0.5, 0.5, q[(e * 3) | 0])
       }
     } else if (kind === 'low_wall') {
       R(g, x - 2, y - 6, 4, 7, i % 6 === 0 ? '#7a4335' : '#a35d47')
