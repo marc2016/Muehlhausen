@@ -1,33 +1,99 @@
+<p align="center">
+  <img src="frontend/public/title/logo.png" alt="Unna Mühlhausen" width="556">
+</p>
+
 # Mühlhausen
 
-A 2D pixel game for the browser with the look of Stardew Valley, set in the village of
-Unna-Mühlhausen. Players walk through the village, whose map is built from OpenStreetMap,
-or drive cars, tractors, go-karts, a tow truck, bicycles and a skateboard, and see each
-other online. They run errands, find things, meet animals and passers-by, and their game is
-saved. Walking into the front door of a house leads inside; the rooms are made up.
+A 2D pixel game for the browser with the look of Stardew Valley, set in a real village:
+Unna-Mühlhausen in Germany. The map is built from OpenStreetMap, so the streets, houses,
+fields and the Mühlbach are where they are in reality. You explore the village on foot or
+in many vehicles, alone or together with others online. The game itself is in German.
 
-All sounds and the music are made by the browser from code in `frontend/src/sound/`; there
-are no sound files.
+![A villager on the path along the Mühlbach in summer](docs/images/muehlbach-summer.webp)
 
-| Folder      | What it is                                             |
-| ----------- | ------------------------------------------------------ |
-| `frontend/` | The game: Phaser, TypeScript and Vite, served by nginx |
-| `backend/`  | The server: Java 25 and Spring Boot                    |
-| `tools/`    | Scripts that build the [map](tools/map/README.md)      |
-| `openspec/` | Plans and specifications                               |
+|                                                                                |                                                                                       |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
+| ![A red car on a street in spring](docs/images/car-spring.webp)                | ![A tractor with a trailer between fields in autumn](docs/images/tractor-autumn.webp) |
+| ![A fire engine with blue lights at night](docs/images/fire-engine-night.webp) | ![The village in falling snow](docs/images/village-snow.webp)                         |
 
-Tasks are in the [issues](https://github.com/marc2016/Muehlhausen/issues), and the way of
-working is described in [`AGENTS.md`](AGENTS.md).
+<sub>Pictures from the game. Map data ©
+[OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Geobasis NRW,
+EU-DEM, SRTM.</sub>
 
-## Run the whole game
+## What you can do
 
-Needs Docker. Builds both images and serves the game on <http://localhost:8080>:
+- **Explore the village.** Walk, sprint and jump, sit down on benches and walk into the
+  homes through their front doors. The rooms are made up.
+- **Drive nearly everything.** Cars, buses, bicycles, skateboards, go-karts, fire engines,
+  police cars, ambulances, a tow truck that takes other cars away, and helicopters.
+- **Work in the fields.** Tractors pull trailers, ploughs, seed drills, balers and more,
+  and leave their traces on the ground. Combine harvesters reap the corn.
+- **Play together.** Players see each other, their vehicles and their work in the fields.
+- **Run errands and find things.** Villagers ask for help, and what you find goes into
+  your bag. The game is saved with your account.
+- **Watch the seasons.** Date, daylight and season follow the real time in Germany, with
+  snow in winter, Father Christmas in December and fireworks on New Year's Eve.
+- **Meet the neighbours.** Passers-by, cows, horses, dogs and cats, shy deer, and trains
+  that run on the railway line.
+
+It runs on computers and phones. On touch screens a joystick and buttons appear.
+
+| Key                      | What it does                                     |
+| ------------------------ | ------------------------------------------------ |
+| Arrow keys or W, A, S, D | walk and drive                                   |
+| Shift, Space             | sprint, jump                                     |
+| E                        | get in or out, sit down, pet an animal           |
+| F                        | hitch or unhitch a trailer, load or unload a car |
+| G                        | start or stop the work of a farm machine         |
+| H, L                     | horn, blue lights                                |
+| Mouse wheel, + and -     | zoom                                             |
+
+## Install it on your own server
+
+You need a server with Docker and Compose. In a terminal on it:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/marc2016/Muehlhausen/main/deploy/install.sh
+sh install.sh
+```
+
+The script asks a few questions, such as the folder, the version and the port, and then
+starts the game with its database. By default it answers on port 8081. Afterwards, in the
+installation folder:
+
+| Command                   | What it does                                                         |
+| ------------------------- | -------------------------------------------------------------------- |
+| `sh update.sh`            | shows a menu to update, back up, restore and see logs; Enter updates |
+| `sh backup.sh`            | writes a backup of the database and the settings                     |
+| `sh restore.sh <archive>` | puts a backup back, after asking                                     |
+
+[`deploy/README.md`](deploy/README.md) explains the reverse proxy, the first admin and
+mails.
+
+## Try it on your computer
+
+Needs Docker and a copy of this repository. Builds both images and serves the game on
+<http://localhost:8080>:
 
 ```bash
 docker compose up --build
 ```
 
-To run it on a server without the source code, see [`deploy/`](deploy/README.md).
+## How it is built
+
+| Folder      | What it is                                                      |
+| ----------- | --------------------------------------------------------------- |
+| `frontend/` | The game: Phaser, TypeScript and Vite, served by nginx          |
+| `backend/`  | The server: Java 25 and Spring Boot, with a PostgreSQL database |
+| `deploy/`   | Scripts that [install the game on a server](deploy/README.md)   |
+| `tools/`    | Scripts that build the [map](tools/map/README.md)               |
+| `openspec/` | Plans and specifications                                        |
+
+All sounds and the music are made by the browser from code in `frontend/src/sound/`; there
+are no sound files.
+
+Tasks are in the [issues](https://github.com/marc2016/Muehlhausen/issues), and the way of
+working is described in [`AGENTS.md`](AGENTS.md).
 
 ## Develop
 
@@ -90,13 +156,14 @@ Accounts, saved games and notes are in a PostgreSQL database. The backend finds 
 
 Players register with a mail address, a nickname and a password and sign in
 before they play. A browser that finds no server, such as that of the preview, plays
-without an account.
+without an account. In their account players can add passkeys and then sign in without a
+password.
 
-| Role      | May also                                                                                  |
-| --------- | ----------------------------------------------------------------------------------------- |
-| Player    |                                                                                           |
-| Moderator | see the list of accounts and block players                                                |
-| Admin     | everything in the admin area, leave notes, teleport and see debug information in the game |
+| Role      | May also                                                                                                             |
+| --------- | -------------------------------------------------------------------------------------------------------------------- |
+| Player    |                                                                                                                      |
+| Moderator | see the list of accounts and block players                                                                           |
+| Admin     | everything in the admin area, leave notes, teleport, look around the whole map and see debug information in the game |
 
 The admin area at `/admin/` works without playing: accounts, mails to players, season and
 time, notes, settings and a log. In development it is at <http://localhost:5173/admin/>.
@@ -109,6 +176,9 @@ Mails, for forgotten passwords and for what admins write, need `MUEHLHAUSEN_PUBL
 `MUEHLHAUSEN_MAIL_HOST` and the other `MUEHLHAUSEN_MAIL_` settings, see
 [`deploy/README.md`](deploy/README.md#mail). To try them out without a real mail server, run
 one that only shows mails, such as Mailpit, and set `MUEHLHAUSEN_MAIL_TLS=false`.
+
+Under "Admin", "Umsehen" lets go of the character: drag the map or use the arrow keys to look
+at any part of it, and press "Zurück zur Figur" to return.
 
 Under "Admin", the debug display shows admins how the game runs on their device: the frame rate, possible
 problems in plain words and, under "Alle Werte", what takes the time and in which streets
