@@ -188,7 +188,10 @@ export class TitleScene extends Scene {
     const pixel = this.frontCamera.zoom / devicePixelRatio,
       view = window.visualViewport,
       // Whoever zooms into the page moves nothing.
-      height = view && view.scale < 1.01 ? view.height : innerHeight,
+      height =
+        view && view.scale < 1.01
+          ? view.height
+          : this.scale.height / devicePixelRatio,
       { sign, panel } = placeGate(
         height,
         this.restTop() * pixel,

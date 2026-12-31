@@ -44,8 +44,8 @@ export function showStars(random: () => number = Math.random): () => void {
     falling: Falling | null = null
 
   const paint = () => {
-    const w = (sky.width = canvas.width = Math.ceil(innerWidth / GRAIN)),
-      h = (sky.height = canvas.height = Math.ceil(innerHeight / GRAIN)),
+    const w = (sky.width = canvas.width = Math.ceil(panel.clientWidth / GRAIN)),
+      h = (sky.height = canvas.height = Math.ceil(panel.clientHeight / GRAIN)),
       q = sky.getContext('2d')!,
       dot = (x: number, y: number, a: number, b: number, c: string) => {
         q.fillStyle = c
@@ -171,8 +171,8 @@ export function showStars(random: () => number = Math.random): () => void {
   addEventListener('keydown', onKey, true)
   addEventListener('resize', paint)
   back.onclick = close
-  paint()
   document.body.append(panel)
+  paint()
   next = requestAnimationFrame(draw)
   return close
 }

@@ -6,6 +6,7 @@ import { AUTO, Game, Scale } from 'phaser'
 import { listenForErrors } from './debug/errors'
 import { HouseScene } from './HouseScene'
 import { MapScene } from './MapScene'
+import { gameSize } from './screen'
 import { sound } from './sound/sound'
 import { FONT, TitleScene } from './TitleScene'
 
@@ -15,12 +16,8 @@ listenForErrors()
 // If it cannot be loaded, the game starts with the browser's own font.
 await document.fonts.load(`8px ${FONT}`, 'Mü').catch(() => [])
 
-/** The game has one pixel for every pixel of the screen, so that none is blurred. */
-const size = () => ({
-  width: Math.round(innerWidth * devicePixelRatio),
-  height: Math.round(innerHeight * devicePixelRatio),
-  zoom: 1 / devicePixelRatio,
-})
+const box = document.getElementById('game')!,
+  size = () => gameSize(box, devicePixelRatio)
 
 const game = new Game({
   type: AUTO,
@@ -34,9 +31,15 @@ const game = new Game({
 
 sound.listen()
 
-addEventListener('resize', () => {
-  const { width, height, zoom } = size()
-  game.scale.resize(width, height)
+const fit = () => {
+  const { width, height, zoom } = size(),
+    { scale } = game
+  if (width === scale.width && height === scale.height && zoom === scale.zoom)
+    return
+  scale.resize(width, height)
   // Last, because only this gives the canvas its new size on the page.
-  game.scale.setZoom(zoom)
-})
+  scale.setZoom(zoom)
+}
+addEventListener('resize', fit)
+// Some phones tell the new size only after the event.
+new ResizeObserver(fit).observe(box)
