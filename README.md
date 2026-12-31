@@ -124,6 +124,12 @@ _Admin_. To see another day in your own game only, add it to the address, such a
 at `?datum=2027-01-15T13:05`. In the other seasons there are showers and thunderstorms; try
 `?wetter=regen`, or `niesel`, `gewitter`, `schnee`, `wolken` and `sonne`.
 
+`npm run test:browser` in `frontend/` builds the game and starts it in a browser with the
+screen of a phone, without the backend. It fails when the map does not appear, when an
+error is thrown, or when the start or the work per frame takes several times as long as it
+should; the limits are in `frontend/e2e/speed.e2e.ts`. It needs Playwright's browser once:
+`npx playwright install chromium`. CI runs the same test.
+
 `scripts/smoke-test.sh` builds both images, starts them together and checks them from the
 outside. CI runs the same test.
 
