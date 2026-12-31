@@ -5,8 +5,7 @@ import { listen, start } from './game'
 test('the binoculars show a round part of the picture', async ({ page }) => {
   const errors = listen(page)
   await start(page)
-  await page.locator('.hud-menu').tap()
-  await page.locator('.menu-tiles button', { hasText: 'Tasche' }).tap()
+  await page.locator('.play-open').tap()
   await page.locator('.play-devices button', { hasText: 'Fernglas' }).tap()
   await page.locator('.pad-l2').tap()
   await expect(page.locator('.lens')).toBeAttached()

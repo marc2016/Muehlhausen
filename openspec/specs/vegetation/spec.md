@@ -45,3 +45,10 @@ Grasses and flowers near the player SHALL sway in the wind and give way when the
 #### Scenario: Mow a meadow
 - **WHEN** a machine mows or ploughs a place
 - **THEN** no grass or flower stands there any more
+
+### Requirement: Shrubs look leafy
+Bushes and shrubs with leaves SHALL consist of overlapping tufts of leaves with light and shade, without a visible grid.
+
+#### Scenario: Stand in front of a bush
+- **WHEN** a player stands in front of a bush in summer
+- **THEN** its edge consists of leaves, and its top is lighter than its foot
