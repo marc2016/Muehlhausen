@@ -8,7 +8,7 @@ A check of the game's speed found work that every frame does although nothing on
 
 ## What Changes
 
-- The nearest vehicle, the vehicles in the way of a car and the vehicles in the way of a train are found by first ruling out all that are too far away.
+- The nearest vehicle and the vehicles in the way of a car are found by first ruling out all that are too far away. The same for trains came with the round line (#328) meanwhile.
 - The light at night is put together on the graphics chip from three pictures of lamps. While nothing in it changes, it is not drawn again.
 - Rain is two pictures that repeat, one for the far and one for the near drops, instead of single rectangles. It looks as before: slanted by the wind, denser and longer in harder rain, and it stays in the village when the view moves.
 
@@ -37,4 +37,4 @@ None.
 
 ## Impact
 
-- **Code**: `darkness.ts`, `rain.ts` and `trains.ts` in `frontend/src/map/`; `fleet.ts` and `traffic.ts` in `frontend/src/vehicles/`; `MapScene.ts`. The server stays as it is.
+- **Code**: `darkness.ts` and `rain.ts` in `frontend/src/map/`; `fleet.ts` and `traffic.ts` in `frontend/src/vehicles/`; `MapScene.ts`. The server stays as it is.

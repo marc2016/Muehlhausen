@@ -16,7 +16,7 @@ interface Gate {
   /** Its post, in units. */
   x: number
   y: number
-  /** 1 if it reaches to the east, -1 to the west. */
+  /** 1 if it reaches to the east, -1 to the west, 2 to the south. */
   way: number
   long: number
   /** The crossing between the gates. */
@@ -75,7 +75,7 @@ export class Gates {
           id: gate.id,
           c,
           x: gate.x - middle,
-          y: gate.y - c.h + 1,
+          y: gate.y - c.h + 1 + below(gate),
           base: gate.y,
         }
       })
@@ -103,6 +103,10 @@ export class Gates {
   }
 }
 
+/** So far an arm to the south reaches below the foot of its post. */
+const below = ({ way, long }: Pick<Gate, 'way' | 'long'>) =>
+  way === 2 ? Math.max(0, long - PIVOT) + 4 : 0
+
 function draw(
   way: number,
   long: number,
@@ -111,11 +115,14 @@ function draw(
   snow: boolean,
 ) {
   const reach = long + 8,
-    [c, g] = mk(reach * 2, Math.max(HIGH, long + PIVOT + 6)),
-    foot = c.h,
+    [c, g] = mk(
+      reach * 2,
+      Math.max(HIGH, long + PIVOT + 6) + below({ way, long }),
+    ),
+    foot = c.h - below({ way, long }),
     x = reach,
     angle = (1 - down) * Math.PI * 0.47
-  arm(g, x, foot - PIVOT, way, long, angle)
+  if (way !== 2) arm(g, x, foot - PIVOT, way, long, angle)
   // The drive, the light and the white cross with red ends.
   R(g, x - 4, foot - 18, 8, 18, '#8a8f98')
   R(g, x - 4, foot - 18, 1, 18, '#b4bac4')
@@ -133,6 +140,8 @@ function draw(
         1.5,
         Math.abs(i) > 3 ? '#d9342c' : '#fffbea',
       )
+  // It hangs in front of its post.
+  if (way === 2) arm(g, x, foot - PIVOT, way, long, angle)
   return outline(c, '#2f2220')
 }
 
@@ -144,8 +153,9 @@ function arm(
   long: number,
   angle: number,
 ) {
-  const u = Math.cos(angle) * way,
-    v = -Math.sin(angle)
+  const south = way === 2,
+    u = south ? 0 : Math.cos(angle) * way,
+    v = (south ? Math.cos(angle) : 0) - Math.sin(angle)
   for (let t = 0; t < long; t += 0.25)
     R(
       g,

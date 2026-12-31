@@ -3,7 +3,7 @@
   "platforms": [{"track": 0, "from": 1072, "to": 1129, "depth": 3.5}, {"track": 1, "from": 1072, "to": 1129, "depth": 3.25}],
   "building": {"x": 1090, "y": 1106, "w": 22, "h": 8, "form": "halle", "wall": "rot", "roof": "anthrazit", "floors": 2, "shape": "gabled", "ridge": "front", "look": "station"},
   "square": [1088, 1105, 1145.4, 1130],
-  "way": [[1127, 1128.4], [1148, 1124.7]],
+  "ways": [[[1127, 1128.4], [1148, 1124.7]]],
   "bus_bays": [[1142, 1091, 1146.5, 1097], [1151, 1090, 1155.5, 1096]],
   "road": [1121, 1099, 1147, 1105.5],
   "wall": {"from": 1062, "to": 1140, "beside": 8.4},
