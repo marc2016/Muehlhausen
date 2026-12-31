@@ -13,6 +13,8 @@ export const MODES: readonly Mode[] = ['all', 'effects', 'off']
 const KEY = 'muehlhausen.sound'
 const MUSIC = 0.42
 const EFFECT = 0.8
+/** Seconds until most of a change of the volume of the music is done. */
+const SWELL = 1.2
 /** The same effect starts again only after so many seconds. */
 const AGAIN = 0.05
 
@@ -59,10 +61,12 @@ function recall(): Mode {
   }
 }
 
-/** Everything that can be heard. It is silent until the first tap or key. */
+/** Everything that can be heard. It is silent until the browser allows sound. */
 export class Sound {
   mode: Mode = 'all'
   private moment: (() => Moment) | null = null
+  /** How loud the music is where the player is, from 0 to 1. */
+  private share = 1
   private running: Running | null = null
   private readonly last = new Map<Effect, number>()
   /** What should be heard now, also while it is silent. */
@@ -74,7 +78,7 @@ export class Sound {
   private drops = 0
   private rails = 0
 
-  /** Waits for the first tap or key, before which browsers allow no sound. */
+  /** Asks for sound at once and, where the browser refuses, again at every tap and key. */
   listen() {
     this.mode = recall()
     // iPhones also stop the sound during a call, so every tap may wake it.
@@ -82,11 +86,16 @@ export class Sound {
       addEventListener(event, () => this.wake(), { capture: true })
     document.addEventListener('visibilitychange', () => this.wake())
     setInterval(() => this.playMusic(), 150)
+    this.wake()
   }
 
   /** The next of the three modes. */
   toggle(): Mode {
-    this.mode = MODES[(MODES.indexOf(this.mode) + 1) % MODES.length]
+    return this.choose(MODES[(MODES.indexOf(this.mode) + 1) % MODES.length])
+  }
+
+  choose(mode: Mode): Mode {
+    this.mode = mode
     try {
       localStorage.setItem(KEY, this.mode)
     } catch {
@@ -97,8 +106,24 @@ export class Sound {
   }
 
   /** The music belongs to the season and the time of day, which go on inside houses too. */
-  play(moment: () => Moment) {
+  play(moment: () => Moment, share = 1) {
     this.moment = moment
+    this.share = share
+    this.level(SWELL)
+  }
+
+  /** Whether music plays, which the browser may still refuse. */
+  get musical() {
+    return this.mode === 'all' && !!this.heard
+  }
+
+  private level(seconds: number) {
+    const r = this.running
+    r?.loud.gain.setTargetAtTime(
+      this.mode === 'all' ? MUSIC * this.share : 0,
+      r.ctx.currentTime,
+      seconds,
+    )
   }
 
   /** `pan` goes from -1 on the left to 1 on the right. */
@@ -199,12 +224,8 @@ export class Sound {
         return
       }
     }
-    const { ctx, loud } = this.running
-    loud.gain.setTargetAtTime(
-      this.mode === 'all' ? MUSIC : 0,
-      ctx.currentTime,
-      0.05,
-    )
+    const { ctx } = this.running
+    this.level(0.05)
     void (silent ? ctx.suspend() : ctx.resume().then(() => this.catchUp()))
       // Before the first tap the browser refuses; the next one tries again.
       .catch(() => {})
