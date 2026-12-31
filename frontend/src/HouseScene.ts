@@ -1,11 +1,12 @@
 import { type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
-import { direction, type Keys, walkKeys } from './controls'
+import { direction, held, moves, type Keys, walkKeys } from './controls'
 import { type Canvas, P, person, shadow } from './map/art'
 import { EDGE, furniture, partition, shell } from './map/furniture'
 import { Interior, PARTITION, WALL } from './map/interior'
 import type { Building } from './map/map'
 import { fall, height, jump, jumping, type Walker, walk } from './map/player'
+import type { Stamina } from './map/stamina'
 import { TextureStore } from './map/textures'
 import { footOf } from './sound/ears'
 import { sound } from './sound/sound'
@@ -22,6 +23,8 @@ export interface Visit {
   door: number
   /** Is it dark outside? */
   night: boolean
+  /** It goes on inside. */
+  stamina: Stamina
 }
 
 /** The inside of a house. The map sleeps until the player goes out again. */
@@ -30,6 +33,8 @@ export class HouseScene extends Scene {
   private man!: Walker
   private store!: TextureStore
   private keys!: Keys
+  private stamina!: Stamina
+  private bar!: GameObjects.Graphics
   private figure!: GameObjects.Image
   private shadow!: GameObjects.Image
   private readonly taken = new Map<Canvas, string>()
@@ -39,7 +44,8 @@ export class HouseScene extends Scene {
     super('house')
   }
 
-  create({ building, id, door, night }: Visit) {
+  create({ building, id, door, night, stamina }: Visit) {
+    this.stamina = stamina
     this.house = new Interior(building, id, door)
     this.man = { x: this.house.door, y: this.house.h - 1, side: 3, step: 0 }
     this.store = new TextureStore(this.textures)
@@ -54,6 +60,7 @@ export class HouseScene extends Scene {
     this.shadow = this.show(shadow(), 0, 0, 0).setVisible(false)
     this.figure = this.show(this.picture(), 0, 0, 0)
 
+    this.bar = this.add.graphics().setDepth(1e6)
     this.keys = walkKeys(this.input)
     this.input.keyboard!.on('keydown-SPACE', this.jump, this)
     this.resize()
@@ -75,9 +82,15 @@ export class HouseScene extends Scene {
     const { house, man } = this,
       [x, y] = direction(this.input, this.keys),
       foot = footOf(man),
-      up = jumping(man)
+      up = jumping(man),
+      pace = this.stamina.update(
+        Math.min(0.1, delta / 1000),
+        moves(x, y),
+        this.keys.SHIFT.isDown,
+        held.gas,
+      )
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
-      walk(house, man, x, y, Math.min(left, 1 / 60))
+      walk(house, man, x, y, Math.min(left, 1 / 60), pace)
     fall(man, Math.min(0.1, delta / 1000))
     if (up && !jumping(man)) sound.effect('wood', 0.9)
     else if (footOf(man) && footOf(man) !== foot) sound.effect('wood', 0.5)
@@ -99,6 +112,12 @@ export class HouseScene extends Scene {
       .setVisible(jumping(man))
       .setPosition(Math.floor((man.x - 6) * PX), Math.floor((man.y - 3) * PX))
       .setDepth(man.y - 0.01)
+    this.bar.clear()
+    this.stamina.bar(man.x, man.y - 36 - height(man), 1, (x, y, w, h, colour) =>
+      this.bar
+        .fillStyle(colour)
+        .fillRect(Math.round(x * PX), Math.round(y * PX), w * PX, h * PX),
+    )
     this.follow()
   }
 
