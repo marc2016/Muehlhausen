@@ -7,6 +7,7 @@ import { CROPS, type GameMap, M } from './map'
 /** Metres for one pixel of the overview. */
 export const SCALE = 2
 const WATER = '#4fa3d2',
+  ICE = '#b8d8ea',
   STREET = '#f3ead2',
   /** Light streets would vanish in the snow. */
   STREET_IN_SNOW = '#7f8a9e',
@@ -70,8 +71,9 @@ export function overview(map: GameMap) {
     }
   if (!snow) for (const crop in CROPS) cover[crop] = CROPS[crop][0]
   const ground = world.land.map((name) => rgb(cover[name] ?? g[0])),
-    [water, street, dirt, rail, roof] = [
+    [water, ice, street, dirt, rail, roof] = [
       WATER,
+      ICE,
       snow ? STREET_IN_SNOW : STREET,
       path[0],
       RAIL,
@@ -100,7 +102,9 @@ export function overview(map: GameMap) {
           : map.edge(2, u, v) < M / 2
             ? dirt
             : map.edge(0, u, v) < M / 2
-              ? water
+              ? map.ice(u, v)
+                ? ice
+                : water
               : lit(ground[map.land(u, v)]),
       )
     }

@@ -3,6 +3,7 @@ import { addApp } from '../phone/apps'
 import { createPhone } from '../phone/phone'
 import { createSwitch } from '../sound/switch'
 import type { GameMap } from './map'
+import { actionIcon } from './action-icons'
 import { MiniMap, type Shows } from './minimap'
 import { type Guide, VillageMap } from './village'
 
@@ -58,8 +59,8 @@ export function createHud(
     </button>
     <div class="hud-help"></div>
     <div class="hud-zoom">
-      <button type="button" aria-label="Näher heran">+</button>
-      <button type="button" aria-label="Weiter weg">-</button>
+      <button type="button" aria-label="Näher heran" data-icon="plus"></button>
+      <button type="button" aria-label="Weiter weg" data-icon="minus"></button>
     </div>
     <div class="hud-actions"></div>
     <div class="hud-credit">${CREDIT}</div>`
@@ -153,6 +154,7 @@ export function createHud(
           const button = document.createElement('button')
           button.type = 'button'
           button.className = 'hud-action'
+          button.dataset.icon = actionIcon(label)
           button.textContent = label
           button.addEventListener('click', () => {
             offered[i]?.run()

@@ -267,7 +267,7 @@ export class StreetSnow {
       for (let i = 0; i < side; i++) {
         const x = x0 + (i + 0.5) * cell,
           y = y0 + (j + 0.5) * cell
-        if (map.edge(1, x, y) > 1.5) continue
+        if (map.edge(1, x, y) > 1.5 || map.edge(0, x, y) < -4) continue
         if (rails.length && GameMap.along(rails, x, y)[0] < 10) continue
         const points =
             this.near.get(

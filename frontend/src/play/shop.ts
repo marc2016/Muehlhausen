@@ -53,7 +53,7 @@ export function createShopPanel({
     <div class="play-bag shop" role="dialog" aria-labelledby="shop-shelf" hidden>
       <header><strong id="shop-shelf"></strong><span class="shop-coins"></span></header>
       <div class="shop-goods"></div>
-      <footer><span role="status"></span><button type="button" class="shop-close">Fertig</button></footer>
+      <footer><span role="status"></span><button type="button" class="shop-close" data-icon="check">Fertig</button></footer>
     </div>`
   const get = (selector: string) => root.querySelector<HTMLElement>(selector)!,
     dialog = get('.shop'),

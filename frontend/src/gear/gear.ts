@@ -25,6 +25,7 @@ export const DEVICES = [
   'saw',
   'duck',
   'boat',
+  'iceskates',
 ] as const
 export type Device = (typeof DEVICES)[number]
 
@@ -48,6 +49,7 @@ export const NAMES: Record<Device, string> = {
   saw: 'Motorsäge',
   duck: 'Entchen',
   boat: 'Papierboot',
+  iceskates: 'Schlittschuhe',
 }
 
 /** What others see of a player's devices. */
@@ -117,7 +119,7 @@ export interface Surroundings {
   /** Sends one up from the player's hand. */
   launch(): void
   /** Rides off on what is in the bag. */
-  ride(what: 'skateboard' | 'skates'): void
+  ride(what: 'skateboard' | 'skates' | 'iceskates'): void
   /** The numbers of the flowers in the player's bouquet. */
   bouquet(): number[]
   /** The number of the duck or boat that the player has chosen. */
@@ -249,6 +251,7 @@ export class Gear {
       case 'skateboard':
         return 'Aufsteigen'
       case 'skates':
+      case 'iceskates':
         return 'Anziehen'
       case 'umbrella':
         return on ? 'Zuklappen' : 'Aufspannen'
@@ -322,6 +325,7 @@ export class Gear {
         break
       case 'skateboard':
       case 'skates':
+      case 'iceskates':
         around.ride(held)
         break
       case 'duck':

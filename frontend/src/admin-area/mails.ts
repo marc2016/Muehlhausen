@@ -27,7 +27,7 @@ const REFRESH = 3000
 export const showMails: Page = (place) => {
   const top = h('div', {}),
     history = h('div', { className: 'letters' }),
-    more = button('Ältere zeigen', () => older(), 'plain')
+    more = button('down', 'Ältere zeigen', () => older(), 'plain')
   place.append(top, card('Verschickt', history, more))
   more.hidden = true
   let timer: ReturnType<typeof setTimeout>,
@@ -122,7 +122,7 @@ function compose(state: MailState, sent: () => void) {
     subject = h('input', { maxLength: 150, required: true }),
     text = h('textarea', { rows: 9, maxLength: 10_000, required: true }),
     preview = h('div', { className: 'preview' }),
-    send = h('button', {}, 'Senden')
+    send = h('button', { 'data-icon': 'send' }, 'Senden')
   let to = wanted
   wanted = undefined
 
@@ -151,6 +151,7 @@ function compose(state: MailState, sent: () => void) {
             'li',
             {},
             button(
+              'person',
               user.name,
               () => {
                 to = user
@@ -216,6 +217,7 @@ function compose(state: MailState, sent: () => void) {
             `An ${count(many, 'Spieler', 'Spieler')} senden?`,
             'Verschickte E-Mails lassen sich nicht zurückholen.',
             'Jetzt senden',
+            'send',
           ))
         )
           return
@@ -313,7 +315,7 @@ function entry(letter: Letter, changed: () => void) {
         ),
         !!letter.failed &&
           session.mail &&
-          button('Gescheiterte noch einmal senden', async (from) => {
+          button('again', 'Gescheiterte noch einmal senden', async (from) => {
             if (
               await attempt(
                 from,

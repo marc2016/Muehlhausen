@@ -1,22 +1,22 @@
 import type { KindName } from '../vehicles/kinds'
 import { recall, remember } from '../storage'
 
-/** What the maps can show, with its name in the filter and that of a single one. */
+/** What the maps can show, with its name in the filter, that of a single one and its icon. */
 export const LAYERS = {
-  places: ['Orte', ''],
-  police: ['Polizei', 'Polizei'],
-  fire: ['Feuerwehr', 'Feuerwehrauto'],
-  rescue: ['Rettungsdienst', 'Rettungswagen'],
-  bus: ['Busse', 'Bus'],
-  car: ['Autos', 'Auto'],
-  post: ['Post', 'Post'],
-  tractor: ['Landmaschinen', 'Landmaschine'],
-  service: ['Winterdienst', 'Räumfahrzeug'],
-  sweeper: ['Kehrmaschinen', 'Kehrmaschine'],
-  tow: ['Abschleppwagen', 'Abschleppwagen'],
-  bike: ['Fahrräder und Karts', 'Kleines Fahrzeug'],
-  air: ['Hubschrauber', 'Hubschrauber'],
-} as const satisfies Record<string, [string, string]>
+  places: ['Orte', '', 'pin'],
+  police: ['Polizei', 'Polizei', 'shield'],
+  fire: ['Feuerwehr', 'Feuerwehrauto', 'fire'],
+  rescue: ['Rettungsdienst', 'Rettungswagen', 'heart'],
+  bus: ['Busse', 'Bus', 'bus'],
+  car: ['Autos', 'Auto', 'car'],
+  post: ['Post', 'Post', 'mail'],
+  tractor: ['Landmaschinen', 'Landmaschine', 'tractor'],
+  service: ['Winterdienst', 'Räumfahrzeug', 'snow'],
+  sweeper: ['Kehrmaschinen', 'Kehrmaschine', 'broom'],
+  tow: ['Abschleppwagen', 'Abschleppwagen', 'link'],
+  bike: ['Fahrräder und Karts', 'Kleines Fahrzeug', 'wheel'],
+  air: ['Hubschrauber', 'Hubschrauber', 'heli'],
+} as const satisfies Record<string, [string, string, string]>
 export type MapLayer = keyof typeof LAYERS
 /** The kinds of vehicles; places are no vehicles. */
 export type RideKind = Exclude<MapLayer, 'places'>

@@ -53,9 +53,9 @@ export function openHold(
       'Anhänger beladen',
       `<div class="hold">
          <div role="group" aria-label="Tasche"><strong>Tasche</strong><div class="hold-bag"></div>
-           <button type="button" class="hold-in">Alles einladen</button></div>
+           <button type="button" class="hold-in" data-icon="right">Alles einladen</button></div>
          <div role="group" aria-label="Anhänger"><strong>Anhänger <span class="hold-room"></span></strong><div class="hold-load"></div>
-           <button type="button" class="hold-out">Alles ausladen</button></div>
+           <button type="button" class="hold-out" data-icon="left">Alles ausladen</button></div>
        </div><p role="status" class="hold-state"></p>`,
     ),
     say = (text: string) => (find('.hold-state').textContent = text),

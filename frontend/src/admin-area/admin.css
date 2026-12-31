@@ -101,6 +101,7 @@ a {
 .side nav a {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   min-height: 44px;
   padding: 6px 14px;
   color: inherit;
@@ -206,7 +207,7 @@ main:not(.door) {
   }
 
   .side .menu {
-    display: block;
+    display: flex;
     background: var(--wood-light);
   }
 
@@ -261,8 +262,10 @@ form > :last-child {
   gap: 10px;
 }
 
-.end {
-  justify-content: flex-end;
+/* Buttons that stand together are equally wide. */
+.row:not(.between) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
 }
 
 .between {
@@ -856,8 +859,8 @@ dialog > div:first-child {
 }
 
 .notes-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
   gap: 10px;
   margin: 8px 0 12px;
 }

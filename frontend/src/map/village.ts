@@ -155,13 +155,13 @@ export class VillageMap {
       <div class="village-bar">
         <div>
           <select aria-label="Ort aussuchen"><option value="">Ort suchen</option></select>
-          <button type="button" class="village-size" aria-pressed="false">Ganzes Dorf</button>
+          <button type="button" class="village-size" aria-pressed="false" data-icon="whole">Ganzes Dorf</button>
           <button type="button" class="village-filter" aria-label="Filter" aria-expanded="false">${icon('M1 2h10v2H9v2H7v5H5V6H3V4H1z')}</button>
           <button type="button" class="village-close" aria-label="Schließen">${icon('M1 1h2v1h1v1h1v1h2V3h1V2h1V1h2v2h-1v1H9v1H8v2h1v1h1v1h1v2H9v-1H8V9H7V8H5v1H4v1H3v1H1V9h1V8h1V7h1V5H3V4H2V3H1z')}</button>
         </div>
         <div class="village-do">
           <p role="status"></p>
-          <button type="button" class="village-jump" hidden>Springen</button>
+          <button type="button" class="village-jump" hidden data-icon="up">Springen</button>
           <button type="button" class="village-lead" hidden></button>
         </div>
       </div>`
@@ -191,7 +191,10 @@ export class VillageMap {
         const b = document.createElement('button')
         b.type = 'button'
         b.setAttribute('role', 'switch')
-        b.textContent = LAYERS[name][0]
+        b.dataset.icon = LAYERS[name][2]
+        const label = document.createElement('span')
+        label.textContent = LAYERS[name][0]
+        b.append(label)
         b.setAttribute('aria-checked', String(guide.layers().has(name)))
         b.onclick = () => {
           const shown = !guide.layers().has(name)
@@ -236,6 +239,7 @@ export class VillageMap {
         : guide.to()
           ? `Ziel: ${guide.to()}`
           : 'Wohin? Karte antippen'
+      lead.dataset.icon = spot ? 'pin' : 'cross'
       lead.textContent = spot ? 'Hinführen' : 'Beenden'
       lead.hidden = !spot && !guide.to()
       jump.hidden = !go || !spot

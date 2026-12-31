@@ -33,8 +33,8 @@ const FORM = `
       <select name="length"></select>
     </label>
     <div class="notes-row">
-      <button>Einstellen</button>
-      <button type="button" class="admin-real">Echte Zeit</button>
+      <button data-icon="check">Einstellen</button>
+      <button type="button" class="admin-real" data-icon="clock">Echte Zeit</button>
     </div>
     <p class="admin-state" role="status"></p>
   </form>`
