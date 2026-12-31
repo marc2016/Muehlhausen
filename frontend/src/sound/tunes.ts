@@ -1,6 +1,15 @@
-import type { SeasonName } from '../map/art'
+// How a piece of music is written down, and how it becomes notes.
 
-// The background music. It was composed for this game, one piece per season.
+/** Each has its own music. */
+export type TimeOfDay = 'morgen' | 'tag' | 'abend' | 'nacht'
+
+/** `time` is what the clocks show, such as 07:30. */
+export function timeOfDay(time: string): TimeOfDay {
+  const hour = parseInt(time, 10)
+  if (hour < 5 || hour >= 22) return 'nacht'
+  if (hour < 10) return 'morgen'
+  return hour < 17 ? 'tag' : 'abend'
+}
 
 export type Voice = 'flute' | 'reed' | 'bell' | 'pluck' | 'bass' | 'pad'
 
@@ -16,6 +25,8 @@ export interface Tune {
   tempo: number
   beats: number
   voice: Voice
+  /** Only one soft note per beat goes with the melody. */
+  calm?: boolean
   parts: Record<'A' | 'B', Part>
   /** The order of the parts. */
   form: string
@@ -30,104 +41,6 @@ export interface Note {
   voice: Voice
   /** From 0 to 1. */
   volume: number
-}
-
-const bars = (text: string) => text.split('|').map((bar) => bar.trim())
-
-export const TUNES: Record<SeasonName, Tune> = {
-  fruehling: {
-    tempo: 96,
-    beats: 4,
-    voice: 'flute',
-    form: 'AABA',
-    parts: {
-      A: {
-        chords: bars('G | D | Em | C | G | D | C D | G'),
-        melody: bars(`
-          D5:1 B4:.5 D5:.5 G5:1.5 A5:.5 | F#5:1 E5:.5 D5:.5 A4:2 |
-          B4:1 E5:.5 F#5:.5 G5:1 E5:1 | E5:1.5 D5:.5 C5:2 |
-          D5:1 B4:.5 D5:.5 G5:1.5 A5:.5 | B5:1 A5:.5 F#5:.5 A5:2 |
-          E5:1 G5:1 F#5:1 A5:1 | G5:3 -:1`),
-      },
-      B: {
-        chords: bars('Em | Bm | C | G | Am | Em | C | D'),
-        melody: bars(`
-          G5:1.5 F#5:.5 E5:1 B4:1 | D5:1.5 E5:.5 F#5:2 |
-          E5:1 G5:1 C5:1 E5:1 | D5:3 -:1 |
-          C5:1 E5:1 A5:1.5 G5:.5 | G5:1 F#5:.5 E5:.5 B4:2 |
-          C5:1 D5:.5 E5:.5 G5:1 E5:1 | F#5:1 E5:.5 F#5:.5 A5:2`),
-      },
-    },
-  },
-  sommer: {
-    tempo: 120,
-    beats: 3,
-    voice: 'flute',
-    form: 'AABABA',
-    parts: {
-      A: {
-        chords: bars('D | A | Bm | G | D | Em | A | D'),
-        melody: bars(`
-          F#5:1 A5:1 F#5:1 | E5:2 C#5:1 | D5:1 F#5:1 B5:1 |
-          B5:1 A5:.5 G5:.5 D5:1 | F#5:1 A5:1 D6:1 | B5:1.5 A5:.5 G5:1 |
-          E5:1 F#5:.5 G5:.5 C#5:1 | D5:3`),
-      },
-      B: {
-        chords: bars('G | D | Em | Bm | G | D | Em | A'),
-        melody: bars(`
-          B5:2 G5:1 | A5:2 F#5:1 | G5:1 F#5:.5 E5:.5 B4:1 | D5:3 |
-          B5:1 D6:1 B5:1 | A5:1 F#5:1 D5:1 | E5:1 G5:1 B5:1 | A5:2 -:1`),
-      },
-    },
-  },
-  herbst: {
-    tempo: 80,
-    beats: 4,
-    voice: 'reed',
-    form: 'AABA',
-    parts: {
-      A: {
-        chords: bars('Am | F | C | G | Am | F | Dm E | Am'),
-        melody: bars(`
-          A4:1.5 B4:.5 C5:1 E5:1 | A4:1 C5:1 F5:1.5 E5:.5 |
-          E5:1.5 D5:.5 C5:1 G4:1 | B4:1 D5:1 B4:2 |
-          A4:1.5 B4:.5 C5:1 E5:1 | A5:1.5 G5:.5 F5:1 C5:1 |
-          F5:1 D5:1 E5:1 G#4:1 | A4:3 -:1`),
-      },
-      B: {
-        chords: bars('F | G | C | Am | F | G | E | E'),
-        melody: bars(`
-          C5:1 F5:1 A5:1.5 G5:.5 | G5:1 D5:1 B4:2 |
-          E5:1 G5:1 C6:1 B5:.5 G5:.5 | A5:2 E5:2 |
-          A5:1 G5:.5 F5:.5 C5:2 | B4:1 D5:1 G5:1 F5:1 |
-          E5:1.5 D5:.5 B4:2 | E5:2 G#4:2`),
-      },
-    },
-  },
-  winter: {
-    tempo: 72,
-    beats: 4,
-    voice: 'bell',
-    form: 'AABA',
-    parts: {
-      A: {
-        chords: bars('F | C | Dm | Bb | F | C | Bb C | F'),
-        melody: bars(`
-          C5:1 F5:1 A5:2 | G5:1.5 F5:.5 E5:2 |
-          D5:1 F5:1 A5:1.5 G5:.5 | F5:2 D5:2 |
-          C5:1 F5:1 A5:1 C6:1 | Bb5:1 A5:.5 G5:.5 E5:2 |
-          D5:1 F5:1 E5:1 G5:1 | F5:3 -:1`),
-      },
-      B: {
-        chords: bars('Dm | Am | Bb | F | Gm | Dm | Bb | C'),
-        melody: bars(`
-          A5:1.5 G5:.5 F5:1 D5:1 | E5:2 C5:2 |
-          D5:1 F5:1 Bb5:1 A5:1 | A5:3 -:1 |
-          Bb5:1 A5:.5 G5:.5 D5:2 | F5:1 E5:.5 F5:.5 A5:2 |
-          D6:1 C6:.5 Bb5:.5 F5:2 | G5:1 E5:1 C5:2`),
-      },
-    },
-  },
 }
 
 const STEPS: Record<string, number> = {
@@ -161,7 +74,7 @@ export const melodyOf = (bar: string) =>
 
 /** Writes out all notes of a piece in the order in which they sound. */
 export function notesOf(tune: Tune): { notes: Note[]; long: number } {
-  const { beats, form, parts, voice } = tune,
+  const { beats, calm, form, parts, voice } = tune,
     beat = 60 / tune.tempo,
     notes: Note[] = []
   let bar = 0
@@ -191,7 +104,16 @@ export function notesOf(tune: Tune): { notes: Note[]; long: number } {
         // The first time the melody is almost alone; then the chords fill in.
         if (turn)
           for (const key of [root, third, fifth]) add(from, span, key, 'pad')
-        if (beats === 3)
+        if (calm)
+          for (let n = 0; n < span; n++)
+            add(
+              from + n,
+              1,
+              [root, fifth, third + 12, fifth][n],
+              'pluck',
+              n ? 0.5 : 0.7,
+            )
+        else if (beats === 3)
           for (const later of [1, 2])
             for (const key of [third, fifth])
               add(from + later, 1, key + 12, 'pluck', 0.7)

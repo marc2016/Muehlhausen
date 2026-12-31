@@ -12,7 +12,9 @@ import type { Vehicle } from '../vehicles/parked'
 import { Ears, footOf, ground, streamAt } from './ears'
 import { shift } from './motor'
 import { type Passing, type Sound, VOICES } from './sound'
-import { melodyOf, notesOf, TUNES } from './tunes'
+import { Music } from './music'
+import { TUNES } from './pieces'
+import { melodyOf, notesOf, timeOfDay } from './tunes'
 
 const summer = momentOf(new Date('2027-07-01T12:00Z'))
 
@@ -57,7 +59,11 @@ function listen(luck = 0.5) {
 }
 const man = { x: 200, y: 200, side: 0 as const, step: 0 }
 
-test.each(Object.entries(TUNES))('%s has whole bars', (_, tune) => {
+const PIECES = Object.entries(TUNES).flatMap(([season, times]) =>
+  Object.entries(times).map(([time, tune]) => [season, time, tune] as const),
+)
+
+test.each(PIECES)('%s, %s has whole bars', (_season, _time, tune) => {
   for (const { chords, melody } of Object.values(tune.parts)) {
     expect(melody).toHaveLength(chords.length)
     for (const bar of melody)
@@ -76,7 +82,7 @@ test.each(Object.entries(TUNES))('%s has whole bars', (_, tune) => {
 
 test('melodies start each bar on a note that fits the chord', () => {
   // C5 over F, for example; a clash here is most likely a slip of the pen.
-  for (const tune of Object.values(TUNES)) {
+  for (const [, , tune] of PIECES) {
     const { notes } = notesOf(tune)
     const clashes = notes.filter(
       (n) =>
@@ -90,6 +96,98 @@ test('melodies start each bar on a note that fits the chord', () => {
     )
     expect(clashes).toEqual([])
   }
+})
+
+test('the clock decides which music is played', () => {
+  expect(
+    [
+      '04:59',
+      '05:00',
+      '09:59',
+      '10:00',
+      '16:59',
+      '17:00',
+      '21:59',
+      '22:00',
+    ].map(timeOfDay),
+  ).toEqual([
+    'nacht',
+    'morgen',
+    'morgen',
+    'tag',
+    'tag',
+    'abend',
+    'abend',
+    'nacht',
+  ])
+})
+
+/** Stands in for the sound of a browser and notes when tones start. */
+function player() {
+  const starts: number[] = [],
+    ramps: unknown[] = [],
+    param = () => ({
+      value: 0,
+      setValueAtTime() {},
+      exponentialRampToValueAtTime() {},
+      linearRampToValueAtTime: (to: number, at: number) => ramps.push([to, at]),
+    }),
+    node = () => ({
+      gain: param(),
+      frequency: param(),
+      delayTime: param(),
+      connect: (to: unknown) => to,
+      disconnect() {},
+      start: (at: number) => starts.push(at),
+      stop() {},
+    }),
+    ctx = {
+      currentTime: 0,
+      createGain: node,
+      createDelay: node,
+      createOscillator: node,
+      createBiquadFilter: node,
+    }
+  const music = new Music(
+    ctx as unknown as BaseAudioContext,
+    {} as unknown as AudioNode,
+  )
+  const run = (
+    until: number,
+    ...mood: Parameters<InstanceType<typeof Music>['update']>
+  ) => {
+    for (; ctx.currentTime < until; ctx.currentTime += 0.15)
+      music.update(...mood)
+  }
+  return { starts, ramps, run }
+}
+
+test('a piece fades and the next one begins when the time of day changes', () => {
+  const { starts, ramps, run } = player()
+  run(40, 'winter', 'abend')
+  run(44.6, 'winter', 'nacht')
+  expect(
+    ramps.some(([to, at]: any) => to === 0 && at > 43.9 && at < 44.3),
+  ).toBe(true)
+  const before = starts.length
+  run(60, 'winter', 'nacht')
+  const night = starts.slice(before)
+  // The calm piece has far fewer notes than the one for the evening.
+  expect(night.length).toBeGreaterThan(20)
+  expect(Math.min(...night)).toBeGreaterThan(44)
+  expect(ramps.filter(([to]: any) => to === 1)).toEqual([])
+})
+
+test('a piece is not cut off at once where days are short', () => {
+  const { ramps, run } = player()
+  run(10, 'sommer', 'tag')
+  const before = ramps.length
+  run(12, 'sommer', 'abend')
+  run(14, 'sommer', 'tag')
+  // Only the tones themselves end; nothing fades for four seconds.
+  expect(
+    ramps.slice(before).filter(([to, at]: any) => to === 0 && at > 18),
+  ).toEqual([])
 })
 
 test('the ground decides how steps sound', () => {

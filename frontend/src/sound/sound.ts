@@ -1,9 +1,10 @@
-import type { SeasonName } from '../map/art'
+import type { Moment } from '../map/calendar'
 import type { KindName } from '../vehicles/kinds'
 import { type Effect, EFFECTS } from './effects'
 import { type Going, Motor } from './motor'
 import { Music } from './music'
 import { makeNoise } from './synth'
+import { timeOfDay } from './tunes'
 
 /** What the player wants to hear. */
 export type Mode = 'all' | 'effects' | 'off'
@@ -61,7 +62,7 @@ function recall(): Mode {
 /** Everything that can be heard. It is silent until the first tap or key. */
 export class Sound {
   mode: Mode = 'all'
-  private season: SeasonName | null = null
+  private moment: (() => Moment) | null = null
   private running: Running | null = null
   private readonly last = new Map<Effect, number>()
   /** What should be heard now, also while it is silent. */
@@ -95,9 +96,9 @@ export class Sound {
     return this.mode
   }
 
-  /** The music belongs to the season. */
-  play(season: SeasonName) {
-    this.season = season
+  /** The music belongs to the season and the time of day, which go on inside houses too. */
+  play(moment: () => Moment) {
+    this.moment = moment
   }
 
   /** `pan` goes from -1 on the left to 1 on the right. */
@@ -220,10 +221,11 @@ export class Sound {
   }
 
   private playMusic() {
-    const { heard, season } = this
+    const { heard, moment } = this
     if (!heard) return
-    if (this.mode === 'all' && season) heard.music.update(season)
-    else heard.music.stop()
+    if (this.mode !== 'all' || !moment) return heard.music.stop()
+    const { season, time } = moment()
+    heard.music.update(season, timeOfDay(time))
   }
 
   private start(): Running {
