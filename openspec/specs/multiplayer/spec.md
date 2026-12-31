@@ -57,6 +57,10 @@ The server SHALL limit the number of players and of the connections of one accou
 - **WHEN** a player connects while the highest number of players is reached
 - **THEN** the server closes this connection, and the game goes on offline
 
+#### Scenario: Reason of a close
+- **WHEN** the server closes a connection while another message to it is on its way
+- **THEN** the game learns why it was closed
+
 #### Scenario: Invalid message
 - **WHEN** a client sends something that is not a valid message
 - **THEN** the server closes that connection and the other players notice nothing

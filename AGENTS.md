@@ -140,8 +140,8 @@ holds the archived change under `openspec/changes/archive/`.
 ### The check
 
 The `OpenSpec` workflow ([`.github/workflows/openspec.yml`](.github/workflows/openspec.yml))
-runs [`scripts/check-openspec-issues.sh`](scripts/check-openspec-issues.sh) on every push
-and pull request, and again when a pull request description is edited. It fails when
+runs [`scripts/check-openspec-issues.sh`](scripts/check-openspec-issues.sh) on every pull
+request and every push to `main`, and again when a pull request description is edited. It fails when
 
 - an active change in `openspec/changes/` names no issue in the first ten lines of its
   proposal, or names a number that is not an issue of the repository,

@@ -105,6 +105,7 @@ import { bottleTasks, Chores, partyTasks } from './todo/chores'
 import { Todo } from './todo/todo'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
+import type { Pocket } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
 import { Loans, type Regular } from './vehicles/loans'
 import { along, Navigation, type Traveller } from './navigation/navigation'
@@ -428,6 +429,7 @@ export class MapScene extends Scene {
         this.play.keep()
         this.launch(this.man)
       },
+      ride: (what) => this.rideOff(what),
     })
     this.play = new Play(
       this.map,
@@ -816,23 +818,6 @@ export class MapScene extends Scene {
       this.enter(car)
   }
 
-  /** All that drives by timetable and can be lent. */
-  private get regulars(): Regular[] {
-    return [...this.post.deliveries, ...(this.service?.vehicles ?? [])]
-  }
-
-  /** Lets the player have what drives by timetable, and clear the snow with it. */
-  private lendRegulars(seconds: number) {
-    const { loans, fleet, man } = this
-    loans.update(this.regulars, seconds, fleet.driven ? null : man, this.view)
-    const v = loans.handed()
-    if (v && !fleet.driven && !this.sitting && fleet.reaches(v, man))
-      this.enter(v)
-    this.clearing.update(fleet, this.clock.real() / 1000)
-    fleet.snowy =
-      !!this.service && this.fallen.cover(this.service.spacing) > 0.15
-  }
-
   /** Every part of the village that has tasks tells the to-do list about them here. */
   private listTasks() {
     const { map, marks, treasures, fields, play, navigation } = this,
@@ -861,6 +846,23 @@ export class MapScene extends Scene {
       far: ({ x, y }) => Math.hypot(x - this.man.x, y - this.man.y) / M,
       lead: ({ title, at }) => navigation.start(title, at!),
     })
+  }
+
+  /** All that drives by timetable and can be lent. */
+  private get regulars(): Regular[] {
+    return [...this.post.deliveries, ...(this.service?.vehicles ?? [])]
+  }
+
+  /** Lets the player have what drives by timetable, and clear the snow with it. */
+  private lendRegulars(seconds: number) {
+    const { loans, fleet, man } = this
+    loans.update(this.regulars, seconds, fleet.driven ? null : man, this.view)
+    const v = loans.handed()
+    if (v && !fleet.driven && !this.sitting && fleet.reaches(v, man))
+      this.enter(v)
+    this.clearing.update(fleet, this.clock.real() / 1000)
+    fleet.snowy =
+      !!this.service && this.fallen.cover(this.service.spacing) > 0.15
   }
 
   /** Whoever drives by and hears the whistle stops. */
@@ -1640,6 +1642,7 @@ export class MapScene extends Scene {
       { regular } = this,
       { kind } = (driven ??
         (regular ? fleet.regulars.get(regular.name) : fleet.near(man)))!
+    if (driven && kind === 'skates') return 'Ausziehen'
     if ((KINDS[kind] as Kind).open) return driven ? 'Absteigen' : 'Aufsteigen'
     return driven ? 'Aussteigen' : 'Einsteigen'
   }
@@ -1673,7 +1676,20 @@ export class MapScene extends Scene {
     return !seatAt(this.map.seats, x, y)
   }
 
+  /** Puts what is in the bag under the player's feet. */
+  private rideOff(what: Pocket) {
+    const { fleet, man } = this
+    if (!fleet.unpack(what, man)) {
+      this.play.say('Hier ist zu wenig Platz. Geh ein paar Schritte weiter.')
+      return
+    }
+    man.air = 0
+    this.hud!.help(this.help())
+  }
+
   private useGear() {
+    // The same key packs it up again.
+    if (this.fleet.unpacked) this.fleet.stop()
     if (this.handsFree) this.gear.use(this.man)
   }
 
@@ -1913,6 +1929,7 @@ export class MapScene extends Scene {
             beet: '. G: Vorsatz heben und senken. H: hupen',
             telehandler: '. H: hupen',
             skateboard: '. Leertaste: springen',
+            skates: '. Leertaste: springen',
             bicycle: '. H: klingeln',
             car: '. H: hupen',
             combine: '. G: Vorsatz heben und senken. H: hupen',
