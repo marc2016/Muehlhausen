@@ -460,7 +460,7 @@ export class Frog extends Animal {
   override allowed(x: number, y: number) {
     if (this.leaving) return true
     const water = this.map.edge(0, x, y)
-    return super.allowed(x, y) && water > 1 && water < 14
+    return water > 1 && water < 14 && super.allowed(x, y)
   }
   look() {
     return `frog${this.side}${this.leap > 0}`
