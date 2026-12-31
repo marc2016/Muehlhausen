@@ -12,6 +12,7 @@ from shapely.geometry import LineString, Point
 
 import build_map
 from area import HEIGHT, VILLAGE, WIDTH
+from signs import SIGNS, size_of
 
 
 def digest():
@@ -90,6 +91,20 @@ class MapTest(unittest.TestCase):
         for _, x, y, names in signs:
             for name in names:
                 self.assertLess(min(LineString(l).distance(Point(x, y)) for l in streets[name] if len(l) > 1), 25, name)
+
+    def test_signs_stand_beside_the_street_with_their_whole_width(self):
+        world, edges = self.map["world"], self.map["edges"]
+        signs = [t for t in world["things"] + world["works"] if t[0] in SIGNS]
+        self.assertGreater(len(signs), 150)
+        over = 0
+        for t in signs:
+            w, h = size_of(t)
+            row = [int(x) for x in np.arange(t[1] - w / 2, t[1] + w / 2, 0.25)] + [int(t[1] + w / 2)]
+            foot = edges[int(t[2] - 0.1), row]
+            self.assertGreater(foot[:, 1:].min(), 118, t)  # 128 is the edge of the street, 20 are a metre.
+            self.assertGreater(foot[:, 0].min(), 118, t)  # Nor in the water
+            over += t[0] != "bus_stop" and (edges[int(t[2] - h / 2), row, 1] < 118).any()
+        self.assertLess(over, 12)  # At some junctions there is no room for the board.
 
     def test_doors_are_free_and_have_a_path(self):
         world, taken = self.map["world"], self.map["taken"]
