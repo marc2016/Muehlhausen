@@ -23,6 +23,7 @@ import {
 } from './art'
 import {
   TILES,
+  doorsOf,
   house,
   panels,
   barrier,
@@ -81,6 +82,8 @@ export interface World {
   mainRoads: Point[][]
   throughRoads: Point[][]
   streets: Record<string, Point[][]>
+  /** Buildings with a name, such as the fire station; the point is below their front. */
+  places: { name: string; x: number; y: number }[]
   zebras: number[][]
   lights: number[][]
   drains: number[][]
@@ -1302,6 +1305,20 @@ export class GameMap {
       this.edge(1, x, y) > 0 &&
       this.edge(2, x, y) > 1
     )
+  }
+  /** The door of a home right in front of this point. */
+  door(x: number, y: number) {
+    for (const o of this.between(y - 8, y)) {
+      if (!('b' in o) || o.b.form !== 'haus') continue
+      const { b, i } = o,
+        door = doorsOf(b).findIndex((d) => Math.abs(b.x * M + d - x) < 7),
+        named = this.world.places.some(
+          (p) =>
+            p.x >= b.x && p.x <= b.x + b.w && Math.abs(p.y - b.y - b.h) <= 1,
+        )
+      if (door >= 0 && !named) return { building: b, id: i, door }
+    }
+    return null
   }
   street(x: number, y: number) {
     let name = '',

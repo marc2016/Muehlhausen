@@ -1,4 +1,7 @@
-import type { GameMap } from './map'
+/** What can be walked on: the map or the inside of a house. */
+export interface Ground {
+  blocked(x: number, y: number): boolean
+}
 
 /** Units per second; eight units are one metre. */
 const SPEED = 78
@@ -16,7 +19,7 @@ export interface Walker {
 }
 
 /** Is there room for the character at this point? */
-export function fits(map: GameMap, x: number, y: number): boolean {
+export function fits(map: Ground, x: number, y: number): boolean {
   return (
     !map.blocked(x - 5, y - 4) &&
     !map.blocked(x + 5, y - 4) &&
@@ -30,7 +33,7 @@ export function fits(map: GameMap, x: number, y: number): boolean {
  * Against an obstacle the character slides along it.
  */
 export function walk(
-  map: GameMap,
+  map: Ground,
   man: Walker,
   dx: number,
   dy: number,
