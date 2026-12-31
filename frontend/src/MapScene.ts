@@ -2234,7 +2234,7 @@ export class MapScene extends Scene {
       this.tools.snowman
     )
       list.push({
-        label: 'Schneemann bauen',
+        label: 'Schneemann',
         button: free(),
         run: () => this.tools.build(),
       })

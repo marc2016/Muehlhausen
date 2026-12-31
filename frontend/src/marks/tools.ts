@@ -436,7 +436,7 @@ export class Tools {
           map.edge(1, x, y) > 4 &&
           fits(map, x, y) &&
           !map.openWater(x, y) &&
-          !marks.near('snowman', x, y, 24)
+          !marks.near('snowman', x, y, 56)
         )
           return { x, y }
       }

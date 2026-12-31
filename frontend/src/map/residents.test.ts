@@ -105,7 +105,7 @@ test('heaps lie beside what is cleared, and a snowman uses them up', () => {
     heaps = [0, 5, 50].map((x) => ({ x, y: 12, sort: 0 }))
   expect(lying(heaps, [stroke], [])).toEqual([heaps[0], heaps[2]])
   expect(lying(heaps, [{ ...stroke, y: 10 }], [])).toEqual([heaps[2]])
-  expect(lying(heaps, [], [{ x: 0, y: 20 }])).toEqual([heaps[2]])
+  expect(lying(heaps, [], [{ x: -30, y: 20 }])).toEqual([heaps[2]])
 })
 
 test('slabs show where the snow is cleared, until it has covered them', () => {

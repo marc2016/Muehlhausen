@@ -29,5 +29,5 @@ With the snow shovel in hand and three heaps of snow nearby, the player SHALL be
 
 #### Scenario: Build one
 
-- **WHEN** the player chooses "Schneemann bauen" next to three heaps
+- **WHEN** the player chooses "Schneemann" next to three heaps
 - **THEN** the heaps are gone and a snowman stands there
