@@ -515,6 +515,18 @@ export const EFFECTS = {
       hertz: [3200],
       sharp: 3,
     }),
+  munch: (kit) => {
+    for (const after of [0, 0.45, 0.9])
+      hiss(kit, {
+        after,
+        long: 0.13,
+        rise: 0.02,
+        volume: 0.4,
+        filter: 'bandpass',
+        hertz: [1500 * vary(0.3), 700],
+        sharp: 1.5,
+      })
+  },
   shutter: (kit) => {
     for (const after of [0, 0.09])
       hiss(kit, {

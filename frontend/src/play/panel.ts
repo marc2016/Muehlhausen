@@ -1,14 +1,20 @@
 import { stores } from '../camp/camping'
-import { foodIcon } from '../camp/food'
+import { foodIcon, supplyIcon } from '../camp/food'
 import type { Album } from '../gear/album'
 import type { Catch } from '../gear/catches'
-import type { Device } from '../gear/gear'
-import { albumButtons, catchRows, copy, deviceButtons } from '../gear/panel'
+import type { Held } from '../gear/held'
+import {
+  albumButtons,
+  catchRows,
+  copy,
+  deviceButtons,
+  holdButton,
+} from '../gear/panel'
 import type { Canvas } from '../map/art'
 import { addTile } from '../menu/tiles'
 import { COIN } from './goods'
 import type { Game } from './game'
-import { FOODS } from './pantry'
+import { type Food, FOODS, SNACKS } from './pantry'
 import { rocketsOf } from './rockets'
 import { TREASURES, unearthed } from '../marks/treasures'
 import { EACH } from './spots'
@@ -24,8 +30,10 @@ export interface Contents {
   errands: number
   /** The name of who is signed in. */
   player: string | null
-  /** The device in hand. */
-  device: Device | null
+  /** What is in hand. */
+  device: Held | null
+  /** What the shop sells only now. */
+  season: string
   catches: Partial<Record<Catch, number>>
   album: Album
   /** For what lies in the pantry. */
@@ -40,8 +48,10 @@ interface Actions {
   camp(): void
   /** Lets the player change their figure. */
   avatar(): void
-  /** Takes a device in hand, or none. */
-  take(device: Device | null): void
+  /** Takes something in hand, or nothing. */
+  take(held: Held | null): void
+  /** Opens a present. */
+  unwrap(): void
   /** Loads the game with this old code and returns what to tell the player. */
   open(code: string): Promise<string>
 }
@@ -89,6 +99,9 @@ export function createPanel(actions: Actions): Panel {
       <p class="play-coins"></p>
       <strong>Geräte</strong>
       <div class="play-devices"></div>
+      <strong>Essen und Mitgebrachtes</strong>
+      <p class="play-empty"></p>
+      <div class="play-devices play-items"></div>
       <strong>Zelten</strong>
       <p class="play-wood"></p>
       <button type="button" class="play-camp">Zelt auswählen</button>
@@ -150,6 +163,7 @@ export function createPanel(actions: Actions): Panel {
         errands,
         player,
         device,
+        season,
         catches,
         album,
         game,
@@ -180,16 +194,49 @@ export function createPanel(actions: Actions): Panel {
         return row
       }),
     )
+    const take = (chosen: Held | null) => {
+      actions.take(chosen)
+      show(false)
+    }
     get('.play-devices').replaceChildren(
-      ...deviceButtons(
-        device,
-        (chosen) => {
-          actions.take(chosen)
-          show(false)
-        },
-        rocketsOf(game),
-      ),
+      ...deviceButtons(device, take, rocketsOf(game)),
     )
+    const { presents = 0, pumpkins = 0 } = game.supplies ?? {},
+      items = (Object.keys(SNACKS) as Food[])
+        .filter((food) => game.pantry?.[food])
+        .map((food) =>
+          holdButton(
+            food,
+            device,
+            foodIcon(food),
+            `${SNACKS[food]} ${game.pantry![food]}`,
+            take,
+          ),
+        )
+    if (pumpkins)
+      items.push(
+        holdButton(
+          'pumpkins',
+          device,
+          supplyIcon('pumpkins'),
+          `Kürbis ${pumpkins}`,
+          take,
+        ),
+      )
+    if (presents) {
+      const open = document.createElement('button')
+      open.type = 'button'
+      open.append(
+        copy(supplyIcon('presents'), 1),
+        `Geschenk ${presents} auspacken`,
+      )
+      open.onclick = actions.unwrap
+      items.push(open)
+    }
+    get('.play-items').replaceChildren(...items)
+    get('.play-empty').textContent = items.length
+      ? 'Antippen und in die Hand nehmen.'
+      : 'Noch nichts da. Im Dorfladen gibt es Essen für unterwegs.'
     const { foods, wood } = stores(game)
     get('.play-wood').textContent =
       `Feuerholz: ${wood}. Würmer: ${game.worms ?? 0}`
@@ -228,7 +275,7 @@ export function createPanel(actions: Actions): Panel {
     get('.play-album').replaceChildren(...albumButtons(album, fill))
     get('.play-coins').replaceChildren(
       icon(COIN),
-      `${coins} Taler. Im Dorfladen in der Bruchstraße kannst du einkaufen.`,
+      `${coins} Taler. Im Dorfladen in der Bruchstraße gibt es gerade: ${season}.`,
     )
     get('.play-errands').textContent = `Erledigte Botengänge: ${errands}`
     get('.play-player').textContent = player

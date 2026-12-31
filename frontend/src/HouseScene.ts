@@ -50,6 +50,8 @@ export interface Visit {
 }
 
 export interface Shopping {
+  /** The time in the village, in the UTC fields. */
+  clock(): Date
   /** The shelf that is open. */
   readonly browsing: Shelf | null
   browse(shelf: Shelf | null): void
@@ -89,7 +91,7 @@ export class HouseScene extends Scene {
     this.herd.clear()
     this.brush = this.heart = undefined
     this.house = building.shop
-      ? new Shop()
+      ? new Shop(shop.clock())
       : building.look === 'cows'
         ? new Stable()
         : new Interior(building, id, door)
