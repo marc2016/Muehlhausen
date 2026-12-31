@@ -758,6 +758,15 @@ export const EFFECTS = {
       filter: 'bandpass',
       hertz: [2200 * vary(0.1), 3400],
     }),
+  /** Grit that falls on stone. */
+  strew: (kit) =>
+    hiss(kit, {
+      long: 0.2,
+      rise: 0.03,
+      volume: 0.22,
+      filter: 'highpass',
+      hertz: [5200 * vary(0.1), 3800],
+    }),
   swish: (kit) =>
     hiss(kit, {
       long: 0.24,

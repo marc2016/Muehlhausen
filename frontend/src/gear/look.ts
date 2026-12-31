@@ -2,6 +2,7 @@ import {
   type Canvas,
   type Ctx,
   disc,
+  hash,
   line,
   type Look,
   mk,
@@ -67,6 +68,143 @@ function shovel(g: Ctx, x0: number, y0: number, x1: number, y1: number) {
     R(g, x - b * w, y + a * w, 1, 1, '#eef1f5')
     R(g, x + b * w, y - a * w, 1, 1, GREY)
   }
+}
+
+/** The wide shovel for snow, from the grip to the edge of its blade; `full` of snow or not. */
+function scoop(
+  g: Ctx,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  full = false,
+) {
+  const long = Math.hypot(x1 - x0, y1 - y0),
+    a = (x1 - x0) / long,
+    b = (y1 - y0) / long
+  line(g, x0, y0, x1 - a * 8, y1 - b * 8, 1.5, LIGHT)
+  line(g, x0 - b * 2.5, y0 + a * 2.5, x0 + b * 2.5, y0 - a * 2.5, 1.5, WOOD)
+  for (let i = 0; i <= 8; i += 0.5) {
+    const w = Math.min(7.5, 5 + i),
+      x = x1 - a * (8 - i),
+      y = y1 - b * (8 - i),
+      tone = i > 6.5 ? '#a02e24' : i < 1.5 ? '#ef7a62' : RED
+    line(g, x - b * w, y + a * w, x + b * w, y - a * w, 1, tone)
+    if (i > 2 && i <= 6.5)
+      for (const t of [-0.5, 0, 0.5])
+        R(g, x - b * w * t, y + a * w * t, 0.5, 0.5, '#a02e24')
+    R(g, x + b * w, y - a * w, 1, 1, '#a02e24')
+    R(g, x - b * w, y + a * w, 1, 1, '#ef7a62')
+  }
+  if (!full) return
+  for (let i = 0; i < 110; i++) {
+    const t = hash(i, 3) * 2 - 1,
+      q = hash(3, i) * 6 - 1
+    R(
+      g,
+      x1 - a * q - b * t * 6.5,
+      y1 - b * q + a * t * 6.5 - 1.5 - (1 - t * t) * 3 * hash(i, 5),
+      1.5,
+      1.5,
+      i % 4 ? '#f8fbff' : '#c9d8ea',
+    )
+  }
+}
+
+/** A bucket of grit; (x, y) is the middle of its bottom. */
+function bucket(g: Ctx, x: number, y: number) {
+  for (let v = 0; v < 8; v += 0.5)
+    R(
+      g,
+      x - 4.5 + v * 0.12,
+      y - 8 + v,
+      9 - v * 0.24,
+      0.5,
+      v < 1 ? BRIGHT : ORANGE,
+    )
+  R(g, x + 2.5, y - 7, 1.5, 7, BURNT)
+  disc(g, x, y - 8, 4.5, 1.5, '#8a5a3a')
+  for (let i = 0; i < 9; i++)
+    R(g, x - 3 + hash(i, 1) * 6, y - 9 + hash(1, i) * 1.5, 1, 0.5, '#e2bb88')
+  line(g, x - 4.5, y - 8, x - 3, y - 13, 0.5, INK)
+  line(g, x + 4.5, y - 8, x + 3, y - 13, 0.5, INK)
+  R(g, x - 3, y - 13.5, 6.5, 1, INK)
+}
+
+/** Grit in the air, from the hand to the ground. */
+function flung(g: Ctx, x: number, y: number, u: number, v: number) {
+  for (let i = 0; i < 40; i++) {
+    const t = hash(i, 8),
+      off = (hash(8, i) - 0.5) * 8 * (0.3 + t)
+    R(
+      g,
+      x + u * t + (u ? 0 : off),
+      y + v * t + (u ? t * t * 15 + off : 0),
+      1,
+      1,
+      ['#6a4a34', LIGHT, '#f4efe2'][i % 3],
+    )
+  }
+}
+
+/** A small spreader on wheels, pushed to the right; the wheel stands at (x, y). */
+function cart(g: Ctx, x: number, y: number) {
+  line(g, x - 6, y - 7, x - 18, y - 17, 1.5, INK)
+  line(g, x - 19, y - 17.5, x - 16, y - 17.5, 1.5, INK)
+  for (let v = 0; v < 10; v += 0.5)
+    R(
+      g,
+      x - 9 + v * 0.55,
+      y - 15 + v,
+      19 - v * 1.1,
+      0.5,
+      v < 1 ? '#8fd080' : '#4a9a4a',
+    )
+  R(g, x + 5, y - 14, 2, 5, '#2f6e34')
+  disc(g, x, y - 15, 9, 2, '#8a5a3a')
+  for (let i = 0; i < 16; i++)
+    R(
+      g,
+      x - 7 + hash(i, 1) * 14,
+      y - 16.5 + hash(1, i) * 2.5,
+      1,
+      0.5,
+      '#e2bb88',
+    )
+  disc(g, x, y - 3, 4, 4, INK)
+  disc(g, x, y - 3, 2, 2, GREY)
+  R(g, x - 0.5, y - 3.5, 1, 1, '#eef1f5')
+  R(g, x - 8, y - 4, 1.5, 5, INK)
+}
+
+/** The same from the front or from behind. */
+function cartAhead(g: Ctx, y: number) {
+  for (const x of [-7, 5.5]) R(g, x, y - 7, 1.5, 7, INK)
+  for (let v = 0; v < 10; v += 0.5)
+    R(
+      g,
+      -8 + v * 0.3,
+      y - 15 + v,
+      16 - v * 0.6,
+      0.5,
+      v < 1 ? '#8fd080' : '#4a9a4a',
+    )
+  disc(g, 0, y - 15, 7.5, 1.5, '#8a5a3a')
+}
+
+/** A broom, from the end of its handle to the bristles. */
+function broom(g: Ctx, x0: number, y0: number, x1: number, y1: number) {
+  line(g, x0, y0, x1, y1 - 4, 1.5, LIGHT)
+  R(g, x1 - 5, y1 - 5, 11, 2, WOOD)
+  for (let i = 0; i < 11; i++)
+    R(
+      g,
+      x1 - 5 + i,
+      y1 - 3,
+      1,
+      3 + (i % 2) * 0.5,
+      i % 3 ? '#d8b04a' : '#a8802e',
+    )
 }
 
 /** From the end of the handle to the head; `way` is where the blade points. */
@@ -272,6 +410,8 @@ const ICONS: Record<Exclude<Device, 'bouquet' | 'duck' | 'boat'>, Draw> = {
   },
   kite: (g) => kite(g, 8, 6, 6),
   shovel: (g) => shovel(g, 2, 2, 13.5, 13.5),
+  scoop: (g) => scoop(g, 1.5, 1.5, 11.5, 11.5),
+  grit: (g) => bucket(g, 7.5, 14.5),
   axe: (g) => axe(g, 2, 14, 11, 3),
   rocket: (g) => {
     line(g, 7, 8, 1.5, 14, 1, LIGHT)
@@ -394,10 +534,13 @@ export const TIPS = {
   saw: { 0: [6, 1], 1: [-29, -11], 2: [29, -11], 3: [9, -27] },
 } as const
 
+/** What only the neighbours have who clear the snow. */
+type Tool = 'cart' | 'broom'
+
 /** Draws a device; (0, 0) is between the feet, and a figure from the side looks right. */
 function hold(
   g: Ctx,
-  device: Held,
+  device: Held | Tool,
   side: 0 | 2 | 3,
   on: boolean,
   { shirt, skin }: Look,
@@ -413,7 +556,8 @@ function hold(
     [sx, sy] = TIPS.sparkler[side]
   // From the front and from behind, the arm goes up at the side of the body.
   const up = () => (aside ? arm(1, -16, 7, -19) : arm(5, -17, 8, -21))
-  if (isFood(device)) return snack(g, device as GoodName, side, on, arm)
+  if (device !== 'cart' && device !== 'broom' && isFood(device))
+    return snack(g, device as GoodName, side, on, arm)
   switch (device) {
     case 'pumpkins': {
       if (aside) arm(1, -16, 7, -15)
@@ -506,6 +650,51 @@ function hold(
         arm(5, -17, 8, -16)
         if (on) shovel(g, 7, -22, side ? 11 : 14, side ? -30 : 5)
         else shovel(g, 9, -27, 11, -1)
+      }
+      break
+    case 'scoop':
+      if (aside) {
+        arm(0, -15, 5, -16)
+        if (on) {
+          scoop(g, 3, -19, 25, 0.5, true)
+          arm(1, -13, 10, -12)
+        } else scoop(g, 5, -31, 10, -1)
+      } else {
+        arm(5, -17, 8, -16)
+        if (on) scoop(g, 7, -20, side ? 5 : 6, side ? -38 : 7, true)
+        else scoop(g, 9, -31, 11, -1)
+      }
+      break
+    case 'grit':
+      if (aside) {
+        bucket(g, -8, -1)
+        arm(-3, -14, -8, -14)
+        if (on) {
+          arm(2, -15, 9, -17)
+          flung(g, 13, -14, 20, 0)
+        }
+      } else {
+        bucket(g, -11, -1)
+        arm(-6, -16, -12, -14)
+        if (on) {
+          arm(5, -17, 8, -15)
+          flung(g, 9, -13, 0, side ? -18 : 15)
+        }
+      }
+      break
+    case 'cart':
+      if (aside) {
+        arm(1, -15, 6, -16)
+        cart(g, 24, 0)
+      } else cartAhead(g, side ? -10 : 5)
+      break
+    case 'broom':
+      if (aside) {
+        arm(1, -15, 6, -15)
+        broom(g, 1, -21, on ? 16 : 11, 0)
+      } else {
+        arm(5, -17, 8, -15)
+        broom(g, 9, -26, on ? 12 : 9, 1)
       }
       break
     case 'axe':
@@ -644,7 +833,7 @@ export function carrying(
   look: Look,
   side: Side,
   step: number,
-  device: Held,
+  device: Held | Tool,
   on: boolean,
   flowers: readonly FlowerName[] = [],
   toy?: number,

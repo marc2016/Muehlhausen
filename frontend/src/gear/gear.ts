@@ -27,6 +27,8 @@ export const DEVICES = [
   'boat',
   'iceskates',
   'football',
+  'scoop',
+  'grit',
 ] as const
 export type Device = (typeof DEVICES)[number]
 
@@ -52,6 +54,8 @@ export const NAMES: Record<Device, string> = {
   boat: 'Papierboot',
   iceskates: 'Schlittschuhe',
   football: 'Fußball',
+  scoop: 'Schneeschippe',
+  grit: 'Streueimer',
 }
 
 /** What others see of a player's devices. */
@@ -102,6 +106,8 @@ export interface Surroundings {
   halt(): void
   /** What the shovel or the axe does where the player stands. */
   work(tool: 'shovel' | 'axe'): { label: string; run(): void }
+  /** Clears the snow in front of the player, or grits; `first` when the button was just pressed. */
+  push(tool: 'scoop' | 'grit', first: boolean): void
   /** What the running saw does where the player stands. */
   saw: Saw
   /** Is the button held that uses the device? */
@@ -250,6 +256,10 @@ export class Gear {
         return around.work(held).label
       case 'saw':
         return around.saw.label()
+      case 'scoop':
+        return 'Schippen'
+      case 'grit':
+        return 'Streuen'
       case 'rocket':
         return `Abfeuern (${around.rockets()})`
       case 'skateboard':
@@ -317,6 +327,13 @@ export class Gear {
         this.on = true
         this.gripped = around.holding()
         break
+      case 'scoop':
+      case 'grit':
+        if (this.on) break
+        this.on = true
+        this.wait = STROKE
+        around.push(held, true)
+        break
       case 'rocket':
         if (this.on) break
         if (!around.rockets()) {
@@ -373,6 +390,11 @@ export class Gear {
     return this.on && this.held === 'binoculars'
   }
 
+  /** How fast the player walks with what is in use, compared to otherwise. */
+  get drag() {
+    return this.on && (this.held === 'scoop' || this.held === 'grit') ? 0.6 : 1
+  }
+
   look(x: number, y: number, seconds: number) {
     const { gaze } = this
     gaze.x += x * PAN * seconds
@@ -406,6 +428,14 @@ export class Gear {
     )
       this.on = false
     if (this.held === 'saw') this.run(seconds)
+    if (this.held === 'scoop' || this.held === 'grit') {
+      this.around.push(this.held, false)
+      // It stops with the stroke after the button is let go.
+      if (this.wait <= 0) {
+        this.on = this.around.holding()
+        this.wait = STROKE
+      }
+    }
     if (this.held === 'detector') this.search()
     if (this.held === 'rod') this.fish(man)
   }

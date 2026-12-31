@@ -131,7 +131,7 @@ export class Chores {
       text: `Vor einer Haustür, ${door.street}. ${
         cleared
           ? `${cleared} von ${CLEARED} Stellen sind frei.`
-          : 'Nimm die Schaufel.'
+          : 'Nimm die Schneeschippe.'
       }`,
       at: door,
     }
