@@ -1,6 +1,7 @@
 import { type Catch, isCatch } from '../gear/catches'
 import { type CampSaved, readCamp } from '../camp/camp'
 import { type Device, DEVICES } from '../gear/gear'
+import { readShop, type ShopSaved } from './goods'
 import { isFood, type Pantry } from './pantry'
 
 /** What is kept of a player's game between visits. */
@@ -24,6 +25,7 @@ export interface Game {
   /** How much food of each kind there is. */
   pantry?: Pantry
   camp?: CampSaved
+  shop?: ShopSaved
 }
 
 /** How many errands are offered at the same time. */
@@ -82,5 +84,6 @@ export function readGame(value: unknown): Game | null {
       ),
     }),
     ...(game.camp && { camp: readCamp(game.camp) }),
+    ...(game.shop && { shop: readShop(game.shop) }),
   }
 }

@@ -64,6 +64,8 @@ WALK = 1.9  # width of the pavement
 LOW = 50  # metres above the sea, the zero of source/height.png
 # Hills with a name, and about where they are. The Mühlhauser Berg rises east of the street of that name.
 HILLS = [("Mühlhauser Berg", 1250, 680)]
+SHOP = (658.7, 592.9)  # Bruchstraße 1, where the village shop is
+SHOP_PATH = [(663, 607.5), (668.5, 609), (673.5, 606), (673.5, 594.5)]  # around the neighbour's house to the street
 TRAFFIC_SIGNS = ("give_way", "priority", "zone30", "living_street", "crossing", "parking_sign")
 # Turning circles as the aerial images show them: the middle, the radius of the middle of the lane
 # and the ends of the loop in the data that they replace. The island is what the lane leaves free.
@@ -1427,6 +1429,25 @@ def lookouts(ground, taken, things, walked):
     things.sort(key=lambda t: (t[2], t[1]))
 
 
+def open_shop(buildings, things):
+    """Turn the house of the village shop into one, and return its slabs: a forecourt and a path.
+
+    The street is behind it, but its door faces the player. All of this happens after planting,
+    so that nothing else in the village moves.
+    """
+    x, y = SHOP
+    shop = next(b for b in buildings if b["form"] == "haus" and b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"])
+    shop.pop("back", None)
+    shop["shop"] = 1
+    left, right, foot = shop["x"], shop["x"] + shop["w"], shop["y"] + shop["h"]
+    slabs = [(shapely.box(left - 0.5, foot - 0.5, right + 0.5, foot + 4), 0), (LineString(SHOP_PATH), 0.9)]
+    area = unary_union([g.buffer(room + 0.8) for g, room in slabs])
+    things[:] = [t for t in things if not area.contains(Point(t[1], t[2]))]
+    things += [["crates", left + 1.1, foot + 1], ["shop_board", left + 7.8, foot + 1]]
+    things.sort(key=lambda t: (t[2], t[1]))
+    return slabs
+
+
 def stork_nest(ground, taken, things, barriers, start):
     """A pole with a nest on the open meadow by a stream that is nearest to the start."""
     free = (ground == G["meadow"]) & ~taken
@@ -1480,6 +1501,7 @@ def build():
                  for x, y in [(x + car[0] - 30, y + car[1] - 30)] if all(math.dist((x, y), t[1:3]) > 5 for t in things)),
                 key=lambda c: math.dist(c, car))
 
+    slabs = np.minimum(slabs, edge_field(open_shop(buildings, things)))
     lookouts(ground, taken, things, on_foot(start, taken, barriers))
     tree = tree_place(ground, taken, things, barriers, buildings, start)
     stork_nest(ground, taken, things, barriers, start)
