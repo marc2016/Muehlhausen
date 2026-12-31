@@ -3,9 +3,6 @@ target/
 dist/
 node_modules/
 
-# Saved games of a local server
-backend/saves/
-
 # Local settings and logs
 .env
 *.log

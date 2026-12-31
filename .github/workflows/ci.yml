@@ -23,6 +23,17 @@ jobs:
   backend:
     name: Backend
     runs-on: ubuntu-latest
+    services:
+      database:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: muehlhausen
+          POSTGRES_PASSWORD: muehlhausen
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --host 127.0.0.1 --username muehlhausen"
+          --health-interval 2s --health-retries 30
     defaults:
       run:
         working-directory: backend

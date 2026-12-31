@@ -6,25 +6,36 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.stream.Stream;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.json.JsonMapper;
 
+@SpringBootTest
 class SaveTests {
 
     private static final String CODE = "ABCDEFGH23456789", OTHER = "ZZZZZZZZZZZZZZZZ";
 
-    @TempDir
-    Path folder;
+    @Autowired
+    JdbcClient database;
 
-    private MockMvc start(int maxSaves) throws Exception {
-        return MockMvcBuilders.standaloneSetup(new SaveController(new JsonMapper(), folder, maxSaves)).build();
+    @BeforeEach
+    void empty() {
+        database.sql("delete from saved_game").update();
+    }
+
+    private List<String> hashes() {
+        return database.sql("select code_hash from saved_game").query(String.class).list();
+    }
+
+    private MockMvc start(int maxSaves) {
+        return MockMvcBuilders.standaloneSetup(new SaveController(new JsonMapper(), database, maxSaves)).build();
     }
 
     private static ResultActions save(MockMvc server, String code, String game) throws Exception {
@@ -39,9 +50,7 @@ class SaveTests {
 
         start(10).perform(get("/api/save").header("Save-Code", CODE))
             .andExpect(status().isOk()).andExpect(content().json("{\"x\":2}"));
-        try (Stream<Path> files = Files.list(folder)) {
-            assertThat(files).singleElement().asString().doesNotContain(CODE);
-        }
+        assertThat(hashes()).singleElement().asString().hasSize(64).doesNotContain(CODE);
     }
 
     @Test
@@ -57,9 +66,7 @@ class SaveTests {
         save(server, CODE, "").andExpect(status().isBadRequest());
         save(server, CODE, "{\"x\":").andExpect(status().isBadRequest());
         save(server, CODE, "{\"x\":\"" + "a".repeat(16 * 1024) + "\"}").andExpect(status().is(413));
-        try (Stream<Path> files = Files.list(folder)) {
-            assertThat(files).isEmpty();
-        }
+        assertThat(hashes()).isEmpty();
     }
 
     @Test

@@ -3,14 +3,34 @@
 name: muehlhausen
 
 services:
+  # Saved games and notes. The port is for a backend that runs outside of Docker.
+  database:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: muehlhausen
+      POSTGRES_PASSWORD: muehlhausen
+    ports:
+      - "127.0.0.1:${MUEHLHAUSEN_DB_PORT:-5432}:5432"
+    volumes:
+      - database:/var/lib/postgresql
+    healthcheck:
+      test: pg_isready --host 127.0.0.1 --username muehlhausen
+      interval: 5s
+      start_period: 60s
+      start_interval: 1s
+
   backend:
     build: backend
     image: ${MUEHLHAUSEN_BACKEND_IMAGE:-muehlhausen-backend:local}
+    depends_on:
+      database:
+        condition: service_healthy
     environment:
+      MUEHLHAUSEN_DB_HOST: database
+      # Whoever knows this code may leave notes in the village. Empty: nobody.
+      MUEHLHAUSEN_ADMIN_CODE: ${MUEHLHAUSEN_ADMIN_CODE:-}
       # How many players can be in the village at once.
       MUEHLHAUSEN_MAX_PLAYERS: ${MUEHLHAUSEN_MAX_PLAYERS:-50}
-    volumes:
-      - saves:/data
 
   # Browsers talk to this container only; it forwards the API to `backend`.
   frontend:
@@ -22,4 +42,4 @@ services:
       - "127.0.0.1:${MUEHLHAUSEN_PORT:-8080}:8080"
 
 volumes:
-  saves:
+  database:

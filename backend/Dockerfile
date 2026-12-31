@@ -36,9 +36,6 @@ COPY --from=build /build/extracted/spring-boot-loader/ ./
 COPY --from=build /build/extracted/snapshot-dependencies/ ./
 COPY --from=build /build/healthcheck/ ./healthcheck/
 COPY --from=build /build/extracted/application/ ./
-# Saved games. A volume belongs here, or they are gone with the container.
-RUN install -d -o 10001 -g 10001 /data
-ENV MUEHLHAUSEN_SAVE_DIR=/data
 USER 10001:10001
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --start-interval=2s --retries=3 \

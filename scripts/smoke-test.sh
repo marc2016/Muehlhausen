@@ -21,6 +21,8 @@ case "${1:-}" in
 esac
 
 export MUEHLHAUSEN_PORT="${SMOKE_PORT:-18080}"
+# Another port than a database for development has.
+export MUEHLHAUSEN_DB_PORT="${SMOKE_DB_PORT:-15432}"
 base="http://127.0.0.1:${MUEHLHAUSEN_PORT}"
 compose=(docker compose -p muehlhausen-smoke)
 work="$(mktemp -d)"
@@ -54,9 +56,12 @@ health() { docker inspect --format '{{.State.Health.Status}}' "$("${compose[@]}"
 "${compose[@]}" up --detach --wait "${build[@]}" || { failures=1; exit 1; }
 
 echo "Containers"
-for part in backend frontend; do
+for part in database backend frontend; do
   check "$part is healthy" "$(health "$part")" "healthy"
-  check "$part does not run as root" "$("${compose[@]}" exec -T "$part" id -u)" "[1-9][0-9]*"
+  # The database starts as root and gives that up for its own process.
+  if [[ "$part" != database ]]; then
+    check "$part does not run as root" "$("${compose[@]}" exec -T "$part" id -u)" "[1-9][0-9]*"
+  fi
 done
 check "the backend does not deliver the game" \
   "$("${compose[@]}" exec -T frontend curl -s -o /dev/null -w '%{http_code}' http://backend:8080/)" "404"
@@ -91,14 +96,14 @@ check "/api/play greets the player" "$(grep -ac '"type":"welcome"' <<<"$greeting
 echo "Saved games"
 save=(curl --silent --noproxy 127.0.0.1 --max-time 15 -H 'Save-Code: SMKETESTSMKETEST' "$base/api/save")
 check "a game can be saved" "$("${save[@]}" -X PUT -H 'Content-Type: application/json' -d '{"smoke":"yes"}' -o /dev/null -w '%{http_code}')" "204"
-"${compose[@]}" up --detach --wait --no-build --force-recreate backend >/dev/null 2>&1 || true
+"${compose[@]}" up --detach --wait --no-build --force-recreate database backend >/dev/null 2>&1 || true
 # The frontend may remember the old container's address for ten seconds.
 for _ in {1..15}; do
   kept="$("${save[@]}" || true)"
   if [[ "$kept" == '{"smoke"'* ]]; then break; fi
   sleep 1
 done
-check "it is still there in a new container" "$kept" '\{"smoke":"yes"\}'
+check "it is still there in new containers" "$kept" '\{"smoke":"yes"\}'
 
 echo "With the backend stopped"
 "${compose[@]}" stop backend >/dev/null 2>&1
