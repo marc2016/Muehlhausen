@@ -193,6 +193,22 @@ export function doorsOf(b: Building): number[] {
   if (b.ridge === 'front' && b.shape !== 'flat') return [w / 2]
   return b.doors === 2 ? [w / 2 - 13, w / 2 + 13] : [w * 0.32]
 }
+/** The glass door to the terrace, on the side of a house that faces its garden. */
+function terraceDoor(g: Ctx, x: number, y: number, sn: boolean) {
+  R(g, x - 10, y - 22, 20, 21, '#4a4540')
+  R(g, x - 9.5, y - 21.5, 19, 20.5, '#fbfaf5')
+  for (const s of [-8.5, 0.5]) {
+    R(g, x + s, y - 20.5, 8, 18.5, '#7fa9c0')
+    R(g, x + s, y - 20.5, 8, 4, '#b9d8e6')
+    R(g, x + s + 0.5, y - 14, 1, 11, '#a6cadb')
+    line(g, x + s + 2, y - 5, x + s + 6.5, y - 13, 0.5, '#d5e9f2')
+  }
+  R(g, x + 1, y - 11, 0.5, 3, '#6a6f78')
+  R(g, x - 11, y - 1, 22, 2, '#c4c0b6')
+  // An awning, rolled in.
+  R(g, x - 12, y - 25, 24, 3, sn ? '#fff' : '#e9e4d6')
+  R(g, x - 12, y - 22.5, 24, 0.5, '#8a8378')
+}
 export function house(
   b: Building,
   id: number,
@@ -263,15 +279,17 @@ export function house(
     for (let f = 1; f < b.floors; f++)
       R(g, ov, H - 5 - f * 23 + 1, w, 1, BRICK[b.wall]![0])
   doors.forEach((d, i) =>
-    entrance(
-      g,
-      ov + Math.round(d),
-      H - 1,
-      DOORS[(id + i * 2) % DOORS.length],
-      sn,
-    ),
+    b.back
+      ? terraceDoor(g, ov + Math.round(d), H - 1, sn)
+      : entrance(
+          g,
+          ov + Math.round(d),
+          H - 1,
+          DOORS[(id + i * 2) % DOORS.length],
+          sn,
+        ),
   )
-  if (advent && r(81) < 0.6)
+  if (advent && !b.back && r(81) < 0.6)
     for (const d of doors) wreath(g, ov + Math.round(d), H - 16)
   if (front) {
     if (gh > 24) pane(g, cx - 6, top + D + gh - 12, 12, 12, sn, shutter(3))
@@ -876,6 +894,95 @@ export const PROPS: Record<string, Draw> = {
       }
     R(g, -1, 0, 32, 3, sn ? '#fff' : '#5f6d5a')
     return [30, 19]
+  },
+  greenhouse(g: Ctx, _: Season, sn: boolean) {
+    R(g, 1, 12, 34, 20, '#a9cfd0')
+    R(g, 3, 20, 30, 11, '#5f9a4a')
+    for (let i = 0; i < 9; i++)
+      disc(
+        g,
+        5 + i * 3.3,
+        20 + (i % 3) * 2,
+        2,
+        3,
+        i % 2 ? '#4f8a3e' : '#7cb85a',
+      )
+    if (!sn)
+      for (let i = 0; i < 5; i++) R(g, 6 + i * 6, 22, 1.5, 1.5, '#d8402f')
+    R(g, 1, 12, 34, 20, 'rgba(205,235,238,.42)')
+    R(g, 0, 0, 36, 12, sn ? '#eef5fc' : '#c6e4e6')
+    line(g, 6, 10, 14, 2, 1, '#fff')
+    line(g, 24, 10, 32, 2, 1, '#fff')
+    for (let x = 0; x <= 36; x += 7) R(g, Math.min(x, 35), 0, 1, 32, '#eef2f0')
+    for (const y of [0, 11.5, 31]) R(g, 0, y, 36, 1, '#eef2f0')
+    R(g, 15, 14, 1, 18, '#8fa3a3')
+    R(g, 21, 14, 1, 18, '#8fa3a3')
+    return [36, 32]
+  },
+  compost(g: Ctx, _: Season, sn: boolean) {
+    R(g, 1, 3, 14, 12, '#4f3a26')
+    for (let i = 0; i < 12; i++)
+      R(
+        g,
+        2 + hash(i, 3) * 11,
+        2 + hash(i, 5) * 4,
+        2,
+        1,
+        i % 3 ? '#7a9a3c' : '#a9793f',
+      )
+    if (sn) R(g, 1, 2, 14, 3, '#fff')
+    for (let y = 6; y < 16; y += 3) {
+      R(g, 0, y, 16, 2, '#9a7146')
+      R(g, 0, y + 1.5, 16, 0.5, '#6b4528')
+    }
+    for (const x of [0, 14]) R(g, x, 3, 2, 14, '#7a5432')
+    return [16, 17]
+  },
+  raised_bed(g: Ctx, s: Season, sn: boolean) {
+    R(g, 0, 5, 20, 9, '#9a7146')
+    R(g, 0, 8, 20, 0.5, '#6b4528')
+    R(g, 0, 11, 20, 0.5, '#6b4528')
+    R(g, 1, 3, 18, 4, sn ? '#eef5fc' : '#5f3c26')
+    if (!sn)
+      for (let i = 0; i < 6; i++) {
+        disc(g, 3 + i * 2.8, 3.5, 1.8, 2.5, i % 2 ? '#58a045' : '#7cc24c')
+        if (s.fl && i % 2) R(g, 2.5 + i * 2.8, 2, 1, 1, s.fl[i % s.fl.length])
+      }
+    return [20, 14]
+  },
+  sandpit(g: Ctx, _: Season, sn: boolean) {
+    R(g, 0, 0, 28, 18, '#a8743f')
+    R(g, 0, 0, 28, 1, '#cf9a5e')
+    R(g, 2, 2, 24, 13, sn ? '#eef5fc' : '#ecd394')
+    if (!sn)
+      for (let i = 0; i < 30; i++)
+        R(g, 3 + hash(i, 1) * 22, 3 + hash(i, 2) * 11, 0.5, 0.5, '#c9a85e')
+    disc(g, 9, 8, 4, 2.5, sn ? '#fff' : '#f7e4b0')
+    R(g, 17, 6, 4, 4, '#d2432f')
+    R(g, 17, 6, 4, 1, '#f0705a')
+    R(g, 13, 11, 5, 1, '#2f63a8')
+    return [28, 18]
+  },
+  barbecue(g: Ctx, _: Season, sn: boolean) {
+    line(g, 5, 12, 2, 22, 1, '#3a3f49')
+    line(g, 9, 12, 12, 22, 1, '#3a3f49')
+    R(g, 7, 12, 1, 9, '#3a3f49')
+    disc(g, 7, 9, 6.5, 4.5, '#2b2f38')
+    disc(g, 7, 6.5, 6.5, 4, sn ? '#eef5fc' : '#454b58')
+    R(g, 1, 8.5, 12, 0.5, '#8a8f98')
+    R(g, 6, 1, 2, 1.5, '#c98f58')
+    disc(g, 12, 21, 1.5, 1.5, '#23262e')
+    return [15, 23]
+  },
+  loungers(g: Ctx, _: Season, sn: boolean) {
+    for (const x of [1, 17]) {
+      R(g, x, 4, 11, 20, '#8a5f38')
+      R(g, x + 1, 3, 9, 19, sn ? '#eef5fc' : '#3f7fb0')
+      for (let y = 6; y < 21 && !sn; y += 4) R(g, x + 1, y, 9, 1.5, '#f4f2ea')
+      R(g, x + 2, 3, 7, 3, '#fbfaf5')
+      for (const k of [0, 10]) R(g, x + k, 22, 1, 4, '#6b4528')
+    }
+    return [29, 26]
   },
   garden_shed(g: Ctx, _: Season, sn: boolean) {
     R(g, 2, 14, 30, 22, '#9a6a40')
