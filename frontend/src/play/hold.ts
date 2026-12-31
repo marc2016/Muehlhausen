@@ -115,8 +115,8 @@ export function openHold(
       (
         panel.querySelector<HTMLElement>(`.${side} [data-what="${what}"]`) ??
         panel.querySelector<HTMLElement>(`.${side} button`) ??
-        find('.notes-close')
-      ).focus()
+        panel.querySelector<HTMLElement>('button:enabled')
+      )?.focus()
   }
   for (const [selector, from] of [
     ['.hold-in', 'bag'],

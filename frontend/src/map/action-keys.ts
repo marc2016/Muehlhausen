@@ -36,16 +36,3 @@ export function showKey(button: HTMLElement, key: string) {
 /** Is this key meant for the browser, or only still held? */
 export const notForGame = (event: KeyboardEvent) =>
   event.repeat || event.ctrlKey || event.metaKey || event.altKey
-
-/** Lets a key press a button of the page. Returns a function that ends it. */
-export function shortcut(button: HTMLElement, key: string): () => void {
-  const onKey = (event: KeyboardEvent) => {
-    if (notForGame(event) || event.key.toUpperCase() !== key.toUpperCase())
-      return
-    // One that is hidden, such as the map in a house, does nothing.
-    if (button.checkVisibility()) button.click()
-  }
-  showKey(button, key)
-  addEventListener('keydown', onKey)
-  return () => removeEventListener('keydown', onKey)
-}

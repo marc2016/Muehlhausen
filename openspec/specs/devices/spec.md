@@ -39,7 +39,7 @@ With the binoculars the player SHALL look around further away with the keys for 
 - **THEN** the view moves to the right through a round frame, and returns to the figure when the binoculars are put down
 
 ### Requirement: Camera and album
-The camera SHALL take a picture of what is in front of the figure, and the bag SHALL show the newest 20 pictures with place and date. The player SHALL be able to look at them in large, download and delete them.
+The camera SHALL take a picture of what is in front of the figure, and the phone SHALL show the newest 20 pictures with place and date. The player SHALL be able to look at them in large, download and delete them.
 
 #### Scenario: Photograph a horse
 - **WHEN** a horse is in the frame and the player takes a picture

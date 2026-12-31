@@ -1,9 +1,8 @@
-import { showKey } from '../map/action-keys'
 import { addApp } from '../phone/apps'
 import { type Mode, sound } from './sound'
 
 const SPEAKER = 'M0 4h2v4H0zM2 3h1v6H2zM3 2h1v8H3zM4 1h1v10H4z'
-/** What the button shows for each choice. */
+/** What the app shows for each choice. */
 const FACES: Record<Mode, { text: string; path: string }> = {
   all: {
     text: 'Ton an',
@@ -19,47 +18,15 @@ const FACES: Record<Mode, { text: string; path: string }> = {
   },
 }
 
-/** Adds the button for all sound, effects only and silence; M does the same. */
-export function createSwitch(after: Element): () => void {
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.className = 'hud-sound'
-  showKey(button, 'M')
-  button.innerHTML =
-    '<svg viewBox="0 0 12 12" aria-hidden="true"><path/></svg><span></span>'
-  const show = () => {
-    const { text, path } = FACES[sound.mode]
-    button.querySelector('span')!.textContent = text
-    button.querySelector('path')!.setAttribute('d', path)
-  }
-  const next = () => {
-    sound.toggle()
-    show()
-  }
-  const onKey = (event: KeyboardEvent) => {
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
-    if (event.key === 'm' || event.key === 'M') next()
-  }
-  button.onclick = () => {
-    next()
-    // Otherwise the space bar would press it again.
-    button.blur()
-  }
-  // Text fields keep their keys to themselves.
-  addEventListener('keydown', onKey)
-  show()
-  after.after(button)
-  const removeApp = addApp({
+/** Adds the app for all sound, effects only and silence. */
+export const addSound = () =>
+  addApp({
     id: 'sound',
     colour: '#c05a86',
+    key: 'M',
     order: 7,
     label: () => FACES[sound.mode].text,
     icon: () => FACES[sound.mode].path,
-    run: next,
+    run: () => sound.toggle(),
     stays: true,
   })
-  return () => {
-    removeApp()
-    removeEventListener('keydown', onKey)
-  }
-}
