@@ -322,6 +322,10 @@ export class GameMap {
     this.deck = null
   }
 
+  /** Is it night on the map? */
+  get dark() {
+    return this.night
+  }
   setNight(night: boolean) {
     if (night === this.night) return
     this.night = night

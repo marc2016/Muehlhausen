@@ -9,7 +9,8 @@ interface Point {
   x: number
   y: number
 }
-export type InsectName = 'butterfly' | 'bee' | 'dragonfly'
+const NAMES = ['butterfly', 'bee', 'dragonfly', 'firefly'] as const
+export type InsectName = (typeof NAMES)[number]
 
 interface Insect extends Point {
   name: InsectName
@@ -34,24 +35,27 @@ const WINGS = {
   peacock: ['#c8401f', '#3a2a5a'],
   tip: ['#ffffff', '#f59a24'],
 } as const
-/** Which of them fly in a season. Nothing flies in winter. */
+/** Which of them fly in a season; fireflies at night, the others by day. */
 const FLYING: Record<
   SeasonName,
   { wings: (keyof typeof WINGS)[]; share: Record<InsectName, number> }
 > = {
   fruehling: {
     wings: ['brimstone', 'brimstone', 'tip', 'white', 'peacock'],
-    share: { butterfly: 10, bee: 7, dragonfly: 0 },
+    share: { butterfly: 10, bee: 7, dragonfly: 0, firefly: 0 },
   },
   sommer: {
     wings: ['white', 'white', 'blue', 'blue', 'peacock', 'brimstone'],
-    share: { butterfly: 14, bee: 9, dragonfly: 6 },
+    share: { butterfly: 14, bee: 9, dragonfly: 6, firefly: 16 },
   },
   herbst: {
     wings: ['peacock', 'white'],
-    share: { butterfly: 2, bee: 2, dragonfly: 1 },
+    share: { butterfly: 2, bee: 2, dragonfly: 1, firefly: 0 },
   },
-  winter: { wings: [], share: { butterfly: 0, bee: 0, dragonfly: 0 } },
+  winter: {
+    wings: [],
+    share: { butterfly: 0, bee: 0, dragonfly: 0, firefly: 0 },
+  },
 }
 /** Dandelion seeds in spring and summer, leaves in autumn; snow falls elsewhere. */
 const DRIFT: Record<
@@ -95,21 +99,24 @@ export class Insects {
     view: View,
     places: Places,
     man: Point,
+    dark = false,
   ) {
     const { share } = FLYING[season],
-      { insects } = this
+      { insects } = this,
+      flies = (name: InsectName) =>
+        (name === 'firefly') === dark ? share[name] : 0
     this.insects = insects.filter(
       (i) =>
-        share[i.name] > 0 &&
+        flies(i.name) > 0 &&
         i.x > view.x - 60 &&
         i.x < view.x + view.w + 60 &&
         i.y > view.y - 60 &&
         i.y < view.y + view.h + 60,
     )
-    for (const name of ['butterfly', 'bee', 'dragonfly'] as const) {
+    for (const name of NAMES) {
       const spots = name === 'dragonfly' ? places.water : places.flowers,
         // A single flower does not draw a crowd.
-        wanted = Math.min(share[name], Math.ceil(spots.length / 5)),
+        wanted = Math.min(flies(name), Math.ceil(spots.length / 5)),
         there = this.insects.filter((i) => i.name === name).length
       if (there < wanted)
         this.insects.push(this.insect(name, season, this.pick(spots)))
@@ -137,10 +144,12 @@ export class Insects {
           ? WINGS[this.pick(FLYING[season].wings)]
           : name === 'bee'
             ? ['#f0b428', '#3a2a1c']
-            : this.pick([
-                ['#3fb0e8', '#1f5a9c'],
-                ['#58c47a', '#1f6a4a'],
-              ] as const),
+            : name === 'firefly'
+              ? ['#e8ff7a', '#9ae84a']
+              : this.pick([
+                  ['#3fb0e8', '#1f5a9c'],
+                  ['#58c47a', '#1f6a4a'],
+                ] as const),
       x: at.x + (random() - 0.5) * 20,
       y: at.y + (random() - 0.5) * 20,
       goal: at,
@@ -171,7 +180,7 @@ export class Insects {
       i.rest =
         i.name === 'dragonfly' ? 0.4 + this.random() : 1 + this.random() * 4
     }
-    const speed = { butterfly: 20, bee: 34, dragonfly: 75 }[i.name],
+    const speed = { butterfly: 20, bee: 34, dragonfly: 75, firefly: 9 }[i.name],
       // Butterflies flutter, dragonflies fly straight.
       stray = i.name === 'dragonfly' ? 0 : i.name === 'bee' ? 12 : 22,
       way = Math.min(
@@ -209,7 +218,8 @@ export class Insects {
     }
   }
 
-  draw(dot: Dot) {
+  /** `glow` draws what shines, above the darkness. */
+  draw(dot: Dot, glow: Dot = dot) {
     const paint = (
       x: number,
       y: number,
@@ -223,6 +233,17 @@ export class Insects {
     for (const { name, colours, x, y: ground, height, time } of this.insects) {
       const y = ground - height,
         [a, b] = colours
+      if (name === 'firefly') {
+        // It lights up slowly and goes out again.
+        const light = Math.max(0, Math.sin(time * 1.9)) ** 0.6
+        if (light < 0.05) continue
+        const [halo, core] = [b, a].map((c) => parseInt(c.slice(1), 16))
+        glow(x - 2.5, y - 1.5, 6, 4, halo, light * 0.16)
+        glow(x - 1.5, y - 2.5, 4, 6, halo, light * 0.16)
+        glow(x - 0.5, y - 0.5, 2, 2, halo, light * 0.5)
+        glow(x, y, 1, 1, core, light)
+        continue
+      }
       paint(x - 1, ground, 2, 0.5, '#1a2040', 0.25)
       if (name === 'butterfly') {
         // The wings open and close, slowly while it sits.

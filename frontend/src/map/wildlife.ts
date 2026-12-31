@@ -1,142 +1,23 @@
-import { Animal, type Home } from './animals'
-import { type Canvas, type Ctx, disc, hash, R, type SeasonName } from './art'
-import { CROPS, type GameMap, M } from './map'
-import { type Car, sided } from './creatures'
+import type { Home } from './animals'
+import { type Ctx, disc, hash, line, R } from './art'
+import {
+  atWater,
+  Bird,
+  birdAt,
+  type BirdName,
+  Flyer,
+  flock,
+  Percher,
+  storksAreHere,
+} from './birds'
+import { type GameMap, M } from './map'
+import { sided } from './creatures'
 import { treeAt } from './flora'
-import type { Side, Walker } from './player'
+import type { Walker } from './player'
+import { EYE, type Point, Wild } from './wild'
 
-// Wild animals that are shy: birds, ducks, hares and squirrels.
-
-const EYE = '#1c1620'
-
-interface Point {
-  x: number
-  y: number
-}
-
-/** The colours of a bird: back, wing, belly, head, beak. */
-type Feathers = [string, string, string, string, string]
-
-export const BIRDS = {
-  sparrow: ['#9a6f48', '#6d4c30', '#d8c8ae', '#8a8078', '#4a4038'],
-  blackbird: ['#26242c', '#17161c', '#302e38', '#26242c', '#f0a020'],
-  robin: ['#8a7656', '#6e5c42', '#efe8da', '#e2662a', '#3a302a'],
-  tit: ['#7d9a4c', '#5a7fa8', '#f0d84a', '#20222c', '#20222c'],
-  crow: ['#22222c', '#14141c', '#2a2a36', '#22222c', '#3a3a44'],
-} satisfies Record<string, Feathers>
-export type BirdName = keyof typeof BIRDS
-
-type Pose = 'stand' | 'peck' | 'up' | 'down'
-
-function bird(name: BirdName, side: Side, pose: Pose): Canvas {
-  const [back, wing, belly, head, beak] = BIRDS[name],
-    big = name === 'crow' ? 1.6 : name === 'blackbird' ? 1.25 : 1,
-    flying = pose === 'up' || pose === 'down'
-  return sided(Math.ceil(10 * big), Math.ceil(9 * big), side, (g) => {
-    // Sizes are given for a sparrow, larger birds are drawn with more pixels.
-    const r = (x: number, y: number, w: number, h: number, c: string) =>
-      R(g, x * big, y * big, w * big + 0.25, h * big + 0.25, c)
-    const y = flying ? 3.5 : 3
-    r(0.5, y, 2, 1, wing)
-    r(2, y, 4, 2.5, back)
-    r(2.5, y + 1.5, 3.5, 1.5, belly)
-    if (!flying) {
-      r(3.5, 6, 0.5, 1.5, beak)
-      r(5, 6, 0.5, 1.5, beak)
-      r(2, y + 0.5, 2.5, 1, wing)
-    } else if (pose === 'up') r(2.5, 0.5, 2, 3.5, wing)
-    else r(2.5, 5, 2, 2.5, wing)
-    const hx = pose === 'peck' ? 6 : 5.5,
-      hy = pose === 'peck' ? 4.5 : y - 2
-    r(hx, hy, 2.5, 2.5, head)
-    if (name === 'tit') r(hx + 1, hy + 1, 1.5, 1, '#ffffff')
-    r(hx + 1.5, hy + 0.5, 0.5, 0.5, name === 'crow' ? '#8a8a98' : EYE)
-    if (pose === 'peck') r(hx + 1.5, hy + 2.5, 0.5, 1, beak)
-    else r(hx + 2.5, hy + 1, 1, 0.5, beak)
-  })
-}
-
-/** Animals that look only to the left or to the right, and that also fear cars. */
-abstract class Wild extends Animal {
-  protected override readonly reach: number = 0
-
-  override turn(dx: number) {
-    if (Math.abs(dx) > 0.05) this.side = dx < 0 ? 1 : 2
-  }
-  override update(seconds: number, man: Walker, car: Car | null = null) {
-    // The driver is not seen, only the car, which is larger and louder.
-    super.update(
-      seconds,
-      car && Math.abs(car.speed) > 5 ? (car as unknown as Walker) : man,
-    )
-  }
-}
-
-export class Bird extends Wild {
-  protected readonly wide = 1
-  protected readonly range = 5 * M
-  readonly name: BirdName
-  private up = 0
-  private away: Point | null = null
-  private time = 0
-
-  constructor(
-    map: GameMap,
-    random: () => number,
-    home: Point,
-    name: BirdName,
-    at: Point = home,
-  ) {
-    super(map, random, home, 0, at)
-    this.name = name
-    this.time = random() * 9
-  }
-  override get height() {
-    // On the ground it hops instead of walking.
-    return this.away
-      ? this.up
-      : this.step
-        ? Math.abs(Math.sin(this.time * 14)) * 1.5
-        : 0
-  }
-  get flying() {
-    return !!this.away
-  }
-  override allowed(x: number, y: number) {
-    return (
-      super.allowed(x, y) &&
-      this.map.edge(1, x, y) > 3 &&
-      this.map.edge(0, x, y) > 1
-    )
-  }
-  private get pose(): Pose {
-    if (this.away) return Math.floor(this.time * 11) % 2 ? 'up' : 'down'
-    return !this.goal && Math.floor(this.time * 2.6) % 5 < 2 ? 'peck' : 'stand'
-  }
-  look() {
-    return `${this.name}${this.side}${this.pose}`
-  }
-  draw() {
-    return bird(this.name, this.side, this.pose)
-  }
-  protected roam(seconds: number, man: Walker) {
-    this.time += seconds
-    if (
-      !this.away &&
-      this.distance(man) < (this.name === 'robin' ? 2.5 : 4.5) * M
-    ) {
-      const turn =
-        Math.atan2(this.y - man.y, this.x - man.x) + (this.random() - 0.5) * 1.2
-      this.away = { x: Math.cos(turn), y: Math.sin(turn) }
-      this.turn(this.away.x)
-    }
-    if (!this.away) return this.wander(16, seconds)
-    this.x += this.away.x * 95 * seconds
-    this.y += this.away.y * 60 * seconds
-    this.up += 46 * seconds
-    if (this.up > 170) this.gone = true
-  }
-}
+// Which wild animals live where, and those that are no birds. Hens are among them,
+// since they are out by day only and run away as well.
 
 export class Duck extends Wild {
   protected readonly wide = 4
@@ -213,11 +94,11 @@ export class Hare extends Wild {
       this.map.edge(0, x, y) > 2
     )
   }
-  private get pose() {
+  protected get pose() {
     if (this.goal) return this.frame % 2 ? 'long' : 'short'
     return this.rest % 4 < 1.6 ? 'up' : 'sit'
   }
-  override get height() {
+  override get height(): number {
     return this.pose === 'long' ? 2 : 0
   }
   look() {
@@ -272,6 +153,184 @@ function hare(g: Ctx, pose: 'long' | 'short' | 'up' | 'sit') {
   R(g, 10, y, 1, 5, m)
   R(g, 10.5, 5.5 + y, 0.5, 1, EYE)
   R(g, 11.5, 7 + y, 0.5, 0.5, '#d98a8a')
+}
+
+/** Runs away like a hare, but with a bushy tail. */
+export class Fox extends Hare {
+  override get height() {
+    return this.pose === 'long' ? 1 : 0
+  }
+  override look() {
+    return `fox${this.side}${this.pose}`
+  }
+  override draw() {
+    const { pose } = this
+    return sided(26, 17, this.side, (g) => fox(g, pose))
+  }
+}
+
+function fox(g: Ctx, pose: 'long' | 'short' | 'up' | 'sit') {
+  const m = '#d8692a',
+    d = '#a8481a',
+    w = '#fbf1e2',
+    k = '#2a2028'
+  if (pose === 'up') {
+    // Sitting, with the tail around its feet
+    disc(g, 10, 12, 4, 3.5, m)
+    R(g, 3, 13.5, 7, 2, d)
+    R(g, 2, 13.5, 2, 2, w)
+    R(g, 11, 7, 4, 8, m)
+    R(g, 13.5, 8, 1.5, 5, w)
+    R(g, 12, 14, 1, 2, k)
+    R(g, 14, 14, 1, 2, k)
+  } else {
+    const l = pose === 'long' ? 2 : 0
+    R(g, 8 - l, 12, 1.5, 4, k)
+    R(g, 10 - l / 2, 12, 1, 3.5, k)
+    R(g, 15 + l / 2, 12, 1, 3.5, k)
+    R(g, 17 + l, 12, 1.5, 4, k)
+    R(g, 7, 8, 11, 4.5, m)
+    R(g, 8, 12, 9, 0.5, w)
+    line(g, 6, 9, 2, 10 - l, 3, d)
+    line(g, 6, 8.5, 2.5, 9.5 - l, 2, m)
+    R(g, 0, 10 - l, 2.5, 2.5, w)
+  }
+  const x = pose === 'up' ? 11 : 16,
+    y = pose === 'up' ? 2 : 4.5
+  R(g, x, y + 1, 5, 4, m)
+  R(g, x, y - 1.5, 1.5, 2.5, k)
+  R(g, x + 3, y - 1.5, 1.5, 2.5, k)
+  R(g, x + 0.5, y - 0.5, 0.5, 1.5, m)
+  R(g, x + 3.5, y - 0.5, 0.5, 1.5, m)
+  R(g, x + 3, y + 3.5, 4, 1.5, w)
+  R(g, x + 5, y + 3, 2.5, 1, m)
+  R(g, x + 7, y + 3, 1, 1, k)
+  R(g, x + 3.5, y + 2, 0.5, 1, EYE)
+}
+
+/** Out at night. It does not run, it rolls up. */
+export class Hedgehog extends Wild {
+  protected readonly wide = 2
+  protected readonly range = 9 * M
+  private rolled = 0
+
+  private get pose() {
+    return this.rolled > 0 ? 'ball' : this.frame % 2 ? 'step' : 'stand'
+  }
+  look() {
+    return `hedgehog${this.side}${this.pose}`
+  }
+  draw() {
+    const { pose } = this
+    return sided(13, 9, this.side, (g) => hedgehog(g, pose))
+  }
+  protected roam(seconds: number, man: Walker) {
+    this.rolled -= seconds
+    if (this.distance(man) < 3 * M) {
+      this.rolled = 2.5
+      this.stop(1)
+    }
+    if (this.rolled <= 0) this.wander(9, seconds)
+  }
+}
+
+function hedgehog(g: Ctx, pose: 'ball' | 'step' | 'stand') {
+  const m = '#6a5240',
+    d = '#3f2f26',
+    tip = '#c8ae88',
+    ball = pose === 'ball'
+  disc(g, 5.5, 5, ball ? 4 : 5, 3.5, m)
+  for (let i = 0; i < 16; i++) {
+    const x = 1.5 + ((i * 2.3) % 8),
+      y = 2.5 + ((i * 1.7) % 4)
+    R(g, x, y, 0.5, 1, i % 2 ? d : tip)
+  }
+  if (ball) return
+  R(g, 9, 4.5, 2.5, 2.5, '#c49a70')
+  R(g, 11.5, 5.5, 0.5, 0.5, EYE)
+  R(g, 10, 5, 0.5, 0.5, EYE)
+  const s = pose === 'step' ? 1 : 0
+  R(g, 3 + s, 8, 1.5, 0.5, '#8a6a50')
+  R(g, 8 - s, 8, 1.5, 0.5, '#8a6a50')
+}
+
+const HENS = [
+  ['#b8622e', '#8a421c', '#6a2f14'],
+  ['#f4efe2', '#d2c8b4', '#ffffff'],
+  ['#4a4048', '#322a32', '#6a5a62'],
+  // The rooster
+  ['#c8541e', '#8a2f14', '#1f6a4a'],
+] as const
+const ROOSTER = 3
+
+/** Hens scratch in front of the barns and run aside, the rooster crows. */
+export class Hen extends Wild {
+  protected readonly wide = 2
+  protected readonly range = 8 * M
+  private time = 0
+
+  get rooster() {
+    return this.coat === ROOSTER
+  }
+  private get pose() {
+    if (this.goal) return this.frame % 2 ? 'step' : 'stand'
+    return Math.floor((this.time + this.coat) * 2.2) % 5 < 2 ? 'peck' : 'stand'
+  }
+  look() {
+    return `hen${this.coat}${this.side}${this.pose}`
+  }
+  draw() {
+    const { coat, pose } = this
+    return sided(15, 15, this.side, (g) => hen(g, coat, pose))
+  }
+  protected roam(seconds: number, man: Walker) {
+    this.time += seconds
+    const near = this.distance(man) < 2.5 * M
+    if (near) {
+      const a = Math.atan2(this.y - man.y, this.x - man.x)
+      for (const turn of [0, 0.7, -0.7, 1.4, -1.4]) {
+        const to = {
+          x: this.x + Math.cos(a + turn) * 20,
+          y: this.y + Math.sin(a + turn) * 20,
+        }
+        if (!this.allowed(to.x, to.y)) continue
+        this.goal = to
+        break
+      }
+    }
+    if (this.rooster && !this.words && this.random() < seconds / 25)
+      this.say('Kikeriki!', 2)
+    this.wander(near ? 55 : 14, seconds)
+  }
+}
+
+function hen(g: Ctx, coat: number, pose: 'peck' | 'step' | 'stand') {
+  const [m, d, t] = HENS[coat],
+    cock = coat === ROOSTER,
+    red = '#d8281f',
+    leg = '#e0a030',
+    s = pose === 'step' ? 1 : 0
+  R(g, 5 - s, 11, 0.5, 3, leg)
+  R(g, 8 + s, 11, 0.5, 3, leg)
+  R(g, 5 - s, 14, 1.5, 0.5, leg)
+  R(g, 8 + s, 14, 1.5, 0.5, leg)
+  disc(g, 6.5, 8.5, 4, 3, m)
+  if (cock) {
+    // The tail in a high arch
+    R(g, 0.5, 3, 2, 5, t)
+    R(g, 1.5, 2, 2, 5, '#2a8a5c')
+    R(g, 2.5, 4, 1.5, 4, d)
+  } else R(g, 1.5, 4.5, 2.5, 4, d)
+  R(g, 4, 7.5, 4, 2, d)
+  const x = pose === 'peck' ? 10.5 : 8.5,
+    y = pose === 'peck' ? 9 : cock ? 1.5 : 2.5
+  if (pose === 'peck') line(g, 8.5, 7, 10.5, 9, 2, cock ? '#e8a83a' : m)
+  else R(g, 8, y + 2, 3, 6 - y / 2, cock ? '#e8a83a' : m)
+  R(g, x, y, 3, 2.5, cock ? '#e8a83a' : m)
+  R(g, x, y - 1, cock ? 3 : 2, 1, red)
+  R(g, x + 2, y + 2, 1, cock ? 1.5 : 1, red)
+  R(g, x + 3, y + 1, 1, 0.5, leg)
+  R(g, x + 1.5, y + 0.5, 0.5, 0.5, EYE)
 }
 
 export class Squirrel extends Wild {
@@ -363,31 +422,6 @@ function squirrel(g: Ctx, pose: 'climb' | 'run' | 'leap' | 'sit') {
   R(g, 9, 6.5, 1, 1, '#7a4a20')
 }
 
-/** Which birds are where: many at the houses, crows on the fields. */
-export function birdAt(
-  cover: string,
-  homely: boolean,
-  season: SeasonName,
-  r: number,
-): BirdName {
-  if (cover in CROPS) return 'crow'
-  if (cover === 'forest')
-    return r < 0.4 ? 'blackbird' : r < 0.75 ? 'tit' : 'robin'
-  // Robins come to the houses when it is cold.
-  if (homely) {
-    if (r < (season === 'winter' ? 0.4 : 0.12)) return 'robin'
-    return r < 0.65 ? 'sparrow' : r < 0.82 ? 'tit' : 'blackbird'
-  }
-  return r < 0.25 ? 'crow' : r < 0.6 ? 'blackbird' : 'sparrow'
-}
-const FLOCK: Record<BirdName, number> = {
-  sparrow: 4,
-  crow: 3,
-  tit: 2,
-  blackbird: 1,
-  robin: 1,
-}
-
 /** The places of one kind of animal: one in some squares of a grid, if it may live there. */
 function scatter(
   map: GameMap,
@@ -414,33 +448,45 @@ function scatter(
 
 const zero = () => 0
 
+/** Where a bird can stand, whatever its kind. */
+const landing = (map: GameMap, { x, y }: Point) =>
+  new Bird(map, zero, { x, y }, 'crow').allowed(x, y)
+/** Trees in whose branches there is room, with a trunk to climb. */
+const TALL = ['oak', 'beech', 'chestnut', 'lime']
+
+/** All homes of wild animals. Who is there depends on the season and the time of day. */
 export function wildlife(map: GameMap): Home[] {
-  const birds = scatter(map, 18, 0.34, 131, (home, r) => {
-      if (!new Bird(map, zero, home, 'crow').allowed(home.x, home.y))
-        return null
-      const cover = map.cover(home.x, home.y)
+  const { world } = map,
+    flocks = scatter(map, 18, 0.42, 131, (home, r) => {
+      if (!landing(map, home)) return null
+      const cover = map.cover(home.x, home.y),
+        homely = map.homely(home.x / M, home.y / M)
       return {
         ...home,
-        make: (random) => {
-          const name = birdAt(
-              cover,
-              map.homely(home.x / M, home.y / M),
-              map.season,
-              r,
-            ),
-            flock: Bird[] = []
-          for (let n = 0; n < FLOCK[name]; n++) {
-            const at = {
-              x: home.x + n * (random() - 0.5) * 22,
-              y: home.y + n * (random() - 0.5) * 16,
-            }
-            const one = new Bird(map, random, home, name, at)
-            if (one.allowed(at.x, at.y)) flock.push(one)
-          }
-          return flock
-        },
+        make: (random) =>
+          flock(map, random, home, birdAt(cover, homely, map.season, r)),
       }
     }),
+    storks = scatter(map, 50, 0.5, 191, (home) =>
+      map.cover(home.x, home.y) === 'meadow' && landing(map, home)
+        ? {
+            ...home,
+            make: (random) =>
+              storksAreHere(map.season)
+                ? flock(map, random, home, 'stork')
+                : [],
+          }
+        : null,
+    ),
+    shore = scatter(map, 9, 0.16, 201, (home) =>
+      map.edge(0, home.x, home.y) < 26 && landing(map, home)
+        ? {
+            ...home,
+            make: (random) =>
+              flock(map, random, home, atWater(map.season, home)),
+          }
+        : null,
+    ),
     ducks = scatter(map, 5, 0.4, 141, (home) =>
       new Duck(map, zero, home, 0).allowed(home.x, home.y)
         ? {
@@ -460,16 +506,113 @@ export function wildlife(map: GameMap): Home[] {
         ? { ...home, make: (random) => [new Hare(map, random, home, 0)] }
         : null,
     ),
-    squirrels: Home[] = []
-  map.world.things.forEach(([kind, x, y], i) => {
-    if (kind !== 'tree' || hash(i, 3, 161) > 0.035) return
-    if (!['oak', 'beech', 'chestnut', 'lime'].includes(treeAt(map, x, y)))
-      return
+    foxes = scatter(map, 90, 0.5, 211, (home) =>
+      ['meadow', 'forest'].includes(map.cover(home.x, home.y)) &&
+      !map.homely(home.x / M, home.y / M) &&
+      new Fox(map, zero, home, 0).allowed(home.x, home.y)
+        ? { ...home, make: (random) => [new Fox(map, random, home, 0)] }
+        : null,
+    ),
+    hedgehogs = scatter(map, 26, 0.5, 221, (home) =>
+      map.homely(home.x / M, home.y / M) && landing(map, home)
+        ? {
+            ...home,
+            // They sleep through the winter.
+            make: (random) =>
+              map.dark && map.season !== 'winter'
+                ? [new Hedgehog(map, random, home, 0)]
+                : [],
+          }
+        : null,
+    ),
+    buzzards = scatter(map, 70, 0.5, 231, (home) =>
+      map.homely(home.x / M, home.y / M)
+        ? null
+        : {
+            ...home,
+            make: (random) =>
+              map.dark ? [] : [new Flyer(map, random, home, 'buzzard')],
+          },
+    ),
+    others: Home[] = []
+
+  world.things.forEach(([kind, x, y], i) => {
+    if (kind === 'stork_nest') {
+      const home = { x: x * M, y: y * M + 1 }
+      others.push({
+        ...home,
+        make: (random) =>
+          storksAreHere(map.season)
+            ? [new Percher(map, random, home, 'stork', 60)]
+            : [],
+      })
+    }
+    if (kind !== 'tree') return
+    const luck = hash(i, 3, 161)
+    if (luck > 0.075 || !TALL.includes(treeAt(map, x, y))) return
     const home = { x: x * M, y: y * M + 2 }
-    squirrels.push({
+    if (luck < 0.035)
+      others.push({
+        ...home,
+        make: (random) => [new Squirrel(map, random, home, 0)],
+      })
+    else {
+      const [name, seat]: [BirdName, number] =
+        luck < 0.055 ? ['owl', 40] : ['woodpecker', 12]
+      others.push({
+        ...home,
+        make: (random) =>
+          map.dark === (name === 'owl')
+            ? [new Percher(map, random, home, name, seat)]
+            : [],
+      })
+    }
+  })
+  world.buildings.forEach(({ form, x, y, w, h }, i) => {
+    const barn = form === 'scheune',
+      home = { x: (x + w / 2) * M, y: (y + h + 3) * M }
+    // Swallows nest at the barns and at some houses, and bats live there as well.
+    if (barn || hash(i, 1, 241) < 0.07)
+      others.push({
+        ...home,
+        make: (random) => {
+          const name = map.dark ? 'bat' : 'swallow',
+            here = map.dark
+              ? map.season !== 'winter'
+              : storksAreHere(map.season)
+          return Array.from(
+            { length: here ? 2 : 0 },
+            () => new Flyer(map, random, home, name),
+          )
+        },
+      })
+    if (!barn) return
+    others.push({
       ...home,
-      make: (random) => [new Squirrel(map, random, home, 0)],
+      make: (random) =>
+        map.dark
+          ? []
+          : [ROOSTER, 0, 1, 2, 0].flatMap((coat, n) => {
+              // Not every barn has a rooster, or they would never be quiet.
+              if (coat === ROOSTER && hash(i, 2, 241) > 0.6) return []
+              const at = {
+                  x: home.x + (random() - 0.5) * 60,
+                  y: home.y + n * 4 - 6,
+                },
+                one = new Hen(map, random, home, coat, at)
+              return one.allowed(at.x, at.y) ? [one] : []
+            }),
     })
   })
-  return [...birds, ...ducks, ...hares, ...squirrels]
+  return [
+    ...flocks,
+    ...storks,
+    ...shore,
+    ...ducks,
+    ...hares,
+    ...foxes,
+    ...hedgehogs,
+    ...buzzards,
+    ...others,
+  ]
 }
