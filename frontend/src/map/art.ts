@@ -264,6 +264,46 @@ export interface Tufts {
   light: number[]
 }
 
+/** A tuft around its middle: the light at each pixel, from -reach on, or NaN beside it. */
+interface Tuft {
+  reach: number
+  wide: number
+  shade: Float32Array
+}
+const SHAPES = 24
+const shapes = new Map<number, Tuft[]>()
+
+function shapesOf(size: number): Tuft[] {
+  let list = shapes.get(size)
+  if (list) return list
+  list = Array.from({ length: SHAPES }, (_, i) => {
+    const r = size * (0.72 + hash(i, 1, 33) * 0.3),
+      turn = hash(i, 2, 34) * 6.28,
+      reach = Math.ceil(r * 1.2),
+      wide = reach * 2,
+      shade = new Float32Array(wide * wide).fill(NaN)
+    for (let y = 0; y < wide; y++)
+      for (let x = 0; x < wide; x++) {
+        const dx = (x + 0.5 - reach) / r,
+          dy = (y + 0.5 - reach) / (r * 0.85),
+          d = Math.hypot(dx, dy),
+          // The tips of single leaves stick out.
+          leaf = Math.cos(Math.atan2(dy, dx) * 5 + turn),
+          edge = 0.92 + leaf * 0.2
+        if (d > edge) continue
+        // Light falls from the top left; between the leaves it is a little darker.
+        shade[y * wide + x] =
+          -dy * 0.3 -
+          dx * 0.12 +
+          (d > edge - 0.3 ? (dy > 0.1 ? -0.16 : 0.1) : 0) +
+          (d > 0.35 && leaf < -0.55 ? -0.13 : 0)
+      }
+    return { reach, wide, shade }
+  })
+  shapes.set(size, list)
+  return list
+}
+
 /**
  * Lays tufts of leaves over a box, all measures in pixels. The lower ones hang over
  * those above them. They depend only on the place, so boxes side by side fit together.
@@ -281,10 +321,11 @@ export function tufts(
   const of = new Int32Array(w * h).fill(-1),
     shade = new Float32Array(w * h),
     light: number[] = [],
+    list = shapesOf(size),
     down = size * 0.62,
-    rim = Math.ceil(size * 1.4)
+    rim = Math.ceil(size * 1.4) + 1
   for (
-    let row = Math.floor((y0 - rim) / down);
+    let row = Math.floor((y0 - rim) / down) - 1;
     row * down < y0 + h + rim;
     row++
   )
@@ -293,41 +334,32 @@ export function tufts(
       col * size < x0 + w + rim;
       col++
     ) {
-      const cx =
+      const cx = Math.round(
           (col + (row & 1) / 2 + (hash(col, row, seed + 31) - 0.5) * 0.7) *
-          size,
-        cy = (row + (hash(row, col, seed + 32) - 0.5) * 0.8) * down,
+            size,
+        ),
+        cy = Math.round((row + (hash(row, col, seed + 32) - 0.5) * 0.8) * down),
         l = lit(cx, cy)
       if (l === null) continue
-      const r = size * (0.72 + hash(col, row, seed + 33) * 0.3),
-        turn = hash(row, col, seed + 34) * 6.28,
-        n = light.push(l) - 1,
-        reach = Math.ceil(r * 1.2)
+      const tuft = list[Math.floor(hash(col, row, seed + 33) * SHAPES)],
+        left = cx - tuft.reach,
+        top = cy - tuft.reach,
+        n = light.push(l) - 1
       for (
-        let y = Math.max(y0, Math.floor(cy) - reach);
-        y < Math.min(y0 + h, cy + reach);
+        let y = Math.max(y0, top);
+        y < Math.min(y0 + h, top + tuft.wide);
         y++
       )
         for (
-          let x = Math.max(x0, Math.floor(cx) - reach);
-          x < Math.min(x0 + w, cx + reach);
+          let x = Math.max(x0, left);
+          x < Math.min(x0 + w, left + tuft.wide);
           x++
         ) {
-          const dx = (x + 0.5 - cx) / r,
-            dy = (y + 0.5 - cy) / (r * 0.85),
-            d = Math.hypot(dx, dy),
-            // The tips of single leaves stick out.
-            leaf = Math.cos(Math.atan2(dy, dx) * 5 + turn),
-            edge = 0.92 + leaf * 0.2
-          if (d > edge) continue
+          const value = tuft.shade[(y - top) * tuft.wide + x - left]
+          if (Number.isNaN(value)) continue
           const o = (y - y0) * w + x - x0
           of[o] = n
-          // Light falls from the top left; between the leaves it is a little darker.
-          shade[o] =
-            -dy * 0.3 -
-            dx * 0.12 +
-            (d > edge - 0.3 ? (dy > 0.1 ? -0.16 : 0.1) : 0) +
-            (d > 0.35 && leaf < -0.55 ? -0.13 : 0)
+          shade[o] = value
         }
     }
   return { of, shade, light }
@@ -355,9 +387,8 @@ export function blob(
     top = Math.min(...cs.map(([, y, r]) => y - r)),
     tall = Math.max(...cs.map(([, y, r]) => y + r)) - top,
     // Small bushes have smaller tufts than large trees.
-    size = Math.max(
-      4,
-      Math.min(9, 3 + Math.max(...cs.map((b) => b[2])) * 0.36),
+    size = Math.round(
+      Math.max(4, Math.min(9, 3 + Math.max(...cs.map((b) => b[2])) * 0.36)),
     ),
     W = c.width,
     lightAt = (X: number, Y: number) => {
