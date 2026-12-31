@@ -7,7 +7,7 @@ test('a player kicks the ball of a pitch, and one from the bag', async ({
 }) => {
   const errors = listen(page)
   await page.addInitScript(
-    (game) => localStorage.setItem('muehlhausen.game.1', JSON.stringify(game)),
+    (game) => localStorage.setItem('muehlhausen.game', JSON.stringify(game)),
     {
       revision: 0,
       finds: [],
@@ -19,7 +19,7 @@ test('a player kicks the ball of a pitch, and one from the bag', async ({
   )
   await start(page)
   const action = (name: string) =>
-    page.locator('.hud-action', { hasText: name })
+    page.locator('.pad button', { hasText: name })
   await expect(action('Schießen')).toBeVisible()
   // The ball in the middle is nobody's.
   await expect(action('Aufheben')).toHaveCount(0)
