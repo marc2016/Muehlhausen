@@ -790,6 +790,19 @@ canvas {
   border-radius: 0;
 }
 
+/* The player's passkeys. */
+.notes .passkeys li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.notes .passkeys li button {
+  margin-top: 0;
+}
+
 /* Below the zoom buttons, which stay in the corner. */
 .play .play-side {
   top: 134px;
