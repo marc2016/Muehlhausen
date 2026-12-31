@@ -1,0 +1,207 @@
+import type { Canvas } from '../map/art'
+import { EACH } from './spots'
+import { FINDS, picture, type Thing } from './things'
+
+/** What the bag shows. */
+export interface Contents {
+  carried: { gift: Thing; receiver: string; street: string } | null
+  /** How many of each kind were found. */
+  finds: number[]
+  errands: number
+  code: string
+}
+
+interface Actions {
+  contents(): Contents
+  giveBack(): void
+  /** Loads the game with this code and returns what to tell the player. */
+  open(code: string): Promise<string>
+}
+
+/** The bag, the way to go, questions and messages. They lie above the map. */
+export interface Panel {
+  /** Points the way: `angle` is in radians, 0 is to the right. */
+  way(text: string, metres: number, angle: number): void
+  ask(who: string, text: string, answer: (yes: boolean) => void): void
+  /** Takes the question away without an answer. */
+  unask(): void
+  say(text: string, thing?: Thing): void
+  /** Shows the bag anew if it is open. */
+  refresh(): void
+  remove(): void
+}
+
+function icon(thing: Thing): Canvas {
+  const from = picture(thing),
+    to = document.createElement('canvas') as Canvas
+  to.width = from.width
+  to.height = from.height
+  to.getContext('2d')!.drawImage(from, 0, 0)
+  to.className = 'play-icon'
+  to.style.width = `${from.width * 1.5}px`
+  to.setAttribute('aria-hidden', 'true')
+  return to
+}
+
+export function createPanel(actions: Actions): Panel {
+  const root = document.createElement('div')
+  root.className = 'play'
+  root.innerHTML = `
+    <div class="play-side">
+      <button type="button" class="play-open" aria-expanded="false">Tasche</button>
+      <div class="play-way" hidden>
+        <span class="play-arrow" aria-hidden="true"></span>
+        <span><span class="play-goal"></span><br><span class="play-far"></span></span>
+      </div>
+    </div>
+    <div class="play-ask" role="dialog" aria-labelledby="play-who" hidden>
+      <strong id="play-who"></strong>
+      <p></p>
+      <button type="button" class="play-yes">Mache ich</button>
+      <button type="button" class="play-no">Nicht jetzt</button>
+    </div>
+    <div class="play-say" role="status" hidden></div>
+    <div class="play-bag" role="dialog" aria-label="Tasche" hidden>
+      <div class="play-carried"></div>
+      <strong>Fundstücke</strong>
+      <ul></ul>
+      <p class="play-errands"></p>
+      <strong>Spielstand</strong>
+      <p>Mit diesem geheimen Code spielst du auf einem anderen Gerät weiter:</p>
+      <p class="play-code"></p>
+      <form>
+        <label>Anderen Code laden
+          <input name="code" autocomplete="off" spellcheck="false" maxlength="24" required>
+        </label>
+        <button>Laden</button>
+        <p role="status"></p>
+      </form>
+      <button type="button" class="play-close">Schließen</button>
+    </div>`
+  const get = <T extends HTMLElement>(selector: string) =>
+      root.querySelector<T>(selector)!,
+    bag = get('.play-bag'),
+    toggle = get('.play-open'),
+    way = get('.play-way'),
+    arrow = get('.play-arrow'),
+    question = get('.play-ask'),
+    message = get('.play-say'),
+    form = get<HTMLFormElement>('form'),
+    field = get<HTMLInputElement>('input')
+  let answer: ((yes: boolean) => void) | undefined
+  let silence: ReturnType<typeof setTimeout> | undefined
+
+  const fill = () => {
+    const { carried, finds, errands, code } = actions.contents(),
+      hands = get('.play-carried')
+    hands.replaceChildren()
+    if (carried) {
+      const text = document.createElement('span'),
+        back = document.createElement('button')
+      text.textContent = `${carried.gift.name} für ${carried.receiver}, ${carried.street}`
+      back.type = 'button'
+      back.textContent = 'Zurückgeben'
+      back.onclick = () => {
+        actions.giveBack()
+        fill()
+      }
+      hands.append(icon(carried.gift), text, back)
+    } else hands.textContent = 'Du trägst gerade nichts für andere.'
+    get('ul').replaceChildren(
+      ...FINDS.map((thing, kind) => {
+        const row = document.createElement('li'),
+          text = document.createElement('span')
+        row.classList.toggle('play-unknown', !finds[kind])
+        text.textContent = finds[kind]
+          ? `${thing.name} ${finds[kind]}/${EACH}`
+          : '???'
+        row.append(icon(thing), text)
+        return row
+      }),
+    )
+    get('.play-errands').textContent = `Erledigte Botengänge: ${errands}`
+    get('.play-code').textContent = code
+  }
+  const show = (open: boolean) => {
+    if (open) fill()
+    bag.hidden = !open
+    toggle.setAttribute('aria-expanded', String(open))
+  }
+  const reply = (yes: boolean) => {
+    const tell = answer
+    answer = undefined
+    question.hidden = true
+    tell?.(yes)
+  }
+  const onKey = (event: KeyboardEvent) => {
+    if (event.repeat) return
+    if (event.key === 'i' || event.key === 'I') show(!!bag.hidden)
+    else if (event.key === 'Escape') {
+      if (!bag.hidden) show(false)
+      else if (answer) reply(false)
+    } else if (
+      event.key === 'Enter' &&
+      answer &&
+      !(event.target instanceof HTMLButtonElement)
+    )
+      reply(true)
+  }
+  // Phaser listens on the window and would take the letters W, A, S and D.
+  for (const type of ['keydown', 'keyup'] as const)
+    field.addEventListener(type, (event) => {
+      event.stopPropagation()
+      if (event.key === 'Escape') field.blur()
+    })
+  // Otherwise the space bar or Enter would press a button again.
+  root.addEventListener('click', (event) => {
+    if (event.target instanceof HTMLButtonElement) event.target.blur()
+  })
+  toggle.onclick = () => show(!!bag.hidden)
+  get('.play-close').onclick = () => show(false)
+  get('.play-yes').onclick = () => reply(true)
+  get('.play-no').onclick = () => reply(false)
+  form.onsubmit = (event) => {
+    event.preventDefault()
+    const status = form.querySelector('p')!
+    status.textContent = 'Wird geladen ...'
+    void actions.open(field.value).then((text) => {
+      status.textContent = text
+      fill()
+    })
+  }
+  addEventListener('keydown', onKey)
+  document.body.append(root)
+
+  return {
+    way(text, metres, angle) {
+      way.hidden = false
+      get('.play-goal').textContent = text
+      get('.play-far').textContent = `${metres} m`
+      arrow.style.transform = `rotate(${angle}rad)`
+    },
+    ask(who, text, tell) {
+      get('#play-who').textContent = who
+      question.querySelector('p')!.textContent = text
+      answer = tell
+      question.hidden = false
+    },
+    unask() {
+      answer = undefined
+      question.hidden = true
+    },
+    say(text, thing) {
+      message.replaceChildren(...(thing ? [icon(thing)] : []), text)
+      message.hidden = false
+      clearTimeout(silence)
+      silence = setTimeout(() => (message.hidden = true), 5000)
+    },
+    refresh() {
+      if (!bag.hidden) fill()
+    },
+    remove() {
+      clearTimeout(silence)
+      removeEventListener('keydown', onKey)
+      root.remove()
+    },
+  }
+}

@@ -15,3 +15,10 @@ management:
     health:
       show-details: never
       show-components: never
+
+muehlhausen:
+  # How many players can be in the village at once.
+  max-players: ${MUEHLHAUSEN_MAX_PLAYERS:50}
+  # Where saved games are kept, and how many at most.
+  save-dir: ${MUEHLHAUSEN_SAVE_DIR:./saves}
+  max-saves: ${MUEHLHAUSEN_MAX_SAVES:10000}

@@ -155,6 +155,14 @@ function entrance(g: Ctx, x: number, y: number, c: string, sn: boolean) {
   R(g, x + 9.5, y - 15, 3, 3.5, '#d9dbde')
   R(g, x + 9.5, y - 14, 3, 0.5, '#7a7f88') // mat and letter box
 }
+/** The middle of each front door, in units from the left edge of the house. */
+export function doorsOf(b: Building): number[] {
+  const w = b.w * 8
+  if (b.door) return b.door.map((d) => d * 8)
+  if (b.wing) return []
+  if (b.ridge === 'front' && b.shape !== 'flat') return [w / 2]
+  return b.doors === 2 ? [w / 2 - 13, w / 2 + 13] : [w * 0.32]
+}
 export function house(b: Building, id: number, season: SeasonName) {
   const M_ = 8,
     w = b.w * M_,
@@ -189,15 +197,7 @@ export function house(b: Building, id: number, season: SeasonName) {
   R(g, ov, H - 5, w, 5, BRICK[b.wall] ? '#6f6a66' : '#8d8b88')
   R(g, ov, H - 5, w, 1, '#a5a29c')
   // Doors and windows, floor by floor.
-  const doors = b.door
-      ? b.door.map((d) => d * M_)
-      : b.wing
-        ? []
-        : front
-          ? [w / 2]
-          : b.doors === 2
-            ? [w / 2 - 13, w / 2 + 13]
-            : [w * 0.32],
+  const doors = doorsOf(b),
     gap = 24
   for (let f = 0; f < b.floors; f++) {
     const y = H - 24 - f * 23,

@@ -1,0 +1,149 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+
+import { P } from '../map/art'
+import { Connection } from './connection'
+import { lookOf, Others } from './others'
+
+class FakeSocket {
+  static readonly OPEN = 1
+  static all: FakeSocket[] = []
+  readyState = 0
+  sent: unknown[] = []
+  readonly url: string
+  onmessage?: (event: { data: string }) => void
+  onclose?: () => void
+
+  constructor(url: URL) {
+    this.url = url.href
+    FakeSocket.all.push(this)
+  }
+  send(text: string) {
+    this.sent.push(JSON.parse(text))
+  }
+  close() {
+    this.readyState = 3
+    this.onclose?.()
+  }
+  hear(message: unknown) {
+    this.readyState = 1
+    this.onmessage!({ data: JSON.stringify(message) })
+  }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  FakeSocket.all = []
+  vi.stubGlobal('WebSocket', FakeSocket)
+  vi.stubGlobal('location', { href: 'https://example.org/' })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+const at = (x: number) => ({ x, y: 5, side: 0 as const })
+
+test('sends where the player is, but not too often and only news', () => {
+  const connection = new Connection(vi.fn())
+  const [socket] = FakeSocket.all
+  expect(socket.url).toBe('wss://example.org/api/play')
+  connection.send(at(1))
+  socket.hear({ type: 'welcome', id: 7 })
+  connection.send(at(1.04))
+  connection.send(at(2))
+  vi.advanceTimersByTime(100)
+  connection.send(at(3))
+  vi.advanceTimersByTime(100)
+  connection.send(at(3))
+  expect(socket.sent).toEqual([
+    { type: 'move', ...at(1) },
+    { type: 'move', ...at(3) },
+  ])
+})
+
+test('passes on the players and ignores messages it does not know', () => {
+  const listen = vi.fn()
+  new Connection(listen)
+  const [socket] = FakeSocket.all,
+    players = [{ id: 7, ...at(1) }]
+  socket.hear({ type: 'welcome', id: 7 })
+  socket.hear({ type: 'weather' })
+  socket.hear({ type: 'players', players })
+  expect(listen.mock.calls).toEqual([[players, 7]])
+})
+
+test('comes back after the server was gone and says again where it is', () => {
+  const listen = vi.fn()
+  const connection = new Connection(listen)
+  FakeSocket.all[0].hear({ type: 'welcome', id: 7 })
+  connection.send(at(1))
+  FakeSocket.all[0].close()
+  expect(listen).toHaveBeenLastCalledWith(null, null)
+  vi.advanceTimersByTime(1000)
+  expect(FakeSocket.all).toHaveLength(2)
+  // Not reachable yet: the next try takes longer.
+  FakeSocket.all[1].close()
+  vi.advanceTimersByTime(1999)
+  expect(FakeSocket.all).toHaveLength(2)
+  vi.advanceTimersByTime(1)
+  FakeSocket.all[2].hear({ type: 'welcome', id: 9 })
+  connection.send(at(1))
+  expect(FakeSocket.all[2].sent).toEqual([{ type: 'move', ...at(1) }])
+})
+
+test('stays closed once the map is left', () => {
+  const connection = new Connection(vi.fn())
+  connection.close()
+  vi.advanceTimersByTime(60_000)
+  expect(FakeSocket.all).toHaveLength(1)
+})
+
+test('others walk evenly between two positions and then stand', () => {
+  const others = new Others()
+  others.receive(
+    [
+      { id: 1, ...at(100) },
+      { id: 2, ...at(0) },
+    ],
+    1,
+    1000,
+  )
+  others.receive(
+    [
+      { id: 1, ...at(100) },
+      { id: 2, ...at(8) },
+    ],
+    1,
+    1100,
+  )
+  expect([...others.at(1150).keys()]).toEqual([2])
+  const x = [1150, 1200, 1250, 1300].map((t) => others.at(t).get(2)!.x)
+  expect(x).toEqual([0, 4, 8, 8])
+  expect(others.at(1210).get(2)!.step).toBe(0)
+})
+
+test('after a rest, others do not rush ahead', () => {
+  const others = new Others()
+  others.receive([{ id: 2, ...at(0) }], 1, 0)
+  others.at(5000)
+  others.receive([{ id: 2, ...at(8) }], 1, 5000)
+  expect(others.at(5050).get(2)!.x).toBe(0)
+  expect(others.at(5100).get(2)!.x).toBe(4)
+  expect(others.at(5100).get(2)!.step).toBe(0)
+})
+
+test('whoever left is gone', () => {
+  const others = new Others()
+  others.receive([{ id: 2, ...at(0) }], 1, 0)
+  others.receive([], 1, 100)
+  expect(others.at(200).size).toBe(0)
+})
+
+test('nobody wears the clothes of the own figure', () => {
+  for (let id = 0; id < 60; id++) {
+    expect(lookOf(id)).toEqual(lookOf(id))
+    expect(lookOf(id).shirt).not.toBe(P.du.shirt)
+    expect(lookOf(id).scarf).toBeUndefined()
+  }
+})
