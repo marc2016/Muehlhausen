@@ -31,6 +31,7 @@ const state = (meter: Meter, other: Partial<State> = {}): State => ({
   things: 10,
   textures: 5,
   memory: 0,
+  kept: 90 * 1024 * 1024,
   webgl: true,
   screen: '800 x 600',
   zoom: '1 von 4',
@@ -132,6 +133,7 @@ test('puts errors of the program first', () => {
   const found = texts(smooth(), {
     webgl: false,
     memory: 1e9,
+    kept: 90 * 1024 * 1024,
     errors: { count: 2, last: 'Error: Oh' },
   })
   expect(found[0]).toBe('Fehler im Programm (2): Error: Oh')

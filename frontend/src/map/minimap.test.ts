@@ -11,17 +11,18 @@ const SIZE = 32
 /** Meadow with a wood in the south, a stream at x = 20 to 24 and a street at y = 8 to 12. */
 function village() {
   const metres = (value: (x: number, y: number) => number[]) => {
-    const data = new Uint8ClampedArray(SIZE * SIZE * 4)
+    const bytes = value(0, 0).length,
+      data = new Uint8ClampedArray(SIZE * SIZE * bytes)
     for (let y = 0; y < SIZE; y++)
       for (let x = 0; x < SIZE; x++)
         data.set(
           value(x + 0.5, y + 0.5).map((d) => 128 + d * 20),
-          (y * SIZE + x) * 4,
+          (y * SIZE + x) * bytes,
         )
     return data
   }
-  const land = new Uint8ClampedArray(SIZE * SIZE * 16)
-  for (let i = land.length / 4 / 2; i < land.length / 4; i++) land[i * 4] = 1
+  const land = new Uint8ClampedArray(SIZE * SIZE * 4)
+  land.fill(1, land.length / 2)
   const world = {
     width: SIZE,
     height: SIZE,
@@ -39,7 +40,7 @@ function village() {
   } as unknown as World
   return new GameMap(world, {
     land,
-    edges: metres((x, y) => [Math.abs(x - 22) - 2, Math.abs(y - 10) - 2, 6]),
+    edges: metres((x, y) => [Math.abs(x - 22) - 2, Math.abs(y - 10) - 2, 6, 0]),
     walks: metres(() => [6]),
     heights: new Uint8ClampedArray(0),
   })

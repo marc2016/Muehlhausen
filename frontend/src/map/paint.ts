@@ -1,0 +1,49 @@
+import type { Canvas, SeasonName } from './art'
+import { CHUNK, type GameMap, type MapImages, type World } from './map'
+import { standing } from './standing'
+
+/** From this step of the zoom on, what stands on the ground is drawn in large pieces. */
+export const WIDE = 4
+
+/** The ground itself, or what stands on it. */
+export type Layer = 'ground' | 'standing'
+
+/** A square of the village at one step of the zoom. */
+export interface Piece {
+  layer: Layer
+  /** Its place, counted in pieces of this size. */
+  u: number
+  v: number
+  coarse: number
+}
+
+/** The side of a piece in units: wide views need fewer, larger ones. */
+export const spanOf = (coarse: number) => CHUNK * Math.max(1, coarse / 2)
+
+export function paint(map: GameMap, { layer, u, v, coarse }: Piece): Canvas {
+  const span = spanOf(coarse)
+  return layer === 'ground'
+    ? map.ground(u * span, v * span, span, coarse)
+    : standing(map, u * span, v * span, span, coarse)
+}
+
+/** How the village looks now. */
+export interface Dress {
+  season: SeasonName
+  advent: boolean
+  /** Are the windows of the houses lit? */
+  lit: boolean
+}
+
+/** What the game tells the worker. */
+export type Order =
+  | { world: World; images: MapImages; dress: Dress }
+  | { dress: Dress }
+  | { id: number; piece: Piece }
+
+/** What the worker answers. */
+export interface Painted {
+  id: number
+  width: number
+  pixels: ArrayBuffer
+}

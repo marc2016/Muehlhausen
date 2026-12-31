@@ -9,6 +9,8 @@ export interface State extends Figures {
   textures: number
   /** Bytes of graphics memory for the drawn pictures. */
   memory: number
+  /** Bytes of the pictures and the map that the game keeps for later. */
+  kept: number
   webgl: boolean
   /** Pixels of the screen, such as "1170 x 2532". */
   screen: string
@@ -113,6 +115,7 @@ export function rows(state: State): [name: string, value: string][] {
       'Texturen',
       `${state.textures}, ${Math.round(state.memory / MB)} MB Grafikspeicher`,
     ],
+    ['Gemerkte Bilder', `${Math.round(state.kept / MB)} MB Arbeitsspeicher`],
     [
       'Bildschirm',
       `${state.screen}, ${state.webgl ? 'WebGL' : 'ohne WebGL'}, Zoom ${state.zoom}`,

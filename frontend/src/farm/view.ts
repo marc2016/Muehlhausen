@@ -122,10 +122,10 @@ export class FieldsView {
       const canvas = reduce(picture.canvas, coarse)
       let shown = this.bales.get(bale)
       if (shown?.canvas !== canvas) {
-        const key = this.store.take(canvas)
+        const key = this.store.share(canvas)
         const image = shown
-          ? shown.image.setTexture(key)
-          : this.scene.add.image(0, 0, key).setOrigin(0)
+          ? shown.image.setTexture(...key)
+          : this.scene.add.image(0, 0, ...key).setOrigin(0)
         if (shown) this.store.release(shown.canvas)
         this.bales.set(bale, (shown = { image, canvas }))
       }

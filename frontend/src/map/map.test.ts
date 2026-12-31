@@ -10,12 +10,13 @@ const SIZE = 32
 /** Meadow with a stream from x = 20 to 24, a street across it at y = 8 to 12. */
 function meadow(changes: Partial<World> = {}): GameMap {
   const distances = (value: (x: number, y: number) => number[]) => {
-    const data = new Uint8ClampedArray(SIZE * SIZE * 4)
+    const bytes = value(0, 0).length,
+      data = new Uint8ClampedArray(SIZE * SIZE * bytes)
     for (let y = 0; y < SIZE; y++)
       for (let x = 0; x < SIZE; x++)
         data.set(
           value(x + 0.5, y + 0.5).map((d) => 128 + d * 20),
-          (y * SIZE + x) * 4,
+          (y * SIZE + x) * bytes,
         )
     return data
   }
@@ -24,7 +25,7 @@ function meadow(changes: Partial<World> = {}): GameMap {
     heights = new Uint8ClampedArray(n * n * 4)
   for (let i = 0; i < n * n; i++) heights[i * 4] = Math.floor(i / n)
   const images: MapImages = {
-    land: new Uint8ClampedArray(SIZE * SIZE * 16),
+    land: new Uint8ClampedArray(SIZE * SIZE * 4),
     edges: distances((x, y) => [
       Math.abs(x - 22) - 2,
       Math.abs(y - 10) - 2,
