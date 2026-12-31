@@ -45,7 +45,10 @@ const FORM = `
 /** Is there anything to ask before the game can start? */
 export const mustAsk = () => !session.account?.hasAddress
 
-/** Asks who wants to play, and calls `entered` once they are signed in. */
+/**
+ * Asks who wants to play, and calls `entered` once they are signed in. Returns the
+ * window, so that the title can make room for it.
+ */
 export function openGate(entered: () => void, closed: () => void) {
   const close = () => {
     panel.remove()
@@ -129,4 +132,5 @@ export function openGate(entered: () => void, closed: () => void) {
   passkey.onclick = () => enter(signInWithPasskey)
   document.body.append(panel)
   turn(session.account ? 'address' : 'signIn')
+  return panel
 }

@@ -1,25 +1,55 @@
-import { type GameObjects, Scale, Scene, Scenes } from 'phaser'
+import {
+  type Cameras,
+  type GameObjects,
+  Scale,
+  Scene,
+  Scenes,
+  type Tweens,
+} from 'phaser'
 
 import { mustAsk, openGate } from './account/gate'
 import { session, whoPlays } from './account/account'
 import { fetchServerInfo, serverStatusText } from './server'
+import { artZoom, placeGate } from './title/plan'
+import { TitleVillage } from './title/village'
 
 /** The pixel font. Its grid is 8 pixels, so sizes are multiples of 8. */
 export const FONT = '"Press Start 2P"'
 
-/** The height of the meadow at the bottom, in pixels of the picture. */
-const MEADOW = 70
+/** The height of the two lines at the bottom, in pixels of the picture. */
+const TEXTS = 38
+/** Where the board with the way to start hangs below the upper edge of the sign. */
+const BOARD = 112
+/** The height of the sign in its picture, and how many milliseconds it slides. */
+const SIGN = 116
+const SLIDE = 450
+const DARK = '#2b2b3a'
+const LIGHT = '#fff6dc'
 /** Where the two chains start in the picture of the logo. */
 const CHAINS = [48, 222]
 
 /** The first scene: the logo of the game, its version and the server's state. */
 export class TitleScene extends Scene {
-  private lines: { text: GameObjects.Text; top: (height: number) => number }[] =
-    []
-  private meadow!: GameObjects.Rectangle
-  private edge!: GameObjects.Rectangle
+  private lines: {
+    text: GameObjects.Text
+    top: (height: number) => number
+    /** It keeps its own colour at night. */
+    own: boolean
+  }[] = []
+  private village!: TitleVillage
+  /** Everything in front of the village, with its own camera. */
+  private front!: GameObjects.Layer
+  private frontCamera!: Cameras.Scene2D.Camera
+  private board: GameObjects.Rectangle[] = []
+  /** The line on the board. */
+  private start!: GameObjects.Text
   private logo?: GameObjects.Image
   private chains: GameObjects.TileSprite[] = []
+  /** The window for signing in, while it is open. */
+  private gate?: HTMLElement
+  /** Where the sign is while it is not in its place, in pixels of the picture. */
+  private slid?: number
+  private slide?: Tweens.Tween
 
   constructor() {
     super('title')
@@ -31,24 +61,35 @@ export class TitleScene extends Scene {
 
   create() {
     this.cameras.main.setBackgroundColor(0x8fd3e8)
-    this.meadow = this.add.rectangle(0, 0, 1, MEADOW, 0x6aa84f).setOrigin(0)
-    this.edge = this.add.rectangle(0, 0, 1, 4, 0x4e8a3a).setOrigin(0)
+    this.village = new TitleVillage(this)
+    this.front = this.add.layer()
+    this.frontCamera = this.cameras.add()
+    this.cameras.main.ignore(this.front)
+    this.frontCamera.ignore(this.village.layer)
 
     this.lines = []
+    this.gate = undefined
+    this.slid = undefined
     this.chains = []
     this.logo = undefined
     if (this.textures.exists('logo')) this.hangLogo()
     else this.write((height) => this.signTop(height) + 50, 'Mühlhausen', 24)
-    this.write(
-      (height) => this.signTop(height) + 132,
+    // A board like those of the sign, so that the text can be read before the houses.
+    this.board = [0x3a2118, 0x8a4b20, 0xa8673a].map((colour) =>
+      this.add.rectangle(0, 0, 1, 1, colour).setOrigin(0),
+    )
+    this.front.add(this.board)
+    this.start = this.write(
+      (height) => this.signTop(height) + BOARD + 7,
       matchMedia('(pointer: coarse)').matches
         ? 'Zum Spielen tippen'
         : 'Zum Spielen Enter drücken',
       8,
+      LIGHT,
     )
-    this.write((height) => height - 48, `Version ${__APP_VERSION__}`, 8)
+    this.write((height) => height - 34, `Version ${__APP_VERSION__}`, 8)
     const status = this.write(
-      (height) => height - 28,
+      (height) => height - 18,
       'Verbinde mit Server ...',
       8,
     )
@@ -65,9 +106,10 @@ export class TitleScene extends Scene {
 
     this.layout()
     this.scale.on(Scale.Events.RESIZE, this.layout, this)
-    this.events.once(Scenes.Events.SHUTDOWN, () =>
-      this.scale.off(Scale.Events.RESIZE, this.layout, this),
-    )
+    this.events.once(Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Scale.Events.RESIZE, this.layout, this)
+      this.village.remove()
+    })
     let going = false
     const play = async () => {
       if (going) return
@@ -75,11 +117,26 @@ export class TitleScene extends Scene {
       const enter = () => this.scene.start('map')
       // Whoever is not signed in does that first. Without a server nobody has to.
       if ((await player) === 'offline' || !mustAsk()) enter()
-      else openGate(enter, () => (going = false))
+      else {
+        this.follow(
+          openGate(enter, () => {
+            going = false
+            this.follow()
+          }),
+        )
+      }
     }
     this.input.on('pointerup', play)
     this.input.keyboard?.on('keydown-ENTER', play)
     this.input.keyboard?.on('keydown-SPACE', play)
+  }
+
+  override update(_: number, delta: number) {
+    this.village.update(delta)
+    // On dark grass the texts are light.
+    const colour = this.village.night > 0.4 ? LIGHT : DARK
+    for (const { text, own } of this.lines)
+      if (!own && text.style.color !== colour) text.setColor(colour)
   }
 
   /** Hangs up the sign. Its chains go on to the top of the screen. */
@@ -91,23 +148,98 @@ export class TitleScene extends Scene {
       return this.add.tileSprite(0, 0, 6, 4, 'logo', `chain${i}`).setOrigin(0)
     })
     this.logo = this.add.image(0, 0, 'logo', '__BASE').setOrigin(0)
+    this.front.add([...this.chains, this.logo])
   }
 
-  /** The top of the sign, so that it and the line below it are centred in the sky. */
+  /** Makes room for the window and keeps it below the sign; without one, all is as before. */
+  private follow(gate?: HTMLElement) {
+    this.gate = gate
+    if (!gate) {
+      this.slideTo(this.restTop())
+      return
+    }
+    const place = () => this.placeGate(),
+      watcher = new ResizeObserver(() => {
+        // The window goes when the player enters or turns back.
+        if (gate.isConnected) return place()
+        watcher.disconnect()
+        window.visualViewport?.removeEventListener('resize', place)
+      })
+    // The form changes its height, and the keyboard of a phone takes room.
+    watcher.observe(gate)
+    window.visualViewport?.addEventListener('resize', place)
+    place()
+  }
+
+  private placeGate() {
+    const { gate } = this
+    if (!gate) return
+    const pixel = this.frontCamera.zoom / devicePixelRatio,
+      view = window.visualViewport,
+      // Whoever zooms into the page moves nothing.
+      height = view && view.scale < 1.01 ? view.height : innerHeight,
+      { sign, panel } = placeGate(
+        height,
+        this.restTop() * pixel,
+        SIGN * pixel,
+        gate.offsetHeight,
+      )
+    gate.style.top = `${panel}px`
+    gate.style.maxHeight = `${height - 24}px`
+    this.slideTo(sign / pixel)
+  }
+
+  private slideTo(to: number) {
+    this.slide?.stop()
+    const from = this.slid ?? this.restTop(),
+      still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    this.slide = this.tweens.addCounter({
+      from,
+      to,
+      duration: still ? 1 : SLIDE,
+      ease: 'Cubic.easeOut',
+      onUpdate: (tween) => {
+        this.slid = tween.getValue() ?? to
+        this.hang()
+      },
+      onComplete: () => {
+        this.slid = this.gate ? to : undefined
+        this.hang()
+      },
+    })
+  }
+
+  /** The top of the sign, so that it hangs in the middle of the sky if there is room. */
+  private restTop(height = this.scale.height / this.frontCamera.zoom) {
+    const { zoom } = this.cameras.main,
+      scale = zoom / this.frontCamera.zoom,
+      roofs = TitleVillage.roofs(height / scale, TEXTS / scale) * scale
+    return Math.max(8, Math.floor((roofs - BOARD - 22) / 2))
+  }
+
+  /** Where the top of the sign is now. */
   private signTop(height: number) {
-    return Math.max(0, Math.floor((height - MEADOW - 140) / 2))
+    return this.slid === undefined
+      ? this.restTop(height)
+      : Math.round(this.slid)
   }
 
   /** Adds a centred line; `top` gives its place for the height of the screen. */
-  private write(top: (height: number) => number, text: string, size: number) {
+  private write(
+    top: (height: number) => number,
+    text: string,
+    size: number,
+    own?: string,
+  ) {
     const line = this.add
       .text(0, 0, text, {
         fontFamily: FONT,
         fontSize: size,
-        color: '#2b2b3a',
+        color: own ?? DARK,
       })
       .setOrigin(0.5, 0)
-    this.lines.push({ text: line, top })
+    this.lines.push({ text: line, top, own: !!own })
+    this.front.add(line)
     return line
   }
 
@@ -115,13 +247,39 @@ export class TitleScene extends Scene {
   private layout() {
     const zoom = Math.max(
         1,
-        Math.floor(Math.min(this.scale.width / 300, this.scale.height / 240)),
+        Math.floor(Math.min(this.scale.width / 300, this.scale.height / 320)),
       ),
+      art = artZoom(this.scale.height, zoom)
+    this.cameras.main.setOrigin(0, 0).setZoom(art)
+    this.frontCamera
+      .setSize(this.scale.width, this.scale.height)
+      .setOrigin(0, 0)
+      .setZoom(zoom)
+    this.village.resize(this.scale.width / art, this.scale.height / art, {
+      w: (240 * zoom) / art,
+      h: (TEXTS * zoom) / art,
+    })
+    this.hang()
+    this.placeGate()
+  }
+
+  /** Puts the sign, its board and the texts in their places. */
+  private hang() {
+    const { zoom } = this.frontCamera,
       width = this.scale.width / zoom,
       height = this.scale.height / zoom
-    this.cameras.main.setOrigin(0, 0).setZoom(zoom)
-    this.meadow.setPosition(0, height - MEADOW).setSize(width, MEADOW)
-    this.edge.setPosition(0, height - MEADOW).setSize(width, 4)
+    this.board.forEach((part, i) => {
+      const w = 236 - i * 2 - (i > 1 ? 2 : 0),
+        h = 22 - i * 2 - (i > 1 ? 2 : 0)
+      part
+        .setPosition(
+          Math.floor((width - w) / 2),
+          this.signTop(height) + BOARD + (22 - h) / 2,
+        )
+        .setSize(w, h)
+        // Whoever signs in has started already.
+        .setVisible(!this.gate)
+    })
     if (this.logo) {
       const left = Math.floor((width - this.logo.width) / 2),
         top = this.signTop(height),
@@ -135,6 +293,7 @@ export class TitleScene extends Scene {
           .setVisible(links > 0),
       )
     }
+    this.start.setVisible(!this.gate)
     for (const { text, top } of this.lines)
       text.setPosition(Math.floor(width / 2), Math.floor(top(height)))
   }

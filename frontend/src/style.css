@@ -700,9 +700,26 @@ canvas {
 
 /* Signing in and the own account. */
 .gate {
+  /* The title sets the place from above, below its sign. */
   top: 50%;
   left: 50%;
-  transform: translate(-50%, -50%);
+  transform: translateX(-50%);
+  transition: top 0.45s ease-out;
+  animation: gate 0.45s ease-out;
+}
+
+@keyframes gate {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 60px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gate {
+    transition: none;
+    animation: none;
+  }
 }
 
 .notes form > h2,
