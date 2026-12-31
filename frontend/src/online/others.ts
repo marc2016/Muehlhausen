@@ -5,7 +5,7 @@ import type { Look } from '../map/art'
 import { fall, jump, jumping, SPEED, type Walker } from '../map/player'
 import { SPRINT } from '../map/stamina'
 import { wrap } from '../vehicles/drive'
-import type { Dressed, Player, Position, Ride } from './connection'
+import type { Dressed, HorseNews, Player, Position, Ride } from './connection'
 
 /** Others are shown this many milliseconds late, so that they move evenly. */
 const DELAY = 150
@@ -20,6 +20,7 @@ export interface Guest extends Walker {
   pose?: Pose
   /** The id of the driver with whom they ride along. */
   aboard?: number
+  horses?: HorseNews
 }
 
 interface Track {
@@ -109,10 +110,21 @@ export class Others {
       const track = this.tracks.get(id)
       if (track) track.heard.push({ ...at, time })
       else {
-        const { x, y, side, ride, gear, camp, pose, aboard } = at
+        const { x, y, side, ride, gear, camp, pose, aboard, horses } = at
         this.tracks.set(id, {
           heard: [{ ...at, time }],
-          walker: { x, y, side, ride, gear, camp, pose, aboard, step: 0 },
+          walker: {
+            x,
+            y,
+            side,
+            ride,
+            gear,
+            camp,
+            pose,
+            aboard,
+            horses,
+            step: 0,
+          },
         })
       }
     }
@@ -161,6 +173,7 @@ export class Others {
         camp: walker.camp,
         pose: walker.pose,
         aboard: walker.aboard,
+        horses: walker.horses,
       } = part > 0 ? to : from)
       walkers.set(id, walker)
     }

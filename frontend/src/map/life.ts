@@ -1,4 +1,4 @@
-import { Animal, type Home, homes } from './animals'
+import { Animal, type Home, Horse, homes } from './animals'
 import type { Canvas, Look } from './art'
 import { fewer } from './crowd'
 import { bubble, type Car, Creature, seenFrom } from './creatures'
@@ -59,6 +59,11 @@ export class Life {
   private passers: Passer[] = []
   /** Those who come from elsewhere, such as the postman. */
   visitors: Creature[] = []
+  /** Horses that somebody leads. */
+  led: Creature[] = []
+  /** Horses that are not on their pasture, and those of them that graze elsewhere. */
+  private readonly away = new Set<number>()
+  private readonly strays = new Map<number, Home>()
   /** What drives through the village by itself. */
   traffic: Car[] = []
   /** The time of year and the weather; the game keeps them up to date. */
@@ -102,6 +107,7 @@ export class Life {
       ...[...this.awake.values()].flat(),
       ...this.passers,
       ...this.visitors,
+      ...this.led,
     ]
   }
 
@@ -127,7 +133,16 @@ export class Life {
         this.late.delete(home)
       }
       if (far < AWAKE && !this.awake.has(home))
-        this.awake.set(home, home.make(this.random))
+        this.awake.set(
+          home,
+          home
+            .make(this.random)
+            .filter(
+              (c) =>
+                this.strays.get((c as Horse).id) === home ||
+                !(c instanceof Horse && this.away.has(c.id)),
+            ),
+        )
     }
     this.passers = this.passers.filter((p) => outside(view, p) < FAR * 1.5)
     // Whoever was sent somewhere since the last picture has looked already.
@@ -146,6 +161,54 @@ export class Life {
   /** The pictures of all who are awake, and of what they say. */
   view(): Item[] {
     return this.creatures.flatMap((c) => (c.gone ? [] : this.items(c)))
+  }
+
+  /** Takes a horse from wherever it grazes; it is up to others now where it is. */
+  take(id: number) {
+    this.away.add(id)
+    const stray = this.strays.get(id)
+    if (stray) {
+      this.homes.splice(this.homes.indexOf(stray), 1)
+      this.strays.delete(id)
+      this.awake.delete(stray)
+    }
+    for (const [home, there] of this.awake)
+      if (home.horses)
+        this.awake.set(
+          home,
+          there.filter((c) => (c as Horse).id !== id),
+        )
+  }
+
+  /** Lets a horse graze around a place in a meadow. */
+  graze(id: number, { x, y }: { x: number; y: number }) {
+    this.take(id)
+    const at = { x, y },
+      home: Home = {
+        ...at,
+        always: true,
+        make: (random) => [new Horse(this.map, random, at, id)],
+      }
+    this.strays.set(id, home)
+    this.homes.push(home)
+  }
+
+  /** The horse will be on its own pasture again. */
+  sendHome(id: number) {
+    this.take(id)
+    this.away.delete(id)
+  }
+
+  /** The place in a meadow nearest to a point where a horse can graze, if any is close. */
+  meadow(at: { x: number; y: number }): { x: number; y: number } | null {
+    for (let far = 0; far <= 32; far += 8)
+      for (let i = 0; i < (far ? 8 : 1); i++) {
+        const x = at.x + Math.cos((i / 4) * Math.PI) * far,
+          y = at.y + Math.sin((i / 4) * Math.PI) * far
+        if (new Horse(this.map, this.random, { x, y }, 0).allowed(x, y))
+          return { x, y }
+      }
+    return null
   }
 
   /** The nearest animal that the player can pet from here. */

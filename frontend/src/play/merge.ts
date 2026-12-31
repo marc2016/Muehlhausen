@@ -194,6 +194,25 @@ function mergeShop({
   }
 }
 
+/** Each horse is where it was taken last. */
+function mergeHorses(
+  { mine, theirs, base }: Copies<Game['horses']>,
+  newer: Newer,
+): Game['horses'] {
+  if (!mine && !theirs) return undefined
+  const all = Object.keys({ ...theirs, ...mine }).map(
+    (id) =>
+      [
+        id,
+        pick(
+          { mine: mine?.[id], theirs: theirs?.[id], base: base?.[id] },
+          newer,
+        ),
+      ] as const,
+  )
+  return Object.fromEntries(all.filter(([, place]) => place))
+}
+
 /** The same gully freed on both devices counts once. */
 function mergeGullies({
   mine,
@@ -245,6 +264,7 @@ const RULES: Rules = {
   rockets: mergeRockets,
   gullies: mergeGullies,
   jobs: counts,
+  horses: mergeHorses,
   flowers: counts,
   bouquet: pick,
 }

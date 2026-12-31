@@ -1,7 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import { hiddenDisplays, setDisplay } from './displays'
-import { addTile, allTiles } from './tiles'
 
 const kept = new Map<string, string>()
 beforeEach(() => {
@@ -27,19 +26,4 @@ test('a hidden display stays hidden until it is shown again', () => {
 test('unknown names in the browser do no harm', () => {
   kept.set('muehlhausen.hidden', 'radar,help')
   expect([...hiddenDisplays()]).toEqual(['help'])
-})
-
-test('tiles stand in their order and can be taken away', () => {
-  const tile = (order: number, label: string) => ({
-      order,
-      label: () => label,
-      icon: () => '',
-      run: () => {},
-    }),
-    removeB = addTile(tile(2, 'b')),
-    removeA = addTile(tile(1, 'a'))
-  expect(allTiles().map(({ label }) => label())).toEqual(['a', 'b'])
-  removeA()
-  expect(allTiles().map(({ label }) => label())).toEqual(['b'])
-  removeB()
 })

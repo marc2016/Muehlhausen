@@ -1,0 +1,256 @@
+import { type App, addApp, allApps, waiting } from './apps'
+import { icon, onPhone, phoneShown, putAway, setUp, tick } from './case'
+import { type Display, DISPLAYS, hiddenDisplays, setDisplay } from './displays'
+import { type Choice, choices, choose, chosen, MOST } from './quick'
+
+/** What the phone needs to know about the village. */
+export interface Village {
+  /** Where the player is, for the first screen. */
+  place(): string
+  time(): string
+  /** The height, the season and who is online. */
+  about(): string
+  /** Where the map data comes from, as HTML. */
+  credit: string
+}
+
+const PHONE = 'M2 0h8v12H2zM4 1v1h4V1zM3 3v6h6V3zM5 10v1h2v-1z'
+
+/** Hides on the page what the player does not want to see. */
+function apply(hidden: Set<Display>) {
+  for (const name of Object.keys(DISPLAYS) as Display[])
+    document.documentElement.classList.toggle(`no-${name}`, hidden.has(name))
+}
+
+const make = <K extends keyof HTMLElementTagNameMap>(
+  name: K,
+  className = '',
+  text = '',
+) => {
+  const it = document.createElement(name)
+  it.className = className
+  it.textContent = text
+  return it
+}
+
+/** A yellow sign with a number, which hides when there is nothing. */
+const badge = (parent: Element, n: number) => {
+  let it = parent.querySelector('b')
+  if (!it) parent.append((it = make('b', 'badge')))
+  it.textContent = n > 99 ? '99+' : `${n}`
+  it.hidden = !n
+}
+
+/** The picture of an app, or of a thing from the bag. */
+const face = ({ app, thing }: Pick<Choice, 'app' | 'thing'>) => {
+  const it = make('span', 'app-face')
+  if (thing) it.append(thing.picture())
+  else {
+    it.innerHTML = icon(app!.icon())
+    it.style.background = app!.colour
+  }
+  return it
+}
+
+/** A row with a name and a switch. */
+const toggle = (
+  label: string,
+  on: boolean,
+  change: (on: boolean) => boolean,
+) => {
+  const b = make('button')
+  b.type = 'button'
+  b.setAttribute('role', 'switch')
+  b.setAttribute('aria-checked', String(on))
+  b.append(make('span', '', label))
+  b.onclick = () => {
+    const next = b.getAttribute('aria-checked') !== 'true'
+    if (change(next)) b.setAttribute('aria-checked', String(next))
+  }
+  return b
+}
+
+/**
+ * The phone of the player: it holds everything that is not needed all the time. Puts its
+ * button into `side`, above the one of the bag, and the quick buttons below that.
+ */
+export function createPhone(side: Element, village: Village): () => void {
+  const button = make('button', 'phone-open'),
+    quick = make('div', 'quick')
+  button.type = 'button'
+  button.title = 'Handy (Taste P)'
+  button.setAttribute('aria-keyshortcuts', 'P')
+  button.innerHTML = `<span>Handy</span>${icon(PHONE)}`
+  side.prepend(button)
+  side.querySelector('.play-open')!.after(quick)
+
+  const start = (app: App) => {
+    app.run()
+    refresh()
+  }
+
+  const open = () => {
+    const wall = make('div', 'phone-wall'),
+      place = make('p', 'phone-clock'),
+      grid = make('div', 'phone-apps')
+    place.append(make('time', '', village.time()), village.place())
+    grid.append(
+      ...allApps().map((app) => {
+        const b = make('button', 'phone-app')
+        b.type = 'button'
+        b.dataset.app = app.id
+        const show = () => {
+          const it = face({ app })
+          badge(it, app.count?.() ?? 0)
+          b.replaceChildren(it, make('span', '', app.label()))
+        }
+        b.onclick = () => {
+          if (!app.stays) putAway()
+          start(app)
+          show()
+        }
+        show()
+        return b
+      }),
+    )
+    wall.append(place, grid)
+    onPhone('Handy', wall, undefined, true)
+  }
+
+  const settings = () => {
+    const box = make('div', 'phone-page'),
+      shows = make('div', 'switches'),
+      quicks = make('div', 'switches'),
+      hint = make('p'),
+      about = make('p', 'phone-about', village.about()),
+      credit = make('p', 'phone-about')
+    credit.innerHTML = village.credit
+    hint.setAttribute('role', 'status')
+    const tell = () =>
+      (hint.textContent = `Unter der Tasche ist Platz für ${MOST}. Gewählt: ${chosen().length}`)
+    tell()
+    quicks.append(
+      ...choices().map((choice) => {
+        const row = toggle(
+          choice.label,
+          chosen().includes(choice.id),
+          (shown) => {
+            const room = choose(choice.id, shown)
+            if (room) tell()
+            else
+              hint.textContent = `Mehr als ${MOST} passen nicht. Schalte zuerst einen anderen aus.`
+            refresh()
+            return room
+          },
+        )
+        row.prepend(face(choice))
+        return row
+      }),
+    )
+    const hidden = hiddenDisplays()
+    shows.append(
+      ...(Object.keys(DISPLAYS) as Display[]).map((name) =>
+        toggle(DISPLAYS[name], !hidden.has(name), (shown) => {
+          apply(setDisplay(name, shown))
+          return true
+        }),
+      ),
+    )
+    // Large screens have room for all displays.
+    const head = make('h3', 'switches-small', 'Anzeigen')
+    shows.classList.add('switches-small')
+    box.append(
+      make('h3', '', 'Schnellknöpfe'),
+      hint,
+      quicks,
+      head,
+      shows,
+      about,
+      credit,
+    )
+    onPhone('Optionen', box)
+  }
+
+  let drawn = ''
+  /** Shows what is new. A button stays the same as long as it means the same. */
+  const refresh = () => {
+    tick()
+    badge(button, waiting())
+    button.setAttribute(
+      'aria-label',
+      waiting() ? `Handy, ${waiting()} Neuigkeiten` : 'Handy',
+    )
+    const all = choices(),
+      shown = chosen().flatMap((id) => all.find((c) => c.id === id) ?? []),
+      now = JSON.stringify(shown.map(({ id, label }) => [id, label]))
+    if (now !== drawn) {
+      drawn = now
+      quick.replaceChildren(
+        ...shown.map((choice) => {
+          const b = make('button', 'quick-open')
+          b.type = 'button'
+          b.dataset.quick = choice.id
+          b.title = choice.label
+          b.append(face(choice), make('span', '', choice.label))
+          b.onclick = () => {
+            if (choice.thing) {
+              choice.thing.run()
+              refresh()
+            } else start(choice.app!)
+          }
+          return b
+        }),
+      )
+    }
+    // The texts on small screens leave room for them.
+    document.documentElement.style.setProperty('--quick', `${shown.length}`)
+    shown.forEach(({ app, thing }, i) => {
+      const b = quick.children[i]
+      if (thing) b.setAttribute('aria-pressed', String(thing.on()))
+      const n = app?.count?.() ?? 0
+      if (app?.count) badge(b, n)
+      b.setAttribute(
+        'aria-label',
+        `${(app?.label() ?? thing!.label) + (n ? `, ${n}` : '')}`,
+      )
+    })
+  }
+
+  const onKey = (event: KeyboardEvent) => {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+    const key = event.key.toLowerCase()
+    if (key === 'p') {
+      if (phoneShown()) putAway()
+      else open()
+    }
+    // The bag opens in the same place.
+    else if (['escape', 'q', 'i'].includes(key)) putAway()
+  }
+  button.onclick = () => {
+    // Otherwise the space bar would press it again later.
+    button.blur()
+    open()
+  }
+  addEventListener('keydown', onKey)
+  setUp(open, village.time)
+  const removeApp = addApp({
+      id: 'options',
+      order: 8,
+      label: () => 'Optionen',
+      icon: () =>
+        'M5 0h2v2h2V1h2v2h-1v2h2v2h-2v2h1v2H9v-1H7v2H5v-2H3v1H1V9h1V7H0V5h2V3H1V1h2v1h2zM5 4v1H4v2h1v1h2V7h1V5H7V4z',
+      colour: '#6c727e',
+      run: settings,
+    }),
+    timer = setInterval(refresh, 500)
+  apply(hiddenDisplays())
+  refresh()
+  return () => {
+    clearInterval(timer)
+    removeEventListener('keydown', onKey)
+    putAway()
+    removeApp()
+    button.remove()
+    quick.remove()
+  }
+}

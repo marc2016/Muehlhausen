@@ -1,5 +1,6 @@
 import { session, users } from '../account/account'
-import { addTile } from '../menu/tiles'
+import { addApp } from '../phone/apps'
+import { onPhone } from '../phone/case'
 import { sheet } from '../sheet'
 import { Chat, type ChatNews, left, LONGEST, type Message } from './chat'
 
@@ -35,8 +36,8 @@ const span = (className: string, text: string) => {
 }
 
 /**
- * Adds the ways into the chat: a button to `box` for large screens, a tile to the menu of
- * small ones, the Enter key and each new message. `say` sends a text and returns whether
+ * Adds the ways into the chat: a button to `box` for large screens, an app on
+ * the phone, the Enter key and each new message. `say` sends a text and returns whether
  * there was a connection; `freeze` lets go of all keys, because the game does not hear
  * when they come up while the player types.
  */
@@ -54,7 +55,9 @@ export function createChat(
     mayMute = session.account?.role !== 'player'
   let connected = false,
     sheetOpen: ReturnType<typeof sheet> | undefined,
-    removeTile: (() => void) | undefined,
+    removeApp: (() => void) | undefined,
+    /** Puts the phone with the chat away. */
+    leave = () => {},
     /** What the server has not confirmed yet. */
     sent = ''
   fresh.className = 'chat-new'
@@ -68,21 +71,12 @@ export function createChat(
   const count = (unread: number) => {
     chat.unread = unread
     way.textContent = title()
-    document.documentElement.classList.toggle('chat-missed', unread > 0)
   }
-  const fit = () =>
-    // The keyboard of a phone covers a part of the page without making it smaller.
-    sheetOpen?.panel.style.setProperty(
-      '--seen',
-      `${visualViewport?.height ?? innerHeight}px`,
-    )
 
-  const close = () => {
-    if (!sheetOpen) return
+  /** The phone shows something else, or nothing. */
+  const gone = () => {
     chat.draft = field().value
-    sheetOpen.panel.remove()
     sheetOpen = undefined
-    visualViewport?.removeEventListener('resize', fit)
   }
 
   /** What the player can do about the writer of a message. */
@@ -163,8 +157,7 @@ export function createChat(
       fresh.replaceChildren()
       sheetOpen = sheet(
         'Chat',
-        `<header><h2>Chat</h2><button type="button" class="notes-close" aria-label="Schließen"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h2v1h1v1h1v1h2V3h1V2h1V1h2v2h-1v1H9v1H8v2h1v1h1v1h1v2H9v-1H8V9H7V8H5v1H4v1H3v1H1V9h1V8h1V7h1V5H3V4H2V3H1z"/></svg></button></header>
-         <div class="chat-view" tabindex="0">
+        `<div class="chat-view" tabindex="0">
            <details class="chat-hidden"><summary></summary><div class="notes-row"></div></details>
            <p class="chat-none">Alle im Dorf lesen mit. Gespeichert wird nichts.</p>
            <ol role="log" aria-label="Nachrichten"></ol>
@@ -172,7 +165,7 @@ export function createChat(
          <div class="chat-choice"></div>
          <p class="notes-state" role="status"></p>
          <form><input maxlength="${LONGEST}" aria-label="Nachricht" placeholder="Nachricht an alle" autocomplete="off" enterkeyhint="send"><button>Senden</button></form>`,
-        close,
+        () => leave(),
       )
       const { panel, find } = sheetOpen
       panel.classList.add('chat')
@@ -181,7 +174,7 @@ export function createChat(
         event.preventDefault()
         const text = field().value.trim()
         // Enter opens the chat, so without a text it closes it.
-        if (!text) return close()
+        if (!text) return leave()
         if (!say(text)) return
         sent = text
         field().value = ''
@@ -189,14 +182,12 @@ export function createChat(
         find('.chat-view').scrollTop = find('.chat-view').scrollHeight
       }
       count(0)
-      document.body.append(panel)
-      visualViewport?.addEventListener('resize', fit)
-      fit()
+      panel.removeAttribute('role')
+      leave = onPhone('Chat', panel, gone)
       fill()
       find('.chat-view').scrollTop = find('.chat-view').scrollHeight
     }
     if (typing) field().focus()
-    else sheetOpen.find('.notes-close').focus()
   }
 
   /** Shows a new message over the map for a while. */
@@ -217,7 +208,8 @@ export function createChat(
       event.repeat ||
       // Something else has the key: a button, a field.
       event.target !== document.body ||
-      (!sheetOpen && document.querySelector('.notes, .stars, dialog[open]'))
+      (!sheetOpen &&
+        document.querySelector('.phone, .notes, .stars, dialog[open]'))
     )
       return
     event.preventDefault()
@@ -232,15 +224,18 @@ export function createChat(
       connected = now
       if (now) {
         box.append(way)
-        removeTile = addTile({
-          order: 2,
-          label: title,
+        removeApp = addApp({
+          id: 'chat',
+          order: 3,
+          label: () => 'Chat',
           icon: () => BUBBLE,
+          colour: '#4a8f3a',
+          count: () => chat.unread,
           run: () => open(),
         })
       } else {
         way.remove()
-        removeTile?.()
+        removeApp?.()
       }
       sheetOpen?.say(now ? '' : 'Gerade keine Verbindung zu den anderen.')
     },
@@ -268,9 +263,9 @@ export function createChat(
       }
     },
     remove() {
-      close()
+      leave()
       removeEventListener('keydown', onKey)
-      removeTile?.()
+      removeApp?.()
       way.remove()
       fresh.remove()
       count(0)

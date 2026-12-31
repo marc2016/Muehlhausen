@@ -8,7 +8,7 @@ test('the list below the bag shows tasks and leads to one', async ({
   const errors = listen(page)
   await start(page)
   const list = page.getByRole('dialog', { name: 'Aufgaben' }),
-    button = page.locator('.todo-open')
+    button = page.locator('[data-quick=todo]')
   const [bag, below] = await Promise.all([
     page.locator('.play-open').boundingBox(),
     button.boundingBox(),

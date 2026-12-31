@@ -21,11 +21,11 @@ for (const [width, height] of [
       const { left, right, top, bottom } = button.getBoundingClientRect()
       return [
         '.hud-map',
-        '.hud-menu',
+        '.phone-open',
         '.hud-help',
         '.hud-place',
         '.play-open',
-        '.todo-open',
+        '.quick-open',
         '.play-way',
         '.pad-r1',
       ].filter((name) => {
