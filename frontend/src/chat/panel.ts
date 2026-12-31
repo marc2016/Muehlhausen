@@ -20,9 +20,10 @@ export interface ChatView {
   remove(): void
 }
 
-const button = (text: string, run: () => void) => {
+const button = (text: string, run: () => void, icon = '') => {
   const b = document.createElement('button')
   b.type = 'button'
+  if (icon) b.dataset.icon = icon
   b.textContent = text
   b.onclick = run
   return b
@@ -48,10 +49,14 @@ export function createChat(
 ): ChatView {
   const chat = new Chat(),
     fresh = document.createElement('div'),
-    way = button('Chat', () => {
-      way.blur()
-      open()
-    }),
+    way = button(
+      'Chat',
+      () => {
+        way.blur()
+        open()
+      },
+      'chat',
+    ),
     mayMute = session.account?.role !== 'player'
   let connected = false,
     sheetOpen: ReturnType<typeof sheet> | undefined,
@@ -91,28 +96,36 @@ export function createChat(
     }
     choice.replaceChildren(
       span('', name),
-      button('Für mich ausblenden', () => {
-        chat.hide(account, name)
-        done()
-        fill()
-        tell(
-          `Du siehst nichts mehr von ${name}. Ganz oben machst du das rückgängig.`,
-        )
-      }),
+      button(
+        'Für mich ausblenden',
+        () => {
+          chat.hide(account, name)
+          done()
+          fill()
+          tell(
+            `Du siehst nichts mehr von ${name}. Ganz oben machst du das rückgängig.`,
+          )
+        },
+        'hidden',
+      ),
       ...(mayMute
         ? Object.entries(MUTES).map(([label, minutes]) =>
-            button(`${label} stumm`, async () => {
-              done()
-              const told = await users.mute(account, minutes).then(
-                () =>
-                  `${name} kann ${label} lang nicht schreiben. Aufheben geht im Admin-Bereich.`,
-                (error: Error) => error.message,
-              )
-              sheetOpen?.say(told)
-            }),
+            button(
+              `${label} stumm`,
+              async () => {
+                done()
+                const told = await users.mute(account, minutes).then(
+                  () =>
+                    `${name} kann ${label} lang nicht schreiben. Aufheben geht im Admin-Bereich.`,
+                  (error: Error) => error.message,
+                )
+                sheetOpen?.say(told)
+              },
+              'mute',
+            ),
           )
         : []),
-      button('Abbrechen', done),
+      button('Abbrechen', done, 'cross'),
     )
   }
 
@@ -127,10 +140,14 @@ export function createChat(
     find('.chat-hidden summary').textContent = `Ausgeblendet: ${others.length}`
     find('.chat-hidden div').replaceChildren(
       ...others.map(({ account, name }) =>
-        button(`${name} wieder zeigen`, () => {
-          chat.show(account)
-          fill()
-        }),
+        button(
+          `${name} wieder zeigen`,
+          () => {
+            chat.show(account)
+            fill()
+          },
+          'eye',
+        ),
       ),
     )
     find('.chat-none').hidden = !!messages.length
@@ -164,7 +181,7 @@ export function createChat(
          </div>
          <div class="chat-choice"></div>
          <p class="notes-state" role="status"></p>
-         <form><input maxlength="${LONGEST}" aria-label="Nachricht" placeholder="Nachricht an alle" autocomplete="off" enterkeyhint="send"><button>Senden</button></form>`,
+         <form><input maxlength="${LONGEST}" aria-label="Nachricht" placeholder="Nachricht an alle" autocomplete="off" enterkeyhint="send"><button data-icon="send">Senden</button></form>`,
         () => leave(),
       )
       const { panel, find } = sheetOpen
@@ -192,7 +209,7 @@ export function createChat(
 
   /** Shows a new message over the map for a while. */
   const announce = ({ account, name, text }: Message) => {
-    const b = button('', () => open())
+    const b = button('', () => open(), 'chat')
     b.dataset.account = String(account)
     const lines = document.createElement('div')
     lines.append(span('chat-name', name), ' ', text)
