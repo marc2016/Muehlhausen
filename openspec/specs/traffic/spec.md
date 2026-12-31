@@ -34,3 +34,14 @@ At a car that a villager drives the player SHALL be able to get in. The driver S
 #### Scenario: Others see it
 - **WHEN** a player drives such a car
 - **THEN** the other players see that player in it
+
+### Requirement: Cars and the winter service get along
+In winter cars SHALL drive around the vehicles that clear the streets, or wait for them. Those vehicles SHALL let cars in their way go first for a few seconds, and SHALL stop for a whistle nearby, except at a level crossing.
+
+#### Scenario: They meet at a junction
+- **WHEN** a car stands in the way of a snow plough
+- **THEN** the plough waits for some seconds, so that the car can drive on
+
+#### Scenario: Whistle at a plough
+- **WHEN** the player whistles near a snow plough
+- **THEN** it stands for a few seconds, then goes on and catches up with its timetable

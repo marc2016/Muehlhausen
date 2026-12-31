@@ -4,7 +4,7 @@ import type { Working } from '../farm/fields'
 import { type Canvas, hash, type Look, mk } from '../map/art'
 import type { Lamp } from '../map/darkness'
 import { type GameMap, M, type World } from '../map/map'
-import type { Trains } from '../map/trains'
+import type { Part as Moved } from '../map/trains'
 import { fits, type Walker } from '../map/player'
 import type { Ride } from '../online/connection'
 import type { Guest } from '../online/others'
@@ -571,8 +571,20 @@ export class Fleet implements Ground {
     if (v.load) carry(v, v.load)
   }
 
-  /** Pushes vehicles off the railway tracks; those of others move at theirs. */
-  makeWay(trains: Trains, seconds: number) {
+  /**
+   * Pushes vehicles out of the way of trains and the like; those of others
+   * move at theirs.
+   */
+  makeWay(
+    trains: {
+      aside(
+        parts: Moved[],
+        seconds: number,
+        free: (dx: number, dy: number) => boolean,
+      ): [number, number] | null
+    },
+    seconds: number,
+  ) {
     // What is pulled or carried moves with its vehicle.
     const taken = new Set(this.vehicles.flatMap((v) => [v.tows, v.load?.car]))
     for (const v of this.vehicles) {

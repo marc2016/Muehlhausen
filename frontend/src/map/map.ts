@@ -817,7 +817,8 @@ export class GameMap {
                     ? [38, 38, 44]
                     : [116, 116, 124]
           }
-          if (win && r > -13 && noise(x, y, 16, 51) > 0.45 + Math.abs(r) / 40)
+          // What else lies on the street in winter is in streetsnow.ts.
+          if (win && r > -5 && noise(x, y, 16, 51) > 0.45 + Math.abs(r) / 12)
             k = G[0]
         }
         if (!k && r < 2.4 && e < 0) {

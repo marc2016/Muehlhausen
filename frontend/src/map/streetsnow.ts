@@ -1,0 +1,379 @@
+import type { GameObjects, Scene } from 'phaser'
+
+import { type Canvas, hash, noise, raw, rgb, SEASONS } from './art'
+import type { VillageClock } from './calendar'
+import type { View } from './life'
+import { CHUNK, GameMap, M } from './map'
+import { GAP } from './rounds'
+import type { Service } from './service'
+import { snowfall } from './snow'
+import type { TextureStore } from './textures'
+import { PX } from './zoom'
+
+/** The salt keeps a street free for so many seconds. */
+export const SALT = 35
+/** After so many seconds of the hardest snow a street is white. */
+const FULL = 200
+/** The snowfall is looked at every so many seconds, for so long back. */
+const STEP = 2
+const BACK = 640
+
+/** How much snow has fallen lately, which follows from the clock. */
+export class Fallen {
+  private readonly clock: Pick<VillageClock, 'at' | 'setting'>
+  private setting = ''
+  /** The strength of the snow in each step of time. */
+  private readonly strength = new Map<number, number>()
+  /** How white a street is that was cleared so many steps ago. */
+  private table = new Float32Array(BACK / STEP + 1)
+  private last = NaN
+
+  constructor(clock: Pick<VillageClock, 'at' | 'setting'>) {
+    this.clock = clock
+  }
+
+  /** `time` is in seconds, as for the vehicles. */
+  update(time: number) {
+    const now = Math.floor(time / STEP),
+      setting = JSON.stringify(this.clock.setting)
+    if (now === this.last && setting === this.setting) return
+    if (setting !== this.setting) this.strength.clear()
+    this.last = now
+    this.setting = setting
+    let sum = 0
+    for (let back = 0; back < this.table.length; back++) {
+      this.table[back] = Math.min(1, sum / FULL)
+      const at = now - back
+      let s = this.strength.get(at)
+      if (s === undefined) {
+        const { season } = this.clock.setting,
+          clock = this.clock.at(at * STEP * 1000)
+        s = season ? snowfall(clock, season) : snowfall(clock)
+        this.strength.set(at, s)
+      }
+      sum += s * STEP
+    }
+    for (const at of this.strength.keys())
+      if (at <= now - this.table.length) this.strength.delete(at)
+  }
+
+  /** How white a street is, from 0 to 1, that was cleared `age` seconds ago. */
+  cover(age: number) {
+    const at = Math.max(0, age - SALT) / STEP,
+      i = Math.min(this.table.length - 2, Math.floor(at)),
+      t = Math.min(1, at - i)
+    return this.table[i] * (1 - t) + this.table[i + 1] * t
+  }
+}
+
+/** Streets that nobody clears are always about so white. */
+const UNCLEARED = 0.62
+/** Milliseconds between two pictures of a piece, near a vehicle and elsewhere. */
+const QUICK = 50
+const IDLE = 2000
+/** Milliseconds of each picture for pieces that only change slowly. */
+const BUDGET = 3
+/** The blade is so far in front of the point on the round. */
+const BLADE = 37
+/** So many times of clearing are kept for each place. */
+const PASSES = 3
+/** The wheels run so far beside the middle of a vehicle. */
+const WHEEL = 8
+
+const list = (tones: readonly string[]) => tones.map(rgb)
+const WHITE = list(SEASONS.winter.g),
+  SLUSH = list(['#b4c2d6', '#c6d3e4'])
+
+interface Tile {
+  /** How much snow each pixel needs to turn white, times 200; 0 is no street. */
+  needs: Uint8Array
+  /** Places on a grid of `side` squares: the times of the round when each is cleared. */
+  times: Float32Array
+  side: number
+  canvas: Canvas
+  image: GameObjects.Image
+  x: number
+  y: number
+  coarse: number
+  drawn: number
+  /** Was a vehicle near when it was drawn? */
+  busy: boolean
+}
+
+/** The snow on the streets, as pictures above the ground. */
+export class StreetSnow {
+  private readonly tiles = new Map<string, Tile | null>()
+  /** Which points of the round are near each piece of ground. */
+  private readonly near = new Map<string, number[]>()
+  private frame = 0
+  private readonly scene: Scene
+  private readonly store: TextureStore
+  private readonly map: GameMap
+  private readonly service: Service
+
+  constructor(
+    scene: Scene,
+    store: TextureStore,
+    map: GameMap,
+    service: Service,
+  ) {
+    this.scene = scene
+    this.store = store
+    this.map = map
+    this.service = service
+    const { x, y, length } = service.round
+    for (let i = 0; i < length; i++)
+      for (let v = Math.floor((y[i] - 48) / CHUNK); v * CHUNK < y[i] + 48; v++)
+        for (
+          let u = Math.floor((x[i] - 48) / CHUNK);
+          u * CHUNK < x[i] + 48;
+          u++
+        ) {
+          const key = `${u},${v}`,
+            at = this.near.get(key)
+          if (at) at.push(i)
+          else this.near.set(key, [i])
+        }
+  }
+
+  draw(view: View, coarse: number, fallen: Fallen, now: number) {
+    const until = performance.now() + BUDGET,
+      { map, tiles } = this,
+      border = ++this.frame % 4 === 0 ? 1 : 0,
+      u0 = Math.floor(view.x / CHUNK),
+      v0 = Math.floor(view.y / CHUNK),
+      u1 = Math.ceil((view.x + view.w) / CHUNK),
+      v1 = Math.ceil((view.y + view.h) / CHUNK)
+    let ahead = false
+    for (let v = v0 - border; v < v1 + border; v++)
+      for (let u = u0 - border; u < u1 + border; u++) {
+        if (u < 0 || v < 0 || u * CHUNK >= map.W * M || v * CHUNK >= map.H * M)
+          continue
+        const outside = u < u0 || v < v0 || u >= u1 || v >= v1,
+          key = `${u},${v},${coarse}`
+        let tile = tiles.get(key)
+        if (tile === undefined) {
+          // Those beside the view are made ready one by one.
+          if (outside ? ahead : performance.now() > until && coarse > 1)
+            continue
+          if (outside) ahead = true
+          tiles.set(key, (tile = this.make(u, v, coarse)))
+          if (tile) this.paint(tile, fallen, now)
+          continue
+        }
+        if (!tile || outside) continue
+        // Once more after the vehicle has left, so that nothing stays half cleared.
+        const busy = this.visited(tile),
+          since = now - tile.drawn
+        if (
+          since > (busy || tile.busy ? QUICK : IDLE) &&
+          (busy || tile.busy || performance.now() < until)
+        )
+          this.paint(tile, fallen, now)
+      }
+    const far = 2 * CHUNK
+    for (const [key, tile] of tiles) {
+      const [u, v, c] = key.split(',').map(Number)
+      if (
+        c !== coarse ||
+        u * CHUNK < view.x - far ||
+        v * CHUNK < view.y - far ||
+        u * CHUNK > view.x + view.w + far ||
+        v * CHUNK > view.y + view.h + far
+      ) {
+        if (tile) this.hide(tile)
+        tiles.delete(key)
+      }
+    }
+  }
+
+  /** Is a vehicle on this piece, or close to it? */
+  private visited({ x, y }: Tile) {
+    return this.service.vehicles.some(
+      ({ spot }) =>
+        spot.x > x - 60 &&
+        spot.y > y - 60 &&
+        spot.x < x + CHUNK + 60 &&
+        spot.y < y + CHUNK + 60,
+    )
+  }
+
+  clear() {
+    for (const tile of this.tiles.values()) if (tile) this.hide(tile)
+    this.tiles.clear()
+  }
+
+  private hide({ image, canvas }: Tile) {
+    image.destroy()
+    this.store.release(canvas)
+  }
+
+  /** Works out what does not change; null where there is no street. */
+  private make(u: number, v: number, coarse: number): Tile | null {
+    const { map } = this,
+      x0 = u * CHUNK,
+      y0 = v * CHUNK,
+      n = (CHUNK * PX) / coarse,
+      side = Math.min(CHUNK, n),
+      cell = CHUNK / side,
+      each = n / side,
+      needs = new Uint8Array(n * n),
+      times = new Float32Array(side * side * PASSES).fill(NaN),
+      rails = map.near(map.world.rails, x0, y0, CHUNK, CHUNK, 10),
+      points = this.near.get(`${u},${v}`) ?? []
+    let any = false
+    for (let j = 0; j < side; j++)
+      for (let i = 0; i < side; i++) {
+        const x = x0 + (i + 0.5) * cell,
+          y = y0 + (j + 0.5) * cell
+        if (map.edge(1, x, y) > 1.5) continue
+        if (rails.length && GameMap.along(rails, x, y)[0] < 10) continue
+        const track = this.passes(points, x, y, times, (j * side + i) * PASSES)
+        for (let b = 0; b < each; b++)
+          for (let a = 0; a < each; a++) {
+            const X = i * each + a,
+              Y = j * each + b,
+              px = x0 + ((X + 0.5) * coarse) / PX,
+              py = y0 + ((Y + 0.5) * coarse) / PX,
+              r = map.paved(px, py)
+            if (r > -0.4) continue
+            let need =
+              0.08 +
+              noise(px, py, 13, 61) * 0.5 +
+              noise(px, py, 4, 62) * 0.22 +
+              hash(px * 2, py * 2, 63) * 0.14
+            // It begins at the kerb and stays away longest where wheels run.
+            need *= Math.min(1, 0.35 - r * 0.07)
+            if (track) need += 0.22
+            needs[Y * n + X] = Math.max(1, Math.min(255, need * 200))
+            any = true
+          }
+      }
+    if (!any) return null
+    const [canvas] = raw(n, n)
+    canvas.w = canvas.h = CHUNK
+    const image = this.scene.add
+      .image(x0 * PX, y0 * PX, this.store.take(canvas))
+      .setOrigin(0)
+      .setScale(coarse)
+      .setDepth(-0.95)
+    return {
+      needs,
+      times,
+      side,
+      canvas,
+      image,
+      x: x0,
+      y: y0,
+      coarse,
+      drawn: 0,
+      busy: false,
+    }
+  }
+
+  /** Notes when a place is cleared. Returns whether wheels run over it. */
+  private passes(
+    points: number[],
+    x: number,
+    y: number,
+    times: Float32Array,
+    to: number,
+  ) {
+    const { round } = this.service
+    let count = 0,
+      before = -99,
+      best = 0,
+      track = false
+    for (const i of points) {
+      const dx = x - round.x[i],
+        dy = y - round.y[i]
+      if (dx * dx + dy * dy > 1200) continue
+      const c = Math.cos(round.angle[i]),
+        s = Math.sin(round.angle[i]),
+        along = dx * c + dy * s,
+        across = dy * c - dx * s
+      // To the right the snow is pushed as far as the kerb.
+      if (Math.abs(along) > GAP || across < -14 || across > 26) continue
+      const same = i - before < 12
+      if (same && Math.abs(along) >= best) continue
+      if (!same && count === PASSES) break
+      if (!same) count++
+      before = i
+      best = Math.abs(along)
+      if (Math.abs(Math.abs(across) - WHEEL) < 2) track = true
+      // The blade is slanted, and ahead of the point on the round.
+      const lead = (BLADE - across * 0.24 - along) / GAP,
+        j = Math.max(0, Math.min(round.length - 1, i - Math.round(lead)))
+      times[to + count - 1] = round.time[j]
+    }
+    return track
+  }
+
+  private paint(tile: Tile, fallen: Fallen, now: number) {
+    const { needs, times, side, canvas, coarse } = tile,
+      n = canvas.width,
+      each = n / side,
+      g = canvas.getContext('2d')!,
+      id = g.createImageData(n, n),
+      D = id.data,
+      { service } = this
+    tile.drawn = now
+    tile.busy = this.visited(tile)
+    for (let j = 0; j < side; j++)
+      for (let i = 0; i < side; i++) {
+        const cell = j * side + i,
+          first = needs[j * each * n + i * each]
+        if (!first && each === 1) continue
+        let age = Infinity
+        for (let k = 0; k < PASSES; k++) {
+          const at = times[cell * PASSES + k]
+          if (at === at) age = Math.min(age, service.age(at))
+        }
+        const known = age < Infinity,
+          cover = (known ? fallen.cover(age) : UNCLEARED) * 200,
+          wet = known ? Math.max(0, 1 - age / 60) : 0
+        for (let b = 0; b < each; b++)
+          for (let a = 0; a < each; a++) {
+            const X = i * each + a,
+              Y = j * each + b,
+              need = needs[Y * n + X],
+              o = (Y * n + X) * 4
+            if (!need) continue
+            if (cover > need) {
+              const h = hash(
+                  tile.x * PX + X * coarse,
+                  tile.y * PX + Y * coarse,
+                  4,
+                ),
+                deep = cover - need,
+                c =
+                  deep < 10
+                    ? SLUSH[h < 0.5 ? 0 : 1]
+                    : WHITE[h < 0.12 ? 1 : h > 0.95 ? 2 : 0]
+              D[o] = c[0]
+              D[o + 1] = c[1]
+              D[o + 2] = c[2]
+              D[o + 3] = deep < 5 ? 150 : 255
+            } else if (wet) {
+              // Wet asphalt with grains of salt
+              const salt =
+                age > 0.7 &&
+                hash(tile.x * PX + X * coarse, tile.y * PX + Y * coarse, 64) >
+                  0.93
+              if (salt) {
+                D[o] = D[o + 1] = 244
+                D[o + 2] = 255
+                D[o + 3] = 235 * Math.min(1, wet * 1.6)
+              } else {
+                D[o] = 24
+                D[o + 1] = 30
+                D[o + 2] = 52
+                D[o + 3] = 80 * Math.min(1, wet * 1.5)
+              }
+            }
+          }
+      }
+    g.putImageData(id, 0, 0)
+    tile.image.texture.source[0].update()
+  }
+}
