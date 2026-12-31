@@ -1,0 +1,163 @@
+import { beforeEach, expect, test } from 'vitest'
+
+import { GameMap, M, type MapImages, type World } from './map'
+import { type Walker, fits, walk } from './player'
+
+const SIZE = 32
+
+/** Meadow with a stream from x = 20 to 24, a street across it at y = 8 to 12. */
+function meadow(changes: Partial<World> = {}): GameMap {
+  const distances = (value: (x: number, y: number) => number[]) => {
+    const data = new Uint8ClampedArray(SIZE * SIZE * 4)
+    for (let y = 0; y < SIZE; y++)
+      for (let x = 0; x < SIZE; x++)
+        data.set(
+          value(x + 0.5, y + 0.5).map((d) => 128 + d * 20),
+          (y * SIZE + x) * 4,
+        )
+    return data
+  }
+  // One height for every four metres: a metre up for each step to the south.
+  const n = SIZE / 4 + 1,
+    heights = new Uint8ClampedArray(n * n * 4)
+  for (let i = 0; i < n * n; i++) heights[i * 4] = Math.floor(i / n)
+  const images: MapImages = {
+    land: new Uint8ClampedArray(SIZE * SIZE * 16),
+    edges: distances((x, y) => [
+      Math.abs(x - 22) - 2,
+      Math.abs(y - 10) - 2,
+      6,
+      0,
+    ]),
+    walks: distances(() => [6]),
+    heights,
+  }
+  return new GameMap(
+    {
+      width: SIZE,
+      height: SIZE,
+      lowest: 50,
+      start: { x: 5, y: 5 },
+      land: ['grass'],
+      buildings: [],
+      things: [],
+      barriers: [],
+      rails: [],
+      railBridges: [],
+      mainRoads: [],
+      throughRoads: [],
+      streets: {},
+      zebras: [],
+      lights: [],
+      drains: [],
+      pitches: [],
+      ...changes,
+    },
+    images,
+  )
+}
+
+let man: Walker
+beforeEach(() => {
+  man = { x: 5 * M, y: 5 * M, side: 0, step: 0 }
+})
+
+/** Walks for some seconds in the pictures of a running game. */
+function go(map: GameMap, dx: number, dy: number, seconds: number) {
+  for (let i = 0; i < seconds * 60; i++) walk(map, man, dx, dy, 1 / 60)
+}
+
+test('walks over open ground and shows the side it goes to', () => {
+  go(meadow(), 1, 0, 1)
+
+  expect(man.x).toBeCloseTo(5 * M + 78)
+  expect(man.y).toBe(5 * M)
+  expect(man.side).toBe(2)
+  walk(meadow(), man, 0, 0, 1 / 60)
+  expect(man.step).toBe(0)
+})
+
+test('is no faster on a diagonal', () => {
+  go(meadow(), 1, 1, 1)
+
+  expect(Math.hypot(man.x - 40, man.y - 40)).toBeCloseTo(78)
+})
+
+test('stops in front of a house and slides along its wall', () => {
+  const house = {
+    x: 10,
+    y: 2,
+    w: 6,
+    h: 5,
+    form: 'haus',
+    wall: 'rot',
+    roof: 'rot',
+    shape: 'gabled',
+    ridge: 'side',
+    floors: 1,
+  }
+  const map = meadow({ buildings: [house] })
+
+  go(map, 1, 0, 3)
+  expect(man.x).toBeLessThan(10 * M)
+  expect(man.x).toBeGreaterThan(9 * M)
+
+  go(map, 1, 1, 1)
+  expect(man.y).toBeGreaterThan(6 * M)
+})
+
+test.each([
+  ['a tree', { things: [['tree', 9, 5] as [string, number, number]] }],
+  [
+    'a fence',
+    {
+      barriers: [
+        [
+          'fence',
+          [
+            [9, 1],
+            [9, 7],
+          ],
+        ],
+      ] as World['barriers'],
+    },
+  ],
+])('stops at %s', (_name, changes) => {
+  go(meadow(changes), 1, 0, 3)
+
+  expect(man.x).toBeLessThan(9 * M)
+})
+
+test('stops at the water, but crosses it on the street', () => {
+  go(meadow(), 1, 0, 5)
+  expect(man.x).toBeLessThan(20.5 * M)
+
+  man = { x: 5 * M, y: 10 * M, side: 0, step: 0 }
+  go(meadow(), 1, 0, 2.5)
+  expect(man.x).toBeGreaterThan(24 * M)
+})
+
+test('does not leave the map', () => {
+  go(meadow(), -1, -1, 5)
+
+  expect(man.x).toBeGreaterThanOrEqual(0)
+  expect(man.y).toBeGreaterThanOrEqual(0)
+  expect(fits(meadow(), -1, 40)).toBe(false)
+})
+
+test('names the nearest street and the height of the place', () => {
+  const map = meadow({
+    streets: {
+      Mühlenweg: [
+        [
+          [0, 10],
+          [32, 10],
+        ],
+      ],
+    },
+  })
+
+  expect(map.street(5 * M, 12 * M)).toBe('Mühlenweg')
+  expect(map.street(5 * M, 25 * M)).toBe('')
+  expect(map.height(5 * M, 10 * M)).toBeCloseTo(52.5)
+})

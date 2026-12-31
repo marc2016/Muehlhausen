@@ -1,0 +1,128 @@
+"""Checks of the finished map: python3 -m unittest discover tools/map"""
+
+import hashlib
+import unittest
+
+import numpy as np
+import shapely
+from PIL import Image
+from shapely.geometry import LineString, Point
+
+import build_map
+from area import HEIGHT, WIDTH
+
+
+def digest():
+    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(build_map.OUT.iterdir())}
+
+
+class MapTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.committed = digest()
+        cls.map = build_map.build()
+
+    def test_committed_map_is_up_to_date(self):
+        self.assertEqual(self.committed, digest())
+
+    def test_every_street_is_reachable_by_car(self):
+        seen = self.map["seen"]
+        drivable = build_map.PAVED | {"service", "track"}
+        missing = []
+        for g, p in build_map.load("segment"):
+            if p["subtype"] != "road" or p["class"] not in drivable or not p.get("name"):
+                continue
+            for line in getattr(g, "geoms", [g]):
+                points = [line.interpolate(d) for d in range(0, int(line.length) + 1, 2)]
+                inside = [q for q in points if 4 < q.x < WIDTH - 4 and 4 < q.y < HEIGHT - 4]
+                hit = sum(seen[int(q.y) - 2:int(q.y) + 2, int(q.x) - 2:int(q.x) + 2].any() for q in inside)
+                if len(inside) > 5 and hit / len(inside) < 0.95:
+                    missing.append((p["name"], p["class"], int(hit), len(inside)))
+        # Lise-Meitner-Straße joins the other streets only south of the map.
+        self.assertEqual({"Lise-Meitner-Straße"}, {m[0] for m in missing})
+
+    def test_streets_are_free_of_obstacles(self):
+        road = np.isin(self.map["ground"], list(build_map.ROAD))
+        self.assertFalse((road & self.map["taken"]).any())
+        for b in self.map["world"]["buildings"]:
+            self.assertFalse(road[b["y"]:b["y"] + b["h"], b["x"]:b["x"] + b["w"]].any(), b)
+        firm = [t for t in self.map["world"]["things"] if t[0] not in ("bush", "reeds", "car")]
+        self.assertEqual([], [t for t in firm if road[int(t[2] - 0.1), int(t[1])]])
+        for kind, line in self.map["world"]["barriers"]:
+            for a, b in zip(line, line[1:]):
+                for t in np.linspace(0, 1, 9):
+                    x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+                    self.assertFalse(road[int(y), int(x)], (kind, a, b))
+
+    def test_aerial_facts_are_on_the_map(self):
+        facts = build_map.aerial_facts()
+        roofs = {b["roof"] for b in self.map["world"]["buildings"]}
+        self.assertLessEqual(set(facts["roofs"].values()), roofs)
+        self.assertGreater(sum("solar" in b for b in self.map["world"]["buildings"]), 80)
+
+    def test_street_signs_name_streets_nearby(self):
+        streets = self.map["world"]["streets"]
+        signs = [t for t in self.map["world"]["things"] if t[0] == "street_sign"]
+        self.assertGreater(len(signs), 25)
+        for _, x, y, names in signs:
+            for name in names:
+                self.assertLess(min(LineString(l).distance(Point(x, y)) for l in streets[name] if len(l) > 1), 25, name)
+
+    def test_doors_are_free_and_have_a_path(self):
+        world, taken = self.map["world"], self.map["taken"]
+        walks = np.array(Image.open(build_map.OUT / "walks.png"))
+        lonely = 0
+        for b in world["buildings"]:
+            if b["form"] != "haus" or b.get("wing"):
+                continue
+            for door in build_map.doors_of(b):
+                x, y = b["x"] + door, b["y"] + b["h"]
+                if not (1 < x < WIDTH - 1 and y < HEIGHT - 4):
+                    continue
+                self.assertFalse(taken[y, int(x)], b)
+                self.assertEqual([], [t for t in world["things"] if abs(t[1] - x) < 0.9 and 0 < t[2] - y < 2.5], b)
+                lonely += walks[y:y + 3, int(x) - 1:int(x) + 2].min() > 128 and self.map["ground"][y, int(x)] == build_map.G["lawn"]
+        self.assertLess(lonely, 10)
+
+    def test_fences_do_not_cross(self):
+        lines = [LineString(line) for _, line in self.map["world"]["barriers"]]
+        tree = shapely.STRtree(lines)
+        self.assertEqual([], [line.wkt for i, line in enumerate(lines) for j in tree.query(line) if i < j and line.crosses(lines[j])])
+
+    def test_traffic_lights_take_turns(self):
+        lights = [t for t in self.map["world"]["things"] if t[0] == "traffic_light"]
+        # The railway bridge has one on each side, the junction with the Werler Straße four.
+        bridge = sorted((t for t in lights if t[1] > 700), key=lambda t: t[2])
+        self.assertEqual([0, 1], [t[3] for t in bridge])
+        self.assertEqual([0, 0, 1, 1], sorted(t[3] for t in lights if t[1] < 100))
+
+    def test_player_starts_on_a_pavement(self):
+        start = self.map["world"]["start"]
+        self.assertEqual(build_map.G["sidewalk"], self.map["ground"][start["y"], start["x"]])
+
+    def test_no_trees_on_sports_grounds(self):
+        pitch = self.map["ground"] == build_map.G["pitch"]
+        self.assertEqual([], [t for t in self.map["world"]["things"] if pitch[int(t[2]) - 1:int(t[2]) + 1, int(t[1])].all()])
+
+    def test_nothing_stands_on_the_railway(self):
+        rails = [LineString(r) for r in self.map["world"]["rails"]]
+        self.assertEqual([], [t for t in self.map["world"]["things"] if min(r.distance(Point(t[1], t[2])) for r in rails) < 3])
+
+    def test_heights(self):
+        image = np.array(Image.open(build_map.OUT / "height.png")).astype(float)
+        height = build_map.LOW + image[..., 0] + image[..., 1] / 256
+        self.assertEqual((HEIGHT // 4 + 1, WIDTH // 4 + 1), height.shape)
+        # The village lies in a hollow between the Hellweg in the south and the hill in the east.
+        self.assertGreater(height[-1].mean(), height[0].mean() + 25)
+        self.assertLess(abs(np.diff(height, axis=0)).max(), 2)
+
+    def test_parked_cars_leave_the_streets_free(self):
+        streets = [g.buffer(build_map.ROADS[p["class"]][1] / 2) for g, p in build_map.load("segment")
+                   if p["subtype"] == "road" and p["class"] in build_map.PAVED | {"service"}]
+        cars = [Point(t[1], t[2] - 2) for t in self.map["world"]["things"] if t[0] == "car"]
+        self.assertTrue(cars)
+        self.assertEqual([], [c.wkt for c in cars if any(s.contains(c) for s in streets)])
+
+
+if __name__ == "__main__":
+    unittest.main()

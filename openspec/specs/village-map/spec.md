@@ -1,0 +1,71 @@
+# village-map Specification
+
+## Purpose
+
+Defines what the map of Mühlhausen shows, where its data comes from and how players move on it.
+
+## Requirements
+
+### Requirement: Map shows the real village
+The map SHALL show the streets, waters, woods, fields, railway and buildings of Mühlhausen at their real position, taken from OpenStreetMap, with one scale for the whole map.
+
+#### Scenario: Follow a known street
+- **WHEN** a player follows the Heerener Straße through the village
+- **THEN** the junctions come in the same order and at the same distances as in reality
+
+### Requirement: Streets look like those of the village
+Village streets SHALL be asphalt, with room for two cars side by side, and SHALL show the traffic lights and zebra crossings that OpenStreetMap has at their real position.
+
+#### Scenario: Arrive at the railway bridge
+- **WHEN** a player follows the Heerener Straße to the railway bridge
+- **THEN** traffic lights stand on both sides of it
+
+### Requirement: Heights are visible
+The map SHALL show where the ground rises and falls, and the player SHALL be able to read the height of the place.
+
+#### Scenario: Go up to the Hellweg
+- **WHEN** a player goes from the middle of the village to the south
+- **THEN** banks and light show the slope and the displayed height rises
+
+### Requirement: Source is credited
+Wherever the map is shown, the game SHALL show "© OpenStreetMap contributors" with a link to the licence.
+
+#### Scenario: Open the map
+- **WHEN** the map is visible
+- **THEN** the credit is visible without any further step
+
+### Requirement: Streets are usable by car
+Every street on the map SHALL be wide enough for a car, free of obstacles and connected to the other streets, unless its only connection lies outside the map.
+
+#### Scenario: Drive to another street
+- **WHEN** a car drives from the middle of the village to any other connected street
+- **THEN** it can get there without leaving the roads
+
+#### Scenario: Drive under the railway
+- **WHEN** a car follows the Heerener Straße to the railway bridge
+- **THEN** it passes below the tracks
+
+### Requirement: Map is reproducible
+Building the map twice from the same data SHALL give the same files.
+
+#### Scenario: Rebuild the map
+- **WHEN** a developer runs the build script without changing data or script
+- **THEN** no file of the map changes
+
+### Requirement: Player walks through the village
+The game SHALL let the player walk through the map and stop at buildings, water and other obstacles.
+
+#### Scenario: Walk into a house
+- **WHEN** the player walks against the wall of a house
+- **THEN** the character stops in front of it
+
+### Requirement: Village is plausible
+Things on the map SHALL stand where they make sense: every house whose front is not hidden by another building SHALL have a free door with a path to the street wherever there is room for one, fences SHALL NOT cross each other, and traffic lights for opposing streets or for both sides of the railway bridge SHALL NOT be green at the same time.
+
+#### Scenario: Visit a house
+- **WHEN** a player follows the path from the street to a house
+- **THEN** it leads to the door, and neither a fence nor a tree is in the way
+
+#### Scenario: Wait at the railway bridge
+- **WHEN** the light on one side of the bridge is green
+- **THEN** the light on the other side is red
