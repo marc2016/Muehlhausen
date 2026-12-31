@@ -50,6 +50,8 @@ export interface JobSurroundings {
   man: Spot
   /** What the player drives. */
   driven(): KindName | null
+  /** Is the player on foot, not even beside another one who drives? */
+  walking(): boolean
   /** Leads the player to a job, or no longer if there is none. */
   lead(job: Job | null): void
   /** Counts the job and returns how many Taler there are for it. */
@@ -125,7 +127,7 @@ export class Jobs {
 
   /** What can be done for the job from here. */
   get deed(): Deed | undefined {
-    return this.around.driven() ? undefined : this.current?.deed?.()
+    return this.around.walking() ? this.current?.deed?.() : undefined
   }
 
   /** The jobs that are to be seen. */
