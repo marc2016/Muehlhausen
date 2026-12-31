@@ -44,7 +44,11 @@ export function rider(x: number, y: number, z: number, pose: Pose) {
     Math.max(0, b - 2.8) ** 2
   if (h > 9 && h < 17 && over < 6) {
     if (h > 14.6 || a < 0.3 || (b > 4 && h > 12.5 && a < 2.4))
-      return h > 15.8 && Math.abs(a) < 1 && b < 3 ? 'hair' : 'locks'
+      return h > 15.8 && Math.abs(a) < 1 && b < 3
+        ? 'hair'
+        : h > 14.6
+          ? 'crown'
+          : 'locks'
     if (a > 3 && h > 11.4 && h < 13.4 && b > 1.4 && b < 2.6) return 'eye'
     return 'skin'
   }
@@ -110,13 +114,16 @@ const tones = (colour: string, top = shade(colour, 0.2)): Tones => [
 
 /** Dresses a rider like a figure on foot. */
 export function clothes(look: Look): Clothes {
-  const { skin, hair, hl, shirt, pants, shoe, scarf = shirt } = look
+  const { skin, hair, hl, shirt, pants, shoe, scarf = shirt, hat } = look,
+    bald = look.cut === 'bald',
+    top = hat ?? (bald ? skin : hair)
   return {
-    key: [skin, hair, shirt, pants].join(),
+    key: [skin, hair, shirt, pants, shoe, scarf, hat, bald].join(),
     tones: {
       skin: tones(skin),
-      hair: tones(hair, hl),
-      locks: tones(hair),
+      hair: hat || bald ? tones(top) : tones(hair, hl),
+      crown: tones(top),
+      locks: tones(bald ? skin : hair),
       shirt: tones(shirt),
       scarf: tones(scarf),
       jeans: tones(pants),

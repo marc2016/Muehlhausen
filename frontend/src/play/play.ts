@@ -1,6 +1,8 @@
 import { onLog } from '../camp/camp'
 import { session } from '../account/account'
 import { openAccount } from '../account/panel'
+import { openBuilder } from '../avatar/builder'
+import { undress } from '../avatar/own'
 import { seatAt } from '../map/bench'
 import { Album, type Photo } from '../gear/album'
 import { type Catch, CATCHES, FISH } from '../gear/catches'
@@ -89,6 +91,7 @@ export class Play {
       open: (code) => this.open(code),
       camp: () => this.camp(),
       account: () => this.account(),
+      avatar: () => openBuilder('Abbrechen'),
       take: (device) => {
         this.saves.game.device = device
         this.keep()
@@ -428,7 +431,10 @@ export class Play {
             'Dein Spielstand ist noch nicht gespeichert. Bitte versuche es gleich noch einmal.',
           )
       },
-      end: () => this.saves.end(),
+      end: () => {
+        this.saves.end()
+        undress()
+      },
     })
   }
 }

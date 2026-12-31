@@ -37,6 +37,7 @@ export function overview(map: GameMap) {
         ] ?? '#418a38',
       yard: snow ? g[3] : '#b9b39c',
       gravel: snow ? g[3] : '#b9b39c',
+      concrete: snow ? g[3] : '#b9b39c',
       sand: path[2],
       pitch: g[2],
     }

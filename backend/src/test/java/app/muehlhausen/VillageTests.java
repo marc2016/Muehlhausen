@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -41,6 +42,9 @@ class VillageTests {
 
     @Autowired
     VillageTime time;
+
+    @Autowired
+    Avatars avatars;
 
     @Autowired
     JdbcClient database;
@@ -123,6 +127,21 @@ class VillageTests {
 
     private static Predicate<String> shows(int id, int x, int y, int side) {
         return m -> m.contains("{\"id\":%d,\"x\":%d.0,\"y\":%d.0,\"side\":%d}".formatted(id, x, y, side));
+    }
+
+    @Test
+    void everybodyHearsWhatEverybodyLooksLike() throws Exception {
+        avatars.set(account.id(), Map.of("skin", 4));
+        Client anna = connect();
+        int annaId = anna.id();
+        anna.await(m -> m.contains("\"looks\"") && m.contains("{\"id\":%d,\"avatar\":{\"skin\":4}}".formatted(annaId)));
+
+        Client ben = connect(accounts.register("Ben", "password"));
+        int benId = ben.id();
+        ben.await(m -> m.contains("{\"id\":%d,\"avatar\":{\"skin\":4}},{\"id\":%d}".formatted(annaId, benId)));
+
+        village.dress(account.id(), Map.of("skin", 5));
+        ben.await(m -> m.contains("{\"id\":%d,\"avatar\":{\"skin\":5}}".formatted(annaId)));
     }
 
     @Test

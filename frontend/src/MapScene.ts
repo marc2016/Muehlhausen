@@ -5,6 +5,8 @@ import { closeAccount, wantsAdmin } from './account/panel'
 import { LookAround, lookPart, RISE } from './admin/look'
 import { createAdminMenu } from './admin/menu'
 import { timePart } from './admin/time'
+import { closeBuilder } from './avatar/builder'
+import { own } from './avatar/own'
 import { direction, held, moves, type Keys, walkKeys } from './controls'
 import { meter } from './debug/meter'
 import { createDebug, type Debug } from './debug/panel'
@@ -22,7 +24,7 @@ import {
 } from './gear/effects'
 import { carrying, FEET } from './gear/look'
 import type { HouseScene, Visit } from './HouseScene'
-import { type Canvas, type Look, P, person, SEASONS, shadow } from './map/art'
+import { type Canvas, type Look, SEASONS, shadow } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
 import { type Moment, VillageClock } from './map/calendar'
 import { bubble } from './map/creatures'
@@ -41,6 +43,7 @@ import {
   type Walker,
   walk,
 } from './map/player'
+import { pose } from './map/poses'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
 import { Snow, snowfall } from './map/snow'
@@ -52,9 +55,8 @@ import { PX, type Zoom, zooms } from './map/zoom'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
 import { Connection } from './online/connection'
-import { type Guest, lookOf, Others } from './online/others'
+import { type Guest, Others } from './online/others'
 import { pedals } from './pad/pedals'
-import { SHELVES } from './play/goods'
 import { Play } from './play/play'
 import { Ears, HORNS } from './sound/ears'
 import type { Effect } from './sound/effects'
@@ -161,7 +163,8 @@ export class MapScene extends Scene {
   private readonly things = new Map<object, Shown>()
   /** Animals, passers-by and what they say. */
   private readonly living = new Map<object, Shown>()
-  private readonly poses = new Map<string, Canvas>()
+  /** Pictures of figures with a device in hand, by the one without. */
+  private readonly holding = new WeakMap<Canvas, Map<string, Canvas>>()
   private figure!: Shown
   private readonly shadow = shadow()
   private camping!: Camping
@@ -294,7 +297,7 @@ export class MapScene extends Scene {
     })
     this.campsKnown = ''
     this.store = new TextureStore(this.textures)
-    this.figure = this.show(this.picture(P.du, this.man), 0, 0)
+    this.figure = this.show(this.picture(own.look, this.man), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
     this.current = this.add.graphics().setDepth(-0.5)
     this.showOverview()
@@ -352,6 +355,7 @@ export class MapScene extends Scene {
           this.clock.hear(news)
           this.nextLook = 0
         },
+        (looks) => this.others.dress(looks),
       )
     if (wantsAdmin()) this.play.account()
     this.removeNotes = createNotes(
@@ -422,7 +426,8 @@ export class MapScene extends Scene {
       pose: this.camping.pose,
       jump: jumping(this.man) || undefined,
     })
-    this.drawFigure(this.figure, P.du, this.man, this.gearSeen)
+    this.drawFigure(this.figure, own.look, this.man, this.gearSeen)
+    this.fleet.wear(own.look)
     this.drawStamina()
     // Whoever takes a picture is not in it.
     this.figure.image.setVisible(
@@ -876,13 +881,17 @@ export class MapScene extends Scene {
     if (camping.pose)
       campers.set('', {
         man,
-        look: P.du,
+        look: own.look,
         pose: camping.pose,
         food: camping.food,
       })
     for (const [id, guest] of this.walkers)
       if (guest.pose)
-        campers.set(`${id}`, { man: guest, look: lookOf(id), pose: guest.pose })
+        campers.set(`${id}`, {
+          man: guest,
+          look: this.others.look(id),
+          pose: guest.pose,
+        })
     return campers
   }
 
@@ -1201,40 +1210,24 @@ export class MapScene extends Scene {
     this.camping.close()
     this.lens?.remove()
     this.lens = undefined
-    const { play } = this,
-      inside: Action[] = [
+    const offer = (more: Action[]) =>
+      this.hud!.actions([
         {
           ...JUMP,
           run: () => (this.scene.get('house') as HouseScene).jump(),
         },
         RUN,
-      ]
-    this.hud!.actions(inside)
+        ...more,
+      ])
+    offer([])
     this.ears.leave()
     sound.effect('door')
     const visit: Visit = {
       ...door,
       night: this.moment.night > 0.5,
       stamina: this.stamina,
-      shop: {
-        get browsing() {
-          return play.browsing
-        },
-        browse: (shelf) => play.browse(shelf),
-        offer: (shelf) =>
-          this.hud!.actions(
-            shelf
-              ? [
-                  {
-                    label: SHELVES[shelf],
-                    button: 'A',
-                    run: () => play.browse(play.browsing ? null : shelf),
-                  },
-                  ...inside,
-                ]
-              : inside,
-          ),
-      },
+      offer,
+      shop: this.play,
     }
     if (door.building.shop)
       this.hud!.help(
@@ -1362,20 +1355,18 @@ export class MapScene extends Scene {
   }
 
   private picture(look: Look, man: Walker, gear?: GearSeen): Canvas {
-    const f = jumping(man) ? 1 : Math.floor(man.step) % 4,
-      sitting = !!seatAt(this.map.seats, man.x, man.y),
-      device = sitting ? undefined : DEVICES[gear?.held ?? -1],
-      // The torch in hand is on when its light is.
-      on = !!(device === 'torch' ? gear!.lamp : gear?.on),
-      key = `${Object.values(look).join()}${sitting ? 'sitting' : `${man.side}${f}`}`,
-      whole = device ? `${key}${device}${on}` : key
-    let c = this.poses.get(whole)
-    if (!c) {
-      c = device
-        ? carrying(this.picture(look, man), look, man.side, device, on)
-        : person(look, sitting ? 0 : man.side, sitting ? 0 : f, sitting)
-      this.poses.set(whole, c)
-    }
+    const sitting = !!seatAt(this.map.seats, man.x, man.y),
+      f = jumping(man) ? 1 : Math.floor(man.step) % 4,
+      plain = pose(look, man.side, f, sitting),
+      device = sitting ? undefined : DEVICES[gear?.held ?? -1]
+    if (!device) return plain
+    // The torch in hand is on when its light is.
+    const on = !!(device === 'torch' ? gear!.lamp : gear?.on),
+      key = `${device}${on}`
+    let held = this.holding.get(plain)
+    if (!held) this.holding.set(plain, (held = new Map()))
+    let c = held.get(key)
+    if (!c) held.set(key, (c = carrying(plain, look, man.side, device, on)))
     return c
   }
 
@@ -1433,6 +1424,7 @@ export class MapScene extends Scene {
   /** Draws the other players and takes those who left out of the scene. */
   private drawGuests() {
     const { walkers } = this,
+      lookOf = (id: number) => this.others.look(id),
       seated = this.fleet.lend(walkers, lookOf)
     this.seated = seated
     for (const [id, man] of walkers) {
@@ -1709,6 +1701,7 @@ export class MapScene extends Scene {
     this.look = undefined
     this.dark.remove()
     closeAccount()
+    closeBuilder()
     this.input.keyboard?.off('keydown', this.zoomKey, this)
     this.input.off('wheel', this.zoomWheel, this)
     this.hud?.remove()

@@ -46,6 +46,12 @@ export interface Player extends Position {
   id: number
 }
 
+/** A player and the avatar that they have built, if any. */
+export interface Dressed {
+  id: number
+  avatar?: unknown
+}
+
 /** Hears where everybody is; `players` is null without a connection. */
 type Listener = (players: Player[] | null, self: number | null) => void
 
@@ -68,6 +74,7 @@ export class Connection {
   private readonly listen: Listener
   private readonly signedOut: () => void
   private readonly time?: (news: TimeNews) => void
+  private readonly dress?: (all: Dressed[]) => void
   private socket?: WebSocket
   private self: number | null = null
   private sent = { text: '', time: -Infinity }
@@ -76,16 +83,19 @@ export class Connection {
 
   /**
    * `signedOut` is called when the player's account is blocked, deleted or needs a new
-   * sign-in, and `time` when the server tells the time in the village.
+   * sign-in, `time` when the server tells the time in the village, and `dress` when it
+   * tells what everybody looks like.
    */
   constructor(
     listen: Listener,
     signedOut: () => void,
     time?: (news: TimeNews) => void,
+    dress?: (all: Dressed[]) => void,
   ) {
     this.listen = listen
     this.signedOut = signedOut
     this.time = time
+    this.dress = dress
     this.open()
   }
 
@@ -149,7 +159,9 @@ export class Connection {
   }
 
   private receive(
-    message: { type: string; id?: number; players?: Player[] } | News,
+    message:
+      | { type: string; id?: number; players?: Player[]; looks?: Dressed[] }
+      | News,
   ) {
     if (isTime(message)) this.time?.(message)
     else if (message.type === 'welcome') {
@@ -157,5 +169,6 @@ export class Connection {
       this.wait = 1000
     } else if (message.type === 'players')
       this.listen(message.players!, this.self)
+    else if (message.type === 'looks') this.dress?.(message.looks!)
   }
 }

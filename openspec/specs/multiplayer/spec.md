@@ -22,11 +22,15 @@ While the map is open and the server is reachable, the game SHALL show every oth
 - **THEN** their figure disappears for the others
 
 ### Requirement: Players can be told apart
-All players SHALL see the same clothes on the same other player, and nobody else SHALL wear the clothes of a player's own figure.
+All players SHALL see the same clothes on the same other player: those of the avatar that this player built. Whoever has none SHALL get clothes from the game that differ from the usual own figure.
 
 #### Scenario: Three players meet
 - **WHEN** two players look at a third
 - **THEN** both see the third in the same clothes
+
+#### Scenario: A player with an avatar
+- **WHEN** a player with an avatar joins
+- **THEN** the others see that avatar, on foot and as the driver of a vehicle
 
 ### Requirement: The game says who is online
 The game SHALL show the number of players online, the player included, or that it is offline.
