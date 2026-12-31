@@ -1,11 +1,11 @@
 import { type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
 import { direction, type Keys, walkKeys } from './controls'
-import { type Canvas, P, person } from './map/art'
+import { type Canvas, P, person, shadow } from './map/art'
 import { EDGE, furniture, partition, shell } from './map/furniture'
 import { Interior, PARTITION, WALL } from './map/interior'
 import type { Building } from './map/map'
-import { type Walker, walk } from './map/player'
+import { fall, height, jump, jumping, type Walker, walk } from './map/player'
 import { TextureStore } from './map/textures'
 import { footOf } from './sound/ears'
 import { sound } from './sound/sound'
@@ -31,6 +31,7 @@ export class HouseScene extends Scene {
   private store!: TextureStore
   private keys!: Keys
   private figure!: GameObjects.Image
+  private shadow!: GameObjects.Image
   private readonly taken = new Map<Canvas, string>()
   private readonly steps = new Map<string, Canvas>()
 
@@ -50,26 +51,36 @@ export class HouseScene extends Scene {
     for (const p of house.pieces)
       // The outline adds one unit on every side.
       this.show(furniture(p), p.x - 1, p.y - p.h - 1, p.y)
+    this.shadow = this.show(shadow(), 0, 0, 0).setVisible(false)
     this.figure = this.show(this.picture(), 0, 0, 0)
 
     this.keys = walkKeys(this.input)
+    this.input.keyboard!.on('keydown-SPACE', this.jump, this)
     this.resize()
     this.cameras.main.fadeIn(200)
     this.scale.on(Scale.Events.RESIZE, this.resize, this)
     this.events.once(Scenes.Events.SHUTDOWN, () => {
+      this.input.keyboard?.off('keydown-SPACE', this.jump, this)
       this.scale.off(Scale.Events.RESIZE, this.resize, this)
       this.store.clear()
       this.taken.clear()
     })
   }
 
+  jump() {
+    if (this.man) jump(this.man)
+  }
+
   update(_time: number, delta: number) {
     const { house, man } = this,
       [x, y] = direction(this.input, this.keys),
-      foot = footOf(man)
+      foot = footOf(man),
+      up = jumping(man)
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
       walk(house, man, x, y, Math.min(left, 1 / 60))
-    if (footOf(man) && footOf(man) !== foot) sound.effect('wood', 0.5)
+    fall(man, Math.min(0.1, delta / 1000))
+    if (up && !jumping(man)) sound.effect('wood', 0.9)
+    else if (footOf(man) && footOf(man) !== foot) sound.effect('wood', 0.5)
     if (man.y > house.h + 6) {
       sound.effect('door')
       this.scene.stop()
@@ -81,9 +92,13 @@ export class HouseScene extends Scene {
       .setTexture(this.key(c))
       .setPosition(
         Math.floor((man.x - c.w / 2) * PX),
-        Math.floor((man.y + 1 - c.h) * PX),
+        Math.floor((man.y + 1 - c.h - height(man)) * PX),
       )
       .setDepth(man.y)
+    this.shadow
+      .setVisible(jumping(man))
+      .setPosition(Math.floor((man.x - 6) * PX), Math.floor((man.y - 3) * PX))
+      .setDepth(man.y - 0.01)
     this.follow()
   }
 
@@ -102,7 +117,7 @@ export class HouseScene extends Scene {
   }
 
   private picture() {
-    const f = Math.floor(this.man.step) % 4,
+    const f = jumping(this.man) ? 1 : Math.floor(this.man.step) % 4,
       key = `${this.man.side}${f}`
     let c = this.steps.get(key)
     if (!c) this.steps.set(key, (c = person(P.du, this.man.side, f)))

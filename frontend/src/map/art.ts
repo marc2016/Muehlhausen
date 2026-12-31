@@ -948,6 +948,14 @@ export interface Look {
   long?: boolean
   beard?: boolean
 }
+/** What stays on the ground below someone who jumps. */
+export function shadow() {
+  const [c, g] = mk(12, 4)
+  R(g, 1.5, 0, 9, 4, 'rgba(40,15,30,.28)')
+  R(g, 0, 1, 1.5, 2, 'rgba(40,15,30,.28)')
+  R(g, 10.5, 1, 1.5, 2, 'rgba(40,15,30,.28)')
+  return c
+}
 /** Side `d` and step `f` of someone; whoever sits is seen from the front. */
 export function person(p: Look, d: number, f: number, sitting = false) {
   const [c, g] = mk(18, 31),
