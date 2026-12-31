@@ -1,4 +1,4 @@
-import { HEADINGS, paint, type Picture } from '../vehicles/model'
+import { HEADINGS, paint, type Picture, prepare } from '../vehicles/model'
 import type { Regular } from '../vehicles/loans'
 import type { Model, Tones } from '../vehicles/model'
 import { gritter, SERVICE, smallGritter } from '../vehicles/service'
@@ -466,12 +466,16 @@ export class Service {
       if (v.away) return
       const { spot, shape } = v,
         [x, y] = this.place(v, 0)
-      if (
-        x < view.x - 70 ||
-        y < view.y - 70 ||
-        x > view.x + view.w + 70 ||
-        y > view.y + view.h + 70
+      const far = Math.max(
+        view.x - x,
+        x - view.x - view.w,
+        view.y - y,
+        y - view.y - view.h,
       )
+      if (far > 800) return
+      // Drawing it for the first time takes long, so that begins before it is seen.
+      const until = performance.now() + 2
+      if (!shape.models.every((model) => prepare(model, until)) || far > 70)
         return
       const heading = mod(
           Math.round((spot.angle / Math.PI / 2) * HEADINGS),
