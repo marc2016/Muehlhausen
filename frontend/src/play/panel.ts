@@ -25,6 +25,8 @@ export interface Panel {
   /** Points the way: `angle` is in radians, 0 is to the right. */
   way(text: string, metres: number, angle: number): void
   ask(who: string, text: string, answer: (yes: boolean) => void): void
+  /** Answers the question, if there is one. */
+  reply(yes: boolean): void
   /** Takes the question away without an answer. */
   unask(): void
   say(text: string, thing?: Thing): void
@@ -198,6 +200,7 @@ export function createPanel(actions: Actions): Panel {
       answer = tell
       question.hidden = false
     },
+    reply,
     unask() {
       answer = undefined
       question.hidden = true

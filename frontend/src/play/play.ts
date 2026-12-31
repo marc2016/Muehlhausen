@@ -81,6 +81,10 @@ export class Play {
     return this.asked !== null
   }
 
+  answer(yes: boolean) {
+    this.panel.reply(yes)
+  }
+
   /** The things and marks in a part of the map. */
   items(x: number, y: number, w: number, h: number): Item[] {
     const items: Item[] = [],

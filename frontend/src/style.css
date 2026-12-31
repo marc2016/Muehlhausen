@@ -510,7 +510,7 @@ canvas {
   /* Above the help, but not over the credit. */
   z-index: 1;
   width: min(320px, calc(100vw - 24px));
-  min-height: 0;
+  min-height: 100px;
   margin-bottom: 20px;
   box-sizing: border-box;
   padding: 8px 10px;
@@ -565,22 +565,34 @@ canvas {
   cursor: pointer;
 }
 
-/* The button for getting in and out stays free. */
+/* The buttons at the bottom stay free, also when all figures are shown. */
+.debug:not(:has([open])) {
+  flex-shrink: 0;
+}
+
 @media (max-width: 600px) {
   .debug {
+    min-height: 160px;
     margin-bottom: 100px;
   }
 }
 
-/* On a phone held sideways there is only room beside the map. */
+@media (max-width: 600px) and (pointer: coarse) {
+  .debug {
+    margin-bottom: 240px;
+  }
+}
+
+/* On a phone held sideways it covers the mini map, so that the player stays in view. */
 @media (max-height: 480px) {
   .debug {
     position: absolute;
     top: 12px;
-    left: 240px;
-    width: clamp(180px, calc(100vw - 480px), 320px);
+    left: 230px;
+    width: clamp(180px, calc(100vw - 566px), 320px);
     max-height: calc(100dvh - 48px);
     margin: 0;
+    font-size: 12px;
   }
 }
 
@@ -778,5 +790,191 @@ canvas {
   .hud-action {
     padding: 8px 10px;
     font-size: 10px;
+  }
+}
+
+/* The floating controller of touch screens. */
+.pad {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .pad {
+    position: absolute;
+    right: 12px;
+    bottom: 36px;
+    left: 12px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .pad-side {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .pad-right {
+    align-items: flex-end;
+  }
+
+  .pad-shoulder {
+    display: flex;
+    gap: 10px;
+  }
+
+  .pad-stick,
+  .pad button {
+    box-sizing: border-box;
+    color: #fff6dc;
+    background: #2a171273;
+    border: 3px solid #fff6dcb3;
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  .pad-stick {
+    display: grid;
+    place-items: center;
+    width: 132px;
+    height: 132px;
+    border-radius: 50%;
+  }
+
+  .pad-stick i {
+    width: 56px;
+    height: 56px;
+    background: #fff6dca6;
+    border-radius: 50%;
+  }
+
+  .pad button {
+    position: relative;
+    width: 60px;
+    height: 44px;
+    padding: 0;
+    font: inherit;
+    border-radius: 12px;
+  }
+
+  .pad button b {
+    font-weight: normal;
+  }
+
+  .pad button span {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 50%;
+    font-size: 8px;
+    line-height: 10px;
+    white-space: nowrap;
+    text-shadow:
+      1px 1px #2a1712,
+      -1px 1px #2a1712,
+      1px -1px #2a1712,
+      -1px -1px #2a1712;
+    transform: translateX(-50%);
+  }
+
+  .pad button[aria-disabled='true'] {
+    opacity: 0.45;
+  }
+
+  .pad button.pad-down {
+    background: #b8372ab3;
+  }
+
+  .pad-face {
+    position: relative;
+    width: 140px;
+    height: 132px;
+  }
+
+  .pad .pad-face button {
+    position: absolute;
+    width: 64px;
+    height: 64px;
+    font-size: 16px;
+    border-radius: 50%;
+  }
+
+  .pad-face .pad-a {
+    bottom: 0;
+    left: 0;
+  }
+
+  .pad-face .pad-b {
+    top: 0;
+    right: 0;
+  }
+
+  .hud-actions {
+    display: none;
+  }
+
+  /* Above the controller. */
+  .hud-help {
+    bottom: 254px;
+    max-width: calc(100vw - 24px);
+  }
+
+  .play-ask,
+  .play-say {
+    bottom: 254px;
+  }
+}
+
+/* Held sideways: the shoulder buttons stand beside, the displays in a row. */
+@media (pointer: coarse) and (max-height: 480px) {
+  .pad-left {
+    flex-direction: row-reverse;
+    align-items: flex-end;
+  }
+
+  .pad-right {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+
+  .pad-shoulder {
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .hud {
+    flex-direction: row;
+  }
+
+  .hud-place {
+    max-width: 210px;
+  }
+
+  .hud-zoom {
+    display: flex;
+  }
+
+  .play .play-side {
+    top: 72px;
+    flex-direction: row-reverse;
+    align-items: flex-start;
+  }
+
+  .play .play-way {
+    max-width: min(280px, calc(100vw - 460px));
+  }
+
+  .hud-help,
+  .play-ask,
+  .play-say {
+    bottom: 36px;
+    left: 50%;
+    width: max-content;
+    max-width: calc(100vw - 470px);
+    transform: translateX(-50%);
   }
 }
