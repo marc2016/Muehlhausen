@@ -1,3 +1,6 @@
+import { type Catch, isCatch } from '../gear/catches'
+import { type Device, DEVICES } from '../gear/gear'
+
 /** What is kept of a player's game between visits. */
 export interface Game {
   /** Rises with every save, so that the newer of two copies is known. */
@@ -12,6 +15,10 @@ export interface Game {
     /** Which of the offers the player is on. */
     active: number | null
   }
+  /** The device in hand; missing before the player has chosen one. */
+  device?: Device | null
+  /** How many of each kind were caught. */
+  catches?: Partial<Record<Catch, number>>
 }
 
 /** How many errands are offered at the same time. */
@@ -51,5 +58,16 @@ export function readGame(value: unknown): Game | null {
     ...(place && { place: { x: place.x, y: place.y } }),
     finds: [...new Set(game.finds)],
     errands: { done: [...errands.done], active: errands.active },
+    // Neither is worth losing a game for, so what is not understood is left out.
+    ...((game.device === null || DEVICES.includes(game.device!)) && {
+      device: game.device,
+    }),
+    ...(game.catches && {
+      catches: Object.fromEntries(
+        Object.entries(game.catches).filter(
+          ([name, count]) => isCatch(name) && isCount(count),
+        ),
+      ),
+    }),
   }
 }
