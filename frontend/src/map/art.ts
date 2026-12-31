@@ -1319,11 +1319,68 @@ export interface Look {
   gloves?: string
   /** Holds something up with the hand on the right of the picture. */
   raised?: boolean
+  /** Smaller, with a large head as children have it. */
+  child?: boolean
 }
 const INK = '#2b1a24',
   DIM = 'rgba(40,15,30,.22)',
   /** The body is one unit further in than the canvas. */
   X = 1
+
+/** How much shorter children are, in units. */
+export const SHORTER = 6
+/** How much shorter somebody is than a grown-up, in units. */
+export const shorter = (look: Look) => (look.child ? SHORTER : 0)
+
+/** What a child's body lacks: where from the top, and how much. */
+const LESS = { trunk: [15, 3], legs: [23.5, 1.5], feet: [26.5, 1.5] } as const
+/** Below the head a child is narrower too: which columns are missing. */
+const NARROW = { front: [4, 12], side: [5, 11] } as const
+
+/** Makes a child of a grown-up: the head stays, trunk and legs lose rows and columns. */
+function small(
+  c: Canvas,
+  side: boolean,
+  high: number,
+  Y: number,
+  sat: boolean,
+) {
+  const { trunk, legs, feet } = LESS,
+    gone: [number, number][] = [[trunk[0] + Y, trunk[1]]]
+  if (!sat) for (const [from, tall] of [legs, feet]) gone.push([from, tall])
+  const less = gone.reduce((sum, [, tall]) => sum + tall, 0),
+    [d, g] = mk(c.w, c.h - less),
+    neck = high + Y + 14,
+    /** Copies rows of the picture to where they are now. */
+    rows = (from: number, to: number, y: number) => {
+      const copy = (x0: number, x1: number, x: number) =>
+        g.drawImage(
+          c,
+          x0 * 2,
+          from * 2,
+          (x1 - x0) * 2,
+          (to - from) * 2,
+          x,
+          y,
+          x1 - x0,
+          to - from,
+        )
+      if (to <= neck) return copy(0, c.w, 0)
+      const [a, b] = NARROW[side ? 'side' : 'front'].map((x) => X + x)
+      copy(0, a, 1)
+      copy(a + 1, b, a + 1)
+      copy(b + 1, c.w, b)
+    }
+  rows(0, neck, 0)
+  let from: number = neck,
+    y: number = neck
+  for (const [at, tall] of [...gone, [c.h - high, 0]]) {
+    rows(from, high + at, y)
+    y += high + at - from
+    from = high + at + tall
+  }
+  return d
+}
 
 /** What stays on the ground below someone who jumps. */
 export function shadow() {
@@ -2124,7 +2181,7 @@ export function person(p: Look, d: number, f: number, sitting = false) {
     mouth(g, p, Y)
   }
   glasses(g, p, d, Y)
-  let o = outline(c)
+  let o = outline(p.child ? small(c, side, high, Y, sitting) : c)
   if (d === 1) {
     const [m, h] = mk(o.w, o.h)
     h.scale(-1, 1)

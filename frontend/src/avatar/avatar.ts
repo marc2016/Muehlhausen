@@ -57,8 +57,13 @@ const SHOES: Colour[] = [
 const NONE = 'Ohne'
 
 type Style = readonly [name: string, look: Partial<Look>]
-type Styled = 'cut' | 'beard' | 'glasses' | 'mark' | 'top' | 'bottom' | 'hat'
+type Styled =
+  'age' | 'cut' | 'beard' | 'glasses' | 'mark' | 'top' | 'bottom' | 'hat'
 const STYLES: Record<Styled, Style[]> = {
+  age: [
+    ['Erwachsen', {}],
+    ['Kind', { child: true }],
+  ],
   cut: [
     ['Kurz', {}],
     ['Bob', { cut: 'bob' }],
@@ -154,7 +159,7 @@ const EARS: Colour[] = [
 ]
 
 const colours = (list: Colour[]) => ({ kind: 'colour', list }) as const,
-  styles = (list: Style[], show: 'head' | 'beard' | 'body') =>
+  styles = (list: Style[], show: 'all' | 'head' | 'beard' | 'body') =>
     ({ kind: 'style', list, show }) as const
 
 /**
@@ -162,6 +167,7 @@ const colours = (list: Colour[]) => ({ kind: 'colour', list }) as const,
  * numbers: new entries go to the end of a list, and none may be taken away.
  */
 export const PARTS = {
+  age: { title: 'Alter', ...styles(STYLES.age, 'all') },
   skin: { title: 'Haut', ...colours(SKIN) },
   beard: { title: 'Bart', ...styles(STYLES.beard, 'beard') },
   beardColour: { title: 'Bartfarbe', ...colours(BEARD) },
@@ -188,6 +194,7 @@ export type Avatar = Record<Part, number>
 
 /** The figure of whoever has not built one. */
 export const USUAL: Avatar = {
+  age: 0,
   skin: 0,
   beard: 0,
   beardColour: 0,
@@ -222,8 +229,10 @@ export function readAvatar(value: unknown): Avatar | null {
 
 export function lookFrom(avatar: Avatar): Look {
   const [, hair, hl] = HAIR[avatar.hair],
-    scarf = SCARF[avatar.scarf][1]
+    scarf = SCARF[avatar.scarf][1],
+    child = avatar.age === 1
   return {
+    ...STYLES.age[avatar.age][1],
     skin: SKIN[avatar.skin][1],
     hair,
     hl: hl!,
@@ -233,8 +242,10 @@ export function lookFrom(avatar: Avatar): Look {
     ...(scarf && { scarf }),
     ...(avatar.hat && { hat: CLOTH[avatar.hatColour][1] }),
     ...STYLES.cut[avatar.cut][1],
-    ...STYLES.beard[avatar.beard][1],
-    ...(avatar.beardColour && { beardHair: BEARD[avatar.beardColour][1] }),
+    // A child keeps the choice for when it is a grown-up again.
+    ...(!child && STYLES.beard[avatar.beard][1]),
+    ...(!child &&
+      avatar.beardColour && { beardHair: BEARD[avatar.beardColour][1] }),
     ...STYLES.glasses[avatar.glasses][1],
     ...(avatar.eyes && { eyes: EYES[avatar.eyes][1] }),
     ...STYLES.mark[avatar.mark][1],
@@ -257,12 +268,14 @@ const RARE: Partial<Record<Part, number>> = {
   scarf: 0.35,
 }
 
-export function randomAvatar(random = Math.random): Avatar {
-  const avatar = { ...USUAL }
+/** A figure by chance, but as old as wanted. */
+export function randomAvatar(age = 0, random = Math.random): Avatar {
+  const avatar = { ...USUAL, age }
   for (const part of ALL)
-    avatar[part] =
-      random() < (RARE[part] ?? 1)
-        ? Math.floor(random() * PARTS[part].list.length)
-        : 0
+    if (part !== 'age')
+      avatar[part] =
+        random() < (RARE[part] ?? 1)
+          ? Math.floor(random() * PARTS[part].list.length)
+          : 0
   return avatar
 }

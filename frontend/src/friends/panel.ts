@@ -1,5 +1,5 @@
 import { lookFrom, readAvatar } from '../avatar/avatar'
-import { type Look, person } from '../map/art'
+import { type Look, person, shorter } from '../map/art'
 import { M } from '../map/map'
 import { lookOf, type Present } from '../online/others'
 import { addApp } from '../phone/apps'
@@ -50,7 +50,11 @@ function face(look: Look): HTMLCanvasElement {
   c.fillStyle = '#8fd0ee'
   c.fillRect(0, 0, FACE, FACE)
   // The feet of all figures are at the lower edge, whatever they wear on the head.
-  c.drawImage(figure, (FACE - figure.width) / 2, 64 - figure.height)
+  c.drawImage(
+    figure,
+    (FACE - figure.width) / 2,
+    64 - figure.height - 2 * shorter(look),
+  )
   return canvas
 }
 
