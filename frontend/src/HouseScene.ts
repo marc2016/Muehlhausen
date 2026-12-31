@@ -4,8 +4,22 @@ import { direction, held, moves, type Keys, walkKeys } from './controls'
 import { type Canvas, P, person, shadow } from './map/art'
 import { EDGE, furniture, partition, shell } from './map/furniture'
 import { Interior, PARTITION, WALL } from './map/interior'
+import { bubble, HEART } from './map/creatures'
+import type { Action } from './map/hud'
 import type { Building } from './map/map'
 import { fall, height, jump, jumping, type Walker, walk } from './map/player'
+import { RAILS, Stable, type StableCow } from './map/stable'
+import {
+  bar,
+  brush,
+  divider,
+  dividers,
+  milkTank,
+  poseOf,
+  rails,
+  stableCow,
+  stableShell,
+} from './map/stableArt'
 import type { Stamina } from './map/stamina'
 import { TextureStore } from './map/textures'
 import { footOf } from './sound/ears'
@@ -25,11 +39,19 @@ export interface Visit {
   night: boolean
   /** It goes on inside. */
   stamina: Stamina
+  /** Shows the buttons for what else can be done inside. */
+  offer(more: Action[]): void
 }
 
 /** The inside of a house. The map sleeps until the player goes out again. */
 export class HouseScene extends Scene {
-  private house!: Interior
+  private house!: Interior | Stable
+  private offer!: Visit['offer']
+  private readonly herd = new Map<StableCow, GameObjects.Image>()
+  private brush?: GameObjects.Image
+  private heart?: GameObjects.Image
+  /** Seconds since the player came in. */
+  private since = 0
   private man!: Walker
   private store!: TextureStore
   private keys!: Keys
@@ -44,34 +66,111 @@ export class HouseScene extends Scene {
     super('house')
   }
 
-  create({ building, id, door, night, stamina }: Visit) {
+  create({ building, id, door, night, stamina, offer }: Visit) {
     this.stamina = stamina
-    this.house = new Interior(building, id, door)
+    this.offer = offer
+    this.since = 0
+    this.herd.clear()
+    this.brush = this.heart = undefined
+    this.house =
+      building.look === 'cows' ? new Stable() : new Interior(building, id, door)
     this.man = { x: this.house.door, y: this.house.h - 1, side: 3, step: 0 }
     this.store = new TextureStore(this.textures)
     this.steps.clear()
     const { house } = this
-    this.show(shell(house, night), -EDGE, -EDGE - WALL, -1)
-    for (const room of house.rooms.slice(1))
-      this.show(partition(house), room.x - PARTITION, -WALL, house.partition)
-    for (const p of house.pieces)
-      // The outline adds one unit on every side.
-      this.show(furniture(p), p.x - 1, p.y - p.h - 1, p.y)
+    if (house instanceof Stable) this.fillStable(house, night)
+    else this.fillHome(house, night)
     this.shadow = this.show(shadow(), 0, 0, 0).setVisible(false)
     this.figure = this.show(this.picture(), 0, 0, 0)
 
     this.bar = this.add.graphics().setDepth(1e6)
     this.keys = walkKeys(this.input)
     this.input.keyboard!.on('keydown-SPACE', this.jump, this)
+    this.input.keyboard!.on('keydown-E', this.pet, this)
     this.resize()
     this.cameras.main.fadeIn(200)
     this.scale.on(Scale.Events.RESIZE, this.resize, this)
     this.events.once(Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown-SPACE', this.jump, this)
+      this.input.keyboard?.off('keydown-E', this.pet, this)
       this.scale.off(Scale.Events.RESIZE, this.resize, this)
       this.store.clear()
       this.taken.clear()
     })
+  }
+
+  private fillHome(house: Interior, night: boolean) {
+    this.show(shell(house, night), -EDGE, -EDGE - WALL, -1)
+    for (const room of house.rooms.slice(1))
+      this.show(partition(house), room.x - PARTITION, -WALL, house.partition)
+    for (const p of house.pieces)
+      // The outline adds one unit on every side.
+      this.show(furniture(p), p.x - 1, p.y - p.h - 1, p.y)
+  }
+
+  private fillStable(stable: Stable, night: boolean) {
+    const { w, h, tank } = stable,
+      post = rails(26),
+      pipes = [divider(false), divider(true)]
+    this.show(stableShell(stable, night), -EDGE, -EDGE - WALL, -1)
+    this.show(milkTank(), tank.x - 1, tank.y - 41, tank.y)
+    for (const y of dividers(h)) {
+      this.show(pipes[0], 0, y - 21, y)
+      this.show(pipes[1], w - 46, y - 21, y)
+    }
+    for (const x of RAILS) {
+      for (let y = 30; y <= h; y += 19) this.show(post, x - 3, y - 27, y)
+      // The rails lie over the necks of the cows.
+      for (const up of [24, 9]) this.show(bar(h - 30), x - 1.5, 30 - up, 1e4)
+    }
+    this.brush = this.show(brush(0), 105, stable.cows.at(-1)!.y - 38, 1e3)
+    for (const cow of stable.cows)
+      this.herd.set(cow, this.show(stableCow(cow, 0), 0, 0, cow.y))
+    this.heart = this.show(bubble(HEART), 0, 0, 1e5).setVisible(false)
+    this.graze(stable)
+  }
+
+  /** The cows eat, chew and enjoy being petted. */
+  private graze(stable: Stable) {
+    this.heart!.setVisible(false)
+    for (const [cow, image] of this.herd) {
+      const c = this.cowPicture(cow, poseOf(cow, this.since))
+      image
+        .setTexture(this.key(c))
+        .setPosition(
+          Math.floor((cow.x - c.w / 2) * PX),
+          Math.floor((cow.y + 1 - c.h) * PX),
+        )
+      if (this.since < cow.happy)
+        this.heart!.setVisible(true).setPosition(
+          Math.floor((cow.head - 4) * PX),
+          Math.floor((cow.y - 48) * PX),
+        )
+    }
+    const turn = Math.floor(this.since * 8) % 2
+    this.brush!.setTexture(
+      this.key(this.once(`brush${turn}`, () => brush(turn))),
+    )
+    this.offer(
+      stable.near(this.man)
+        ? [{ label: 'Streicheln', button: 'A', run: () => this.pet() }]
+        : [],
+    )
+  }
+
+  private cowPicture(cow: StableCow, pose: number) {
+    return this.once(`cow${cow.doing}${cow.coat}${cow.side}${pose}`, () =>
+      stableCow(cow, pose),
+    )
+  }
+
+  private pet() {
+    if (!(this.house instanceof Stable)) return
+    const cow = this.house.near(this.man)
+    if (!cow) return
+    this.man.side = cow.head < this.man.x ? 1 : 2
+    cow.happy = this.since + 2.5
+    sound.effect('moo', 0.8)
   }
 
   jump() {
@@ -79,8 +178,15 @@ export class HouseScene extends Scene {
   }
 
   update(_time: number, delta: number) {
-    const { house, man } = this,
-      [x, y] = direction(this.input, this.keys),
+    const { house, man } = this
+    this.since += Math.min(0.1, delta / 1000)
+    if (house instanceof Stable) {
+      this.graze(house)
+      // Now and then one of them calls.
+      if (Math.random() < delta / 14000)
+        sound.effect('moo', 0.35, Math.random() * 1.6 - 0.8)
+    }
+    const [x, y] = direction(this.input, this.keys),
       foot = footOf(man),
       up = jumping(man),
       pace = this.stamina.update(
@@ -137,9 +243,14 @@ export class HouseScene extends Scene {
 
   private picture() {
     const f = jumping(this.man) ? 1 : Math.floor(this.man.step) % 4,
-      key = `${this.man.side}${f}`
+      { side } = this.man
+    return this.once(`${side}${f}`, () => person(P.du, side, f))
+  }
+
+  /** A picture that is drawn only the first time. */
+  private once(key: string, draw: () => Canvas) {
     let c = this.steps.get(key)
-    if (!c) this.steps.set(key, (c = person(P.du, this.man.side, f)))
+    if (!c) this.steps.set(key, (c = draw()))
     return c
   }
 

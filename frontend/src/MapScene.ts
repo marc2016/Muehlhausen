@@ -787,19 +787,23 @@ export class MapScene extends Scene {
     if (this.fleet.driven || this.play.asking) return false
     const door = this.map.door(this.man.x, this.man.y)
     if (!door) return false
-    this.hud!.actions([
-      {
-        ...JUMP,
-        run: () => (this.scene.get('house') as HouseScene).jump(),
-      },
-      RUN,
-    ])
+    const offer = (more: Action[]) =>
+      this.hud!.actions([
+        {
+          ...JUMP,
+          run: () => (this.scene.get('house') as HouseScene).jump(),
+        },
+        RUN,
+        ...more,
+      ])
+    offer([])
     this.ears.leave()
     sound.effect('door')
     const visit: Visit = {
       ...door,
       night: this.moment.night > 0.5,
       stamina: this.stamina,
+      offer,
     }
     this.scene.launch('house', visit)
     this.scene.sleep()
