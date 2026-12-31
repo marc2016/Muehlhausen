@@ -134,9 +134,9 @@ class Village extends TextWebSocketHandler {
     record Players(String type, List<Position> players) {
     }
 
-    /** A player and their avatar; whoever has not built one has none. */
+    /** A player, their nickname and their avatar; whoever has not built one has none. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Look(int id, Map<String, Integer> avatar) {
+    record Look(int id, String name, Map<String, Integer> avatar) {
     }
 
     record Looks(String type, List<Look> looks) {
@@ -148,6 +148,8 @@ class Village extends TextWebSocketHandler {
         /** Empty until the player has said where they are. */
         volatile Position position;
         volatile Map<String, Integer> avatar;
+        /** The nickname of the account, which everybody sees above the figure. */
+        volatile String name;
         volatile long lastHeard = System.nanoTime();
         /** When the player last changed something. */
         volatile long lastChange = System.nanoTime() - CHANGE_NANOS;
@@ -158,6 +160,7 @@ class Village extends TextWebSocketHandler {
         Player(int id, WebSocketSession session) {
             this.id = id;
             this.session = session;
+            this.name = (String) session.getAttributes().get(NAME);
         }
 
         boolean isTooFast() {
@@ -184,6 +187,8 @@ class Village extends TextWebSocketHandler {
     private static final long COUNTED_NANOS = Duration.ofSeconds(10).toNanos();
     /** The attribute of a connection that holds the id of the player's account. */
     static final String ACCOUNT = "account";
+    /** The attribute that holds the nickname of the account when the connection was opened. */
+    static final String NAME = "name";
     /** The attribute that holds the hash of the session with which it was opened. */
     static final String SESSION = "session";
     private static final int SEND_TIMEOUT_MILLIS = 5_000;
@@ -371,14 +376,23 @@ class Village extends TextWebSocketHandler {
         }
     }
 
+    /** An admin has given an account another nickname. */
+    void rename(long account, String name) {
+        for (Player player : players.values()) {
+            if (accountOf(player) == account) {
+                player.name = name;
+            }
+        }
+    }
+
     private static long accountOf(Player player) {
         return (Long) player.session.getAttributes().get(ACCOUNT);
     }
 
-    /** Tells everybody what everybody looks like, if that has changed or somebody came. */
+    /** Tells everybody the names of all and what they look like, if that has changed or somebody came. */
     private void sendLooks() {
         List<Look> now = players.values().stream()
-            .map(player -> new Look(player.id, player.avatar))
+            .map(player -> new Look(player.id, player.name, player.avatar))
             .sorted((a, b) -> Integer.compare(a.id(), b.id()))
             .toList();
         if (now.equals(sentLooks)) {

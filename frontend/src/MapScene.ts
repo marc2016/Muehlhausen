@@ -94,6 +94,7 @@ import { PX, type Zoom, zooms } from './map/zoom'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
 import { Connection } from './online/connection'
+import { type NameAt, Names } from './online/names'
 import { type Guest, Others } from './online/others'
 import { pedals } from './pad/pedals'
 import { Play } from './play/play'
@@ -109,6 +110,7 @@ import { bottleTasks, Chores, partyTasks } from './todo/chores'
 import { Todo } from './todo/todo'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
+import type { Vehicle } from './vehicles/parked'
 import type { Pocket } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
 import { Loans, type Regular } from './vehicles/loans'
@@ -123,6 +125,15 @@ import {
 import { type Place, placesOf } from './navigation/places'
 import { marks } from './navigation/trail'
 import { type Being, HALT, HEARD, Traffic } from './vehicles/traffic'
+
+/** From the feet of somebody to where their name begins, in units. */
+const overhead = (man: Guest) =>
+  man.pose === POSES.sleep
+    ? 48
+    : 31 +
+      height(man) +
+      // An open umbrella is above the head.
+      (man.gear?.on && heldOf(man.gear.held) === 'umbrella' ? 14 : 0)
 
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
@@ -254,6 +265,9 @@ export class MapScene extends Scene {
   /** Those of them who sit in a vehicle. */
   private seated = new Set<number>()
   private readonly guests = new Map<number, Shown>()
+  private names?: Names
+  /** How far above their vehicle the names of those in one are, in units. */
+  private readonly risen = new Map<NameAt['id'], number>()
   private removeNotes?: () => void
   private removeMenu?: () => void
   private debug?: Debug
@@ -647,6 +661,8 @@ export class MapScene extends Scene {
     if (this.online)
       this.online.onMarks = (news) =>
         news ? this.marks.hear(news) : this.marks.disconnect()
+    if (session.account)
+      this.names = new Names(document.getElementById('game')!)
     if (wantsAdmin()) this.play.account()
     this.removeNotes = createNotes(
       document.querySelector('.hud-place')!,
@@ -800,6 +816,7 @@ export class MapScene extends Scene {
     this.drawGear(time / 1000, Math.min(0.1, delta / 1000))
     this.drawLights(delta)
     meter.mark('Licht, Wasser, Schnee')
+    this.drawNames()
     this.hud.around(this.map, this.spot.x, this.spot.y, this.shows())
     meter.mark('Minikarte')
   }
@@ -2130,6 +2147,7 @@ export class MapScene extends Scene {
       this.hud!.help(
         `Im Dorfladen: Geh zu einem Regal und drück ${matchMedia('(pointer: coarse)').matches ? 'A' : 'E'}. Gerade gibt es: ${this.play.season}.`,
       )
+    this.names?.show([])
     this.scene.launch('house', visit)
     this.scene.sleep()
     return true
@@ -2438,6 +2456,61 @@ export class MapScene extends Scene {
         this.hide(guest)
         this.guests.delete(id)
       }
+  }
+
+  /** Writes the nicknames above all players in view, on foot and in vehicles. */
+  private drawNames() {
+    const { names, others, walkers, fleet, man, view, risen } = this
+    if (!names) return
+    const all: NameAt[] = [],
+      size = this.cameras.main.zoom * PX * this.scale.zoom,
+      add = (
+        id: NameAt['id'],
+        name: string | undefined,
+        walker: Guest,
+        vehicle: Vehicle | null | undefined,
+        /** Room for the bar above the player's own head. */
+        more = 0,
+      ) => {
+        if (!name) return
+        let rise = overhead(walker) + more
+        if (vehicle) {
+          // Pictures of a vehicle that turns differ in height: the name glides.
+          const top = fleet.rise(vehicle),
+            before = risen.get(id) ?? top
+          risen.set(id, (rise = before + (top - before) * 0.2))
+        } else risen.delete(id)
+        // Whoever rides along is told late, but the vehicle is where it is seen.
+        const at = vehicle ?? walker,
+          x = (at.x - view.x) * size,
+          y = (at.y - rise - view.y) * size
+        if (
+          at.x > view.x - 12 &&
+          at.x < view.x + view.w + 12 &&
+          at.y > view.y &&
+          y < view.h * size
+        )
+          all.push({ id, name, x, y: y - 2 })
+      }
+    // Nothing is written on the dark screen before the village is drawn.
+    if (this.hidden === undefined) {
+      add(
+        'own',
+        (others.self !== null && others.name(others.self)) ||
+          session.account?.name,
+        { ...man, gear: this.gearSeen, pose: this.camping.pose },
+        fleet.ridden,
+        5 * this.coarse,
+      )
+      for (const [id, guest] of walkers)
+        add(
+          id,
+          others.name(id),
+          guest,
+          this.seated.has(id) ? fleet.drivenBy(guest.aboard ?? id) : null,
+        )
+    }
+    names.show(all)
   }
 
   /** Father Christmas and his sleigh, up in the air or on a roof. */
@@ -2848,6 +2921,9 @@ export class MapScene extends Scene {
     this.players = null
     this.others.receive([], null, 0)
     this.guests.clear()
+    this.names?.remove()
+    this.names = undefined
+    this.risen.clear()
     this.removeNotes?.()
     this.removeMenu?.()
     this.removeMenu = undefined
