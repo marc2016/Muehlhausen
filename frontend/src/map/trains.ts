@@ -43,6 +43,8 @@ const LEEWAY = 1.5
 const BOGIE = 15
 /** A train whistles so many seconds before a crossing or the player. */
 const WARNING = 2.5
+/** The post does not cross the track so many seconds before a train. */
+const CLOSING = 6
 /** Twice as fine as one pixel at the end of a wagon needs. */
 const FINE = 8
 /** So many pictures are kept, and so far outside the view they are prepared. */
@@ -239,6 +241,16 @@ export class Trains {
         this.whistles.push({ x, y })
       }
     }
+  }
+
+  /** Does a train pass this place on the street soon, or right now? */
+  closed(x: number, y: number): boolean {
+    if (this.below({ x, y })) return false
+    if (this.tracks.every((t) => t.locate(x, y).far > SIDE + 9)) return false
+    return this.running.some(({ track, head, train }) => {
+      const { at } = track.locate(x, y)
+      return at > head - train.long - 40 && at < head + train.speed * CLOSING
+    })
   }
 
   /** When trains are at each level crossing, within the timetable. */

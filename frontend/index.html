@@ -2,9 +2,31 @@
 <html lang="de">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, minimum-scale=1"
+    />
     <link rel="icon" type="image/png" href="/icon.png" />
-    <link rel="apple-touch-icon" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon-apple.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#1b1b2f" />
+    <!-- Opened from the home screen, an iPhone shows the game without bars. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Mühlhausen" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <script>
+      // Only then it also reaches under the notch; in a browser all stays as it is.
+      if (
+        navigator.standalone ||
+        matchMedia('(display-mode: standalone), (display-mode: fullscreen)')
+          .matches
+      )
+        document.querySelector('meta[name=viewport]').content +=
+          ', viewport-fit=cover'
+    </script>
     <title>Mühlhausen</title>
   </head>
   <body>

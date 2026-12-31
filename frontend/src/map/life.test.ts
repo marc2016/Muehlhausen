@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { Cat, Cow, Deer, Dog, Frog, homes, Horse, Mouse } from './animals'
 import { type Car, HEART } from './creatures'
 import { Life } from './life'
-import { corners, Passer } from './passers'
+import { corners, FAIR, Passer } from './passers'
 import { GameMap, M, type Thing, type World } from './map'
 import type { Walker } from './player'
 
@@ -241,6 +241,56 @@ test('a passer-by gets past a lamp', () => {
   pass(one, 20)
 
   expect(one.x).toBeGreaterThan(45 * M)
+})
+
+test('passers-by dress for the season and the weather', () => {
+  const { map } = passer(),
+    [from, to] = corners(map),
+    air = { ...FAIR },
+    many = Array.from(
+      { length: 40 },
+      (_, i) => new Passer(map, numbers((i + 1) * 7919), from, to, i % 7, air),
+    ),
+    looks = () => many.map((p) => p.look()),
+    under = () => looks().filter((l) => /open|blown/.test(l)).length
+  const summer = looks()
+  expect(under()).toBe(0)
+  air.season = 'winter'
+  looks().forEach((look, i) => expect(look).not.toBe(summer[i]))
+
+  // One after the other opens an umbrella, but not everybody has one.
+  Object.assign(air, { season: 'sommer', rain: 0.15 })
+  const few = under()
+  air.rain = 0.7
+  expect(few).toBeGreaterThan(0)
+  expect(under()).toBeGreaterThan(few)
+  expect(under()).toBeLessThan(40)
+  air.storm = 1
+  expect(looks().some((l) => l.includes('blown'))).toBe(true)
+  air.rain = air.storm = 0
+  expect(looks()).toEqual(summer)
+
+  // Who leaves the house in the rain may wear a raincoat, and keeps it on.
+  const wet = { ...FAIR, rain: 0.7 },
+    coats = Array.from(
+      { length: 40 },
+      (_, i) => new Passer(map, numbers((i + 1) * 7919), from, to, 0, wet),
+    ).filter((p) => p.look().includes('true'))
+  expect(coats.length).toBeGreaterThan(4)
+  wet.rain = 0
+  expect(coats[0].look()).toContain('true')
+})
+
+test('in a storm people hurry', () => {
+  const way = (storm: number) => {
+    const { map } = passer(),
+      [from, to] = corners(map),
+      one = new Passer(map, numbers(), from, to, 0, { ...FAIR, storm }),
+      x = one.x
+    pass(one, 5)
+    return one.x - x
+  }
+  expect(way(1)).toBeGreaterThan(way(0) * 1.5)
 })
 
 test('a passer-by greets once and walks on', () => {

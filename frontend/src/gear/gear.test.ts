@@ -34,6 +34,7 @@ const village = (more: Partial<Surroundings> = {}) => ({
   winter: () => false,
   keep: vi.fn(),
   photograph: vi.fn(),
+  halt: vi.fn(),
   ...more,
 })
 const run = (gear: Gear, seconds: number, at = man, free = true) => {
@@ -209,4 +210,19 @@ test('a caption names the animals once and the street', () => {
     ),
   ).toBe('Pferd, Reh, Hellweg')
   expect(caption([], 'Hellweg')).toBe('Hellweg')
+})
+
+test('the whistle stops the traffic each time it is blown', () => {
+  const around = village(),
+    gear = new Gear(around)
+  gear.take('whistle')
+  gear.use(man)
+  // Nothing more happens while it still sounds.
+  gear.use(man)
+  expect(around.halt).toHaveBeenCalledTimes(1)
+  expect(gear.seen).toEqual({ held: 8, on: true })
+  run(gear, 1)
+  expect(gear.on).toBe(false)
+  gear.use(man)
+  expect(around.halt).toHaveBeenCalledTimes(2)
 })

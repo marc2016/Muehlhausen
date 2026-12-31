@@ -25,6 +25,9 @@ import org.springframework.web.bind.annotation.RestController;
 class AccountController {
 
     static final String COOKIE = "muehlhausen-session";
+    /** Stays after signing out, so that others who guess passwords cannot shut a player out of this browser. */
+    static final String BROWSER = "muehlhausen-browser";
+    private static final Duration BROWSER_KNOWN = Duration.ofDays(365);
 
     /** Accounts from before may have no address yet. The game then asks for one. */
     record Me(long id, String name, String role, boolean hasAddress) {
@@ -87,7 +90,8 @@ class AccountController {
         var answer = ResponseEntity.ok().cacheControl(CacheControl.noStore());
         account.ifPresent(player -> {
             accounts.visit(player, token);
-            answer.header(HttpHeaders.SET_COOKIE, cookie(token, Accounts.SESSION, request));
+            answer.header(HttpHeaders.SET_COOKIE, cookie(COOKIE, token, Accounts.SESSION, request),
+                known(player, request));
         });
         return answer.body(new State(account.map(this::me).orElse(null), accounts.isRegistrationOpen(),
             mailer.isReady()));
@@ -156,8 +160,9 @@ class AccountController {
     }
 
     @PostMapping("/api/session")
-    ResponseEntity<Me> signIn(@RequestBody Credentials given, HttpServletRequest request) {
-        return enter(accounts.signIn(given.name(), given.password()), request);
+    ResponseEntity<Me> signIn(@RequestBody Credentials given,
+        @CookieValue(name = BROWSER, defaultValue = "") String browser, HttpServletRequest request) {
+        return enter(accounts.signIn(given.name(), given.password(), browser), request);
     }
 
     @DeleteMapping("/api/session")
@@ -174,6 +179,7 @@ class AccountController {
         Account account = accounts.require(token, Role.PLAYER);
         accounts.confirm(account, given.password());
         accounts.setPassword(account.id(), given.newPassword());
+        village.disconnectOthers(account.id(), token);
         return enter(account, request);
     }
 
@@ -207,20 +213,25 @@ class AccountController {
 
     ResponseEntity<Me> enter(Account account, HttpServletRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-            .header(HttpHeaders.SET_COOKIE, cookie(accounts.open(account), Accounts.SESSION, request))
+            .header(HttpHeaders.SET_COOKIE, cookie(COOKIE, accounts.open(account), Accounts.SESSION, request),
+                known(account, request))
             .body(me(account));
     }
 
     private static ResponseEntity<Void> leave(HttpServletRequest request) {
         return ResponseEntity.noContent()
-            .header(HttpHeaders.SET_COOKIE, cookie("", Duration.ZERO, request)).build();
+            .header(HttpHeaders.SET_COOKIE, cookie(COOKIE, "", Duration.ZERO, request)).build();
     }
 
-    private static String cookie(String token, Duration age, HttpServletRequest request) {
+    private String known(Account account, HttpServletRequest request) {
+        return cookie(BROWSER, accounts.knownBrowser(account), BROWSER_KNOWN, request);
+    }
+
+    private static String cookie(String name, String value, Duration age, HttpServletRequest request) {
         // The proxy in front ends TLS and says so. Without TLS, browsers drop secure cookies.
         String protocol = request.getHeader("X-Forwarded-Proto");
         boolean secure = request.isSecure() || protocol != null && protocol.startsWith("https");
-        return ResponseCookie.from(COOKIE, token).path("/api").httpOnly(true).secure(secure)
+        return ResponseCookie.from(name, value).path("/api").httpOnly(true).secure(secure)
             .sameSite("Strict").maxAge(age).build().toString();
     }
 }
