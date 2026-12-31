@@ -1,0 +1,47 @@
+# house-interiors Specification
+
+## Purpose
+
+Defines which houses of the village players can enter, how they go in and out, and what they find inside.
+
+## Requirements
+
+### Requirement: Player goes in and out through the door
+The player SHALL enter a house by walking into its front door, without a further key or button, and SHALL leave it by walking out of the door. Outside, the player SHALL stand in front of the same door again.
+
+#### Scenario: Enter a house
+- **WHEN** the player stands in front of a front door and walks towards it
+- **THEN** the inside of the house appears and the player stands behind its door
+
+#### Scenario: Leave a house
+- **WHEN** the player inside walks out through the door
+- **THEN** the village appears and the player stands in front of the door used to enter
+
+#### Scenario: Walk past a door
+- **WHEN** the player walks along the front of a house without turning to the door
+- **THEN** the player stays outside
+
+### Requirement: Homes are open, other buildings are closed
+Every house with a visible front door SHALL be open to the player. Garages, barns, halls and named public buildings SHALL stay closed.
+
+#### Scenario: Walk against a garage
+- **WHEN** the player walks against the gate of a garage
+- **THEN** the character stops in front of it
+
+### Requirement: Interiors are made up
+The inside of a house SHALL be invented and SHALL NOT show names or other details of the people who live there in reality.
+
+#### Scenario: Look around in a home
+- **WHEN** a player looks around in any house
+- **THEN** nothing there names or describes real residents
+
+### Requirement: Every home has its own rooms
+A home SHALL have a kitchen, a bedroom and, when the house is large enough, further rooms, all furnished. Homes SHALL differ from each other, and a home SHALL look the same on every visit.
+
+#### Scenario: Visit a house twice
+- **WHEN** a player leaves a house and enters it again
+- **THEN** rooms, furniture and colours are the same as before
+
+#### Scenario: Walk through the rooms
+- **WHEN** a player is in a house
+- **THEN** walls and furniture stop the character, and every room can be reached from the door

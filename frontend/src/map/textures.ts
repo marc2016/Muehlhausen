@@ -9,7 +9,8 @@ import type { Canvas } from './art'
 export class TextureStore {
   private readonly textures: Textures.TextureManager
   private readonly used = new Map<Canvas, { key: string; count: number }>()
-  private last = 0
+  /** Counts for all stores, since they share the names of Phaser's textures. */
+  private static last = 0
 
   constructor(textures: Textures.TextureManager) {
     this.textures = textures
@@ -18,7 +19,7 @@ export class TextureStore {
   take(canvas: Canvas): string {
     let entry = this.used.get(canvas)
     if (!entry) {
-      entry = { key: `drawn-${this.last++}`, count: 0 }
+      entry = { key: `drawn-${TextureStore.last++}`, count: 0 }
       this.used.set(canvas, entry)
       // Not addCanvas: that would keep a second copy of all pixels.
       this.textures

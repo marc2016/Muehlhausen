@@ -22,3 +22,7 @@ muehlhausen:
   # Where saved games are kept, and how many at most.
   save-dir: ${MUEHLHAUSEN_SAVE_DIR:./saves}
   max-saves: ${MUEHLHAUSEN_MAX_SAVES:10000}
+  # Whoever knows this code may write, read and delete notes. Empty: no notes.
+  admin-code: ${MUEHLHAUSEN_ADMIN_CODE:}
+  # Where the notes are kept.
+  notes-dir: ${MUEHLHAUSEN_NOTES_DIR:./notes}

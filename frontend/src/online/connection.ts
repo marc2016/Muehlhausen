@@ -55,7 +55,13 @@ export class Connection {
   private open() {
     const url = new URL('/api/play', location.href)
     url.protocol = url.protocol.replace('http', 'ws')
-    const socket = new WebSocket(url)
+    let socket: WebSocket
+    try {
+      socket = new WebSocket(url)
+    } catch {
+      // Safari throws where the page may not connect; the player stays alone.
+      return
+    }
     this.socket = socket
     socket.onmessage = ({ data }) => {
       if (socket === this.socket) this.receive(JSON.parse(data as string))

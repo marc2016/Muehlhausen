@@ -1,8 +1,10 @@
 # Mühlhausen
 
 A 2D pixel game for the browser with the look of Stardew Valley, set in the village of
-Unna-Mühlhausen. Players walk through the village, whose map is built from
-OpenStreetMap, and see each other online. They run errands, find things, and their game is saved.
+Unna-Mühlhausen. Players walk and drive cars through the village, whose map is built
+from OpenStreetMap, and see each other online. They run errands, find things, meet animals
+and passers-by, and their game is saved. Walking into the front door of a house leads
+inside; the rooms are made up.
 
 | Folder      | What it is                                             |
 | ----------- | ------------------------------------------------------ |
@@ -72,6 +74,14 @@ players at once; `MUEHLHAUSEN_MAX_PLAYERS` changes that.
 Saved games are files in `/data` of the backend container. Mount a volume there, as
 `compose.yaml` does, or they are lost when the container is replaced. The server keeps
 10,000 games at most; `MUEHLHAUSEN_MAX_SAVES` changes that.
+
+### Notes of admins
+
+Admins can leave notes in the village, for example where something is missing. Set
+`MUEHLHAUSEN_ADMIN_CODE` for the backend container to a secret of at least 12 characters,
+then open the game with `#admin` at the end of its address and enter the code once. The
+backend keeps the notes under `/data`, which belongs on a volume. Without the code nobody
+can write or read notes.
 
 A new package can start as private. To make it public, open it under
 <https://github.com/marc2016?tab=packages>, then _Package settings_ and _Change

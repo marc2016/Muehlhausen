@@ -19,3 +19,6 @@ backend/saves/
 .settings/
 .DS_Store
 __pycache__/
+
+# Notes kept by a backend started from its folder
+/backend/notes/

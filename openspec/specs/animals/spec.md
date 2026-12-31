@@ -1,0 +1,50 @@
+# animals Specification
+
+## Purpose
+
+Defines which animals live in and around the village, where they stay and how they react to the player.
+
+## Requirements
+
+### Requirement: Cows graze on the pastures
+Herds of cows SHALL stand on meadows with a pasture fence, graze and walk about, and SHALL NOT leave the meadow.
+
+#### Scenario: Watch a herd
+- **WHEN** a player watches a herd for some minutes
+- **THEN** the cows walk and graze, and none is outside the meadow
+
+#### Scenario: Walk into a cow
+- **WHEN** the player walks against a cow
+- **THEN** the player goes around it instead of through it
+
+### Requirement: Dogs and cats live in the village
+Some houses SHALL have a dog or a cat that stays near the house and off the streets.
+
+#### Scenario: Meet a dog
+- **WHEN** the player comes close to a dog
+- **THEN** the dog runs up to the player as far as it can get, and barks
+
+#### Scenario: Meet a cat
+- **WHEN** the player comes very close to a cat
+- **THEN** the cat runs away
+
+### Requirement: Tree frogs live at the water
+Tree frogs SHALL sit and hop at the banks of streams and ponds.
+
+#### Scenario: Come close to a frog
+- **WHEN** the player comes close to a frog
+- **THEN** it hops into the water and is gone
+
+### Requirement: Animals respect obstacles
+Animals SHALL NOT walk through buildings, fences or trees.
+
+#### Scenario: Dog behind a fence
+- **WHEN** a fence is between a dog and the player
+- **THEN** the dog stays on its side
+
+### Requirement: Animals react to cars
+Animals SHALL get out of the way of a car that comes towards them, and a car SHALL NOT drive through a cow.
+
+#### Scenario: Drive over a pasture
+- **WHEN** a car drives towards a cow
+- **THEN** the cow moves aside, or the car stops in front of it
