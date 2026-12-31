@@ -8,7 +8,7 @@ import type { World } from './map'
 import { fits } from './player'
 import { Shop } from './shop'
 
-const shop = new Shop()
+const shop = new Shop(new Date('2026-12-31T12:00Z'))
 const reached: [number, number][] = []
 const seen = new Set<string>(),
   next = [[shop.door, shop.h - 2]]

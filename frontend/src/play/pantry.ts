@@ -20,11 +20,36 @@ export const FOODS = {
   bread: 'Brot',
   cheese: 'Käse',
   lemonade: 'Limo',
+  gingerbread: 'Lebkuchen',
+  doughnuts: 'Berliner',
+  easterEggs: 'Ostereier',
+  strawberries: 'Erdbeeren',
+  plums: 'Pflaumen',
 } as const
 export type Food = keyof typeof FOODS
 export type Pantry = Partial<Record<Food, number>>
 
 export const isFood = (name: string): name is Food => Object.hasOwn(FOODS, name)
+
+/** What needs no cooking and is eaten out of the hand, and what it is called then. */
+export const SNACKS: Partial<Record<Food, string>> = {
+  marshmallows: 'Marshmallow',
+  milk: 'Milch',
+  buns: 'Brötchen',
+  biscuits: 'Butterkeks',
+  chocolate: 'Schokolade',
+  tomatoes: 'Tomate',
+  apples: 'Apfel',
+  bread: 'Brot',
+  cheese: 'Käse',
+  lemonade: 'Limo',
+  gingerbread: 'Lebkuchen',
+  doughnuts: 'Berliner',
+  easterEggs: 'Osterei',
+  strawberries: 'Erdbeeren',
+  plums: 'Pflaume',
+}
+export const DRINKS: readonly Food[] = ['milk', 'lemonade']
 
 export function addFood(game: Game, food: Food, count = 1) {
   const pantry = (game.pantry ??= {})
@@ -36,3 +61,46 @@ export const campingGear = ({ shop }: Game) => ({
   tent: !!shop?.gear.includes('tent'),
   stove: !!shop?.gear.includes('stove'),
 })
+
+/** What the shop sells at some times of the year, besides food and rockets. */
+export const SUPPLIES = { presents: 'Geschenk', pumpkins: 'Kürbis' } as const
+export type Supply = keyof typeof SUPPLIES
+export type Supplies = Partial<Record<Supply, number>>
+
+export const isSupply = (name: string): name is Supply =>
+  Object.hasOwn(SUPPLIES, name)
+
+export function addSupply(game: Game, supply: Supply, count = 1) {
+  const supplies = (game.supplies ??= {})
+  supplies[supply] = (supplies[supply] ?? 0) + count
+}
+
+/** What can be in a present, and how many of it. */
+export const SURPRISES: readonly (readonly [Food, number])[] = [
+  ['chocolate', 3],
+  ['marshmallows', 3],
+  ['gingerbread', 4],
+  ['biscuits', 4],
+  ['cocoa', 2],
+]
+
+/** Opens a present. Returns what was in it, or null if there is none. */
+export function unwrap(
+  game: Game,
+  random: () => number = Math.random,
+): readonly [Food, number] | null {
+  const left = game.supplies?.presents ?? 0
+  if (!left) return null
+  const inside = SURPRISES[Math.floor(random() * SURPRISES.length)]
+  game.supplies!.presents = left - 1
+  addFood(game, ...inside)
+  return inside
+}
+
+/** Eats one piece out of the pantry. Returns how many are left, or null if there was none. */
+export function eat(game: Game, food: Food): number | null {
+  const left = game.pantry?.[food] ?? 0
+  if (!left) return null
+  game.pantry![food] = left - 1
+  return left - 1
+}
