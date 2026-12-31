@@ -11,6 +11,8 @@ export interface Tyres {
   axles: readonly number[]
   /** Coarse lugs, as on tractors. */
   lugs?: true
+  /** Runners, which leave an even line. */
+  smooth?: true
 }
 
 const pair = (aside: number) => [-aside, aside]
@@ -42,6 +44,8 @@ const OWN: Partial<Record<KindName, Tyres | null>> = {
   postBike: TWO_WHEELS(34),
   skateboard: { wide: 1, aside: pair(2.4), axles: [6, -6] },
   skates: { wide: 1, aside: pair(2.3), axles: [2, -2] },
+  // The runners of a sled
+  sled: { smooth: true, wide: 1, aside: pair(3.8), axles: [2, -6] },
   // It stands on skids.
   policeHelicopter: null,
   rescueHelicopter: null,

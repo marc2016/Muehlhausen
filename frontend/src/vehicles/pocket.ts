@@ -1,15 +1,15 @@
 import { KINDS } from './kinds'
 import type { Vehicle } from './parked'
 
-/** What fits into a bag. Messages name it by its place here. */
-export const POCKETS = ['skateboard', 'skates', 'iceskates'] as const
+/** What fits into a bag. */
+export const POCKETS = ['skateboard', 'skates', 'iceskates', 'sled'] as const
 export type Pocket = (typeof POCKETS)[number]
 
-/** What each player can have for themselves; only the sleigh is in no bag. */
-const OWN = [...POCKETS, 'sleigh'] as const
+/** What each player can have for themselves; only the sleigh is in no bag. New ones come last. */
+const OWN = ['skateboard', 'skates', 'iceskates', 'sleigh', 'sled'] as const
 type Own = (typeof OWN)[number]
 
-/** Numbers from here on are not places in the list of vehicles on the map. */
+/** Messages name these by their place in `OWN`. Numbers from here on are not places in the list of vehicles on the map. */
 const FIRST = 90_000
 
 /** The number of such a vehicle in messages. */

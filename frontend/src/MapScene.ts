@@ -175,6 +175,7 @@ import { Fleet } from './vehicles/fleet'
 import { ChristmasEve } from './christmas/eve'
 import { presentSpots, sleighPlace } from './christmas/places'
 import type { Vehicle } from './vehicles/parked'
+import { slopeAt } from './vehicles/sled'
 import { type Pocket, POCKETS, unpacked } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
 import { Wakes } from './vehicles/wake'
@@ -778,6 +779,8 @@ export class MapScene extends Scene {
       (x, y) => this.gaps.has(x, y) || this.fields.at(x, y).soil !== 'none',
     )
     this.fleet = new Fleet(this, this.store, this.map, world)
+    this.fleet.cleared = (x, y) =>
+      !!this.streets?.bareAt(x, y, this.coarse)?.(0, 0)
     this.fields = new Fields(this.map)
     this.fieldsView = new FieldsView(this, this.store, this.fields)
     this.map.setNight(this.moment.night > 0.5)
@@ -2259,7 +2262,9 @@ export class MapScene extends Scene {
     const { driven } = fleet,
       light = !!(driven.size as Drive).light
     const { steers } = this.eve
-    if (steers) fleet.drive(steers.x, steers.y, seconds)
+    if (driven.kind === 'sled' && held.brake)
+      fleet.drive(0, 0, seconds, { gas: -1, turn: 0 })
+    else if (steers) fleet.drive(steers.x, steers.y, seconds)
     else
       fleet.drive(
         ...pedals(driven, light, x, y, held.gas, held.brake),
@@ -2894,8 +2899,10 @@ export class MapScene extends Scene {
   /** Puts what is in the bag under the player's feet. */
   /** Whoever stood on the ice when it melted stands on the shore now. */
   private thaw() {
-    const { fleet, man, map } = this,
-      shore = map.ashore(man.x, man.y)
+    const { fleet, man, map } = this
+    // There is nothing left to slide on.
+    if (fleet.driven?.kind === 'sled') fleet.abandon()
+    const shore = map.ashore(man.x, man.y)
     if (!shore) return
     if (fleet.driven?.kind === 'iceskates') {
       Object.assign(fleet.driven, shore, { speed: 0 })
@@ -2911,7 +2918,11 @@ export class MapScene extends Scene {
     if (this.trip) return
     const { fleet, man, map } = this,
       ice = map.ice(man.x, man.y)
-    if (ice !== (what === 'iceskates')) {
+    if (what === 'sled' && this.moment.season !== 'winter') {
+      this.play.say('Zum Rodeln braucht es Schnee. Der liegt hier im Winter.')
+      return
+    }
+    if (what !== 'sled' && ice !== (what === 'iceskates')) {
       this.play.say(
         ice
           ? 'Auf dem Eis rutschst du damit weg. Nimm die Schlittschuhe.'
@@ -2925,6 +2936,10 @@ export class MapScene extends Scene {
     }
     man.air = 0
     this.hud!.help(this.help())
+    if (what === 'sled' && slopeAt(map, man.x, man.y).steep < 0.03)
+      this.play.say(
+        'Hier ist es zu flach. Der beste Hang ist am Mühlhauser Berg, auf der Karte unter „Rodelhang“.',
+      )
   }
 
   /** What is in the bag can have a button beside the map. */
@@ -3305,6 +3320,10 @@ export class MapScene extends Scene {
   private help() {
     const touch = matchMedia('(pointer: coarse)').matches
     const { driven, aboard } = this.fleet
+    if (driven?.kind === 'sled')
+      return touch
+        ? 'Der Schlitten rutscht von selbst bergab. Joystick zum Lenken, L2: bremsen, R2: anschieben.'
+        : `Der Schlitten rutscht von selbst bergab. ${tankKeys() ? WHEEL_KEYS : 'Lenken: Pfeiltasten oder WASD. Gegenrichtung: bremsen'}. E: absteigen`
     if (this.trip)
       return `Du fährst mit der Rundbahn. ${touch ? 'B' : 'E'}: aussteigen, sobald der Zug am Bahnhof steht.`
     if (aboard !== undefined)

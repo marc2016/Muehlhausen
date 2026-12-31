@@ -359,6 +359,28 @@ function iceSkate(g: Ctx, x: number, y: number) {
   R(g, x + 9.5, y + 8, 1, 1, STEEL)
 }
 
+/** A sled from the side, 15 long and 8 high, its front on the right. */
+function sled(g: Ctx, x: number, y: number) {
+  R(g, x, y + 7, 12, 1, STEEL)
+  R(g, x, y + 6, 12, 1, WOOD)
+  line(g, x + 12, y + 6.5, x + 14, y + 3, 1.5, WOOD)
+  for (const i of [2, 9]) R(g, x + i, y + 2, 1.5, 4, WOOD)
+  R(g, x, y + 1, 12, 1.5, LIGHT)
+  R(g, x, y, 12, 1, RED)
+  R(g, x + 13, y + 1.5, 2, 1.5, RED)
+}
+
+/** The same upright from above, 9 wide and 16 high. */
+function sledUpright(g: Ctx, x: number, y: number) {
+  for (const i of [0, 7.5]) {
+    R(g, x + i, y + 1, 1.5, 15, WOOD)
+    R(g, x + i, y, 1.5, 1.5, STEEL)
+  }
+  R(g, x, y + 1.5, 9, 1.5, RED)
+  for (const i of [1, 3.5, 6]) R(g, x + i, y + 5, 2, 10, LIGHT)
+  for (const i of [6, 13]) R(g, x + 1, y + i, 7, 0.5, WOOD)
+}
+
 const ICONS: Record<
   Exclude<Device, 'bouquet' | 'duck' | 'boat' | 'lantern'>,
   Draw
@@ -428,6 +450,11 @@ const ICONS: Record<
   skates: (g) => {
     skate(g, 0.5, 0)
     skate(g, 5, 4)
+  },
+  sled: (g) => {
+    sled(g, 0.5, 5)
+    line(g, 14, 7, 9, 2, 0.5, WHITE)
+    line(g, 9, 2, 5, 3, 0.5, WHITE)
   },
   iceskates: (g) => {
     iceSkate(g, 0.5, 0)
@@ -727,6 +754,17 @@ function hold(
       } else {
         arm(5, -17, 8, -12)
         board(g, 11, -20, 16, 3)
+      }
+      break
+    case 'sled':
+      if (aside) {
+        // It follows on its rope.
+        arm(-1, -16, -6, -12)
+        line(g, -6, -11.5, -12, -5, 0.5, WHITE)
+        sled(g, -26, -7)
+      } else {
+        arm(5, -17, 8, -12)
+        sledUpright(g, 7, -20)
       }
       break
     case 'skates':

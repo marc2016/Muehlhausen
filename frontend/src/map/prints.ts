@@ -106,7 +106,7 @@ export class Prints {
   }
 
   /** Something on wheels is here now. Call it for every picture. */
-  roll(who: object, at: Motion, { aside, wide, axles, lugs }: Tyres) {
+  roll(who: object, at: Motion, { aside, wide, axles, lugs, smooth }: Tyres) {
     const last = this.wheels.get(who)
     if (!last) {
       this.wheels.set(who, { x: at.x, y: at.y, angle: at.angle, way: 0 })
@@ -136,9 +136,11 @@ export class Prints {
             for (let b = -wide / 2; b <= wide / 2; b += FINE) {
               // Counted along the way, so that all axles leave the same pattern.
               const row = way + axle + 1e4,
-                rib = lugs
-                  ? (row + Math.abs(b) * 1.2) % 4 < 1.8
-                  : row % 3 < 1 || (wide > 2 && Math.abs(b) < 0.3)
+                rib = smooth
+                  ? false
+                  : lugs
+                    ? (row + Math.abs(b) * 1.2) % 4 < 1.8
+                    : row % 3 < 1 || (wide > 2 && Math.abs(b) < 0.3)
               const [x, y] = place(spot, axle, middle + b)
               this.press(x, y, rib ? RIB : DEEP, axle === final)
             }

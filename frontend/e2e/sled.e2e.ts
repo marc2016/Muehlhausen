@@ -1,0 +1,48 @@
+import { expect, test } from '@playwright/test'
+
+import { listen, start } from './game'
+
+/** At the top of the slope on the Mühlhauser Berg, with the sled in hand */
+const GAME = {
+  revision: 0,
+  finds: [],
+  errands: { done: [1, 0, 0], active: null },
+  place: { x: 10240, y: 4608 },
+  device: 'sled',
+}
+
+test('a sled slides down the hill in winter', async ({ page }) => {
+  const errors = listen(page)
+  await page.addInitScript(
+    (game) => localStorage.setItem('muehlhausen.game', JSON.stringify(game)),
+    GAME,
+  )
+  await start(page, '/?datum=2027-01-10T14:00&wetter=sonne')
+  await page.getByRole('button', { name: 'Aufsteigen' }).click()
+  const off = page.getByRole('button', { name: 'Absteigen' })
+  await expect(off).toBeVisible()
+  // It starts by itself. The place is saved once the player is on foot again.
+  await page.waitForTimeout(6000)
+  await off.click()
+  await expect(page.getByRole('button', { name: 'Aufsteigen' })).toBeVisible()
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const { place } = JSON.parse(localStorage.getItem('muehlhausen.game')!)
+        return Math.hypot(place.x - 10240, place.y - 4608)
+      }),
+    )
+    .toBeGreaterThan(200)
+  expect(errors).toEqual([])
+})
+
+test('without snow nobody gets on the sled', async ({ page }) => {
+  await page.addInitScript(
+    (game) => localStorage.setItem('muehlhausen.game', JSON.stringify(game)),
+    GAME,
+  )
+  await start(page)
+  await page.getByRole('button', { name: 'Aufsteigen' }).click()
+  await expect(page.getByText('Zum Rodeln braucht es Schnee')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Absteigen' })).toHaveCount(0)
+})

@@ -43,6 +43,7 @@ import {
   spread,
 } from './haul'
 import { canLand, climb, fly, pad, ROTOR, rotor } from './helicopter'
+import { slide, type Slopes } from './sled'
 import { sleighPicture, sleighPose, sleighShadow } from './sleigh'
 import { HORSES } from '../map/creatures'
 import { type Kind, type KindName, KINDS } from './kinds'
@@ -251,6 +252,19 @@ export class Fleet implements Ground {
   wind = 0
   /** Where the boats are in winter. */
   private readonly berths: Map<Vehicle, Berthed>
+  /** Is there no snow at a place on a street? Without it all streets are clear. */
+  cleared?: (x: number, y: number) => boolean
+  /** What sleds slide on. */
+  private readonly slopes: Slopes = {
+    blocked: (x, y) => this.blocked(x, y),
+    road: (x, y) => this.road(x, y),
+    height: (x, y) => this.map.height(x, y),
+    ice: (x, y) => this.map.ice(x, y),
+    bare: (x, y) =>
+      this.cleared
+        ? this.cleared(x, y)
+        : this.map.edge(1, x, y) < 4 || this.map.edge(2, x, y) < 4,
+  }
   /** Do blades push snow at the moment? */
   snowy = false
   /** What the player has just pushed, and how long the others still hear of it. */
@@ -333,9 +347,10 @@ export class Fleet implements Ground {
     }
   }
 
-  /** Vehicles stay off the ice, and ice skates stay on it. */
+  /** Vehicles stay off the ice, and ice skates stay on it. A sled goes anywhere. */
   private slips(x: number, y: number) {
     const { driven } = this
+    if (driven?.kind === 'sled') return false
     return !!driven && this.map.ice(x, y) !== (driven.kind === 'iceskates')
   }
 
@@ -1205,6 +1220,8 @@ export class Fleet implements Ground {
     this.way += Math.abs(v.speed) * seconds
     // The truck has to stand while its bed is down.
     if (this.hauling) return
+    if (v.kind === 'sled' && !this.leaving)
+      return slide(this.slopes, v, x, y, seconds, wheel)
     if (this.leaving) {
       const brake = 400 * seconds
       v.speed =
