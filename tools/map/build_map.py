@@ -427,7 +427,8 @@ def edge_field(shapes):
     for geometry, half in shapes:
         filled = polygons(geometry)
         lines = [r for p in filled for r in (p.exterior, *p.interiors)] or getattr(geometry, "geoms", [geometry])
-        near = np.full_like(field, far)
+        # What is out of reach must stay so after `half` is taken off below.
+        near = np.full_like(field, far + half)
         x0, y0, x1, y1 = geometry.bounds
         reach = far + half
         box = np.s_[max(0, int(y0 - reach)):max(0, int(y1 + reach) + 1), max(0, int(x0 - reach)):max(0, int(x1 + reach) + 1)]

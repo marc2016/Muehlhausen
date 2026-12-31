@@ -85,6 +85,12 @@ class MapTest(unittest.TestCase):
                 lonely += walks[y:y + 3, int(x) - 1:int(x) + 2].min() > 128 and self.map["ground"][y, int(x)] == build_map.G["lawn"]
         self.assertLess(lonely, 10)
 
+    def test_only_places_beside_a_way_are_near_it(self):
+        way = LineString([(20, 20), (60, 60)])
+        field = build_map.edge_field([(way, 1.0)])
+        self.assertEqual(field[59, 21], 255)  # In the rectangle around the way, but far from it
+        self.assertAlmostEqual((field[40, 44] - 128) / 20, 4 / math.sqrt(2) - 1, delta=0.1)
+
     def test_garages_and_gardens_are_on_the_right_side(self):
         world, taken = self.map["world"], self.map["taken"]
         # South of Heggeweg all drives lead north to the street; the aerial images show gardens in the south.

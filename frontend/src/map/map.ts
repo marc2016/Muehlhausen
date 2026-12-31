@@ -6,6 +6,7 @@ import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
 import type { Lamp } from './darkness'
 import { isPine, treeAt } from './flora'
+import { Gardens } from './garden'
 import { FARM, type FarmLook, farmBuilding } from './farm'
 import { species } from './foliage'
 import { reduce } from './reduce'
@@ -260,6 +261,7 @@ export class GameMap {
   private readonly solids = new Set<number>()
   /** Squares of four metres around the houses, where people mow and plant. */
   private readonly gardens = new Set<number>()
+  private laid?: Gardens
   /** Where one can sit; camps bring more seats. */
   seats: readonly Seat[]
   private readonly benches: readonly Seat[]
@@ -772,7 +774,8 @@ export class GameMap {
       Fr = field((x: number, y: number) => this.paved(x, y)),
       Fs = field((x: number, y: number) => this.dirt(x, y)),
       Fe = field((x: number, y: number) => this.walk(x, y)),
-      Fn = field((x: number, y: number) => noise(x, y, 34, 1))
+      Fn = field((x: number, y: number) => noise(x, y, 34, 1)),
+      Ft = field((x: number, y: number) => this.beds.edge(x, y))
     const Fa = field((x: number, y: number) => (noise(x, y, 13, 21) - 0.5) * 5),
       Fb = field((x: number, y: number) => (noise(x, y, 13, 22) - 0.5) * 5),
       Fd = rails.length
@@ -837,7 +840,9 @@ export class GameMap {
         this.season === 'fruehling'
           ? list(['#5f9f45', '#79b552', '#47833a'])
           : null,
-      grown = rgb('#3f8a35')
+      grown = rgb('#3f8a35'),
+      petals = list(S.fl ?? ['#a583dc', '#e0701c', '#c85a78', '#ffc020']),
+      soil = list(['#604833', '#7a5f44', '#47341f'])
     for (let j = 0; j < N; j += gap)
       for (let i = 0; i < N; i += gap) {
         const X = ox * 2 + i,
@@ -1177,6 +1182,33 @@ export class GameMap {
                     : n > (v === 'meadow' ? 0.45 : 0.62)
                       ? c[1]
                       : c[0]
+            // Beds of dark earth with crumbs, cut out of the lawn with a clean edge
+            const t = v === 'grass' && !edge ? at(Ft) : 9
+            if (t < 0 && coarse > 1 && !win) {
+              // The flowers themselves are not shown from further away.
+              const dot = hash((X / gap) | 0, (Y / gap) | 0, 139)
+              k =
+                dot < 0.25
+                  ? soil[0]
+                  : dot < 0.84
+                    ? grown
+                    : petals[(noise(x, y, 26, 114) * 4) | 0]
+            } else if (t < 0.7) {
+              const crumb = hash(X >> 1, Y >> 1, 139)
+              k = win
+                ? t < 0 && crumb < 0.14
+                  ? soil[1]
+                  : G[t < 0 && crumb > 0.6 ? 3 : 1]
+                : t > 0
+                  ? G[3]
+                  : t > -0.8
+                    ? soil[2]
+                    : crumb < 0.16
+                      ? soil[2]
+                      : crumb > 0.86
+                        ? soil[1]
+                        : soil[0]
+            }
             // The banks are covered with leaves, with bare earth in places.
             if (w < 22) {
               const wet = w + noise(x, y, 10, 19) * 13
@@ -1376,7 +1408,11 @@ export class GameMap {
             cover === 'forest' && !win
               ? ['', '', ...['#6fb04c', '#2f652b']]
               : S.g
-        if (!['grass', 'meadow', 'forest'].includes(cover)) continue
+        if (
+          !['grass', 'meadow', 'forest'].includes(cover) ||
+          this.beds.edge(x, y) < 3
+        )
+          continue
         const lush = cover === 'meadow' ? 1 : 0.55
         if (hash(u, v, 23) > lush) continue
         if (k < 0.72)
@@ -1727,6 +1763,14 @@ export class GameMap {
   /** Is this place, in metres, near a house? */
   homely(x: number, y: number) {
     return this.gardens.has((y >> 2) * this.W + (x >> 2))
+  }
+  /** The beds of the gardens. */
+  get beds() {
+    return (this.laid ??= new Gardens(this))
+  }
+  /** Does a house, a fence or another thing of the map stand at this place? */
+  built(x: number, y: number) {
+    return this.solids.has(Math.floor(y / M) * this.W + Math.floor(x / M))
   }
   /** Tells for places in a part of the map whether they are on the railway. */
   railsNear(x: number, y: number, w: number, h: number) {

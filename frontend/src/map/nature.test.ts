@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 
 import type { SeasonName } from './art'
 import { plantsOn, treeAt } from './flora'
+import { doorsOf } from './houses'
 import { Insects } from './insects'
 import { type Building, GameMap, M, type World } from './map'
 import { inBloom, WOODY } from './plants'
@@ -121,11 +122,61 @@ test('plants suit their surroundings', () => {
 
   const map = country('grass', 'sommer', { buildings: [house] }),
     lawn = plants(map).filter(
-      (p) => p.y > 50 * M && p.y < 58 * M && map.homely(p.x / M, p.y / M),
+      (p) =>
+        p.y > 50 * M &&
+        p.y < 58 * M &&
+        map.homely(p.x / M, p.y / M) &&
+        !map.beds.bed(p.x, p.y),
     )
   expect(lawn.length).toBeGreaterThan(0)
   for (const { name } of lawn)
     expect(['daisy', 'clover', 'grass']).toContain(name)
+})
+
+test('gardens have beds at fences and walls, but not at doors or things', () => {
+  const garden = (season: SeasonName, changes: Partial<World> = {}) =>
+      country('grass', season, {
+        buildings: [house],
+        // Of several fences, a few have no bed.
+        barriers: [50, 53, 56].map((x) => [
+          'fence',
+          [
+            [x, 36],
+            [x, 54],
+          ],
+        ]),
+        ...changes,
+      }),
+    inBeds = (map: GameMap) =>
+      plants(map).filter((p) => map.beds.bed(p.x, p.y) !== null),
+    summer = garden('sommer'),
+    list = inBeds(summer)
+
+  expect(list.length).toBeGreaterThan(20)
+  for (const { x, y } of list) {
+    expect(summer.homely(x / M, y / M)).toBe(true)
+    expect(summer.blocked(x, y)).toBe(false)
+  }
+  const [door] = doorsOf(house)
+  expect(summer.beds.bed(house.x * M + door, 48 * M + 5)).toBeNull()
+
+  const shrubs = (map: GameMap) => inBeds(map).filter((p) => WOODY.has(p.name))
+  const winter = garden('winter')
+  expect(shrubs(summer).length).toBeGreaterThan(0)
+  expect(shrubs(winter)).toEqual(shrubs(summer))
+  expect(inBeds(winter).some((p) => inBloom(p.name, 'winter'))).toBe(false)
+
+  // Seen from far away, only the shrubs are asked for.
+  const far = Array.from({ length: 64 }, (_, i) =>
+    plantsOn(summer, i % 8, i >> 3, true),
+  ).flat()
+  expect(far).toEqual(plants(summer).filter((p) => WOODY.has(p.name)))
+
+  const at = list[0],
+    filled = garden('sommer', {
+      things: [['table', at.x / M, at.y / M + 0.5]],
+    })
+  expect(filled.beds.bed(at.x, at.y)).toBeNull()
 })
 
 test('trees suit their surroundings', () => {
