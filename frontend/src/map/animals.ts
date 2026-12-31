@@ -26,6 +26,8 @@ interface Point {
 }
 /** A place where animals live, in units. They are made when it comes near the view. */
 export interface Home extends Point {
+  /** Lived in however few animals there are. */
+  always?: boolean
   make(random: () => number): Creature[]
 }
 
@@ -539,7 +541,11 @@ function herds(map: GameMap): Home[] {
   // Every fourth herd is one of horses, and the nearest one of cows.
   return homes
     .sort((a, b) => fromStart(map, a) - fromStart(map, b))
-    .map((home, i) => ({ ...home, make: herd(map, home, i % 4 === 1) }))
+    .map((home, i) => ({
+      ...home,
+      make: herd(map, home, i % 4 === 1),
+      always: true,
+    }))
 }
 
 const herd =
@@ -669,6 +675,7 @@ function families(map: GameMap, herds: Home[]): Home[] {
     const { x, y } = place
     homes.push({
       ...place,
+      always: true,
       make: (random) => {
         const family: Deer[] = []
         new Deer(map, random, place, 'doe', family)
@@ -686,9 +693,17 @@ function residents(map: GameMap): Home[] {
   return (map.world.animals ?? []).map(([kind, x, y], i) => {
     const home = { x: x * M, y: y * M }
     if (kind === 'cow' || kind === 'horse')
-      return { ...home, make: herd(map, home, kind === 'horse') }
+      return {
+        ...home,
+        always: true,
+        make: herd(map, home, kind === 'horse'),
+      }
     const Kind = kind === 'dog' ? Dog : Calf
-    return { ...home, make: (random) => [new Kind(map, random, home, i % 3)] }
+    return {
+      ...home,
+      always: true,
+      make: (random) => [new Kind(map, random, home, i % 3)],
+    }
   })
 }
 

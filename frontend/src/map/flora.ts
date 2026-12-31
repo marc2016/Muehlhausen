@@ -333,7 +333,10 @@ export function habitat(map: GameMap, x: number, y: number): Habitat | null {
   if (water < 3 || street < 4 || way < 4) return null
   if (water < 22) return 'bank'
   if (cover === 'forest') return 'wood'
-  if (map.homely(x / M, y / M)) return map.beds.bed(x, y) ? 'bed' : 'lawn'
+  if (map.homely(x / M, y / M)) {
+    if (map.beds.hides(x, y)) return null
+    return map.beds.bed(x, y) ? 'bed' : 'lawn'
+  }
   for (const [dx, dy] of [
     [14, 0],
     [-14, 0],

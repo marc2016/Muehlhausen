@@ -541,6 +541,7 @@ export function wildlife(map: GameMap): Home[] {
       const home = { x: x * M, y: y * M + 1 }
       others.push({
         ...home,
+        always: true,
         make: (random) =>
           storksAreHere(map.season)
             ? [new Percher(map, random, home, 'stork', 60)]
