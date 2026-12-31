@@ -1,6 +1,7 @@
 package app.muehlhausen;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.URI;
 import java.util.ArrayList;
@@ -10,13 +11,17 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
@@ -27,6 +32,17 @@ class VillageTests {
 
     @LocalServerPort
     int port;
+
+    @Autowired
+    Accounts accounts;
+
+    @Autowired
+    Village village;
+
+    @Autowired
+    JdbcClient database;
+
+    private Accounts.Account account;
 
     private final List<Client> clients = new ArrayList<>();
 
@@ -67,12 +83,26 @@ class VillageTests {
     }
 
     private Client connect() throws Exception {
+        return connect(account);
+    }
+
+    private Client connect(Accounts.Account player) throws Exception {
+        WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
+        if (player != null) {
+            headers.add("Cookie", AccountController.COOKIE + "=" + accounts.open(player));
+        }
         Client client = new Client();
         client.session = new StandardWebSocketClient()
-            .execute(client, null, URI.create("ws://localhost:" + port + "/api/play"))
+            .execute(client, headers, URI.create("ws://localhost:" + port + "/api/play"))
             .get(5, TimeUnit.SECONDS);
         clients.add(client);
         return client;
+    }
+
+    @BeforeEach
+    void register() {
+        database.sql("delete from account").update();
+        account = accounts.register("Anna", "password");
     }
 
     @AfterEach
@@ -117,6 +147,22 @@ class VillageTests {
 
         ben.session.close();
         anna.await(m -> !m.contains("\"id\":" + benId + ","));
+    }
+
+    @Test
+    void onlyWhoIsSignedInGetsIn() {
+        assertThatThrownBy(() -> connect(null)).hasStackTraceContaining("401");
+    }
+
+    @Test
+    void whoIsBlockedHasToLeave() throws Exception {
+        Client anna = connect(), ben = connect(accounts.register("Ben", "password"));
+        anna.id();
+        ben.id();
+        village.disconnect(account.id());
+        assertThat(anna.closed.poll(5, TimeUnit.SECONDS)).isEqualTo(Village.SIGNED_OUT);
+        ben.send(move(1, 2, 3));
+        ben.await(m -> m.contains("\"players\""));
     }
 
     @Test

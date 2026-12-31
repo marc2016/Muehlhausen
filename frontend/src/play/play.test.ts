@@ -1,11 +1,14 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
+import type { Account } from '../account/account'
 import { newGame, readGame } from './game'
-import { readCode, Saves, showCode } from './saves'
+import { readCode, Saves } from './saves'
 import { type Door, errand } from './spots'
 import { FINDS, STORIES } from './things'
 
 const CODE = 'ABCDEFGH23456789'
+const ANNA: Account = { id: 7, name: 'Anna', role: 'player' },
+  BEN: Account = { id: 8, name: 'Ben', role: 'player' }
 
 let stored: Map<string, string>
 beforeEach(() => {
@@ -13,6 +16,7 @@ beforeEach(() => {
   vi.stubGlobal('localStorage', {
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => stored.set(key, value),
+    removeItem: (key: string) => stored.delete(key),
   })
 })
 afterEach(() => {
@@ -56,41 +60,64 @@ test.each([
   expect(readGame(value)).toBeNull()
 })
 
+const answer = (status: number, body: object | null = null) => {
+  const fetch = vi.fn(
+    async (_url: string, _init?: RequestInit) =>
+      new Response(body && JSON.stringify(body), { status }),
+  )
+  vi.stubGlobal('fetch', fetch)
+  return fetch
+}
+
 test('a damaged saved game begins anew', () => {
   stored.set('muehlhausen.game', '{"revision":')
-  expect(new Saves().game).toEqual(newGame())
+  expect(new Saves(null).game).toEqual(newGame())
 })
 
-test('the game and its code are there on the next visit', () => {
-  const saves = new Saves()
+test('without an account the game stays in this browser', async () => {
+  const fetch = answer(204),
+    saves = new Saves(null)
   saves.game.finds.push(3)
   saves.keep()
-  const again = new Saves()
-  expect(again.game.finds).toEqual([3])
-  expect(again.code).toBe(saves.code)
-  expect(readCode(showCode(saves.code).toLowerCase())).toBe(saves.code)
+  await saves.send(0, true)
+  expect(await saves.refresh()).toBe(false)
+  expect(fetch).not.toHaveBeenCalled()
+  expect(new Saves(null).game.finds).toEqual([3])
+  expect(new Saves(ANNA).game.finds).toEqual([])
 })
 
 test('the newer copy wins', async () => {
-  const saves = new Saves(),
-    answer = (revision: number) =>
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(async () =>
-          Response.json({ ...newGame(), revision, finds: [revision] }),
-        ),
-      )
+  const saves = new Saves(ANNA)
   saves.keep()
-  answer(1)
+  answer(200, { ...newGame(), revision: 1, finds: [1] })
   expect(await saves.refresh()).toBe(false)
   expect(saves.game.finds).toEqual([])
-  answer(5)
+  answer(200, { ...newGame(), revision: 5, finds: [5] })
   expect(await saves.refresh()).toBe(true)
   expect(saves.game.finds).toEqual([5])
 })
 
+test('only the first new account takes over what was played before', async () => {
+  const before = new Saves(null)
+  before.game.finds.push(4)
+  before.keep()
+
+  // Somebody who has a game already keeps it.
+  answer(200, { ...newGame(), revision: 1, finds: [1] })
+  const ben = new Saves(BEN)
+  await ben.refresh()
+  expect(ben.game.finds).toEqual([1])
+
+  answer(404)
+  const anna = new Saves(ANNA)
+  expect(await anna.refresh()).toBe(true)
+  expect(anna.game.finds).toEqual([4])
+  expect(anna.isSent).toBe(false)
+  expect(await new Saves({ ...BEN, id: 9 }).refresh()).toBe(false)
+})
+
 test('sends only news, and again when the server was away', async () => {
-  const saves = new Saves(),
+  const saves = new Saves(ANNA),
     fetch = vi.fn(() => Promise.reject<Response>(new TypeError('failed')))
   vi.stubGlobal('fetch', fetch)
   await saves.send(0)
@@ -103,32 +130,45 @@ test('sends only news, and again when the server was away', async () => {
   await saves.send(20_000)
   await saves.send(40_000)
   expect(fetch).toHaveBeenCalledTimes(2)
+  expect(saves.isSent).toBe(true)
 })
 
-test('an unknown code or no server leaves the game alone', async () => {
-  const saves = new Saves(),
-    { code } = saves
+test('what is sent at once waits for what is on its way', async () => {
+  const saves = new Saves(ANNA),
+    fetch = answer(204)
+  saves.keep()
+  const first = saves.send(0)
+  saves.keep()
+  await saves.send(0, true)
+  await first
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(saves.isSent).toBe(true)
+})
+
+test('after the end nothing is left or kept', async () => {
+  const saves = new Saves(ANNA),
+    fetch = answer(204)
+  saves.keep()
+  saves.end()
+  saves.keep()
+  await saves.send(0, true)
+  expect(stored.size).toBe(0)
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+test('an old code brings its game, which wins over the present one', async () => {
+  const saves = new Saves(ANNA)
+  for (let i = 0; i < 20; i++) saves.keep()
   expect(await saves.open('too short')).toBe('unknown')
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => new Response(null, { status: 404 })),
-  )
+  answer(404)
   expect(await saves.open(CODE)).toBe('unknown')
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => new Response(null, { status: 502 })),
-  )
+  answer(502)
   expect(await saves.open(CODE)).toBe('offline')
-  expect(saves.code).toBe(code)
-})
+  expect(saves.game.revision).toBe(20)
 
-test('another code brings its game and is used from then on', async () => {
-  const saves = new Saves()
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => Response.json({ ...newGame(), revision: 9 })),
-  )
-  expect(await saves.open(showCode(CODE))).toBe('ok')
-  expect(new Saves().code).toBe(CODE)
-  expect(new Saves().game.revision).toBe(9)
+  const fetch = answer(200, { ...newGame(), revision: 9, finds: [2] })
+  expect(await saves.open('abcd-efgh-2345-6789')).toBe('ok')
+  expect(fetch.mock.lastCall![1]!.headers).toEqual({ 'Save-Code': CODE })
+  expect(new Saves(ANNA).game).toMatchObject({ revision: 21, finds: [2] })
+  expect(readCode('ABCD')).toBeNull()
 })

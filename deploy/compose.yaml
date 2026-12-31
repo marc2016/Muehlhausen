@@ -3,7 +3,7 @@
 name: muehlhausen
 
 services:
-  # Saved games and the notes of admins. Not reachable from outside.
+  # Accounts, saved games and the notes of admins. Not reachable from outside.
   database:
     image: postgres:18-alpine
     restart: unless-stopped

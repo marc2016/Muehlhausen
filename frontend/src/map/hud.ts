@@ -1,3 +1,4 @@
+import { type Button, createPad } from '../pad/pad'
 import { createSwitch } from '../sound/switch'
 import type { GameMap } from './map'
 import { MiniMap, type Sign } from './minimap'
@@ -6,6 +7,10 @@ import { VillageMap } from './village'
 /** What a button says and does. */
 export interface Action {
   label: string
+  /** Which button of the controller does it on touch screens. */
+  button: Button
+  /** Another display has a button for it, so only the controller needs it. */
+  elsewhere?: true
   run: () => void
 }
 
@@ -25,8 +30,8 @@ export interface Hud {
   hideHelp(): void
   /** Lets an admin go to a place on the map of the village. */
   teleport(go: (x: number, y: number) => void): void
-  /** Shows a button for each thing the player can do here. */
-  actions(list: Action[]): void
+  /** Shows a button for each thing the player can do here; `driving` also needs pedals. */
+  actions(list: Action[], driving?: boolean): void
   remove(): void
 }
 
@@ -75,6 +80,7 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
     }),
   )
   const removeSwitch = createSwitch(hud.querySelector('.hud-map')!)
+  const pad = createPad(hud)
   document.body.append(hud)
   let time = ''
   return {
@@ -104,7 +110,9 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
       zooms[0].disabled = !nearer
       zooms[1].disabled = !further
     },
-    actions(list) {
+    actions(all, driving = false) {
+      pad.offer(all, driving)
+      const list = all.filter((action) => !action.elsewhere)
       const same =
         list.length === offered.length &&
         list.every(({ label }, i) => label === offered[i].label)
@@ -129,6 +137,7 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
     hideHelp: () => (tip.hidden = true),
     remove() {
       removeSwitch()
+      pad.remove()
       village.remove()
       hud.remove()
     },

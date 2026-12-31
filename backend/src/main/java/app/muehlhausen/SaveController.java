@@ -1,18 +1,18 @@
 package app.muehlhausen;
 
+import app.muehlhausen.Accounts.Account;
+import app.muehlhausen.Accounts.Role;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
+import java.util.Optional;
 import java.util.regex.Pattern;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -21,8 +21,8 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Keeps saved games in the database. Whoever knows the secret code of a game may
- * read and replace it. Its content is the game's own business.
+ * Keeps one saved game for each account. Its content is the game's own business.
+ * Games from the time before accounts can still be read with their secret code.
  */
 @RestController
 class SaveController {
@@ -32,48 +32,60 @@ class SaveController {
 
     private final JsonMapper json;
     private final JdbcClient database;
-    private final int maxSaves;
+    private final Accounts accounts;
 
-    SaveController(JsonMapper json, JdbcClient database, @Value("${muehlhausen.max-saves}") int maxSaves) {
+    SaveController(JsonMapper json, JdbcClient database, Accounts accounts) {
         this.json = json;
         this.database = database;
-        this.maxSaves = maxSaves;
+        this.accounts = accounts;
     }
 
     @GetMapping("/api/save")
-    ResponseEntity<String> load(@RequestHeader("Save-Code") String code) {
+    ResponseEntity<String> load(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token) {
+        Account account = accounts.require(token, Role.PLAYER);
+        return answer(database.sql("select game from account_game where account_id = ?").param(account.id())
+            .query(String.class).optional());
+    }
+
+    @GetMapping(path = "/api/save", headers = "Save-Code")
+    ResponseEntity<String> loadOld(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @RequestHeader("Save-Code") String code) {
+        accounts.require(token, Role.PLAYER);
         if (!CODE.matcher(code).matches()) {
             return ResponseEntity.badRequest().build();
         }
-        return database.sql("select game from saved_game where code_hash = ?").param(hash(code))
-            .query(String.class).optional()
-            .map(game -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                .contentType(MediaType.APPLICATION_JSON).body(game))
-            .orElseGet(() -> ResponseEntity.notFound().cacheControl(CacheControl.noStore()).build());
+        return answer(database.sql("select game from saved_game where code_hash = ?").param(Secrets.hash(code))
+            .query(String.class).optional());
     }
 
     @PutMapping("/api/save")
-    ResponseEntity<Void> save(@RequestHeader("Save-Code") String code, InputStream body) throws IOException {
+    ResponseEntity<Void> save(@CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        InputStream body) throws IOException {
+        Account account = accounts.require(token, Role.PLAYER);
         byte[] game = body.readNBytes(MAX_BYTES + 1);
         if (game.length > MAX_BYTES) {
             return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).build();
         }
-        if (!CODE.matcher(code).matches() || !isObject(game)) {
+        if (!isObject(game)) {
             return ResponseEntity.badRequest().build();
         }
-        // The limit is for new games only. Two at the same moment may exceed it by one.
-        int saved = database.sql("""
-            insert into saved_game (code_hash, game)
-            select :hash, cast(:game as json)
-            where exists (select 1 from saved_game where code_hash = :hash)
-               or (select count(*) from saved_game) < :max
-            on conflict (code_hash) do update set game = excluded.game, saved_at = now()
+        // The account may have been deleted a moment ago; then there is nothing to keep.
+        database.sql("""
+            insert into account_game (account_id, game)
+            select id, cast(:game as json) from account where id = :id
+            on conflict (account_id) do update set game = excluded.game, saved_at = now()
             """)
-            .param("hash", hash(code))
+            .param("id", account.id())
             .param("game", new String(game, StandardCharsets.UTF_8))
-            .param("max", maxSaves)
             .update();
-        return ResponseEntity.status(saved == 1 ? HttpStatus.NO_CONTENT : HttpStatus.INSUFFICIENT_STORAGE).build();
+        return ResponseEntity.noContent().build();
+    }
+
+    private static ResponseEntity<String> answer(Optional<String> game) {
+        return game
+            .map(found -> ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .contentType(MediaType.APPLICATION_JSON).body(found))
+            .orElseGet(() -> ResponseEntity.notFound().cacheControl(CacheControl.noStore()).build());
     }
 
     private boolean isObject(byte[] game) {
@@ -81,16 +93,6 @@ class SaveController {
             return json.readTree(game).isObject();
         } catch (JacksonException e) {
             return false;
-        }
-    }
-
-    /** Only the hash is stored, so that the database does not give the codes away. */
-    private static String hash(String code) {
-        try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(code.getBytes(StandardCharsets.US_ASCII));
-            return HexFormat.of().formatHex(hash);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
         }
     }
 }

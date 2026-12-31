@@ -37,23 +37,23 @@ The game SHALL list the open notes, and SHALL let an admin delete a note and cop
 - **THEN** the note is gone from the list
 
 ### Requirement: Only admins
-The game SHALL offer notes only to admins, and the server SHALL refuse to list, save or delete notes without the admin code.
+The game SHALL offer notes only to admins, and the server SHALL refuse to list, save or delete notes for whoever is neither signed in as an admin nor sends the admin code.
 
 #### Scenario: Ordinary player
-- **WHEN** a player opens the game from the server
+- **WHEN** a player or a moderator opens the game from the server
 - **THEN** there is no button for notes
 
-#### Scenario: Admin signs in
-- **WHEN** an admin opens the game with `#admin` at the end of its address and enters the right code
-- **THEN** notes can be written, and the browser remembers the code
+#### Scenario: Admin
+- **WHEN** an admin is signed in
+- **THEN** notes can be written without another code
 
-#### Scenario: Wrong code
-- **WHEN** a request for notes carries no code or a wrong one
+#### Scenario: Script with the code
+- **WHEN** a request for notes carries the admin code instead of a session
+- **THEN** the server answers it
+
+#### Scenario: Neither role nor code
+- **WHEN** a request for notes comes from no admin and carries no code or a wrong one, or the server has no code
 - **THEN** the server answers 403
-
-#### Scenario: No code configured
-- **WHEN** the server runs without an admin code
-- **THEN** it answers every request for notes with 403
 
 ### Requirement: Notes in the preview without a server
 In the published preview the game SHALL keep notes in the database of the artifact, and SHALL keep them on the device when that database is not available.
