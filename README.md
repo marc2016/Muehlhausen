@@ -84,9 +84,8 @@ Saved games and notes are in a PostgreSQL database. The backend finds it with
 
 Admins can leave notes in the village, for example where something is missing. Set
 `MUEHLHAUSEN_ADMIN_CODE` for the backend container to a secret of at least 12 characters,
-then open the game with `#admin` at the end of its address and enter the code once. The
-backend keeps the notes under `/data`, which belongs on a volume. Without the code nobody
-can write or read notes.
+then open the game with `#admin` at the end of its address and enter the code once. Without
+the code nobody can write or read notes.
 
 A new package can start as private. To make it public, open it under
 <https://github.com/marc2016?tab=packages>, then _Package settings_ and _Change
