@@ -1,7 +1,7 @@
 import { type Look, rgb } from '../map/art'
 import type { Model, Tones } from './model'
 
-/** The player as others see them on a bicycle or a skateboard. */
+/** How somebody sits or stands on a vehicle. */
 export interface Pose {
   /** Where the hips are. */
   x: number
@@ -32,61 +32,94 @@ const near = (
 }
 export { near }
 
-/** Drawn like the character on foot, with the same large head and a helmet on it. */
-export function rider(x: number, y: number, z: number, pose: Pose) {
-  const b = Math.abs(y),
+const { abs, hypot, max } = Math
+
+/** A round shape of a figure: is the point in it? */
+const round = (a: number, b: number, long: number, wide: number, r: number) =>
+  hypot(max(0, abs(a) - long + r), max(0, abs(b) - wide + r)) < r
+
+/** Head and body with the measures of a figure on foot, from the hips up. */
+const upper = (visor: boolean): Model => ({
+  length: 13,
+  width: 13,
+  height: 21,
+  at(a, y, h) {
+    const b = abs(y),
+      low = visor ? 9 : a < -2 ? 14.5 : 16,
+      dome = 6 - max(0, h - 17.5) ** 2 * 0.2
+    if (h > low && round(a, b, dome, dome, 3.5)) {
+      if (visor && h > 11.5 && h < 17 && a > 1.5)
+        return h > 16 ? 'visorEdge' : h > 14.8 ? 'visorTop' : 'visor'
+      if (b < 1) return 'stripe'
+      if (h < low + 1 || a < -3) return h > 19 ? 'helmTop' : 'helmLow'
+      return h > 19 ? 'helmTop' : h > 16.8 || visor ? 'helm' : 'helmLow'
+    }
+    if (h > 9 && h < 18 && round(a, b, 5.5, 5.5, 3))
+      return a < 0 || h > 15.4 ? 'locks' : 'face'
+    if (h > 7.6 && h <= 9.2 && round(a, b, 5, 5.5, 3)) return 'scarf'
+    if (h > 4 && h <= 7.6 && a > 3.4 && a < 4.8 && y > 0.6 && y < 3.6)
+      return 'scarf'
+    if (h <= 7.6 && round(a, b, 4.2, 5.5, 3))
+      return h < 1.6 ? 'jeans' : h < 2.1 ? 'belt' : 'shirt'
+    return undefined
+  },
+})
+const UPPER = { helmet: upper(false), visor: upper(true) }
+
+/** Arms and legs. They reach for the vehicle and are drawn along with it. */
+function limbs(x: number, y: number, z: number, pose: Pose) {
+  const b = abs(y),
     h = z - pose.z,
     a = x - pose.x
-  // Head, round at the top
-  const over =
-    Math.max(0, h - 14) ** 2 +
-    Math.max(0, Math.abs(a - 0.3) - 1.8) ** 2 +
-    Math.max(0, b - 2.8) ** 2
-  // It sits a little wider than the head and comes down at the back.
-  if (h > (a < -1.4 ? 12 : 13.8) && h < 17.2 && over < 9.5)
-    return b < 0.8 || h < (a < -1.4 ? 12.6 : 14.4) ? 'white' : 'paint'
-  if (h > 9 && h < 17 && over < 6) {
-    // The strap
-    if (b > 4 && a > 0.4 && a < 1.6) return 'black'
-    if (a < 0.3 || (b > 4 && h > 12.5 && a < 2.4)) return 'locks'
-    if (a > 3 && h > 11.4 && h < 13.4 && b > 1.4 && b < 2.6) return 'eye'
-    return 'skin'
-  }
-  // Scarf and shirt
-  if (h > 7.8 && h <= 9 && b < 4 && a > -3 && a < 4) return 'scarf'
-  if (h >= 0 && h <= 7.8 && b < 4.4 && a > -2.8 && a < 3.2)
-    return h < 1.2 ? 'jeans' : 'shirt'
-  // Arms
   if (pose.hands) {
     if (
-      b > 3.6 &&
-      b < 5.6 &&
-      near(x, z, pose.x, pose.z + 6.5, ...pose.hands, 1.2)
+      b > 4.6 &&
+      b < 7.2 &&
+      near(x, z, pose.x, pose.z + 6.2, ...pose.hands, 1.4)
     )
-      return x > pose.hands[0] - 1 ? 'skin' : 'shirt'
+      return x > pose.hands[0] - 1.6 ? 'skin' : 'shirt'
   } else if (
-    b > 4 &&
+    b > 5 &&
     b < 9.5 &&
-    Math.abs(a) < 1.2 &&
-    Math.abs(h - 6.4 + (b - 4) * 0.3) < 1.2
+    abs(a) < 1.4 &&
+    abs(h - 5.8 + (b - 5) * 0.6) < 1.4
   )
     return b > 8 ? 'skin' : 'shirt'
-  // Legs
-  const [fx, fz] = pose.feet[y < 0 ? 0 : 1]
-  if (b > 1 && b < 3.8) {
-    const foot = pose.x + fx
-    if (x > foot - 1.5 && x < foot + 2.6 && z > fz && z < fz + 1.8)
-      return 'shoe'
-    if (near(x, z, pose.x, pose.z + 0.5, foot, fz + 1.5, 1.4)) return 'jeans'
-  }
-  return undefined
+  if (b < 0.8 || b > 4.4) return undefined
+  const [fx, fz] = pose.feet[y < 0 ? 0 : 1],
+    foot = pose.x + fx
+  if (x > foot - 1.8 && x < foot + 3 && z > fz && z < fz + 2) return 'shoe'
+  return near(x, z, pose.x, pose.z + 0.5, foot, fz + 2, 1.8)
+    ? 'jeans'
+    : undefined
 }
+
+/**
+ * Somebody on a vehicle, who looks like the character on foot with a helmet.
+ * The model has to be 21 units higher than the hips.
+ */
+export const ridden = (
+  size: Pick<Model, 'length' | 'width' | 'height'>,
+  vehicle: Model['at'],
+  pose: Pose,
+  visor = false,
+): Model => ({
+  ...size,
+  at: (x, y, z) => vehicle(x, y, z) ?? limbs(x, y, z, pose),
+  figure: {
+    x: pose.x * 2,
+    z: Math.round(pose.z * 2),
+    model: visor ? UPPER.visor : UPPER.helmet,
+    face: !visor,
+  },
+})
 
 /** The same model higher above the ground, as in a jump. */
 export const lifted = (model: Model, by: number): Model => ({
   ...model,
   height: model.height + by,
   at: (x, y, z) => model.at(x, y, z - by),
+  figure: model.figure && { ...model.figure, z: model.figure.z + by * 2 },
 })
 
 /** The colours of somebody in or on a vehicle. */
