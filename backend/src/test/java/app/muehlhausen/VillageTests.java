@@ -108,6 +108,12 @@ class VillageTests {
         anna.send(move(11, 21, 2));
         ben.await(shows(annaId, 11, 21, 2));
 
+        String ride = "\"ride\":{\"vehicle\":7,\"angle\":-1.5,\"trailer\":8,\"trailerAngle\":0.25}}";
+        anna.send(move(12, 22, 2).replace("}", "," + ride));
+        ben.await(m -> m.contains(ride));
+        anna.send(move(13, 23, 2));
+        ben.await(shows(annaId, 13, 23, 2));
+
         ben.session.close();
         anna.await(m -> !m.contains("\"id\":" + benId + ","));
     }
@@ -126,6 +132,10 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":-1,\"y\":0,\"side\":0}",
         "{\"type\":\"move\",\"x\":\"NaN\",\"y\":0,\"side\":0}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":4}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":-1,\"angle\":0}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":\"NaN\"}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":0,\"trailer\":2}}",
         "{\"type\":\"fly\",\"x\":1,\"y\":1,\"side\":0}",
     })
     void invalidMessagesCloseOnlyTheirOwnConnection(String message) throws Exception {

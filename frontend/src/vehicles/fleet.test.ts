@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 
 import type { GameMap, World } from '../map/map'
 import { SPEED, type Walker } from '../map/player'
+import { lookOf } from '../online/others'
 import type { TextureStore } from '../map/textures'
 import { KINDS } from './kinds'
 import { TRACTOR } from './tractor'
@@ -126,4 +127,39 @@ test('a bicycle is faster than walking and slower than a car', () => {
 
   expect(speeds[0]).toBeGreaterThan(SPEED)
   expect(speeds).toEqual([...speeds].sort((a, b) => a - b))
+})
+
+test('vehicles of other players move, are taken, and stay where they are left', () => {
+  const fleet = meadow(),
+    [car] = fleet.vehicles,
+    base = { colour: 0, angle: 0, speed: 0, x: 500, y: 500 },
+    tractor = { ...base, kind: 'tractor' as const, size: KINDS.tractor.size },
+    trailer = { ...base, kind: 'tipper' as const, size: KINDS.tipper.size }
+  fleet.vehicles.push(tractor, trailer)
+  const guest = { ...walker(300, 300), ride: { vehicle: 0, angle: 1 } },
+    farmer = {
+      ...walker(700, 700),
+      ride: { vehicle: 1, angle: 0, trailer: 2, trailerAngle: 0 },
+    }
+  const lend = (...guests: [number, typeof guest][]) =>
+    fleet.lend(new Map(guests), lookOf)
+  expect([...lend([5, guest], [6, farmer])]).toEqual([5, 6])
+  expect(car).toMatchObject({ x: 300, y: 300, angle: 1 })
+  expect(trailer.x).toBeCloseTo(700 + TRACTOR.hitch! - TRAILER.eye!)
+  // Nobody else can get in or bumps into it.
+  expect(fleet.near(guest)).toBeUndefined()
+  expect(fleet.blocked(300, 300)).toBe(false)
+
+  lend()
+  expect(car.x).toBe(300)
+  expect(fleet.near(guest)).toBe(car)
+  expect(fleet.blocked(300, 300)).toBe(true)
+
+  // Who drives a vehicle keeps it.
+  fleet.enter(car)
+  expect(fleet.ride).toEqual({ vehicle: 0, angle: 1 })
+  expect(lend([5, { ...guest, x: 400 }]).size).toBe(0)
+  expect(car.x).toBe(300)
+  // Numbers from another version of the game do no harm.
+  expect(lend([5, { ...guest, ride: { vehicle: 99, angle: 0 } }]).size).toBe(0)
 })

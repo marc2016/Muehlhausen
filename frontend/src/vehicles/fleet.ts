@@ -1,8 +1,10 @@
 import type { GameObjects, Scene } from 'phaser'
 
-import type { Canvas } from '../map/art'
+import type { Canvas, Look } from '../map/art'
 import type { GameMap, World } from '../map/map'
 import { fits, type Walker } from '../map/player'
+import type { Ride } from '../online/connection'
+import type { Guest } from '../online/others'
 import { reduce } from '../map/reduce'
 import type { TextureStore } from '../map/textures'
 import { PX } from '../map/zoom'
@@ -17,6 +19,7 @@ import {
   type Towed,
 } from './drive'
 import { type Kind, KINDS } from './kinds'
+import { type Clothes, clothes } from './rider'
 import { HEADINGS, type Model, paint, type Picture } from './model'
 import { parked, type Vehicle } from './parked'
 
@@ -32,10 +35,20 @@ const JUMP = 0.5
 /** The eye of a trailer has to be this close to the hitch. */
 const COUPLING = 28
 
+/** A vehicle that another player moves. */
+interface Lent {
+  clothes: Clothes
+  /** How far it has come. */
+  way: number
+}
+
 /** All vehicles on the map, and the one that the player drives. */
 export class Fleet implements Ground {
   readonly vehicles: Vehicle[]
   driven: Vehicle | null = null
+  /** Those that other players drive or pull. */
+  private lent = new Map<Vehicle, Lent>()
+  private readonly wardrobe = new Map<number, Clothes>()
   private leaving = false
   /** How far the driven vehicle has come, and how long it is still in the air. */
   private way = 0
@@ -58,7 +71,7 @@ export class Fleet implements Ground {
   }
 
   /** Obstacles for everyone else: the map and all vehicles but those that
-   * the player moves. */
+   * a player moves. */
   blocked(x: number, y: number) {
     return (
       this.map.blocked(x, y) ||
@@ -66,6 +79,7 @@ export class Fleet implements Ground {
         (v) =>
           v !== this.driven &&
           v !== this.driven?.tows &&
+          !this.lent.has(v) &&
           distance(v, v.size, x, y) <= 0,
       )
     )
@@ -75,12 +89,70 @@ export class Fleet implements Ground {
     return this.map.edge(1, x, y) < 4 || this.map.edge(2, x, y) < 4
   }
 
+  /** What the player drives, for the other players. */
+  get ride(): Ride | undefined {
+    const v = this.driven
+    if (!v) return undefined
+    return {
+      vehicle: this.vehicles.indexOf(v),
+      angle: v.angle,
+      ...(v.tows && {
+        trailer: this.vehicles.indexOf(v.tows),
+        trailerAngle: v.tows.angle,
+      }),
+    }
+  }
+
+  /**
+   * Moves the vehicles of the other players; whatever they have left stays
+   * where it is. Returns who sits in one: a player whose vehicle is not to be
+   * had, because this one drives it too, is shown on foot.
+   */
+  lend(guests: Map<number, Guest>, look: (id: number) => Look): Set<number> {
+    const before = this.lent,
+      seated = new Set<number>(),
+      mine = [this.driven, this.driven?.tows]
+    this.lent = new Map()
+    const free = (v?: Vehicle): v is Vehicle =>
+      !!v && !mine.includes(v) && !this.lent.has(v)
+    for (const [id, { x, y, ride }] of guests) {
+      const v = ride && this.vehicles[ride.vehicle]
+      if (!free(v) || v.size.eye) continue
+      const way = (before.get(v)?.way ?? 0) + Math.hypot(x - v.x, y - v.y),
+        wears = this.wardrobe.get(id) ?? clothes(look(id))
+      this.wardrobe.set(id, wears)
+      Object.assign(v, { x, y, angle: ride!.angle, speed: 0 })
+      this.lent.set(v, { way, clothes: wears })
+      seated.add(id)
+      const trailer =
+        ride!.trailer === undefined ? undefined : this.vehicles[ride!.trailer]
+      if (!v.size.hitch || !free(trailer) || !trailer.size.eye) {
+        v.tows = undefined
+        continue
+      }
+      if (v.tows !== trailer) {
+        for (const other of this.vehicles)
+          if (other.tows === trailer) other.tows = undefined
+        v.tows = trailer
+      }
+      const angle = ride!.trailerAngle ?? v.angle,
+        [a, b] = place(v, v.size.hitch, 0)
+      Object.assign(trailer, {
+        angle,
+        x: a - Math.cos(angle) * trailer.size.eye,
+        y: b - Math.sin(angle) * trailer.size.eye,
+      })
+      this.lent.set(trailer, { way: 0, clothes: wears })
+    }
+    return seated
+  }
+
   near({ x, y }: Walker): Vehicle | undefined {
     let best: Vehicle | undefined,
       least = REACH
     for (const v of this.vehicles) {
       // Nobody can ride in a trailer.
-      if (v.size.eye) continue
+      if (v.size.eye || this.lent.has(v)) continue
       const d = distance(v, v.size, x, y)
       if (d < least) {
         least = d
@@ -142,7 +214,7 @@ export class Fleet implements Ground {
     const [x, y] = place(v, hitch, 0)
     return this.vehicles.find((t) => {
       const { eye } = t.size
-      if (!eye || folded(v, t)) return false
+      if (!eye || this.lent.has(t) || folded(v, t)) return false
       const [a, b] = place(t, eye, 0)
       return Math.hypot(a - x, b - y) < COUPLING
     })
@@ -235,23 +307,28 @@ export class Fleet implements Ground {
         HEADINGS,
       kind: Kind = KINDS[v.kind],
       [name, model] = this.pose(v, kind),
-      key = `${v.kind},${name},${v.colour},${heading}`
+      worn = this.lent.get(v)?.clothes,
+      key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''}`
     let p = this.pictures.get(key)
     if (!p)
       this.pictures.set(
         key,
-        (p = paint(model, heading, kind.colours[v.colour])),
+        (p = paint(model, heading, {
+          ...kind.colours[v.colour],
+          ...worn?.tones,
+        })),
       )
     return p
   }
 
   private pose(v: Vehicle, { empty, driven, jump }: Kind): [string, Model] {
-    if (v !== this.driven) return ['empty', empty]
-    if (jump && this.air) {
+    const lent = this.lent.get(v)
+    if (v !== this.driven && !lent) return ['empty', empty]
+    if (!lent && jump && this.air) {
       const i = Math.floor((1 - this.air / JUMP) * jump.length)
       return [`jump${i}`, jump[i]]
     }
-    const i = Math.floor(this.way / STEP) % driven.length
+    const i = Math.floor((lent?.way ?? this.way) / STEP) % driven.length
     return [`driven${i}`, driven[i]]
   }
 }

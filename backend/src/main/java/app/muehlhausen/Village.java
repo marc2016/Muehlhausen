@@ -1,5 +1,6 @@
 package app.muehlhausen;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
@@ -28,10 +29,11 @@ import tools.jackson.databind.json.JsonMapper;
 class Village extends TextWebSocketHandler {
 
     /** What a client sends when its player moved. */
-    record Move(String type, Double x, Double y, Integer side) {
+    record Move(String type, Double x, Double y, Integer side, Ride ride) {
 
         boolean valid() {
-            return "move".equals(type) && inRange(x) && inRange(y) && side != null && side >= 0 && side <= 3;
+            return "move".equals(type) && inRange(x) && inRange(y) && side != null && side >= 0 && side <= 3
+                && (ride == null || ride.valid());
         }
 
         /** The server knows no map, only that no map is larger than this. */
@@ -40,10 +42,30 @@ class Village extends TextWebSocketHandler {
         }
     }
 
+    /** What a player drives, and the trailer behind it. The games know what the numbers stand for. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Ride(Integer vehicle, Double angle, Integer trailer, Double trailerAngle) {
+
+        boolean valid() {
+            return vehicle != null && isNumber(vehicle) && angle != null && isAngle(angle)
+                && (trailer == null) == (trailerAngle == null)
+                && (trailer == null || isNumber(trailer) && isAngle(trailerAngle));
+        }
+
+        private static boolean isNumber(int value) {
+            return value >= 0 && value < 100_000;
+        }
+
+        private static boolean isAngle(double value) {
+            return Math.abs(value) <= 4;
+        }
+    }
+
     record Welcome(String type, int id) {
     }
 
-    record Position(int id, double x, double y, int side) {
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Position(int id, double x, double y, int side, Ride ride) {
     }
 
     record Players(String type, List<Position> players) {
@@ -116,7 +138,7 @@ class Village extends TextWebSocketHandler {
             return;
         }
         player.lastHeard = System.nanoTime();
-        player.position = new Position(player.id, move.x(), move.y(), move.side());
+        player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride());
     }
 
     @Override

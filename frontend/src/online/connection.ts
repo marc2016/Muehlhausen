@@ -1,10 +1,21 @@
 import type { Side } from '../map/player'
+import { wrap } from '../vehicles/drive'
+
+/** What a player drives. All games number the vehicles in the same way. */
+export interface Ride {
+  vehicle: number
+  angle: number
+  /** The trailer behind it, and the direction of that. */
+  trailer?: number
+  trailerAngle?: number
+}
 
 /** Where a player is, in the units of the map. */
 export interface Position {
   x: number
   y: number
   side: Side
+  ride?: Ride
 }
 
 /** Another player, or this one, as the server knows them. */
@@ -17,6 +28,8 @@ type Listener = (players: Player[] | null, self: number | null) => void
 
 /** Milliseconds between two messages. */
 const PAUSE = 100
+/** An angle in half a degree or less. */
+const fine = (angle: number) => Math.round(wrap(angle) * 128) / 128
 const LONGEST_WAIT = 30_000
 
 /** The connection to the village on the server. It comes back on its own. */
@@ -34,12 +47,22 @@ export class Connection {
   }
 
   /** Tells the server where the player is. May be called for every frame. */
-  send({ x, y, side }: Position) {
+  send({ x, y, side, ride }: Position) {
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
     const now = performance.now()
     if (now - this.sent.time < PAUSE) return
     const tenth = (value: number) => Math.round(value * 10) / 10,
-      text = JSON.stringify({ type: 'move', x: tenth(x), y: tenth(y), side })
+      text = JSON.stringify({
+        type: 'move',
+        x: tenth(x),
+        y: tenth(y),
+        side,
+        ride: ride && {
+          ...ride,
+          angle: fine(ride.angle),
+          trailerAngle: ride.trailerAngle && fine(ride.trailerAngle),
+        },
+      })
     if (text === this.sent.text) return
     this.socket.send(text)
     this.sent = { text, time: now }

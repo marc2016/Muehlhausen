@@ -1,4 +1,5 @@
-import type { Model } from './model'
+import { type Look, rgb } from '../map/art'
+import type { Model, Tones } from './model'
 
 /** The player as others see them on a bicycle or a skateboard. */
 export interface Pose {
@@ -83,3 +84,43 @@ export const lifted = (model: Model, by: number): Model => ({
   height: model.height + by,
   at: (x, y, z) => model.at(x, y, z - by),
 })
+
+/** The colours of somebody in or on a vehicle. */
+export interface Clothes {
+  key: string
+  tones: Record<string, Tones>
+}
+
+/** Lighter or darker, from -1 to 1. */
+const shade = (colour: string, by: number) =>
+  '#' +
+  [...rgb(colour)]
+    .slice(0, 3)
+    .map((v) =>
+      Math.round(by > 0 ? v + (255 - v) * by : v * (1 + by))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')
+const tones = (colour: string, top = shade(colour, 0.2)): Tones => [
+  top,
+  colour,
+  shade(colour, -0.22),
+]
+
+/** Dresses a rider like a figure on foot. */
+export function clothes(look: Look): Clothes {
+  const { skin, hair, hl, shirt, pants, shoe, scarf = shirt } = look
+  return {
+    key: [skin, hair, shirt, pants].join(),
+    tones: {
+      skin: tones(skin),
+      hair: tones(hair, hl),
+      locks: tones(hair),
+      shirt: tones(shirt),
+      scarf: tones(scarf),
+      jeans: tones(pants),
+      shoe: tones(shoe),
+    },
+  }
+}
