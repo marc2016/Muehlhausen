@@ -17,13 +17,37 @@ export const HELICOPTER: Drive = {
 }
 /** How high it flies, in units, and how fast it climbs. */
 export const HEIGHT = 60
-const CLIMB = 34
-/** From this height on it leaves its place. */
-const CLEAR = 40
 const BRAKE = 260
-const TURN = 2.6
-/** The ground that it needs to land, its tail and rotor included. */
-const LANDING = { length: 96, width: 44 }
+
+/** How something flies. */
+export interface Craft {
+  speed: number
+  power: number
+  /** How fast it turns, in radians per second. */
+  turn: number
+  /** How high it flies, how fast it climbs, and from where on it leaves its place. */
+  high: number
+  climb: number
+  clear: number
+  /** The ground that it needs to land. */
+  landing: { length: number; width: number }
+  /** On the ground its front is to the east or to the west only. */
+  level?: true
+}
+
+/** Its tail and rotor need room, too. */
+export const COPTER: Craft = {
+  speed: HELICOPTER.speed,
+  power: HELICOPTER.power,
+  turn: 2.6,
+  high: HEIGHT,
+  climb: 34,
+  clear: 40,
+  landing: { length: 96, width: 44 },
+}
+
+/** East or west, whichever is closer to this direction. */
+const levelled = (angle: number) => (Math.cos(angle) < 0 ? Math.PI : 0)
 
 /** What can fly keeps its height and whether it wants to be up. */
 export interface Flight extends Motion {
@@ -32,11 +56,12 @@ export interface Flight extends Motion {
 }
 
 /** Is all the ground below free? */
-export function canLand(ground: Ground, at: Motion): boolean {
-  const { length, width } = LANDING
+export function canLand(ground: Ground, at: Motion, craft = COPTER): boolean {
+  const { length, width } = craft.landing,
+    down = craft.level ? { ...at, angle: levelled(at.angle) } : at
   for (let a = -length / 2; a <= length / 2; a += 6)
     for (let b = -width / 2; b <= width / 2; b += 5.5) {
-      const [x, y] = place(at, a, b)
+      const [x, y] = place(down, a, b)
       if (ground.blocked(x, y)) return false
     }
   return true
@@ -56,18 +81,19 @@ export function fly(
   dy: number,
   seconds: number,
   wheel?: Wheel,
+  craft = COPTER,
 ) {
   const push = Math.min(1, hypot(dx, dy)),
-    { speed, power } = HELICOPTER,
+    { speed, power, turn } = craft,
     high = at.high ?? 0
   let goal = 0
-  const free = at.aloft && high >= CLEAR
+  const free = at.aloft && high >= craft.clear
   if (free && wheel) {
-    at.angle = wrap(at.angle + wheel.turn * TURN * 0.8 * seconds)
+    at.angle = wrap(at.angle + wheel.turn * turn * 0.8 * seconds)
     goal = speed * wheel.gas * (wheel.gas < 0 ? 0.35 : 1)
   } else if (free && push >= 0.15) {
     const off = wrap(Math.atan2(dy, dx) - at.angle),
-      most = TURN * seconds
+      most = turn * seconds
     at.angle = wrap(at.angle + Math.max(-most, Math.min(most, off)))
     goal = speed * push * Math.max(0.08, Math.cos(off))
   }
@@ -77,15 +103,17 @@ export function fly(
   const [x, y] = place(at, at.speed * seconds, 0)
   if (inside(x, y)) Object.assign(at, { x, y })
   else at.speed = 0
-  if (!at.aloft && high && !at.speed && !canLand(ground, at)) at.aloft = true
-  if (at.aloft || !at.speed) climb(at, seconds)
+  if (!at.aloft && high && !at.speed && !canLand(ground, at, craft))
+    at.aloft = true
+  if (craft.level && !at.aloft && !at.speed) at.angle = levelled(at.angle)
+  if (at.aloft || !at.speed) climb(at, seconds, craft)
 }
 
-export function climb(at: Flight, seconds: number) {
+export function climb(at: Flight, seconds: number, craft = COPTER) {
   const high = at.high ?? 0
   at.high = at.aloft
-    ? Math.min(HEIGHT, high + CLIMB * seconds)
-    : Math.max(0, high - CLIMB * seconds)
+    ? Math.min(craft.high, high + craft.climb * seconds)
+    : Math.max(0, high - craft.climb * seconds)
 }
 
 /** Where the rotor is on the helicopter. */

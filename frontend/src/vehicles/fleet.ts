@@ -43,6 +43,7 @@ import {
   spread,
 } from './haul'
 import { canLand, climb, fly, pad, ROTOR, rotor } from './helicopter'
+import { sleighPicture, sleighPose, sleighShadow } from './sleigh'
 import { HORSES } from '../map/creatures'
 import { type Kind, type KindName, KINDS } from './kinds'
 import { type Clothes, clothes } from './rider'
@@ -103,7 +104,9 @@ const gentle = ({ size, tows }: Vehicle): Drive =>
         power: size.power * 0.7,
       }
     : size
-const flies = (v: Vehicle) => !!(KINDS[v.kind] as Kind).flies
+const craftOf = (v: Vehicle) => (KINDS[v.kind] as Kind).flies
+const flies = (v: Vehicle) => !!craftOf(v)
+const isDrawn = (v: Vehicle) => !!(KINDS[v.kind] as Kind).drawn
 const hasBlue = (v: Vehicle) => !!(KINDS[v.kind] as Kind).blue
 
 const boatOf = (v: Vehicle) => (KINDS[v.kind] as Kind).boat
@@ -199,6 +202,8 @@ export class Fleet implements Ground {
   /** What the player and the others have taken out of their bags and ride on. */
   private own: Vehicle | null = null
   private readonly bags = new Map<number, Vehicle>()
+  /** The sleigh of Father Christmas while the player may fly it. */
+  sleigh: Vehicle | null = null
   /** What went back into a bag and has to leave the scene. */
   private readonly packed: Vehicle[] = []
   private readonly wardrobe = new WeakMap<Look, Clothes>()
@@ -291,6 +296,7 @@ export class Fleet implements Ground {
     return [
       ...this.vehicles,
       ...(this.own ? [this.own] : []),
+      ...(this.sleigh ? [this.sleigh] : []),
       ...this.bags.values(),
     ]
   }
@@ -337,7 +343,8 @@ export class Fleet implements Ground {
     return (
       this.map.blocked(x, y, swims) ||
       !!this.others?.covers(x, y) ||
-      this.occupied(vehicles, x, y)
+      this.occupied(vehicles, x, y) ||
+      (!!this.sleigh && this.occupied([this.sleigh], x, y))
     )
   }
 
@@ -580,7 +587,10 @@ export class Fleet implements Ground {
     const v = this.driven
     if (!v) return undefined
     return {
-      vehicle: v === this.own ? nameOf(v) : this.vehicles.indexOf(v),
+      vehicle:
+        v === this.own || v === this.sleigh
+          ? nameOf(v)
+          : this.vehicles.indexOf(v),
       angle: v.angle,
       ...(v.blue && { blue: true }),
       ...(v.aloft && { air: true }),
@@ -784,6 +794,32 @@ export class Fleet implements Ground {
     return true
   }
 
+  /** The sleigh comes down from the sky to this place and waits there. */
+  bringSleigh(x: number, y: number) {
+    const v = made('sleigh')
+    Object.assign(v, {
+      x,
+      y,
+      high: craftOf(v)!.high,
+      aloft: false,
+      home: { x, y, angle: 0 },
+    })
+    this.sleigh = v
+  }
+
+  /** Father Christmas has taken his sleigh back. */
+  takeSleigh() {
+    if (!this.sleigh) return
+    if (this.driven === this.sleigh) this.abandon()
+    this.packed.push(this.sleigh)
+    this.sleigh = null
+  }
+
+  /** The sleighs that somebody flies or that come down, and how high they are. */
+  *sleighs(): Iterable<Vehicle> {
+    for (const v of this.all) if (v.kind === 'sleigh' && v.high) yield v
+  }
+
   /** Does the player ride on what is from the bag? */
   get unpacked() {
     return !!this.own
@@ -869,7 +905,9 @@ export class Fleet implements Ground {
   near({ x, y }: { x: number; y: number }): Vehicle | undefined {
     let best: Vehicle | undefined,
       least = REACH
-    for (const v of this.vehicles) {
+    for (const v of this.sleigh
+      ? [...this.vehicles, this.sleigh]
+      : this.vehicles) {
       // Nobody can ride in a trailer.
       if (v.size.eye || this.carried(v)) continue
       const boat = boatOf(v)
@@ -1057,7 +1095,7 @@ export class Fleet implements Ground {
     const v = this.driven
     if (!v || !flies(v)) return null
     if (!v.aloft) return 'start'
-    return canLand(this, v) ? 'land' : 'full'
+    return canLand(this, v, craftOf(v)) ? 'land' : 'full'
   }
 
   /** Takes off or lands. Returns whether that is possible here. */
@@ -1083,7 +1121,11 @@ export class Fleet implements Ground {
     for (const [v, left] of this.pushed)
       if (left > seconds) this.pushed.set(v, left - seconds)
       else this.pushed.delete(v)
-    for (const v of this.lent.keys()) if (flies(v)) climb(v, seconds)
+    for (const v of this.lent.keys())
+      if (flies(v)) climb(v, seconds, craftOf(v))
+    const { sleigh } = this
+    if (sleigh && sleigh !== this.driven)
+      climb(sleigh, seconds, craftOf(sleigh))
     for (const [car, truck] of this.cargo) {
       const load = truck.load!
       if (this.lent.has(truck) || (load.up && load.part === 1)) continue
@@ -1114,7 +1156,14 @@ export class Fleet implements Ground {
     const out: Lamp[] = []
     for (const v of this.all) {
       // A trailer has none.
-      if (v.size.eye || !this.moved(v)) continue
+      // The nose of Rudolf shines all the time.
+      if (v.size.eye || !(this.moved(v) || isDrawn(v))) continue
+      if (isDrawn(v)) {
+        const y = v.y - 20 - (v.high ?? 0)
+        for (const x of [-40, 0, 40])
+          out.push({ x: v.x + x, y, size: 70, strength: 0.6 })
+        continue
+      }
       const front = v.size.length / 2 - 2,
         { light } = v.size,
         side = light ? 0 : v.size.width / 2 - 3,
@@ -1291,7 +1340,8 @@ export class Fleet implements Ground {
     const { width, height } = this.map.world,
       inside = (a: number, b: number) =>
         a > 40 && b > 60 && a < width * M - 40 && b < height * M - 40
-    fly(this, inside, v, x, y, seconds, wheel)
+    this.way += Math.abs(v.speed) * seconds
+    fly(this, inside, v, x, y, seconds, wheel, craftOf(v))
     // There was no room to land.
     if (v.aloft) this.leaving = false
   }
@@ -1564,6 +1614,7 @@ export class Fleet implements Ground {
     }
     for (const v of ahead) {
       if (performance.now() > this.until) break
+      if (isDrawn(v)) continue
       prepare(this.look(v).model, this.until)
     }
   }
@@ -1632,6 +1683,7 @@ export class Fleet implements Ground {
     }
     if (!flies(v))
       return [{ picture: this.picture(v), x: v.x, y: v.y, depth: v.y }]
+    if (isDrawn(v)) return this.drawn(v)
     const high = v.high ?? 0,
       runs = v === this.driven || this.lent.has(v) || this.hired.has(v),
       depth = high ? SKY + v.y : v.y,
@@ -1667,6 +1719,36 @@ export class Fleet implements Ground {
         depth: depth - 0.01,
       })
     return parts
+  }
+
+  /** The sleigh is seen from the side, whatever way it goes. */
+  private drawn(v: Vehicle): Piece[] {
+    const lent = this.lent.get(v),
+      worn = lent?.clothes ?? (v === this.driven ? this.worn : undefined),
+      high = v.high ?? 0,
+      pace = lent?.pace ?? v.speed,
+      pose = sleighPose(
+        v,
+        pace,
+        // In the air they trot even while the sleigh stands still.
+        (lent?.way ?? this.way) + (high ? this.time * 90 : 0),
+      ),
+      key = `sleigh,${pose.join()},${worn?.key ?? ''}`,
+      depth = high ? SKY + v.y : v.y
+    return [
+      {
+        picture: this.keep('sleigh,shadow', sleighShadow),
+        x: v.x,
+        y: v.y,
+        depth: depth - 0.02,
+      },
+      {
+        picture: this.keep(key, () => sleighPicture(pose, worn?.look ?? null)),
+        x: v.x,
+        y: v.y - high,
+        depth,
+      },
+    ]
   }
 
   /** The colours of a vehicle, with its blue lights as they are now. */

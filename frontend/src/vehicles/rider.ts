@@ -125,6 +125,8 @@ export const lifted = (model: Model, by: number): Model => ({
 /** The colours of somebody in or on a vehicle. */
 export interface Clothes {
   key: string
+  /** Whose they are, for what is drawn from the side. */
+  look?: Look
   tones: Record<string, Tones>
 }
 
@@ -152,6 +154,7 @@ export function clothes(look: Look): Clothes {
     top = hat ?? (bald ? skin : hair)
   return {
     key: [skin, hair, shirt, pants, shoe, scarf, hat, bald].join(),
+    look,
     tones: {
       skin: tones(skin),
       hair: hat || bald ? tones(top) : tones(hair, hl),

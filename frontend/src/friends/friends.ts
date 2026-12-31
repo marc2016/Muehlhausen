@@ -43,6 +43,7 @@ const DRIVES: Record<string, string> = {
   doctor: 'fährt Notarztwagen',
   policeHelicopter: 'fliegt Hubschrauber',
   rescueHelicopter: 'fliegt Hubschrauber',
+  sleigh: 'fliegt den Weihnachtsschlitten',
   gritter: 'fährt Räumfahrzeug',
   smallGritter: 'fährt Räumfahrzeug',
   parcelVan: 'fährt Postauto',

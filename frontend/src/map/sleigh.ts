@@ -173,7 +173,19 @@ function reindeer(
   put(g, outline(c), x, y - 41)
 }
 
-function sleigh(g: Ctx, x: number, y: number, rider: boolean) {
+/** Who sits in the sleigh: nobody, Father Christmas or somebody else. */
+type Rider = boolean | Look
+
+/** Somebody else, as large and in the same place as Father Christmas. */
+function guest(look: Look): Canvas {
+  const [c, g] = mk(28, 40),
+    man = person(look, 2, 0)
+  // A tall hat makes the picture higher.
+  put(g, man, 4, 6 + 31 - man.h)
+  return c
+}
+
+function sleigh(g: Ctx, x: number, y: number, rider: Rider) {
   const [c, q] = mk(50, 42)
   // Presents and the sack behind the seat
   disc(q, 9, 19, 7, 8, '#a87442')
@@ -189,7 +201,7 @@ function sleigh(g: Ctx, x: number, y: number, rider: boolean) {
   for (const p of [11, 30]) line(q, p, 33, p - 1, 38, 1.5, '#b98a2c')
   if (rider) {
     // Only the upper half looks out of the sleigh.
-    const s = santa(2, 0, false)
+    const s = rider === true ? santa(2, 0, false) : guest(rider)
     q.drawImage(s, 0, 0, s.width, 54, 14, -1, s.w, 27)
   }
   // The body: high at the back, low at the seat and curled up in front
@@ -221,21 +233,50 @@ const kept = (key: string, draw: () => Canvas) => {
 
 /** The sleigh, four reindeer and Rudolf in front of them; step 0 to 3 is a gallop and 4 is standing. */
 export const team = (way: 1 | -1, f: number, rider: boolean): Canvas =>
-  kept(`team${way}${f}${rider}`, () => {
-    if (way < 0) return mirror(team(1, f, rider))
-    const [c, g] = mk(TEAM.w, TEAM.h),
-      y = TEAM.foot,
-      next = f === 4 ? 4 : (f + 2) % 4
-    for (const x of [73, 49]) reindeer(g, x + 4, y - 5, next, true, false)
-    line(g, 44, y - 18, 114, y - 20, 0.5, '#5a3420')
-    reindeer(g, 95, y, f, false, true)
-    reindeer(g, 71, y, next, false, false)
-    reindeer(g, 47, y, f, false, false)
-    // Reins from his hands to Rudolf
-    line(g, 32, y - 23, 116, y - 24, 0.5, '#5a3420')
-    sleigh(g, 0, y, rider)
-    return c
-  })
+  kept(`team${way}${f}${rider}`, () => drawTeam(way, f, rider))
+
+function drawTeam(way: 1 | -1, f: number, rider: Rider): Canvas {
+  if (way < 0) return mirror(drawTeam(1, f, rider))
+  const [c, g] = mk(TEAM.w, TEAM.h),
+    y = TEAM.foot,
+    next = f === 4 ? 4 : (f + 2) % 4
+  for (const x of [73, 49]) reindeer(g, x + 4, y - 5, next, true, false)
+  line(g, 44, y - 18, 114, y - 20, 0.5, '#5a3420')
+  reindeer(g, 95, y, f, false, true)
+  reindeer(g, 71, y, next, false, false)
+  reindeer(g, 47, y, f, false, false)
+  // Reins from his hands to Rudolf
+  line(g, 32, y - 23, 116, y - 24, 0.5, '#5a3420')
+  sleigh(g, 0, y, rider)
+  return c
+}
+
+/** How far the front goes up or down for one step of the slope, per unit. */
+const SLOPE = 0.11
+/** The steepest slope: so many steps up or down. */
+export const STEEPEST = 2
+/** The room above and below that a slope needs. */
+export const LEAN = Math.ceil((TEAM.w / 2) * SLOPE * STEEPEST)
+
+/**
+ * The team with a player in the sleigh or with nobody; for a positive `up` the front
+ * is higher than the rear. There is room of `LEAN` above and below it.
+ */
+export function leaning(
+  way: 1 | -1,
+  f: number,
+  up: number,
+  rider: Look | null,
+): Canvas {
+  const flat = rider ? drawTeam(way, f, rider) : team(way, f, false),
+    [c, g] = mk(TEAM.w, TEAM.h + LEAN * 2)
+  for (let i = 0; i < flat.width; i++) {
+    const x = i / 2,
+      rise = Math.round((x - TEAM.w / 2) * way * SLOPE * up * 2) / 2
+    g.drawImage(flat, i, 0, 1, flat.height, x, LEAN - rise, 0.5, flat.h)
+  }
+  return c
+}
 
 /** Father Christmas next to his sleigh. */
 export const walker = (d: number, f: number, sack: boolean): Canvas =>

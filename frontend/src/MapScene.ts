@@ -146,8 +146,10 @@ import { bottleTasks, Chores, partyTasks } from './todo/chores'
 import { Todo } from './todo/todo'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
+import { ChristmasEve } from './christmas/eve'
+import { presentSpots, sleighPlace } from './christmas/places'
 import type { Vehicle } from './vehicles/parked'
-import { type Pocket, POCKETS } from './vehicles/pocket'
+import { type Pocket, POCKETS, unpacked } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
 import { Wakes } from './vehicles/wake'
 import type { MotorhomeKind } from './vehicles/motorhomes'
@@ -440,6 +442,9 @@ export class MapScene extends Scene {
       ((x - this.view.x) / this.view.w) * 1.4 - 0.7,
     ),
   )
+  /** The lost presents, and the flight with his sleigh. */
+  private eve!: ChristmasEve
+  private readonly presents = new Map<object, Shown>()
   private readonly flying = new Map<object, Shown>()
   private readonly said = new Map<string, Canvas>()
   private readonly snow = new Snow()
@@ -823,6 +828,7 @@ export class MapScene extends Scene {
       layers: () => this.layers,
       setLayer: (name, shown) => (this.layers = setLayer(name, shown)),
     })
+    this.eve = this.celebrate()
     this.listTasks()
     this.offerQuick()
     this.nextLook = this.nextMaps = 0
@@ -866,7 +872,8 @@ export class MapScene extends Scene {
         present: () => this.others.present(session.account?.id),
         man: () => this.man,
         where: (x, y) => this.whereabouts(x, y),
-        kind: (vehicle) => this.fleet.vehicles[vehicle]?.kind,
+        kind: (vehicle) =>
+          (this.fleet.vehicles[vehicle] ?? unpacked(vehicle, 0))?.kind,
         lead: ({ account, name, x, y }) =>
           this.navigation.start(
             name,
@@ -957,9 +964,11 @@ export class MapScene extends Scene {
     meter.mark('Tiere und Passanten')
     this.lookAtClock(time)
     this.navigate(Math.min(0.1, delta / 1000))
+    this.eve.update(Math.min(0.1, delta / 1000))
     // Loaded again, the game begins on land.
-    if (!this.onWater) this.ashore = { x: this.man.x, y: this.man.y }
-    this.play.ashore = this.onWater ? this.ashore : null
+    const away = this.onWater || this.eve.flying
+    if (!away) this.ashore = { x: this.man.x, y: this.man.y }
+    this.play.ashore = away ? this.ashore : null
     this.fleet.wind = Math.min(
       1,
       0.4 * this.weather.rain + 0.8 * this.weather.storm,
@@ -1029,6 +1038,7 @@ export class MapScene extends Scene {
       this.rolling,
     )
     this.drawMoving(this.jobItems(time / 1000), this.jobShown)
+    this.drawMoving(this.eve.items(this.view), this.presents)
     this.drawSanta(delta)
     meter.mark('Tiere und Passanten')
     this.drawGround(delta)
@@ -1196,6 +1206,31 @@ export class MapScene extends Scene {
     return this.service ? [this.service, this.sweepers] : [this.sweepers]
   }
 
+  /** What Christmas Eve needs of the village. */
+  private celebrate() {
+    const { map, man, fleet, play, santa } = this,
+      ground = (x: number, y: number) => soft(map, x, y)
+    return new ChristmasEve({
+      man,
+      fleet,
+      santa,
+      game: () => play.game,
+      keep: () => play.keep(),
+      today: () => ({
+        eve: this.moment.santa,
+        year: this.clock.now().getUTCFullYear(),
+      }),
+      spots: (year) => presentSpots(map, year),
+      place: (at, below) =>
+        below
+          ? sleighPlace(fleet, ground, at, 0)
+          : sleighPlace(fleet, ground, at),
+      street: (x, y) => map.street(x, y),
+      say: (text, picture) => play.tell(text, picture),
+      sound: (effect, volume) => sound.effect(effect, volume),
+    })
+  }
+
   /** Every part of the village that has tasks tells the to-do list about them here. */
   private listTasks() {
     const { map, marks, treasures, fields, play, navigation, gullies } = this,
@@ -1209,6 +1244,7 @@ export class MapScene extends Scene {
         now: () => this.clock.real() / 1000,
       })
     this.todo = new Todo()
+    this.todo.add(() => this.eve.tasks())
     this.todo.add(() => play.errands())
     this.todo.add(() => {
       const job = this.jobs.current
@@ -1655,7 +1691,7 @@ export class MapScene extends Scene {
       if (gear && this.handsOf(walker))
         lamps.push(...sparklerLight(walker, gear, performance.now() / 1000))
     }
-    lamps.push(...this.fireworks.lamps())
+    lamps.push(...this.fireworks.lamps(), ...this.eve.lamps(view))
     if (gloom > 0.5) lamps.push(...this.toysView.lamps())
     return lamps.map((lamp) => ({
       ...lamp,
@@ -1825,6 +1861,12 @@ export class MapScene extends Scene {
         )
     this.fireworks.draw(brush)
     this.santa.draw(brush)
+    this.eve.draw(
+      brush,
+      Math.min(0.1, delta / 1000),
+      this.fleet.sleighs(),
+      view,
+    )
     if (!flare || this.strike!.far > 0.75) return
     drawStrike(
       view,
@@ -1889,12 +1931,15 @@ export class MapScene extends Scene {
     if (!fleet.driven) return this.go(x, y, seconds, pace)
     const { driven } = fleet,
       light = !!(driven.size as Drive).light
-    fleet.drive(
-      ...pedals(driven, light, x, y, held.gas, held.brake),
-      seconds,
-      // Without a direction the keys are needed for something else.
-      x || y ? wheelOf(this.keys) : undefined,
-    )
+    const { steers } = this.eve
+    if (steers) fleet.drive(steers.x, steers.y, seconds)
+    else
+      fleet.drive(
+        ...pedals(driven, light, x, y, held.gas, held.brake),
+        seconds,
+        // Without a direction the keys are needed for something else.
+        x || y ? wheelOf(this.keys) : undefined,
+      )
     if (fleet.leave(man)) this.hud!.help(this.help())
     else ({ x: man.x, y: man.y } = fleet.driven)
   }
@@ -3266,7 +3311,9 @@ export class MapScene extends Scene {
           : this.snap(inside(middle - seen / 2)) / PX
       }
     view.x = at(spot.x + gaze.x, view.w, map.W * M)
-    view.y = at(spot.y - RISE + gaze.y, view.h, map.H * M)
+    // The sleigh flies so high that signs at the top of a phone would hide it.
+    const high = !this.look && this.eve.flying ? this.fleet.sleigh!.high! : 0
+    view.y = at(spot.y - RISE - high * 0.8 + gaze.y, view.h, map.H * M)
     this.cameras.main.setScroll(view.x * PX, view.y * PX)
   }
 
@@ -3445,6 +3492,9 @@ export class MapScene extends Scene {
     if (goal) signs.push({ kind: 'goal', x: goal.x, y: goal.y })
     const { current } = this.jobs
     if (current) signs.push({ kind: 'goal', x: current.at.x, y: current.at.y })
+    const { sleigh } = this.fleet
+    if (sleigh && sleigh !== this.fleet.driven)
+      signs.push({ kind: 'goal', x: sleigh.x, y: sleigh.y })
     const called = this.calls.current?.vehicle
     if (called) signs.push({ kind: 'goal', x: called.x, y: called.y })
     return signs
@@ -3543,7 +3593,8 @@ export class MapScene extends Scene {
     santa.update(
       Math.min(0.1, delta / 1000),
       this.view,
-      moment.santa,
+      // While somebody has his sleigh, he stays away.
+      moment.santa && !this.eve.lent,
       (...part) => map.roofs(...part),
     )
     const items = santa.view((words) => {
@@ -3994,6 +4045,7 @@ export class MapScene extends Scene {
     this.things.clear()
     this.living.clear()
     this.flying.clear()
+    this.presents.clear()
     this.filled.clear()
     this.blocked.clear()
     this.store.clear()
