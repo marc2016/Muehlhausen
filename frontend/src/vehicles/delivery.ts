@@ -141,8 +141,9 @@ const van = (driven: boolean): Model =>
 export const parcelVan = { empty: van(false), driven: van(true) }
 
 /** A bicycle with a yellow box in front and bags at the back. */
-const loaded = (of: Model): Model =>
-  model(40, 16, 36, (x, y, z) => {
+const loaded = (of: Model): Model => ({
+  figure: of.figure,
+  ...model(40, 16, 36, (x, y, z) => {
     const b = abs(y)
     if (x > 9.5 && x < 17 && b < 5 && z > 11 && z < 18.5) {
       if (z > 17.4 && b < 4.2 && x > 10.3 && x < 16.2)
@@ -158,6 +159,7 @@ const loaded = (of: Model): Model =>
     }
     if (x > -14 && x < -6 && b < 2 && z > 12 && z < 13) return 'black'
     return of.at(x, y, z)
-  })
+  }),
+})
 
 export const postBike = { empty: loaded(bicycle), driven: riding.map(loaded) }

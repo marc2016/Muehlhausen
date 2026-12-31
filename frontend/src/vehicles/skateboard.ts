@@ -1,6 +1,6 @@
 import type { Drive } from './drive'
 import type { Model } from './model'
-import { lifted, rider } from './rider'
+import { lifted, ridden } from './rider'
 
 export const SKATEBOARD: Drive = {
   length: 20,
@@ -33,18 +33,14 @@ const size = { length: 24, width: 22, height: 34 }
 
 export const skateboard: Model = { ...size, height: 8, at: deck }
 
-const standing: Model = {
-  ...size,
-  at: (x, y, z) =>
-    rider(x, y, z, {
-      x: 0,
-      z: 11.5,
-      feet: [
-        [-3.6, 3.6],
-        [3.2, 3.6],
-      ],
-    }) ?? deck(x, y, z),
-}
+const standing = ridden(size, deck, {
+  x: 0,
+  z: 11,
+  feet: [
+    [-3.6, 3.6],
+    [3.2, 3.6],
+  ],
+})
 
 export const skating = [standing]
 /** The way up and down of a jump. */
