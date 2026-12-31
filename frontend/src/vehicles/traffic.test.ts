@@ -3,12 +3,13 @@ import { expect, test, vi } from 'vitest'
 
 import { type GameMap, M, type World } from '../map/map'
 import { type Corner, corners } from '../map/passers'
+import type { View } from '../map/life'
 import type { TextureStore } from '../map/textures'
 import { distance } from './drive'
 import { Fleet } from './fleet'
 import { KINDS } from './kinds'
 import { Roads, Way } from './roads'
-import { Traffic } from './traffic'
+import { type Helpers, Traffic } from './traffic'
 
 const SIZE = 100
 /** The street goes round, 25 metres from the rim, with a dead end inside. */
@@ -21,7 +22,7 @@ const RING: [number, number][] = [
 ]
 
 /** A village with a street eight metres wide on which cars go round. */
-function village(lights: number[][] = []) {
+function village(lights: number[][] = [], helpers?: Helpers) {
   const middle = SIZE / 2,
     world = {
       streets: {
@@ -53,7 +54,7 @@ function village(lights: number[][] = []) {
     fleet = new Fleet({} as Scene, {} as TextureStore, map, world),
     alight = vi.fn(),
     net = corners(map),
-    traffic = new Traffic(map, fleet, net, alight, () => 0.4),
+    traffic = new Traffic(map, fleet, net, alight, () => 0.4, helpers),
     view = { x: 0, y: 0, w: SIZE * M, h: SIZE * M },
     run = (
       seconds: number,
@@ -212,6 +213,70 @@ test('another player can take a car that a villager drives here', () => {
   run(0.1)
   expect(traffic.cars).not.toContain(car)
   expect([car.x, car.y]).toEqual([300, 300])
+})
+
+/** Leaves cars across the whole street, in front of one that comes. */
+function jammed(helpers?: Helpers) {
+  const all = village([], helpers),
+    { fleet, traffic } = all,
+    car = straight(all)
+  for (const other of traffic.cars) if (other !== car) fleet.dismiss(other)
+  const left = fleet.vehicles.filter((v) => v.kind === 'car' && v.x < 0),
+    at = before(car, 14),
+    u = Math.cos(car.angle),
+    v = Math.sin(car.angle),
+    walls = left.slice(-3)
+  for (const [i, wall] of walls.entries()) {
+    const by = [0, -22, 22][i]
+    Object.assign(wall, {
+      x: at.x - v * by,
+      y: at.y + u * by,
+      angle: car.angle,
+    })
+  }
+  return { ...all, car, walls }
+}
+const steps = (all: ReturnType<typeof jammed>, seconds: number, view: View) => {
+  for (let t = 0; t < seconds; t += 1 / 60)
+    all.traffic.update(1 / 60, null, [], view, 1)
+}
+
+test('somebody drives away what keeps others waiting', () => {
+  const helper = { person: 2, state: 'walks' as string, release: vi.fn() },
+    helpers = { find: vi.fn(() => helper), board: vi.fn() },
+    all = jammed(helpers as never),
+    { fleet, car, walls } = all,
+    view = { x: 0, y: 0, w: SIZE * M, h: SIZE * M },
+    from = walls.map(({ x, y }) => ({ x, y }))
+  steps(all, 8, view)
+  expect(car.speed).toBe(0)
+  // At first they wait whether its driver comes back.
+  expect(helpers.find).not.toHaveBeenCalled()
+  steps(all, 15, view)
+  expect(helpers.find).toHaveBeenCalled()
+  helper.state = 'there'
+  steps(all, 1, view)
+  expect(helpers.board).toHaveBeenCalledWith(helper)
+  expect(walls.some((w) => fleet.hired.has(w))).toBe(true)
+  steps(all, 5, view)
+  const gone = walls.filter(
+    (w, i) => Math.hypot(w.x - from[i].x, w.y - from[i].y) > 5 * M,
+  )
+  expect(gone.length).toBeGreaterThan(0)
+})
+
+test('out of sight a jam dissolves without anybody', () => {
+  const all = jammed(),
+    { walls } = all,
+    // In the middle of the ring, from where cars set out on all sides
+    view = { x: 400, y: 400, w: 1, h: 1 }
+  steps(all, 9, view)
+  expect(walls.every((w) => w.x > 0)).toBe(true)
+  // The driver who waits is gone first, others come and meet the same.
+  const { fleet, traffic } = all
+  for (let i = 0; i < 60 * 240 && walls.every((w) => w.x > 0); i++)
+    traffic.update(1 / 60, null, [], view, 1)
+  expect(walls.some((w) => w.x < 0 || fleet.hired.has(w))).toBe(true)
 })
 
 test('long cars from both sides get past parked ones', () => {

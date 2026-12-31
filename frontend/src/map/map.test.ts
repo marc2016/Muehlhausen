@@ -1,6 +1,7 @@
 import { beforeEach, expect, test } from 'vitest'
 
 import { freeSeat, seatAt, standUp } from './bench'
+import { shedFrame } from './houses'
 import {
   type Building,
   CHUNK,
@@ -296,6 +297,23 @@ test.each([
   const map = meadow(changes)
 
   for (let x = 9 * M; x < 17 * M; x++) expect(map.door(x, 7 * M + 5)).toBeNull()
+})
+
+test('garages one behind the other join their roofs', () => {
+  const garage = { ...house, form: 'garage', w: 6, h: 3 },
+    behind = { ...garage, y: 2 },
+    front = { ...garage, y: 5 },
+    aside = { ...garage, x: 20, y: 2 }
+  meadow({ buildings: [behind, front, aside] })
+
+  const top = (b: Building) => {
+    const { wh, D } = shedFrame(b)
+    return (b.y + b.h) * M - wh - D
+  }
+  expect([behind.rear, front.rear, aside.rear]).toEqual([true, false, false])
+  // The roof behind ends where the roof in front begins, and starts where it did.
+  expect((behind.y + behind.h) * M - shedFrame(behind).wh).toBe(top(front))
+  expect(top(behind)).toBe(top(aside))
 })
 
 test('things lie beside the street, where the player can go', () => {

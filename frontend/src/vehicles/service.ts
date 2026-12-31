@@ -1,3 +1,4 @@
+import type { Drive } from './drive'
 import type { Model, Tones } from './model'
 import { model, wheel } from './parts'
 import { tractor } from './tractor'
@@ -6,6 +7,23 @@ const { abs, hypot, max } = Math
 
 /** How far ahead of the middle the blade clears, and half of its width. */
 export const BLADE = { truck: 37, tractor: 27, half: 14 }
+
+export const GRITTER: Drive = {
+  length: 80,
+  width: 27,
+  speed: 105,
+  offroad: 45,
+  power: 50,
+  radius: 44,
+}
+export const SMALL_GRITTER: Drive = {
+  length: 62,
+  width: 27,
+  speed: 95,
+  offroad: 70,
+  power: 60,
+  radius: 32,
+}
 
 /**
  * A blade that is slanted, so that the snow goes off to the right. With `busy`
@@ -46,7 +64,7 @@ const beacon = (at: number, roof: number, x: number, b: number, z: number) =>
     : undefined
 
 /** The large truck: a blade in front and a hopper full of salt behind. */
-export const gritter = (busy: boolean): Model =>
+export const gritter = (busy: boolean, driven = true): Model =>
   model(84, 31, 30, (x, y, z) => {
     const b = abs(y),
       end = 30
@@ -97,12 +115,12 @@ export const gritter = (busy: boolean): Model =>
     if (z > 12.8 && z < 20.8) {
       if (ahead) {
         if (b > 8.8) return 'black'
-        if (y < -2 && y > -7 && z < 19.2)
+        if (driven && y < -2 && y > -7 && z < 19.2)
           return z < 14.8 ? 'shirt' : z > 17.4 ? 'hair' : 'skin'
         return z > 18.4 ? 'glint' : 'glass'
       }
       if (b > 9.2 && x > 16.5 && x < end - 2) {
-        if (y < 0 && x > 19 && x < 24.5 && z < 19.2)
+        if (driven && y < 0 && x > 19 && x < 24.5 && z < 19.2)
           return z < 14.8 ? 'shirt' : z > 17.4 || x < 20.4 ? 'hair' : 'skin'
         return z > 18.4 ? 'glint' : 'glass'
       }
@@ -117,10 +135,10 @@ export const gritter = (busy: boolean): Model =>
     return z > 9 && z < 11 && b > 9.2 ? 'white' : 'paint'
   })
 
-const SMALL = tractor(true)
+const SMALL = { empty: tractor(false), driven: tractor(true) }
 
 /** The small tractor for the same work. */
-export const smallGritter = (busy: boolean): Model =>
+export const smallGritter = (busy: boolean, driven = true): Model =>
   model(66, 31, 32, (x, y, z) => {
     const b = abs(y),
       low =
@@ -129,7 +147,7 @@ export const smallGritter = (busy: boolean): Model =>
         spreader(-26, x, y, z) ??
         beacon(-6, 27, x, b, z)
     if (low) return low
-    const what = SMALL.at(x, y, z)
+    const what = SMALL[driven ? 'driven' : 'empty'].at(x, y, z)
     if (what) return what
     // The hopper behind the cabin
     const half = 4 + max(0, z - 8) * 0.6,
