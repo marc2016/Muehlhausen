@@ -223,7 +223,7 @@ test('a train gets louder as it comes near, and whistles', () => {
       map,
     ),
     at = (far: number, whistles: { x: number; y: number }[] = []) =>
-      ears.rail({ near: () => ({ far, dx: far }), whistles }, man)
+      ears.rail({ near: () => ({ far, dx: far, pace: 1 }), whistles }, man)
   at(60 * M)
   at(30 * M)
   at(5 * M, [{ x: man.x + 5 * M, y: man.y }])

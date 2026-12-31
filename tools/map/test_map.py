@@ -292,6 +292,19 @@ class MapTest(unittest.TestCase):
                 if t[0] in ("reeds", "willow"):
                     self.assertFalse(x - 8 < t[1] < x + w + 8 and y - 8 < t[2] < y + h + 8, t)
 
+    def test_station_can_be_reached_on_foot_and_by_car(self):
+        world, plan = self.map["world"], build_map.station()
+        slabs = build_map.np.array(Image.open(build_map.OUT / "walks.png"))
+        paved = self.map["edges"][..., 1] < 128
+        for x0, y0, x1, y1, side, depth in world["platforms"]:
+            for t in (0.05, 0.5, 0.95):
+                x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + side * (2 + depth / 2)
+                self.assertLess(slabs[int(y), int(x)], 128)
+                self.assertFalse(any(b["x"] <= x <= b["x"] + b["w"] and b["y"] <= y <= b["y"] + b["h"] for b in world["buildings"]))
+        left, top, right, bottom = plan["road"]
+        self.assertTrue(paved[int((top + bottom) / 2), int(left) + 2:int(right) + 3].all())
+        self.assertEqual(world["buildings"][-1]["look"], "station")
+
     def test_building_site_keeps_the_place_of_luenern(self):
         x0, y0, x1, y1 = build_map.site().bounds
         inside = lambda x, y: x0 + 20 < x < x1 and y0 < y < y1 - 200

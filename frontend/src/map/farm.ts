@@ -539,7 +539,8 @@ const LOOKS: Record<
   silo: bunkerSilo,
   dung: dungHeap,
 }
-export const farmBuilding = (b: Building, sn: boolean) => LOOKS[b.look!](b, sn)
+export const farmBuilding = (b: Building, sn: boolean) =>
+  LOOKS[b.look as FarmLook](b, sn)
 
 /** Round bales in stretch film, three below and two above. */
 function wrapped(g: Ctx, sn: boolean) {

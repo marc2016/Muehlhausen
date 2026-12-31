@@ -45,7 +45,11 @@ def lay(track):
     last, _, after = corner(plan["east"])
     corners = [(*first, plan["west"]["radius"]), *plan["corners"], (*last, plan["east"]["radius"])]
     around = [before, *(c[:2] for c in corners), after]
-    new = [p for a, (x, y, r), c in zip(around, corners, around[2:]) for p in bend(a, (x, y), c, r)]
+    new = []
+    for a, (x, y, r), c in zip(around, corners, around[2:]):
+        run = bend(a, (x, y), c, r)
+        assert not new or math.dist(new[-1], (x, y)) > math.dist(run[0], (x, y)), f"The bend at {x}, {y} leaves no room for the one before."
+        new += run
     new = [[round(float(x), 2), round(float(y), 2)] for x, y in LineString(new).simplify(0.03).coords]
     shared = [p for p in track if new[0][0] < p[0] < new[-1][0]]
     return new, new + shared
@@ -67,3 +71,40 @@ def clear(new, things, barriers, *spots):
         left += [[kind, [[round(x, 1), round(y, 1)] for x, y in part.coords]]
                  for part in getattr(rest, "geoms", [rest]) if part.length > 1]
     barriers[:] = left
+
+
+def uncover(gates, things):
+    """Fells what would hide a gate from the player: plants right in front of it."""
+    things[:] = [t for t in things if t[0] not in PLANTS or
+                 not any(abs(t[1] - x) < 4 and -1 < t[2] - y < 8 for x, y, *_ in gates)]
+
+
+def gates_of(new, streets):
+    """Gates where the new track crosses the streets, given with their width, as the renderer wants them.
+
+    Each is the post, the way of its arm (1 east, -1 west, 2 south), the length and the middle of the crossing.
+    """
+    line, out = LineString(new), []
+    for street, width in streets:
+        for part in getattr(street, "geoms", [street]):
+            cross = line.intersection(part)
+            for q in getattr(cross, "geoms", [cross]):
+                if q.is_empty:
+                    continue
+                at = part.project(q)
+                a, b = part.interpolate(max(0, at - 6)), part.interpolate(at + 6)
+                u, v = (b.x - a.x) / a.distance(b), (b.y - a.y) / a.distance(b)
+                near = line.project(q)
+                c, d = line.interpolate(near - 3), line.interpolate(near + 3)
+                s, t = (d.x - c.x) / 6, (d.y - c.y) / 6
+                # So far along the street its post is clear of the trains.
+                far = 4.2 / abs(u * t - v * s)
+                half = width / 2 + 1
+                if abs(v) > abs(u):  # Half gates, each on the right-hand side of the street
+                    u, v = (u, v) if v > 0 else (-u, -v)
+                    posts = [(-far, -half, 1, width / 2 + 0.6), (far, half, -1, width / 2 + 0.6)]
+                    out += [[q.x + u * w + side / v, q.y + v * w, way, long, q.x, q.y] for w, side, way, long in posts]
+                else:  # The street runs from west to east: gates from its northern side over both lanes
+                    u, v = (u, v) if u > 0 else (-u, -v)
+                    out += [[q.x + u * w, q.y + v * w - half / u, 2, width + 1, q.x, q.y] for w in (-far, far)]
+    return [[round(float(n), 2) for n in gate] for gate in out]

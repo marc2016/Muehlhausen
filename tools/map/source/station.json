@@ -1,0 +1,22 @@
+{
+  "note": "The small station at the level crossing of the Mühlhausener Hellweg, drawn by hand in metres on the map. It does not exist in reality.",
+  "platforms": [{"track": 0, "from": 1072, "to": 1129, "depth": 3.5}, {"track": 1, "from": 1072, "to": 1129, "depth": 3.25}],
+  "building": {"x": 1090, "y": 1106, "w": 22, "h": 8, "form": "halle", "wall": "rot", "roof": "anthrazit", "floors": 2, "shape": "gabled", "ridge": "front", "look": "station"},
+  "square": [1088, 1105, 1145.4, 1130],
+  "ways": [[[1127, 1128.4], [1148, 1124.7]]],
+  "bus_bays": [[1142, 1091, 1146.5, 1097], [1151, 1090, 1155.5, 1096]],
+  "road": [1121, 1099, 1147, 1105.5],
+  "wall": {"from": 1062, "to": 1140, "beside": 8.4},
+  "gates": [[1144.9, 1110.9, 1, 4.4, 1150.5, 1116.6], [1156.2, 1122.6, -1, 4.6, 1150.5, 1116.6]],
+  "place": {"name": "Bahnhof Mühlhausen", "x": 1101, "y": 1115},
+  "things": [
+    ["station_canopy", 1101, 1115.6],
+    ["station_sign", 1081, 1123.6], ["station_lamp", 1076, 1124.4], ["station_lamp", 1086, 1122.7], ["station_lamp", 1117, 1117], ["station_clock", 1123.5, 1115.8], ["luggage_cart", 1115, 1116.6],
+    ["station_sign", 1088, 1132.6], ["station_sign", 1114, 1128], ["station_lamp", 1076, 1134.7], ["station_lamp", 1101, 1130.3], ["station_lamp", 1125, 1126],
+    ["bench", 1093.4, 1115.2], ["bench", 1108.6, 1115.2], ["planter", 1096.6, 1115], ["planter", 1105.4, 1115],
+    ["bicycle_parking", 1118.5, 1108.2], ["bench", 1127, 1107.4], ["waste_basket", 1129.6, 1107.4], ["street_lamp", 1132.5, 1107.6], ["street_lamp", 1119, 1107], ["parking_sign", 1134, 1098.4],
+    ["bus_stop", 1143.6, 1093.6, "Bahnhof"], ["bus_stop", 1153.6, 1092, "Bahnhof"],
+    ["car", 1125, 1104], ["car", 1130, 1104],
+    ["tree", 1117, 1099], ["tree", 1084, 1108], ["bush", 1080, 1112], ["bush", 1119, 1102]
+  ]
+}
