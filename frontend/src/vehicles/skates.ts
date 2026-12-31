@@ -1,6 +1,6 @@
 import type { Drive } from './drive'
 import type { Model } from './model'
-import { lifted, rider } from './rider'
+import { lifted, ridden } from './rider'
 
 /** Faster than a sprint, but only on hard ground; a little nimbler than a skateboard. */
 export const SKATES: Drive = {
@@ -25,24 +25,23 @@ const boot = (x: number, z: number) => {
 const size = { length: 24, width: 22, height: 34 }
 
 /** One skate after the other pushes off to the back. */
-const step = (left: [number, number], right: [number, number]): Model => ({
-  ...size,
-  at: (x, y, z) => {
-    const b = Math.abs(y),
-      [fx, fz] = y < 0 ? left : right
-    return (
-      (b > 0.9 && b < 3.7 ? boot(x - fx, z - fz) : undefined) ??
-      rider(x, y, z, {
-        x: 0,
-        z: 13,
-        feet: [
-          [left[0], left[1] + 4],
-          [right[0], right[1] + 4],
-        ],
-      })
-    )
-  },
-})
+const step = (left: [number, number], right: [number, number]): Model =>
+  ridden(
+    size,
+    (x, y, z) => {
+      const b = Math.abs(y),
+        [fx, fz] = y < 0 ? left : right
+      return b > 0.9 && b < 3.7 ? boot(x - fx, z - fz) : undefined
+    },
+    {
+      x: 0,
+      z: 12.5,
+      feet: [
+        [left[0], left[1] + 4],
+        [right[0], right[1] + 4],
+      ],
+    },
+  )
 
 /** Two empty skates side by side. */
 export const skates: Model = {

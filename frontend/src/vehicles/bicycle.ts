@@ -1,6 +1,6 @@
 import type { Drive } from './drive'
 import type { Model } from './model'
-import { near, rider } from './rider'
+import { near, ridden } from './rider'
 
 export const BICYCLE: Drive = {
   length: 28,
@@ -56,14 +56,10 @@ export const riding: Model[] = [0, 1, 2, 3].map((quarter) => {
       2.5 + Math.cos(turn + side) * 2.6,
       3.2 - Math.sin(turn + side) * 2.6,
     ]
-  return {
-    ...size,
-    at: (x, y, z) =>
-      rider(x, y, z, {
-        x: -3.2,
-        z: 14.4,
-        feet: [foot(0), foot(Math.PI)],
-        hands: [5.4, 15.8],
-      }) ?? frame(x, y, z),
-  }
+  return ridden(size, frame, {
+    x: -3,
+    z: 14,
+    feet: [foot(0), foot(Math.PI)],
+    hands: [5.4, 15.8],
+  })
 })
