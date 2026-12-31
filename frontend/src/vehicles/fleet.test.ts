@@ -591,6 +591,19 @@ test('a train pushes a tow truck off the track with the car on it', () => {
   expect(truck.load?.car).toBe(car)
 })
 
+test('around a place the same is in the way as when all are asked', () => {
+  const fleet = meadow((x) => x < 40),
+    [car] = fleet.vehicles
+  fleet.vehicles.push(other(car, 190, 120, 1), other(car, 2000, 2000))
+  const { x, y } = car,
+    near = fleet.around(x, y, 100)
+  for (let a = x - 100; a <= x + 100; a += 3)
+    for (let b = y - 100; b <= y + 100; b += 3)
+      expect(near.blocked(a, b)).toBe(fleet.blocked(a, b))
+  // Those far away are left out.
+  expect(near.blocked(2000, 2000)).toBe(false)
+})
+
 const MODELS: KindName[] = [
   'tiny',
   'estate',
