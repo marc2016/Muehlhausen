@@ -16,11 +16,13 @@ import {
   BOTTLE,
   bottlesTaken,
   buy,
+  COIN,
   type GoodName,
   PAY,
   type Shelf,
   takeBottle,
 } from './goods'
+import { LATEST_GULLIES } from './game'
 import { type Contents, createPanel, type Panel } from './panel'
 import { addFood } from './pantry'
 import { Saves } from './saves'
@@ -215,6 +217,18 @@ export class Play {
     catches[what] = (catches[what] ?? 0) + 1
     if (FISH.includes(what) && what !== 'boot') addFood(this.game, 'fish')
     this.keep()
+    this.panel.refresh()
+  }
+
+  /** The player has freed a blocked gully. */
+  freed(id: number) {
+    const gullies = (this.game.gullies ??= { freed: 0, last: [] })
+    if (gullies.last.includes(id)) return
+    gullies.freed++
+    gullies.last = [...gullies.last, id].slice(-LATEST_GULLIES)
+    this.keep()
+    sound.effect('thanks')
+    this.panel.say(`Der Gully ist wieder frei! +${PAY.gully} Taler`, COIN)
     this.panel.refresh()
   }
 

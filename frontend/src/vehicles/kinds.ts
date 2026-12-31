@@ -95,6 +95,7 @@ import {
   smallGritter,
 } from './service'
 import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
+import { SWEEPER, SWEEPER_LIGHTS, SWEEPER_TONES, SWEEPERS } from './sweeper'
 import { TOW, towTruck } from './towtruck'
 import { TRACTOR, tractor } from './tractor'
 import { bales, tipper, TRAILER } from './trailer'
@@ -522,6 +523,12 @@ export const KINDS = {
     snow: { model: smallGritter(true), blade: BLADE.tractor, disc: -27 },
     amber: [-6, 29],
     colours: [SERVICE],
+  },
+  sweeper: {
+    size: SWEEPER,
+    ...SWEEPERS,
+    amber: SWEEPER_LIGHTS,
+    colours: [SWEEPER_TONES],
   },
   parcelVan: {
     size: PARCEL_VAN,

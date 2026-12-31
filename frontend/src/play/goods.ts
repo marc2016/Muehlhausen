@@ -274,7 +274,7 @@ export const goodsOn = (shelf: Shelf) =>
   (Object.keys(GOODS) as GoodName[]).filter((name) => GOODS[name][1] === shelf)
 
 /** What the village pays, in Taler. */
-export const PAY = { errand: 10, find: 2, bottle: 1 }
+export const PAY = { errand: 10, find: 2, bottle: 1, gully: 5 }
 
 /** What the player keeps of shopping. */
 export interface ShopSaved {
@@ -310,13 +310,19 @@ export function readShop(value: Partial<ShopSaved>): ShopSaved {
  * How many Taler the player has. They follow from what was done, so whoever
  * played before there was a shop has earned them too.
  */
-export function balance({ finds, errands, shop = newShop() }: Game): number {
+export function balance({
+  finds,
+  errands,
+  shop = newShop(),
+  gullies,
+}: Game): number {
   const done = errands.done.reduce((a, b) => a + b, 0)
   return Math.max(
     0,
     done * PAY.errand +
       finds.length * PAY.find +
-      shop.bottles * PAY.bottle -
+      shop.bottles * PAY.bottle +
+      (gullies?.freed ?? 0) * PAY.gully -
       shop.spent,
   )
 }

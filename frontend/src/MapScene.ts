@@ -35,6 +35,7 @@ import { type Brush, Fireworks } from './map/fireworks'
 import { type Action, createHud, type Hud } from './map/hud'
 import { Clearing } from './map/clearing'
 import { Life, SAID } from './map/life'
+import { Gullies } from './map/gullies'
 import { GameMap, type Item, M, type World } from './map/map'
 import type { Shows, Sign } from './map/minimap'
 import { landing } from './map/village'
@@ -62,7 +63,7 @@ import { pose } from './map/poses'
 import { drawStrike, Puddles, Rain, Splashes } from './map/rain'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
-import { Service } from './map/service'
+import { Service, SWEEPING } from './map/service'
 import { type Brush as Pen, Snow } from './map/snow'
 import { Stamina } from './map/stamina'
 import { Fallen, StreetSnow } from './map/streetsnow'
@@ -206,6 +207,9 @@ export class MapScene extends Scene {
   private loans!: Loans
   /** What players clear themselves. */
   private clearing!: Clearing
+  /** Those who clean the streets all year. */
+  private sweepers!: Service
+  private gullies!: Gullies
   private navigation!: Navigation
   private trail!: GameObjects.Graphics
   /** What the player wants to see on the maps. */
@@ -316,6 +320,8 @@ export class MapScene extends Scene {
   private readonly splashes = new Splashes()
   private puddles!: Puddles
   private readonly filled = new Map<object, Shown>()
+  /** The puddles over blocked gullies. */
+  private readonly blocked = new Map<object, Shown>()
   /** What the player sees; it follows what the weather is meant to be. */
   private weather!: Weather
   private meant!: Weather
@@ -513,6 +519,21 @@ export class MapScene extends Scene {
     this.fleet.others = this.post
     this.life.visitors = this.post.couriers
     this.fallen = new Fallen(this.clock)
+    this.sweepers = new Service(this.map, this.trains.closings(), SWEEPING)
+    let warned = -Infinity
+    this.gullies = new Gullies(this.map, this.sweepers, this.fleet.vehicles, {
+      freed: () => this.play.game.gullies?.last ?? [],
+      free: ({ id, x, y }) => {
+        this.play.freed(id)
+        this.splashes.burst(x, y, 1)
+      },
+      hurry: () => {
+        const now = performance.now()
+        if (now > warned + 8000)
+          this.play.say('Zu schnell! Fahr langsamer über den Gully.')
+        warned = now
+      },
+    })
     this.streets = this.service = undefined
     this.serve()
     this.ears = new Ears(sound, this.map)
@@ -620,6 +641,7 @@ export class MapScene extends Scene {
     this.runTraffic(Math.min(0.1, delta / 1000))
     this.runTrains(Math.min(0.1, delta / 1000))
     this.runPost(Math.min(0.1, delta / 1000))
+    this.runGullies()
     meter.mark('Fahrzeuge')
     if (y < -Math.abs(x) && this.goIn()) return
     this.offer()
@@ -680,7 +702,9 @@ export class MapScene extends Scene {
     this.fleet.draw(this.view, this.coarse)
     // The pictures of the cars are drawn here when a train first comes into view.
     const trains = this.trains.view(this.view),
-      service = this.service?.view(this.view, this.fleet.snowy) ?? []
+      service = this.crews.flatMap((crew) =>
+        crew.view(this.view, this.fleet.snowy),
+      )
     meter.mark('Fahrzeuge')
     this.drawMoving(
       [
@@ -744,7 +768,7 @@ export class MapScene extends Scene {
       this.view,
       this.moment.night,
       this.trains,
-      [...this.post.out, ...(this.service?.out ?? [])],
+      [...this.post.out, ...this.crews.flatMap(({ out }) => out)],
     )
     const car = traffic.handed()
     this.lendRegulars(seconds)
@@ -753,9 +777,17 @@ export class MapScene extends Scene {
       this.enter(car)
   }
 
+  /** All who work on the round through the streets. */
+  private get crews(): Service[] {
+    return this.service ? [this.service, this.sweepers] : [this.sweepers]
+  }
+
   /** All that drives by timetable and can be lent. */
   private get regulars(): Regular[] {
-    return [...this.post.deliveries, ...(this.service?.vehicles ?? [])]
+    return [
+      ...this.post.deliveries,
+      ...this.crews.flatMap(({ vehicles }) => vehicles),
+    ]
   }
 
   /** Lets the player have what drives by timetable, and clear the snow with it. */
@@ -770,10 +802,25 @@ export class MapScene extends Scene {
       !!this.service && this.fallen.cover(this.service.spacing) > 0.15
   }
 
+  /** Gullies get blocked, and brushes free them. */
+  private runGullies() {
+    const { fleet, gullies } = this,
+      { driven } = fleet
+    gullies.update(
+      this.clock.real() / 1000,
+      driven?.kind === 'sweeper' ? driven : null,
+      fleet.sweepersOfOthers,
+    )
+    // Wheels splash, too.
+    if (driven && Math.abs(driven.speed) > 60 && Math.random() < 0.3)
+      if (gullies.at(driven.x, driven.y))
+        this.splashes.burst(driven.x, driven.y + 6, 0.5)
+  }
+
   /** Whoever drives by and hears the whistle stops. */
   private halt(at: { x: number; y: number }) {
     this.traffic.whistle(at)
-    this.service?.whistle(at, HEARD, HALT)
+    for (const crew of this.crews) crew.whistle(at, HEARD, HALT)
     for (const d of this.post.deliveries)
       if (Math.hypot(d.x - at.x, d.y - at.y) < HEARD) d.halt = HALT
   }
@@ -784,16 +831,16 @@ export class MapScene extends Scene {
     // Nobody whistles at a helicopter in the air.
     trains.update(this.clock.real() / 1000, fleet.driven?.high ? null : man)
     fleet.makeWay(trains, seconds)
-    const { service } = this
-    if (service) {
-      const now = this.clock.real() / 1000
-      this.fallen.update(now)
-      service.update(
+    const { crews } = this,
+      now = this.clock.real() / 1000
+    if (this.service) this.fallen.update(now)
+    for (const crew of crews) {
+      crew.update(
         now,
         fleet.driven?.high ? null : (fleet.driven ?? man),
         this.traffic.cars,
       )
-      fleet.makeWay(service, seconds)
+      fleet.makeWay(crew, seconds)
     }
     if (fleet.driven) ({ x: man.x, y: man.y } = fleet.driven)
     for (const who of fleet.driven
@@ -801,7 +848,7 @@ export class MapScene extends Scene {
       : [man, ...life.creatures]) {
       const ground = who === man ? fleet : this.map,
         part = who === man ? man : { x: who.x, y: who.y }
-      for (const danger of service ? [trains, service] : [trains]) {
+      for (const danger of [trains, ...crews]) {
         const way = danger.aside([part], seconds, (dx, dy) =>
           fits(ground, who.x + dx, who.y + dy),
         )
@@ -843,7 +890,12 @@ export class MapScene extends Scene {
     this.streets?.clear()
     this.streets = this.service = undefined
     if (!winter) return
-    this.service = new Service(this.map, this.trains.closings())
+    this.service = new Service(
+      this.map,
+      this.trains.closings(),
+      undefined,
+      this.sweepers.round,
+    )
     this.streets = new StreetSnow(
       this,
       this.store,
@@ -1043,7 +1095,7 @@ export class MapScene extends Scene {
       ...fleet.headlights(),
       ...this.trains.lamps(),
       ...this.post.lamps(),
-      ...(this.service?.lamps() ?? []),
+      ...this.crews.flatMap((crew) => crew.lamps()),
       ...this.campView.lamps(
         this.camps,
         this.campers(),
@@ -1079,7 +1131,9 @@ export class MapScene extends Scene {
   }
 
   private inPuddle(x: number, y: number) {
-    return this.weather.wet > 0.3 && this.puddles.at(x, y)
+    return (
+      this.gullies.at(x, y) || (this.weather.wet > 0.3 && this.puddles.at(x, y))
+    )
   }
 
   private drawWeather(delta: number) {
@@ -1115,6 +1169,10 @@ export class MapScene extends Scene {
     const { weather, filled, man, tread } = this,
       seen = weather.wet > 0 && this.coarse <= 4
     this.drawMoving(seen ? this.puddles.view(this.view, -0.6) : [], filled)
+    this.drawMoving(
+      this.gullies.view(this.view, this.moment.season, -0.55),
+      this.blocked,
+    )
     for (const { image } of filled.values())
       image.setAlpha(0.85 * Math.min(1, weather.wet * 1.5))
     const foot = footOf(man),
@@ -1194,7 +1252,11 @@ export class MapScene extends Scene {
       [
         0xffa21c,
         0.5,
-        [...(this.service?.beacons() ?? []), ...this.clearing.beacons()],
+        [
+          ...this.crews.flatMap((crew) => crew.beacons()),
+          ...this.clearing.beacons(),
+          ...this.fleet.ambers(this.clock.real() / 1000),
+        ],
       ],
     ] as const)
       for (const [x, y] of lights)
@@ -1781,6 +1843,7 @@ export class MapScene extends Scene {
             tractor: ' Anhänger: rückwärts heranfahren',
             giant: ' Geräte: rückwärts heranfahren',
             tow: ' Autos aufladen: rückwärts heranfahren und halten',
+            sweeper: ' Langsam über verstopfte Gullys fahren',
           }
         : {
             tractor:
@@ -1802,6 +1865,7 @@ export class MapScene extends Scene {
             doctor: SIREN,
             tow: '. F: Auto auf- und abladen, rückwärts heranfahren und halten. H: hupen',
             kart: '. H: hupen',
+            sweeper: '. Langsam über verstopfte Gullys fahren. H: hupen',
           }
       return (
         (touch
@@ -2091,7 +2155,7 @@ export class MapScene extends Scene {
 
   /** All vehicles in the village but the player's own. */
   private rides(): Ride[] {
-    const { fleet, map, post, service } = this,
+    const { fleet, map, post, service, sweepers } = this,
       rides: Ride[] = []
     for (const v of fleet.vehicles) {
       const kind = rideKind(v.kind)
@@ -2103,6 +2167,9 @@ export class MapScene extends Scene {
       rides.push({ id: d, kind: 'post', x: d.x, y: d.y })
     service?.out.forEach(({ x, y }, i) =>
       rides.push({ id: `service${i}`, kind: 'service', x, y }),
+    )
+    sweepers.out.forEach(({ x, y }, i) =>
+      rides.push({ id: `sweeper${i}`, kind: 'sweeper', x, y }),
     )
     return rides
   }
@@ -2568,6 +2635,7 @@ export class MapScene extends Scene {
     this.living.clear()
     this.flying.clear()
     this.filled.clear()
+    this.blocked.clear()
     this.store.clear()
   }
 }
