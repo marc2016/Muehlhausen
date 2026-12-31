@@ -58,6 +58,8 @@ export class Play {
   private readonly spots: Spot[]
   /** The front doors of all homes. */
   readonly doors: Door[]
+  /** Where the player is led; as long as that is so, it goes before the errands. */
+  lead: { text: string; metres: number; angle: number } | null = null
   private readonly start: Spot
   private found = new Set<number>()
   private offers: (Errand | null)[] = []
@@ -388,8 +390,14 @@ export class Play {
   }
 
   private pointTheWay() {
-    const { man, offers } = this,
+    const { man, offers, lead } = this,
       { active } = this.saves.game.errands
+    if (lead)
+      return this.panel.way(
+        lead.text,
+        Math.round(lead.metres / 5) * 5,
+        lead.angle,
+      )
     let text = 'Jemand braucht Hilfe',
       goal: Door | undefined
     if (active !== null && offers[active]) {

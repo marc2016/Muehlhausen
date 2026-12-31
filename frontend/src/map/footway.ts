@@ -77,7 +77,7 @@ export function sides(
 }
 
 /** Is there room, also for someone who is not exactly on the way? */
-function roomy(map: Obstacles, x: number, y: number) {
+export function roomy(map: Obstacles, x: number, y: number) {
   // Closer to each other than a square metre is wide, so that none is missed.
   for (const dy of [-5.5, 1.5])
     for (const dx of [-6.5, 0, 6.5])
@@ -86,7 +86,7 @@ function roomy(map: Obstacles, x: number, y: number) {
 }
 
 /** What the straight way between two places costs, or infinity if it is blocked. */
-function straight(map: GameMap, a: Spot, b: Spot, around: Obstacles = map) {
+export function straight(map: GameMap, a: Spot, b: Spot, around: Obstacles = map) {
   const long = Math.hypot(b.x - a.x, b.y - a.y),
     n = Math.max(1, Math.ceil(long / 3))
   let sum = 0
@@ -99,14 +99,14 @@ function straight(map: GameMap, a: Spot, b: Spot, around: Obstacles = map) {
   return (sum / n) * long
 }
 
-const AROUND = [-1, 0, 1].flatMap((dx) =>
+export const AROUND = [-1, 0, 1].flatMap((dx) =>
   [-1, 0, 1].flatMap((dy) =>
     dx || dy ? [{ dx, dy, long: Math.hypot(dx, dy) }] : [],
   ),
 )
 
 /** The places still to look at, the cheapest first. */
-class Queue {
+export class Queue {
   private readonly items: [number, number][] = []
 
   push(cost: number, key: number) {
