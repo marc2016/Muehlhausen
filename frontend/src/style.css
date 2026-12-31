@@ -437,7 +437,7 @@ canvas {
 }
 
 /* On a phone held sideways the text stands beside the map. */
-@media (max-height: 480px) {
+@media (max-height: 480px) and (orientation: landscape) {
   .village {
     top: 8px;
     flex-direction: row;
@@ -554,7 +554,7 @@ canvas {
 }
 
 /* Held sideways there is room beside the mini map. */
-@media (max-height: 480px) {
+@media (max-height: 480px) and (orientation: landscape) {
   .debug {
     position: absolute;
     top: 56px;
@@ -769,7 +769,7 @@ canvas {
   max-width: calc(100vw - 92px);
 }
 
-@media (max-height: 480px) {
+@media (max-height: 480px) and (orientation: landscape) {
   /* Side by side, because the errand is right above them. */
   .hud-actions {
     flex-direction: row;
@@ -908,7 +908,7 @@ canvas {
 }
 
 /* Held sideways: the shoulder buttons stand beside, the displays in a row. */
-@media (pointer: coarse) and (max-height: 480px) {
+@media (pointer: coarse) and (max-height: 480px) and (orientation: landscape) {
   .pad-left {
     flex-direction: row-reverse;
     align-items: flex-end;
@@ -930,7 +930,9 @@ canvas {
   display: none;
 }
 
-@media (pointer: coarse), (max-width: 600px), (max-height: 480px) {
+@media (pointer: coarse),
+  (max-width: 600px),
+  (max-height: 480px) and (orientation: landscape) {
   .hud-sound,
   .hud-zoom,
   .hud-place .notes-open,
@@ -1060,17 +1062,17 @@ canvas {
   }
 }
 
-/* Held sideways there is room between the joystick and the buttons. */
-@media (max-height: 480px) {
+/* Held sideways there is room between the mini map and the errand. */
+@media (max-height: 480px) and (orientation: landscape) {
   .hud-help,
   .play-say {
     position: absolute;
-    top: auto;
-    bottom: 26px;
-    left: 50%;
+    top: 56px;
+    bottom: auto;
+    left: 114px;
     width: max-content;
-    max-width: max(180px, calc(100vw - 470px));
-    transform: translateX(-50%);
+    max-width: calc(100vw - 236px);
+    transform: none;
   }
 
   .hud-place {
@@ -1081,11 +1083,13 @@ canvas {
   /* The answers stand beside the question. */
   .play-ask {
     top: 8px;
+    left: 12px;
+    transform: none;
     display: grid;
     grid-template-columns: 1fr auto auto;
     gap: 0 8px;
     align-items: center;
-    max-width: min(620px, calc(100vw - 144px));
+    max-width: min(620px, calc(100vw - 84px));
   }
 
   .play-ask strong {
@@ -1097,10 +1101,27 @@ canvas {
   }
 }
 
-@media (max-height: 330px) {
+@media (max-height: 330px) and (orientation: landscape) {
   .hud-map canvas {
     width: 68px;
     height: 68px;
+  }
+}
+
+/* The lowest phones have no room below the mini map, so texts go over it. */
+@media (max-height: 500px) and (max-width: 480px) and (orientation: portrait) {
+  .hud-help,
+  .play-say {
+    position: absolute;
+    top: 12px;
+    bottom: auto;
+    left: 12px;
+    max-width: calc(100vw - 88px);
+    transform: none;
+  }
+
+  .play-ask {
+    top: 8px;
   }
 }
 
@@ -1198,7 +1219,7 @@ canvas {
   color: inherit;
 }
 
-@media (max-height: 480px) {
+@media (max-height: 480px) and (orientation: landscape) {
   .menu {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1227,7 +1248,9 @@ canvas {
 }
 
 /* An admin looks around: only the map and the way back count. */
-.looking .play,
+.looking .play-side,
+.looking .play-ask,
+.looking .play-say,
 .looking .pad,
 .looking .hud-help,
 .looking .hud-actions,
