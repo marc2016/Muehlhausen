@@ -119,6 +119,11 @@ export async function ask<T>(
 
 export function enter(account: Account) {
   session.account = account
+  try {
+    sessionStorage.removeItem(REMINDER)
+  } catch {
+    // Then there was no reminder either.
+  }
   remember('account', JSON.stringify(account))
 }
 
@@ -157,6 +162,53 @@ export async function whoPlays(): Promise<'in' | 'out' | 'offline'> {
     session.account = lastAccount()
     return 'offline'
   }
+}
+
+const REMINDER = 'muehlhausen.signed-out'
+
+/** The page is loaded anew next, and shall say then why the player has to sign in. */
+export function remindToSignIn() {
+  try {
+    sessionStorage.setItem(REMINDER, 'yes')
+  } catch {
+    // The title appears without the reason.
+  }
+}
+
+/** Was the player sent back to sign in again? */
+export function isReminded(): boolean {
+  try {
+    return sessionStorage.getItem(REMINDER) !== null
+  } catch {
+    return false
+  }
+}
+
+/** Does the server still know who plays here? Also true if it does not answer. */
+export async function isSignedIn(): Promise<boolean> {
+  try {
+    const response = await fetch('/api/account', {
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!response.ok) return true
+    const state = (await response.json()) as typeof session
+    return (
+      typeof state.registration !== 'boolean' ||
+      state.account?.id === session.account?.id
+    )
+  } catch {
+    return true
+  }
+}
+
+/**
+ * The server refused something that the player may do. If they are no longer signed in,
+ * this leads back to the title. The game in this browser stays.
+ */
+export async function signInAgain() {
+  if (await isSignedIn()) return
+  remindToSignIn()
+  location.reload()
 }
 
 export async function register(

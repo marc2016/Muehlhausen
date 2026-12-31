@@ -1,0 +1,201 @@
+import { type CampSaved, MOST_WOOD, newCamp } from '../camp/camp'
+import type { Game } from './game'
+import { GOODS, newShop, type ShopSaved } from './goods'
+
+/**
+ * Puts two copies of a game together that went on apart, so that neither loses anything.
+ * `base` is the copy both began with, or null if nobody knows it any more.
+ */
+interface Copies<T> {
+  mine: T
+  theirs: T
+  base: T | null
+}
+type Counts = Partial<Record<string, number>>
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+/** Without a base: is mine the newer copy? With one, that does not matter. */
+type Newer = boolean | null
+
+/** What only one can win: the one who changed it, or else the newer copy. */
+const pick = <T>({ mine, theirs, base }: Copies<T>, newer: Newer): T =>
+  (newer ?? !same(mine, base)) ? mine : theirs
+
+/** A number that goes up and down: both changes count. */
+const count = ({ mine, theirs, base }: Copies<number>) =>
+  base === null ? Math.max(mine, theirs) : Math.max(0, theirs + mine - base)
+
+function counts<T extends Counts>({
+  mine,
+  theirs,
+  base,
+}: Copies<T | undefined>): T | undefined {
+  if (!mine || !theirs) return mine ?? theirs
+  return Object.fromEntries(
+    Object.keys({ ...theirs, ...mine }).map((name) => [
+      name,
+      count({
+        mine: mine[name] ?? 0,
+        theirs: theirs[name] ?? 0,
+        base: base === null ? null : (base?.[name] ?? 0),
+      }),
+    ]),
+  ) as T
+}
+
+/** What was found stays found, unless the player went back to an old game elsewhere. */
+export const mergeFinds = ({ mine, theirs, base }: Copies<number[]>) => [
+  ...new Set([...theirs, ...mine.filter((n) => !base?.includes(n))]),
+]
+
+/** The number of an errand says which one comes next, so the same one counts once. */
+export const mergeDone = ({ mine, theirs, base }: Copies<number[]>) =>
+  mine.map((n, i) =>
+    base && n <= base[i] ? theirs[i] : Math.max(n, theirs[i]),
+  )
+
+function mergeErrands(
+  { mine, theirs, base }: Copies<Game['errands']>,
+  newer: Newer,
+): Game['errands'] {
+  const done = mergeDone({
+      mine: mine.done,
+      theirs: theirs.done,
+      base: base && base.done,
+    }),
+    active = pick(
+      {
+        mine: mine.active,
+        theirs: theirs.active,
+        base: base && base.active,
+      },
+      newer,
+    ),
+    from = active === mine.active ? mine : theirs
+  return {
+    done,
+    // Nobody carries on with what was delivered on the other device.
+    active:
+      active !== null && done[active] === from.done[active] ? active : null,
+  }
+}
+
+function mergeCamp(
+  { mine, theirs, base }: Copies<CampSaved | undefined>,
+  newer: Newer,
+): CampSaved | undefined {
+  if (!mine || !theirs) return mine ?? theirs
+  const start = base === null ? null : (base ?? newCamp()),
+    tent = (camp: CampSaved) => ({ ...camp, wood: 0 })
+  return {
+    ...pick(
+      {
+        mine: tent(mine),
+        theirs: tent(theirs),
+        base: start && tent(start),
+      },
+      newer,
+    ),
+    wood: Math.min(
+      MOST_WOOD,
+      count({
+        mine: mine.wood,
+        theirs: theirs.wood,
+        base: start && start.wood,
+      }),
+    ),
+  }
+}
+
+function mergeShop({
+  mine,
+  theirs,
+  base,
+}: Copies<ShopSaved | undefined>): ShopSaved | undefined {
+  if (!mine || !theirs) return mine ?? theirs
+  const start = base === null ? null : (base ?? newShop()),
+    /** What both did since is there only once, so it is also paid only once. */
+    twice = <T>(a: readonly T[], b: readonly T[], before: readonly T[] = []) =>
+      start ? a.filter((one) => b.includes(one) && !before.includes(one)) : [],
+    taken = ({ day, taken = [] }: ShopSaved, on?: number) =>
+      day === on ? taken : [],
+    day = Math.max(mine.day ?? -1, theirs.day ?? -1),
+    spent = count({
+      mine: mine.spent,
+      theirs: theirs.spent,
+      base: start && start.spent,
+    }),
+    bottles = count({
+      mine: mine.bottles,
+      theirs: theirs.bottles,
+      base: start && start.bottles,
+    })
+  return {
+    spent: twice(mine.gear, theirs.gear, start?.gear).reduce(
+      (sum, name) => sum - GOODS[name][0],
+      spent,
+    ),
+    gear: [
+      ...new Set([
+        ...theirs.gear,
+        ...mine.gear.filter((name) => !start?.gear.includes(name)),
+      ]),
+    ],
+    bottles:
+      bottles -
+      twice(
+        taken(mine, day),
+        taken(theirs, day),
+        start ? taken(start, day) : [],
+      ).length,
+    ...(day >= 0 && {
+      day,
+      taken: [...new Set([...taken(theirs, day), ...taken(mine, day)])],
+    }),
+  }
+}
+
+type Rules = {
+  [K in keyof Required<Game>]: (
+    copies: Copies<Game[K]>,
+    newer: Newer,
+  ) => Game[K]
+}
+
+/** Each part of a saved game needs a rule here. */
+const RULES: Rules = {
+  revision: ({ mine, theirs }) => Math.max(mine, theirs) + 1,
+  devices: ({ theirs }) => theirs,
+  place: pick,
+  device: pick,
+  finds: mergeFinds,
+  errands: mergeErrands,
+  catches: counts,
+  pantry: counts,
+  camp: mergeCamp,
+  shop: mergeShop,
+}
+
+/** Does this version of the game know what this part of a saved game means? */
+export const isKnown = (part: string) => Object.hasOwn(RULES, part)
+
+export function mergeGames({ mine, theirs, base }: Copies<Game>): Game {
+  const newer = base ? null : mine.revision >= theirs.revision,
+    merge = <K extends keyof Game>(part: K) => {
+      const rule: Rules[K] = RULES[part]
+      return rule(
+        {
+          mine: mine[part],
+          theirs: theirs[part],
+          base: base && base[part],
+        },
+        newer,
+      )
+    },
+    parts = (Object.keys(RULES) as (keyof Game)[])
+      .map((part) => [part, merge(part)] as const)
+      .filter(([, value]) => value !== undefined)
+  // What only a newer version of the game knows stays as it is on the server.
+  return { ...theirs, ...Object.fromEntries(parts) }
+}
