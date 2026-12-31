@@ -190,7 +190,8 @@ export class HouseScene extends Scene {
     this.house = layout(visit)
     this.man = { x: this.house.door, y: this.house.h - 1, side: 3, step: 0 }
     // Whoever comes from the wheel stands behind the seats.
-    if (visit.home?.inside) Object.assign(this.man, { x: 192, y: 40, side: 1 })
+    if (visit.home?.inside && this.house instanceof Motorhome)
+      Object.assign(this.man, { ...this.house.aisle, side: 1 })
     this.store = new TextureStore(this.textures)
     this.steps.clear()
     const { house } = this

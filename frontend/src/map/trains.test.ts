@@ -301,6 +301,29 @@ test('places near a track are found without looking at all of it', () => {
   expect(far * 170 ** 2).toBeGreaterThan(0.7 * real.width * real.height * M * M)
 })
 
+test('whoever is far from every train is told so without looking at the track', () => {
+  const t = trains(real)
+  // Whoever has to get out of the way, anywhere and at any time, was near.
+  let moved = 0
+  for (let s = 0; s < PERIOD; s += 7) {
+    t.update(START + s, nobody)
+    for (const track of (t as unknown as { tracks: Track[] }).tracks)
+      for (let at = 0; at < track.long; at += 90) {
+        const [x, y] = track.point(at)
+        if (!t.aside([{ x, y }], 1 / 60, always)) continue
+        moved++
+        expect(t.busy(x, y)).toBe(true)
+      }
+  }
+  expect(moved).toBeGreaterThan(20)
+  // Most of the village is not.
+  t.update(START, nobody)
+  const far = [0, 1, 2, 3, 4, 5, 6, 7].filter(
+    (n) => !t.busy(((real.width * M) / 8) * n, (real.height * M) / 2),
+  )
+  expect(far.length).toBeGreaterThan(4)
+})
+
 /** The train of the loop as it stops in the timetable that begins at START. */
 const LOOPED = START + 64
 

@@ -20,6 +20,8 @@ const AWAKE = 20 * M
 /** How many passers-by there are, and how far outside the view they start and end. */
 const PASSERS = 10
 const NEAR = 5 * M
+/** Homes are sorted into squares of this size. */
+const SQUARE = 512
 const FAR = 50 * M
 /** From so far away somebody comes to help. */
 const HELP = 45 * M
@@ -48,6 +50,9 @@ export class Life {
   private readonly map: GameMap
   private readonly random: () => number
   private readonly homes: Home[]
+  /** In which square of the map each home is, and its place in the list. */
+  private squares: Map<number, number[]> | null = null
+  private readonly places = new Map<Home, number>()
   /** Homes whose animals depend on the season and the time of day. */
   private readonly wild: Set<Home>
   /** Those whose animals belong to another time and are still there. */
@@ -115,6 +120,39 @@ export class Life {
   }
 
   /**
+   * The homes that may wake up or fall asleep, in their order. There are
+   * thousands, and only those near the view or awake have to be looked at.
+   */
+  private nearHomes(view: View): Home[] {
+    const { homes, places } = this,
+      cell = (a: number) => Math.floor(a / SQUARE)
+    if (!this.squares) {
+      this.squares = new Map()
+      places.clear()
+      for (const [n, home] of homes.entries()) {
+        const key = cell(home.y) * 1e4 + cell(home.x),
+          there = this.squares.get(key)
+        if (there) there.push(n)
+        else this.squares.set(key, [n])
+        places.set(home, n)
+      }
+    }
+    const found = new Set<number>()
+    for (const home of this.awake.keys()) {
+      const n = places.get(home)
+      if (n !== undefined) found.add(n)
+    }
+    for (let j = cell(view.y - AWAKE); j <= cell(view.y + view.h + AWAKE); j++)
+      for (
+        let i = cell(view.x - AWAKE);
+        i <= cell(view.x + view.w + AWAKE);
+        i++
+      )
+        for (const n of this.squares.get(j * 1e4 + i) ?? []) found.add(n)
+    return [...found].sort((a, b) => a - b).map((n) => homes[n])
+  }
+
+  /**
    * Moves everything on by `seconds`. The player may sit in `car`. Nobody `pushes`
    * them where they are not on foot, such as on a bench or in the air.
    */
@@ -132,7 +170,7 @@ export class Life {
       for (const home of this.awake.keys())
         if (this.wild.has(home)) this.late.add(home)
     }
-    for (const home of this.homes) {
+    for (const home of this.nearHomes(view)) {
       const far = outside(view, home)
       if (
         far > AWAKE * 2 ||
@@ -181,6 +219,7 @@ export class Life {
     const stray = this.strays.get(id)
     if (stray) {
       this.homes.splice(this.homes.indexOf(stray), 1)
+      this.squares = null
       this.strays.delete(id)
       this.awake.delete(stray)
     }
@@ -203,6 +242,7 @@ export class Life {
       }
     this.strays.set(id, home)
     this.homes.push(home)
+    this.squares = null
   }
 
   /** The horse will be on its own pasture again. */

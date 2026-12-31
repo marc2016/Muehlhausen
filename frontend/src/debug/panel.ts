@@ -3,6 +3,7 @@ import { Core, type Game, WEBGL } from 'phaser'
 import { session } from '../account/account'
 import type { Part } from '../admin/menu'
 import { putAway } from '../phone/case'
+import { halve, isHalved } from '../screen'
 import { fetchServerInfo } from '../server'
 import { recall, remember } from '../storage'
 import { errors } from './errors'
@@ -71,7 +72,7 @@ export function createDebug(
         .getScenes(true)
         .reduce((all, scene) => all + scene.children.length, 0),
       webgl: game.renderer.type === WEBGL,
-      screen: `${width} x ${height}`,
+      screen: `${width} x ${height}${isHalved() ? ' (halbe Auflösung)' : ''}`,
       server: !!session.account,
       answer,
       errors,
@@ -167,7 +168,17 @@ export function createDebug(
       }
       label()
     }
-    section.append(heading, button)
+    // A test of what the graphics chip costs: the page starts again with it.
+    const pixels = document.createElement('button')
+    pixels.type = 'button'
+    pixels.dataset.icon = 'eye'
+    pixels.textContent = isHalved() ? 'Volle Auflösung' : 'Halbe Auflösung'
+    pixels.title = 'Lädt das Spiel neu'
+    pixels.onclick = () => {
+      halve(!isHalved())
+      location.reload()
+    }
+    section.append(heading, button, pixels)
     return section
   }
   details.ontoggle = show

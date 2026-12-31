@@ -92,6 +92,17 @@ Where the loop crosses an asphalt street there SHALL be gates, which close befor
 - **WHEN** the train is about to cross the street
 - **THEN** both gates are down before it is there
 
+### Requirement: Far from every train costs nothing
+Whether a vehicle has to get out of the way of a train, and whether a gate has to close, SHALL be decided by one distance to each train wherever no train is near. Nothing that a train reaches SHALL be ruled out by this.
+
+#### Scenario: No train is near
+- **WHEN** no train is within its own length and a margin of a vehicle or a gate
+- **THEN** the vehicle or gate is not measured against the track
+
+#### Scenario: A train arrives
+- **WHEN** a train comes to a crossing with a car standing on the track
+- **THEN** the gates close in time and the car is moved off the track as before
+
 ### Requirement: Players ride the train of the loop
 While the train of the loop stands at a station, a player on its platform SHALL be able to get in, SHALL then move along with the train, and SHALL be able to get off onto the platform at every stop. While the train moves nobody SHALL be able to get off.
 

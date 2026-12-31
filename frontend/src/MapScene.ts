@@ -147,7 +147,8 @@ import {
   weatherAt,
 } from './map/weather'
 import { PX, type Zoom, zooms } from './map/zoom'
-import { fetchedAhead, IMAGES } from './map/files'
+import { fetchedAhead, GREY, IMAGES } from './map/files'
+import { pixelRatio } from './screen'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
 import { type ChatView, createChat } from './chat/panel'
@@ -548,9 +549,6 @@ export class MapScene extends Scene {
     if (ahead) {
       if (!this.cache.json.exists('world'))
         this.cache.json.add('world', ahead.world)
-      for (const name of IMAGES)
-        if (!this.textures.exists(name))
-          this.textures.addImage(name, ahead.images[name])
       return
     }
     this.load.json('world', 'map/world.json')
@@ -566,9 +564,12 @@ export class MapScene extends Scene {
       this.input.keyboard?.once('keydown', again)
       return
     }
-    const [land, edges, walks, heights] = IMAGES.map((name) =>
-      this.pixels(name, name === 'land' || name === 'walks' ? 1 : 4),
-    )
+    // Usually a helper has unpacked the pictures while the title was shown.
+    const ahead = fetchedAhead()?.pixels,
+      [land, edges, walks, heights] = IMAGES.map(
+        (name) =>
+          ahead?.[name] ?? this.pixels(name, GREY.includes(name) ? 1 : 4),
+      )
     this.moment = this.clock.moment()
     this.meant = this.forecast()
     this.weather = { ...this.meant }
@@ -2528,6 +2529,14 @@ export class MapScene extends Scene {
         button: 'L2',
         run: () => this.useGear(),
       })
+    // It stands first, because the controller gives L1 to the last that asks for it.
+    if (this.handsFree && this.gear.held)
+      list.unshift({
+        label: 'Wegstecken',
+        key: 'G',
+        button: 'L1',
+        run: () => this.putAway(),
+      })
     // The stick alone flies a helicopter.
     this.hud!.actions(list, !!fleet.driven && !flight)
   }
@@ -2940,6 +2949,14 @@ export class MapScene extends Scene {
     this.gripping = false
   }
 
+  /** Puts what is in hand back into the bag. */
+  private putAway() {
+    this.gear.putAway()
+    this.closeToys?.()
+    this.play.hold(null)
+    sound.effect('swish')
+  }
+
   private useGear() {
     // The same key packs it up again.
     if (this.fleet.unpacked) this.fleet.stop()
@@ -3318,6 +3335,7 @@ export class MapScene extends Scene {
             alcove: LIVED_IN,
             sleek: LIVED_IN,
             liner: LIVED_IN,
+            camper: '. F: nach hinten in den Campingbus gehen. H: hupen',
           }
       return (
         (touch
@@ -3337,7 +3355,7 @@ export class MapScene extends Scene {
         : 'Das Pferd läuft mit. E: loslassen, hinten an einem Pferdeanhänger einladen'
     return touch
       ? 'Joystick zum Laufen, B: springen, R2: sprinten, mit zwei Fingern zoomen. Durch Haustüren geht es hinein.'
-      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. P: Handy. J: Aufgaben. K: Job übernehmen. N: Karte. T: Gerät aus der Tasche. Z: Zelt. Was du an einem Ort tun kannst, steht mit seiner Taste rechts unten, zum Beispiel E: streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
+      : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. P: Handy. J: Aufgaben. K: Job übernehmen. N: Karte. T: Gerät aus der Tasche. G: wegstecken. Z: Zelt. Was du an einem Ort tun kannst, steht mit seiner Taste rechts unten, zum Beispiel E: streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
   /** Goes into the house if the player stands at its door. */
@@ -3362,18 +3380,15 @@ export class MapScene extends Scene {
     return true
   }
 
-  /** Goes into a motorhome if the player walks against its open door. */
+  /** Goes into a motorhome if the player walks against its door or its back. */
   private walkInto(x: number, y: number) {
     const { home } = this
-    if (!home || Math.hypot(x, y) < 0.5) return false
-    // Its door is on its right-hand side.
-    const inwards = x * Math.sin(home.angle) - y * Math.cos(home.angle)
-    if (inwards < 0.7 * Math.hypot(x, y)) return false
+    if (!home || !this.fleet.opens(home, this.man, x, y)) return false
     this.moveInto(home)
     return true
   }
 
-  /** The motorhome at whose door the player stands. */
+  /** The motorhome beside which the player stands. */
   private get home() {
     // Whoever asks for help gets an answer first.
     if (this.play.asking || this.sitting || this.trip) return undefined
@@ -3409,7 +3424,7 @@ export class MapScene extends Scene {
     }
     this.visit({ home })
     this.hud!.help(
-      'Im Wohnmobil: Bett, Küche, Sitzecke und vorne das Steuer. Essen zum Kochen gibt es im Dorfladen.',
+      `${home.kind === 'camper' ? 'Im Campingbus: Bett, Küche' : 'Im Wohnmobil: Bett, Küche, Sitzecke'} und vorne das Steuer. Essen zum Kochen gibt es im Dorfladen.`,
     )
   }
 
@@ -3586,7 +3601,7 @@ export class MapScene extends Scene {
 
   private resize() {
     const { width, height } = this.scale
-    this.steps = zooms(width, height, devicePixelRatio)
+    this.steps = zooms(width, height, pixelRatio())
     this.zoom(0)
   }
 

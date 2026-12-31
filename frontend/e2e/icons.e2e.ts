@@ -23,6 +23,20 @@ const unknown = (page: Page) =>
       .map((it) => it.dataset.icon),
   )
 
+/** How far the icons of these buttons are from the middle, in pixels. */
+const aside = (page: Page) =>
+  page.locator('.phone-open, .play-open, .quick-open').evaluateAll((all) =>
+    all.map((it) => {
+      const middle = (e: Element) => {
+        const { left, right, top, bottom } = e.getBoundingClientRect()
+        return [(left + right) / 2, (top + bottom) / 2]
+      }
+      const [x, y] = middle(it),
+        [u, v] = middle(it.querySelector('svg, canvas')!)
+      return Math.round(Math.hypot(u - x, v - y))
+    }),
+  )
+
 const widths = (page: Page, selector: string) =>
   page
     .locator(selector)
@@ -40,6 +54,8 @@ test('every button has an icon, and those that stand together are equally wide',
     expect(await unknown(page)).toEqual([])
   }
   await check()
+  // On a phone these show no text.
+  expect(await aside(page)).toEqual([0, 0, 0])
 
   await page.locator('.play-open').tap()
   await check()

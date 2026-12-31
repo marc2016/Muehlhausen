@@ -81,6 +81,22 @@ test('the torch stays on with another device in hand', () => {
   expect(gear.seen).toEqual({ lamp: true })
 })
 
+test('putting away empties the hand and ends what was in use', () => {
+  const gear = new Gear(village())
+  gear.use(man)
+  gear.putAway()
+  expect(gear.seen).toBeUndefined()
+  gear.take('torch')
+  gear.use(man)
+  gear.take('sparkler')
+  gear.use(man)
+  gear.putAway()
+  expect(gear.on).toBe(false)
+  expect(gear.held).toBeNull()
+  // The torch is not what was in hand.
+  expect(gear.seen).toEqual({ lamp: true })
+})
+
 test('a sparkler burns down, and goes out in a vehicle', () => {
   const gear = new Gear(village())
   gear.take('sparkler')

@@ -84,7 +84,7 @@ const FLASH = 0.28
 
 /** The eye of a trailer has to be this close to the hitch. */
 const COUPLING = 28
-/** From this far away the player gets through the door of a motorhome. */
+/** From this far away the player walks into a motorhome. */
 const DOORSTEP = 11
 
 const workOf = (v: Vehicle) => (KINDS[v.kind] as Kind).work
@@ -1299,15 +1299,20 @@ export class Fleet implements Ground {
         seconds: number,
         free: (dx: number, dy: number) => boolean,
       ): [number, number] | null
+      /** Can anything at this place be in the way at the moment? */
+      busy?(x: number, y: number): boolean
     },
     seconds: number,
   ) {
-    // What is pulled or carried moves with its vehicle.
-    const taken = new Set([
-      ...this.vehicles.flatMap((v) => [v.tows, v.load?.car]),
-      ...this.stowed.keys(),
-    ])
+    let taken: Set<Vehicle | null | undefined> | null = null
     for (const v of this.all) {
+      // Nearly always nothing comes, and that is quick to tell.
+      if (trains.busy && !trains.busy(v.x, v.y)) continue
+      // What is pulled or carried moves with its vehicle.
+      taken ??= new Set([
+        ...this.vehicles.flatMap((v) => [v.tows, v.load?.car]),
+        ...this.stowed.keys(),
+      ])
       // A helicopter in the air is above it all.
       if (this.lent.has(v) || taken.has(v) || v.high) continue
       const all = [v, v.tows, v.load?.car].filter((one) => !!one),
@@ -1500,14 +1505,40 @@ export class Fleet implements Ground {
     return false
   }
 
-  /** Is this a motorhome with nobody in it whose door the player stands at? */
+  /** The motorhome with nobody in it beside which the player stands, on any side. */
   home({ x, y }: { x: number; y: number }): Vehicle | undefined {
     if (this.ridden) return undefined
-    return this.vehicles.find((v) => {
-      if (!(KINDS[v.kind] as Kind).living || !this.waits(v)) return false
-      const [a, b] = this.door(v)
-      return !this.slid.has(v) && Math.hypot(a - x, b - y) < DOORSTEP
-    })
+    let best: Vehicle | undefined,
+      least = REACH
+    for (const v of this.vehicles) {
+      if (!(KINDS[v.kind] as Kind).living || !this.waits(v)) continue
+      const d = distance(v, v.size, x, y)
+      if (d >= least || this.slid.has(v) || this.carried(v)) continue
+      least = d
+      best = v
+    }
+    return best
+  }
+
+  /** Does somebody who walks this way get in, through the door or at the back? */
+  opens(v: Vehicle, man: { x: number; y: number }, x: number, y: number) {
+    const [a, b] = this.door(v),
+      c = Math.cos(v.angle),
+      s = Math.sin(v.angle),
+      far = Math.hypot(x, y),
+      dx = man.x - v.x,
+      dy = man.y - v.y
+    if (far < 0.5) return false
+    // The door is on the right-hand side.
+    if (Math.hypot(a - man.x, b - man.y) < DOORSTEP)
+      return x * s - y * c >= 0.7 * far
+    const behind = -(dx * c + dy * s) - v.size.length / 2
+    return (
+      behind >= 0 &&
+      behind < DOORSTEP &&
+      Math.abs(dy * c - dx * s) < v.size.width / 2 &&
+      x * c + y * s >= 0.7 * far
+    )
   }
 
   /** Can the player go from the wheel to the back of a motorhome now? */

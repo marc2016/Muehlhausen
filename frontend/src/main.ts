@@ -8,7 +8,7 @@ import { listenForErrors } from './debug/errors'
 import { HouseScene } from './HouseScene'
 import { fetchAhead } from './map/files'
 import { MapScene } from './MapScene'
-import { gameSize } from './screen'
+import { gameSize, pixelRatio } from './screen'
 import { sound } from './sound/sound'
 import { FONT, TitleScene } from './TitleScene'
 
@@ -20,7 +20,7 @@ void fetchAhead()
 await document.fonts.load(`8px ${FONT}`, 'Mü').catch(() => [])
 
 const box = document.getElementById('game')!,
-  size = () => gameSize(box, devicePixelRatio)
+  size = () => gameSize(box, pixelRatio())
 
 const game = new Game({
   type: AUTO,
