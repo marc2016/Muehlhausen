@@ -7,7 +7,7 @@ Defines how much of the map the player sees and how the player changes it.
 ## Requirements
 
 ### Requirement: Player zooms out and in
-The game SHALL let the player zoom in steps with the mouse wheel, by key, with two fingers and by buttons on the screen, on foot and in a vehicle.
+The game SHALL let the player zoom in steps with the mouse wheel, by key, with two fingers and, on large screens, by buttons, on foot and in a vehicle.
 
 #### Scenario: See a whole field
 - **WHEN** the player zooms out as far as possible

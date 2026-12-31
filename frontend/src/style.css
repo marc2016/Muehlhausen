@@ -208,27 +208,8 @@ canvas {
   pointer-events: auto;
 }
 
-@media (max-width: 600px), (max-height: 480px) {
-  .hud-map canvas {
-    width: 104px;
-    height: 104px;
-  }
-}
-
 @media (max-width: 600px) {
-  .hud-place {
-    max-width: calc(100vw - 100px);
-  }
-
-  .hud-help {
-    max-width: calc(100vw - 190px);
-  }
-
   .hud-action {
-    font-size: 10px;
-  }
-
-  .hud-credit {
     font-size: 10px;
   }
 }
@@ -391,16 +372,6 @@ canvas {
   border: 2px solid #8a4b20;
 }
 
-@media (max-width: 600px) {
-  .play-side {
-    top: 100px;
-  }
-
-  .play-way {
-    max-width: min(210px, calc(100vw - 150px));
-  }
-}
-
 /* The map of the whole village. */
 .village {
   position: fixed;
@@ -466,7 +437,7 @@ canvas {
 }
 
 /* On a phone held sideways the text stands beside the map. */
-@media (max-height: 480px) {
+@media (max-height: 480px) and (orientation: landscape) {
   .village {
     top: 8px;
     flex-direction: row;
@@ -570,27 +541,26 @@ canvas {
   flex-shrink: 0;
 }
 
+/* On a phone it covers the mini map, so that the player stays in view. */
 @media (max-width: 600px) {
   .debug {
-    min-height: 160px;
-    margin-bottom: 100px;
+    position: absolute;
+    top: 56px;
+    left: 12px;
+    width: calc(100vw - 130px);
+    max-height: calc(50dvh - 106px);
+    margin: 0;
   }
 }
 
-@media (max-width: 600px) and (pointer: coarse) {
-  .debug {
-    margin-bottom: 240px;
-  }
-}
-
-/* On a phone held sideways it covers the mini map, so that the player stays in view. */
-@media (max-height: 480px) {
+/* Held sideways there is room beside the mini map. */
+@media (max-height: 480px) and (orientation: landscape) {
   .debug {
     position: absolute;
-    top: 12px;
-    left: 230px;
-    width: clamp(180px, calc(100vw - 566px), 320px);
-    max-height: calc(100dvh - 48px);
+    top: 56px;
+    left: 114px;
+    width: calc(50vw - 150px);
+    max-height: calc(100dvh - 190px);
     margin: 0;
     font-size: 12px;
   }
@@ -812,19 +782,7 @@ canvas {
   max-width: calc(100vw - 92px);
 }
 
-/* Beside the mini map on narrow phones, and beside it on phones held sideways. */
-@media (max-width: 600px) {
-  .play .play-way {
-    max-width: min(210px, calc(100vw - 150px));
-  }
-}
-
-@media (max-height: 480px) {
-  .hud-help {
-    left: 142px;
-    max-width: max(160px, calc(100vw - 522px));
-  }
-
+@media (max-height: 480px) and (orientation: landscape) {
   /* Side by side, because the errand is right above them. */
   .hud-actions {
     flex-direction: row;
@@ -924,8 +882,9 @@ canvas {
     transform: translateX(-50%);
   }
 
+  /* It keeps its place, so that the others do not move. */
   .pad button[aria-disabled='true'] {
-    opacity: 0.45;
+    visibility: hidden;
   }
 
   .pad button.pad-down {
@@ -959,21 +918,10 @@ canvas {
   .hud-actions {
     display: none;
   }
-
-  /* Above the controller. */
-  .hud-help {
-    bottom: 254px;
-    max-width: calc(100vw - 24px);
-  }
-
-  .play-ask,
-  .play-say {
-    bottom: 254px;
-  }
 }
 
 /* Held sideways: the shoulder buttons stand beside, the displays in a row. */
-@media (pointer: coarse) and (max-height: 480px) {
+@media (pointer: coarse) and (max-height: 480px) and (orientation: landscape) {
   .pad-left {
     flex-direction: row-reverse;
     align-items: flex-end;
@@ -988,42 +936,334 @@ canvas {
     flex-direction: column;
     gap: 20px;
   }
+}
 
-  .hud {
-    flex-direction: row;
+/* Small screens show only what is needed all the time. The rest is in the menu. */
+.hud-menu {
+  display: none;
+}
+
+@media (pointer: coarse),
+  (max-width: 600px),
+  (max-height: 480px) and (orientation: landscape) {
+  .hud-sound,
+  .hud-zoom,
+  .hud-place .notes-open,
+  .hud-place .hud-online,
+  .hud-place .hud-height > span,
+  .hud-credit span,
+  .play .play-open {
+    display: none;
+  }
+
+  .hud-menu {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    color: #fff6dc;
+    background: #b8372a;
+    border: 4px solid #8a4b20;
+    outline: 2px solid #4a2410;
+    cursor: pointer;
+    pointer-events: auto;
+    touch-action: manipulation;
+  }
+
+  .hud-menu:focus-visible {
+    outline-color: #fff;
+  }
+
+  .hud-menu svg {
+    width: 24px;
+    height: 24px;
+    fill: currentColor;
+    shape-rendering: crispEdges;
   }
 
   .hud-place {
-    max-width: 210px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 10px;
+    max-width: calc(100vw - 88px);
+    padding: 4px 10px;
+    font-size: 10px;
   }
 
-  .hud-zoom {
-    display: flex;
+  .hud-place strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hud-place em:not([hidden]) {
+    margin: 0;
+  }
+
+  .hud-map canvas {
+    width: 80px;
+    height: 80px;
+  }
+
+  .hud-map svg {
+    width: 12px;
+    height: 12px;
+    padding: 3px;
+  }
+
+  .hud-help {
+    position: static;
+    max-width: 100%;
+  }
+
+  .hud-credit {
+    padding: 2px 6px;
+    font-size: 10px;
   }
 
   .play .play-side {
     top: 72px;
-    flex-direction: row-reverse;
-    align-items: flex-start;
   }
 
   .play .play-way {
-    max-width: min(280px, calc(100vw - 460px));
+    gap: 8px;
+    max-width: calc(100vw - 134px);
+    padding: 6px 8px;
+    cursor: pointer;
+    pointer-events: auto;
   }
 
-  .hud-help,
-  .play-ask,
+  .play-arrow {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* Only screen readers get it until the player taps the distance. */
+  .play-way:not(.play-wide) .play-goal {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .play-way:not(.play-wide) br {
+    display: none;
+  }
+
+  /* Neither may cover the player or the controller. A question goes over the mini map. */
   .play-say {
-    bottom: 36px;
-    left: 50%;
+    top: 154px;
+    bottom: auto;
+  }
+
+  .play-ask {
+    top: 66px;
+    bottom: auto;
+  }
+
+  .no-map .hud-map,
+  .no-place .hud-place,
+  .no-way .play-way,
+  .no-help .hud-help {
+    display: none;
+  }
+}
+
+/* Held sideways there is room between the mini map and the errand. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .hud-help,
+  .play-say {
+    position: absolute;
+    top: 56px;
+    bottom: auto;
+    left: 114px;
     width: max-content;
-    max-width: calc(100vw - 470px);
-    transform: translateX(-50%);
+    max-width: calc(100vw - 236px);
+    transform: none;
+  }
+
+  .hud-place {
+    flex-wrap: nowrap;
+    white-space: nowrap;
+  }
+
+  /* The answers stand beside the question. */
+  .play-ask {
+    top: 8px;
+    left: 12px;
+    transform: none;
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 0 8px;
+    align-items: center;
+    max-width: min(620px, calc(100vw - 84px));
+  }
+
+  .play-ask strong {
+    grid-column: 1 / -1;
+  }
+
+  .play-ask p {
+    margin: 0;
+  }
+}
+
+@media (max-height: 330px) and (orientation: landscape) {
+  .hud-map canvas {
+    width: 68px;
+    height: 68px;
+  }
+}
+
+/* The lowest phones have no room below the mini map, so texts go over it. */
+@media (max-height: 500px) and (max-width: 480px) and (orientation: portrait) {
+  .hud-help,
+  .play-say {
+    position: absolute;
+    top: 12px;
+    bottom: auto;
+    left: 12px;
+    max-width: calc(100vw - 88px);
+    transform: none;
+  }
+
+  .play-ask {
+    top: 8px;
+  }
+}
+
+/* The menu itself. */
+.menu {
+  top: 50%;
+  left: 50%;
+  width: min(360px, calc(100vw - 20px));
+  transform: translate(-50%, -50%);
+}
+
+.menu header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.menu header h2 {
+  margin: 0;
+}
+
+.menu svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  shape-rendering: crispEdges;
+}
+
+.menu .menu-about {
+  margin: 6px 0 10px;
+  font-size: 13px;
+}
+
+.menu-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.menu .menu-tiles button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 62px;
+  padding: 4px 0;
+}
+
+.menu-shown {
+  margin-top: 12px;
+}
+
+.menu .menu-shown button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 42px;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-top: 2px solid #d9a35a;
+  outline: 0;
+}
+
+.menu .menu-shown button:focus-visible {
+  outline: 2px solid #4a2410;
+}
+
+/* The knob is on the right when the display is shown. */
+.menu-shown button::after {
+  width: 18px;
+  height: 18px;
+  content: '';
+  background: #fff6dc;
+  border: 3px solid #4a2410;
+  box-shadow: -18px 0 #6aa84f;
+  margin-left: 18px;
+}
+
+.menu-shown button[aria-checked='false']::after {
+  margin: 0 18px 0 0;
+  box-shadow: 18px 0 #b98f5a;
+}
+
+.menu .menu-credit {
+  margin: 6px 0 0;
+  font-size: 11px;
+}
+
+.menu-credit a {
+  color: inherit;
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .menu {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 16px;
+    width: min(660px, calc(100vw - 20px));
+    padding: 8px 12px;
+  }
+
+  .menu header,
+  .menu .menu-about,
+  .menu .menu-credit {
+    grid-column: 1 / -1;
+  }
+
+  .menu .menu-about {
+    margin: 0 0 6px;
+  }
+
+  .menu-shown {
+    margin: 0;
+  }
+
+  .menu .menu-shown button {
+    min-height: 38px;
   }
 }
 
 /* An admin looks around: only the map and the way back count. */
-.looking .play,
+.looking .play-side,
+.looking .play-ask,
+.looking .play-say,
 .looking .pad,
 .looking .hud-help,
 .looking .hud-actions,
