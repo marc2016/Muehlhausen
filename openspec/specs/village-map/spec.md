@@ -247,3 +247,12 @@ Gut Bimberg SHALL have its buildings around a yard, and fenced paddocks of sand 
 #### Scenario: Visit the estate
 - **WHEN** the player walks onto the yard
 - **THEN** they see the stables, the barns and the paddocks around it
+
+### Requirement: Bushes are recognisable in winter
+
+In winter, bushes SHALL carry snow on top and show their leaves below it, so that nobody takes them for heaps of snow.
+
+#### Scenario: A bush in the snow
+
+- **WHEN** the season is winter
+- **THEN** a bush shows green leaves under a cap of snow
