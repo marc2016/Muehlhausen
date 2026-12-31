@@ -30,6 +30,7 @@ const ICONS: Record<string, string> = {
   Aufsteigen: 'login',
   Ausklappen: 'whole',
   Ausladen: 'up',
+  Auskunft: 'info',
   Auspusten: 'cross',
   Ausschalten: 'power',
   Aussteigen: 'logout',

@@ -364,6 +364,19 @@ const FACE = 5
 /** At its ends it falls to the ground over so many units. */
 const RAMP = 24
 
+/** Is this place in units on a platform? */
+export function onPlatform(
+  [x0, y0, x1, y1, side, depth]: Platform,
+  x: number,
+  y: number,
+) {
+  const a = x0 * 8,
+    b = x1 * 8,
+    middle = (y0 + ((y1 - y0) * (x - a)) / (b - a)) * 8,
+    across = (y - middle) * side
+  return x >= a && x < b && across >= NEAR && across < NEAR + FACE + depth * 8
+}
+
 /**
  * The colour of the platform at a point in units, or null beside it. People
  * walk on what is painted as its top, so its edge towards the viewer lies in

@@ -12,6 +12,17 @@ import { breweryShell } from './map/breweryArt'
 import { EDGE, furniture, partition, shell } from './map/furniture'
 import { Interior, PARTITION, WALL } from './map/interior'
 import { Shop, shopShell } from './map/shop'
+import {
+  BOARD,
+  digit,
+  goal as goalOf,
+  goalPicture,
+  hallShell,
+  LINES,
+  shownTime,
+  StationHall,
+  type Timetable,
+} from './map/stationHall'
 import { FEET } from './gear/look'
 import { SHELVES, type Shelf } from './play/goods'
 import { bubble, HEART } from './map/creatures'
@@ -87,6 +98,8 @@ export type Visit = (House | { home: Home }) & {
   shop: Shopping
   /** What goes on in the brewery. */
   cellar: Cellar
+  /** The trains from here, in a station. */
+  station: Timetable
 }
 
 export interface Shopping {
@@ -111,12 +124,17 @@ function layout(visit: Visit) {
   if (building.brewery) return new Brewery()
   if (building.shop) return new Shop(shop.clock())
   if (building.look === 'cows') return new Stable()
+  if (building.look === 'station') return new StationHall()
   return new Interior(building, id, door)
 }
 
 /** The inside of a house. The map sleeps until the player goes out again. */
 export class HouseScene extends Scene {
-  private house!: Interior | Shop | Stable | Brewery | Motorhome
+  private house!: Interior | Shop | Stable | Brewery | Motorhome | StationHall
+  private station!: Timetable
+  /** The trains on the board of the station. */
+  private lines: { goal: GameObjects.Image; digits: GameObjects.Image[] }[] = []
+  private counter = false
   private cellar!: Cellar
   private taproom?: Taproom
   private home?: Home
@@ -161,6 +179,9 @@ export class HouseScene extends Scene {
     this.offer = offer
     this.shopping = shop
     this.cellar = cellar
+    this.station = visit.station
+    this.lines = []
+    this.counter = false
     this.taproom = undefined
     this.shelf = null
     this.since = 0
@@ -177,6 +198,7 @@ export class HouseScene extends Scene {
     else if (house instanceof Stable) this.fillStable(house, night)
     else if (house instanceof Brewery) this.fillBrewery(house, visit, night)
     else if (house instanceof Motorhome) this.fillMotorhome(house, night)
+    else if (house instanceof StationHall) this.fillHall(house, night)
     else this.fillHome(house, night)
     this.shadow = this.show(shadow(), 0, 0, 0).setVisible(false)
     this.figure = this.show(this.picture(), 0, 0, 0)
@@ -205,6 +227,52 @@ export class HouseScene extends Scene {
       const c = stand.draw()
       this.show(c, stand.x, stand.y - c.h + 1, stand.y)
     }
+  }
+
+  private fillHall(hall: StationHall, night: boolean) {
+    const trains = this.station.departures().slice(0, LINES)
+    this.show(hallShell(hall, trains.length, night), -EDGE, -EDGE - WALL, -1)
+    for (const stand of hall.stands) {
+      const c = stand.draw()
+      this.show(c, stand.x, stand.y - c.h + 1, stand.y)
+    }
+    const nought = this.once('digit0', () => digit(0))
+    this.lines = trains.map((_, n) => {
+      const y = BOARD.line(n)
+      return {
+        goal: this.show(nought, BOARD.x + 3, y, 0),
+        digits: BOARD.digits.map((x) => this.show(nought, x, y, 0)),
+      }
+    })
+    this.countDown()
+  }
+
+  /** Shows on the board where the next trains go, and in how many minutes and seconds. */
+  private countDown() {
+    const trains = this.station.departures()
+    this.lines.forEach(({ goal, digits }, i) => {
+      const to = goalOf(trains[i]),
+        time = shownTime(trains[i].seconds)
+      goal.setTexture(this.key(this.once(to, () => goalPicture(to))))
+      digits.forEach((image, k) =>
+        image.setTexture(
+          this.key(this.once(`digit${time[k]}`, () => digit(time[k]))),
+        ),
+      )
+    })
+  }
+
+  /** Whoever stands at the counter can ask. */
+  private queue(hall: StationHall) {
+    this.countDown()
+    const near = hall.atCounter(this.man.x, this.man.y)
+    if (near === this.counter) return
+    this.counter = near
+    this.offer(
+      near
+        ? [{ label: 'Auskunft', button: 'A', run: () => this.station.ask() }]
+        : [],
+    )
   }
 
   private fillBrewery(house: Brewery, visit: Visit, night: boolean) {
@@ -461,6 +529,7 @@ export class HouseScene extends Scene {
     else if (footOf(man) && footOf(man) !== foot) sound.effect('wood', 0.5)
     if (man.y > house.h + 6) return this.goOut()
     if (house instanceof Shop) this.reach(house)
+    if (house instanceof StationHall) this.queue(house)
     const { taproom } = this
     taproom?.update(Math.min(0.1, delta / 1000), this.since)
     const news = taproom?.news()
