@@ -54,6 +54,7 @@ class TimeTests {
     @AfterEach
     void realTime() {
         time.set(null, null, 1440);
+        time.setWeather(null, null);
     }
 
     private ResultActions send(String body) throws Exception {
@@ -103,5 +104,49 @@ class TimeTests {
         VillageTime.Clock before = time.news().clock();
         send(body).andExpect(status().isBadRequest());
         assertThat(time.news().clock()).isEqualTo(before);
+    }
+
+    private ResultActions sendWeather(String body) throws Exception {
+        return server.perform(put("/api/weather")
+            .cookie(new Cookie(AccountController.COOKIE, accounts.open(account)))
+            .contentType(MediaType.APPLICATION_JSON).content(body.replace('\'', '"')));
+    }
+
+    @Test
+    void anAdminSetsTheWeather() throws Exception {
+        long before = System.currentTimeMillis();
+        sendWeather("{'kind':'gewitter'}").andExpect(status().isOk())
+            .andExpect(jsonPath("$.weather.kind").value("gewitter"))
+            .andExpect(jsonPath("$.weather.until").doesNotExist());
+        // Setting the time does not touch the weather, also after a restart.
+        send(REAL).andExpect(jsonPath("$.weather.kind").value("gewitter"));
+        VillageTime.Weather storm = new VillageTime(database).news().weather();
+        assertThat(storm).isEqualTo(time.news().weather());
+        assertThat(storm.since()).isBetween(before, System.currentTimeMillis());
+
+        before = System.currentTimeMillis();
+        sendWeather("{'kind':'regen','minutes':10}").andExpect(status().isOk());
+        assertThat(time.news().weather().until()).isBetween(before + 600_000, System.currentTimeMillis() + 600_000);
+        database.sql("update setting set weather_until = 1").update();
+        assertThat(new VillageTime(database).news().weather()).isNull();
+
+        sendWeather("{'kind':null}").andExpect(status().isOk());
+        assertThat(new VillageTime(database).news().weather()).isNull();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = "ADMIN", mode = EnumSource.Mode.EXCLUDE)
+    void nobodyElseSetsTheWeather(Role role) throws Exception {
+        accounts.setRole(account.id(), role);
+        sendWeather("{'kind':'regen'}").andExpect(status().isForbidden());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "{'kind':'hagel'}", "{'minutes':10}", "{'kind':'regen','minutes':0}", "{'kind':'regen','minutes':2000}",
+    })
+    void weatherWithoutSenseIsRefused(String body) throws Exception {
+        sendWeather(body).andExpect(status().isBadRequest());
+        assertThat(time.news().weather()).isNull();
     }
 }

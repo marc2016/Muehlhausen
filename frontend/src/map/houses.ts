@@ -1,3 +1,4 @@
+import { crates, pavementBoard, shopFront } from './shop'
 import type { Building, Goal } from './map'
 import {
   raw,
@@ -201,6 +202,15 @@ const GAP = 24
  * lower edge above the ground, their width and whether somebody is at home behind them.
  */
 export function windowsOf(b: Building, id: number) {
+  // The shop has two large ones beside its door.
+  if (b.shop)
+    return [0.21, 0.79].map((part, i) => ({
+      i,
+      f: 0,
+      x: Math.round(part * b.w * 8),
+      wide: b.w * 4 - 15,
+      lit: true,
+    }))
   const w = b.w * 8,
     r = (n: number) => hash(id, n, 77),
     doors = doorsOf(b),
@@ -342,7 +352,8 @@ export function house(
   R(g, ov, H - 5, w, 1, '#a5a29c')
   // Doors and windows, floor by floor.
   const doors = doorsOf(b)
-  for (const { i, f, x: middle, wide, lit } of windowsOf(b, id)) {
+  if (b.shop) shopFront(g, ov, H - 1, w, night)
+  for (const { i, f, x: middle, wide, lit } of b.shop ? [] : windowsOf(b, id)) {
     const x = ov + middle,
       y = H - 24 - f * 23
     pane(g, x - (wide >> 1), y, wide, 13, sn, shutter(i + f * 9))
@@ -363,18 +374,12 @@ export function house(
   if (b.floors > 1 && BRICK[b.wall])
     for (let f = 1; f < b.floors; f++)
       R(g, ov, H - 5 - f * 23 + 1, w, 1, BRICK[b.wall]![0])
-  doors.forEach((d, i) =>
-    b.back
-      ? terraceDoor(g, ov + Math.round(d), H - 1, sn)
-      : entrance(
-          g,
-          ov + Math.round(d),
-          H - 1,
-          DOORS[(id + i * 2) % DOORS.length],
-          sn,
-        ),
-  )
-  if (advent && !b.back && r(81) < 0.6)
+  for (const [i, d] of b.shop ? [] : doors.entries()) {
+    const x = ov + Math.round(d)
+    if (b.back) terraceDoor(g, x, H - 1, sn)
+    else entrance(g, x, H - 1, DOORS[(id + i * 2) % DOORS.length], sn)
+  }
+  if (advent && !b.back && !b.shop && r(81) < 0.6)
     for (const d of doors) wreath(g, ov + Math.round(d), H - 16)
   if (front) {
     if (gh > 24) pane(g, cx - 6, top + D + gh - 12, 12, 12, sn, shutter(3))
@@ -732,6 +737,26 @@ export function goalFrame(u: number, v: number) {
 /** Draws a thing into its upper left corner and returns its width and height. */
 export type Draw = (g: Ctx, S: Season, sn: boolean) => number[]
 export const PROPS: Record<string, Draw> = {
+  crates: (g) => crates(g, ['apples', 'potatoes']),
+  shop_board: pavementBoard,
+  /** A wheel with twigs on a pole, as people put it up for storks. */
+  stork_nest(g: Ctx, _S: Season, sn: boolean) {
+    R(g, 13, 13, 3, 53, '#7a5a3c')
+    R(g, 13, 13, 1, 53, '#9a7850')
+    line(g, 6, 13, 13, 22, 1, '#6a4c30')
+    line(g, 22, 13, 15, 22, 1, '#6a4c30')
+    R(g, 4, 11, 21, 2, '#5f4630')
+    disc(g, 14, 8, 13, 4, '#6d5236')
+    for (let i = 0; i < 46; i++) {
+      const x = 1 + hash(i, 1, 5) * 23,
+        y = 5 + hash(i, 2, 5) * 6,
+        c = ['#8f7048', '#4f3a26', '#a88858', '#7a5c3a'][i % 4]
+      line(g, x, y, x + 4, y + (hash(i, 3, 5) - 0.5) * 3, 0.5, c)
+    }
+    disc(g, 14, 5.5, 9, 1.5, sn ? '#eef4fb' : '#4a3826')
+    if (sn) R(g, 5, 11, 19, 0.5, '#eef4fb')
+    return [28, 66]
+  },
   flowerbed(g: Ctx, S: Season, sn: boolean) {
     disc(g, 13, 10, 13, 5, sn ? '#cddcec' : '#6d4a30')
     if (S.fl)

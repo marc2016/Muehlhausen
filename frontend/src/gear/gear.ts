@@ -301,7 +301,7 @@ export class Gear {
     around.say(
       fish === 'boot'
         ? 'Ein alter Stiefel! Den nimmst du mit.'
-        : `${CATCHES[fish].name} gefangen und wieder freigelassen.`,
+        : `${CATCHES[fish].name} gefangen und in die Tasche gesteckt.`,
       fish,
     )
   }

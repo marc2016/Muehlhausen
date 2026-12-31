@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change winter-road-service. Update Purpose after archive.
+Ploughs that drive through the village in winter, clear the streets of snow and salt them.
 
 ## Requirements
 

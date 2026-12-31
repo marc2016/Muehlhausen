@@ -121,7 +121,8 @@ npm run lint && npm run format:check && npm run typecheck && npm test && npm run
 The village follows the date and time in Germany unless an admin set something else under
 _Admin_. To see another day in your own game only, add it to the address, such as
 `?datum=2027-04-10` or `?datum=2026-12-31T23:59`. In winter it snows now and then, for example
-at `?datum=2027-01-15T13:05`.
+at `?datum=2027-01-15T13:05`. In the other seasons there are showers and thunderstorms; try
+`?wetter=regen`, or `niesel`, `gewitter`, `schnee`, `wolken` and `sonne`.
 
 `scripts/smoke-test.sh` builds both images, starts them together and checks them from the
 outside. CI runs the same test.
@@ -158,6 +159,10 @@ Players register with a mail address, a nickname and a password and sign in
 before they play. A browser that finds no server, such as that of the preview, plays
 without an account. In their account players can add passkeys and then sign in without a
 password.
+
+Whoever has no figure yet builds one before the map opens: hair, face, clothes, hat and
+scarf. The bag has a button to change it. The server keeps it with the account and shows it
+to everybody.
 
 | Role      | May also                                                                                                             |
 | --------- | -------------------------------------------------------------------------------------------------------------------- |

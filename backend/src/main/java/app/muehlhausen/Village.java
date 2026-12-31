@@ -31,11 +31,12 @@ import tools.jackson.databind.json.JsonMapper;
 class Village extends TextWebSocketHandler {
 
     /** What a client sends when its player moved. */
-    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Boolean jump) {
+    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump) {
 
         boolean valid() {
             return "move".equals(type) && inRange(x) && inRange(y) && side != null && side >= 0 && side <= 3
-                && (ride == null || ride.valid()) && (gear == null || gear.valid());
+                && (ride == null || ride.valid()) && (gear == null || gear.valid())
+                && (camp == null || camp.valid()) && (pose == null || pose >= 0 && pose < 100);
         }
 
         /** The server knows no map, only that no map is larger than this. */
@@ -82,14 +83,32 @@ class Village extends TextWebSocketHandler {
         }
     }
 
+    /** A player's tent, where it stands, whether the fire in front of it burns, and whether its table is without a stove. The games know the kinds and colours. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Camp(Double x, Double y, Integer tent, Integer colour, Boolean fire, Boolean bare) {
+
+        boolean valid() {
+            return Move.inRange(x) && Move.inRange(y) && tent != null && tent >= 0 && tent < 100
+                && colour != null && colour >= 0 && colour < 100;
+        }
+    }
+
     record Welcome(String type, int id) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Boolean jump) {
+    record Position(int id, double x, double y, int side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump) {
     }
 
     record Players(String type, List<Position> players) {
+    }
+
+    /** A player and their avatar; whoever has not built one has none. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Look(int id, Map<String, Integer> avatar) {
+    }
+
+    record Looks(String type, List<Look> looks) {
     }
 
     private static final class Player {
@@ -97,6 +116,7 @@ class Village extends TextWebSocketHandler {
         final WebSocketSession session;
         /** Empty until the player has said where they are. */
         volatile Position position;
+        volatile Map<String, Integer> avatar;
         volatile long lastHeard = System.nanoTime();
 
         Player(int id, WebSocketSession session) {
@@ -119,14 +139,17 @@ class Village extends TextWebSocketHandler {
     private final JsonMapper json;
     private final int maxPlayers;
     private final VillageTime time;
+    private final Avatars avatars;
     private final Map<String, Player> players = new ConcurrentHashMap<>();
     private final AtomicInteger lastId = new AtomicInteger();
     /** The list that was sent last. Only the scheduler's thread uses it. */
     private List<Position> sent = List.of();
+    private List<Look> sentLooks = List.of();
 
-    Village(JsonMapper json, VillageTime time, @Value("${muehlhausen.max-players}") int maxPlayers) {
+    Village(JsonMapper json, VillageTime time, Avatars avatars, @Value("${muehlhausen.max-players}") int maxPlayers) {
         this.json = json;
         this.time = time;
+        this.avatars = avatars;
         this.maxPlayers = maxPlayers;
     }
 
@@ -134,6 +157,7 @@ class Village extends TextWebSocketHandler {
     public void afterConnectionEstablished(WebSocketSession session) throws IOException {
         Player player = new Player(lastId.incrementAndGet(),
             new ConcurrentWebSocketSessionDecorator(session, SEND_TIMEOUT_MILLIS, SEND_BUFFER_BYTES));
+        player.avatar = avatars.of(accountOf(player)).orElse(null);
         boolean full;
         synchronized (players) {
             full = players.size() >= maxPlayers;
@@ -166,7 +190,8 @@ class Village extends TextWebSocketHandler {
             return;
         }
         player.lastHeard = System.nanoTime();
-        player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride(), move.gear(), move.jump());
+        player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride(), move.gear(),
+            move.camp(), move.pose(), move.jump());
     }
 
     @Override
@@ -201,15 +226,46 @@ class Village extends TextWebSocketHandler {
     /** Sends a player away whose account was blocked or deleted, or has a new password. */
     void disconnect(long account) {
         for (Player player : players.values()) {
-            if (player.session.getAttributes().get(ACCOUNT).equals(account)) {
+            if (accountOf(player) == account) {
                 close(player, SIGNED_OUT);
             }
+        }
+    }
+
+    /** A player has changed their figure. */
+    void dress(long account, Map<String, Integer> avatar) {
+        for (Player player : players.values()) {
+            if (accountOf(player) == account) {
+                player.avatar = avatar;
+            }
+        }
+    }
+
+    private static long accountOf(Player player) {
+        return (Long) player.session.getAttributes().get(ACCOUNT);
+    }
+
+    /** Tells everybody what everybody looks like, if that has changed or somebody came. */
+    private void sendLooks() {
+        List<Look> now = players.values().stream()
+            .map(player -> new Look(player.id, player.avatar))
+            .sorted((a, b) -> Integer.compare(a.id(), b.id()))
+            .toList();
+        if (now.equals(sentLooks)) {
+            return;
+        }
+        sentLooks = now;
+        TextMessage message = new TextMessage(json.writeValueAsString(new Looks("looks", now)));
+        for (Player player : players.values()) {
+            send(player, message);
         }
     }
 
     /** Tells everybody where everybody is, if that has changed. */
     @Scheduled(fixedRate = 100)
     void sendPositions() {
+        // First, so that nobody is seen in the wrong clothes.
+        sendLooks();
         List<Position> now = players.values().stream()
             .map(player -> player.position)
             .filter(Objects::nonNull)

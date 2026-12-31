@@ -104,22 +104,27 @@ The village SHALL show the season of the date in the village, which is the curre
 - **THEN** the village looks like summer
 
 ### Requirement: Snow falls in winter
-In winter it SHALL snow in the village now and then, with pauses in between, and in the other seasons it SHALL NOT. All players SHALL see the same snowfall at the same time. The flakes SHALL be visible on snowy ground at every zoom.
+
+In winter it SHALL snow in the village now and then, with pauses in between, and in the other seasons it SHALL NOT, unless an admin chooses snow. All players SHALL see the same snowfall at the same time. The flakes SHALL be visible on snowy ground at every zoom.
 
 #### Scenario: Play for a while in January
+
 - **WHEN** a player plays for two hours in January
 - **THEN** it begins to snow and stops again
 
 #### Scenario: Two players meet in the snow
+
 - **WHEN** it snows for one player
 - **THEN** it snows as hard for every other player outside
 
 #### Scenario: Walk through the snow
+
 - **WHEN** the player walks while it snows
 - **THEN** the flakes fall in the village and do not move along with the player
 
 #### Scenario: Play in July
-- **WHEN** a player plays in July
+
+- **WHEN** a player plays in July and no admin has chosen snow
 - **THEN** it does not snow
 
 ### Requirement: Village is decorated for Christmas
@@ -189,15 +194,8 @@ Broad-leaved trees SHALL be of different kinds that fit where they stand, such a
 - **WHEN** a player walks along the Mühlbach
 - **THEN** mostly alders and ashes stand beside the water
 
-### Requirement: The dairy farm looks like one
-The farm in the Heerener Straße SHALL have the buildings that its aerial image shows, among them a round slurry tank, bunker silos and a cow barn, and SHALL have things of a farm in its yard.
-
-#### Scenario: Walk onto the farm
-- **WHEN** the player walks onto the yard from the Heerener Straße
-- **THEN** barns, slurry tank, silos, dung heap and bales stand around a yard of concrete
-
 ### Requirement: Streets are snowed over
-While it snows in winter, the paved streets SHALL slowly turn white, and SHALL stay so until they are cleared. All players SHALL see the same snow on the streets.
+While it snows in winter, the paved streets SHALL slowly turn white, and SHALL stay so until they are cleared or it rains. This SHALL also hold for weather that an admin chose. All players SHALL see the same snow on the streets.
 
 #### Scenario: A long shower
 - **WHEN** it snows for some minutes and a street is not cleared
@@ -206,3 +204,17 @@ While it snows in winter, the paved streets SHALL slowly turn white, and SHALL s
 #### Scenario: Come back from a house
 - **WHEN** a player leaves a house after some minutes of snow
 - **THEN** the streets are as white as for a player who stayed outside
+
+### Requirement: A nest for storks
+The map SHALL have one pole with a stork nest on an open meadow near a stream.
+
+#### Scenario: Follow the stream
+- **WHEN** a player walks along the stream near the start
+- **THEN** a pole with a nest stands on the meadow
+
+### Requirement: The dairy farm looks like one
+The farm in the Heerener Straße SHALL have the buildings that its aerial image shows, among them a round slurry tank, bunker silos and a cow barn, and SHALL have things of a farm in its yard.
+
+#### Scenario: Walk onto the farm
+- **WHEN** the player walks onto the yard from the Heerener Straße
+- **THEN** barns, slurry tank, silos, dung heap and bales stand around a yard of concrete

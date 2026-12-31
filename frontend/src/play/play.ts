@@ -1,15 +1,32 @@
+import { onLog } from '../camp/camp'
 import { session } from '../account/account'
 import { openAccount } from '../account/panel'
+import { openBuilder } from '../avatar/builder'
+import { undress } from '../avatar/own'
 import { seatAt } from '../map/bench'
 import { Album, type Photo } from '../gear/album'
-import { type Catch, CATCHES } from '../gear/catches'
+import { type Catch, CATCHES, FISH } from '../gear/catches'
 import type { Device } from '../gear/gear'
+import type { Canvas } from '../map/art'
 import { type GameMap, type Item, M } from '../map/map'
 import { fits, type Walker } from '../map/player'
 import { sound } from '../sound/sound'
-import { type Contents, createPanel, type Panel } from './panel'
-import { Saves } from './saves'
 import {
+  balance,
+  BOTTLE,
+  bottlesTaken,
+  buy,
+  type GoodName,
+  PAY,
+  type Shelf,
+  takeBottle,
+} from './goods'
+import { type Contents, createPanel, type Panel } from './panel'
+import { addFood } from './pantry'
+import { Saves } from './saves'
+import { createShopPanel, type ShopPanel } from './shop'
+import {
+  bottleSpots,
   type Door,
   type Errand,
   errand,
@@ -33,6 +50,11 @@ export class Play {
   private readonly man: Walker
   private readonly saves = new Saves(session.account)
   private readonly panel: Panel
+  private readonly shop: ShopPanel
+  /** The day whose bottles lie around, counted from 1970. */
+  private readonly today: () => number
+  private day = -1
+  private bottles: Spot[] = []
   private readonly spots: Spot[]
   private readonly doors: Door[]
   private readonly start: Spot
@@ -44,15 +66,21 @@ export class Play {
   private saved = { x: 0, y: 0, next: 0 }
   private readonly album = new Album(session.account?.id ?? null)
   /** Hears which device is in hand. */
+  private readonly camp: () => void
   private readonly take: (device: Device | null) => void
 
   constructor(
     map: GameMap,
     man: Walker,
     take: (device: Device | null) => void = () => {},
+    /** Shows the tents. */
+    camp: () => void = () => {},
+    today: () => number = () => Math.floor(Date.now() / 864e5),
   ) {
     this.map = map
+    this.today = today
     this.take = take
+    this.camp = camp
     this.man = man
     this.start = { x: map.world.start.x * M, y: map.world.start.y * M }
     this.spots = findSpots(map)
@@ -61,12 +89,18 @@ export class Play {
       contents: () => this.contents(),
       giveBack: () => this.giveBack(),
       open: (code) => this.open(code),
+      camp: () => this.camp(),
       account: () => this.account(),
+      avatar: () => openBuilder('Abbrechen'),
       take: (device) => {
         this.saves.game.device = device
         this.keep()
         this.take(device)
       },
+    })
+    this.shop = createShopPanel({
+      game: () => this.saves.game,
+      buy: (name) => this.buy(name),
     })
     this.resume()
     void this.saves.refresh().then((newer) => {
@@ -81,6 +115,7 @@ export class Play {
     this.spots.forEach((spot, n) => {
       if (!this.found.has(n) && far(man, spot) < TOUCH) this.pick(n)
     })
+    this.collect()
     this.visit()
     this.pointTheWay()
     const now = performance.now()
@@ -90,6 +125,15 @@ export class Play {
     )
       this.keep()
     void this.saves.send(now)
+  }
+
+  /** Shows what a shelf of the shop holds, or closes it again. */
+  browse(shelf: Shelf | null) {
+    this.shop.show(shelf)
+  }
+
+  get browsing() {
+    return this.shop.shelf
   }
 
   /** Is there a question the player has not answered yet? */
@@ -119,6 +163,10 @@ export class Play {
       if (!this.found.has(n))
         add(spot, picture(FINDS[n % FINDS.length]), spot.y + 2, spot.y)
     })
+    const taken = bottlesTaken(this.saves.game, this.day)
+    this.bottles.forEach((spot, n) => {
+      if (!taken.includes(n)) add(spot, picture(BOTTLE), spot.y + 2, spot.y)
+    })
     const { active } = this.saves.game.errands,
       // Above the roof edge, in front of everything that stands around.
       over = (door: Door, kind: 'offer' | 'goal') =>
@@ -147,10 +195,22 @@ export class Play {
     return nearest
   }
 
-  /** Counts what was caught. */
+  /** The saved game, for the camp. */
+  get game() {
+    return this.saves.game
+  }
+
+  /** Says something with a picture. */
+  tell(text: string, picture?: Canvas) {
+    this.panel.say(text, picture)
+    this.panel.refresh()
+  }
+
+  /** Counts what was caught; fish can be fried at a camp. */
   caught(what: Catch) {
     const catches = (this.saves.game.catches ??= {})
     catches[what] = (catches[what] ?? 0) + 1
+    if (FISH.includes(what) && what !== 'boot') addFood(this.game, 'fish')
     this.keep()
     this.panel.refresh()
   }
@@ -173,6 +233,7 @@ export class Play {
     this.leave()
     document.removeEventListener('visibilitychange', this.leave)
     this.panel.remove()
+    this.shop.remove()
   }
 
   private readonly leave = () => {
@@ -190,7 +251,9 @@ export class Play {
     const { x, y } =
       place &&
       (fits(this.map, place.x, place.y) ||
-        seatAt(this.map.seats, place.x, place.y))
+        seatAt(this.map.seats, place.x, place.y) ||
+        // On a log at the camp, which is not on the map yet.
+        (game.camp?.at && onLog(game.camp.at, place)))
         ? place
         : this.start
     Object.assign(this.man, { x, y, step: 0 })
@@ -198,10 +261,11 @@ export class Play {
     this.asked = this.declined = null
     this.panel.unask()
     this.panel.refresh()
+    this.shop.show(null)
     this.take(game.device === undefined ? 'torch' : game.device)
   }
 
-  private keep() {
+  keep() {
     const { x, y } = this.man
     this.saves.game.place = { x: Math.round(x), y: Math.round(y) }
     this.saves.keep()
@@ -224,10 +288,37 @@ export class Play {
     this.keep()
     sound.effect('find')
     this.panel.say(
-      `${thing.name} gefunden! ${this.found.size} von ${this.spots.length}`,
+      `${thing.name} gefunden! ${this.found.size} von ${this.spots.length}. +${PAY.find} Taler`,
       thing,
     )
     this.panel.refresh()
+  }
+
+  /** Every day other deposit bottles lie around. */
+  private collect() {
+    const { game } = this.saves,
+      day = this.today()
+    if (day !== this.day) {
+      this.day = day
+      this.bottles = bottleSpots(this.map, day)
+    }
+    this.bottles.forEach((spot, n) => {
+      if (far(this.man, spot) >= TOUCH || bottlesTaken(game, day).includes(n))
+        return
+      takeBottle(game, day, n)
+      this.keep()
+      sound.effect('find')
+      this.panel.say(`Pfandflasche gefunden! +${PAY.bottle} Taler`, BOTTLE)
+      this.panel.refresh()
+    })
+  }
+
+  private buy(name: GoodName) {
+    if (!buy(this.saves.game, name)) return false
+    this.keep()
+    sound.effect('accept')
+    this.panel.refresh()
+    return true
   }
 
   /** Whoever stands at a door is asked, or hands over what they carry. */
@@ -269,7 +360,7 @@ export class Play {
     this.offers[offer] = this.offer(offer)
     this.keep()
     sound.effect('thanks')
-    this.panel.say(`${story.receiver}: ${story.thanks}`)
+    this.panel.say(`${story.receiver}: ${story.thanks} +${PAY.errand} Taler`)
     this.panel.refresh()
   }
 
@@ -310,6 +401,8 @@ export class Play {
         street: errand.to.street,
       },
       finds,
+      game,
+      coins: balance(game),
       errands: done.reduce((a, b) => a + b, 0),
       player: session.account?.name ?? null,
       device: game.device === undefined ? 'torch' : game.device,
@@ -338,7 +431,10 @@ export class Play {
             'Dein Spielstand ist noch nicht gespeichert. Bitte versuche es gleich noch einmal.',
           )
       },
-      end: () => this.saves.end(),
+      end: () => {
+        this.saves.end()
+        undress()
+      },
     })
   }
 }

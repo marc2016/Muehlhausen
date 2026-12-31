@@ -103,7 +103,9 @@ export class Fleet implements Ground {
   private lent = new Map<Vehicle, Lent>()
   /** What else is in the way of everyone: the vehicles of the post. */
   others?: { covers(x: number, y: number): boolean }
-  private readonly wardrobe = new Map<number, Clothes>()
+  private readonly wardrobe = new WeakMap<Look, Clothes>()
+  /** What the player wears. */
+  private worn?: Clothes
   /** The cars on tow trucks, and which truck has them. */
   private readonly cargo = new Map<Vehicle, Vehicle>()
   /** Tow trucks in all their shapes. */
@@ -263,8 +265,7 @@ export class Fleet implements Ground {
       // Before the truck drives on, so that the car stays where it was put.
       if (v.load && !ride!.load) this.putDown(v)
       const way = (before.get(v)?.way ?? 0) + Math.hypot(x - v.x, y - v.y),
-        wears = this.wardrobe.get(id) ?? clothes(look(id))
-      this.wardrobe.set(id, wears)
+        wears = this.dressed(look(id))
       Object.assign(v, {
         x,
         y,
@@ -307,6 +308,17 @@ export class Fleet implements Ground {
       if (v.load) v.load.up = v.load.part > 0.5
     }
     return seated
+  }
+
+  /** Tells what the player wears, who is seen in what they drive. */
+  wear(look: Look) {
+    this.worn = this.dressed(look)
+  }
+
+  private dressed(look: Look) {
+    let wears = this.wardrobe.get(look)
+    if (!wears) this.wardrobe.set(look, (wears = clothes(look)))
+    return wears
   }
 
   /** Takes over what another player has on their tow truck. */
@@ -951,7 +963,9 @@ export class Fleet implements Ground {
         HEADINGS,
       kind: Kind = KINDS[v.kind],
       [name, model] = this.pose(v, kind),
-      worn = this.lent.get(v)?.clothes ?? this.hired.get(v),
+      worn =
+        this.lent.get(v)?.clothes ??
+        (v === this.driven ? this.worn : this.hired.get(v)),
       light = kind.blue && (v.blue ? this.phase : kind.blue.length - 1),
       key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''},${light},${only},${v.load?.car.colour ?? ''},${v.load?.car.blue ? this.phase : ''}`
     return this.keep(key, () =>

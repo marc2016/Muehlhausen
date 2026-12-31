@@ -4,10 +4,9 @@ import { inflateSync } from 'node:zlib'
 import { expect, test } from 'vitest'
 
 import { GameMap, M, type World } from './map'
-import { momentOf } from './calendar'
+import { VillageClock } from './calendar'
 import { CLEAR, GAP, open } from './rounds'
 import { Service, SPACING, VEHICLES } from './service'
-import { snowfall } from './snow'
 import { Fallen, SALT } from './streetsnow'
 import { Trains } from './trains'
 
@@ -231,11 +230,17 @@ test('a parked car is moved off the lane, but not one beside the street', () => 
   expect(service.aside([beside(40)], 1 / 30, always)).toBeNull()
 })
 
-/** A clock that shows the time in January. */
-const clock = (season: 'sommer' | null = null) => ({
-  setting: { season, start: null, since: null, dayMinutes: 1440 },
-  at: (at: number) => new Date(Date.UTC(2027, 0, 15) + at),
-})
+/** A clock whose real time zero is a day in January, with snow of its own. */
+function clock(season: 'sommer' | null = null) {
+  const c = new VillageClock()
+  c.setting = {
+    season,
+    start: Date.UTC(2027, 0, 15),
+    since: 0,
+    dayMinutes: 1440,
+  }
+  return c
+}
 
 test('snow settles on a street until it is cleared again', () => {
   const fallen = new Fallen(clock())
@@ -243,7 +248,7 @@ test('snow settles on a street until it is cleared again', () => {
   let time = 0
   while (
     [0, 100, 200, 300].some(
-      (b) => snowfall(clock().at((time - b) * 1000)) < 0.5,
+      (b) => clock().weatherOf((time - b) * 1000).snow < 0.5,
     )
   )
     time += 20
@@ -267,5 +272,33 @@ test('no snow settles in summer', () => {
     fallen.update(time)
     expect(fallen.cover(SPACING)).toBe(0)
   }
-  expect(momentOf(clock().at(0)).season).toBe('winter')
+})
+
+test('the weather that an admin chose lies on the streets, too', () => {
+  const c = clock(),
+    fallen = new Fallen(c),
+    choose = (kind: 'schnee' | 'regen', since: number) =>
+      c.hear({
+        now: Date.now(),
+        clock: c.setting,
+        weather: { kind, since: since * 1000, until: null },
+      }),
+    // A long pause between two showers
+    dry = (from: number) =>
+      Array.from({ length: 80 }, (_, i) => from - i * 10).every(
+        (t) => !c.weatherOf(t * 1000).snow,
+      )
+  let time = 7200
+  while (!dry(time)) time += 10
+  fallen.update(time)
+  expect(fallen.cover(SPACING)).toBe(0)
+  choose('schnee', time)
+  fallen.update(time + 100)
+  // Only what fell since then lies there.
+  expect(fallen.cover(SPACING)).toBeCloseTo(0.45, 1)
+  fallen.update(time + 400)
+  expect(fallen.cover(SPACING)).toBe(1)
+  choose('regen', time + 400)
+  fallen.update(time + 1000)
+  expect(fallen.cover(SPACING)).toBe(0)
 })

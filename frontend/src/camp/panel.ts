@@ -1,0 +1,187 @@
+import { copy } from '../gear/panel'
+import type { Pantry } from '../play/pantry'
+import { sheet } from '../sheet'
+import { tentPart } from './art'
+import { type CampSaved, COLOUR_NAMES, COLOURS, TENTS } from './camp'
+import { type Dish, dishesOf, GOLDEN, missing, recipe } from './dishes'
+import { dishIcon } from './food'
+
+const CROSS =
+  '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 1h2v1h1v1h1v1h2V3h1V2h1V1h2v2h-1v1H9v1H8v2h1v1h1v1h1v2H9v-1H8V9H7V8H5v1H4v1H3v1H1V9h1V8h1V7h1V5H3V4H2V3H1z"/></svg>'
+
+function dialog(title: string, html: string) {
+  const close = () => it.panel.remove(),
+    it = sheet(
+      title,
+      `<header><h2>${title}</h2>
+        <button type="button" class="notes-close" aria-label="Schließen">${CROSS}</button></header>${html}`,
+      close,
+    )
+  it.panel.classList.add('camp')
+  document.body.append(it.panel)
+  it.find('.notes-close').focus()
+  return { ...it, close }
+}
+
+/** Shows the tents and colours. Returns a function that closes it. */
+export function chooseTent(
+  saved: CampSaved,
+  pitch: (tent: number, colour: number) => void,
+  strike: () => void,
+): () => void {
+  let { tent, colour } = saved
+  const { find, close } = dialog(
+      'Zelten',
+      `<div class="camp-tents"></div>
+       <div class="camp-colours" role="group" aria-label="Farbe"></div>
+       <div class="notes-row"><button type="button" class="camp-pitch"></button>
+         <button type="button" class="camp-strike">Abbauen</button></div>`,
+    ),
+    fill = () => {
+      find('.camp-tents').replaceChildren(
+        ...TENTS.map((name, n) => {
+          const b = document.createElement('button')
+          b.type = 'button'
+          b.setAttribute('aria-pressed', String(n === tent))
+          b.append(copy(tentPart(n, COLOURS[colour]).c, 0.5), name)
+          b.onclick = () => {
+            tent = n
+            fill()
+          }
+          return b
+        }),
+      )
+      find('.camp-colours').replaceChildren(
+        ...COLOURS.map((tone, n) => {
+          const b = document.createElement('button')
+          b.type = 'button'
+          b.style.background = tone
+          b.setAttribute('aria-label', COLOUR_NAMES[n])
+          b.setAttribute('aria-pressed', String(n === colour))
+          b.onclick = () => {
+            colour = n
+            fill()
+          }
+          return b
+        }),
+      )
+    }
+  fill()
+  const put = find('.camp-pitch'),
+    away = find('.camp-strike')
+  put.textContent = saved.at ? 'Hierher umziehen' : 'Hier aufbauen'
+  put.onclick = () => {
+    close()
+    pitch(tent, colour)
+  }
+  away.hidden = !saved.at
+  away.onclick = () => {
+    close()
+    strike()
+  }
+  return close
+}
+
+/** Shows what can be made at the fire or on the stove. Returns a function that closes it. */
+export function chooseDish(
+  fire: boolean,
+  pantry: Pantry,
+  make: (dish: Dish) => void,
+): () => void {
+  const { find, close } = dialog(
+    fire ? 'Lagerfeuer' : 'Campingkocher',
+    '<div class="camp-dishes"></div>',
+  )
+  find('.camp-dishes').append(
+    ...dishesOf(fire).map((dish) => {
+      const b = document.createElement('button'),
+        text = document.createElement('span'),
+        without = missing(dish, pantry)
+      b.type = 'button'
+      b.disabled = without.length > 0
+      text.textContent = recipe(dish).name
+      if (without.length) {
+        const note = document.createElement('small')
+        note.textContent = `Es fehlt: ${without.join(', ')}`
+        text.append(note)
+      }
+      b.append(copy(dishIcon(dish), 1.25), text)
+      b.onclick = () => {
+        close()
+        make(dish)
+      }
+      return b
+    }),
+  )
+  return close
+}
+
+export interface RoastPanel {
+  /** Is the button of the panel or a key held? */
+  readonly holding: boolean
+  show(heat: number, held: boolean): void
+  remove(): void
+}
+
+const KEYS = new Set(['e', 'E', ' ', 'Enter'])
+
+/** The bar that tells how brown the food is. */
+export function roastPanel(name: string, cancel: () => void): RoastPanel {
+  const panel = document.createElement('div')
+  panel.className = 'camp-roast'
+  panel.innerHTML = `<strong></strong>
+    <div class="camp-bar"><i></i></div>
+    <p role="status"></p>
+    <div class="camp-hold"><button type="button">Halten (E)</button><button type="button">Abbrechen</button></div>`
+  const [hold, stop] = panel.querySelectorAll('button'),
+    mark = panel.querySelector('i')!,
+    state = panel.querySelector('p')!,
+    bar = panel.querySelector<HTMLElement>('.camp-bar')!
+  panel.querySelector('strong')!.textContent = name
+  bar.style.setProperty('--from', `${GOLDEN[0] * 100}%`)
+  bar.style.setProperty('--to', `${GOLDEN[1] * 100}%`)
+  let pressed = false,
+    key = false
+  hold.onpointerdown = (event) => {
+    hold.setPointerCapture(event.pointerId)
+    pressed = true
+  }
+  hold.onpointerup = hold.onpointercancel = () => (pressed = false)
+  stop.onclick = cancel
+  // In front of the game, for which E and the space bar mean something else.
+  const onKey = (event: KeyboardEvent) => {
+      if (event.type === 'keydown' && event.key === 'Escape') cancel()
+      else if (KEYS.has(event.key)) key = event.type === 'keydown'
+      else return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    },
+    release = () => (pressed = key = false)
+  addEventListener('keydown', onKey, true)
+  addEventListener('keyup', onKey, true)
+  addEventListener('blur', release)
+  document.body.append(panel)
+  return {
+    get holding() {
+      return pressed || key
+    },
+    show(heat, held) {
+      mark.style.left = `${Math.min(1, heat) * 100}%`
+      const text =
+        heat >= GOLDEN[1]
+          ? 'Verbrennt gleich!'
+          : heat >= GOLDEN[0]
+            ? 'Goldbraun! Loslassen!'
+            : held
+              ? 'Wird langsam braun ...'
+              : 'Gedrückt halten zum Rösten'
+      if (state.textContent !== text) state.textContent = text
+    },
+    remove() {
+      removeEventListener('keydown', onKey, true)
+      removeEventListener('keyup', onKey, true)
+      removeEventListener('blur', release)
+      panel.remove()
+    },
+  }
+}

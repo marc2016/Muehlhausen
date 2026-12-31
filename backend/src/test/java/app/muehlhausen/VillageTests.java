@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -41,6 +42,9 @@ class VillageTests {
 
     @Autowired
     VillageTime time;
+
+    @Autowired
+    Avatars avatars;
 
     @Autowired
     JdbcClient database;
@@ -126,6 +130,21 @@ class VillageTests {
     }
 
     @Test
+    void everybodyHearsWhatEverybodyLooksLike() throws Exception {
+        avatars.set(account.id(), Map.of("skin", 4));
+        Client anna = connect();
+        int annaId = anna.id();
+        anna.await(m -> m.contains("\"looks\"") && m.contains("{\"id\":%d,\"avatar\":{\"skin\":4}}".formatted(annaId)));
+
+        Client ben = connect(accounts.register("Ben", "password"));
+        int benId = ben.id();
+        ben.await(m -> m.contains("{\"id\":%d,\"avatar\":{\"skin\":4}},{\"id\":%d}".formatted(annaId, benId)));
+
+        village.dress(account.id(), Map.of("skin", 5));
+        ben.await(m -> m.contains("{\"id\":%d,\"avatar\":{\"skin\":5}}".formatted(annaId)));
+    }
+
+    @Test
     void playersSeeEachOtherJump() throws Exception {
         Client anna = connect();
         int id = anna.id();
@@ -161,6 +180,10 @@ class VillageTests {
         String gear = "\"gear\":{\"held\":7,\"on\":true,\"lamp\":true}}";
         anna.send(move(14, 24, 2).replace("}", "," + gear));
         ben.await(m -> m.contains(gear));
+
+        String camp = "\"camp\":{\"x\":14.0,\"y\":2.5,\"tent\":2,\"colour\":4,\"fire\":true,\"bare\":true},\"pose\":4}";
+        anna.send(move(15, 25, 2).replace("}", "," + camp));
+        ben.await(m -> m.contains(camp));
 
         ben.session.close();
         anna.await(m -> !m.contains("\"id\":" + benId + ","));
@@ -211,6 +234,8 @@ class VillageTests {
         "{\"type\":\"move\",\"x\":\"NaN\",\"y\":0,\"side\":0}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":4}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{}}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"pose\":-1}",
+        "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"camp\":{\"x\":1,\"y\":1}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"gear\":{\"held\":-1}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":-1,\"angle\":0}}",
         "{\"type\":\"move\",\"x\":1,\"y\":1,\"side\":0,\"ride\":{\"vehicle\":1,\"angle\":\"NaN\"}}",

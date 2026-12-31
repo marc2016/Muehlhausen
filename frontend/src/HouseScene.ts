@@ -1,13 +1,17 @@
 import { type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
 import { direction, held, moves, type Keys, walkKeys } from './controls'
-import { type Canvas, P, person, shadow } from './map/art'
+import { own } from './avatar/own'
+import { type Canvas, shadow } from './map/art'
 import { EDGE, furniture, partition, shell } from './map/furniture'
 import { Interior, PARTITION, WALL } from './map/interior'
+import { Shop, shopShell } from './map/shop'
+import { SHELVES, type Shelf } from './play/goods'
 import { bubble, HEART } from './map/creatures'
 import type { Action } from './map/hud'
 import type { Building } from './map/map'
 import { fall, height, jump, jumping, type Walker, walk } from './map/player'
+import { pose } from './map/poses'
 import { RAILS, Stable, type StableCow } from './map/stable'
 import {
   bar,
@@ -41,11 +45,21 @@ export interface Visit {
   stamina: Stamina
   /** Shows the buttons for what else can be done inside. */
   offer(more: Action[]): void
+  /** The shopping of the player. */
+  shop: Shopping
+}
+
+export interface Shopping {
+  /** The shelf that is open. */
+  readonly browsing: Shelf | null
+  browse(shelf: Shelf | null): void
 }
 
 /** The inside of a house. The map sleeps until the player goes out again. */
 export class HouseScene extends Scene {
-  private house!: Interior | Stable
+  private house!: Interior | Shop | Stable
+  private shopping!: Shopping
+  private shelf: Shelf | null = null
   private offer!: Visit['offer']
   private readonly herd = new Map<StableCow, GameObjects.Image>()
   private brush?: GameObjects.Image
@@ -66,19 +80,25 @@ export class HouseScene extends Scene {
     super('house')
   }
 
-  create({ building, id, door, night, stamina, offer }: Visit) {
+  create({ building, id, door, night, stamina, offer, shop }: Visit) {
     this.stamina = stamina
     this.offer = offer
+    this.shopping = shop
+    this.shelf = null
     this.since = 0
     this.herd.clear()
     this.brush = this.heart = undefined
-    this.house =
-      building.look === 'cows' ? new Stable() : new Interior(building, id, door)
+    this.house = building.shop
+      ? new Shop()
+      : building.look === 'cows'
+        ? new Stable()
+        : new Interior(building, id, door)
     this.man = { x: this.house.door, y: this.house.h - 1, side: 3, step: 0 }
     this.store = new TextureStore(this.textures)
     this.steps.clear()
     const { house } = this
-    if (house instanceof Stable) this.fillStable(house, night)
+    if (house instanceof Shop) this.fillShop(house, night)
+    else if (house instanceof Stable) this.fillStable(house, night)
     else this.fillHome(house, night)
     this.shadow = this.show(shadow(), 0, 0, 0).setVisible(false)
     this.figure = this.show(this.picture(), 0, 0, 0)
@@ -86,17 +106,28 @@ export class HouseScene extends Scene {
     this.bar = this.add.graphics().setDepth(1e6)
     this.keys = walkKeys(this.input)
     this.input.keyboard!.on('keydown-SPACE', this.jump, this)
+    this.input.keyboard!.on('keydown-E', this.look)
     this.input.keyboard!.on('keydown-E', this.pet, this)
     this.resize()
     this.cameras.main.fadeIn(200)
     this.scale.on(Scale.Events.RESIZE, this.resize, this)
     this.events.once(Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown-SPACE', this.jump, this)
+      this.input.keyboard?.off('keydown-E', this.look)
+      this.shopping.browse(null)
       this.input.keyboard?.off('keydown-E', this.pet, this)
       this.scale.off(Scale.Events.RESIZE, this.resize, this)
       this.store.clear()
       this.taken.clear()
     })
+  }
+
+  private fillShop(shop: Shop, night: boolean) {
+    this.show(shopShell(shop, night), -EDGE, -EDGE - WALL, -1)
+    for (const stand of shop.stands) {
+      const c = stand.draw()
+      this.show(c, stand.x, stand.y - c.h + 1, stand.y)
+    }
   }
 
   private fillHome(house: Interior, night: boolean) {
@@ -106,6 +137,23 @@ export class HouseScene extends Scene {
     for (const p of house.pieces)
       // The outline adds one unit on every side.
       this.show(furniture(p), p.x - 1, p.y - p.h - 1, p.y)
+  }
+
+  /** Opens the shelf in front of the player, or closes it. */
+  private readonly look = () => {
+    const { shopping, shelf } = this
+    shopping.browse(shopping.browsing ? null : shelf)
+  }
+
+  /** Whoever walks away from a shelf closes it. */
+  private reach(house: Shop) {
+    const shelf = house.reach(this.man.x, this.man.y)
+    if (shelf === this.shelf) return
+    this.shelf = shelf
+    this.shopping.browse(null)
+    this.offer(
+      shelf ? [{ label: SHELVES[shelf], button: 'A', run: this.look }] : [],
+    )
   }
 
   private fillStable(stable: Stable, night: boolean) {
@@ -206,6 +254,7 @@ export class HouseScene extends Scene {
       this.scene.wake('map')
       return
     }
+    if (house instanceof Shop) this.reach(house)
     const c = this.picture()
     this.figure
       .setTexture(this.key(c))
@@ -242,9 +291,8 @@ export class HouseScene extends Scene {
   }
 
   private picture() {
-    const f = jumping(this.man) ? 1 : Math.floor(this.man.step) % 4,
-      { side } = this.man
-    return this.once(`${side}${f}`, () => person(P.du, side, f))
+    const f = jumping(this.man) ? 1 : Math.floor(this.man.step) % 4
+    return pose(own.look, this.man.side, f)
   }
 
   /** A picture that is drawn only the first time. */
