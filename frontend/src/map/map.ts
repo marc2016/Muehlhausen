@@ -1,4 +1,5 @@
 import { type Seat, seatsOf } from './bench'
+import { grow, hedge, type Piece } from './hedges'
 import type { Lamp } from './darkness'
 import { isPine, treeAt } from './flora'
 import { species } from './foliage'
@@ -138,7 +139,23 @@ type Placed =
   | { base: number; t: Thing }
   | { base: number; b: Building; i: number }
   | { base: number; f: [string, number, number, number, number] }
+  | { base: number; hedge: Piece }
   | { base: number; goal: Goal }
+
+/** The line of a hedge in units, with a point at least every two metres. */
+function cut(line: Point[]): [number, number][] {
+  const out: [number, number][] = []
+  line.forEach(([bx, by], i) => {
+    const [ax, ay] = line[Math.max(0, i - 1)],
+      n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 1.5))
+    for (let k = i ? 1 : n; k <= n; k++)
+      out.push([
+        Math.round((ax + ((bx - ax) * k) / n) * M),
+        Math.round((ay + ((by - ay) * k) / n) * M),
+      ])
+  })
+  return out
+}
 
 /** A picture on the map. `base` is its foot, which decides what covers what. */
 export interface Item {
@@ -278,13 +295,21 @@ export class GameMap {
             y = Math.round((ay + ((by - ay) * k) / n) * M),
             dx = Math.round((ax + ((bx - ax) * (k + 1)) / n) * M) - x,
             dy = Math.round((ay + ((by - ay) * (k + 1)) / n) * M) - y
-          add(
-            { f: [kind, x, y, dx, dy], base: Math.max(y, y + dy) },
-            Math.max(y, y + dy) / M,
-          )
+          if (kind !== 'hedge')
+            add(
+              { f: [kind, x, y, dx, dy], base: Math.max(y, y + dy) },
+              Math.max(y, y + dy) / M,
+            )
           this.solids.add(Math.floor((y - 2) / M) * this.W + Math.floor(x / M))
         }
       }
+    const hedges = world.barriers
+      .filter(([kind, l]) => kind === 'hedge' && l.length > 1)
+      .map(([, l]) => cut(l))
+    for (const piece of grow(hedges).flat()) {
+      const base = Math.max(piece.from[1], piece.to[1])
+      add({ hedge: piece, base }, base / M)
+    }
     this.setSeason(season, advent)
   }
   setSeason(s: SeasonName, advent = this.advent) {
@@ -1274,8 +1299,17 @@ export class GameMap {
       }
     // Shadows of what stands here.
     g.globalAlpha = 0.22
+    // One path for all hedges, so that the shade is even where pieces meet.
+    g.fillStyle = '#1a2040'
+    g.beginPath()
+    for (const o of this.between(oy - 20, oy + CHUNK + 20))
+      if ('hedge' in o)
+        for (const { x, y, r, low } of o.hedge.own)
+          if (low && x > ox - 20 && x < ox + CHUNK + 20)
+            g.rect(half(x - r + 3), half(y + r * 0.75 - 3), half(r * 2 + 1), 6)
+    g.fill()
     for (const o of this.between(oy - 20, oy + CHUNK + 20)) {
-      if ('f' in o || 'goal' in o) continue
+      if ('f' in o || 'hedge' in o || 'goal' in o) continue
       if ('b' in o) {
         const b = o.b
         g.fillStyle = '#1a2040'
@@ -1848,6 +1882,20 @@ export class GameMap {
         if (x < cx - 20 || x > cx + w + 20 || y > cy + h + 40) continue
         const s = this.sprite(k + dx + ',' + dy, () =>
           barrier(k, dx, dy, this.season),
+        )
+        list.push({
+          id: o,
+          c: s.c,
+          x: x - s.x,
+          y: y - s.y,
+          base: o.base,
+          late: late(s),
+        })
+      } else if ('hedge' in o) {
+        const [x, y] = o.hedge.from
+        if (x < cx - 40 || x > cx + w + 40 || y > cy + h + 40) continue
+        const s = this.sprite(`hedge${x},${y},${o.hedge.to}`, () =>
+          hedge(o.hedge, this.season),
         )
         list.push({
           id: o,
