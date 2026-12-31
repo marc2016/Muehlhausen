@@ -10,6 +10,7 @@ import { KINDS } from './kinds'
 import { TRACTOR } from './tractor'
 import { TRAILER } from './trailer'
 import { Fleet } from './fleet'
+import { parked, type Vehicle } from './parked'
 
 /** An open meadow, blocked where `wall` says so, with a car at (108, 108). */
 function meadow(wall: (x: number, y: number) => boolean = () => false) {
@@ -263,4 +264,88 @@ test('a train pushes a car off the track, and it can still be driven', () => {
   expect(trains.aside([car], 1, () => true)).toBeNull()
   for (let i = 0; i < 60; i++) fleet.drive(0, -1, 1 / 60)
   expect(car.y).toBeLessThan(y - 40)
+})
+
+test('a mower unfolds for work, needs room for it and folds up again', () => {
+  let wall = false
+  const fleet = meadow((_, y) => wall && y > 530),
+    tractor = {
+      kind: 'tractor' as const,
+      size: KINDS.tractor.size,
+      colour: 0,
+      angle: 0,
+      speed: 0,
+      x: 500,
+      y: 500,
+    },
+    mower: Vehicle = {
+      ...tractor,
+      kind: 'mower',
+      size: KINDS.mower.size,
+      x: tractor.x + TRACTOR.hitch! - KINDS.mower.size.eye! - 5,
+    }
+  fleet.vehicles.push(tractor, mower)
+  fleet.enter(tractor)
+  expect(fleet.lever).toBeNull()
+  fleet.couple()
+  expect(fleet.lever).toBe('unfold')
+  expect(fleet.working()).toEqual([])
+
+  wall = true
+  expect(fleet.pullLever()).toBe(false)
+  expect(mower.size).toBe(KINDS.mower.size)
+  wall = false
+  expect(fleet.pullLever()).toBe(true)
+  expect(mower.size).toBe(KINDS.mower.wide)
+  expect(fleet.working()).toMatchObject([{ job: 'mow' }])
+  expect(fleet.ride).toMatchObject({ work: true })
+
+  fleet.couple()
+  expect(mower.size).toBe(KINDS.mower.size)
+  expect(fleet.working()).toEqual([])
+})
+
+test('a combine harvester is ready for work once someone gets in', () => {
+  const fleet = meadow(),
+    combine: Vehicle = {
+      kind: 'combine',
+      size: KINDS.combine.size,
+      colour: 0,
+      angle: 0,
+      speed: 0,
+      x: 500,
+      y: 500,
+    }
+  fleet.vehicles.push(combine)
+  fleet.enter(combine)
+  expect(fleet.working()).toMatchObject([{ job: 'reap' }])
+  fleet.pullLever()
+  expect(fleet.lever).toBe('lower')
+  expect(fleet.working()).toEqual([])
+})
+
+test('nothing is parked on the railway tracks', () => {
+  const open = { blocked: () => false, road: () => false },
+    garage = { form: 'garage', x: 10, y: 20, w: 3, h: 3 },
+    at = (rails: number[][][]) =>
+      Array.from({ length: 20 }, (_, i) => ({ ...garage, x: 10 + i * 20 }))
+        .map((b) =>
+          parked(open, {
+            rails,
+            things: [],
+            buildings: [b],
+          } as unknown as World).filter(
+            ({ kind, y }) => kind === 'car' && y < 300,
+          ),
+        )
+        .flat().length
+  expect(at([])).toBeGreaterThan(0)
+  expect(
+    at([
+      [
+        [0, 26],
+        [500, 26],
+      ],
+    ]),
+  ).toBe(0)
 })

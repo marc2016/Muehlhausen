@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { Cat, Cow, Dog, Frog, homes } from './animals'
+import { Cat, Cow, Deer, Dog, Frog, homes, Horse, Mouse } from './animals'
 import { type Car, HEART } from './creatures'
 import { Life } from './life'
 import { corners, Passer } from './passers'
@@ -341,7 +341,7 @@ test('a passer-by leaps out of the way of a car and complains', () => {
 
 test('a cow, a dog and a cat get out of the way of a car', () => {
   const map = village()
-  for (const Kind of [Cow, Dog, Cat]) {
+  for (const Kind of [Cow, Dog, Cat, Horse, Mouse]) {
     const one = new Kind(map, numbers(), at(40, 55), 0)
     expect(driveAt(one, one)).toEqual([])
   }
@@ -375,7 +375,7 @@ test('a car stops in front of a cow that cannot get away', () => {
 
 test('a dog, a cat and a cow stay and show a heart when they are petted', () => {
   const map = village()
-  for (const Kind of [Dog, Cat, Cow]) {
+  for (const Kind of [Dog, Cat, Cow, Horse, Mouse]) {
     const one = new Kind(map, numbers(), at(40, 55), 0),
       man = at(42, 55),
       { x, y } = one
@@ -433,4 +433,84 @@ test('only an animal within reach is offered for petting', () => {
 
   Object.assign(man, { x: 2 * M, y: 2 * M })
   expect(life.pettable(man)).toBeUndefined()
+})
+
+/** A family in the middle of the meadow. */
+function family(map = village()) {
+  const deer: Deer[] = [],
+    home = at(45, 52)
+  new Deer(map, numbers(1), home, 'doe', deer)
+  new Deer(map, numbers(2), home, 'fawn', deer, at(48, 52))
+  new Deer(map, numbers(3), home, 'stag', deer, at(45, 48))
+  const update = (seconds: number, man: Walker) =>
+    deer.forEach((one) => one.update(seconds, man))
+  return { deer, all: { update } }
+}
+
+test('a family of deer walks about and stays together', () => {
+  const { deer, all } = family(),
+    [doe, fawn, stag] = deer,
+    start = { x: doe.x, y: doe.y }
+  let far = 0
+  pass(all, 180, nobody, () => {
+    far = Math.max(far, doe.distance(start))
+    expect(fawn.distance(doe)).toBeLessThan(10 * M)
+    expect(stag.distance(doe)).toBeLessThan(14 * M)
+  })
+
+  expect(far).toBeGreaterThan(4 * M)
+})
+
+test('deer run away from someone who walks up to them', () => {
+  const { deer, all } = family(),
+    man = at(30, 52)
+  pass(all, 4, man, () => (man.x += 1))
+
+  for (const one of deer) expect(one.distance(man)).toBeGreaterThan(9 * M)
+})
+
+test('a fawn comes to someone who stands still, and petting it calms all', () => {
+  const { deer, all } = family(),
+    [, fawn] = deer,
+    man = at(32, 52)
+  pass(all, 40, man)
+  expect(fawn.canBePetted(man)).toBe(true)
+
+  fawn.pet(man)
+  expect(fawn.words).toBe(HEART)
+  const before = deer.map(({ x, y }) => ({ x, y }))
+  pass(all, 1, man, () => (man.y += 0.1))
+  deer.forEach((one, i) => expect(one.distance(before[i])).toBeLessThan(4 * M))
+})
+
+test('deer get out of the way of a car', () => {
+  const { deer } = family()
+
+  expect(driveAt(deer[0], deer[0])).toEqual([])
+})
+
+test('a horse stays on its meadow and comes to the player', () => {
+  const map = village({ barriers: [['pasture', fence]] }),
+    horse = new Horse(map, numbers(), at(40, 58), 0),
+    man = at(48, 58)
+  pass(horse, 60, nobody, () => expect(horse.y).toBeGreaterThan(40 * M))
+  Object.assign(man, { x: horse.x + 7 * M, y: horse.y })
+  pass(horse, 6, man)
+
+  expect(horse.canBePetted(man)).toBe(true)
+})
+
+test('mice live at barns, scurry away and come to someone who stands still', () => {
+  const map = village({ buildings: [{ ...house, form: 'scheune' }] }),
+    mice = homes(map)
+      .flatMap((home) => home.make(numbers()))
+      .filter((c) => c instanceof Mouse),
+    [mouse] = mice
+  expect(mice.length).toBe(3)
+
+  const man = at(mouse.x / M - 2, mouse.y / M)
+  pass(mouse, 1, man)
+  expect(mouse.distance(man)).toBeGreaterThan(3 * M)
+  pass(mouse, 6, man)
+  expect(mouse.canBePetted(man)).toBe(true)
 })
