@@ -18,6 +18,8 @@ import { createNotes } from './notes/panel'
 import { Connection } from './online/connection'
 import { type Guest, lookOf, Others } from './online/others'
 import { Play } from './play/play'
+import { Ears, HORNS } from './sound/ears'
+import { sound } from './sound/sound'
 import { FONT } from './TitleScene'
 import type { Drive } from './vehicles/drive'
 import { Fleet } from './vehicles/fleet'
@@ -44,6 +46,7 @@ export class MapScene extends Scene {
   private life!: Life
   private store!: TextureStore
   private fleet!: Fleet
+  private ears!: Ears
   private hud?: Hud
   private play!: Play
   private online?: Connection
@@ -70,7 +73,9 @@ export class MapScene extends Scene {
   private moment!: Moment
   /** When to look at the clock again. */
   private nextLook = 0
-  private readonly fireworks = new Fireworks()
+  private readonly fireworks = new Fireworks(Math.random, (what, x) =>
+    sound.effect(what, 0.6, ((x - this.view.x) / this.view.w) * 1.4 - 0.7),
+  )
   private dark!: GameObjects.Rectangle
   private glow!: GameObjects.Graphics
   private current!: GameObjects.Graphics
@@ -124,6 +129,8 @@ export class MapScene extends Scene {
     this.showOverview()
     this.fleet = new Fleet(this, this.store, this.map, world)
     this.life = new Life(this.map, this.fleet)
+    this.ears = new Ears(sound, this.map)
+    sound.play(this.moment.season)
     // Above everything on the ground: the night and the lights in it.
     this.dark = this.add
       .rectangle(0, 0, 1, 1, 0x0b1338)
@@ -140,6 +147,7 @@ export class MapScene extends Scene {
     this.input.keyboard!.on('keydown-E', this.act, this)
     this.input.keyboard!.on('keydown-F', this.couple, this)
     this.input.keyboard!.on('keydown-SPACE', this.jump, this)
+    this.input.keyboard!.on('keydown-H', this.horn, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
     this.hud = createHud(this.help(), (by) => this.zoom(by))
@@ -182,6 +190,13 @@ export class MapScene extends Scene {
     )
     this.lookAtClock(time)
     this.play.update()
+    this.ears.update(
+      Math.min(0.1, delta / 1000),
+      this.man,
+      this.fleet,
+      this.life.creatures,
+      this.moment,
+    )
     this.online!.send({ ...this.man, ride: this.fleet.ride })
     this.drawFigure(this.figure, P.du, this.man)
     this.figure.image.setVisible(!this.fleet.driven)
@@ -205,6 +220,7 @@ export class MapScene extends Scene {
     this.moment = momentOf(this.clock())
     const { season, advent, greeting } = this.moment
     this.hud!.day(SEASONS[season].n, greeting)
+    sound.play(season)
     if (season === before.season && advent === before.advent) return
     this.map.setSeason(season, advent)
     this.hide(this.overview)
@@ -316,7 +332,13 @@ export class MapScene extends Scene {
     if (coupling)
       list.push({
         label: coupling === 'hitch' ? 'Anhängen' : 'Abhängen',
-        run: () => fleet.couple(),
+        run: () => this.couple(),
+      })
+    const horn = fleet.driven && HORNS[fleet.driven.kind]
+    if (horn)
+      list.push({
+        label: horn === 'bell' ? 'Klingeln' : 'Hupen',
+        run: () => this.horn(),
       })
     if (fleet.canJump) list.push({ label: 'Springen', run: () => fleet.jump() })
     if (fleet.driven || fleet.near(man))
@@ -339,7 +361,12 @@ export class MapScene extends Scene {
     this.fleet.jump()
   }
 
+  private horn() {
+    this.ears.horn(this.fleet.driven)
+  }
+
   private couple() {
+    if (this.fleet.coupling) sound.effect('couple')
     this.fleet.couple()
   }
 
@@ -365,8 +392,12 @@ export class MapScene extends Scene {
       const more = touch
         ? { tractor: ' Anhänger: rückwärts heranfahren' }
         : {
-            tractor: '. F: Anhänger an- und abhängen, rückwärts heranfahren',
+            tractor:
+              '. F: Anhänger an- und abhängen, rückwärts heranfahren. H: hupen',
             skateboard: '. Leertaste: springen',
+            bicycle: '. H: klingeln',
+            car: '. H: hupen',
+            combine: '. H: hupen',
           }
       return (
         (touch
@@ -387,6 +418,8 @@ export class MapScene extends Scene {
     const door = this.map.door(this.man.x, this.man.y)
     if (!door) return false
     this.hud!.actions([])
+    this.ears.leave()
+    sound.effect('door')
     const visit: Visit = { ...door, night: this.moment.night > 0.5 }
     this.scene.launch('house', visit)
     this.scene.sleep()
@@ -746,6 +779,8 @@ export class MapScene extends Scene {
     this.input.keyboard?.off('keydown-E', this.act, this)
     this.input.keyboard?.off('keydown-F', this.couple, this)
     this.input.keyboard?.off('keydown-SPACE', this.jump, this)
+    this.input.keyboard?.off('keydown-H', this.horn, this)
+    this.ears.leave()
     this.play.close()
     this.online?.close()
     this.online = undefined

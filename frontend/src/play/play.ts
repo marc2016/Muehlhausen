@@ -1,5 +1,6 @@
 import { type GameMap, type Item, M } from '../map/map'
 import { fits, type Walker } from '../map/player'
+import { sound } from '../sound/sound'
 import { type Contents, createPanel, type Panel } from './panel'
 import { Saves, showCode } from './saves'
 import {
@@ -161,6 +162,7 @@ export class Play {
     this.found.add(n)
     this.saves.game.finds.push(n)
     this.keep()
+    sound.effect('find')
     this.panel.say(
       `${thing.name} gefunden! ${this.found.size} von ${this.spots.length}`,
       thing,
@@ -193,6 +195,7 @@ export class Play {
       }
       errands.active = here
       this.keep()
+      sound.effect('accept')
       this.panel.say(`${story.gift.name} eingepackt.`, story.gift)
       this.panel.refresh()
     })
@@ -205,6 +208,7 @@ export class Play {
     errands.active = null
     this.offers[offer] = this.offer(offer)
     this.keep()
+    sound.effect('thanks')
     this.panel.say(`${story.receiver}: ${story.thanks}`)
     this.panel.refresh()
   }

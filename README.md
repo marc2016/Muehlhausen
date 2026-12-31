@@ -6,6 +6,9 @@ or drive cars, tractors, bicycles and a skateboard, and see each other online. T
 find things, meet animals and passers-by, and their game is saved. Walking into the front
 door of a house leads inside; the rooms are made up.
 
+All sounds and the music are made by the browser from code in `frontend/src/sound/`; there
+are no sound files.
+
 | Folder      | What it is                                             |
 | ----------- | ------------------------------------------------------ |
 | `frontend/` | The game: Phaser, TypeScript and Vite, served by nginx |

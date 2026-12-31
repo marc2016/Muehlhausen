@@ -1,3 +1,4 @@
+import { createSwitch } from '../sound/switch'
 import type { GameMap } from './map'
 import { MiniMap, type Sign } from './minimap'
 import { VillageMap } from './village'
@@ -73,6 +74,7 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
       b.blur()
     }),
   )
+  const removeSwitch = createSwitch(hud.querySelector('.hud-map')!)
   document.body.append(hud)
   let time = ''
   return {
@@ -126,6 +128,7 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
     teleport: (go) => (village.go = go),
     hideHelp: () => (tip.hidden = true),
     remove() {
+      removeSwitch()
       village.remove()
       hud.remove()
     },

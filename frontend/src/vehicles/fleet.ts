@@ -173,6 +173,11 @@ export class Fleet implements Ground {
     return !!v && !!(KINDS[v.kind] as Kind).jump
   }
 
+  /** Is the driven vehicle in the air? */
+  get jumping() {
+    return this.air > 0
+  }
+
   jump() {
     if (this.canJump && !this.air) this.air = JUMP
   }

@@ -1,0 +1,168 @@
+import { Cat, Cow, Dog, Frog } from '../map/animals'
+import type { Moment } from '../map/calendar'
+import type { Creature } from '../map/creatures'
+import { GameMap, M } from '../map/map'
+import type { Walker } from '../map/player'
+import type { KindName } from '../vehicles/kinds'
+import type { Vehicle } from '../vehicles/parked'
+import type { Effect } from './effects'
+import type { Sound } from './sound'
+
+/** From this far away a stream and an animal can be heard, in units. */
+const STREAM = 16 * M
+const VOICE = 18 * M
+/** A bicycle ticks once per so many units. */
+const TICK = 9
+
+/** What the ears need of the vehicles. */
+export interface Driven {
+  driven: Vehicle | null
+  jumping: boolean
+}
+
+export const HORNS: Partial<Record<KindName, Effect>> = {
+  car: 'horn',
+  tractor: 'deepHorn',
+  combine: 'deepHorn',
+  bicycle: 'bell',
+}
+
+/** On what the player walks. */
+export function ground(
+  map: Pick<GameMap, 'paved' | 'walk' | 'dirt'>,
+  x: number,
+  y: number,
+  snow: boolean,
+): Effect {
+  if (map.paved(x, y) < 0 || map.walk(x, y) < 0) return 'hard'
+  if (snow) return 'snow'
+  return map.dirt(x, y) < 0 ? 'gravel' : 'grass'
+}
+
+/** How loud the nearest stream is at a place, from 0 to 1. */
+export function streamAt(map: GameMap, x: number, y: number): number {
+  const lines = map.world.streams.map(([, line]) => line),
+    near = map.near(lines, x, y, 0, 0, STREAM)
+  if (!near.length) return 0
+  const [far] = GameMap.along(near, x, y)
+  return Math.max(0, 1 - far / STREAM) ** 2
+}
+
+/** Compares each picture with the one before and plays what happened. */
+export class Ears {
+  private readonly sound: Sound
+  private readonly map: GameMap
+  private readonly random: () => number
+  private foot = 0
+  private driven: Vehicle | null = null
+  private speed = 0
+  private jumping = false
+  private way = 0
+  private look = 0
+  private bird = 3
+  private readonly said = new WeakMap<Creature, string>()
+
+  constructor(sound: Sound, map: GameMap, random: () => number = Math.random) {
+    this.sound = sound
+    this.map = map
+    this.random = random
+  }
+
+  update(
+    seconds: number,
+    man: Walker,
+    fleet: Driven,
+    creatures: Creature[],
+    { season, night }: Moment,
+  ) {
+    if (fleet.driven || this.driven) this.ride(seconds, fleet)
+    else this.walk(man, season === 'winter')
+    for (const c of creatures) this.creature(c, man, seconds)
+    this.look -= seconds
+    if (this.look < 0) {
+      this.look = 0.25
+      this.sound.stream(streamAt(this.map, man.x, man.y))
+    }
+    this.bird -= seconds
+    if (this.bird < 0) {
+      const pause = { fruehling: 3, sommer: 5, herbst: 9, winter: 22 }[season]
+      this.bird = pause * (0.5 + this.random())
+      if (night < 0.5)
+        this.sound.effect(
+          'bird',
+          0.25 + this.random() * 0.6,
+          this.random() * 1.6 - 0.8,
+        )
+    }
+  }
+
+  /** The horn or the bell of what the player drives. */
+  horn(driven: Vehicle | null) {
+    const horn = driven && HORNS[driven.kind]
+    if (horn) this.sound.effect(horn)
+  }
+
+  /** The player goes inside: nothing of the outside is heard. */
+  leave() {
+    this.sound.motor(null)
+    this.sound.stream(0)
+    this.driven = null
+    this.look = 0
+  }
+
+  private walk(man: Walker, snow: boolean) {
+    const foot = footOf(man)
+    if (foot !== this.foot && foot)
+      this.sound.effect(ground(this.map, man.x, man.y, snow), 0.45)
+    this.foot = foot
+  }
+
+  private ride(seconds: number, { driven, jumping }: Driven) {
+    const { sound } = this
+    if (driven !== this.driven) {
+      const kind = (driven ?? this.driven)!.kind,
+        light = kind === 'bicycle' || kind === 'skateboard'
+      sound.effect(light ? 'mount' : 'carDoor', 0.8)
+      if (!driven) sound.motor(null)
+    } else if (driven) {
+      // Brakes are slower than this: something was in the way.
+      const lost = Math.abs(this.speed) - driven.speed * Math.sign(this.speed)
+      if (lost > 45 + 450 * seconds)
+        sound.effect('crash', Math.min(1, lost / 260))
+      if (jumping !== this.jumping) sound.effect(jumping ? 'pop' : 'land', 0.7)
+    }
+    this.driven = driven
+    this.jumping = jumping
+    this.speed = driven?.speed ?? 0
+    if (!driven) return
+    const pace = Math.abs(driven.speed)
+    // In the air the wheels do not roll.
+    sound.motor(driven.kind, jumping ? 0 : pace / driven.size.speed)
+    if (driven.kind !== 'bicycle') return
+    this.way += pace * seconds
+    if (this.way < TICK) return
+    this.way %= TICK
+    sound.effect('tick', 0.6)
+  }
+
+  private creature(c: Creature, man: Walker, seconds: number) {
+    const before = this.said.get(c) ?? '',
+      far = c.distance(man)
+    this.said.set(c, c.words)
+    if (c.gone || far > VOICE) return
+    const spoke = c.words !== '' && c.words !== before,
+      // Cows and cats have no words in a bubble; they call now and then.
+      calls = (every: number) => this.random() < seconds / every
+    let voice: Effect | null = null
+    if (c instanceof Dog && spoke) voice = 'bark'
+    else if (c instanceof Frog && spoke) voice = 'croak'
+    else if (c instanceof Cow && calls(45)) voice = 'moo'
+    else if (c instanceof Cat && calls(25)) voice = 'meow'
+    if (voice)
+      this.sound.effect(voice, (1 - far / VOICE) ** 1.5, (c.x - man.x) / VOICE)
+  }
+}
+
+/** Changes whenever a foot comes down; 0 while someone stands. */
+export const footOf = (man: Walker) =>
+  man.step ? 1 + Math.floor((man.step + 1) / 2) : 0
