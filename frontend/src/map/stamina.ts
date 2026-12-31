@@ -14,6 +14,8 @@ export class Stamina {
   level = 1
   /** Used up, and not enough back yet. */
   tired = false
+  /** For so many seconds sprinting uses up only half. */
+  private fresh = 0
   private pressed = 0
   /** A tap on the button goes on sprinting, so that the thumb is free to jump. */
   private kept = false
@@ -30,14 +32,26 @@ export class Stamina {
       this.pressed = 0
     }
     if (!moving || this.tired) this.kept = false
+    this.fresh = Math.max(0, this.fresh - seconds)
     const sprints = moving && !this.tired && (key || button || this.kept)
     this.level = Math.max(
       0,
-      Math.min(1, this.level + (sprints ? -seconds / LASTS : seconds / RESTS)),
+      Math.min(
+        1,
+        this.level +
+          (sprints ? -seconds / LASTS / (this.fresh ? 2 : 1) : seconds / RESTS),
+      ),
     )
     if (!this.level) this.tired = true
     else if (this.level >= ENOUGH) this.tired = false
     return sprints ? SPRINT : 1
+  }
+
+  /** After sleeping or eating: all is back, and lasts twice as long for a while. */
+  rest(seconds: number) {
+    this.level = 1
+    this.tired = false
+    this.fresh = Math.max(this.fresh, seconds)
   }
 
   /**

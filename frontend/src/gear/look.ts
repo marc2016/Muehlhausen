@@ -1,0 +1,306 @@
+import {
+  type Canvas,
+  type Ctx,
+  disc,
+  line,
+  type Look,
+  mk,
+  outline,
+  put,
+  R,
+} from '../map/art'
+import type { Side } from '../map/player'
+import type { Device } from './gear'
+
+// How the devices look: in the bag and in the hand of a figure.
+
+const YELLOW = '#ffd24a',
+  STEEL = '#c3c9d2',
+  GREY = '#8a92a0',
+  INK = '#3b3f52',
+  CASE = '#565c74',
+  WOOD = '#8a5230',
+  LIGHT = '#c98f58',
+  RED = '#d9483a',
+  WHITE = '#fff8ea',
+  BLUE = '#5a9be0',
+  SHINE = '#fff6c8'
+
+type Draw = (g: Ctx) => void
+
+/** The size of a figure with a device; the feet are in the middle at the bottom. */
+const W = 96,
+  H = 64
+
+function net(g: Ctx, x: number, y: number, big = 1) {
+  disc(g, x, y, 4.5 * big, 4 * big, LIGHT)
+  disc(g, x, y, 4.5 * big - 1, 4 * big - 1, '#e8f3ea')
+  for (let i = -3 * big; i <= 3 * big; i += 1.5) {
+    R(g, x + i + 0.5, y - 2.5 * big, 0.5, 5.5 * big, '#a9c4b2')
+    R(g, x - 2.5 * big, y + i + 0.5, 6 * big, 0.5, '#a9c4b2')
+  }
+}
+
+function kite(g: Ctx, x: number, y: number, r: number) {
+  for (let v = -r; v < r * 1.4; v += 0.5) {
+    const w = v < 0 ? r * (1 + v / r) : r * (1 - v / (r * 1.4))
+    R(g, x - w, y + v, w, 0.5, v < 0 ? RED : YELLOW)
+    R(g, x, y + v, w, 0.5, v < 0 ? YELLOW : RED)
+  }
+}
+
+const ICONS: Record<Device, Draw> = {
+  torch: (g) => {
+    R(g, 1, 6, 9, 4, RED)
+    R(g, 1, 6, 9, 1, '#ef7a62')
+    R(g, 1, 9, 9, 1, '#a02e24')
+    R(g, 5, 5.5, 2, 1, WHITE)
+    R(g, 10, 4, 3, 8, STEEL)
+    R(g, 10, 10, 3, 2, GREY)
+    R(g, 13, 4, 1.5, 8, YELLOW)
+  },
+  binoculars: (g) => {
+    for (const x of [1, 9]) {
+      R(g, x + 1, 2, 4, 3, INK)
+      R(g, x, 5, 6, 7, CASE)
+      R(g, x, 5, 1.5, 7, '#7a819c')
+      R(g, x, 12, 6, 2, BLUE)
+      R(g, x + 1, 12, 2, 1, WHITE)
+    }
+    R(g, 7, 6, 2, 4, YELLOW)
+  },
+  camera: (g) => {
+    R(g, 1, 4, 14, 9, INK)
+    R(g, 1, 4, 14, 3, STEEL)
+    R(g, 5, 2, 6, 2, STEEL)
+    R(g, 2, 2.5, 2, 1.5, RED)
+    disc(g, 7.5, 8.5, 3, 3, GREY)
+    disc(g, 7.5, 8.5, 2, 2, BLUE)
+    R(g, 7, 7, 1, 1, WHITE)
+    R(g, 12, 5, 2, 1, YELLOW)
+  },
+  detector: (g) => {
+    line(g, 4, 1, 9, 10, 1.5, STEEL)
+    R(g, 2, 0, 3, 3, INK)
+    R(g, 5.5, 3.5, 4, 3, YELLOW)
+    R(g, 6.5, 4, 2, 1, '#5fae45')
+    disc(g, 9.5, 12, 5, 2, INK)
+    disc(g, 9.5, 12, 2.5, 1, YELLOW)
+  },
+  rod: (g) => {
+    line(g, 1, 14, 11, 1, 1, LIGHT)
+    line(g, 1, 14, 4, 10, 1.5, WOOD)
+    disc(g, 5, 11, 1, 1, GREY)
+    line(g, 11.5, 1, 13.5, 9, 0.5, WHITE)
+    R(g, 12.5, 9, 2.5, 1.5, RED)
+    R(g, 12.5, 10.5, 2.5, 1.5, WHITE)
+  },
+  net: (g) => {
+    line(g, 1, 14, 7, 8, 1.5, WOOD)
+    net(g, 10, 5)
+  },
+  kite: (g) => kite(g, 8, 6, 6),
+  sparkler: (g) => {
+    line(g, 2, 14, 8, 6, 0.5, GREY)
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6,
+        r = i % 2 ? 5 : 3.5
+      line(
+        g,
+        9 + Math.cos(a) * 2,
+        5.5 + Math.sin(a) * 2,
+        9 + Math.cos(a) * r,
+        5.5 + Math.sin(a) * r,
+        0.5,
+        i % 2 ? '#ffb03a' : YELLOW,
+      )
+    }
+    R(g, 8, 4.5, 2, 2, '#ffffff')
+  },
+}
+
+const icons = new Map<Device, Canvas>()
+
+/** The picture of a device in the bag. */
+export function icon(device: Device): Canvas {
+  let c = icons.get(device)
+  if (!c) {
+    const [d, g] = mk(16, 16)
+    ICONS[device](g)
+    icons.set(device, (c = outline(d)))
+  }
+  return c
+}
+
+/** The end of the rod, the hand that holds the line, and the sparks, from the feet. */
+export const TIPS = {
+  rod: { 0: [15, -4], 1: [-32, -40], 2: [32, -40], 3: [15, -42] },
+  kite: { 0: [9, -19], 1: [-10, -19], 2: [10, -19], 3: [9, -19] },
+  sparkler: { 0: [15, -34], 1: [-15, -31], 2: [15, -31], 3: [15, -34] },
+} as const
+
+/** Draws a device; (0, 0) is between the feet, and a figure from the side looks right. */
+function hold(
+  g: Ctx,
+  device: Device,
+  side: 0 | 2 | 3,
+  on: boolean,
+  { shirt, skin }: Look,
+) {
+  const arm = (x0: number, y0: number, x1: number, y1: number) => {
+      line(g, x0, y0, x1, y1, 2.5, shirt)
+      R(g, x1, y1, 3, 2.5, skin)
+    },
+    aside = side === 2,
+    [rx, ry] = TIPS.rod[side],
+    [sx, sy] = TIPS.sparkler[side]
+  // From the front and from behind, the arm goes up at the side of the body.
+  const up = () => (aside ? arm(1, -16, 7, -19) : arm(5, -17, 8, -21))
+  switch (device) {
+    case 'torch': {
+      const lens = on ? SHINE : GREY
+      if (aside) {
+        arm(1, -16, 6, -14)
+        R(g, 9, -14.5, 5, 2.5, RED)
+        R(g, 14, -15.5, 2, 4.5, STEEL)
+        R(g, 16, -15.5, 1, 4.5, lens)
+      } else {
+        const y = side ? -18 : -13
+        R(g, 6.5, y, 2.5, 5, RED)
+        R(g, 5.5, side ? y - 2 : y + 4, 4.5, 2, STEEL)
+        R(g, 5.5, side ? y - 3 : y + 6, 4.5, 1, lens)
+      }
+      break
+    }
+    case 'binoculars':
+      if (aside && on) {
+        arm(1, -17, 5, -22)
+        R(g, 5, -25, 6, 2, INK)
+        R(g, 5, -23, 6, 2, CASE)
+        R(g, 11, -25.5, 1.5, 5, BLUE)
+      } else {
+        // In front of the eyes, or on the chest.
+        const y = on ? -26 : -15,
+          x = aside ? 1 : -4.5
+        for (const i of aside ? [0] : [0, 5]) {
+          R(g, x + i, y, 4, 4, CASE)
+          R(g, x + i, y + 3, 4, 1.5, BLUE)
+        }
+        if (!aside) R(g, -1, y + 1, 2, 2, YELLOW)
+      }
+      break
+    case 'camera':
+      if (aside) {
+        arm(1, -17, 5, -20)
+        R(g, 6, -24.5, 6, 5, INK)
+        R(g, 6, -24.5, 6, 1.5, STEEL)
+        R(g, 12, -23.5, 2.5, 3, GREY)
+        R(g, 7, -26, 2, 1.5, YELLOW)
+      } else {
+        R(g, -5, -17, 10, 6, INK)
+        R(g, -5, -17, 10, 1.5, STEEL)
+        R(g, -4, -18, 2, 1, RED)
+        disc(g, -0.5, -13.5, 2, 2, GREY)
+        disc(g, -0.5, -13.5, 1, 1, BLUE)
+      }
+      break
+    case 'detector': {
+      const [x, y] = aside ? [28, -1] : side ? [10, -24] : [10, 0]
+      if (aside) arm(1, -16, 6, -13)
+      line(g, aside ? 5 : 7, aside ? -15 : -13, x - 1, y - 2, 1, STEEL)
+      if (aside) R(g, 11, -14, 5, 3, YELLOW)
+      else R(g, 5.5, side ? -17 : -13, 4, 3, YELLOW)
+      disc(g, x, y - 1, 6, 2, INK)
+      disc(g, x, y - 1, 3, 0.5, on ? SHINE : YELLOW)
+      break
+    }
+    case 'rod':
+      up()
+      line(g, aside ? 5 : 8, -12, rx, ry, 1, LIGHT)
+      line(g, aside ? 5 : 8, -12, aside ? 13 : 9, side ? -20 : -9, 1.5, WOOD)
+      disc(g, aside ? 11 : 9, side ? -16 : -11, 1.5, 1.5, GREY)
+      break
+    case 'net':
+      up()
+      if (on) {
+        const [x, y] = aside ? [28, -10] : side ? [12, -38] : [14, -4]
+        line(g, aside ? 7 : 8, -17, x, y, 1.5, WOOD)
+        net(g, x + (aside ? 5 : 1), y + (side === 3 ? -5 : 1), 1.5)
+      } else {
+        line(g, aside ? 4 : 8, -14, 18, -33, 1.5, WOOD)
+        net(g, 21, -38, 1.5)
+      }
+      break
+    case 'kite':
+      up()
+      if (on) R(g, aside ? 9 : 8, -20, 2, 5, LIGHT)
+      else kite(g, aside ? 13 : 13, -23, 6)
+      break
+    case 'sparkler':
+      up()
+      line(g, aside ? 9 : 10, -20, sx - 0.5, sy, 0.5, GREY)
+      if (!on) R(g, sx - 0.5, sy, 1, 5, '#6b5a50')
+  }
+}
+
+/** The figure `body` with a device in hand. */
+export function carrying(
+  body: Canvas,
+  look: Look,
+  side: Side,
+  device: Device,
+  on: boolean,
+): Canvas {
+  const [tool, t] = mk(W - 2, H - 2),
+    [c, g] = mk(W, H)
+  t.translate(W / 2 - 1, H - 6)
+  if (side === 1) t.scale(-1, 1)
+  hold(t, device, side === 1 ? 2 : side, on, look)
+  const edged = outline(tool),
+    figure = () => put(g, body, (W - body.w) / 2, FEET - body.h),
+    /** Whoever turns their back hides what is in front of them. */
+    before = side !== 3
+  if (before) figure()
+  put(g, edged, 0, 0)
+  if (!before) figure()
+  return c
+}
+
+/** Where the feet are in such a picture, in units from its top. */
+export const FEET = H - 4
+
+let flown: Canvas[] | undefined
+
+/** The kite in the air, with its tail to one side or the other. */
+export function flyingKite(pose: number): Canvas {
+  flown ??= [-1, 1].map((way) => {
+    const [d, g] = mk(38, 56)
+    let x = 18,
+      y = 28
+    for (let i = 1; i < 6; i++) {
+      const u = 18 + way * (Math.sin(i * 1.3) * 4 + i * 1.5),
+        v = 28 + i * 5
+      line(g, x, y, u, v, 0.5, WHITE)
+      R(g, u - 2, v - 1, 4.5, 2, i % 2 ? BLUE : RED)
+      x = u
+      y = v
+    }
+    kite(g, 18, 12, 12)
+    R(g, 17.75, 0.5, 0.5, 28, WOOD)
+    return outline(d)
+  })
+  return flown[pose % 2]
+}
+
+let bobber: Canvas | undefined
+
+/** The float on the water. */
+export function float(): Canvas {
+  if (!bobber) {
+    const [d, g] = mk(3, 4)
+    R(g, 0, 0, 3, 2, RED)
+    R(g, 0, 2, 3, 2, WHITE)
+    bobber = outline(d)
+  }
+  return bobber
+}

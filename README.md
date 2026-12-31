@@ -57,13 +57,14 @@ curl -fsSLO https://raw.githubusercontent.com/marc2016/Muehlhausen/main/deploy/i
 sh install.sh
 ```
 
-The script asks a few questions, such as the folder, the version and the port, and then
-starts the game with its database. By default it answers on port 8081. Afterwards, in the
-installation folder:
+The script opens a menu. Installing asks a few questions, such as the folder, the version
+and the port, and then starts the game with its database. By default it answers on port
+8081. Run `sh install.sh` again later to manage the game: update, back up, restore, change
+settings, start and stop. The same works without it, in the installation folder:
 
 | Command                   | What it does                                                         |
 | ------------------------- | -------------------------------------------------------------------- |
-| `sh update.sh`            | shows a menu to update, back up, restore and see logs; Enter updates |
+| `sh update.sh`            | shows the menu that manages the game; Enter updates                  |
 | `sh backup.sh`            | writes a backup of the database and the settings                     |
 | `sh restore.sh <archive>` | puts a backup back, after asking                                     |
 
@@ -120,7 +121,8 @@ npm run lint && npm run format:check && npm run typecheck && npm test && npm run
 The village follows the date and time in Germany unless an admin set something else under
 _Admin_. To see another day in your own game only, add it to the address, such as
 `?datum=2027-04-10` or `?datum=2026-12-31T23:59`. In winter it snows now and then, for example
-at `?datum=2027-01-15T13:05`.
+at `?datum=2027-01-15T13:05`. In the other seasons there are showers and thunderstorms; try
+`?wetter=regen`, or `niesel`, `gewitter`, `schnee`, `wolken` and `sonne`.
 
 `scripts/smoke-test.sh` builds both images, starts them together and checks them from the
 outside. CI runs the same test.
@@ -157,6 +159,10 @@ Players register with a mail address, a nickname and a password and sign in
 before they play. A browser that finds no server, such as that of the preview, plays
 without an account. In their account players can add passkeys and then sign in without a
 password.
+
+Whoever has no figure yet builds one before the map opens: hair, face, clothes, hat and
+scarf. The bag has a button to change it. The server keeps it with the account and shows it
+to everybody.
 
 | Role      | May also                                                                                                             |
 | --------- | -------------------------------------------------------------------------------------------------------------------- |

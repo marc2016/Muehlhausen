@@ -1,9 +1,11 @@
 import { Cat, Cow, Dog, Frog, Horse, Mouse } from '../map/animals'
+import { Bird, type BirdName } from '../map/birds'
 import type { Moment } from '../map/calendar'
 import type { Creature } from '../map/creatures'
 import { GameMap, M } from '../map/map'
 import { jumping, type Walker } from '../map/player'
 import type { Trains } from '../map/trains'
+import { Hen } from '../map/wildlife'
 import type { KindName } from '../vehicles/kinds'
 import type { Vehicle } from '../vehicles/parked'
 import type { Effect } from './effects'
@@ -41,6 +43,24 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   beet: 'deepHorn',
   telehandler: 'horn',
   bicycle: 'bell',
+}
+
+/** What the ears need of the weather. */
+export interface Wet {
+  /** How hard it rains, from 0 to 1. */
+  rain: number
+  /** Is there a puddle at this place? */
+  puddle(x: number, y: number): boolean
+}
+const DRY: Wet = { rain: 0, puddle: () => false }
+
+/** What birds call, and how many seconds pass between the calls of one of them. */
+const CALLS: Partial<Record<BirdName, [Effect, number]>> = {
+  crow: ['caw', 45],
+  raven: ['caw', 30],
+  magpie: ['caw', 60],
+  pigeon: ['coo', 40],
+  stork: ['clatter', 25],
 }
 
 /** On what the player walks. */
@@ -91,20 +111,23 @@ export class Ears {
     fleet: Driven,
     creatures: Creature[],
     { season, night }: Moment,
+    wet: Wet = DRY,
   ) {
     if (fleet.driven || this.driven) this.ride(seconds, fleet)
-    else this.walk(man, season === 'winter')
+    else this.walk(man, season === 'winter', wet)
     for (const c of creatures) this.creature(c, man, seconds)
     this.look -= seconds
     if (this.look < 0) {
       this.look = 0.25
       this.sound.stream(streamAt(this.map, man.x, man.y))
+      this.sound.rain(wet.rain)
     }
     this.bird -= seconds
     if (this.bird < 0) {
       const pause = { fruehling: 3, sommer: 5, herbst: 9, winter: 22 }[season]
       this.bird = pause * (0.5 + this.random())
-      if (night < 0.5)
+      // In the rain birds are silent.
+      if (night < 0.5 && wet.rain < 0.2)
         this.sound.effect(
           'bird',
           0.25 + this.random() * 0.6,
@@ -138,17 +161,20 @@ export class Ears {
   leave() {
     this.sound.motor(null)
     this.sound.stream(0)
+    this.sound.rain(0)
     this.sound.train(0)
     this.driven = null
     this.look = 0
   }
 
-  private walk(man: Walker, snow: boolean) {
+  private walk(man: Walker, snow: boolean, wet: Wet) {
     const foot = footOf(man),
       landed = this.up && !jumping(man)
     if (landed || (foot !== this.foot && foot))
       this.sound.effect(
-        ground(this.map, man.x, man.y, snow),
+        wet.puddle(man.x, man.y)
+          ? 'puddle'
+          : ground(this.map, man.x, man.y, snow),
         landed ? 0.9 : 0.45,
       )
     this.foot = foot
@@ -202,6 +228,13 @@ export class Ears {
     else if (c instanceof Cat && (spoke || calls(25))) voice = 'meow'
     else if (c instanceof Horse && (spoke || calls(50))) voice = 'neigh'
     else if (c instanceof Mouse && spoke) voice = 'squeak'
+    else if (c instanceof Hen) {
+      if (c.rooster ? spoke : calls(30)) voice = c.rooster ? 'crow' : 'cluck'
+    } else if (c instanceof Bird) {
+      const [call, every] = CALLS[c.name] ?? []
+      if (c.name === 'owl' && spoke) voice = 'hoot'
+      else if (call && calls(every!)) voice = call
+    }
     if (voice)
       this.sound.effect(voice, (1 - far / VOICE) ** 1.5, (c.x - man.x) / VOICE)
   }

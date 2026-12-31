@@ -30,6 +30,15 @@ const ring = (kit: Kit, after: number) => {
     tone(kit, { after, long: 0.7, volume, pitch: [hertz] })
 }
 
+/** What the guitar at the campfire plays: C, G, A minor and F, each twice. */
+const CHORDS = [
+  [131, 196, 262, 330, 392],
+  [98, 196, 247, 294, 392],
+  [110, 165, 262, 330, 440],
+  [87, 175, 262, 349, 440],
+]
+let chords = 0
+
 /** Everything that sounds once. Each entry is a recipe of tones and noise. */
 export const EFFECTS = {
   /* Steps */
@@ -71,9 +80,101 @@ export const EFFECTS = {
       sharp: 2,
     })
   },
+  puddle: (kit) => {
+    hiss(kit, {
+      long: 0.18,
+      rise: 0.02,
+      volume: 0.6,
+      filter: 'bandpass',
+      hertz: [1300 * vary(0.2), 2600],
+    })
+    tone(kit, { long: 0.1, volume: 0.15, pitch: [420 * vary(0.2), 760] })
+  },
   wood: (kit) => {
     tone(kit, { long: 0.09, volume: 0.45, pitch: [240 * vary(0.08), 120] })
     hiss(kit, { long: 0.04, volume: 0.15, filter: 'lowpass', hertz: [900] })
+  },
+
+  /* Weather */
+  /** Rolls far away. */
+  thunder: (kit) => {
+    for (const [after, volume] of [
+      [0, 0.8],
+      [0.5, 0.55],
+      [1.1, 0.7],
+      [1.9, 0.35],
+    ])
+      hiss(kit, {
+        after: after * vary(0.2),
+        long: 1.5,
+        rise: 0.12,
+        volume,
+        filter: 'lowpass',
+        hertz: [190 * vary(0.2), 60],
+      })
+  },
+  /** The sharp start of thunder that is near. */
+  crack: (kit) => {
+    for (const after of [0, 0.07, 0.16])
+      hiss(kit, {
+        after,
+        long: 0.22,
+        volume: 0.6,
+        filter: 'lowpass',
+        hertz: [3200 * vary(0.3), 250],
+      })
+    tone(kit, { long: 0.7, volume: 0.5, pitch: [85, 32] })
+  },
+
+  /* At a camp */
+  pitch: (kit) => {
+    for (const after of [0, 0.18, 0.36])
+      tone(kit, { after, long: 0.07, volume: 0.3, pitch: [900, 500] })
+    hiss(kit, {
+      long: 0.5,
+      rise: 0.1,
+      volume: 0.25,
+      filter: 'lowpass',
+      hertz: [1400, 500],
+    })
+  },
+  crackle: (kit) => {
+    for (let i = 0; i < 3; i++)
+      hiss(kit, {
+        after: Math.random() * 0.25,
+        long: 0.02 + Math.random() * 0.03,
+        volume: 0.2 + Math.random() * 0.25,
+        filter: 'bandpass',
+        hertz: [1500 + Math.random() * 2500],
+      })
+    hiss(kit, {
+      long: 0.4,
+      rise: 0.15,
+      volume: 0.1,
+      filter: 'lowpass',
+      hertz: [500],
+    })
+  },
+  hiss: (kit) =>
+    hiss(kit, {
+      long: 0.7,
+      rise: 0.02,
+      volume: 0.35,
+      filter: 'highpass',
+      hertz: [3000, 1200],
+    }),
+  strum: (kit) => {
+    const chord = CHORDS[Math.floor(chords++ / 2) % CHORDS.length]
+    chord.forEach((hertz, i) =>
+      tone(kit, {
+        after: i * 0.03,
+        long: 1.1,
+        volume: 0.12,
+        type: 'triangle',
+        pitch: [hertz],
+        dull: 2200,
+      }),
+    )
   },
 
   /* Doors and vehicles */
@@ -274,6 +375,97 @@ export const EFFECTS = {
         pitch: [2900, 3700, 3100],
       })
   },
+  caw: (kit) => {
+    const low = vary(0.12)
+    for (const after of [0, 0.32]) {
+      tone(kit, {
+        after,
+        long: 0.24,
+        rise: 0.02,
+        volume: 0.14,
+        type: 'sawtooth',
+        pitch: [620 * low, 540 * low, 430 * low],
+        dull: 2000,
+      })
+      hiss(kit, {
+        after,
+        long: 0.22,
+        volume: 0.12,
+        filter: 'bandpass',
+        hertz: [1500 * low],
+      })
+    }
+  },
+  coo: (kit) => {
+    for (const [after, long, hertz] of [
+      [0, 0.18, 410],
+      [0.24, 0.42, 480],
+      [0.72, 0.26, 400],
+    ])
+      tone(kit, {
+        after,
+        long,
+        rise: 0.05,
+        volume: 0.16,
+        pitch: [hertz * 0.94, hertz, hertz * 0.9],
+      })
+  },
+  hoot: (kit) => {
+    for (const [after, long] of [
+      [0, 0.45],
+      [0.75, 0.12],
+      [0.95, 0.8],
+    ])
+      tone(kit, {
+        after,
+        long,
+        rise: 0.06,
+        volume: 0.24,
+        pitch: [360, 400, 370],
+      })
+  },
+  /** A stork clatters with its beak. */
+  clatter: (kit) => {
+    for (let i = 0; i < 16; i++)
+      hiss(kit, {
+        after: i * (0.075 - i * 0.0015),
+        long: 0.03,
+        volume: 0.34,
+        filter: 'bandpass',
+        hertz: [1500 + (i % 2) * 250],
+        sharp: 3,
+      })
+  },
+  cluck: (kit) => {
+    for (const after of [0, 0.17, 0.38])
+      tone(kit, {
+        after,
+        long: 0.08,
+        rise: 0.01,
+        volume: 0.1,
+        type: 'sawtooth',
+        pitch: [520 * vary(0.1), 780, 460],
+        dull: 1700,
+      })
+  },
+  /** Kikeriki */
+  crow: (kit) => {
+    for (const [after, long, hertz] of [
+      [0, 0.13, 620],
+      [0.17, 0.13, 780],
+      [0.34, 0.16, 900],
+      [0.54, 0.8, 1040],
+    ])
+      tone(kit, {
+        after,
+        long,
+        rise: 0.03,
+        volume: 0.13,
+        type: 'sawtooth',
+        pitch: [hertz * 0.9, hertz, hertz * 0.96, hertz * 0.7],
+        dull: 2600,
+      })
+  },
   bird: (kit) => {
     const high = 2600 + Math.random() * 1500,
       times = 2 + Math.floor(Math.random() * 4),
@@ -301,6 +493,67 @@ export const EFFECTS = {
       chime(kit, i * 0.12, hertz, i > 4 ? 0.9 : 0.35),
     )
   },
+
+  /* Devices */
+  switch: (kit) =>
+    hiss(kit, {
+      long: 0.025,
+      volume: 0.5,
+      filter: 'bandpass',
+      hertz: [3200],
+      sharp: 3,
+    }),
+  shutter: (kit) => {
+    for (const after of [0, 0.09])
+      hiss(kit, {
+        after,
+        long: 0.04,
+        volume: 0.5,
+        filter: 'bandpass',
+        hertz: [after ? 1800 : 3000],
+        sharp: 2,
+      })
+  },
+  beep: (kit) =>
+    tone(kit, { long: 0.09, rise: 0.005, volume: 0.16, pitch: [1250] }),
+  plop: (kit) => {
+    tone(kit, { long: 0.12, volume: 0.35, pitch: [260, 620] })
+    hiss(kit, { long: 0.12, volume: 0.15, filter: 'highpass', hertz: [2200] })
+  },
+  splash: (kit) => {
+    hiss(kit, {
+      long: 0.4,
+      rise: 0.02,
+      volume: 0.5,
+      filter: 'bandpass',
+      hertz: [2600, 900],
+    })
+    tone(kit, { long: 0.14, volume: 0.35, pitch: [420, 180] })
+  },
+  swish: (kit) =>
+    hiss(kit, {
+      long: 0.24,
+      rise: 0.1,
+      volume: 0.4,
+      filter: 'bandpass',
+      hertz: [700, 2600, 900],
+      sharp: 1.5,
+    }),
+  light: (kit) =>
+    hiss(kit, {
+      long: 0.7,
+      rise: 0.15,
+      volume: 0.35,
+      filter: 'highpass',
+      hertz: [2500],
+    }),
+  sizzle: (kit) =>
+    hiss(kit, {
+      long: 0.09,
+      volume: 0.16 * vary(0.6),
+      filter: 'highpass',
+      hertz: [5000 * vary(0.2)],
+    }),
 
   /* Father Christmas */
   jingle: (kit) => {

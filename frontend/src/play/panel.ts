@@ -1,5 +1,14 @@
+import { stores } from '../camp/camping'
+import { foodIcon } from '../camp/food'
+import type { Album } from '../gear/album'
+import type { Catch } from '../gear/catches'
+import type { Device } from '../gear/gear'
+import { albumButtons, catchRows, copy, deviceButtons } from '../gear/panel'
 import type { Canvas } from '../map/art'
 import { addTile } from '../menu/tiles'
+import { COIN } from './goods'
+import type { Game } from './game'
+import { FOODS } from './pantry'
 import { EACH } from './spots'
 import { FINDS, picture, type Thing } from './things'
 
@@ -8,15 +17,29 @@ export interface Contents {
   carried: { gift: Thing; receiver: string; street: string } | null
   /** How many of each kind were found. */
   finds: number[]
+  /** The Taler the player has. */
+  coins: number
   errands: number
   /** The name of who is signed in. */
   player: string | null
+  /** The device in hand. */
+  device: Device | null
+  catches: Partial<Record<Catch, number>>
+  album: Album
+  /** For what lies in the pantry. */
+  game: Game
 }
 
 interface Actions {
   contents(): Contents
   giveBack(): void
   account(): void
+  /** Shows the tents. */
+  camp(): void
+  /** Lets the player change their figure. */
+  avatar(): void
+  /** Takes a device in hand, or none. */
+  take(device: Device | null): void
   /** Loads the game with this old code and returns what to tell the player. */
   open(code: string): Promise<string>
 }
@@ -30,23 +53,13 @@ export interface Panel {
   reply(yes: boolean): void
   /** Takes the question away without an answer. */
   unask(): void
-  say(text: string, thing?: Thing): void
+  say(text: string, thing?: Thing | Canvas): void
   /** Shows the bag anew if it is open. */
   refresh(): void
   remove(): void
 }
 
-function icon(thing: Thing): Canvas {
-  const from = picture(thing),
-    to = document.createElement('canvas') as Canvas
-  to.width = from.width
-  to.height = from.height
-  to.getContext('2d')!.drawImage(from, 0, 0)
-  to.className = 'play-icon'
-  to.style.width = `${from.width * 1.5}px`
-  to.setAttribute('aria-hidden', 'true')
-  return to
-}
+const icon = (thing: Thing) => copy(picture(thing), 1.5)
 
 export function createPanel(actions: Actions): Panel {
   const root = document.createElement('div')
@@ -68,13 +81,33 @@ export function createPanel(actions: Actions): Panel {
     <div class="play-say" role="status" hidden></div>
     <div class="play-bag" role="dialog" aria-label="Tasche" hidden>
       <div class="play-carried"></div>
+      <p class="play-coins"></p>
+      <strong>Geräte</strong>
+      <div class="play-devices"></div>
+      <strong>Zelten</strong>
+      <p class="play-wood"></p>
+      <button type="button" class="play-camp">Zelt auswählen</button>
+      <details>
+        <summary class="play-pantry"></summary>
+        <ul class="play-foods"></ul>
+      </details>
       <strong>Fundstücke</strong>
-      <ul></ul>
+      <ul class="play-finds"></ul>
+      <details>
+        <summary class="play-caught"></summary>
+        <ul class="play-catches"></ul>
+      </details>
+      <details>
+        <summary class="play-photos"></summary>
+        <p></p>
+        <div class="play-album"></div>
+      </details>
       <p class="play-errands"></p>
+      <button type="button" class="play-avatar">Figur ändern</button>
       <strong>Spielstand</strong>
       <p class="play-player"></p>
       <button type="button" class="play-account">Konto</button>
-      <details>
+      <details class="play-old">
         <summary>Spielstand mit altem Code laden</summary>
         <form>
           <p>Er ersetzt deinen jetzigen Spielstand.</p>
@@ -101,7 +134,17 @@ export function createPanel(actions: Actions): Panel {
   let silence: ReturnType<typeof setTimeout> | undefined
 
   const fill = () => {
-    const { carried, finds, errands, player } = actions.contents(),
+    const {
+        carried,
+        finds,
+        coins,
+        errands,
+        player,
+        device,
+        catches,
+        album,
+        game,
+      } = actions.contents(),
       hands = get('.play-carried')
     hands.replaceChildren()
     if (carried) {
@@ -116,7 +159,7 @@ export function createPanel(actions: Actions): Panel {
       }
       hands.append(icon(carried.gift), text, back)
     } else hands.textContent = 'Du trägst gerade nichts für andere.'
-    get('ul').replaceChildren(
+    get('.play-finds').replaceChildren(
       ...FINDS.map((thing, kind) => {
         const row = document.createElement('li'),
           text = document.createElement('span')
@@ -128,11 +171,43 @@ export function createPanel(actions: Actions): Panel {
         return row
       }),
     )
+    get('.play-devices').replaceChildren(
+      ...deviceButtons(device, (chosen) => {
+        actions.take(chosen)
+        show(false)
+      }),
+    )
+    const { foods, wood } = stores(game)
+    get('.play-wood').textContent = `Feuerholz: ${wood}`
+    get('.play-pantry').textContent = `Vorrat: ${foods.length} Lebensmittel`
+    get('.play-foods').replaceChildren(
+      ...foods.map((food) => {
+        const row = document.createElement('li'),
+          text = document.createElement('span')
+        text.textContent = `${FOODS[food]} ${game.pantry![food]}`
+        row.append(copy(foodIcon(food), 1), text)
+        return row
+      }),
+    )
+    const rows = catchRows(catches),
+      { photos } = album
+    get('.play-caught').textContent =
+      `Gefangen: ${Object.keys(catches).length} von ${rows.length} Arten`
+    get('.play-catches').replaceChildren(...rows)
+    get('.play-photos').textContent = `Fotoalbum: ${photos.length}`
+    get('.play-photos + p').textContent = photos.length
+      ? 'Die Fotos liegen nur in diesem Browser.'
+      : 'Noch leer. Nimm den Fotoapparat in die Hand.'
+    get('.play-album').replaceChildren(...albumButtons(album, fill))
+    get('.play-coins').replaceChildren(
+      icon(COIN),
+      `${coins} Taler. Im Dorfladen in der Bruchstraße kannst du einkaufen.`,
+    )
     get('.play-errands').textContent = `Erledigte Botengänge: ${errands}`
     get('.play-player').textContent = player
       ? `Angemeldet als ${player}. Du kannst auf jedem Gerät weiterspielen.`
       : 'Du spielst ohne Konto. Der Spielstand liegt nur in diesem Browser.'
-    get('.play-account').hidden = get('details').hidden = !player
+    get('.play-account').hidden = get('.play-old').hidden = !player
   }
   const show = (open: boolean) => {
     if (open) fill()
@@ -179,6 +254,14 @@ export function createPanel(actions: Actions): Panel {
       run: () => show(true),
     }),
   ]
+  removeTiles.push(
+    addTile({
+      order: 3,
+      label: () => 'Zelten',
+      icon: () => 'M5 1h2l5 10H8L6 6l-2 5H0z',
+      run: actions.camp,
+    }),
+  )
   if (actions.contents().player)
     removeTiles.push(
       addTile({
@@ -194,6 +277,14 @@ export function createPanel(actions: Actions): Panel {
   get('.play-account').onclick = () => {
     show(false)
     actions.account()
+  }
+  get('.play-camp').onclick = () => {
+    show(false)
+    actions.camp()
+  }
+  get('.play-avatar').onclick = () => {
+    show(false)
+    actions.avatar()
   }
   get('.play-close').onclick = () => show(false)
   get('.play-yes').onclick = () => reply(true)
@@ -229,7 +320,10 @@ export function createPanel(actions: Actions): Panel {
       question.hidden = true
     },
     say(text, thing) {
-      message.replaceChildren(...(thing ? [icon(thing)] : []), text)
+      message.replaceChildren(
+        ...(thing ? ['pixels' in thing ? icon(thing) : copy(thing, 1.25)] : []),
+        text,
+      )
       message.hidden = false
       clearTimeout(silence)
       silence = setTimeout(() => (message.hidden = true), 5000)
