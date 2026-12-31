@@ -15,14 +15,41 @@ const DOWN = Math.PI / 2
 
 export interface Vehicle extends Motion {
   readonly kind: KindName
-  readonly size: Drive
+  /** Larger while it is unfolded. */
+  size: Drive
   /** Which of the colours of its kind. */
   colour: number
   /** Are its blue lights on? */
   blue?: boolean
+  /** Is it down and at work? */
+  down?: boolean
   /** The trailer it pulls. */
   tows?: Vehicle
 }
+
+/**
+ * Where the farm machinery stands, in metres, with its front to the north:
+ * what works the soil beside the wheat in the east, what makes hay on the
+ * meadow in the west.
+ */
+const PARK: [KindName, number, number][] = [
+  ['giant', 1138, 790],
+  ['tractor', 1145, 790],
+  ['chopper', 1152, 790],
+  ['beet', 1160, 791],
+  ['telehandler', 1167, 790],
+  ['plough', 1138, 802],
+  ['harrow', 1145, 802],
+  ['drill', 1152, 802],
+  ['sprayer', 1159, 803],
+  ['slurry', 1165, 803],
+  ['spreader', 1171, 803],
+  ['baler', 1177, 802],
+  ['tractor', 706, 700],
+  ['mower', 706, 711],
+  ['rake', 711, 711],
+  ['wagon', 701, 713],
+]
 
 const apart = (a: Vehicle, b: Vehicle) =>
   rim(a, a.size).every(([x, y]) => distance(b, b.size, x, y) > 3) &&
@@ -120,6 +147,8 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       if (!tractor.tows) add(kind, left + 70, front + 30, 0, colour)
     }
   }
+  // The machines stand in rows on their fields.
+  for (const [kind, x, y] of PARK) add(kind, x * M, y * M, -DOWN, 0)
   // A bus waits at the stop in the Werler Straße, a fire engine at the station
   // of the volunteers, and one of each in the streets near the start.
   add('bus', 1084 * M, 1413.6 * M, Math.PI - 0.07, 0)

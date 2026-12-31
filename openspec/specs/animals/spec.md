@@ -67,3 +67,44 @@ The player SHALL be able to pet a dog, a cat or a cow that is within reach, by t
 #### Scenario: Nothing to pet
 - **WHEN** no such animal is within reach
 - **THEN** the game does not offer petting
+
+### Requirement: Families of deer live beside the woods
+Two families of deer, each with a stag with antlers, a doe and a fawn, SHALL live in the open beside woods, away from streets and houses, and each family SHALL stay together.
+
+#### Scenario: Watch a family
+- **WHEN** a player watches a family from afar
+- **THEN** the deer graze and walk about, and the fawn stays near the doe
+
+#### Scenario: Walk up to a family
+- **WHEN** the player walks up to a family
+- **THEN** the deer run away
+
+#### Scenario: Wait for the fawn
+- **WHEN** the player stands still near a family for a while
+- **THEN** the fawn comes close and can be petted
+
+#### Scenario: Pet a deer
+- **WHEN** the player has petted one of the family
+- **THEN** none of the family runs away from the player for a while
+
+### Requirement: Horses stand on some pastures
+Some pastures SHALL have horses instead of cows, and horses SHALL NOT leave the meadow.
+
+#### Scenario: Meet a horse
+- **WHEN** the player comes near a horse
+- **THEN** the horse comes to the player as far as it can get
+
+#### Scenario: Pet a horse
+- **WHEN** the player stands beside a horse and chooses to pet it
+- **THEN** the horse stays, and a heart appears above it
+
+### Requirement: Mice live in the village
+Mice SHALL live at barns and at some houses. There SHALL NOT be rats.
+
+#### Scenario: Walk up to a mouse
+- **WHEN** the player walks up to a mouse that does not know them
+- **THEN** the mouse scurries away
+
+#### Scenario: Wait for a mouse
+- **WHEN** the player stands still near a mouse for a moment
+- **THEN** the mouse comes closer and can be petted
