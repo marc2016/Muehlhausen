@@ -58,6 +58,8 @@ const STORE = { x: -47, y: -0.5, step: 4.8 }
 
 /** From the edge of the jetty to a boat, in metres. */
 const GAP = 1
+/** A boat may lie so much further out, in units. */
+const SLACK = 12
 /** Beside a jetty the boats point away from it, so that they can go straight out. */
 function berths([x, y, w, h]: Box, end: Box): At[] {
   const at = (n: number): At => {
@@ -109,9 +111,14 @@ export function harbour(lake: Lake, world: Shore): Map<Vehicle, Berthed> {
     berths(jetty, end).forEach((afloat, n) => {
       const [kind, colour] = MOORED[n],
         v = make(kind, colour, units(afloat))
-      if (!hasRoom(lake.water, v, v.size)) return
+      // The edge of a jetty is not quite straight.
+      let away = 0
+      while (!hasRoom(lake.water, v, v.size)) {
+        if ((away += 2) > SLACK) return
+        ;[v.x, v.y] = place(v, 2, 0)
+      }
       all.set(v, {
-        afloat: units(afloat),
+        afloat: { x: v.x, y: v.y, angle: v.angle },
         ashore: units([x + STORE.x + n * STORE.step, y + STORE.y, -DOWN]),
       })
     })
