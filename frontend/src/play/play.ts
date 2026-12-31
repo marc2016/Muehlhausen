@@ -30,7 +30,9 @@ import {
   type Shelf,
   takeBottle,
 } from './goods'
+import { type Carrier, listed, move } from './freight'
 import { LATEST_GULLIES } from './game'
+import { type HoldPanel, openHold } from './hold'
 import { type Contents, createPanel, type Panel } from './panel'
 import {
   addFood,
@@ -69,6 +71,8 @@ export class Play {
   private readonly saves = new Saves(session.account, () => this.catchUp())
   private readonly panel: Panel
   private readonly shop: ShopPanel
+  /** The open panel for loading a trailer. */
+  private loading: HoldPanel | null = null
   /** The day whose bottles lie around, counted from 1970. */
   private readonly today: () => number
   readonly clock: () => Date
@@ -287,6 +291,35 @@ export class Play {
     this.tell(`Im Geschenk: ${count} Mal ${FOODS[food]}!`, foodIcon(food))
   }
 
+  /** Shows the bag beside an open trailer, to load things into it. */
+  openHold(carrier: Carrier) {
+    this.closeHold()
+    this.loading = openHold(
+      carrier,
+      () => this.game,
+      (what, count, into) => {
+        const { game } = this,
+          n = move(game, carrier, what, count, into)
+        if (!n) return 0
+        // Whoever had the last one in hand has put it away.
+        if (
+          game.device === what &&
+          !listed(game, 'bag').some(([one]) => one === what)
+        )
+          this.hold(null)
+        else this.keep()
+        sound.effect('wood')
+        this.panel.refresh()
+        return n
+      },
+    )
+  }
+
+  closeHold() {
+    this.loading?.close()
+    this.loading = null
+  }
+
   /** What the shop sells only now. */
   get season(): string {
     return goodsOn('season', this.clock()).map(nameOf).join(', ')
@@ -362,6 +395,7 @@ export class Play {
   close() {
     this.leave()
     document.removeEventListener('visibilitychange', this.turn)
+    this.closeHold()
     this.panel.remove()
     this.shop.remove()
   }
@@ -389,6 +423,7 @@ export class Play {
     this.asked = this.declined = null
     this.panel.unask()
     this.panel.refresh()
+    this.loading?.refresh()
   }
 
   /** Takes over a game that was loaded. */

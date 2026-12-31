@@ -56,6 +56,7 @@ import {
   type Vehicle,
 } from './parked'
 import { made, nameOf, type Pocket, unpacked } from './pocket'
+import { riderTones, type Stowed, stowedSpot } from './opentrailer'
 import { type Body, shove } from './shove'
 import { laden, loadTones, STEPS, towTruck, WINCH } from './towtruck'
 
@@ -177,7 +178,9 @@ export class Fleet implements Ground {
   private worn?: Clothes
   /** The cars on tow trucks, and which truck has them. */
   private readonly cargo = new Map<Vehicle, Vehicle>()
-  /** Tow trucks and horse trailers in all their shapes. */
+  /** What stands on open trailers, or is on its way up or down. */
+  readonly stowed = new Map<Vehicle, Stowed>()
+  /** Tow trucks and trailers in all their shapes. */
   private readonly shapes = new Map<string, Model>()
   /** The ropes of the winches. */
   private ropes?: GameObjects.Graphics
@@ -277,15 +280,20 @@ export class Fleet implements Ground {
           v !== this.driven &&
           v !== this.driven?.tows &&
           !this.lent.has(v) &&
-          !this.cargo.has(v),
+          !this.carried(v),
       )
     )
+  }
+
+  /** Is it on another vehicle, or on its way there? */
+  carried(v: Vehicle) {
+    return this.cargo.has(v) || this.stowed.has(v)
   }
 
   /** Is any vehicle here, whoever drives it? */
   taken(x: number, y: number) {
     const here = (v: Vehicle) =>
-      covers(v, v.size, x, y) && !v.high && !this.cargo.has(v)
+      covers(v, v.size, x, y) && !v.high && !this.carried(v)
     // Asked for many places, so without a list of its own.
     return (
       this.vehicles.some(here) ||
@@ -354,7 +362,7 @@ export class Fleet implements Ground {
     forgotten: (at: Vehicle) => boolean,
   ): Vehicle | null {
     const idle = this.spare.filter(
-        (v) => !this.moved(v) && !this.cargo.has(v) && !v.tows,
+        (v) => !this.moved(v) && !this.carried(v) && !v.tows,
       ),
       away = idle.filter((v) => v.x <= AWAY),
       list = away.length ? away : idle.filter(forgotten),
@@ -409,7 +417,7 @@ export class Fleet implements Ground {
   loose(v: Vehicle) {
     return (
       !this.moved(v) &&
-      !this.cargo.has(v) &&
+      !this.carried(v) &&
       !v.size.eye &&
       !v.tows &&
       !v.load &&
@@ -546,7 +554,7 @@ export class Fleet implements Ground {
       for (const { vehicle, x, y, angle } of ride?.pushed ?? []) {
         const v = this.vehicles[vehicle]
         // What the player pushes is where the player sees it.
-        if (!free(v) || this.cargo.has(v) || flies(v) || this.pushed.has(v))
+        if (!free(v) || this.carried(v) || flies(v) || this.pushed.has(v))
           continue
         this.slid.add(v)
         this.hired.delete(v)
@@ -732,6 +740,7 @@ export class Fleet implements Ground {
     const truck = this.cargo.get(car)
     if (truck) truck.load = undefined
     this.cargo.delete(car)
+    this.stowed.delete(car)
   }
 
   near({ x, y }: { x: number; y: number }): Vehicle | undefined {
@@ -739,7 +748,7 @@ export class Fleet implements Ground {
       least = REACH
     for (const v of this.vehicles) {
       // Nobody can ride in a trailer.
-      if (v.size.eye || this.cargo.has(v)) continue
+      if (v.size.eye || this.carried(v)) continue
       const lent = this.lent.has(v)
       if (lent && !this.joinable(v)) continue
       // To ride along comes first, however close the next car stands.
@@ -972,9 +981,10 @@ export class Fleet implements Ground {
     // Nobody pushes a car with a bicycle.
     if (!driven || size.light) return 0
     const own = new Set([driven, driven.tows, driven.load?.car]),
-      hanging = new Set(
-        this.vehicles.flatMap(({ tows, load }) => [tows, load?.car]),
-      ),
+      hanging = new Set([
+        ...this.vehicles.flatMap(({ tows, load }) => [tows, load?.car]),
+        ...this.stowed.keys(),
+      ]),
       near = this.vehicles.filter(
         (v) =>
           !own.has(v) &&
@@ -1013,7 +1023,7 @@ export class Fleet implements Ground {
       groups.get(body)!.forEach((v, i) => {
         Object.assign(v, spots[i], { speed: 0 })
         // Each game has villagers of its own; the others see only what stands.
-        if (this.hired.has(v) || this.cargo.has(v)) return
+        if (this.hired.has(v) || this.carried(v)) return
         if (this.pushed.has(v) || this.pushed.size < MOST)
           this.pushed.set(v, TOLD)
       })
@@ -1038,7 +1048,10 @@ export class Fleet implements Ground {
     seconds: number,
   ) {
     // What is pulled or carried moves with its vehicle.
-    const taken = new Set(this.vehicles.flatMap((v) => [v.tows, v.load?.car]))
+    const taken = new Set([
+      ...this.vehicles.flatMap((v) => [v.tows, v.load?.car]),
+      ...this.stowed.keys(),
+    ])
     for (const v of this.all) {
       // A helicopter in the air is above it all.
       if (this.lent.has(v) || taken.has(v) || v.high) continue
@@ -1092,7 +1105,7 @@ export class Fleet implements Ground {
     const truck = this.driven!
     for (const car of this.vehicles) {
       if (!(KINDS[car.kind] as Kind).towable) continue
-      if (this.moved(car) || this.cargo.has(car) || car.tows) continue
+      if (this.moved(car) || this.carried(car) || car.tows) continue
       const ground = seen(truck, car)
       if (!reaches(ground, car.size)) continue
       const load = loading(car, ground)
@@ -1112,7 +1125,7 @@ export class Fleet implements Ground {
             (v) =>
               v !== truck &&
               v !== car &&
-              !this.cargo.has(v) &&
+              !this.carried(v) &&
               covers(v, v.size, x, y),
           ),
       }
@@ -1143,14 +1156,15 @@ export class Fleet implements Ground {
   private trailer() {
     const v = this.driven!,
       { hitch } = v.size,
-      weak = !!(KINDS[v.kind] as Kind).towable
+      { towable: weak, strong }: Kind = KINDS[v.kind]
     if (!hitch) return undefined
     const [x, y] = place(v, hitch, 0)
     return this.vehicles.find((t) => {
       const { eye } = t.size
       if (!eye || this.lent.has(t) || folded(v, t)) return false
       // A car is not strong enough for farm machinery.
-      if (weak && !(KINDS[t.kind] as Kind).light) return false
+      const { light }: Kind = KINDS[t.kind]
+      if (weak && light !== 'every' && !(light && strong)) return false
       const [a, b] = place(t, eye, 0)
       return Math.hypot(a - x, b - y) < COUPLING
     })
@@ -1322,6 +1336,14 @@ export class Fleet implements Ground {
         y = v.y - spot(load).high
       return [{ picture: this.picture(v), x: v.x, y, depth }]
     }
+    const stowed = this.stowed.get(v)
+    if (stowed) {
+      // Up there it is part of the picture of the trailer.
+      if (stowed.part === 1) return []
+      const depth = Math.max(v.y, stowed.trailer.y + 0.2),
+        y = v.y - stowedSpot(stowed, v.size).high
+      return [{ picture: this.picture(v), x: v.x, y, depth }]
+    }
     if (!flies(v))
       return [{ picture: this.picture(v), x: v.x, y: v.y, depth: v.y }]
     const high = v.high ?? 0,
@@ -1450,6 +1472,13 @@ export class Fleet implements Ground {
         {
           ...kind.colours[v.colour],
           ...(v.load && loadTones(this.tones(v.load.car))),
+          ...(kind.deck &&
+            Object.assign(
+              {},
+              ...this.ridersOn(v).map(([ride, { slot }]) =>
+                riderTones(slot, this.tones(ride)),
+              ),
+            )),
           ...worn?.tones,
           ...(companion && secondTones(companion.tones)),
           ...(light !== undefined && kind.blue![light]),
@@ -1466,6 +1495,8 @@ export class Fleet implements Ground {
       own = v === this.driven || v === this.driven?.tows
     if (kind.bed) return this.truck(v, own || !!lent || hired)
     if (kind.horses) return this.stable(v, kind.horses.model)
+    if (kind.piles) return this.piled(v, kind.piles.model)
+    if (kind.deck) return this.decked(v, kind.deck)
     if (!own && !lent && !hired) return ['empty', empty]
     if (snow && this.snowy) return ['snow', snow.model]
     if (up && !v.down) return ['up', up]
@@ -1476,6 +1507,45 @@ export class Fleet implements Ground {
     }
     const i = Math.floor((lent?.way ?? this.way) / STEP) % driven.length
     return [`driven${i}`, driven[i]]
+  }
+
+  /** A trailer with what is seen of the things in it. */
+  private piled(
+    { kind, piles = [] }: Vehicle,
+    build: NonNullable<Kind['piles']>['model'],
+  ): [string, Model] {
+    const name = piles.join(),
+      key = `${kind},${name}`
+    let model = this.shapes.get(key)
+    if (!model) this.shapes.set(key, (model = build(piles)))
+    return [name, model]
+  }
+
+  /** What stands on this trailer. */
+  private ridersOn(deck: Vehicle) {
+    return [...this.stowed].filter(
+      ([, { trailer, part }]) => trailer === deck && part === 1,
+    )
+  }
+
+  /** A trailer with the vehicles on it. */
+  private decked(
+    v: Vehicle,
+    build: NonNullable<Kind['deck']>,
+  ): [string, Model] {
+    const on = this.ridersOn(v),
+      open = !!v.open,
+      key = `${v.kind},${open},${on.map(([{ kind }, { slot }]) => kind + slot).join()}`
+    let model = this.shapes.get(key)
+    if (!model) {
+      const riders = on.map(([{ kind }, { slot }]) => ({
+        shape: KINDS[kind].empty,
+        slot,
+        own: (KINDS[kind] as Kind).colours[0],
+      }))
+      this.shapes.set(key, (model = build(riders, open)))
+    }
+    return [`${key},${on.map(([{ colour }]) => colour).join()}`, model]
   }
 
   /** A horse trailer with those horses that are in it. */

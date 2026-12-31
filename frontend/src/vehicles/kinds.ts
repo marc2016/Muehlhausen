@@ -105,6 +105,18 @@ import {
 import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
 import { gliding, hopping, SKATES, skates } from './skates'
 import { SWEEPER, SWEEPER_LIGHTS, SWEEPER_TONES, SWEEPERS } from './sweeper'
+import {
+  BOX_PLACES,
+  BOX_TRAILER,
+  boxTrailer,
+  FLAT_PLACES,
+  FLAT_TRAILER,
+  flatTrailer,
+  GOODS_TONES,
+  RAMP_TRAILER,
+  rampTrailer,
+  type Rider,
+} from './opentrailer'
 import { TOW, towTruck } from './towtruck'
 import { TRACTOR, tractor } from './tractor'
 import { bales, tipper, TRAILER } from './trailer'
@@ -143,8 +155,16 @@ export interface Kind {
     room: number
     model: (coats: readonly number[], open: boolean) => Model
   }
-  /** So light that cars pull it too, not only tractors. */
-  light?: true
+  /** It takes things out of the bag, seen as piles; so many have a place. */
+  piles?: { places: number; model: (piles: readonly number[]) => Model }
+  /** Small vehicles stand on it; what it looks like with some, and with its ramp down. */
+  deck?: (riders: readonly Rider[], open: boolean) => Model
+  /** It is small enough for such a deck. */
+  stows?: true
+  /** So light that cars pull it too, not only tractors: strong ones, or every one. */
+  light?: 'strong' | 'every'
+  /** A car that pulls more than others. */
+  strong?: true
   /** A tow truck can take it. */
   towable?: true
   /** The tones of its blue lights, which flash in turn; the last are off. */
@@ -219,9 +239,23 @@ const stable = (room: number, model: Stable['model']) => {
   return { empty, driven: [empty], horses: { room, model } }
 }
 
+const carrier = (
+  places: number,
+  model: (piles: readonly number[]) => Model,
+) => {
+  const empty = model([])
+  return {
+    empty,
+    driven: [empty],
+    piles: { places, model },
+    light: 'every' as const,
+  }
+}
+const BARE = rampTrailer([], false)
+
 export const KINDS = {
   car: {
-    size: CAR,
+    size: { ...CAR, hitch: -22 },
     empty: CAR_MODELS.empty,
     driven: [CAR_MODELS.driven],
     towable: true,
@@ -232,35 +266,44 @@ export const KINDS = {
       { m: '#3c4250', r: '#5a6274', d: '#23272f' },
     ].map(paint),
   },
-  tiny: car(TINY, { speed: 175, offroad: 80, power: 140, radius: 26 }, [
-    MINT,
-    SUN,
-    POPPY,
-    WHITE,
-  ]),
-  estate: car(ESTATE, { radius: 38 }, [SEA, WINE, GREY, NIGHT]),
-  saloon: car(SALOON, { speed: 210, offroad: 85, radius: 38 }, [
+  tiny: car(
+    TINY,
+    { speed: 175, offroad: 80, power: 140, radius: 26, hitch: -18 },
+    [MINT, SUN, POPPY, WHITE],
+  ),
+  estate: car(ESTATE, { radius: 38, hitch: -26 }, [SEA, WINE, GREY, NIGHT]),
+  saloon: car(SALOON, { speed: 210, offroad: 85, radius: 38, hitch: -26 }, [
     NIGHT,
     GREY,
     WHITE,
     SEA,
   ]),
   // Better on fields than other cars, but no better than a tractor
-  offroader: car(
-    OFFROAD,
-    { speed: 180, offroad: 104, power: 120, hitch: -24 },
-    [FOREST, SAND, NIGHT],
+  offroader: {
+    strong: true,
+    ...car(OFFROAD, { speed: 180, offroad: 104, power: 120, hitch: -24 }, [
+      FOREST,
+      SAND,
+      NIGHT,
+    ]),
+  },
+  pickup: {
+    strong: true,
+    ...car(PICKUP, { speed: 185, offroad: 102, radius: 40, hitch: -28 }, [
+      POPPY,
+      PETROL,
+      WHITE,
+    ]),
+  },
+  van: car(
+    VAN,
+    { speed: 175, offroad: 75, power: 100, radius: 40, hitch: -28 },
+    [
+      { ...WHITE, band: SEA.paint },
+      { ...ORANGE, band: CREAM },
+      { ...SEA, band: CREAM },
+    ],
   ),
-  pickup: car(PICKUP, { speed: 185, offroad: 102, radius: 40, hitch: -28 }, [
-    POPPY,
-    PETROL,
-    WHITE,
-  ]),
-  van: car(VAN, { speed: 175, offroad: 75, power: 100, radius: 40 }, [
-    { ...WHITE, band: SEA.paint },
-    { ...ORANGE, band: CREAM },
-    { ...SEA, band: CREAM },
-  ]),
   cabrio: car(
     CABRIO,
     { speed: 215, offroad: 85, power: 145 },
@@ -272,16 +315,16 @@ export const KINDS = {
     POPPY,
     NIGHT,
   ]),
-  classic: car(CLASSIC, { speed: 160, offroad: 80, power: 90 }, [
+  classic: car(CLASSIC, { speed: 160, offroad: 80, power: 90, hitch: -23 }, [
     SKY,
     WINE,
     FOREST,
   ]),
-  camper: car(CAMPER, { speed: 155, offroad: 75, power: 85, radius: 40 }, [
-    ORANGE,
-    PETROL,
-    MINT,
-  ]),
+  camper: car(
+    CAMPER,
+    { speed: 155, offroad: 75, power: 85, radius: 40, hitch: -27 },
+    [ORANGE, PETROL, MINT],
+  ),
   tractor: {
     size: TRACTOR,
     empty: tractor(false),
@@ -311,19 +354,43 @@ export const KINDS = {
   horseBox: {
     size: HORSE_BOX,
     ...stable(2, covered),
-    light: true,
+    light: 'strong',
     colours: [{ ...POPPY, ...COATS }],
   },
   horseCart: {
     size: HORSE_BOX,
     ...stable(2, airy),
-    light: true,
+    light: 'strong',
     colours: [{ ...FOREST, ...COATS }],
   },
   horseVan: {
     size: HORSE_VAN,
     ...stable(4, large),
     colours: [{ ...SEA, ...COATS }],
+  },
+  // Open trailers for every car: a small one, a large one, and one with a ramp.
+  boxTrailer: {
+    size: BOX_TRAILER,
+    ...carrier(BOX_PLACES.length, boxTrailer),
+    colours: [
+      {
+        ...paint({ r: '#e4e7ec', m: '#b9bfc9', d: '#878e9a' }),
+        ...GOODS_TONES,
+      },
+    ],
+  },
+  flatTrailer: {
+    size: FLAT_TRAILER,
+    ...carrier(FLAT_PLACES.length, flatTrailer),
+    colours: [{ ...FOREST, ...GOODS_TONES }],
+  },
+  rampTrailer: {
+    size: RAMP_TRAILER,
+    empty: BARE,
+    driven: [BARE],
+    deck: rampTrailer,
+    light: 'every',
+    colours: [POPPY],
   },
   combine: {
     size: COMBINE,
@@ -475,6 +542,7 @@ export const KINDS = {
   },
   kart: {
     size: KART,
+    stows: true,
     empty: kart(false),
     driven: [kart(true)],
     single: true,
@@ -487,6 +555,7 @@ export const KINDS = {
   },
   bicycle: {
     size: BICYCLE,
+    stows: true,
     empty: bicycle,
     driven: riding,
     open: true,
@@ -494,6 +563,7 @@ export const KINDS = {
   },
   skateboard: {
     size: SKATEBOARD,
+    stows: true,
     empty: skateboard,
     driven: skating,
     jump: jumping,

@@ -31,6 +31,7 @@ EU-DEM, SRTM.</sub>
 - **Work in the fields.** Tractors pull trailers, ploughs, seed drills, balers and more,
   and leave their traces on the ground. Combine harvesters reap the corn.
 - **Take the horses along.** Lead them into a horse trailer and out again on another meadow.
+- **Load a trailer.** Cars pull open trailers for firewood, pumpkins, a go-kart or bicycles.
 - **Play together.** Players see each other, their vehicles and their work in the fields.
 - **Run errands and find things.** Villagers ask for help, and what you find goes into
   your bag. The game is saved with your account.

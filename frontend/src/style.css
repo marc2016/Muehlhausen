@@ -2815,3 +2815,77 @@ body:has(.play-bag:not([hidden])) .chat-new {
     height: 170px;
   }
 }
+
+/* The bag and an open trailer side by side. */
+.hold {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.hold > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hold-bag,
+.hold-load {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 6px;
+  max-height: min(300px, calc(var(--high) - 250px));
+  min-height: 60px;
+  overflow-y: auto;
+}
+
+.hold-bag button,
+.hold-load button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 2px 6px;
+  font-size: 8px;
+  color: #4a2410;
+  text-align: left;
+  background: #fff6dc;
+  border-width: 2px;
+}
+
+.hold button > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hold button > i {
+  font-size: 12px;
+  font-style: normal;
+  color: #3f7a30;
+}
+
+.hold button:disabled {
+  opacity: 0.5;
+}
+
+@media (max-width: 360px) {
+  .hold-bag button,
+  .hold-load button {
+    gap: 3px;
+    padding: 2px 3px;
+    font-size: 7px;
+  }
+
+  .hold .play-icon {
+    max-width: 26px;
+  }
+}
+
+.hold-state {
+  min-height: 1.6em;
+  margin: 10px 0 0;
+}
