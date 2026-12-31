@@ -26,6 +26,12 @@ export const MATERIALS: Record<string, Tones> = {
   lamp: ['#fff6cf', '#ffe695', '#e8c566'],
   rear: ['#ee6a4a', '#d2342c', '#9c221f'],
   plate: ['#ffffff', '#f4f4ee', '#d5d5cc'],
+  shirt: ['#ee7a60', '#e0563f', '#b03f2e'],
+  mud: ['#6a5f56', '#4a423c', '#38322e'],
+  wood: ['#c98f58', '#b98550', '#8a5f38'],
+  grain: ['#efcb62', '#dcb045', '#b88a30'],
+  husk: ['#d9ae48', '#b88a30', '#94702a'],
+  straw: ['#f0d88a', '#dcbf68', '#b89a4a'],
   skin: ['#f8caa2', '#f2b88c', '#d99a70'],
   hair: ['#b86d35', '#8a4a24', '#6c3719'],
 }

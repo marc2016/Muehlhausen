@@ -2,6 +2,12 @@ import type { GameMap } from './map'
 import { MiniMap } from './minimap'
 import { VillageMap } from './village'
 
+/** What a button says and does. */
+export interface Action {
+  label: string
+  run: () => void
+}
+
 /** Texts above the map. They are HTML, so that the credit is a real link. */
 export interface Hud {
   /** Where the player is: the street and the height above the sea. */
@@ -16,8 +22,8 @@ export interface Hud {
   /** Which of the zoom buttons still lead further. */
   zoom(nearer: boolean, further: boolean): void
   hideHelp(): void
-  /** Shows a button for what the player can do here, or none. */
-  action(label: string | null, run?: () => void): void
+  /** Shows a button for each thing the player can do here. */
+  actions(list: Action[]): void
   remove(): void
 }
 
@@ -35,7 +41,7 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
       <button type="button" aria-label="Näher heran">+</button>
       <button type="button" aria-label="Weiter weg">-</button>
     </div>
-    <button class="hud-action" type="button" hidden></button>
+    <div class="hud-actions"></div>
     <div class="hud-credit">
       <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>
       · Geobasis NRW · EU-DEM, SRTM
@@ -55,13 +61,8 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
     () => ({ x: around[1], y: around[2] }),
   )
   tip.textContent = help
-  const button = hud.querySelector<HTMLButtonElement>('.hud-action')!
-  let act: (() => void) | undefined
-  button.addEventListener('click', () => {
-    act?.()
-    // Otherwise the space bar would press it again.
-    button.blur()
-  })
+  const buttons = hud.querySelector('.hud-actions')!
+  let offered: Action[] = []
   const zooms = [...hud.querySelectorAll<HTMLButtonElement>('.hud-zoom button')]
   zooms.forEach((b, i) =>
     b.addEventListener('click', () => {
@@ -97,10 +98,26 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
       zooms[0].disabled = !nearer
       zooms[1].disabled = !further
     },
-    action(label, run) {
-      act = run
-      if (label && button.textContent !== label) button.textContent = label
-      button.hidden = !label
+    actions(list) {
+      const same =
+        list.length === offered.length &&
+        list.every(({ label }, i) => label === offered[i].label)
+      offered = list
+      if (same) return
+      buttons.replaceChildren(
+        ...list.map(({ label }, i) => {
+          const button = document.createElement('button')
+          button.type = 'button'
+          button.className = 'hud-action'
+          button.textContent = label
+          button.addEventListener('click', () => {
+            offered[i]?.run()
+            // Otherwise the space bar would press it again.
+            button.blur()
+          })
+          return button
+        }),
+      )
     },
     hideHelp: () => (tip.hidden = true),
     remove() {
