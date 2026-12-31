@@ -209,6 +209,88 @@ function terraceDoor(g: Ctx, x: number, y: number, sn: boolean) {
   R(g, x - 12, y - 25, 24, 3, sn ? '#fff' : '#e9e4d6')
   R(g, x - 12, y - 22.5, 24, 0.5, '#8a8378')
 }
+/** The measures of a house in its picture, in units from the upper left corner. */
+function frameOf(b: Building, id: number) {
+  const w = b.w * 8,
+    h = b.h * 8,
+    ov = 5,
+    W = w + ov * 2,
+    wh = 10 + b.floors * 23,
+    flat = b.shape === 'flat',
+    front = b.ridge === 'front' && !flat,
+    gh = front ? Math.round(w * 0.34) : 0,
+    top = 14,
+    D = front
+      ? Math.max(22, h - gh - Math.round(wh * 0.45))
+      : Math.max(flat ? 16 : 26, h - Math.round(wh * 0.5) + (flat ? 0 : 6)),
+    /** The upper left corner of the chimney. */
+    chimney =
+      flat || b.wing
+        ? null
+        : {
+            x: Math.round(
+              front ? W / 2 + 9 : W * (0.68 + hash(id, 6, 77) * 0.12),
+            ),
+            y: front ? Math.round(top + D * 0.25) - 6 : 2,
+          }
+  return {
+    w,
+    ov,
+    W,
+    wh,
+    flat,
+    front,
+    gh,
+    top,
+    D,
+    H: top + D + gh + wh,
+    chimney,
+  }
+}
+/** A roof as someone sees it who wants to land on it. All places are in units. */
+export interface Roof {
+  /** The middle of the roof and its lower edge. */
+  x: number
+  y: number
+  low: number
+  /** So much of it can carry a sleigh, along the ridge and down the slope. */
+  w: number
+  h: number
+  /** The middle of the opening of the chimney. */
+  chimney: { x: number; y: number } | null
+}
+/** The roof of a building, or null where nobody gets a present. */
+export function roofOf(b: Building, id: number): Roof | null {
+  if (b.wing) return null
+  const left = b.x * 8,
+    foot = (b.y + b.h) * 8
+  if (b.form === 'garage' || b.form === 'halle') {
+    const { D, wh } = shedFrame(b),
+      low = foot - wh
+    return { x: left + b.w * 4, y: low - D / 2, low, w: 0, h: 0, chimney: null }
+  }
+  // Barns have a picture of their own.
+  if (b.form !== 'haus') return null
+  const { ov, W, D, H, front, top, chimney } = frameOf(b, id),
+    up = foot - H
+  return {
+    x: left + b.w * 4,
+    y: up + top + D / 2,
+    low: up + top + D,
+    // The roof of a gable that looks to the street falls to both sides.
+    w: front ? 0 : W,
+    h: front ? 0 : D,
+    chimney: chimney && {
+      x: left - ov + chimney.x + 4.5,
+      y: up + chimney.y + 1,
+    },
+  }
+}
+/** Garages and halls: the depth of the roof and the height of the wall. */
+export function shedFrame(b: Building) {
+  const hall = b.form === 'halle'
+  return { wh: hall ? 40 : 24, D: Math.max(12, b.h * 8 - (hall ? 24 : 12)) }
+}
 export function house(
   b: Building,
   id: number,
@@ -216,23 +298,10 @@ export function house(
   advent = false,
   night = false,
 ) {
-  const M_ = 8,
-    w = b.w * M_,
-    h = b.h * M_,
+  const { w, ov, W, flat, front, gh, top, D, H, chimney } = frameOf(b, id),
     sn = season === 'winter',
     r = (n: number) => hash(id, n, 77),
-    ov = 5,
-    W = w + ov * 2,
-    p = TILES[sn ? 'snow' : b.roof]
-  const wh = 10 + b.floors * 23,
-    flat = b.shape === 'flat',
-    front = b.ridge === 'front' && !flat,
-    gh = front ? Math.round(w * 0.34) : 0,
-    top = 14
-  const D = front
-    ? Math.max(22, h - gh - Math.round(wh * 0.45))
-    : Math.max(flat ? 16 : 26, h - Math.round(wh * 0.5) + (flat ? 0 : 6))
-  const H = top + D + gh + wh,
+    p = TILES[sn ? 'snow' : b.roof],
     [c, g] = mk(W, H),
     y0 = top + D + gh,
     cx = W / 2,
@@ -401,9 +470,8 @@ export function house(
         R(g, x, y0 - 12, 9, 0.5, '#8a8f97')
       }
   }
-  if (!flat && !b.wing) {
-    const x = Math.round(front ? cx + 9 : W * (0.68 + r(6) * 0.12)),
-      y = front ? Math.round(top + D * 0.25) - 6 : 2
+  if (chimney) {
+    const { x, y } = chimney
     R(g, x, y, 9, 17, sn ? '#7a5148' : '#6d4a42')
     R(g, x + 6, y, 3, 17, '#523530')
     for (let i = 3; i < 17; i += 2) {
