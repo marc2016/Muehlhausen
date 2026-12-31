@@ -88,6 +88,7 @@ const ICONS: Record<string, string> = {
   Springen: 'up',
   Sprinten: 'run',
   Steigen: 'kite',
+  'Steigen lassen': 'up',
   Sterne: 'star',
   Streicheln: 'hand',
   Streuen: 'grit',

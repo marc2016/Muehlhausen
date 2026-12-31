@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -31,7 +32,10 @@ class Marks {
         Map.entry("tree", new Rule(Duration.ofDays(365), 20)),
         Map.entry("beer", new Rule(Duration.ofHours(24), 12)),
         Map.entry("taken", new Rule(Duration.ofSeconds(1), 10)),
-        Map.entry("toy", new Rule(Duration.ofMinutes(15), 8)));
+        Map.entry("toy", new Rule(Duration.ofMinutes(15), 8)),
+        Map.entry("lantern", new Rule(Duration.ofMinutes(4), 20)));
+    /** They leave the place where they start, so many may start in one. */
+    private static final Set<String> DRIFTING = Set.of("toy", "lantern");
     private static final int MOST = 2000;
     /** Two marks of a kind that are closer than this are the same. */
     private static final double SAME = 4;
@@ -102,8 +106,7 @@ class Marks {
                 return replace(account, "tree", planted.sort(), planted.x(), planted.y(), now, gone);
             }
         }
-        // Toys drift away, so many may start in one place.
-        if (!kind.equals("toy") && here.stream().anyMatch(mark -> mark.kind().equals(made) && mark.near(x, y, SAME))) {
+        if (!DRIFTING.contains(kind) && here.stream().anyMatch(mark -> mark.kind().equals(made) && mark.near(x, y, SAME))) {
             return null;
         }
         if (kind.equals("flower") || kind.equals("tree")) {

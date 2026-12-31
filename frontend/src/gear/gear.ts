@@ -29,6 +29,7 @@ export const DEVICES = [
   'football',
   'scoop',
   'grit',
+  'lantern',
 ] as const
 export type Device = (typeof DEVICES)[number]
 
@@ -56,6 +57,7 @@ export const NAMES: Record<Device, string> = {
   football: 'Fußball',
   scoop: 'Schneeschippe',
   grit: 'Streueimer',
+  lantern: 'Himmels\u00adlaterne',
 }
 
 /** What others see of a player's devices. */
@@ -68,7 +70,7 @@ export interface GearSeen {
   lamp?: true
   /** The numbers of the flowers in the bouquet in hand. */
   flowers?: number[]
-  /** Which duck or boat is in hand. */
+  /** Which duck, boat or lantern is in hand. */
   toy?: number
 }
 
@@ -130,10 +132,12 @@ export interface Surroundings {
   ride(what: 'skateboard' | 'skates' | 'iceskates'): void
   /** The numbers of the flowers in the player's bouquet. */
   bouquet(): number[]
-  /** The number of the duck or boat that the player has chosen. */
-  toy(kind: 'duck' | 'boat'): number
+  /** The number of the duck or boat that the player has chosen, or of the next lantern. */
+  toy(kind: 'duck' | 'boat' | 'lantern'): number
   /** Puts it on the water in front of the player. */
   float(kind: 'duck' | 'boat', man: Standing): void
+  /** Lets the lit lantern go. */
+  rise(man: Standing): void
   /** Puts the football down in front of the player. */
   football(man: Standing): void
 }
@@ -249,6 +253,8 @@ export class Gear {
         return on ? 'Einholen' : 'Steigen'
       case 'sparkler':
         return on ? 'Löschen' : 'Anzünden'
+      case 'lantern':
+        return on ? 'Steigen lassen' : 'Anzünden'
       case 'whistle':
         return 'Pfeifen'
       case 'shovel':
@@ -355,6 +361,11 @@ export class Gear {
       case 'boat':
         around.float(held, man)
         break
+      case 'lantern':
+        this.on = !this.on
+        around.sound(this.on ? 'light' : 'swish')
+        if (!this.on) around.rise(man)
+        break
       case 'football':
         around.football(man)
         break
@@ -451,7 +462,7 @@ export class Gear {
       ...(on && { on }),
       ...(lamp && { lamp }),
       ...(flowers.length && { flowers }),
-      ...((held === 'duck' || held === 'boat') && {
+      ...((held === 'duck' || held === 'boat' || held === 'lantern') && {
         toy: this.around.toy(held),
       }),
     }

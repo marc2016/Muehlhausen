@@ -100,6 +100,8 @@ import { choosePlant } from './marks/panel'
 import { chooseToy } from './toys/panel'
 import { firstOf, reachOf, type ToyKind, Toys } from './toys/toys'
 import { ToysView } from './toys/view'
+import { HAND, PAPERS } from './lanterns/lanterns'
+import { LanternsView } from './lanterns/view'
 import { soft } from './marks/soft'
 import { Tools } from './marks/tools'
 import { pile } from './marks/look'
@@ -417,7 +419,14 @@ export class MapScene extends Scene {
   private toys!: Toys
   private toysView!: ToysView
   private readonly afloat = new Map<object, Shown>()
-  private readonly toy = { duck: firstOf('duck'), boat: firstOf('boat') }
+  private readonly toy = {
+    duck: firstOf('duck'),
+    boat: firstOf('boat'),
+    lantern: 0,
+  }
+  private lanterns!: LanternsView
+  /** The lanterns in the sky. */
+  private readonly skyward = new Map<object, Shown>()
   private closeToys?: () => void
   private football!: Football
   private readonly rolling = new Map<object, Shown>()
@@ -603,6 +612,20 @@ export class MapScene extends Scene {
       ride: (what) => this.rideOff(what),
       toy: (kind) => this.toy[kind],
       float: (kind, man) => this.setAfloat(kind, man),
+      rise: ({ x, y, side }) => {
+        const [dx, dy] = TIPS.lantern[side]
+        // A hair's breadth of chance, so that each lantern takes a way of its own.
+        const stir = (v: number) =>
+          Math.round((v + Math.random() * 2 - 1) * 10) / 10
+        this.marks.add(
+          'lantern',
+          stir(x + dx),
+          stir(y + dy + HAND),
+          this.toy.lantern,
+        )
+        // The next one has another colour.
+        this.toy.lantern = (this.toy.lantern + 1) % PAPERS.length
+      },
       football: (man) => this.putBall(man),
     })
     this.play = new Play(
@@ -644,6 +667,7 @@ export class MapScene extends Scene {
       },
     })
     this.toysView = new ToysView(this.toys)
+    this.lanterns = new LanternsView(this.marks)
     this.treasures = new Treasures(this.map, () => this.play.game)
     this.tools = new Tools({
       map: this.map,
@@ -1093,6 +1117,7 @@ export class MapScene extends Scene {
     this.drawCamps(time / 1000)
     this.drawMarks()
     this.drawToys(time / 1000)
+    this.drawLanterns(time / 1000)
     this.drawMoving(
       this.coarse < TINY ? ballItems(this.football.all(), this.view) : [],
       this.rolling,
@@ -1820,6 +1845,7 @@ export class MapScene extends Scene {
     }
     lamps.push(...this.fireworks.lamps(), ...this.eve.lamps(view))
     if (gloom > 0.5) lamps.push(...this.toysView.lamps())
+    lamps.push(...this.lanterns.lamps())
     return lamps.map((lamp) => ({
       ...lamp,
       strength: (lamp.strength ?? 1) * gloom,
@@ -2498,6 +2524,13 @@ export class MapScene extends Scene {
     )
     for (const [id, seen] of toysView.faint)
       afloat.get(id)?.image.setAlpha(seen)
+  }
+
+  private drawLanterns(time: number) {
+    const { lanterns, skyward } = this
+    this.drawMoving(lanterns.items(this.view, time), skyward)
+    for (const [id, seen] of lanterns.faint)
+      skyward.get(id)?.image.setAlpha(seen)
   }
 
   private pickToy(kind: ToyKind) {
@@ -3226,6 +3259,7 @@ export class MapScene extends Scene {
     this.closePlants?.()
     this.closeToys?.()
     this.afloat.clear()
+    this.skyward.clear()
     this.lens?.remove()
     this.lens = undefined
     const offer = (more: Action[]) =>
@@ -4169,6 +4203,7 @@ export class MapScene extends Scene {
     this.closePlants?.()
     this.closeToys?.()
     this.afloat.clear()
+    this.skyward.clear()
     this.rolling.clear()
     this.lens?.remove()
     this.lens = undefined
