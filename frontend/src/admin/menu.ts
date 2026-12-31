@@ -1,3 +1,4 @@
+import { shortcut } from '../map/action-keys'
 import { addApp } from '../phone/apps'
 import { sheet } from '../sheet'
 
@@ -18,12 +19,13 @@ export function createAdminMenu(box: Element, parts: Part[]): () => void {
   const button = document.createElement('button')
   button.type = 'button'
   button.className = 'notes-open'
+  button.dataset.icon = 'gear'
   button.textContent = 'Admin'
   const open = () => {
     close()
     const it = sheet(
       'Admin',
-      `<div class="notes-row"><button type="button" class="notes-close">Schließen</button></div>
+      `<div class="notes-row"><button type="button" class="notes-close" data-icon="cross">Schließen</button></div>
        <p class="notes-state" role="status"></p>`,
       close,
     )
@@ -39,6 +41,7 @@ export function createAdminMenu(box: Element, parts: Part[]): () => void {
     open()
   }
   box.append(button)
+  const removeKey = shortcut(button, 'O')
   const removeApp = addApp({
     id: 'admin',
     colour: '#3c4250',
@@ -51,6 +54,7 @@ export function createAdminMenu(box: Element, parts: Part[]): () => void {
   return () => {
     close()
     button.remove()
+    removeKey()
     removeApp()
   }
 }

@@ -104,7 +104,7 @@ export function kettlePanel(name: string, cancel: () => void): KettlePanel {
     <div class="camp-bar"><i></i></div>
     <div class="brew-part"><i></i></div>
     <p role="status"></p>
-    <div class="camp-hold"><button type="button"></button><button type="button">Abbrechen</button></div>`
+    <div class="camp-hold"><button type="button" data-key="E"></button><button type="button" data-icon="cross" data-key="Esc">Abbrechen</button></div>`
   const [hold, stop] = panel.querySelectorAll('button'),
     [mark, part] = panel.querySelectorAll('i'),
     title = panel.querySelector('strong')!,
@@ -148,7 +148,8 @@ export function kettlePanel(name: string, cancel: () => void): KettlePanel {
         bar.style.setProperty('--to', `${to * 100}%`)
         panel.classList.toggle('brew-hops', !mash)
         write(title, mash ? `${name}: Maischen` : `${name}: Hopfen`)
-        write(hold, mash ? 'Heizen (E)' : 'Hopfen rein (E)')
+        hold.dataset.icon = mash ? 'fire' : 'flower'
+        write(hold, mash ? 'Heizen' : 'Hopfen rein')
       }
       mark.style.left = `${kettle.mark * 100}%`
       part.style.width = `${kettle.part * 100}%`

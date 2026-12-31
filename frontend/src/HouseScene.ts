@@ -80,6 +80,8 @@ export type Visit = (House | { home: Home }) & {
   stamina: Stamina
   /** Shows the buttons for what else can be done inside. */
   offer(more: Action[]): void
+  /** Does what the button with this key does. */
+  press(event: KeyboardEvent): void
   /** The shopping of the player. */
   shop: Shopping
   /** What goes on in the brewery. */
@@ -181,23 +183,15 @@ export class HouseScene extends Scene {
     this.bar = this.add.graphics().setDepth(1e6)
     this.keys = walkKeys(this.input)
     this.input.keyboard!.on('keydown-SPACE', this.jump, this)
-    this.input.keyboard!.on('keydown-E', this.look)
-    this.input.keyboard!.on('keydown-E', this.pet, this)
-    this.input.keyboard!.on('keydown-E', this.useTaproom, this)
-    this.input.keyboard!.on('keydown-T', this.drink, this)
-    this.input.keyboard!.on('keydown-E', this.use)
+    this.input.keyboard!.on('keydown', visit.press)
     this.resize()
     this.cameras.main.fadeIn(200)
     this.scale.on(Scale.Events.RESIZE, this.resize, this)
     this.events.once(Scenes.Events.SHUTDOWN, () => {
       this.input.keyboard?.off('keydown-SPACE', this.jump, this)
-      this.input.keyboard?.off('keydown-E', this.look)
+      this.input.keyboard?.off('keydown', visit.press)
       this.shopping.browse(null)
-      this.input.keyboard?.off('keydown-E', this.pet, this)
-      this.input.keyboard?.off('keydown-E', this.useTaproom, this)
-      this.input.keyboard?.off('keydown-T', this.drink, this)
       this.taproom?.close()
-      this.input.keyboard?.off('keydown-E', this.use)
       this.scale.off(Scale.Events.RESIZE, this.resize, this)
       this.store.clear()
       this.taken.clear()
@@ -233,19 +227,6 @@ export class HouseScene extends Scene {
         once: (key, draw) => this.once(key, draw),
       },
     )
-  }
-
-  /** Does the first thing that can be done here in the brewery. */
-  private useTaproom() {
-    this.taproom
-      ?.actions()
-      .find(({ button }) => button === 'A')
-      ?.run()
-  }
-
-  private drink() {
-    if (this.cellar.holds() && this.taproom && !this.cellar.brewing.busy)
-      this.cellar.drink()
   }
 
   /** The names of all in the brewery, above their heads. */

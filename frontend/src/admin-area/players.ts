@@ -51,7 +51,12 @@ export const showPlayers: Page = (place) => {
     }),
     total = h('p', { className: 'total', role: 'status' }),
     list = h('ul', { className: 'players' }),
-    more = button('Mehr zeigen', () => load(list.childElementCount), 'plain')
+    more = button(
+      'down',
+      'Mehr zeigen',
+      () => load(list.childElementCount),
+      'plain',
+    )
   more.hidden = true
   place.append(
     h('div', { className: 'filters' }, search, role, state, order),
@@ -155,7 +160,7 @@ function openPlayer(user: User, changed: () => void) {
         'header',
         {},
         h('div', {}, h('h2', {}, user.name), tags(user)),
-        button('Schließen', () => it.close(), 'plain'),
+        button('cross', 'Schließen', () => it.close(), 'plain'),
       ),
       h(
         'dl',
@@ -199,6 +204,7 @@ function openPlayer(user: User, changed: () => void) {
             : 'Wirft den Spieler sofort aus dem Dorf. Anmelden geht dann nicht mehr. Der Spielstand bleibt.',
         ),
         button(
+          user.blocked ? 'check' : 'lock',
           user.blocked ? 'Entsperren' : 'Sperren',
           (from) =>
             change(
@@ -220,6 +226,7 @@ function openPlayer(user: User, changed: () => void) {
       )
     const mute = (label: string, minutes: number) =>
       button(
+        minutes ? 'mute' : 'chat',
         label,
         (from) =>
           change(
@@ -275,7 +282,11 @@ function openPlayer(user: User, changed: () => void) {
         },
         `${user.name} ist jetzt ${ROLES[role.value as Role]}.`,
       )
-    const rename = h('button', { className: 'plain' }, 'Umbenennen')
+    const rename = h(
+      'button',
+      { className: 'plain', 'data-icon': 'pencil' },
+      'Umbenennen',
+    )
     const secret = h('p', { className: 'secret', role: 'status' })
     secret.hidden = true
     return [
@@ -324,13 +335,14 @@ function openPlayer(user: User, changed: () => void) {
           { className: 'row' },
           user.confirmed &&
             session.mail &&
-            button('E-Mail schreiben', () => {
+            button('mail', 'E-Mail schreiben', () => {
               it.close()
               openLetterTo(user)
             }),
           user.confirmed &&
             session.mail &&
             button(
+              'send',
               'Passwort-Link schicken',
               (from) =>
                 attempt(
@@ -341,6 +353,7 @@ function openPlayer(user: User, changed: () => void) {
               'plain',
             ),
           button(
+            'eye',
             'Neues Passwort anzeigen',
             async (from) => {
               if (
@@ -348,6 +361,7 @@ function openPlayer(user: User, changed: () => void) {
                   'Neues Passwort setzen?',
                   `Das alte Passwort von ${user.name} gilt dann nicht mehr, und alle Geräte werden abgemeldet.`,
                   'Neues Passwort setzen',
+                  'key',
                 )
               )
                 await attempt(from, async () => {
@@ -364,6 +378,7 @@ function openPlayer(user: User, changed: () => void) {
           ),
           user.devices > 0 &&
             button(
+              'logout',
               'Überall abmelden',
               (from) =>
                 change(
@@ -388,6 +403,7 @@ function openPlayer(user: User, changed: () => void) {
         h('h3', {}, 'Löschen'),
         h('p', {}, 'Konto und Spielstand sind danach endgültig weg.'),
         button(
+          'trash',
           'Konto löschen',
           async (from) => {
             if (

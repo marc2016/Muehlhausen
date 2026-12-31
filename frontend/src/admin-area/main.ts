@@ -1,4 +1,5 @@
 import '@fontsource/press-start-2p'
+import '../icons.css'
 import './admin.css'
 
 import {
@@ -23,18 +24,32 @@ import { showVillage } from './village'
 /** Fills the page. What it returns is called when the page is left. */
 export type Page = (place: HTMLElement) => void | (() => void)
 
-const PAGES: Record<string, { title: string; role: Role; show: Page }> = {
-  start: { title: 'Start', role: 'moderator', show: showOverview },
-  spieler: { title: 'Spieler', role: 'moderator', show: showPlayers },
-  mails: { title: 'E-Mails', role: 'admin', show: showMails },
-  dorf: { title: 'Dorf', role: 'admin', show: showVillage },
-  notizen: { title: 'Notizen', role: 'admin', show: showNotes },
+const PAGES: Record<
+  string,
+  { title: string; icon: string; role: Role; show: Page }
+> = {
+  start: {
+    title: 'Start',
+    icon: 'clock',
+    role: 'moderator',
+    show: showOverview,
+  },
+  spieler: {
+    title: 'Spieler',
+    icon: 'person',
+    role: 'moderator',
+    show: showPlayers,
+  },
+  mails: { title: 'E-Mails', icon: 'mail', role: 'admin', show: showMails },
+  dorf: { title: 'Dorf', icon: 'tent', role: 'admin', show: showVillage },
+  notizen: { title: 'Notizen', icon: 'note', role: 'admin', show: showNotes },
   einstellungen: {
     title: 'Einstellungen',
+    icon: 'gear',
     role: 'admin',
     show: showSettings,
   },
-  protokoll: { title: 'Protokoll', role: 'admin', show: showLog },
+  protokoll: { title: 'Protokoll', icon: 'menu', role: 'admin', show: showLog },
 }
 
 const app = document.querySelector<HTMLElement>('#app')!
@@ -61,6 +76,7 @@ function door(title: string, ...content: (HTMLElement | false)[]) {
 
 const leave = () =>
   button(
+    'logout',
     'Abmelden',
     (it) =>
       attempt(it, async () => {
@@ -83,7 +99,7 @@ function showSignIn() {
       autocomplete: 'current-password',
       required: true,
     }),
-    send = h('button', {}, 'Anmelden')
+    send = h('button', { 'data-icon': 'login' }, 'Anmelden')
   door(
     'Admin-Bereich',
     h(
@@ -103,6 +119,7 @@ function showSignIn() {
     ),
     canUsePasskeys() &&
       button(
+        'key',
         'Mit Passkey anmelden',
         (it) =>
           attempt(it, async () => {
@@ -127,7 +144,7 @@ function showCode() {
       autocomplete: 'off',
       required: true,
     }),
-    send = h('button', {}, 'Admin werden')
+    send = h('button', { 'data-icon': 'shield' }, 'Admin werden')
   door(
     'Nur für Admins',
     h(
@@ -166,10 +183,17 @@ function showFrame() {
     ),
     title = h('h1', { tabIndex: -1 }),
     content = h('div', { className: 'content' }),
-    links = allowed.map(([id, page]) => h('a', { href: `#${id}` }, page.title)),
+    links = allowed.map(([id, page]) =>
+      h('a', { href: `#${id}`, 'data-icon': page.icon }, page.title),
+    ),
     menu = h(
       'button',
-      { type: 'button', className: 'menu', 'aria-expanded': 'false' },
+      {
+        type: 'button',
+        className: 'menu',
+        'aria-expanded': 'false',
+        'data-icon': 'menu',
+      },
       'Menü',
     ),
     side = h(
@@ -222,7 +246,7 @@ async function start() {
     door(
       'Server nicht erreichbar',
       h('p', {}, 'Der Admin-Bereich braucht den Server des Spiels.'),
-      button('Noch einmal versuchen', () => start()),
+      button('again', 'Noch einmal versuchen', () => start()),
     )
   else if (!session.account) showSignIn()
   else if (session.account.role === 'player') showCode()
