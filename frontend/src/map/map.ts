@@ -17,6 +17,7 @@ import {
   disc,
   outline,
   SEASONS,
+  streetLamp,
   tree,
   christmasTree,
   litFir,
@@ -1800,15 +1801,7 @@ export class GameMap {
       })
     return this.sprite(kind, () => {
       if (kind === 'street_lamp') {
-        const [c, g] = mk(11, 38)
-        R(g, 4, 12, 3, 24, '#3a4454')
-        R(g, 4, 12, 1, 24, '#6a7890')
-        R(g, 2, 35, 7, 3, '#3a4454')
-        R(g, 2, 3, 7, 9, '#3a4454')
-        R(g, 3, 4, 5, 7, '#cfe0e4')
-        R(g, 1, 2, 9, 2, sn ? '#fff' : '#566276')
-        R(g, 4, 0, 3, 2, '#566276')
-        return { c: outline(c, '#1c2230'), dx: 6 }
+        return { c: streetLamp(sn), dx: 6 }
       }
       if (kind === 'bench') {
         const [c, g] = mk(30, 16)

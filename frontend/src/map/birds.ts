@@ -17,7 +17,7 @@ import { EYE, type Point, Wild } from './wild'
 
 /** The colours of a bird: back, wing, belly, head, beak. */
 type Feathers = [string, string, string, string, string]
-type Pose = 'stand' | 'peck' | 'up' | 'down'
+export type Pose = 'stand' | 'peck' | 'up' | 'down'
 /** Paints a rectangle whose size is given for a sparrow. */
 type Rect = (x: number, y: number, w: number, h: number, c: string) => void
 

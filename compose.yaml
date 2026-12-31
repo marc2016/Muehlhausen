@@ -31,6 +31,14 @@ services:
       MUEHLHAUSEN_ADMIN_CODE: ${MUEHLHAUSEN_ADMIN_CODE:-}
       # How many players can be in the village at once.
       MUEHLHAUSEN_MAX_PLAYERS: ${MUEHLHAUSEN_MAX_PLAYERS:-50}
+      # For mails; without them, there are none.
+      MUEHLHAUSEN_PUBLIC_URL: ${MUEHLHAUSEN_PUBLIC_URL:-}
+      MUEHLHAUSEN_MAIL_HOST: ${MUEHLHAUSEN_MAIL_HOST:-}
+      MUEHLHAUSEN_MAIL_PORT: ${MUEHLHAUSEN_MAIL_PORT:-587}
+      MUEHLHAUSEN_MAIL_TLS: ${MUEHLHAUSEN_MAIL_TLS:-true}
+      MUEHLHAUSEN_MAIL_USER: ${MUEHLHAUSEN_MAIL_USER:-}
+      MUEHLHAUSEN_MAIL_PASSWORD: ${MUEHLHAUSEN_MAIL_PASSWORD:-}
+      MUEHLHAUSEN_MAIL_FROM: ${MUEHLHAUSEN_MAIL_FROM:-}
 
   # Browsers talk to this container only; it forwards the API to `backend`.
   frontend:

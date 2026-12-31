@@ -126,7 +126,7 @@ export class Hare extends Wild {
   }
 }
 
-function hare(g: Ctx, pose: 'long' | 'short' | 'up' | 'sit') {
+export function hare(g: Ctx, pose: 'long' | 'short' | 'up' | 'sit') {
   const m = '#a98258',
     d = '#7f5e3d',
     b = '#eadcc4'
@@ -386,7 +386,7 @@ export class Squirrel extends Wild {
   }
 }
 
-function squirrel(g: Ctx, pose: 'climb' | 'run' | 'leap' | 'sit') {
+export function squirrel(g: Ctx, pose: 'climb' | 'run' | 'leap' | 'sit') {
   const m = '#b5562a',
     d = '#8a3d1c',
     b = '#f4e6d2'

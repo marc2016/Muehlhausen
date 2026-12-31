@@ -76,6 +76,11 @@ check "$asset may be cached for a year" "$(header Cache-Control)" "public, max-a
 if [[ -n "${SMOKE_VERSION:-}" ]]; then
   check "the game has version $SMOKE_VERSION" "$(grep -cF "$SMOKE_VERSION" "$work/body" | sed 's/^[1-9].*/yes/')" "yes"
 fi
+for page in admin konto; do
+  check "/$page/ answers 200" "$(status "/$page/")" "200"
+  check "/$page answers 200 too" "$(status "/$page")" "200"
+  check "/$page must be revalidated" "$(header Cache-Control)" "no-cache"
+done
 check "a missing file answers 404" "$(status /assets/missing.js)" "404"
 
 echo "API through the frontend"
@@ -86,10 +91,11 @@ if [[ -n "${SMOKE_VERSION:-}" ]]; then
 fi
 check "an unknown API path answers 404" "$(status /api/unknown)" "404"
 check "/api/notes refuses who is no admin" "$(status /api/notes)" "403"
+check "/api/admin/overview refuses who is not signed in" "$(status /api/admin/overview)" "401"
 check "/healthz answers 200" "$(status /healthz)" "200"
 player=(curl --silent --noproxy 127.0.0.1 --max-time 15 --cookie "$work/cookies" --cookie-jar "$work/cookies")
 check "a player can register" "$("${player[@]}" -H 'Content-Type: application/json' \
-  -d '{"name":"Smoke","password":"smoke-test"}' -o /dev/null -w '%{http_code}' "$base/api/account")" "200"
+  -d '{"name":"Smoke","password":"smoke-test","address":"smoke@example.org"}' -o /dev/null -w '%{http_code}' "$base/api/account")" "200"
 play=(-H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13'
   -H 'Sec-WebSocket-Key: bXVlaGxoYXVzZW4tdGVzdA==' "$base/api/play")
 check "/api/play refuses who is not signed in" \
