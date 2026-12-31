@@ -59,6 +59,9 @@ It runs on computers and phones. On touch screens a joystick and buttons appear.
 | H, L                     | horn, blue lights                                                                  |
 | Mouse wheel, + and -     | zoom                                                                               |
 
+In the options of the phone, players on a computer can choose tank controls for vehicles:
+then W and S drive forwards and backwards, and A and D steer as seen from the driver.
+
 ## Install it on your own server
 
 You need a server with Docker and Compose. In a terminal on it:
