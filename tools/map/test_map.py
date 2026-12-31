@@ -91,6 +91,24 @@ class MapTest(unittest.TestCase):
         self.assertEqual(field[59, 21], 255)  # In the rectangle around the way, but far from it
         self.assertAlmostEqual((field[40, 44] - 128) / 20, 4 / math.sqrt(2) - 1, delta=0.1)
 
+    def test_houses_have_bins_and_decoration_that_leave_the_ways_free(self):
+        world, ground, walks = self.map["world"], self.map["ground"], np.array(Image.open(build_map.OUT / "walks.png")).astype(int)
+        wide = {"bins": 4, "bins_three": 3, "bins_two": 2, "bin_shed": 4}
+        bins = [t for t in world["things"] if t[0] in wide]
+        houses = [b for b in world["buildings"] if b["form"] == "haus" and not b.get("wing")]
+        served = [b for b in houses if any(b["x"] - 6 < t[1] < b["x"] + b["w"] + 6 and b["y"] - 3 < t[2] < b["y"] + b["h"] + 3 for t in bins)]
+        self.assertGreater(len(served), len(houses) * 0.7)
+        decoration = [t for t in world["things"] if t[0] in build_map.DECORATION]
+        self.assertEqual(set(build_map.DECORATION), {t[0] for t in decoration})
+        doors = [(b["x"] + d, b["y"] + b["h"]) for b in houses for d in build_map.doors_of(b)]
+        for t in bins + decoration:
+            half = (wide.get(t[0]) or build_map.DECORATION[t[0]][1]) / 2
+            for x in np.arange(t[1] - half + 0.1, t[1] + half, 0.5):
+                spot = int(t[2] - 0.1), int(x)
+                self.assertNotIn(int(ground[spot]), build_map.ROAD | {build_map.G["sidewalk"], build_map.G["path"], build_map.G["water"]}, t)
+                self.assertGreater(walks[spot], 128, t)  # Neither on a path to a door nor on a drive
+            self.assertFalse([d for d in doors if abs(d[0] - t[1]) < half + 0.5 and 0 < t[2] - d[1] < 2], t)
+
     def test_garages_and_gardens_are_on_the_right_side(self):
         world, taken = self.map["world"], self.map["taken"]
         # South of Heggeweg all drives lead north to the street; the aerial images show gardens in the south.

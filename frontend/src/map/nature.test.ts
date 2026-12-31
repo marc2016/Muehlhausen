@@ -389,3 +389,29 @@ test('insects fly in the warm seasons only and stay near their places', () => {
   expect(live('sommer', true)).toEqual(new Set(['firefly']))
   expect(live('herbst', true).size).toBe(0)
 })
+
+test('small things stand in beds, and no plant hides them', () => {
+  const at = (kind: string) =>
+      country('grass', 'sommer', {
+        buildings: [house],
+        barriers: [50, 53, 56].map((x) => [
+          'fence',
+          [
+            [x, 36],
+            [x, 54],
+          ],
+        ]),
+        things: [[kind, 57.2, 45]],
+      }),
+    beds = (map: GameMap) =>
+      Array.from({ length: 60 }, (_, i) => map.beds.bed(57.2 * M, 330 + i))
+  expect(beds(at('gnome'))).toEqual(beds(at('bush')))
+  expect(
+    plants(at('gnome')).filter(
+      ({ x, y }) =>
+        Math.abs(x - 57.2 * M) < 9 && y > 45 * M - 3 && y < 45 * M + 15,
+    ),
+  ).toEqual([])
+  // A garden lantern shines at night.
+  expect(at('lantern').lamps(400, 300, 200, 100)).toHaveLength(1)
+})
