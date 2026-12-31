@@ -90,6 +90,10 @@ Accounts, saved games and notes are in a PostgreSQL database. The backend finds 
 Players register with a name and a password and sign in before they play. A browser that
 finds no server, such as that of the preview, plays without an account.
 
+Whoever has no figure yet builds one before the map opens: hair, face, clothes, hat and
+scarf. The bag has a button to change it. The server keeps it with the account and shows it
+to everybody.
+
 | Role      | May also                                                                                  |
 | --------- | ----------------------------------------------------------------------------------------- |
 | Player    |                                                                                           |

@@ -4,11 +4,13 @@ import { session } from './account/account'
 import { closeAccount, wantsAdmin } from './account/panel'
 import { createAdminMenu } from './admin/menu'
 import { timePart } from './admin/time'
+import { closeBuilder } from './avatar/builder'
+import { own } from './avatar/own'
 import { direction, held, type Keys, walkKeys } from './controls'
 import { meter } from './debug/meter'
 import { createDebug, type Debug } from './debug/panel'
 import type { Visit } from './HouseScene'
-import { type Canvas, type Look, P, person, SEASONS } from './map/art'
+import { type Canvas, type Look, SEASONS } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
 import { type Moment, VillageClock } from './map/calendar'
 import { bubble } from './map/creatures'
@@ -19,6 +21,7 @@ import { Life, SAID } from './map/life'
 import { CHUNK, GameMap, type Item, M, type World } from './map/map'
 import type { Sign } from './map/minimap'
 import { fits, type Walker, walk } from './map/player'
+import { pose } from './map/poses'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
 import { Snow, snowfall } from './map/snow'
@@ -29,7 +32,7 @@ import { PX, type Zoom, zooms } from './map/zoom'
 import { FACING } from './notes/note'
 import { createNotes } from './notes/panel'
 import { Connection } from './online/connection'
-import { type Guest, lookOf, Others } from './online/others'
+import { type Guest, Others } from './online/others'
 import { pedals } from './pad/pedals'
 import { Play } from './play/play'
 import { Ears, HORNS } from './sound/ears'
@@ -124,7 +127,6 @@ export class MapScene extends Scene {
   private readonly things = new Map<object, Shown>()
   /** Animals, passers-by and what they say. */
   private readonly living = new Map<object, Shown>()
-  private readonly poses = new Map<string, Canvas>()
   private figure!: Shown
   private overview!: Shown
   private keys!: Keys
@@ -204,7 +206,7 @@ export class MapScene extends Scene {
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
     this.play = new Play(this.map, this.man)
     this.store = new TextureStore(this.textures)
-    this.figure = this.show(this.picture(P.du, this.man), 0, 0)
+    this.figure = this.show(this.picture(own.look, this.man), 0, 0)
     for (const d of this.map.bridge()) this.showItem(d)
     this.current = this.add.graphics().setDepth(-0.5)
     this.showOverview()
@@ -255,6 +257,7 @@ export class MapScene extends Scene {
           this.clock.hear(news)
           this.nextLook = 0
         },
+        (looks) => this.others.dress(looks),
       )
     if (wantsAdmin()) this.play.account()
     this.removeNotes = createNotes(
@@ -305,7 +308,8 @@ export class MapScene extends Scene {
     )
     this.ears.rail(this.trains, this.man)
     this.online?.send({ ...this.man, ride: this.fleet.ride })
-    this.drawFigure(this.figure, P.du, this.man)
+    this.drawFigure(this.figure, own.look, this.man)
+    this.fleet.wear(own.look)
     this.figure.image.setVisible(!this.fleet.driven)
     this.walkers = this.others.at(performance.now())
     this.drawGuests()
@@ -865,16 +869,12 @@ export class MapScene extends Scene {
   }
 
   private picture(look: Look, man: Walker) {
-    const f = Math.floor(man.step) % 4,
-      sitting = !!seatAt(this.map.seats, man.x, man.y),
-      key = `${Object.values(look).join()}${sitting ? 'sitting' : `${man.side}${f}`}`
-    let c = this.poses.get(key)
-    if (!c)
-      this.poses.set(
-        key,
-        (c = person(look, sitting ? 0 : man.side, sitting ? 0 : f, sitting)),
-      )
-    return c
+    return pose(
+      look,
+      man.side,
+      Math.floor(man.step) % 4,
+      !!seatAt(this.map.seats, man.x, man.y),
+    )
   }
 
   private drawFigure(figure: Shown, look: Look, man: Walker) {
@@ -902,6 +902,7 @@ export class MapScene extends Scene {
   /** Draws the other players and takes those who left out of the scene. */
   private drawGuests() {
     const { walkers } = this,
+      lookOf = (id: number) => this.others.look(id),
       seated = this.fleet.lend(walkers, lookOf)
     this.seated = seated
     for (const [id, man] of walkers) {
@@ -1165,6 +1166,7 @@ export class MapScene extends Scene {
     this.debug = undefined
     this.dark.remove()
     closeAccount()
+    closeBuilder()
     this.input.keyboard?.off('keydown', this.zoomKey, this)
     this.input.off('wheel', this.zoomWheel, this)
     this.hud?.remove()

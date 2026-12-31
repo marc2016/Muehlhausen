@@ -1,5 +1,7 @@
 import { session } from '../account/account'
 import { openAccount } from '../account/panel'
+import { openBuilder } from '../avatar/builder'
+import { undress } from '../avatar/own'
 import { seatAt } from '../map/bench'
 import { type GameMap, type Item, M } from '../map/map'
 import { fits, type Walker } from '../map/player'
@@ -51,6 +53,7 @@ export class Play {
       giveBack: () => this.giveBack(),
       open: (code) => this.open(code),
       account: () => this.account(),
+      avatar: () => openBuilder('Abbrechen'),
     })
     this.resume()
     void this.saves.refresh().then((newer) => {
@@ -287,7 +290,10 @@ export class Play {
             'Dein Spielstand ist noch nicht gespeichert. Bitte versuche es gleich noch einmal.',
           )
       },
-      end: () => this.saves.end(),
+      end: () => {
+        this.saves.end()
+        undress()
+      },
     })
   }
 }
