@@ -42,9 +42,9 @@ class Village extends TextWebSocketHandler {
         }
     }
 
-    /** What a player drives, and the trailer behind it. The games know what the numbers stand for. */
+    /** What a player drives, whether its blue lights are on, and the trailer behind it. The games know what the numbers stand for. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Ride(Integer vehicle, Double angle, Integer trailer, Double trailerAngle) {
+    record Ride(Integer vehicle, Double angle, Boolean blue, Integer trailer, Double trailerAngle) {
 
         boolean valid() {
             return vehicle != null && isNumber(vehicle) && angle != null && isAngle(angle)

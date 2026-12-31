@@ -25,6 +25,8 @@ export const MATERIALS: Record<string, Tones> = {
   black: ['#4a4854', '#34323c', '#26242c'],
   lamp: ['#fff6cf', '#ffe695', '#e8c566'],
   rear: ['#ee6a4a', '#d2342c', '#9c221f'],
+  white: ['#ffffff', '#ecece4', '#bfc3c4'],
+  shade: ['#b4b8c0', '#8f949e', '#737883'],
   plate: ['#ffffff', '#f4f4ee', '#d5d5cc'],
   shirt: ['#ee7a60', '#e0563f', '#b03f2e'],
   locks: ['#9c5529', '#8a4a24', '#6c3719'],
