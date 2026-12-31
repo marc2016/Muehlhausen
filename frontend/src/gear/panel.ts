@@ -1,0 +1,110 @@
+import type { Canvas } from '../map/art'
+import { type Thing, picture } from '../play/things'
+import type { Album, Photo } from './album'
+import { CATCHES, type Catch } from './catches'
+import { type Device, DEVICES, NAMES } from './gear'
+import { icon } from './look'
+
+/** Copies a picture, because the same one may be shown in several places. */
+export function copy(from: Canvas, scale: number): HTMLCanvasElement {
+  const to = document.createElement('canvas')
+  to.width = from.width
+  to.height = from.height
+  to.getContext('2d')!.drawImage(from, 0, 0)
+  to.className = 'play-icon'
+  to.style.width = `${from.width * scale}px`
+  to.setAttribute('aria-hidden', 'true')
+  return to
+}
+
+/** The devices in the bag, one of which is in hand. */
+export function deviceButtons(
+  held: Device | null,
+  take: (device: Device | null) => void,
+): HTMLElement[] {
+  return DEVICES.map((device) => {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.setAttribute('aria-pressed', String(device === held))
+    button.append(copy(icon(device), 1), NAMES[device])
+    button.onclick = () => take(device === held ? null : device)
+    return button
+  })
+}
+
+/** What was caught, and what is still unknown. */
+export function catchRows(caught: Partial<Record<Catch, number>>) {
+  return (Object.keys(CATCHES) as Catch[]).map((name) => {
+    const row = document.createElement('li'),
+      text = document.createElement('span'),
+      thing: Thing = CATCHES[name],
+      count = caught[name]
+    row.classList.toggle('play-unknown', !count)
+    text.textContent = count ? `${thing.name} ${count}` : '???'
+    row.append(copy(picture(thing), 1.5), text)
+    return row
+  })
+}
+
+const day = (at: number) =>
+  new Date(at).toLocaleDateString('de-DE', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    // The clock of the village keeps the local time in the UTC fields.
+    timeZone: 'UTC',
+  })
+
+/** The small pictures of the album; a tap shows one in large. */
+export function albumButtons(album: Album, changed: () => void) {
+  return album.photos.map((photo) => {
+    const button = document.createElement('button'),
+      image = new Image()
+    button.type = 'button'
+    image.src = photo.src
+    image.alt = `${photo.text}, ${day(photo.at)}`
+    button.append(image)
+    button.onclick = () =>
+      show(photo, () => {
+        album.remove(photo)
+        changed()
+      })
+    return button
+  })
+}
+
+function show(photo: Photo, remove: () => void) {
+  const dialog = document.createElement('dialog'),
+    image = new Image(),
+    text = document.createElement('p'),
+    row = document.createElement('div'),
+    save = document.createElement('a')
+  dialog.className = 'photo'
+  image.src = photo.src
+  image.alt = photo.text
+  text.textContent = `${photo.text}, ${day(photo.at)}`
+  save.href = photo.src
+  save.download = `muehlhausen-${new Date(photo.at).toISOString().slice(0, 10)}.jpg`
+  save.textContent = 'Speichern'
+  const button = (label: string, run: () => void) => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.textContent = label
+    b.onclick = () => {
+      run()
+      dialog.close()
+    }
+    return b
+  }
+  row.append(
+    save,
+    button('Löschen', remove),
+    button('Schließen', () => {}),
+  )
+  dialog.append(image, text, row)
+  dialog.onclose = () => dialog.remove()
+  // The keys are for the picture now, not for the game behind it.
+  dialog.addEventListener('keydown', (event) => event.stopPropagation())
+  document.body.append(dialog)
+  dialog.showModal()
+}
