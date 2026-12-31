@@ -20,7 +20,7 @@ test('a snowball is formed with the torch still in hand, and thrown', async ({
   )
   await start(page, WINTER)
   const button = page.locator('.pad-l2')
-  await expect(button).toHaveText(/Schneeball/)
+  await expect(button).toHaveText(/Schnee/)
   await button.tap()
   await expect(button).toHaveText(/Werfen/)
   await page.waitForTimeout(600)
@@ -35,5 +35,5 @@ test('a snowball is formed with the torch still in hand, and thrown', async ({
 
 test('in summer there is nothing to form', async ({ page }) => {
   await start(page)
-  await expect(page.locator('.pad-l2')).not.toHaveText(/Schneeball/)
+  await expect(page.locator('.pad-l2')).not.toHaveText(/Schnee/)
 })

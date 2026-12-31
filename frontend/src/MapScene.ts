@@ -221,7 +221,7 @@ const LIVED_IN = '. F: nach hinten ins Wohnmobil gehen. H: hupen'
 /** From so many units away the saw of somebody else is heard. */
 const FAR_SAW = 400
 /** What the button for the device says when empty hands reach into the snow. */
-const FORM_ONE = 'Schneeball'
+const FORM_ONE = 'Schnee'
 /** How the button for a jump on foot looks; the space bar does the same. */
 const JUMP = { label: 'Springen', button: 'B', elsewhere: true } as const
 const WHEEL_KEYS = 'W und S vor und zurück, A und D lenken'

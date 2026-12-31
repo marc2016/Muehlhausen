@@ -86,7 +86,7 @@ const ICONS: Record<string, string> = {
   Schießen: 'ball',
   Schippen: 'shovel',
   Schlafen: 'moon',
-  Schneeball: 'snow',
+  Schnee: 'snow',
   Schneemann: 'snow',
   Schlagen: 'axe',
   Senken: 'down',
