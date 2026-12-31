@@ -1904,6 +1904,66 @@ def stork_nest(ground, taken, things, barriers, start):
             return
 
 
+@lru_cache
+def station():
+    """The station at the level crossing, which was drawn by hand."""
+    return json.loads((HERE / "source" / "station.json").read_text())
+
+
+def platforms(tracks):
+    """Each platform as the two ends of the middle of its track, its side of it and its depth."""
+    out = []
+    for p in station()["platforms"]:
+        line = LineString(tracks[p["track"]])
+        ends = [line.intersection(LineString([(x, 0), (x, HEIGHT)])) for x in (p["from"], p["to"])]
+        out.append([*[round(v, 2) for q in ends for v in (q.x, q.y)], -1 if p["track"] == 0 else 1, p["depth"]])
+    return out
+
+
+def open_station(tracks, edges, slabs, buildings, barriers, places, things):
+    """Put the station on the finished map, so that nothing else in the village moves."""
+    plan, built = station(), platforms(tracks)
+    # What the renderer paints as a platform begins a little beside the track.
+    decks = []
+    for x0, y0, x1, y1, side, depth in built:
+        near = 2.6 if side < 0 else 1.4
+        decks.append(shapely.Polygon([(x0, y0 + side * near), (x1, y1 + side * near), (x1, y1 + side * (near + depth)), (x0, y0 + side * (near + depth))]))
+    x0, y0, x1, y1 = built[0][:4]
+    # The square ends where the bed of the railway begins, also between the platform and the street.
+    fall = (y1 - y0) / (x1 - x0)
+    bed = shapely.Polygon([(x0 - 9, 0), (x1 + 40, 0), (x1 + 40, y1 + 40 * fall - 3), (x0 - 9, y0 - 9 * fall - 3)])
+    square = shapely.box(*plan["square"]).intersection(bed)
+    road = shapely.box(*plan["road"])
+    paved = [(square, 0), (LineString(plan["way"]), 1.5)] + [(shapely.box(*b), 0) for b in plan["bus_bays"]] + [(d, 0) for d in decks]
+    slabs[:] = np.minimum(slabs, edge_field(paved))
+    edges[..., 1] = np.minimum(edges[..., 1], edge_field([(road, 0)]))
+
+    # The wall against the noise makes room for the southern platform.
+    wall, south = plan["wall"], LineString(tracks[1])
+    line = [(x, south.intersection(LineString([(x, 0), (x, HEIGHT)])).y) for x in range(wall["from"], wall["to"])]
+    moved = []
+    for kind, run in barriers:
+        if kind == "noise":
+            for q in run:
+                if wall["from"] < q[0] < wall["to"]:
+                    y = float(np.interp(q[0], *zip(*line)))
+                    if 0 < q[1] - y < wall["beside"]:
+                        q[1] = round(max(q[1], y + min(wall["beside"], 4.2 + (q[0] - wall["from"]) / 2)), 1)
+                        moved.append(tuple(q))
+    b = plan["building"]
+    house = box_of(b["x"], b["y"], b["w"], b["h"])
+    area = unary_union([g.buffer(room + 0.8) for g, room in paved] + [road.buffer(1), house.buffer(1), LineString(moved).buffer(1)]
+                       # Trees in front would hide the station.
+                       + [shapely.box(plan["square"][0], b["y"] - 9, plan["square"][2], plan["square"][3]).intersection(bed)]
+                       + [Point(t[1], t[2]).buffer(1.5) for t in plan["things"]])
+    things[:] = [t for t in things if not area.contains(Point(t[1], t[2]))]
+    things += plan["things"]
+    things.sort(key=lambda t: (t[2], t[1]))
+    buildings.append(dict(b))
+    places.append(plan["place"])
+    return built
+
+
 def solar_field():
     """The panels beside the motorway, in the rows of the data."""
     out = []
@@ -1993,6 +2053,8 @@ def build():
             if p["class"] == "tertiary":
                 through.append(points(line))
     tracks = [points(line) for g, _ in rails for line in getattr(g.intersection(frame), "geoms", [g.intersection(frame)])]
+    tracks = sorted(tracks, key=lambda t: abs(t[0][0] - t[-1][0]) < WIDTH)  # through tracks first
+    decks = open_station(tracks, edges, slabs, buildings, barriers, places, things)
     gullies, covers = drains(roads), manholes(roads, zebras, rails)
     closures, works, guards = close(edges, slabs, roads, things, barriers, gullies, covers)
     closures.append(east()["closure"])
@@ -2000,7 +2062,7 @@ def build():
     guards += east()["guards"]
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
-        "start": {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": sorted(tracks, key=lambda t: abs(t[0][0] - t[-1][0]) < WIDTH), "railBridges": bridges,
+        "start": {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "railBridges": bridges, "platforms": decks, "gates": station()["gates"],
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
         "mainRoads": main, "throughRoads": through, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]],

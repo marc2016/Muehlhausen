@@ -21,6 +21,62 @@ const train = (wagons: Wagon[], speed: number): Train => ({
 const REGIO = train(PASSENGER, 240),
   GOODS = train(FREIGHT, 160)
 
+/** So many seconds the regional train stands at the station. */
+export const STAND = 14
+/** It slows down and speeds up by so many units per second, each second. */
+const BRAKE = 40
+
+/**
+ * How a train gets along its track: at an even speed, with a stop wherever its
+ * front reaches one of `stops`, in order. Both functions only depend on the
+ * time, so all players see the same.
+ */
+export class Run {
+  private readonly speed: number
+  private readonly stops: number[]
+  /** So long it brakes, and so far it gets meanwhile. */
+  private readonly slow: number
+  private readonly way: number
+
+  constructor(speed: number, stops: number[] = []) {
+    this.speed = speed
+    this.stops = stops
+    this.slow = speed / BRAKE
+    this.way = (speed * this.slow) / 2
+  }
+
+  /** How far its front has come so many seconds after the start. */
+  head(seconds: number): number {
+    const { speed, slow } = this
+    let even = seconds
+    for (const stop of this.stops) {
+      const t = even - stop / speed + slow / 2,
+        on = t - slow - STAND
+      if (t <= 0) break
+      if (t < slow) return stop - (BRAKE * (slow - t) ** 2) / 2
+      if (on <= 0) return stop
+      if (on < slow) return stop + (BRAKE * on ** 2) / 2
+      even -= slow + STAND
+    }
+    return even * speed
+  }
+
+  /** When its front reaches a place on the track, or leaves it at a stop. */
+  time(head: number): number {
+    const { speed, slow, way } = this
+    let late = 0
+    for (const stop of this.stops) {
+      const there = late + stop / speed + slow / 2
+      if (head <= stop - way) break
+      if (head < stop) return there - Math.sqrt((2 * (stop - head)) / BRAKE)
+      if (head < stop + way)
+        return there + STAND + Math.sqrt((2 * (head - stop)) / BRAKE)
+      late += slow + STAND
+    }
+    return late + head / speed
+  }
+}
+
 /** After so many seconds the timetable begins again. */
 export const PERIOD = 240
 /** When which train starts on which track. */
@@ -121,6 +177,10 @@ interface Running {
   /** Where its head is on the map. */
   x: number
   y: number
+  /** Where its front will be after so many more seconds. */
+  soon: (seconds: number) => number
+  /** From 0, standing, to 1 at full speed. */
+  pace: number
   warned: boolean
 }
 
@@ -201,6 +261,8 @@ export class Trains {
   private readonly tracks: Track[]
   /** Where streets cross each track on the level, along it. */
   private readonly crossings: number[][]
+  /** How each train of the timetable gets along. */
+  private readonly runs: Run[]
   private readonly pictures = new Map<string, Picture>()
   /** The identity of each wagon for the scene. */
   private readonly ids = new Map<string, object>()
@@ -210,6 +272,19 @@ export class Trains {
     // The two through tracks come first, then sidings without trains.
     this.tracks = map.world.rails.slice(0, 2).map((line) => new Track(line))
     this.crossings = this.tracks.map((track) => this.crossed(track))
+    this.runs = TIMETABLE.map(({ train, track: n }) => {
+      const track = this.tracks[n]
+      if (!track || train !== REGIO) return new Run(train.speed)
+      // The middle of the train stops at the middle of each platform of its track.
+      const stops = (map.world.platforms ?? [])
+        .map(([x0, y0, x1, y1]) =>
+          track.locate(((x0 + x1) / 2) * M, ((y0 + y1) / 2) * M),
+        )
+        .filter(({ far }) => far < M)
+        .map(({ at }) => at + train.long / 2)
+        .sort((a, b) => a - b)
+      return new Run(train.speed, stops)
+    })
   }
 
   /** `time` is in seconds and the same for all players. */
@@ -223,22 +298,35 @@ export class Trains {
       const track = this.tracks[n]
       if (!track) continue
       const round = Math.floor((time - at) / PERIOD),
-        head = (time - at - round * PERIOD) * train.speed
+        since = time - at - round * PERIOD,
+        soon = (seconds: number) => this.runs[i].head(since + seconds),
+        head = soon(0)
       if (head - train.long > track.long) continue
       const key = `${i},${round}`,
         last = before.get(key),
+        pace = (soon(0.05) - soon(-0.05)) / 0.1 / train.speed,
         [x, y] = track.point(head),
-        run = { key, train, track, head, x, y, warned: last?.warned ?? false }
+        run: Running = {
+          key,
+          train,
+          track,
+          head,
+          x,
+          y,
+          soon,
+          pace,
+          warned: last?.warned ?? false,
+        }
       this.running.push(run)
       // After a pause, as inside a house, nothing is made up for.
       if (!last || passed > 1) continue
-      const soon = WARNING * train.speed
+      const then = soon(WARNING)
       let whistle = this.crossings[n].some(
-        (c) => last.head < c - soon && head >= c - soon,
+        (c) => last.soon(WARNING) < c && then >= c,
       )
       if (player && !run.warned && !this.below(player)) {
         const { at: on, far } = track.locate(player.x, player.y)
-        if (far < SIDE + 4 && on > head && on < head + soon)
+        if (far < SIDE + 4 && on > head && on < then)
           whistle = run.warned = true
       }
       if (whistle) this.whistles.push({ x, y })
@@ -249,9 +337,9 @@ export class Trains {
   closed(x: number, y: number): boolean {
     if (this.below({ x, y })) return false
     if (this.tracks.every((t) => t.locate(x, y).far > SIDE + 9)) return false
-    return this.running.some(({ track, head, train }) => {
+    return this.running.some(({ track, head, soon, train }) => {
       const { at } = track.locate(x, y)
-      return at > head - train.long - 40 && at < head + train.speed * CLOSING
+      return at > head - train.long - 40 && at < soon(CLOSING)
     })
   }
 
@@ -261,11 +349,16 @@ export class Trains {
     this.crossings.forEach((list, n) => {
       for (const c of list) {
         const [x, y] = this.tracks[n].point(c),
-          busy = TIMETABLE.filter(({ track }) => track === n).map(
-            ({ at, train }): [number, number] => [
-              at + c / train.speed - LEEWAY,
-              at + (c + train.long) / train.speed + LEEWAY,
-            ],
+          busy = TIMETABLE.flatMap(
+            ({ at, train, track }, i): [number, number][] =>
+              track === n
+                ? [
+                    [
+                      at + this.runs[i].time(c) - LEEWAY,
+                      at + this.runs[i].time(c + train.long) + LEEWAY,
+                    ],
+                  ]
+                : [],
           ),
           // The other track of the same crossing
           same = out.find((o) => Math.hypot(o.x - x, o.y - y) < 12 * M)
@@ -282,15 +375,15 @@ export class Trains {
   }
 
   /** How far the nearest train is, and in which direction along x. */
-  near({ x, y }: Part): { far: number; dx: number } | null {
-    let best: { far: number; dx: number } | null = null
-    for (const { track, head, train } of this.running) {
+  near({ x, y }: Part): { far: number; dx: number; pace: number } | null {
+    let best: { far: number; dx: number; pace: number } | null = null
+    for (const { track, head, train, pace } of this.running) {
       const { at } = track.locate(x, y),
         [a, b] = track.point(
           Math.max(0, head - train.long, Math.min(head, track.long, at)),
         ),
         far = Math.hypot(a - x, b - y)
-      if (!best || far < best.far) best = { far, dx: a - x }
+      if (!best || far < best.far) best = { far, dx: a - x, pace }
     }
     return best
   }
@@ -306,7 +399,7 @@ export class Trains {
     free: (dx: number, dy: number) => boolean,
   ): [number, number] | null {
     if (this.below(parts[0])) return null
-    for (const { track, head, train, x, y } of this.running) {
+    for (const { track, head, soon, train, x, y } of this.running) {
       // Whatever a train reaches is at most so far from its head, also along a bend.
       const range = train.long + JUMP * train.speed + 300
       if (Math.abs(parts[0].x - x) > range || Math.abs(parts[0].y - y) > range)
@@ -327,7 +420,7 @@ export class Trains {
         front = Math.max(front, at + a)
       }
       if (
-        rear > head + JUMP * train.speed ||
+        rear > soon(JUMP) ||
         front < head - train.long ||
         left >= SIDE ||
         right <= -SIDE

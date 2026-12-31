@@ -77,6 +77,7 @@ import { Clearing } from './map/clearing'
 import { Horses } from './map/horses'
 import { type Deed as Loading, Freighter } from './vehicles/freight'
 import { Life, SAID } from './map/life'
+import { Gates } from './map/gates'
 import { Gullies } from './map/gullies'
 import { type Building, GameMap, type Item, M, type World } from './map/map'
 import type { Shows, Sign } from './map/minimap'
@@ -303,6 +304,7 @@ export class MapScene extends Scene {
   private store!: TextureStore
   private fleet!: Fleet
   private trains!: Trains
+  private gates!: Gates
   private traffic!: Traffic
   private buses!: Buses
   private post!: Post
@@ -728,6 +730,7 @@ export class MapScene extends Scene {
       (carrier) => this.play.openHold(carrier),
     )
     this.trains = new Trains(this.map)
+    this.gates = new Gates(this.map)
     this.traffic = new Traffic(
       this.map,
       this.fleet,
@@ -1043,6 +1046,7 @@ export class MapScene extends Scene {
         ...this.traffic.view(this.man),
         ...this.buses.view(),
         ...trains,
+        ...this.gates.view(this.view),
         ...service,
         ...this.clearing.view(this.fleet.snowy),
         ...this.post.view(this.view),
@@ -1333,6 +1337,7 @@ export class MapScene extends Scene {
     // Nobody whistles at a helicopter in the air.
     trains.update(this.clock.real() / 1000, fleet.ridden?.high ? null : man)
     fleet.makeWay(trains, seconds)
+    this.gates.update(this.clock.real() / 1000, (x, y) => trains.closed(x, y))
     const { crews } = this,
       now = this.clock.real() / 1000
     if (this.service) this.fallen.update(now)
@@ -1664,6 +1669,7 @@ export class MapScene extends Scene {
       ),
       ...fleet.headlights(),
       ...this.trains.lamps(),
+      ...this.gates.lamps(),
       ...this.post.lamps(),
       ...this.crews.flatMap((crew) => crew.lamps()),
       ...this.jobs.shown.flatMap(
@@ -3604,7 +3610,7 @@ export class MapScene extends Scene {
     santa.update(
       Math.min(0.1, delta / 1000),
       this.view,
-      moment.advent,
+      moment.santa,
       (...part) => map.roofs(...part),
     )
     const items = santa.view((words) => {
