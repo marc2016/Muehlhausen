@@ -7,7 +7,7 @@ Defines what the game keeps between visits and how players take it to another de
 ## Requirements
 
 ### Requirement: Game goes on where it stopped
-The game SHALL keep the player's place, finds and errands without an account, also when the server is not reachable.
+The game SHALL keep the player's place, finds and errands, also when the server is not reachable. Each account SHALL have its own game, also in the same browser.
 
 #### Scenario: Come back
 - **WHEN** a player closes the game and opens it again in the same browser
@@ -17,24 +17,36 @@ The game SHALL keep the player's place, finds and errands without an account, al
 - **WHEN** the saved game cannot be read
 - **THEN** the game starts from the beginning instead of failing
 
-### Requirement: Move to another device
-The bag SHALL show a secret code, and entering it in another browser SHALL load the same game there.
+#### Scenario: Played before without an account
+- **WHEN** a player signs in with a new account in a browser that holds a game without one
+- **THEN** the account takes over that game, and no other account does
 
-#### Scenario: Enter a code
-- **WHEN** a player enters the code of a saved game on another device
-- **THEN** that game is loaded, and further progress is saved under the same code
+### Requirement: Move to another device
+Signing in on another device SHALL bring the same game there. A game with a secret code from before there were accounts SHALL still be loadable into an account.
+
+#### Scenario: Other device
+- **WHEN** a player signs in on another device
+- **THEN** the game goes on where it was saved last
+
+#### Scenario: Old code
+- **WHEN** a player enters the code of an old saved game in the bag
+- **THEN** that game replaces the present one of the account
 
 #### Scenario: Unknown code
 - **WHEN** the code does not belong to a saved game
 - **THEN** the game says so and the current game stays as it is
 
 ### Requirement: Server keeps saved games safely
-The server SHALL store saved games in a PostgreSQL database so that they survive a restart, SHALL NOT store or log the codes, and SHALL limit the size and number of saved games.
+The server SHALL store saved games in a PostgreSQL database so that they survive a restart, SHALL give and take a game only for the account that is signed in, and SHALL limit the size of games and the number of accounts.
 
 #### Scenario: Server restarts
 - **WHEN** the server and its database are restarted with the same volume
 - **THEN** all saved games are still there
 
 #### Scenario: Too large
-- **WHEN** a client sends a saved game above the limit, something that is not a JSON object or a malformed code
+- **WHEN** a client sends a saved game above the limit or something that is not a JSON object
 - **THEN** the server refuses it and stores nothing
+
+#### Scenario: Not signed in
+- **WHEN** a request for a saved game carries no valid session
+- **THEN** the server answers 401

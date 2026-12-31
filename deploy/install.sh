@@ -156,7 +156,7 @@ else
   esac
 fi
 
-# The code with which an admin leaves notes in the game: made once and kept. One
+# The code that makes a player an admin: made once and kept. One
 # that was emptied on purpose stays empty.
 admin_code="$(setting MUEHLHAUSEN_ADMIN_CODE)"
 if [ -z "$admin_code" ] && { [ "$new_settings" = yes ] || ! grep -q '^MUEHLHAUSEN_ADMIN_CODE=' .env; }; then
@@ -196,8 +196,8 @@ case "$start" in
       echo
       echo "Mühlhausen is running on port $port. Put your reverse proxy with TLS in front of it."
       echo "It must let WebSocket connections through, or players do not see each other."
-      echo "To leave notes as an admin, open the game with #admin at the end of its address"
-      echo "and enter MUEHLHAUSEN_ADMIN_CODE from .env."
+      echo "To become an admin, open the game with #admin at the end of its address, make an"
+      echo "account and enter MUEHLHAUSEN_ADMIN_CODE from .env."
       if [ -f update.sh ]; then
         echo "To update Mühlhausen later, run in $(pwd):  sh update.sh"
       fi

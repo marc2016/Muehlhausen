@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,6 +32,9 @@ class NoteTests {
     @Autowired
     JdbcClient database;
 
+    @Autowired
+    Accounts accounts;
+
     MockMvc mvc;
 
     @BeforeEach
@@ -41,7 +45,8 @@ class NoteTests {
 
     private MockMvc server(String code) {
         return MockMvcBuilders
-            .standaloneSetup(new NoteController(database, code))
+            .standaloneSetup(new NoteController(database, new AdminCode(code), accounts))
+            .setControllerAdvice(new Refusal.Answer())
             .build();
     }
 
@@ -100,6 +105,18 @@ class NoteTests {
         server.perform(delete("/api/notes/" + FIRST).header("Admin-Code", code)).andExpect(status().isForbidden());
         server.perform(get("/api/notes")).andExpect(status().isForbidden());
         assertThat(database.sql("select count(*) from note").query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void anAdminNeedsNoCodeAndOtherPlayersAreRefused() throws Exception {
+        database.sql("delete from account").update();
+        Accounts.Account anna = accounts.register("Anna", "password");
+        Cookie session = new Cookie(AccountController.COOKIE, accounts.open(anna));
+        accounts.setRole(anna.id(), Accounts.Role.MODERATOR);
+        mvc.perform(get("/api/notes").cookie(session)).andExpect(status().isForbidden());
+        accounts.setRole(anna.id(), Accounts.Role.ADMIN);
+        mvc.perform(get("/api/notes").cookie(session)).andExpect(status().isOk());
+        server("").perform(get("/api/notes").cookie(session)).andExpect(status().isOk());
     }
 
     @Test

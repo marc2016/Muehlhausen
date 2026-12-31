@@ -1,5 +1,7 @@
 import { type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
+import { openGate } from './account/gate'
+import { session, whoPlays } from './account/account'
 import { fetchServerInfo, serverStatusText } from './server'
 
 /** The pixel font. Its grid is 8 pixels, so sizes are multiples of 8. */
@@ -50,9 +52,15 @@ export class TitleScene extends Scene {
       'Verbinde mit Server ...',
       8,
     )
-    void fetchServerInfo().then((info) => {
+    const player = whoPlays()
+    void Promise.all([fetchServerInfo(), player]).then(([info, state]) => {
       // The scene may have been left while the server was asked.
-      if (status.active) status.setText(serverStatusText(info))
+      if (status.active)
+        status.setText(
+          state === 'in'
+            ? `Angemeldet als ${session.account!.name}`
+            : serverStatusText(info),
+        )
     })
 
     this.layout()
@@ -60,10 +68,18 @@ export class TitleScene extends Scene {
     this.events.once(Scenes.Events.SHUTDOWN, () =>
       this.scale.off(Scale.Events.RESIZE, this.layout, this),
     )
-    const play = () => this.scene.start('map')
-    this.input.once('pointerup', play)
-    this.input.keyboard?.once('keydown-ENTER', play)
-    this.input.keyboard?.once('keydown-SPACE', play)
+    let going = false
+    const play = async () => {
+      if (going) return
+      going = true
+      const enter = () => this.scene.start('map')
+      // Whoever is not signed in does that first. Without a server nobody has to.
+      if ((await player) !== 'out') enter()
+      else openGate(enter, () => (going = false))
+    }
+    this.input.on('pointerup', play)
+    this.input.keyboard?.on('keydown-ENTER', play)
+    this.input.keyboard?.on('keydown-SPACE', play)
   }
 
   /** Hangs up the sign. Its chains go on to the top of the screen. */

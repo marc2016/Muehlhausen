@@ -31,8 +31,18 @@ location / {
 
 ## Admin
 
-Open the game once with `#admin` at the end of its address and enter
-`MUEHLHAUSEN_ADMIN_CODE` from `.env`. You can then leave notes in the village.
+Players make an account and sign in before they play. To become the first admin, open the
+game with `#admin` at the end of its address, sign in or make an account, and enter
+`MUEHLHAUSEN_ADMIN_CODE` from `.env`. This also helps if no admin knows their password.
+
+Admins leave notes and teleport in the village. Under _Tasche_, _Konto_, _Spieler
+verwalten_ they make others moderators or admins, block or delete accounts, set a new
+password for somebody who forgot theirs, and stop or allow new accounts. Moderators can
+only block players.
+
+The game stores names, hashes of passwords, saved games and the day of the last visit, and
+sets a cookie that keeps players signed in. If your server is public, add the legal pages
+that your country asks for, such as an imprint and a privacy notice.
 
 ## Update, back up, restore
 

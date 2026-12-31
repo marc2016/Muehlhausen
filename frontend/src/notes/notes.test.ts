@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { Account } from '../account/account'
 import { newId, type Note, notesText } from './note'
-import { type Claude, openStore, Refused, signIn } from './stores'
+import { type Claude, openStore } from './stores'
 
 const note = (id: string, at: string): Note => ({
   id,
@@ -51,44 +52,30 @@ describe('the text for copying', () => {
 })
 
 describe('with the server', () => {
-  it('offers nothing to players', async () => {
+  const player = (role: Account['role']): Account => ({
+    id: 1,
+    name: 'Anna',
+    role,
+  })
+
+  it('offers nothing to anybody but admins', async () => {
     const fetch = answer(200)
-    expect(await openStore(undefined, '')).toBeNull()
+    expect(await openStore(undefined, null)).toBeNull()
+    expect(await openStore(undefined, player('player'))).toBeNull()
+    expect(await openStore(undefined, player('moderator'))).toBeNull()
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('asks for the code at #admin and remembers the right one', async () => {
-    expect(await openStore(undefined, '#admin')).toBe('locked')
-    const fetch = answer(200, [early])
-    await signIn('a-long-secret')
-    const store = await openStore(undefined, '')
-    if (!store || store === 'locked') throw new Error('Not open')
+  it('keeps the notes of admins, and says when that fails', async () => {
+    const fetch = answer(200, [early]),
+      store = (await openStore(undefined, player('admin')))!
     expect(await store.list()).toEqual([early])
     await store.save(late)
     const [url, init] = fetch.mock.lastCall!
     expect(url).toBe('/api/notes/a')
-    expect(init).toMatchObject({
-      method: 'PUT',
-      headers: { 'Admin-Code': 'a-long-secret' },
-    })
-  })
-
-  it('does not remember a wrong code', async () => {
-    answer(403)
-    await expect(signIn('wrong')).rejects.toBeInstanceOf(Refused)
-    await expect(signIn('Mühle')).rejects.toBeInstanceOf(Refused)
-    expect(kept.size).toBe(0)
-  })
-
-  it('stays open for an admin while the server is away', async () => {
-    answer(200)
-    await signIn('a-long-secret')
+    expect(init).toMatchObject({ method: 'PUT' })
     answer(502)
-    const store = await openStore(undefined, '')
-    if (!store || store === 'locked') throw new Error('Not open')
     await expect(store.save(early)).rejects.toThrow('502')
-    answer(403)
-    expect(await openStore(undefined, '')).toBeNull()
   })
 })
 
@@ -120,8 +107,8 @@ describe('in the preview', () => {
     ['the database of the artifact', true],
     ['the device', false],
   ])('keeps notes in %s', async (_name, db) => {
-    const store = await openStore(preview(true, db), '')
-    if (!store || store === 'locked') throw new Error('Not open')
+    const store = await openStore(preview(true, db), null)
+    if (!store) throw new Error('Not open')
     expect(store.shared).toBe(db)
     await store.save(late)
     await store.save(early)
@@ -132,6 +119,6 @@ describe('in the preview', () => {
   })
 
   it('offers nothing to visitors', async () => {
-    expect(await openStore(preview(false, true), '')).toBeNull()
+    expect(await openStore(preview(false, true), null)).toBeNull()
   })
 })
