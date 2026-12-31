@@ -2,7 +2,7 @@ import { share } from './companion'
 import type { Drive } from './drive'
 import { type Model, type Tones } from './model'
 import { model } from './parts'
-import { type Pose, rider } from './rider'
+import { near, type Pose } from './rider'
 
 const { abs, hypot, max, min, sin, sqrt, PI } = Math
 
@@ -91,6 +91,32 @@ const all =
 /** The clothes of whoever rides along have names of their own. */
 const SECOND = ['skin', 'locks', 'shirt', 'jeans', 'scarf', 'shoe']
 
+/**
+ * Somebody on a bench, up to the scarf. The figure on bicycles is made for one
+ * person, and in a boat there are two.
+ */
+function torso(
+  x: number,
+  y: number,
+  z: number,
+  { x: hip, z: low, ...pose }: Pose,
+) {
+  const b = abs(y),
+    h = z - low,
+    a = x - hip
+  if (h > 7.8 && h <= 9 && b < 4 && a > -3 && a < 4) return 'scarf'
+  if (h >= 0 && h <= 7.8 && b < 4.4 && a > -2.8 && a < 3.2)
+    return h < 1.2 ? 'jeans' : 'shirt'
+  const { hands, feet } = pose
+  if (hands && b > 3.6 && b < 5.6 && near(x, z, hip, low + 6.5, ...hands, 1.2))
+    return x > hands[0] - 1 ? 'skin' : 'shirt'
+  const [fx, fz] = feet[y < 0 ? 0 : 1],
+    foot = hip + fx
+  if (b <= 1 || b >= 3.8) return undefined
+  if (x > foot - 1.5 && x < foot + 2.6 && z > fz && z < fz + 1.8) return 'shoe'
+  return near(x, z, hip, low + 0.5, foot, fz + 1.5, 1.4) ? 'jeans' : undefined
+}
+
 /** Somebody without a helmet on a seat at (cx, cy, z0). */
 function sitting(
   cx: number,
@@ -115,7 +141,7 @@ function sitting(
       h = z - z0,
       b = abs(y)
     let part: string | undefined
-    if (h <= 9) part = rider(x, y, z, pose)
+    if (h <= 9) part = torso(x, y, z, pose)
     else if (
       h < 16.6 &&
       max(0, h - 13.6) ** 2 +

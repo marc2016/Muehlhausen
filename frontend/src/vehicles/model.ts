@@ -12,7 +12,49 @@ export interface Model {
   width: number
   height: number
   at(x: number, y: number, z: number): string | undefined
+  /** Head and body of who rides on it. */
+  figure?: Figure
 }
+
+/**
+ * Head and body of a rider, drawn as the figures on foot: seen less from above
+ * than the vehicle, in flat colours and with a face.
+ */
+export interface Figure {
+  /** Where its middle and its lower edge are on the vehicle, in half units. */
+  x: number
+  z: number
+  model: Model
+  /** Without it, the face is behind a visor. */
+  face: boolean
+}
+
+/** So much of the depth of a figure is seen; of a vehicle it is all. */
+const DEPTH = 0.5
+/** Further to the right than this a figure is in the shade, in half units. */
+const SHADED = 6
+
+/** The materials of a rider, with their tone or, without one, light and shade. */
+const FLAT: Record<string, [material: string, tone?: number]> = {
+  skin: ['skin'],
+  face: ['skin'],
+  locks: ['locks'],
+  shirt: ['shirt'],
+  scarf: ['scarf'],
+  jeans: ['jeans'],
+  shoe: ['shoe'],
+  belt: ['belt', 1],
+  helmTop: ['paint', 0],
+  helm: ['paint', 1],
+  helmLow: ['paint', 2],
+  stripe: ['white', 0],
+  visorTop: ['glass', 0],
+  visor: ['glass', 2],
+  visorEdge: ['black', 1],
+}
+const EYE = rgb('#2b1a24'),
+  CHEEK = rgb('#ef9a80'),
+  MOUTH = rgb('#a04a3a')
 
 /** So many directions are drawn; more are not told apart. */
 export const HEADINGS = 32
@@ -44,6 +86,7 @@ export const MATERIALS: Record<string, Tones> = {
   crown: ['#9c5529', '#8a4a24', '#6c3719'],
   locks: ['#9c5529', '#8a4a24', '#6c3719'],
   jeans: ['#5a78b8', '#3f5a94', '#2f4574'],
+  belt: ['#4a3a30', '#3a2a20', '#2a1c14'],
   shoe: ['#7a4a2a', '#5a3420', '#442616'],
   scarf: ['#ffe07a', '#ffd24a', '#d9a92f'],
   eye: ['#2b1a24', '#2b1a24', '#2b1a24'],
@@ -105,6 +148,38 @@ function bake(model: Model): Grid {
 }
 
 const grids = new WeakMap<Model, Grid>()
+function gridOf(model: Model) {
+  let grid = grids.get(model)
+  if (!grid) grids.set(model, (grid = bake(model)))
+  return grid
+}
+
+/**
+ * What is seen of a face from a direction with the cosine `c` and the sine `s`:
+ * how far to the right of the middle and how high, its size and its colour, in
+ * pixels. In a slanted shape of cubes it would fall apart.
+ */
+export function features(c: number, s: number) {
+  const list: [x: number, z: number, w: number, h: number, colour: number[]][] =
+      [],
+    add = (
+      ahead: number,
+      side: number,
+      z: number,
+      w: number,
+      h: number,
+      colour: number[],
+    ) => list.push([Math.round(ahead * c - side * s - w / 2), z, w, h, colour])
+  // From behind there is none, and from the side only what is on that side.
+  if (s < -0.3) return list
+  const front = s > 0.5
+  for (const side of front ? [-1, 1] : [0]) {
+    add(front ? 6 : 7, side * 4, 23, 2, 6, EYE)
+    if (front && Math.abs(c) < 0.3) add(6, side * 7.5, 21, 3, 2, CHEEK)
+  }
+  if (front) add(6, 0, 20, 3, 1, MOUTH)
+  return list
+}
 
 /** How far a shadow moves to the east and south per unit of height. */
 export const SHADOW = [0.35, 0.2]
@@ -129,16 +204,18 @@ export function paint(
   colours: Record<string, Tones>,
   only?: 'body' | 'shadow',
 ): Picture {
-  let grid = grids.get(model)
-  if (!grid) grids.set(model, (grid = bake(model)))
-  const { nx, ny, nz, cells, names } = grid,
+  const { nx, ny, nz, cells, names } = gridOf(model),
+    { figure } = model,
+    man = figure && gridOf(figure.model),
     angle = (heading / HEADINGS) * Math.PI * 2,
     c = Math.cos(angle),
     s = Math.sin(angle),
     reach = Math.ceil(Math.hypot(nx, ny) / 2) + 6,
     w = reach * 2,
     h = reach * 2 + nz,
-    tones = names.map((n) => n && (colours[n] ?? MATERIALS[n]).map(rgb)),
+    toned = (n: string) => n && (colours[n] ?? MATERIALS[n]).map(rgb),
+    tones = names.map((n) => toned((figure && FLAT[n]?.[0]) ?? n)),
+    manTones = man?.names.map((n) => toned(FLAT[n]?.[0] ?? n)),
     [body, g] = mk(w / 2, h / 2),
     id = g.createImageData(w, h),
     [shade, q] = raw(w, h),
@@ -155,6 +232,37 @@ export function paint(
     [0, 1, c, -s],
     [0, -1, -c, s],
   ].sort((a, b) => b[2] - a[2])
+  // The middle of the rider on the ground, and which pixels show the face.
+  const manX = figure ? figure.x * c : 0,
+    manY = figure ? figure.x * s : 0,
+    face = figure?.face ? new Uint8Array(w * h) : undefined
+  /** The tone of a rider at this place: flat, with a strip of shade. */
+  const flat = (name: string, X: number, high: boolean) =>
+    FLAT[name][1] ??
+    (high && X - manX > SHADED && !(name === 'face' && Math.abs(c) > 0.5)
+      ? 2
+      : 1)
+  /** Draws the rider where the line of sight meets them before step `end`. */
+  const meet = (X: number, Y: number, o: number, end: number) => {
+    if (!man || !figure) return
+    const x = X - manX,
+      top = nz - figure.z - man.nz
+    if (Math.abs(x) > Math.hypot(man.nx, man.ny) / 2) return
+    for (let t = Math.max(0, top); t < Math.min(end, top + man.nz); t++) {
+      const y = (Y - t - manY) / DEPTH,
+        u = Math.floor(x * c + y * s + man.nx / 2),
+        v = Math.floor(y * c - x * s + man.ny / 2)
+      if (u < 0 || v < 0 || u >= man.nx || v >= man.ny) continue
+      const k = man.nz - 1 - (t - top),
+        n = man.cells[(k * man.ny + v) * man.nx + u]
+      if (!n) continue
+      const name = man.names[n]
+      id.data.set(manTones![n][flat(name, X, true)] as unknown as number[], o)
+      id.data[o + 3] = 255
+      if (face && name === 'face') face[o / 4] = 1
+      return
+    }
+  }
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
       const X = i + 0.5 - reach,
@@ -165,6 +273,7 @@ export function paint(
         down = Y * c - X * s + ny / 2,
         first = Math.max(0, enter(right, -s, nx), enter(down, -c, ny)),
         last = Math.min(nz, leave(right, -s, nx), leave(down, -c, ny))
+      let seen = nz
       for (let t = first; t < last; t++) {
         const k = nz - 1 - t,
           across = right - t * s,
@@ -174,6 +283,13 @@ export function paint(
           v = along | 0,
           n = cells[(k * ny + v) * nx + u]
         if (!n) continue
+        seen = t
+        if (figure && FLAT[names[n]]) {
+          const tone = flat(names[n], X, k >= figure.z)
+          id.data.set(tones[n][tone] as unknown as number[], o)
+          id.data[o + 3] = 255
+          break
+        }
         const side = sides.find(([a, b]) => !cell(u + a, v + b, k))
         let tone = side && side[3] < 0.5 ? 1 : 2
         // Slanted glass would get stripes from its steps.
@@ -182,6 +298,7 @@ export function paint(
         id.data[o + 3] = 255
         break
       }
+      meet(X, Y, o, seen)
       // The shadow falls to the south-east, as those of the houses.
       const du = -0.7 * c - 0.4 * s,
         dv = 0.7 * s - 0.4 * c,
@@ -200,7 +317,28 @@ export function paint(
           break
         }
       }
+      if (man && figure && !dark.data[o + 3])
+        for (let k = 0; k < man.nz; k += 2) {
+          const n = (k + figure.z) / 2,
+            u = Math.floor(left + n * du - nx / 2 - figure.x + man.nx / 2),
+            v = Math.floor(top + n * dv - ny / 2 + man.ny / 2)
+          if (u < 0 || v < 0 || u >= man.nx || v >= man.ny) continue
+          if (man.cells[(k * man.ny + v) * man.nx + u]) {
+            dark.data.set([26, 32, 64, 62], o)
+            break
+          }
+        }
     }
+  if (face && man && figure) {
+    // The front of the head is nearer to the viewer than its middle.
+    const foot = Math.round(reach + nz + manY + 10 * DEPTH) - figure.z
+    for (const [x, z, wide, high, colour] of features(c, s))
+      for (let b = 0; b < high; b++)
+        for (let a = 0; a < wide; a++) {
+          const at = (foot - z - b) * w + Math.round(reach + manX) + x + a
+          if (face[at]) id.data.set(colour, at * 4)
+        }
+  }
   g.putImageData(id, 0, 0)
   q.putImageData(dark, 0, 0)
   const drawn = outline(body, '#241a24'),
