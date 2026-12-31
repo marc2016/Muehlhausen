@@ -91,6 +91,8 @@ export interface Building {
   wing?: number
   /** The street is behind the building; the side that one sees faces the garden. */
   back?: number
+  /** The village shop is in here. */
+  shop?: number
   solar?: number
   /** What it is on the farm, if it does not look like others of its form. */
   look?: FarmLook
@@ -268,6 +270,8 @@ export class GameMap {
         culvert: [1.6, 0.8],
         culvert_back: [1.6, 0.8],
         bench: [1.8, 0.6],
+        crates: [2, 1.2],
+        shop_board: [0.8, 0.6],
         feed_silo: [1.4, 1.4],
         calf_hutch: [1, 1.2],
         wrapped_bales: [2.4, 1.4],

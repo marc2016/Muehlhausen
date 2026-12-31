@@ -7,11 +7,15 @@ Defines the pantry in the bag and the dishes made over the campfire and on the c
 ## Requirements
 
 ### Requirement: Pantry
-The bag SHALL show the food the player has. The pantry SHALL be kept with the saved game. Until there is a shop, pitching a tent SHALL fill it up to two of each kind that the shop will sell. A fish caught with the rod SHALL go into the pantry.
+The bag SHALL show the food the player has. The pantry SHALL be kept with the saved game. Food bought in the village shop and a fish caught with the rod SHALL go into the pantry.
+
+#### Scenario: Buy food
+- **WHEN** the player buys milk in the village shop
+- **THEN** the bag shows one more milk
 
 #### Scenario: Pitch with an empty pantry
 - **WHEN** the player pitches a tent and has no food
-- **THEN** the bag holds two of each kind, but no fish
+- **THEN** the pantry stays empty, and the game says that the village shop sells food
 
 ### Requirement: Choose a dish
 At a burning fire and at a camping stove the player SHALL see all dishes that can be made there, and for those that cannot be made now, what is missing. The list SHALL fit on every phone or scroll, and every entry SHALL be large enough for a thumb.

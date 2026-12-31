@@ -305,6 +305,7 @@ export class MapScene extends Scene {
       this.man,
       (device) => this.gear.take(device),
       () => this.openCamp(),
+      () => Math.floor(this.clock.real() / 864e5),
     )
     this.camping = new Camping({
       map: this.map,
@@ -1376,7 +1377,14 @@ export class MapScene extends Scene {
       night: this.moment.night > 0.5,
       stamina: this.stamina,
       offer,
+      shop: this.play,
     }
+    if (door.building.shop)
+      this.hud!.help(
+        matchMedia('(pointer: coarse)').matches
+          ? 'Im Dorfladen: Geh zu einem Regal und drück A.'
+          : 'Im Dorfladen: Geh zu einem Regal und drück E.',
+      )
     this.scene.launch('house', visit)
     this.scene.sleep()
     return true

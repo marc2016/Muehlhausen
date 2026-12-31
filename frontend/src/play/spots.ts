@@ -27,7 +27,16 @@ function free(map: GameMap, a: Spot, b: Spot): boolean {
 }
 
 /** The place of every find; the kind is the number modulo the kinds. */
-export function findSpots(map: GameMap): Spot[] {
+export const findSpots = (map: GameMap) => scatter(map, FINDS.length * EACH)
+
+/** How many deposit bottles lie around on one day. */
+export const BOTTLES = 20
+/** Where they lie; every day in other places, but the same for everybody. */
+export const bottleSpots = (map: GameMap, day: number) =>
+  scatter(map, BOTTLES, (1 + (day % 10_000)) * 1000)
+
+/** Free places near the streets; another `first` number gives others. */
+function scatter(map: GameMap, count: number, first = 0): Spot[] {
   const parts: { ax: number; ay: number; bx: number; by: number }[] = [],
     ends: number[] = []
   let length = 0
@@ -40,7 +49,7 @@ export function findSpots(map: GameMap): Spot[] {
         ends.push((length += Math.hypot(bx - ax, by - ay)))
       }
   const spots: Spot[] = []
-  for (let n = 0; n < FINDS.length * EACH; n++) {
+  for (let n = first; n < first + count; n++) {
     let spot: Spot | undefined
     for (let k = 0; k < 400 && !spot; k++) {
       const at = hash(n, k, 101) * length,

@@ -6,6 +6,7 @@ import type { Device } from '../gear/gear'
 import { albumButtons, catchRows, copy, deviceButtons } from '../gear/panel'
 import type { Canvas } from '../map/art'
 import { addTile } from '../menu/tiles'
+import { COIN } from './goods'
 import type { Game } from './game'
 import { FOODS } from './pantry'
 import { EACH } from './spots'
@@ -16,6 +17,8 @@ export interface Contents {
   carried: { gift: Thing; receiver: string; street: string } | null
   /** How many of each kind were found. */
   finds: number[]
+  /** The Taler the player has. */
+  coins: number
   errands: number
   /** The name of who is signed in. */
   player: string | null
@@ -78,6 +81,7 @@ export function createPanel(actions: Actions): Panel {
     <div class="play-say" role="status" hidden></div>
     <div class="play-bag" role="dialog" aria-label="Tasche" hidden>
       <div class="play-carried"></div>
+      <p class="play-coins"></p>
       <strong>Geräte</strong>
       <div class="play-devices"></div>
       <strong>Zelten</strong>
@@ -130,8 +134,17 @@ export function createPanel(actions: Actions): Panel {
   let silence: ReturnType<typeof setTimeout> | undefined
 
   const fill = () => {
-    const { carried, finds, errands, player, device, catches, album, game } =
-        actions.contents(),
+    const {
+        carried,
+        finds,
+        coins,
+        errands,
+        player,
+        device,
+        catches,
+        album,
+        game,
+      } = actions.contents(),
       hands = get('.play-carried')
     hands.replaceChildren()
     if (carried) {
@@ -186,6 +199,10 @@ export function createPanel(actions: Actions): Panel {
       ? 'Die Fotos liegen nur in diesem Browser.'
       : 'Noch leer. Nimm den Fotoapparat in die Hand.'
     get('.play-album').replaceChildren(...albumButtons(album, fill))
+    get('.play-coins').replaceChildren(
+      icon(COIN),
+      `${coins} Taler. Im Dorfladen in der Bruchstraße kannst du einkaufen.`,
+    )
     get('.play-errands').textContent = `Erledigte Botengänge: ${errands}`
     get('.play-player').textContent = player
       ? `Angemeldet als ${player}. Du kannst auf jedem Gerät weiterspielen.`
