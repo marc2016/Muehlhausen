@@ -83,6 +83,8 @@ export interface World {
   mainRoads: Point[][]
   throughRoads: Point[][]
   streets: Record<string, Point[][]>
+  /** Buildings with a name, such as the fire station; the point is below their front. */
+  places: { name: string; x: number; y: number }[]
   zebras: number[][]
   lights: number[][]
   drains: number[][]

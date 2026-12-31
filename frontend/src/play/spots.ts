@@ -1,0 +1,133 @@
+import { hash } from '../map/art'
+import { doorsOf } from '../map/houses'
+import { type GameMap, M } from '../map/map'
+import { fits } from '../map/player'
+import { FINDS } from './things'
+
+// Where things lie and who gives errands. All of it follows from the map and
+// a number, so that every player gets the same.
+
+/** A point in the units of the map. */
+export interface Spot {
+  x: number
+  y: number
+}
+
+/** How many of each kind lie in the village. */
+export const EACH = 8
+
+/** Can the player walk the straight way between two points? */
+function free(map: GameMap, a: Spot, b: Spot): boolean {
+  const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 2)
+  for (let i = 0; i <= steps; i++) {
+    const t = i / (steps || 1)
+    if (!fits(map, a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)) return false
+  }
+  return true
+}
+
+/** The place of every find; the kind is the number modulo the kinds. */
+export function findSpots(map: GameMap): Spot[] {
+  const parts: { ax: number; ay: number; bx: number; by: number }[] = [],
+    ends: number[] = []
+  let length = 0
+  for (const lines of Object.values(map.world.streets))
+    for (const line of lines)
+      for (let i = 1; i < line.length; i++) {
+        const [ax, ay] = line[i - 1],
+          [bx, by] = line[i]
+        parts.push({ ax, ay, bx, by })
+        ends.push((length += Math.hypot(bx - ax, by - ay)))
+      }
+  const spots: Spot[] = []
+  for (let n = 0; n < FINDS.length * EACH; n++) {
+    let spot: Spot | undefined
+    for (let k = 0; k < 400 && !spot; k++) {
+      const at = hash(n, k, 101) * length,
+        part = parts[ends.findIndex((end) => end >= at)]
+      if (!part) break
+      const { ax, ay, bx, by } = part,
+        t = hash(n, k, 102),
+        long = Math.hypot(bx - ax, by - ay) || 1,
+        // Seven to 28 metres beside the middle of the street.
+        far = (7 + hash(n, k, 103) * 21) * (hash(n, k, 104) < 0.5 ? -1 : 1),
+        from = { x: (ax + (bx - ax) * t) * M, y: (ay + (by - ay) * t) * M },
+        to = {
+          x: from.x - ((by - ay) / long) * far * M,
+          y: from.y + ((bx - ax) / long) * far * M,
+        }
+      if (
+        map.edge(1, to.x, to.y) > 0 &&
+        spots.every((s) => Math.hypot(s.x - to.x, s.y - to.y) > 20 * M) &&
+        free(map, from, to)
+      )
+        spot = to
+    }
+    // A number without a place would move the kinds of all that follow.
+    if (!spot) break
+    spots.push(spot)
+  }
+  return spots
+}
+
+/** Someone's front door. */
+export interface Door extends Spot {
+  street: string
+}
+
+/** The doors of all homes at a street with a name. */
+export function homes(map: GameMap): Door[] {
+  const doors: Door[] = []
+  for (const b of map.world.buildings) {
+    if (
+      b.form !== 'haus' ||
+      map.world.places.some(
+        (p) => p.x >= b.x && p.x <= b.x + b.w && Math.abs(p.y - b.y - b.h) <= 1,
+      )
+    )
+      continue
+    for (const d of doorsOf(b).slice(0, 1)) {
+      const x = b.x * M + d,
+        y = (b.y + b.h) * M + 6
+      if (!fits(map, x, y) || !fits(map, x, y + M)) continue
+      const street = [0, 6, 12].reduce(
+        (name, m) => name || map.street(x, y + m * M),
+        '',
+      )
+      if (street) doors.push({ x, y, street })
+    }
+  }
+  return doors
+}
+
+export interface Errand {
+  from: Door
+  to: Door
+  /** What is said and carried: a number for the texts. */
+  story: number
+}
+
+/** The errand that an offer has after `done` completed ones. */
+export function errand(
+  doors: Door[],
+  start: Spot,
+  offer: number,
+  done: number,
+): Errand | null {
+  if (doors.length < 2) return null
+  const pick = (from: Door[], salt: number) =>
+      from[Math.floor(hash(offer, done, salt) * from.length)],
+    far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y) / M,
+    // The very first errand is close to where every game begins.
+    from =
+      offer === 0 && done === 0
+        ? doors.reduce((a, b) => (far(b, start) < far(a, start) ? b : a))
+        : pick(doors, 201),
+    others = doors.filter((d) => d !== from),
+    near = others.filter((d) => far(d, from) > 80 && far(d, from) < 500)
+  return {
+    from,
+    to: pick(near.length ? near : others, 202),
+    story: Math.floor(hash(offer, done, 203) * 1000),
+  }
+}

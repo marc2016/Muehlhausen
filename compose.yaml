@@ -6,6 +6,11 @@ services:
   backend:
     build: backend
     image: ${MUEHLHAUSEN_BACKEND_IMAGE:-muehlhausen-backend:local}
+    environment:
+      # How many players can be in the village at once.
+      MUEHLHAUSEN_MAX_PLAYERS: ${MUEHLHAUSEN_MAX_PLAYERS:-50}
+    volumes:
+      - saves:/data
 
   # Browsers talk to this container only; it forwards the API to `backend`.
   frontend:
@@ -15,3 +20,6 @@ services:
       MUEHLHAUSEN_BACKEND_URL: http://backend:8080
     ports:
       - "127.0.0.1:${MUEHLHAUSEN_PORT:-8080}:8080"
+
+volumes:
+  saves:
