@@ -326,5 +326,10 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     add('kart', (270 + i * 4) * M, 668 * M, -DOWN, colour)
   // A street sweeper stands down the street from the start.
   add('sweeper', 868.6 * M, 795 * M, -DOWN - 0.38, 0)
+  // Motorhomes stand beside the streets around the start, on lawns
+  // and on a meadow.
+  add('alcove', 850.5 * M, 787 * M, 0, 0)
+  add('sleek', 777 * M, 701 * M, 0, 1)
+  add('liner', 942.5 * M, 700.5 * M, DOWN, 0)
   return all
 }

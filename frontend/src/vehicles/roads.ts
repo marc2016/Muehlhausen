@@ -7,6 +7,9 @@ const HALF = 2.5 * M
 const STEP = M / 2
 /** How far from the centre line cars drive, at the least and at the most. */
 const LANES = [9, 18]
+/** Half the width of a track that a single car can use, and of that car. */
+const TRACK = 1.2 * M
+const BESIDE = 1.4 * M
 
 export interface Spot {
   x: number
@@ -17,8 +20,14 @@ export interface Spot {
 export class Roads {
   /** Where to go from each corner. */
   readonly next = new Map<Corner, Corner[]>()
+  /**
+   * The same with the dead ends, narrow streets and tracks, for whoever does not have
+   * to come back.
+   */
+  readonly open = new Map<Corner, readonly Corner[]>()
   private readonly map: GameMap
   private readonly lanes = new Map<Corner, Map<Corner, number>>()
+  private readonly tracks = new Map<Corner, Map<Corner, boolean>>()
 
   constructor(map: GameMap, net: Corner[]) {
     this.map = map
@@ -26,6 +35,13 @@ export class Roads {
       this.next.set(
         c,
         c.next.filter((to) => this.wide(c, to)),
+      )
+    for (const c of net)
+      this.open.set(
+        c,
+        c.next.filter(
+          (to) => this.next.get(c)!.includes(to) || this.narrow(c, to),
+        ),
       )
     // Nobody turns round in a dead end; at the rim of the map cars drive away.
     const ends = net.filter((c) => this.end(c))
@@ -60,6 +76,38 @@ export class Roads {
     return this.inside(c) && this.next.get(c)!.length < 2
   }
 
+  /** Is it only for whoever has to go there? */
+  narrow(a: Corner, b: Corner) {
+    let known = this.tracks.get(a)
+    if (!known) this.tracks.set(a, (known = new Map()))
+    let is = known.get(b)
+    if (is === undefined)
+      known.set(b, (is = !this.wide(a, b) && this.passable(a, b)))
+    return is
+  }
+
+  /** Can a single car drive there, in the middle? */
+  private passable(a: Corner, b: Corner) {
+    const { map } = this,
+      long = Math.hypot(b.x - a.x, b.y - a.y),
+      u = (b.x - a.x) / long,
+      v = (b.y - a.y) / long
+    let inside = false
+    for (let at = STEP / 2; at < long; at += STEP) {
+      const x = a.x + u * at,
+        y = a.y + v * at
+      if (!this.inside({ x, y }, M)) continue
+      inside = true
+      if (Math.min(map.edge(1, x, y), map.edge(2, x, y)) > -TRACK) return false
+      for (const side of [-BESIDE, 0, BESIDE])
+        if (map.blocked(x - v * side, y + u * side)) return false
+    }
+    if (!inside) return false
+    if (!this.lanes.has(a)) this.lanes.set(a, new Map())
+    if (!this.lanes.get(a)!.has(b)) this.lanes.get(a)!.set(b, 0)
+    return true
+  }
+
   private wide(a: Corner, b: Corner) {
     const long = Math.hypot(b.x - a.x, b.y - a.y),
       halves: number[] = []
@@ -90,8 +138,8 @@ export class Way {
   private readonly random: () => number
   /** How far the car has come from the first point. */
   private at: number
-  /** A way that is known from the beginning, as that of a bus. */
-  private readonly fixed?: (corner: number) => Corner
+  /** A way that is known from the beginning, as that of a bus; it may have an end. */
+  private readonly fixed?: (corner: number) => Corner | undefined
   /** So many corners are behind the car. */
   passed = 0
 
@@ -101,7 +149,7 @@ export class Way {
     to: Corner,
     along: number,
     random: () => number,
-    fixed?: (corner: number) => Corner,
+    fixed?: (corner: number) => Corner | undefined,
   ) {
     this.roads = roads
     this.random = random
@@ -152,6 +200,22 @@ export class Way {
     }
   }
 
+  /**
+   * How far it still is to a place on a way that is known from the beginning: past
+   * the corner number `edge` by this part of the street there.
+   */
+  toward(edge: number, part: number) {
+    let left = -this.at
+    for (let i = 0; i <= edge - this.passed; i++) {
+      const a = this.point(i),
+        b = this.point(i + 1)
+      if (!a || !b) return left
+      const long = Math.hypot(b.x - a.x, b.y - a.y)
+      left += i < edge - this.passed ? long : long * part
+    }
+    return left
+  }
+
   /** The corner number `i`, moved into the lane. */
   private point(i: number): Spot | null {
     const { nodes, points } = this
@@ -192,7 +256,8 @@ export class Way {
   }
 
   private choose(): Corner | undefined {
-    if (this.fixed) return this.fixed(this.passed + this.nodes.length)
+    const known = this.fixed?.(this.passed + this.nodes.length)
+    if (known) return known
     const [before, at] = this.nodes.slice(-2),
       ways = this.roads.next.get(at)!.filter((c) => c !== before),
       from = this.side(before, at),
