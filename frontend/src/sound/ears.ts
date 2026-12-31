@@ -8,7 +8,7 @@ import type { Delivery } from '../map/post'
 import type { Trains } from '../map/trains'
 import { Hen } from '../map/wildlife'
 import { wrap } from '../vehicles/drive'
-import { type KindName, KINDS } from '../vehicles/kinds'
+import { type Kind, type KindName, KINDS } from '../vehicles/kinds'
 import type { Vehicle } from '../vehicles/parked'
 import type { Effect } from './effects'
 import {
@@ -59,6 +59,7 @@ export interface Driven {
   along?: boolean
 }
 
+const isBoat = (kind: KindName) => !!(KINDS[kind] as Kind).boat
 /** A vehicle that somebody else drives. */
 export interface Runner {
   /** Always the same for the same vehicle. */
@@ -113,6 +114,7 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   gritter: 'deepHorn',
   smallGritter: 'deepHorn',
   sweeper: 'horn',
+  motorboat: 'horn',
 }
 
 /** What the ears need of the weather. */
@@ -330,8 +332,8 @@ export class Ears {
   private ride(seconds: number, { driven, jumping, along }: Driven) {
     const { sound } = this
     if (driven !== this.driven) {
-      const { light } = (driven ?? this.driven)!.size
-      sound.effect(light ? 'mount' : 'carDoor', 0.8)
+      const { size, kind } = (driven ?? this.driven)!
+      sound.effect(size.light || isBoat(kind) ? 'mount' : 'carDoor', 0.8)
       if (!driven) {
         sound.motor(null)
         if (starts(this.driven!.kind) && !along) sound.effect('stop', 0.8)
@@ -346,7 +348,8 @@ export class Ears {
       // Brakes are slower than this: something was in the way.
       const lost = Math.abs(this.speed) - driven.speed * Math.sign(this.speed)
       if (lost > 45 + 450 * seconds)
-        sound.effect('crash', Math.min(1, lost / 260))
+        if (isBoat(driven.kind)) sound.effect('puddle', 1)
+        else sound.effect('crash', Math.min(1, lost / 260))
       if (jumping !== this.jumping) sound.effect(jumping ? 'pop' : 'land', 0.7)
     }
     const gained =
@@ -359,7 +362,8 @@ export class Ears {
     if (!driven) return
     const pace = Math.abs(driven.speed)
     this.sits += seconds
-    if (!driven.high && !jumping) this.tyres(seconds, driven, gained)
+    if (!driven.high && !jumping && !isBoat(driven.kind))
+      this.tyres(seconds, driven, gained)
     // In the air the wheels do not roll.
     // A rotor works hardest while it lifts and flies.
     const work = driven.high
@@ -380,7 +384,7 @@ export class Ears {
 
   /** What the ground does to the sound of the wheels. */
   private wheels(kind: KindName): Going | undefined {
-    if (!starts(kind)) return undefined
+    if (!starts(kind) || isBoat(kind)) return undefined
     return this.under === 'hard' && this.wet > 0.25 ? SPRAY : UNDER[this.under]
   }
 

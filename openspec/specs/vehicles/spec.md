@@ -336,6 +336,17 @@ The player SHALL be able to load a go-kart, or up to two bicycles or skateboards
 - **WHEN** a go-kart or two bicycles are on the trailer
 - **THEN** loading another vehicle is not offered
 
+### Requirement: Boat trailers carry boats
+The game SHALL have small and large boat trailers, at the lake and near the start of the game. A small one SHALL carry a pedal boat, a rowing boat or a rubber dinghy, a large one every boat. Cars that pull open trailers SHALL pull the small one. Only off-roaders, pickups and tractors SHALL pull the large one. The boat on a trailer SHALL be seen from all sides.
+
+#### Scenario: Bring a boat to the lake
+- **WHEN** the player drives off with a boat trailer that has a boat on it
+- **THEN** the boat stays on the trailer until it is launched
+
+#### Scenario: Too large
+- **WHEN** a motorboat floats behind a small trailer
+- **THEN** pulling it up is not offered
+
 ### Requirement: Riders look like the figure on foot
 On bicycles, skateboards, inline skates and in go-karts the character SHALL turn with the vehicle and SHALL have the proportions, the face and the flat colours of the figure on foot. This SHALL also go for other players and for the postman.
 
