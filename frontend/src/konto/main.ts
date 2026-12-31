@@ -1,4 +1,5 @@
 import '@fontsource/press-start-2p'
+import '../icons.css'
 import './konto.css'
 
 import { ask } from '../account/account'
@@ -47,7 +48,7 @@ function forgotten() {
           <input autocomplete="username" autocapitalize="none" spellcheck="false"
             maxlength="254" required>
         </label>
-        <button>Link schicken</button>
+        <button data-icon="mail">Link schicken</button>
       </form>`,
     ),
     who = page.find<HTMLInputElement>('input')
@@ -72,7 +73,7 @@ function newPassword(token: string) {
           <input type="password" autocomplete="new-password" minlength="8" required>
         </label>
         <p>Mindestens 8 Zeichen. Danach meldest du dich auf allen Geräten neu an.</p>
-        <button>Passwort setzen</button>
+        <button data-icon="key">Passwort setzen</button>
       </form>
       <p class="back"><a href="/konto/">Neuen Link anfordern</a></p>`,
     ),
@@ -99,7 +100,7 @@ function press(
 ) {
   const page = show(
     title,
-    `<p>${text}</p><form><button>${verb}</button></form>`,
+    `<p>${text}</p><form><button data-icon="check">${verb}</button></form>`,
   )
   onSend(page, async () => {
     const done = await work()

@@ -71,6 +71,8 @@ import {
   windowsOf,
 } from './houses'
 import type { Role } from './guards'
+import { iceAt, plankAt, posts, rampAt, SHORE } from './lake'
+import { earthAt, REACH, SITE } from './site'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 // Draws the map from land.png, edges.png and world.json with the art of the drafts.
 // One metre is eight units of two pixels. The ground is drawn in chunks when they come into view.
@@ -90,7 +92,7 @@ export function lightOf(number: number) {
 }
 
 /** Ground without grass, on which no banks are drawn. */
-const BARE = new Set(['yard', 'concrete', 'gravel', 'sand', 'pitch'])
+const BARE = new Set(['yard', 'concrete', 'gravel', 'sand', 'pitch', 'soil'])
 
 /** An x and a y in metres. */
 export type Point = [number, number]
@@ -180,6 +182,12 @@ export interface World {
   /** The round covers in the streets. */
   manholes?: number[][]
   goals: Goal[]
+  /** A frame around each lake in metres, from the left and top to the right and bottom. */
+  lakes?: [number, number, number, number][]
+  /** The left, the top, the width and the height of each part of a jetty in metres. */
+  jetties?: [number, number, number, number][]
+  /** The same of the ramps on which boats are let into the water. */
+  slipways?: [number, number, number, number][]
   /** Half of the width in metres and the line in the direction of the water. */
   streams: [number, Point[]][]
   pitches: [string, number, number, number, number, number, number][]
@@ -229,7 +237,7 @@ function extent(o: Placed): [number, number] {
   if ('goal' in o) return [o.goal[0] * M - 60, o.goal[0] * M + 60]
   if ('span' in o) return [o.span.x, o.span.x + o.span.w]
   if ('b' in o) return [o.b.x * M - 10, (o.b.x + o.b.w) * M + 10]
-  const far = o.t[0] in LARGE ? 64 : 40
+  const far = REACH[o.t[0]]?.[0] ?? (o.t[0] in LARGE ? 64 : 48)
   return [o.t[1] * M - far, o.t[1] * M + far]
 }
 /** No thing reaches higher than this. */
@@ -239,8 +247,21 @@ function topOf(o: Placed) {
   if ('goal' in o) return o.goal[1] * M - 80
   if ('span' in o) return o.span.y
   if ('b' in o) return o.b.y * M - 60
-  return o.base - 110
+  return o.base - (('t' in o && REACH[o.t[0]]?.[1]) || 110)
 }
+
+/** Does a frame touch the one from (x0, y0) to (x1, y1)? */
+const meets = (
+  [a, b, c, d]: number[],
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+) => a <= x1 && c >= x0 && b <= y1 && d >= y0
+
+/** Is a place close to the left or right of this box, or below it? */
+const beside = ([a, b, w, h]: number[], x: number, y: number) =>
+  y > b + 20 && y < b + h + 14 && x > a - 14 && x < a + w + 14
 
 /** The line of a hedge in units, with a point at least every two metres. */
 function cut(line: Point[]): [number, number][] {
@@ -313,6 +334,8 @@ export class GameMap {
   private readonly changing: Placed[] = []
   /** Square metres that cannot be entered. */
   private readonly solids = new Set<number>()
+  /** Frames around the lakes, in units. */
+  private readonly lakes: number[][]
   /** The sides of bridges, by the square metres that they touch. */
   private readonly rails = new Map<number, Rail[]>()
   /** Squares of four metres around the houses, where people mow and plant. */
@@ -344,6 +367,7 @@ export class GameMap {
     this.images = images
     this.W = world.width
     this.H = world.height
+    this.lakes = (world.lakes ?? []).map((l) => l.map((v) => v * M))
     this.seats = this.benches = seatsOf(world, M)
     const add = (o: Placed, y: number) => {
       const r = Math.floor(y / 32)
@@ -438,6 +462,18 @@ export class GameMap {
         earth_heap: [2.7, 1.2],
         site_office: [3.9, 1.6],
         site_unna: [6, 0.6],
+        site_board: [7, 0.6],
+        shell_house: [7.8, 8],
+        scaffold_house: [8.6, 9],
+        foundation: [6.8, 7],
+        crane: [2.2, 1.8],
+        loo: [1.1, 1.2],
+        mixer: [1.4, 1],
+        bricks: [1.6, 1],
+        boat_hut: [4.4, 3],
+        lake_board: [3.2, 0.5],
+        slip_sign: [2.8, 0.5],
+        beach_chair: [1.2, 1],
         fallen_tree: [5, 1.6],
         fallen_tree_down: [0.9, 9],
       }[t[0]] || [0.3, 0.6]
@@ -961,6 +997,17 @@ export class GameMap {
       const n = I - Math.round((d * 2) / cell) * NX
       return F[n] * c0 + F[n + 1] * c1 + F[n + NX] * c2 + F[n + NX + 1] * c3
     }
+    const boxes = (all: [number, number, number, number][] = []) =>
+        all
+          .map((box) => box.map((v) => v * M))
+          .filter(
+            ([a, b, w, h]) =>
+              a < ox + span && a + w > ox && b < oy + span && b + h > oy,
+          ),
+      jetties = boxes(this.world.jetties),
+      slipways = boxes(this.world.slipways),
+      frozen =
+        win && this.lakes.some((l) => meets(l, ox, oy, ox + span, oy + span))
     const W2 = this.W * 2,
       H2 = this.H * 2
     let ca = 0,
@@ -996,13 +1043,33 @@ export class GameMap {
         c1 = p * (1 - q)
         c2 = (1 - p) * q
         c3 = p * q
-        const w = at(Fw),
-          r = at(Fr),
-          s = at(Fs),
-          e = at(Fe),
+        const w = at(Fw)
+        let r = at(Fr),
+          s = at(Fs)
+        const e = at(Fe),
           rd = Fd ? at(Fd) : 99,
           h = hash(X, Y, 4)
-        if (rd < 10) {
+        // Their own straight edges take the place of the frayed ones of paths and streets.
+        if (jetties.some((box) => beside(box, x, y))) s = 99
+        if (slipways.some((box) => beside(box, x, y))) r = 99
+        for (const [a, b, wide, long] of jetties)
+          if (x >= a && x < a + wide && y >= b && y < b + long)
+            k =
+              wide > long
+                ? plankAt(Y - b * 2, X - a * 2, long * 2, win)
+                : plankAt(X - a * 2, Y - b * 2, wide * 2, win)
+        if (!k)
+          for (const [a, b, wide, long] of slipways)
+            // In winter it ends at the ice.
+            if (
+              x >= a &&
+              x < a + wide &&
+              y >= b &&
+              y < b + long &&
+              !(win && w < -6)
+            )
+              k = rampAt(X - a * 2, Y - b * 2, wide * 2, -w, win)
+        if (!k && rd < 10) {
           const [d, t] = GameMap.along(rails, x, y),
             c = GameMap.rail(d, t)
           if (c) k = rgb(c)
@@ -1116,6 +1183,7 @@ export class GameMap {
                           : P[0]
           }
         }
+        if (!k && frozen && w < -1.5) k = iceAt(X, Y, w)
         if (!k && w < 0) {
           const near = streams.length ? GameMap.flow(streams, x, y) : null,
             // Still water has no current; its waves lie level.
@@ -1294,7 +1362,8 @@ export class GameMap {
           } else if (v === 'gravel') {
             const m = hash(X >> 1, Y >> 1, 32)
             k = m < 0.12 ? ba[2] : h < 0.22 ? ba[1] : ba[0]
-          } else if (v === 'sand')
+          } else if (v === 'soil') k = earthAt(X, Y, Fn[I], win)
+          else if (v === 'sand')
             k = win
               ? G[0]
               : rgb(h < 0.07 ? '#d9c07f' : h < 0.16 ? '#f6e6b6' : '#ecd69a')
@@ -1456,6 +1525,8 @@ export class GameMap {
           }
       g.putImageData(half, 0, 0)
     }
+    for (const [a, b, wide, long] of jetties)
+      posts(g, a - ox, b - oy, wide, long, win)
     // Old stakes hold the banks in places.
     for (const [a, b, u, v, len, s] of streams)
       for (let n = Math.ceil(s / 5); n * 5 < s + len; n++) {
@@ -2198,6 +2269,8 @@ export class GameMap {
       return this.sprite(kind + more, () => summit(more as string[], sn))
     if (kind === 'street_sign')
       return this.sprite(kind + more, () => streetSign(more as string[]))
+    const placed = SITE[kind] ?? SHORE[kind]
+    if (placed) return this.sprite(kind, () => placed(this.season))
     if (LARGE[kind]) {
       const on = FLASHING.has(kind)
         ? Math.floor(performance.now() / 500) % 2
@@ -2483,6 +2556,55 @@ export class GameMap {
         this.rails.set(key, [...(this.rails.get(key) ?? []), rail])
       }
   }
+  /** Is there the ice of a lake that one can walk on? */
+  ice(x: number, y: number) {
+    return this.season === 'winter' && this.lakes.length > 0 && this.lake(x, y)
+  }
+  /** Is there the water of a lake, frozen or not, and no jetty over it? */
+  private lake(x: number, y: number) {
+    return (
+      this.lakes.some((l) => meets(l, x, y, x, y)) &&
+      this.edge(0, x, y) < -2 &&
+      this.edge(1, x, y) > 0 &&
+      this.edge(2, x, y) > DECK &&
+      this.walk(x, y) > DECK
+    )
+  }
+  /** Is it far from the shore of a lake? */
+  deep(x: number, y: number) {
+    return (
+      this.edge(0, x, y) < -46 && this.lakes.some((l) => meets(l, x, y, x, y))
+    )
+  }
+  /** What a place is called: its street, the lake, or the village. */
+  called(x: number, y: number) {
+    const street = this.street(x, y)
+    if (street) return street
+    // The path around the lake belongs to it.
+    const shore = 30 * M
+    if (
+      this.lakes.some((l) =>
+        meets(l, x - shore, y - shore, x + shore, y + shore),
+      )
+    )
+      return 'Am See'
+    const site = this.world.land[this.land(x, y)] === 'soil'
+    return site ? 'Baustelle Lünern' : 'Mühlhausen'
+  }
+  /** The nearest place on land for someone below whom the ice has melted, or null. */
+  ashore(x: number, y: number): { x: number; y: number } | null {
+    if (this.season === 'winter' || !this.lake(x, y)) return null
+    for (let far = M; far < 400 * M; far += 2 * M)
+      for (let i = 0; i < 32; i++) {
+        const a = x + Math.cos((i / 16) * Math.PI) * far,
+          b = y + Math.sin((i / 16) * Math.PI) * far,
+          free = [-7, 0, 7].every(
+            (d) => !this.blocked(a + d, b) && !this.blocked(a + d, b - 5),
+          )
+        if (free) return { x: a, y: b }
+      }
+    return null
+  }
   blocked(x: number, y: number) {
     // in pixels
     const i = Math.floor(x / M),
@@ -2505,6 +2627,7 @@ export class GameMap {
     return (
       this.edge(0, x, y) < -2 &&
       this.edge(1, x, y) > 0 &&
+      !this.ice(x, y) &&
       // Narrow footbridges are a little wider for the feet than they look.
       this.edge(2, x, y) > DECK &&
       this.walk(x, y) > DECK

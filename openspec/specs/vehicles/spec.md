@@ -335,3 +335,14 @@ On a computer the player SHALL be able to choose in the options of the phone tha
 #### Scenario: On a touch screen
 - **WHEN** the player opens the options on a touch screen
 - **THEN** there is no such choice
+
+### Requirement: Ice skates for the frozen lake
+The player SHALL be able to put on ice skates from the bag while standing on the ice, and move faster with them than on foot. Ice skates SHALL NOT leave the ice.
+
+#### Scenario: Skate on the lake
+- **WHEN** it is winter and the player puts on the ice skates on the frozen lake
+- **THEN** they glide across the ice faster than on foot
+
+#### Scenario: Try ice skates elsewhere
+- **WHEN** the player chooses the ice skates away from the ice
+- **THEN** the game says that they are for the frozen lake

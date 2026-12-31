@@ -53,8 +53,9 @@ const face = ({ app, thing }: Pick<Choice, 'app' | 'thing'>) => {
   return it
 }
 
-/** A row with a name and a switch. */
+/** A row with an icon, a name and a switch. */
 const toggle = (
+  icon: string,
   label: string,
   on: boolean,
   change: (on: boolean) => boolean,
@@ -63,6 +64,7 @@ const toggle = (
   b.type = 'button'
   b.setAttribute('role', 'switch')
   b.setAttribute('aria-checked', String(on))
+  if (icon) b.dataset.icon = icon
   b.append(make('span', '', label))
   b.onclick = () => {
     const next = b.getAttribute('aria-checked') !== 'true'
@@ -133,6 +135,7 @@ export function createPhone(side: Element, village: Village): () => void {
     quicks.append(
       ...choices().map((choice) => {
         const row = toggle(
+          '',
           choice.label,
           chosen().includes(choice.id),
           (shown) => {
@@ -151,10 +154,15 @@ export function createPhone(side: Element, village: Village): () => void {
     const hidden = hiddenDisplays()
     shows.append(
       ...(Object.keys(DISPLAYS) as Display[]).map((name) =>
-        toggle(DISPLAYS[name], !hidden.has(name), (shown) => {
-          apply(setDisplay(name, shown))
-          return true
-        }),
+        toggle(
+          DISPLAYS[name][0],
+          DISPLAYS[name][1],
+          !hidden.has(name),
+          (shown) => {
+            apply(setDisplay(name, shown))
+            return true
+          },
+        ),
       ),
     )
     // Large screens have room for all displays.
@@ -164,7 +172,7 @@ export function createPhone(side: Element, village: Village): () => void {
     if (!matchMedia('(pointer: coarse)').matches) {
       const keys = make('div', 'switches')
       keys.append(
-        toggle('Panzersteuerung in Fahrzeugen', tankKeys(), (on) => {
+        toggle('wheel', 'Panzersteuerung in Fahrzeugen', tankKeys(), (on) => {
           setTankKeys(on)
           return true
         }),

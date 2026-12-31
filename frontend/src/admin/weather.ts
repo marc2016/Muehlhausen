@@ -21,7 +21,7 @@ const NOW: Record<WeatherName, string> = {
 const FORM = `
   <h2>Wetter</h2>
   <p class="weather-now"></p>
-  <button type="button" class="weather-own">Wechselt von selbst</button>
+  <button type="button" class="weather-own" data-icon="again">Wechselt von selbst</button>
   <div class="weather"></div>
   <label>Wie lange
     <select>

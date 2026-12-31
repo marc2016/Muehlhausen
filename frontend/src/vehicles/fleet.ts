@@ -248,7 +248,7 @@ export class Fleet implements Ground {
   /** Obstacles for everyone else: the map and all vehicles but those that
    * a player moves. */
   blocked(x: number, y: number) {
-    return this.shut(this.vehicles, x, y)
+    return this.slips(x, y) || this.shut(this.vehicles, x, y)
   }
 
   /** The vehicles sorted by place, as long as none moves further than `DRIFT`. */
@@ -270,6 +270,12 @@ export class Fleet implements Ground {
       blocked: (x, y) =>
         this.shut(cells.get(cell(y) * ROW + cell(x)) ?? none, x, y),
     }
+  }
+
+  /** Vehicles stay off the ice, and ice skates stay on it. */
+  private slips(x: number, y: number) {
+    const { driven } = this
+    return !!driven && this.map.ice(x, y) !== (driven.kind === 'iceskates')
   }
 
   private shut(vehicles: Vehicle[], x: number, y: number) {
@@ -307,7 +313,11 @@ export class Fleet implements Ground {
   }
 
   road(x: number, y: number) {
-    return this.map.edge(1, x, y) < 4 || this.map.edge(2, x, y) < 4
+    return (
+      this.map.edge(1, x, y) < 4 ||
+      this.map.edge(2, x, y) < 4 ||
+      this.map.ice(x, y)
+    )
   }
 
   /** What the player sits in, as the driver or beside another player. */
@@ -1051,6 +1061,7 @@ export class Fleet implements Ground {
       ),
       blocked = (x: number, y: number) =>
         this.map.blocked(x, y) ||
+        this.map.ice(x, y) ||
         !!this.others?.covers(x, y) ||
         still.some((v) => covers(v, v.size, x, y))
     // Against a wall nothing is pushed.
