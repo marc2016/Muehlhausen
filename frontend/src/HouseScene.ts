@@ -1,13 +1,15 @@
 import { type GameObjects, Scale, Scene, Scenes } from 'phaser'
 
 import { direction, held, moves, type Keys, walkKeys } from './controls'
-import { type Canvas, P, person, shadow } from './map/art'
+import { own } from './avatar/own'
+import { type Canvas, shadow } from './map/art'
 import { EDGE, furniture, partition, shell } from './map/furniture'
 import { Interior, PARTITION, WALL } from './map/interior'
 import { bubble, HEART } from './map/creatures'
 import type { Action } from './map/hud'
 import type { Building } from './map/map'
 import { fall, height, jump, jumping, type Walker, walk } from './map/player'
+import { pose } from './map/poses'
 import { RAILS, Stable, type StableCow } from './map/stable'
 import {
   bar,
@@ -242,9 +244,8 @@ export class HouseScene extends Scene {
   }
 
   private picture() {
-    const f = jumping(this.man) ? 1 : Math.floor(this.man.step) % 4,
-      { side } = this.man
-    return this.once(`${side}${f}`, () => person(P.du, side, f))
+    const f = jumping(this.man) ? 1 : Math.floor(this.man.step) % 4
+    return pose(own.look, this.man.side, f)
   }
 
   /** A picture that is drawn only the first time. */

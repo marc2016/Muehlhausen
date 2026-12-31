@@ -1,9 +1,10 @@
+import { lookFrom, readAvatar } from '../avatar/avatar'
 import type { GearSeen } from '../gear/gear'
 import type { Look } from '../map/art'
 import { fall, jump, jumping, SPEED, type Walker } from '../map/player'
 import { SPRINT } from '../map/stamina'
 import { wrap } from '../vehicles/drive'
-import type { Player, Position, Ride } from './connection'
+import type { Dressed, Player, Position, Ride } from './connection'
 
 /** Others are shown this many milliseconds late, so that they move evenly. */
 const DELAY = 150
@@ -46,6 +47,32 @@ function riding(from: Position, to: Position, part: number) {
 export class Others {
   private readonly tracks = new Map<number, Track>()
   private last = 0
+  /** What each player looks like, and which avatar that is. */
+  private looks = new Map<number, { look: Look; from: string }>()
+
+  /** Takes the avatars of all players; without one the game chooses the clothes. */
+  dress(all: Dressed[]) {
+    this.looks = new Map(
+      all.map(({ id, avatar }) => {
+        const from = JSON.stringify(avatar ?? null),
+          before = this.looks.get(id),
+          built = readAvatar(avatar)
+        return [
+          id,
+          // The same look stays the same object, so that nothing is drawn again.
+          before?.from === from
+            ? before
+            : { from, look: built ? lookFrom(built) : lookOf(id) },
+        ]
+      }),
+    )
+  }
+
+  look(id: number): Look {
+    let known = this.looks.get(id)
+    if (!known) this.looks.set(id, (known = { from: 'null', look: lookOf(id) }))
+    return known.look
+  }
 
   /** Takes the list of all players; `self` is the id of this one. */
   receive(players: Player[], self: number | null, time: number) {
@@ -118,14 +145,14 @@ const HAIR = [
 const SKIN = ['#f2b88c', '#c98a5e', '#8d5a3a']
 const PANTS = ['#4a4a55', '#6b4a32', '#2f4a6b']
 
-/** The clothes of another player: the same for everybody who sees them. */
+/** The clothes of a player without an avatar: the same for everybody who sees them. */
 export function lookOf(id: number): Look {
   const [hair, hl] = HAIR[id % HAIR.length]
   return {
     skin: SKIN[id % SKIN.length],
     hair,
     hl,
-    // No red shirt and no scarf: those are for the player's own figure.
+    // No red shirt and no scarf: those are for the usual own figure.
     shirt: SHIRTS[id % SHIRTS.length],
     pants: PANTS[Math.floor(id / 2) % PANTS.length],
     shoe: '#3a2a20',

@@ -24,6 +24,8 @@ interface Actions {
   contents(): Contents
   giveBack(): void
   account(): void
+  /** Lets the player change their figure. */
+  avatar(): void
   /** Takes a device in hand, or none. */
   take(device: Device | null): void
   /** Loads the game with this old code and returns what to tell the player. */
@@ -81,6 +83,7 @@ export function createPanel(actions: Actions): Panel {
         <div class="play-album"></div>
       </details>
       <p class="play-errands"></p>
+      <button type="button" class="play-avatar">Figur ändern</button>
       <strong>Spielstand</strong>
       <p class="play-player"></p>
       <button type="button" class="play-account">Konto</button>
@@ -221,6 +224,10 @@ export function createPanel(actions: Actions): Panel {
   get('.play-account').onclick = () => {
     show(false)
     actions.account()
+  }
+  get('.play-avatar').onclick = () => {
+    show(false)
+    actions.avatar()
   }
   get('.play-close').onclick = () => show(false)
   get('.play-yes').onclick = () => reply(true)

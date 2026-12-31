@@ -159,6 +159,10 @@ before they play. A browser that finds no server, such as that of the preview, p
 without an account. In their account players can add passkeys and then sign in without a
 password.
 
+Whoever has no figure yet builds one before the map opens: hair, face, clothes, hat and
+scarf. The bag has a button to change it. The server keeps it with the account and shows it
+to everybody.
+
 | Role      | May also                                                                                                             |
 | --------- | -------------------------------------------------------------------------------------------------------------------- |
 | Player    |                                                                                                                      |

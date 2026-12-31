@@ -92,11 +92,20 @@ class Village extends TextWebSocketHandler {
     record Players(String type, List<Position> players) {
     }
 
+    /** A player and their avatar; whoever has not built one has none. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Look(int id, Map<String, Integer> avatar) {
+    }
+
+    record Looks(String type, List<Look> looks) {
+    }
+
     private static final class Player {
         final int id;
         final WebSocketSession session;
         /** Empty until the player has said where they are. */
         volatile Position position;
+        volatile Map<String, Integer> avatar;
         volatile long lastHeard = System.nanoTime();
 
         Player(int id, WebSocketSession session) {
@@ -119,14 +128,17 @@ class Village extends TextWebSocketHandler {
     private final JsonMapper json;
     private final int maxPlayers;
     private final VillageTime time;
+    private final Avatars avatars;
     private final Map<String, Player> players = new ConcurrentHashMap<>();
     private final AtomicInteger lastId = new AtomicInteger();
     /** The list that was sent last. Only the scheduler's thread uses it. */
     private List<Position> sent = List.of();
+    private List<Look> sentLooks = List.of();
 
-    Village(JsonMapper json, VillageTime time, @Value("${muehlhausen.max-players}") int maxPlayers) {
+    Village(JsonMapper json, VillageTime time, Avatars avatars, @Value("${muehlhausen.max-players}") int maxPlayers) {
         this.json = json;
         this.time = time;
+        this.avatars = avatars;
         this.maxPlayers = maxPlayers;
     }
 
@@ -134,6 +146,7 @@ class Village extends TextWebSocketHandler {
     public void afterConnectionEstablished(WebSocketSession session) throws IOException {
         Player player = new Player(lastId.incrementAndGet(),
             new ConcurrentWebSocketSessionDecorator(session, SEND_TIMEOUT_MILLIS, SEND_BUFFER_BYTES));
+        player.avatar = avatars.of(accountOf(player)).orElse(null);
         boolean full;
         synchronized (players) {
             full = players.size() >= maxPlayers;
@@ -201,15 +214,46 @@ class Village extends TextWebSocketHandler {
     /** Sends a player away whose account was blocked or deleted, or has a new password. */
     void disconnect(long account) {
         for (Player player : players.values()) {
-            if (player.session.getAttributes().get(ACCOUNT).equals(account)) {
+            if (accountOf(player) == account) {
                 close(player, SIGNED_OUT);
             }
+        }
+    }
+
+    /** A player has changed their figure. */
+    void dress(long account, Map<String, Integer> avatar) {
+        for (Player player : players.values()) {
+            if (accountOf(player) == account) {
+                player.avatar = avatar;
+            }
+        }
+    }
+
+    private static long accountOf(Player player) {
+        return (Long) player.session.getAttributes().get(ACCOUNT);
+    }
+
+    /** Tells everybody what everybody looks like, if that has changed or somebody came. */
+    private void sendLooks() {
+        List<Look> now = players.values().stream()
+            .map(player -> new Look(player.id, player.avatar))
+            .sorted((a, b) -> Integer.compare(a.id(), b.id()))
+            .toList();
+        if (now.equals(sentLooks)) {
+            return;
+        }
+        sentLooks = now;
+        TextMessage message = new TextMessage(json.writeValueAsString(new Looks("looks", now)));
+        for (Player player : players.values()) {
+            send(player, message);
         }
     }
 
     /** Tells everybody where everybody is, if that has changed. */
     @Scheduled(fixedRate = 100)
     void sendPositions() {
+        // First, so that nobody is seen in the wrong clothes.
+        sendLooks();
         List<Position> now = players.values().stream()
             .map(player -> player.position)
             .filter(Objects::nonNull)
