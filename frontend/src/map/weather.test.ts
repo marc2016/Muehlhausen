@@ -29,26 +29,28 @@ test('rains now and then in summer, with thunderstorms and pauses', () => {
   expect(share((w) => w.rain > 0)).toBeLessThan(0.3)
   expect(share((w) => w.storm > 0)).toBeGreaterThan(0.03)
   expect(share((w) => w.snow > 0)).toBe(0)
-  for (const w of summer)
-    for (const n of Object.values(w)) {
-      expect(n).toBeGreaterThanOrEqual(0)
-      expect(n).toBeLessThanOrEqual(1)
-    }
+  // One check for all: a hundred thousand of them take seconds.
+  const all = summer.flatMap((w) => Object.values(w))
+  expect(all.every((n) => n >= 0 && n <= 1)).toBe(true)
 })
 
 test('changes softly, and puddles outlast the rain', () => {
   const begin = Date.parse('2027-07-01T00:00Z')
   let before = ownWeather(new Date(begin), 'sommer'),
-    puddles = 0
+    puddles = 0,
+    step = 0,
+    sunny = 0
   for (let s = 5; s < 24 * 3600; s += 5) {
     const now = ownWeather(new Date(begin + s * 1000), 'sommer')
     for (const key of ['rain', 'grey', 'storm', 'wet'] as const)
-      expect(Math.abs(now[key] - before[key])).toBeLessThan(0.06)
+      step = Math.max(step, Math.abs(now[key] - before[key]))
     // Clouds come before the rain.
-    if (now.rain) expect(now.grey).toBeGreaterThan(0)
+    if (now.rain && !now.grey) sunny++
     if (now.wet && !now.rain) puddles++
     before = now
   }
+  expect(step).toBeLessThan(0.06)
+  expect(sunny).toBe(0)
   expect(puddles).toBeGreaterThan(0)
 })
 
