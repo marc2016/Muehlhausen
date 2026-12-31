@@ -432,6 +432,9 @@ class VillageTests {
 
         // The ball of an account is there for others once its owner has put it down.
         ben.send(kick(account.id(), 1001, 1000, 0, ""));
+        // Each connection has a thread of its own: Ben's turn is over when his next kick is heard.
+        ben.send(kick(-2, 1011, 1000, 200, ""));
+        anna.await(ball(-2, 1011, other));
         anna.send(kick(account.id(), 1002, 1000, 0, ""));
         assertThat(ben.await(m -> m.contains("\"ball\":%d,".formatted(account.id())))).matches(ball(account.id(), 1002, id));
         ben.send(kick(account.id(), 1003, 1000, 90, ""));
