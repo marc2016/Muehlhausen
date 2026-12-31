@@ -56,8 +56,8 @@ The admin area is at `/admin/` behind the address of the game, such as
 
 Players make an account and sign in before they play. To become the first admin, make an
 account in the game, sign in at `/admin/` and enter `MUEHLHAUSEN_ADMIN_CODE` from `.env`.
-This also helps if no admin knows their password. Opening the game with `#admin` at the end
-of its address does the same.
+This also helps if no admin knows their password. In the game, the app "Konto" on
+the phone has a field for the code, too.
 
 In the admin area, admins see who plays, make others moderators or admins, rename, block or
 delete accounts, help with forgotten passwords, write mails to players, set the season and
