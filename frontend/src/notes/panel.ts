@@ -40,9 +40,14 @@ const LOGIN = `
 
 /**
  * Lets admins leave notes in the village. Adds a button to `box`, but only for
- * them. Returns a function that takes everything away again.
+ * them, and calls `admin` once it is known that an admin plays. Returns a
+ * function that takes everything away again.
  */
-export function createNotes(box: Element, place: () => Place): () => void {
+export function createNotes(
+  box: Element,
+  place: () => Place,
+  admin: () => void,
+): () => void {
   let removed = false,
     panel: HTMLElement | undefined
   const button = document.createElement('button')
@@ -63,6 +68,7 @@ export function createNotes(box: Element, place: () => Place): () => void {
         store === 'locked'
           ? login((opened) => {
               store = opened
+              admin()
               show()
             }, close)
           : writing(store, place(), close)
@@ -75,6 +81,7 @@ export function createNotes(box: Element, place: () => Place): () => void {
       show()
     }
     box.append(button)
+    if (store !== 'locked') admin()
   })
   return () => {
     removed = true

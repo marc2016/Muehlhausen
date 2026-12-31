@@ -22,6 +22,8 @@ export interface Hud {
   /** Which of the zoom buttons still lead further. */
   zoom(nearer: boolean, further: boolean): void
   hideHelp(): void
+  /** Lets an admin go to a place on the map of the village. */
+  teleport(go: (x: number, y: number) => void): void
   /** Shows a button for each thing the player can do here. */
   actions(list: Action[]): void
   remove(): void
@@ -119,6 +121,7 @@ export function createHud(help: string, zoom: (by: number) => void): Hud {
         }),
       )
     },
+    teleport: (go) => (village.go = go),
     hideHelp: () => (tip.hidden = true),
     remove() {
       village.remove()
