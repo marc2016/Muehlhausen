@@ -10,4 +10,4 @@
 
 - [x] 2.1 Add the workflow for GitHub Pages
 - [x] 2.2 Link the page in the README
-- [ ] 2.3 Show the draft to the owner and work in the answer
+- [x] 2.3 Show the draft to the owner and work in the answer
