@@ -64,6 +64,13 @@ delete accounts, help with forgotten passwords, write mails to players, set the 
 the time, read the notes from the game, and stop or allow new accounts. A log shows who
 changed what. Moderators see the players and can only block them.
 
+## Passkeys
+
+Players can add passkeys to their account and then sign in with a finger, their face or the
+PIN of their device. This needs no setting, only TLS. Passkeys belong to the domain of the
+game: after a move to another domain players sign in with their password and add new ones.
+If the game has several addresses, `MUEHLHAUSEN_PUBLIC_URL` says at which one they work.
+
 ## Mail
 
 The game runs without mails, but players then cannot confirm their address. With them, they
@@ -84,7 +91,7 @@ Under _Einstellungen_ the admin area sends a test mail and shows what the mail s
 answered. If mails end up as spam, the domain of the sender needs the SPF and DKIM records
 that the provider describes.
 
-The game stores nicknames, mail addresses, hashes of passwords, saved games and the day of
+The game stores nicknames, mail addresses, hashes of passwords, the public halves of passkeys, saved games and the day of
 the last visit, and sets a cookie that keeps players signed in. If your server is public,
 add the legal pages that your country asks for, such as an imprint and a privacy notice.
 

@@ -156,13 +156,14 @@ Accounts, saved games and notes are in a PostgreSQL database. The backend finds 
 
 Players register with a mail address, a nickname and a password and sign in
 before they play. A browser that finds no server, such as that of the preview, plays
-without an account.
+without an account. In their account players can add passkeys and then sign in without a
+password.
 
-| Role      | May also                                                                                  |
-| --------- | ----------------------------------------------------------------------------------------- |
-| Player    |                                                                                           |
-| Moderator | see the list of accounts and block players                                                |
-| Admin     | everything in the admin area, leave notes, teleport and see debug information in the game |
+| Role      | May also                                                                                                             |
+| --------- | -------------------------------------------------------------------------------------------------------------------- |
+| Player    |                                                                                                                      |
+| Moderator | see the list of accounts and block players                                                                           |
+| Admin     | everything in the admin area, leave notes, teleport, look around the whole map and see debug information in the game |
 
 The admin area at `/admin/` works without playing: accounts, mails to players, season and
 time, notes, settings and a log. In development it is at <http://localhost:5173/admin/>.
@@ -175,6 +176,9 @@ Mails, for forgotten passwords and for what admins write, need `MUEHLHAUSEN_PUBL
 `MUEHLHAUSEN_MAIL_HOST` and the other `MUEHLHAUSEN_MAIL_` settings, see
 [`deploy/README.md`](deploy/README.md#mail). To try them out without a real mail server, run
 one that only shows mails, such as Mailpit, and set `MUEHLHAUSEN_MAIL_TLS=false`.
+
+Under "Admin", "Umsehen" lets go of the character: drag the map or use the arrow keys to look
+at any part of it, and press "Zurück zur Figur" to return.
 
 Under "Admin", the debug display shows admins how the game runs on their device: the frame rate, possible
 problems in plain words and, under "Alle Werte", what takes the time and in which streets

@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { animalsOf, artZoom, crowd, type Plot, skyAt, street } from './plan'
+import {
+  animalsOf,
+  artZoom,
+  crowd,
+  placeGate,
+  type Plot,
+  skyAt,
+  street,
+} from './plan'
 import { Walker } from './walkers'
 
 describe('the size of the village', () => {
@@ -62,5 +70,24 @@ describe('walkers', () => {
     }
     expect(who.out(600)).toBe(true)
     expect(rests).toBeGreaterThan(0)
+  })
+})
+
+describe('the window for signing in', () => {
+  it('stands below the sign, which slides up and stays in view', () => {
+    const { sign, panel } = placeGate(844, 224, 102, 400)
+    expect(sign).toBeLessThan(224)
+    expect(sign).toBeGreaterThanOrEqual(0)
+    expect(panel).toBeGreaterThanOrEqual(sign + 102)
+    expect(panel + 400).toBeLessThanOrEqual(844)
+  })
+  it('makes the sign slide up also when there is plenty of room', () => {
+    expect(placeGate(1200, 200, 100, 200).sign).toBe(100)
+  })
+  it('takes the whole screen when there is no room for both', () => {
+    const { sign, panel } = placeGate(390, 8, 102, 340)
+    expect(sign).toBeLessThan(-102)
+    expect(panel).toBeGreaterThanOrEqual(12)
+    expect(panel + 340).toBeLessThanOrEqual(390)
   })
 })
