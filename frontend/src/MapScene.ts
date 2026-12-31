@@ -220,6 +220,8 @@ export class MapScene extends Scene {
   /** How the view moves, in units per second. */
   private drift = { x: 0, y: 0, vx: 0, vy: 0 }
   private readonly things = new Map<object, Shown>()
+  /** The parts of viaducts in view, each with a test whether a place is below it. */
+  private readonly decks = new Map<object, NonNullable<Item['below']>>()
   /** Animals, passers-by and what they say. */
   private readonly living = new Map<object, Shown>()
   /** Pictures of figures with a device in hand, by the one without. */
@@ -632,6 +634,10 @@ export class MapScene extends Scene {
     this.drawCurrent(time)
     meter.mark('Licht, Wasser, Schnee')
     this.drawThings(time)
+    for (const [id, below] of this.decks)
+      this.things
+        .get(id)
+        ?.image.setAlpha(below(this.spot.x, this.spot.y) ? 0.3 : 1)
     this.undergrowth.update(
       time,
       Math.min(0.1, delta / 1000),
@@ -2157,6 +2163,7 @@ export class MapScene extends Scene {
     for (const item of items) {
       const shown = this.things.get(item.id)
       gone.delete(item.id)
+      if (item.below) this.decks.set(item.id, item.below)
       if (item.late) {
         this.placed.next = 0
         this.placedAll = false
@@ -2173,6 +2180,7 @@ export class MapScene extends Scene {
     for (const [id, shown] of gone) {
       this.hide(shown)
       this.things.delete(id)
+      this.decks.delete(id)
     }
     this.hud!.place(
       map.street(this.spot.x, this.spot.y) || 'Mühlhausen',

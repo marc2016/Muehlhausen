@@ -34,6 +34,7 @@ TAGS = ("sport", "traffic_signals", "vending", "wall", "crossing_ref")
 INFRASTRUCTURE = {
     "bench", "bus_stop", "street_lamp", "parking", "recycling", "post_box", "information", "waste_basket", "wall", "fence",
     "hedge", "retaining_wall", "gate", "traffic_signals", "crossing", "vending_machine", "siren", "bollard", "bicycle_parking",
+    "dam", "generator", "communication_tower",
 }
 
 
@@ -77,11 +78,13 @@ def main():
             properties |= {k: v for k, v in row.get("source_tags") or [] if k in TAGS}
             if surfaces := sorted({r["value"] for r in row.get("road_surface") or [] if r["value"]}):
                 properties["surface"] = surfaces[0]
+            if row.get("class") == "motorway":  # Which parts of it are bridges
+                properties["bridges"] = [f["between"] or [0, 1] for f in row.get("road_flags") or [] if "is_bridge" in f["values"]]
             if name := (row.get("names") or {}).get("primary"):
                 properties["name"] = name
-            # Rails keep their full length, because the bridge positions are fractions of it.
+            # Rails and motorways keep their full length, because the bridge positions are fractions of it.
             # Everything else is cut a little outside the map.
-            if row.get("subtype") != "rail":
+            if row.get("subtype") != "rail" and row.get("class") != "motorway":
                 geometry = shapely.make_valid(geometry).intersection(box.buffer(0.002))
             features.append({
                 "type": "Feature",
@@ -94,4 +97,5 @@ def main():
         print(f"{kind}: {len(features)} of {len(rows)}")
 
 
-main()
+if __name__ == "__main__":
+    main()

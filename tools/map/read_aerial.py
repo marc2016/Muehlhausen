@@ -1,6 +1,6 @@
 """Read roof colours, fields and trees from the aerial images of North Rhine-Westphalia.
 
-    python3 tools/map/read_aerial.py <folder with nw.jpg, no.jpg, sw.jpg and so.jpg>
+    python3 tools/map/read_aerial.py <folder with nw.jpg, no.jpg, sw.jpg, so.jpg, tal-w.jpg and tal-o.jpg>
 
 The images are not in the repository, only what is read from them: source/aerial.json and
 source/fields.png. Solar panels and pools were found by eye, see source/aerial_by_eye.json.
@@ -15,24 +15,35 @@ import numpy as np
 from PIL import Image, ImageDraw
 from pyproj import Transformer
 from scipy import ndimage
+from shapely import affinity
 
-from area import HEIGHT, M_LAT, M_LON, NORTH, WEST, WIDTH
+from area import HEIGHT, M_LAT, M_LON, NORTH, VILLAGE, WEST, WIDTH
 from build_map import CROPS, HERE, load, polygons, raster, seeded
 
-# The four images together, in metres of EPSG:25832.
-LEFT, RIGHT, BOTTOM, TOP = 411660, 413100, 5710180, 5711750
+# The images in rows from north to south, with their edges in metres of EPSG:25832.
+LEFT, RIGHT = 411660, 413100
+VILLAGE_ROWS = [(("nw", "no"), 5711750, 5710965), (("sw", "so"), 5710965, 5710180)]
+VALLEY_ROWS = [(("tal-w", "tal-o"), 5710180, 5709130)]
 SCALE = 2.5  # pixels per metre after the images are laid on the map
 
 
-def aerial(folder):
-    """The images as one picture in the coordinates of the map."""
-    whole = np.vstack([np.hstack([np.asarray(Image.open(Path(folder) / f"{v}{h}.jpg").convert("RGB")) for h in "wo"]) for v in "ns"])
-    h, w = whole.shape[:2]
-    y, x = (np.mgrid[0:int(HEIGHT * SCALE), 0:int(WIDTH * SCALE)] + 0.5) / SCALE
+def aerial(folder, rows, start, end):
+    """The images as one picture in the coordinates of the map, from one y to another."""
+    y, x = (np.mgrid[int(start * SCALE):int(end * SCALE), 0:int(WIDTH * SCALE)] + 0.5) / SCALE
     east, north = Transformer.from_crs(4326, 25832, always_xy=True).transform(WEST + x / M_LON, NORTH - y / M_LAT)
-    i = np.clip((east - LEFT) / (RIGHT - LEFT) * w, 0, w - 1).astype(int)
-    j = np.clip((TOP - north) / (TOP - BOTTOM) * h, 0, h - 1).astype(int)
-    return whole[j, i].astype(np.float32)
+    out = np.zeros((*y.shape, 3), np.float32)
+    for names, top, bottom in rows:
+        row = np.hstack([np.asarray(Image.open(Path(folder) / f"{name}.jpg").convert("RGB")) for name in names])
+        h, w = row.shape[:2]
+        here = np.ones(y.shape, bool)  # The outermost pixels go on to the edge of the map.
+        if names != rows[0][0]:
+            here &= north <= top
+        if names != rows[-1][0]:
+            here &= north > bottom
+        i = np.clip((east[here] - LEFT) / (RIGHT - LEFT) * w, 0, w - 1).astype(int)
+        j = np.clip((top - north[here]) / (top - bottom) * h, 0, h - 1).astype(int)
+        out[here] = row[j, i]
+    return out
 
 
 def roof_colour(pixels):
@@ -53,25 +64,25 @@ def roof_colour(pixels):
     return "hell" if bright > 188 else "grau" if bright > 142 else "anthrazit"
 
 
-def roofs(picture):
+def roofs(picture, start, end):
     out = {}
     for geometry, p in load("building"):
         shape = polygons(geometry)[0].buffer(-0.5) if polygons(geometry) else None
         if shape is None or shape.is_empty:
             continue
-        x0, y0, x1, y1 = [int(v * SCALE) for v in shape.bounds]
-        if x0 < 0 or y0 < 0 or x1 >= WIDTH * SCALE - 1 or y1 >= HEIGHT * SCALE - 1:
+        x0, y0, x1, y1 = [int(v * SCALE) for v in affinity.translate(shape, 0, -start).bounds]
+        if x0 < 0 or y0 < 0 or x1 >= WIDTH * SCALE - 1 or y1 >= (end - start) * SCALE - 1:
             continue
         mask = Image.new("1", (x1 - x0 + 1, y1 - y0 + 1))
         for part in polygons(shape):
-            ImageDraw.Draw(mask).polygon([(x * SCALE - x0, y * SCALE - y0) for x, y in part.exterior.coords], fill=1)
+            ImageDraw.Draw(mask).polygon([(x * SCALE - x0, (y - start) * SCALE - y0) for x, y in part.exterior.coords], fill=1)
         pixels = picture[y0:y1 + 1, x0:x1 + 1][np.array(mask)]
         if len(pixels) >= 20:
             out[p["osm"].split("@")[0]] = roof_colour(pixels)
     return out
 
 
-def fields(picture):
+def fields(picture, start, end):
     """What grows where, one pixel for two metres. The images are from early spring: what is
     green then is corn that is ripe in summer, and bare soil gets maize, beet or nothing."""
     small = picture[::5, ::5]
@@ -89,12 +100,12 @@ def fields(picture):
     for geometry, p in load("land_use"):
         if p["class"] == "farmland":
             crop = seeded("bare", p["osm"].split("@")[0]).choice(("maize", "beet", "furrow"))
-            cells = raster(geometry)[::2, ::2]
+            cells = raster(geometry)[start:end:2, ::2]
             out[cells & ~green] = CROPS.index(crop)
     return out
 
 
-def trees(picture):
+def trees(picture, start, end):
     """Dark, rough spots outside the woods: [x, y, needles or leaves]."""
     light = picture.mean(2)
     mean = ndimage.gaussian_filter(light, 4)
@@ -114,7 +125,11 @@ def trees(picture):
     for geometry, p in load("land_use"):
         if p["class"] == "farmland":
             free &= ~raster(geometry.buffer(-7))
-    at = (np.arange(HEIGHT) * SCALE).astype(int), (np.arange(WIDTH) * SCALE).astype(int)
+    for geometry, p in load("land"):  # The woods of the valley are planted without the images.
+        if p["class"] == "forest":
+            free[VILLAGE:] &= ~raster(geometry)[VILLAGE:]
+    gardens, free = gardens[start:end], free[start:end]
+    at = (np.arange(end - start) * SCALE).astype(int), (np.arange(WIDTH) * SCALE).astype(int)
     grid = np.where(free, score[np.ix_(*at)], -99)
     out = []
     while True:
@@ -126,15 +141,22 @@ def trees(picture):
             grid[y, x] = -99
             continue
         j, i = int(y * SCALE), int(x * SCALE)
-        out.append([int(x), int(y), int(g[j, i] > r[j, i] + 6 and mean[j, i] < 75)])
-        yy, xx = np.ogrid[max(0, y - room):min(HEIGHT, y + room + 1), max(0, x - room):min(WIDTH, x + room + 1)]
+        out.append([int(x), int(y) + start, int(g[j, i] > r[j, i] + 6 and mean[j, i] < 75)])
+        yy, xx = np.ogrid[max(0, y - room):min(end - start, y + room + 1), max(0, x - room):min(WIDTH, x + room + 1)]
         grid[max(0, y - room):y + room + 1, max(0, x - room):x + room + 1][(yy - y) ** 2 + (xx - x) ** 2 <= room * room] = -99
 
 
 if __name__ == "__main__":
-    picture = aerial(sys.argv[1])
-    data = {"roofs": dict(sorted(roofs(picture).items())), "trees": sorted(trees(picture))}
-    (HERE / "source" / "aerial.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
-    Image.fromarray(fields(picture)).save(HERE / "source" / "fields.png", optimize=True)
     from collections import Counter
+
+    # Each part is read on its own, so that a new part changes nothing in the others.
+    data, crops = {"roofs": {}, "trees": []}, []
+    for rows, *part in ((VILLAGE_ROWS, 0, VILLAGE), (VALLEY_ROWS, VILLAGE, HEIGHT)):
+        picture = aerial(sys.argv[1], rows, *part)
+        data["roofs"] |= roofs(picture, *part)
+        data["trees"] += trees(picture, *part)
+        crops.append(fields(picture, *part))
+    data = {"roofs": dict(sorted(data["roofs"].items())), "trees": sorted(data["trees"])}
+    (HERE / "source" / "aerial.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
+    Image.fromarray(np.vstack(crops)).save(HERE / "source" / "fields.png", optimize=True)
     print("roofs:", dict(Counter(data["roofs"].values())), "trees:", len(data["trees"]))

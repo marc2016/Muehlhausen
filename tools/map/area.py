@@ -1,13 +1,18 @@
-"""The part of the world that is on the map: 1408 x 1536 metres."""
+"""The part of the world that is on the map: 1408 x 2560 metres.
+
+The map grows only at its southern and eastern edge, so that every place keeps its position.
+"""
 
 import math
 
-LON, LAT = 7.7365, 51.5430  # centre: the village of Mühlhausen
-WIDTH, HEIGHT = 1408, 1536
+LON, LAT = 7.7365, 51.5430  # the village of Mühlhausen
+WIDTH, HEIGHT = 1408, 2560
+VILLAGE = 1536  # The first map ended here. What lies south of it, the Bimbergtal, came later.
 M_LAT = 111_250.0
 M_LON = 111_320.0 * math.cos(math.radians(LAT))
 WEST, EAST = LON - WIDTH / 2 / M_LON, LON + WIDTH / 2 / M_LON
-SOUTH, NORTH = LAT - HEIGHT / 2 / M_LAT, LAT + HEIGHT / 2 / M_LAT
+NORTH = LAT + VILLAGE / 2 / M_LAT
+SOUTH = NORTH - HEIGHT / M_LAT
 
 
 def to_tiles(coordinates):
