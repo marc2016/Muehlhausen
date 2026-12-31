@@ -1,8 +1,10 @@
 # Mühlhausen
 
 A 2D pixel game for the browser with the look of Stardew Valley, set in the village of
-Unna-Mühlhausen. Players walk through the village, whose map is built from
-OpenStreetMap, and see each other online. They run errands, find things, and their game is saved.
+Unna-Mühlhausen. Players walk and drive cars through the village, whose map is built
+from OpenStreetMap, and see each other online. They run errands, find things, meet animals
+and passers-by, and their game is saved. Walking into the front door of a house leads
+inside; the rooms are made up.
 
 | Folder      | What it is                                             |
 | ----------- | ------------------------------------------------------ |
@@ -41,6 +43,9 @@ npm ci
 npm run dev
 npm run lint && npm run format:check && npm run typecheck && npm test && npm run build
 ```
+
+The village follows the date in Germany. To see another day, add it to the address, such as
+`?datum=2027-04-10` or `?datum=2026-12-31T23:59`.
 
 `scripts/smoke-test.sh` builds both images, starts them together and checks them from the
 outside. CI runs the same test.

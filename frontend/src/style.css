@@ -61,11 +61,45 @@ canvas {
   font-size: 8px;
 }
 
+.hud-place em {
+  margin-top: 4px;
+  font-size: 8px;
+  font-style: normal;
+  color: #a52a1c;
+}
+
+.hud-place em:not([hidden]) {
+  display: block;
+}
+
 .hud-help {
   position: absolute;
   left: 12px;
   bottom: 40px;
   font-size: 8px;
+}
+
+.hud-action {
+  position: absolute;
+  right: 12px;
+  bottom: 40px;
+  min-height: 48px;
+  padding: 8px 14px;
+  font: inherit;
+  color: #fff6dc;
+  background: #b8372a;
+  border: 4px solid #8a4b20;
+  outline: 2px solid #4a2410;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.hud-action:focus-visible {
+  outline-color: #fff;
+}
+
+.hud-action[hidden] {
+  display: none;
 }
 
 .hud-credit {
@@ -93,6 +127,14 @@ canvas {
 }
 
 @media (max-width: 600px) {
+  .hud-help {
+    max-width: calc(100vw - 190px);
+  }
+
+  .hud-action {
+    font-size: 10px;
+  }
+
   .hud-credit {
     font-size: 10px;
   }

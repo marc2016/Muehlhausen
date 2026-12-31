@@ -27,6 +27,7 @@ function village() {
     buildings: [{ x: 4, y: 16, w: 8, h: 6 } as Building],
     things: [],
     barriers: [],
+    goals: [],
     rails: [
       [
         [0, 29],

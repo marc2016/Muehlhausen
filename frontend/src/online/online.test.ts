@@ -44,6 +44,20 @@ afterEach(() => {
 
 const at = (x: number) => ({ x, y: 5, side: 0 as const })
 
+test('goes on alone where the browser forbids the connection', () => {
+  vi.stubGlobal(
+    'WebSocket',
+    class {
+      constructor() {
+        throw new DOMException('The operation is insecure.', 'SecurityError')
+      }
+    },
+  )
+  const connection = new Connection(vi.fn())
+  connection.send(at(1))
+  connection.close()
+})
+
 test('sends where the player is, but not too often and only news', () => {
   const connection = new Connection(vi.fn())
   const [socket] = FakeSocket.all

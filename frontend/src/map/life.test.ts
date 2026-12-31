@@ -1,0 +1,305 @@
+import { expect, test } from 'vitest'
+
+import { Cat, Cow, Dog, Frog, homes } from './animals'
+import { Life } from './life'
+import { corners, Passer } from './passers'
+import { GameMap, M, type Thing, type World } from './map'
+import type { Walker } from './player'
+
+const SIZE = 96
+
+/**
+ * A meadow with a stream from y = 80 to 84 and a street along y = 20, eight
+ * metres wide with a pavement of three metres on both sides.
+ */
+function village(changes: Partial<World> = {}, cover = 'meadow') {
+  const picture = (value: (x: number, y: number) => number[]) => {
+    const data = new Uint8ClampedArray(SIZE * SIZE * 4)
+    for (let y = 0; y < SIZE; y++)
+      for (let x = 0; x < SIZE; x++)
+        data.set(
+          value(x + 0.5, y + 0.5).map((d) => 128 + d * 20),
+          (y * SIZE + x) * 4,
+        )
+    return data
+  }
+  return new GameMap(
+    {
+      width: SIZE,
+      height: SIZE,
+      lowest: 50,
+      start: { x: 5, y: 5 },
+      land: [cover],
+      buildings: [],
+      things: [],
+      barriers: [],
+      rails: [],
+      railBridges: [],
+      mainRoads: [],
+      throughRoads: [],
+      streets: {
+        Mühlenweg: [
+          [
+            [5, 20],
+            [90, 20],
+          ],
+        ],
+      },
+      zebras: [],
+      lights: [],
+      drains: [],
+      pitches: [],
+      goals: [],
+      places: [],
+      ...changes,
+    },
+    {
+      land: new Uint8ClampedArray(SIZE * SIZE * 16),
+      edges: picture((_x, y) => [
+        Math.abs(y - 82) - 2,
+        Math.abs(y - 20) - 4,
+        6,
+        0,
+      ]),
+      walks: picture((_x, y) => [Math.abs(y - 20) - 7]),
+      heights: new Uint8ClampedArray((SIZE / 4 + 1) ** 2 * 4),
+    },
+  )
+}
+
+const house = {
+  x: 30,
+  y: 30,
+  w: 10,
+  h: 8,
+  form: 'haus',
+  wall: 'rot',
+  roof: 'rot',
+  shape: 'gabled',
+  ridge: 'side',
+  floors: 1,
+}
+const at = (x: number, y: number): Walker => ({
+  x: x * M,
+  y: y * M,
+  side: 0,
+  step: 0,
+})
+const nobody = at(-500, -500)
+
+/** Always the same numbers, so that a failure can be repeated. */
+function numbers(seed = 1) {
+  return () => {
+    seed = (seed * 16807) % 2147483647
+    return seed / 2147483647
+  }
+}
+
+function pass(
+  one: { update(seconds: number, man: Walker): void },
+  seconds: number,
+  man = nobody,
+  check = () => {},
+) {
+  for (let i = 0; i < seconds * 30; i++) {
+    one.update(1 / 30, man)
+    check()
+  }
+}
+
+const fence: [number, number][] = Array.from({ length: 30 }, (_, i) => [
+  20 + i * 1.5,
+  40,
+])
+
+test('a herd lives beside a pasture fence and stays on its meadow', () => {
+  const map = village({ barriers: [['pasture', fence]] })
+  const herd = homes(map).flatMap((home) =>
+    home.make(numbers()).filter((c) => c instanceof Cow),
+  )
+
+  expect(herd.length).toBeGreaterThan(2)
+  for (const cow of herd) {
+    const start = { x: cow.x, y: cow.y },
+      north = cow.y < 40 * M
+    let far = 0
+    pass(cow, 120, nobody, () => {
+      expect(map.blocked(cow.x, cow.y)).toBe(false)
+      expect(cow.y < 40 * M).toBe(north)
+      far = Math.max(far, cow.distance(start))
+    })
+    expect(far).toBeGreaterThan(M)
+  }
+})
+
+test('there are no cows without a meadow', () => {
+  const map = village({ barriers: [['pasture', fence]] }, 'wheat')
+
+  expect(
+    homes(map)
+      .flatMap((home) => home.make(numbers()))
+      .some((c) => c instanceof Cow),
+  ).toBe(false)
+})
+
+test('a dog runs to the player and barks', () => {
+  const dog = new Dog(village(), numbers(), at(40, 50), 0),
+    man = at(46, 50)
+  pass(dog, 0.1, man)
+  expect(dog.words).toBe('Wuff!')
+  pass(dog, 3, man)
+
+  expect(dog.distance(man)).toBeLessThan(3 * M)
+})
+
+test('a dog stays behind its fence', () => {
+  const map = village({
+      barriers: [
+        [
+          'fence',
+          [
+            [43, 35],
+            [43, 65],
+          ],
+        ],
+      ],
+    }),
+    dog = new Dog(map, numbers(), at(40, 50), 0)
+  pass(dog, 5, at(46, 50))
+
+  expect(dog.x).toBeLessThan(43 * M)
+})
+
+test('a cat runs away from the player', () => {
+  const cat = new Cat(village(), numbers(), at(40, 50), 0),
+    man = at(42, 50)
+  pass(cat, 1, man)
+
+  expect(cat.distance(man)).toBeGreaterThan(4 * M)
+})
+
+test('pets live at houses and stay off the street', () => {
+  const buildings = Array.from({ length: 20 }, (_, i) => ({
+      ...house,
+      x: 4 + (i % 7) * 12,
+      y: 30 + Math.floor(i / 7) * 14,
+      w: 6,
+      h: 5,
+    })),
+    map = village({ buildings }),
+    pets = homes(map)
+      .flatMap((home) => home.make(numbers()))
+      .filter((c) => c instanceof Dog || c instanceof Cat)
+
+  expect(pets.length).toBeGreaterThan(1)
+  for (const pet of pets)
+    pass(pet, 60, nobody, () =>
+      expect(map.edge(1, pet.x, pet.y)).toBeGreaterThan(0),
+    )
+})
+
+test('a frog lives at the water and jumps in when the player comes', () => {
+  const map = village(),
+    all = homes(map).flatMap((home) => home.make(numbers())),
+    frog = all.find((c) => c instanceof Frog)!
+  expect(frog).toBeDefined()
+  pass(frog, 60, nobody, () =>
+    expect(map.edge(0, frog.x, frog.y)).toBeLessThan(15),
+  )
+  expect(frog.gone).toBe(false)
+
+  pass(frog, 3, { ...at(0, 0), x: frog.x + 8, y: frog.y })
+  expect(frog.gone).toBe(true)
+  expect(map.edge(0, frog.x, frog.y)).toBeLessThan(0)
+})
+
+/** Someone on the only street, which has a house beside it. */
+function passer(things: Thing[] = []) {
+  const map = village({ buildings: [house], things }),
+    [from, to] = corners(map)
+  return { map, one: new Passer(map, numbers(), from, to, 0) }
+}
+
+test('a passer-by keeps to the pavement and turns back at a dead end', () => {
+  const { map, one } = passer()
+  let east = 0
+  pass(one, 60, nobody, () => {
+    east = Math.max(east, one.x)
+    // Only at the ends of the street it is crossed.
+    if (one.x > 12 * M && one.x < 83 * M)
+      expect(map.edge(1, one.x, one.y)).toBeGreaterThan(0)
+  })
+
+  expect(east).toBeGreaterThan(80 * M)
+  expect(one.x).toBeLessThan(80 * M)
+})
+
+test('a passer-by gets past a lamp', () => {
+  const { one } = passer([['street_lamp', 40, 26]])
+  pass(one, 20)
+
+  expect(one.x).toBeGreaterThan(45 * M)
+})
+
+test('a passer-by greets once and walks on', () => {
+  const { one } = passer(),
+    man = at(20, 27)
+  while (!one.words) one.update(1 / 30, man)
+  const x = one.x
+  pass(one, 2, man)
+  expect(one.words).not.toBe('')
+  expect(one.x).toBe(x)
+  expect(one.side).toBe(2)
+
+  pass(one, 4, man)
+  expect(one.words).toBe('')
+  expect(one.x).toBeGreaterThan(x + M)
+})
+
+/** Lets everything live around a player who stands still, on a small screen. */
+function live(map: GameMap, seconds: number, x: number, y: number) {
+  const life = new Life(map, map, numbers()),
+    man = at(x, y),
+    view = { x: (x - 10) * M, y: (y - 10) * M, w: 20 * M, h: 20 * M },
+    seen = new Set<object>(),
+    inside = (c: { x: number; y: number }) =>
+      Math.abs(c.x - man.x) < 10 * M && Math.abs(c.y - man.y) < 10 * M
+  let popped = 0
+  for (let i = 0; i < seconds * 30; i++) {
+    life.update(1 / 30, man, view)
+    const people = life.creatures.filter((c) => c instanceof Passer)
+    for (const one of people) {
+      if (i && !seen.has(one) && inside(one)) popped++
+      seen.add(one)
+    }
+  }
+  return { life, man, people: seen.size, popped }
+}
+
+test('people come to a street with houses and never appear in view', () => {
+  const buildings = [0, 1, 2, 3, 4].map((i) => ({ ...house, x: 4 + i * 18 })),
+    streets = {
+      Mühlenweg: [
+        Array.from({ length: 18 }, (_, i): [number, number] => [5 + i * 5, 20]),
+      ],
+    },
+    { people, popped } = live(village({ buildings, streets }), 60, 45, 60)
+
+  expect(people).toBeGreaterThan(2)
+  expect(popped).toBe(0)
+})
+
+test('nobody walks where there are no houses', () => {
+  expect(live(village(), 20, 45, 30).people).toBe(0)
+})
+
+test('the player cannot stand in a cow', () => {
+  const map = village({ barriers: [['pasture', fence]] }),
+    { life, man } = live(map, 1, 41, 58),
+    herd = life.creatures.filter((c) => c instanceof Cow)
+  man.x = herd[0].x + 2
+  man.y = herd[0].y
+  life.update(1 / 30, man, { x: 0, y: 0, w: 96 * M, h: 96 * M })
+
+  expect(herd[0].distance(man)).toBeGreaterThan(herd[0].girth - 1)
+})

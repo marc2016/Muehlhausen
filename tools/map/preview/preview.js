@@ -1,4 +1,6 @@
-// The preview: the map of the game on a plain canvas, with a car to drive, an overview and seasons.
+// The preview: the map of the game on a plain canvas, with a car to drive, an overview, seasons and feasts.
+import { momentOf, wallClock } from '../../../frontend/src/map/calendar.ts';
+import { Fireworks } from '../../../frontend/src/map/fireworks.ts';
 import { CHUNK, CROPS, GameMap, M } from '../../../frontend/src/map/map.ts';
 import { LACK, P, R, SEASONS, auto, disc, half, mk, person, put, raw, rgb } from '../../../frontend/src/map/art.ts';
 
@@ -96,9 +98,13 @@ function drawMap(map, g, cx, cy, w, h, extra) {
   const $ = id => document.getElementById(id), view = $('view'), out = view.getContext('2d');
   const pixels = async src => { const i = new Image(); i.src = src; await i.decode(); const [c, g] = raw(i.width, i.height); g.drawImage(i, 0, 0); return g.getImageData(0, 0, i.width, i.height).data; };
   const [world, land, edges, walks, heights] = await Promise.all([fetch('world.json').then(r => r.json()), pixels('land.png'), pixels('edges.png'), pixels('walks.png'), pixels('height.png')]);
-  const map = new GameMap(world, { land, edges, walks, heights }), start = { x: world.car.x * M, y: world.car.y * M };
+  const today = momentOf(wallClock(new Date())), fireworks = new Fireworks();
+  // The feasts to choose from; it begins with the one of today.
+  const feasts = [['Alltag', false, 0, 0], ['Advent', true, 0, 0], ['Silvester', true, 1.5, 1]];
+  let feast = today.night || today.rockets ? 2 : today.advent ? 1 : 0;
+  const map = new GameMap(world, { land, edges, walks, heights }, today.season, feasts[feast][1]), start = { x: world.car.x * M, y: world.car.y * M };
   const car = { ...start, vx: 0, vy: 0, d: 0, f: 0 }, man = { x: 0, y: 0, d: 0, f: 0 }, puffs = [];
-  let driving = true, zoom = 2, w = 0, h = 0, scene, g, small = overview(map);
+  let seen = { x: 0, y: 0, w: 0, h: 0 }, driving = true, zoom = 2, w = 0, h = 0, scene, g, small = overview(map);
   const seasons = Object.keys(SEASONS), touch = matchMedia('(pointer: coarse)').matches;
   function resize() {
     const r = devicePixelRatio || 1; view.width = innerWidth * r; view.height = innerHeight * r;
@@ -123,6 +129,8 @@ function drawMap(map, g, cx, cy, w, h, extra) {
   labels();
   const big = () => $('map').classList.toggle('big');
   $('map').onclick = e => { big(); e.currentTarget.blur(); }; $('act').onclick = e => { toggle(); e.currentTarget.blur(); };
+  $('season').textContent = SEASONS[map.season].n; $('feast').textContent = feasts[feast][0];
+  $('feast').onclick = e => { feast = (feast + 1) % 3; map.setSeason(map.season, feasts[feast][1]); $('feast').textContent = feasts[feast][0]; e.currentTarget.blur(); };
   $('season').onclick = e => { map.setSeason(seasons[(seasons.indexOf(map.season) + 1) % 4]); small = overview(map); $('season').textContent = SEASONS[map.season].n; e.currentTarget.blur(); };
   const names = { ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r' }, keys = new Set(), stick = { id: null, x: 0, y: 0 };
   addEventListener('keydown', e => { if (names[e.code]) { keys.add(names[e.code]); e.preventDefault(); } else if (!e.repeat && e.code === 'KeyE') toggle(); else if (!e.repeat && e.code === 'KeyM') big(); });
@@ -152,7 +160,14 @@ function drawMap(map, g, cx, cy, w, h, extra) {
     extra.push({ c, x: car.x - c.w / 2, y: car.y + 6 - c.h, base: car.y + 4 });
     if (!driving) { const p = person(P.du, man.d, Math.floor(man.f) % 4); extra.push({ c: p, x: man.x - p.w / 2, y: man.y + 1 - p.h, base: man.y }); }
     for (const p of puffs) extra.push({ c: puff, x: p.x - 3, y: p.y - 4 - (1 - p.a) * 8, base: p.y });
-    drawMap(map, g, cx, cy, w, h, extra);
+    map.setNight(!!feasts[feast][3]); drawMap(map, g, cx, cy, w, h, extra);
+    seen = { x: cx, y: cy, w, h };
+    if (feasts[feast][3]) {
+      g.fillStyle = 'rgba(11,19,56,.68)'; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'lighter';
+      for (const [x, y, size] of map.lamps(cx - 50, cy - 50, w + 100, h + 100)) for (const r of [1, .8, .6, .4, .2]) { g.fillStyle = 'rgba(255,197,106,.09)'; g.beginPath(); g.arc(x - cx, y - cy, size * r, 0, 7); g.fill(); }
+      fireworks.draw((x, y, s, c, a) => { g.globalAlpha = a; g.fillStyle = '#' + c.toString(16).padStart(6, '0'); g.fillRect(half(x - s / 2 - cx), half(y - s / 2 - cy), s, s); });
+      g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+    }
     out.imageSmoothingEnabled = false; out.drawImage(scene, 0, 0, w * zoom, h * zoom);
     // Prepare what comes next, one piece per frame.
     const dx = driving ? Math.sign(Math.round(car.vx / 30)) : 0, dy = driving ? Math.sign(Math.round(car.vy / 30)) : 0;
@@ -169,6 +184,7 @@ function drawMap(map, g, cx, cy, w, h, extra) {
   let last = performance.now(), next = 0;
   function frame(now) {
     let t = Math.min(.1, (now - last) / 1000); last = now;
+    fireworks.update(t, seen, feasts[feast][2]);
     for (const p of puffs) p.a -= t * 1.6; while (puffs.length && puffs[0].a <= 0) puffs.shift();
     for (; t > 0; t -= 1 / 60) update(Math.min(t, 1 / 60));
     draw(); if (now > next) { hud(); next = now + 200; } requestAnimationFrame(frame);

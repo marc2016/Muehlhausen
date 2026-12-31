@@ -1,0 +1,137 @@
+import { type GameObjects, Scale, Scene, Scenes } from 'phaser'
+
+import { direction, type Keys, walkKeys } from './controls'
+import { type Canvas, P, person } from './map/art'
+import { EDGE, furniture, partition, shell } from './map/furniture'
+import { Interior, PARTITION, WALL } from './map/interior'
+import type { Building } from './map/map'
+import { type Walker, walk } from './map/player'
+import { TextureStore } from './map/textures'
+
+/** As on the map: two pixels per unit. */
+const PX = 2
+
+/** The house the player goes into. */
+export interface Visit {
+  building: Building
+  /** The number of the building on the map. */
+  id: number
+  /** Which of its doors. */
+  door: number
+  /** Is it dark outside? */
+  night: boolean
+}
+
+/** The inside of a house. The map sleeps until the player goes out again. */
+export class HouseScene extends Scene {
+  private house!: Interior
+  private man!: Walker
+  private store!: TextureStore
+  private keys!: Keys
+  private figure!: GameObjects.Image
+  private readonly taken = new Map<Canvas, string>()
+  private readonly steps = new Map<string, Canvas>()
+
+  constructor() {
+    super('house')
+  }
+
+  create({ building, id, door, night }: Visit) {
+    this.house = new Interior(building, id, door)
+    this.man = { x: this.house.door, y: this.house.h - 1, side: 3, step: 0 }
+    this.store = new TextureStore(this.textures)
+    this.steps.clear()
+    const { house } = this
+    this.show(shell(house, night), -EDGE, -EDGE - WALL, -1)
+    for (const room of house.rooms.slice(1))
+      this.show(partition(house), room.x - PARTITION, -WALL, house.partition)
+    for (const p of house.pieces)
+      // The outline adds one unit on every side.
+      this.show(furniture(p), p.x - 1, p.y - p.h - 1, p.y)
+    this.figure = this.show(this.picture(), 0, 0, 0)
+
+    this.keys = walkKeys(this.input)
+    this.resize()
+    this.cameras.main.fadeIn(200)
+    this.scale.on(Scale.Events.RESIZE, this.resize, this)
+    this.events.once(Scenes.Events.SHUTDOWN, () => {
+      this.scale.off(Scale.Events.RESIZE, this.resize, this)
+      this.store.clear()
+      this.taken.clear()
+    })
+  }
+
+  update(_time: number, delta: number) {
+    const { house, man } = this,
+      [x, y] = direction(this.input, this.keys)
+    for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
+      walk(house, man, x, y, Math.min(left, 1 / 60))
+    if (man.y > house.h + 6) {
+      this.scene.stop()
+      this.scene.wake('map')
+      return
+    }
+    const c = this.picture()
+    this.figure
+      .setTexture(this.key(c))
+      .setPosition(
+        Math.floor((man.x - c.w / 2) * PX),
+        Math.floor((man.y + 1 - c.h) * PX),
+      )
+      .setDepth(man.y)
+    this.follow()
+  }
+
+  /** The texture of a picture; all are kept until the player goes out. */
+  private key(c: Canvas) {
+    let key = this.taken.get(c)
+    if (!key) this.taken.set(c, (key = this.store.take(c)))
+    return key
+  }
+
+  private show(c: Canvas, x: number, y: number, depth: number) {
+    return this.add
+      .image(x * PX, y * PX, this.key(c))
+      .setOrigin(0, 0)
+      .setDepth(depth)
+  }
+
+  private picture() {
+    const f = Math.floor(this.man.step) % 4,
+      key = `${this.man.side}${f}`
+    let c = this.steps.get(key)
+    if (!c) this.steps.set(key, (c = person(P.du, this.man.side, f)))
+    return c
+  }
+
+  private resize() {
+    const { width, height } = this.scale
+    this.cameras.main
+      .setOrigin(0, 0)
+      .setZoom(
+        Math.max(1, Math.round(Math.max(width / 640, height / 420) / PX)),
+      )
+    this.follow()
+  }
+
+  /** Shows the whole house if it fits, and else the part around the player. */
+  private follow() {
+    const { house, man } = this,
+      camera = this.cameras.main,
+      at = (middle: number, seen: number, from: number, to: number) =>
+        Math.floor(
+          (to - from <= seen
+            ? (from + to - seen) / 2
+            : Math.max(from, Math.min(to - seen, middle - seen / 2))) * PX,
+        )
+    camera.setScroll(
+      at(man.x, this.scale.width / camera.zoom / PX, -16, house.w + 16),
+      at(
+        man.y - 12,
+        this.scale.height / camera.zoom / PX,
+        -WALL - 16,
+        house.h + 24,
+      ),
+    )
+  }
+}
