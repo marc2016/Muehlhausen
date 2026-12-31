@@ -145,7 +145,7 @@ export class Gardens {
       map.dirt(x, y) < 9 ||
       map.walk(x, y) < 11 ||
       map.water(x, y) < 26 ||
-      map.railsNear(x, y, 1, 1)(x, y) ||
+      map.onRails(x, y) ||
       map.built(x, y)
     )
       return false

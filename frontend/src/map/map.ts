@@ -113,6 +113,8 @@ export function slabAt(X: number, Y: number) {
 export const CHUNK = 128
 /** Metres of height between two banks. */
 const RISE = 3
+/** The railway is sorted into squares of this size. */
+const RAILS = 128
 /** The sides of the squares in which `covers` looks for things, in units. */
 const CELL = 256
 /** What a traffic light shows now: 0 is red, 1 red and yellow, 2 green, 3 yellow. */
@@ -940,7 +942,11 @@ export class GameMap {
     for (const l of lines) {
       let at = 0
       for (let i = 1; i < l.length; i++) {
-        const [a, b, c, d] = [...l[i - 1], ...l[i]].map((v) => v * M),
+        // Asked for very often, so nothing is put into lists on the way.
+        const a = l[i - 1][0] * M,
+          b = l[i - 1][1] * M,
+          c = l[i][0] * M,
+          d = l[i][1] * M,
           len = Math.hypot(c - a, d - b)
         if (
           Math.min(a, c) < x + w + m &&
@@ -2151,6 +2157,39 @@ export class GameMap {
     return this.solids.has(Math.floor(y / M) * this.W + Math.floor(x / M))
   }
   /** Tells for places in a part of the map whether they are on the railway. */
+  /** Is this place on the railway? For single places, quicker than `railsNear`. */
+  onRails(x: number, y: number): boolean {
+    if (!this.railSquares) {
+      this.railSquares = new Map()
+      const m = 30
+      // All of them, also where a track leaves the map.
+      for (const seg of this.near(this.world.rails, -1e9, -1e9, 2e9, 2e9, 0)) {
+        const [a, b, u, v, len] = seg,
+          c = a + u * len,
+          d = b + v * len
+        for (
+          let j = Math.floor((Math.min(b, d) - m) / RAILS);
+          j <= Math.floor((Math.max(b, d) + m) / RAILS);
+          j++
+        )
+          for (
+            let i = Math.floor((Math.min(a, c) - m) / RAILS);
+            i <= Math.floor((Math.max(a, c) + m) / RAILS);
+            i++
+          ) {
+            const key = j * 1e4 + i,
+              there = this.railSquares.get(key)
+            if (there) there.push(seg)
+            else this.railSquares.set(key, [seg])
+          }
+      }
+    }
+    const segs = this.railSquares.get(
+      Math.floor(y / RAILS) * 1e4 + Math.floor(x / RAILS),
+    )
+    return !!segs && GameMap.along(segs, x, y)[0] < 26
+  }
+  private railSquares: Map<number, number[][]> | null = null
   railsNear(x: number, y: number, w: number, h: number) {
     const rails = this.near(this.world.rails, x, y, w, h, 30)
     return (px: number, py: number) =>
