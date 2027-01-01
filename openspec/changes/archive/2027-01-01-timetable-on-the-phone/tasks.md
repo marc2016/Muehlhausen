@@ -1,0 +1,4 @@
+- [x] 1. Read the lines, times and places of trains and buses
+- [x] 2. Draw the lines as a diagram
+- [x] 3. The app with the tabs for trains and buses, and the way to a stop
+- [x] 4. Tests, also in the browser, and a look at phone sizes

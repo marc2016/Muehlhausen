@@ -218,6 +218,7 @@ import { type Country, country } from './rides/coach'
 import { Rides } from './rides/rides'
 import { outlook } from './forecast/forecast'
 import { createForecastPanel } from './forecast/panel'
+import { createTimetable } from './timetable/panel'
 import { createTodoPanel, type TodoPanel } from './todo/panel'
 import { bottleTasks, Chores, partyTasks } from './todo/chores'
 import { Todo } from './todo/todo'
@@ -407,6 +408,7 @@ export class MapScene extends Scene {
   private outside = 0
   private removeCalls?: () => void
   private removeForecast?: () => void
+  private removeTimetable?: () => void
   /** What players clear themselves. */
   private clearing!: Clearing
   /** Those who clean the streets all year. */
@@ -1131,6 +1133,16 @@ export class MapScene extends Scene {
       setLayer: (name, shown) => (this.layers = setLayer(name, shown)),
     })
     this.removeForecast = createForecastPanel(this.clock)
+    this.removeTimetable = createTimetable({
+      trains: () => this.trains.lines(() => this.clock.real() / 1000),
+      buses: () => this.buses.lines(),
+      here: () => this.man,
+      lead: (name, to) =>
+        this.navigation.start(
+          name,
+          this.allPlaces().find((place) => place.name === name) ?? to,
+        ),
+    })
     this.eve = this.celebrate()
     this.listTasks()
     this.offerQuick()
@@ -5614,6 +5626,8 @@ export class MapScene extends Scene {
     this.removeCalls = undefined
     this.removeForecast?.()
     this.removeForecast = undefined
+    this.removeTimetable?.()
+    this.removeTimetable = undefined
     this.play.close()
     this.online?.close()
     this.online = undefined
