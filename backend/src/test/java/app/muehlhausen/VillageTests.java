@@ -379,6 +379,17 @@ class VillageTests {
     }
 
     @Test
+    void aHeapCanBeTakenOnceAndTellsWhatLiesInIt() {
+        Marks marks = new Marks(database);
+        Marks.Seen heap = marks.add(account.id(), "heap", 1234, 7500, 7000).marks().getFirst();
+        assertThat(heap.sort()).isEqualTo(1234);
+        assertThat(marks.add(account.id(), "taken", 0, 7500, 7000).gone()).containsExactly(heap.id());
+        assertThat(marks.add(account.id(), "raked", 0, 7500, 7000).marks()).hasSize(1);
+        assertThat(Marks.valid("heap", 2000)).isFalse();
+        assertThat(Marks.valid("raked", 100)).isFalse();
+    }
+
+    @Test
     void aFourthSnowmanTakesTheFirstAway() {
         Marks marks = new Marks(database);
         long first = marks.add(account.id(), "snowman", 0, 5000, 5000).marks().getFirst().id();

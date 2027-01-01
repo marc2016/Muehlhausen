@@ -324,16 +324,18 @@ export class Tools {
     around.say('Nur Erde. In das Loch kannst du etwas pflanzen.')
   }
 
-  private clear(x: number, y: number) {
+  /** Returns whether there was snow to clear. */
+  clear(x: number, y: number): boolean {
     const { around } = this,
       { marks } = around
     if (marks.near('cleared', x, y, 9)) {
       around.say('Hier ist schon geräumt.')
-      return
+      return false
     }
     around.sound('scrape')
     marks.add('cleared', x, y)
     this.cocoa(x, y)
+    return true
   }
 
   /** Whoever clears enough in front of a door is thanked. */
