@@ -66,6 +66,20 @@ test('everything that has a place of its own finds room on the real map', () => 
   expect(count('combine')).toBe(4)
 })
 
+test('no parked vehicle hides the vending machines', () => {
+  const { vehicles } = new Fleet({} as Scene, {} as TextureStore, map, world),
+    machines = world.things.filter(([kind]) => kind === 'vending_machine')
+  expect(machines).toHaveLength(2)
+  for (const [, x, y] of machines)
+    expect(
+      vehicles.filter((v) => {
+        const aside = Math.abs(v.x / M - x),
+          below = v.y / M - y
+        return aside < v.size.length / 2 / M + 1.1 && below > 0 && below < 6
+      }),
+    ).toEqual([])
+})
+
 test('a game that starts in winter has the same vehicles', () => {
   const kinds = () =>
       new Fleet({} as Scene, {} as TextureStore, map, world).vehicles.map(
