@@ -262,6 +262,8 @@ export interface World {
   things: Thing[]
   /** Animals with a place of their own, such as those on the farm. */
   animals?: [string, number, number][]
+  /** The power lines from mast to mast; where the third number is 0 stands none. */
+  power?: [x: number, y: number, mast: number][][]
   barriers: [string, Point[]][]
   /** Where streets are closed near the rim of the map, see `Closure`. */
   closures?: Closure[]
