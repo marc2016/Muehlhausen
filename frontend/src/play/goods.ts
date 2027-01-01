@@ -33,6 +33,10 @@ export const SHELVES = {
   pub: 'Theke',
   /** At the door of the pizzeria, or brought by its scooter. */
   pizza: 'Pizzeria',
+  /** The stalls of the feasts. */
+  grill: 'Grillstand',
+  drinks: 'Getränkestand',
+  treats: 'Süßes und Gebäck',
 } as const
 export type Shelf = keyof typeof SHELVES
 
@@ -564,6 +568,29 @@ export const PIXELS: Record<GoodName | Beer | 'coin', string[]> = {
     '.TTyyyyTT.',
     '...TTTT...',
   ],
+  bratwurst: [
+    '..........',
+    '.rr....rr.',
+    'rrBBBBBBrr',
+    'rBrrBrrBrr',
+    'ttttttttTT',
+    'tttyyytttT',
+    'tttttttttT',
+    '.TTTTTTTT.',
+  ],
+  punch: [
+    '...l..l...',
+    '..l..l....',
+    '...l..l...',
+    '.wwwwwww..',
+    'RRPPPPPRR.',
+    'rRRRRRRrrr',
+    'rrwrrwrR.r',
+    'rrrrrrrR.r',
+    'rrwrrwrRrr',
+    'rrrrrrrR..',
+    '.rrrrrR...',
+  ],
   coin: [
     '..yyyyy..',
     '.yYYYYYy.',
@@ -626,6 +653,8 @@ export const GOODS: Record<GoodName, readonly [price: number, shelf: Shelf]> = {
   margherita: [5, 'pizza'],
   salamiPizza: [6, 'pizza'],
   mushroomPizza: [6, 'pizza'],
+  bratwurst: [3, 'grill'],
+  punch: [2, 'drinks'],
 }
 /** Is this day, a month and a day of it, between two others? The turn of the year may be too. */
 const between = (clock: Date, from: number, to: number) => {
@@ -650,10 +679,29 @@ const SEASONS: Partial<Record<GoodName, (clock: Date) => boolean>> = {
 export const onSale = (name: GoodName, clock: Date) =>
   SEASONS[name]?.(clock) ?? true
 
-export const goodsOn = (shelf: Shelf, clock: Date) =>
+const cold = (clock: Date) => between(clock, 1101, 331)
+/** The stalls of the feasts also sell what there is elsewhere in the village. */
+const STALLS: Partial<Record<Shelf, (clock: Date) => GoodName[]>> = {
+  grill: () => ['bratwurst', 'fries', 'pretzel'],
+  drinks: (clock) =>
+    cold(clock)
+      ? ['punch', 'hotCocoa', 'lager', 'maltBeer']
+      : ['lemonade', 'lager', 'wheatBeer', 'maltBeer'],
+  treats: (clock) =>
+    cold(clock)
+      ? ['gingerbread', 'pretzel', 'chocolate', 'biscuits']
+      : ['pretzel', 'strawberries', 'chocolate', 'biscuits'],
+}
+
+export const goodsOn = (shelf: Shelf, clock: Date): GoodName[] =>
+  STALLS[shelf]?.(clock) ??
   (Object.keys(GOODS) as GoodName[]).filter(
     (name) => GOODS[name][1] === shelf && onSale(name, clock),
   )
+
+/** Here it is handed over the counter, to be eaten or drunk at once. */
+export const isCounter = (shelf: Shelf) =>
+  shelf === 'lake' || shelf === 'pub' || shelf in STALLS
 
 /** What the village pays, in Taler. */
 export const PAY = {

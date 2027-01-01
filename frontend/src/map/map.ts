@@ -5,6 +5,7 @@ import { below, deck, pillar, type Span, spans } from './viaduct'
 import { type Seat, seatsOf } from './bench'
 import { type PlaySeat, playSeats } from './playing'
 import { covers, type Place, seatsAt } from '../camp/camp'
+import type { Rect } from '../feasts/sites'
 import { grow, hedge, type Piece } from './hedges'
 import {
   build,
@@ -513,6 +514,8 @@ export class GameMap {
   cargo?: (x: number, y: number) => boolean
   /** Where one can sit; camps bring more seats. */
   seats: readonly Seat[]
+  private stalls: readonly Rect[] = []
+  private feastSeats: readonly Seat[] = []
   private readonly benches: readonly Seat[]
   /** Those on swings and the like */
   readonly playing: readonly PlaySeat[]
@@ -3215,7 +3218,20 @@ export class GameMap {
   /** The tents, tables and logs of these camps stand in the way, and on the logs one can sit. */
   setCamps(camps: readonly (Place & { keg?: true })[]) {
     this.camps = camps
-    this.seats = [...this.benches, ...camps.flatMap(seatsAt)]
+    this.seat()
+  }
+  /** What stands at a feast: where nobody can walk, and where one can sit. */
+  setStands(solid: readonly Rect[], seats: readonly Seat[]) {
+    this.stalls = solid
+    this.feastSeats = seats
+    this.seat()
+  }
+  private seat() {
+    this.seats = [
+      ...this.benches,
+      ...this.camps.flatMap(seatsAt),
+      ...this.feastSeats,
+    ]
   }
   private addRail(rail: Rail) {
     const [ax, ay, bx, by] = rail,
@@ -3330,6 +3346,10 @@ export class GameMap {
         .get(j * this.W + i)
         ?.some((rail) => distanceTo(rail, x, y) < THICK) ||
       this.camps.some((camp) => covers(camp, x, y)) ||
+      this.stalls.some(
+        ({ left, top, right, bottom }) =>
+          x >= left && x <= right && y >= top && y <= bottom,
+      ) ||
       this.cargo?.(x, y)
     )
       return true
