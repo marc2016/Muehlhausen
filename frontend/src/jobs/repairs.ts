@@ -119,7 +119,7 @@ function mend(village: Village, works: () => Works, what: Repair): Job {
         label: step.label,
         run() {
           if (left > 0) return
-          if (!close(village, VAN, man, CARRY))
+          if (!village.helped?.() && !close(village, VAN, man, CARRY))
             return village.say(
               'Das Werkzeug ist im Handwerkerwagen. Fahr ihn näher heran.',
             )
