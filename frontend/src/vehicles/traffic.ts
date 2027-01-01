@@ -77,6 +77,8 @@ const JAM = 12
 const COMING = 40
 /** What nobody can drive away is gone after so long, out of sight. */
 const TIDY = 25
+/** How far around it somebody looks for the way to a street. */
+const ROUND = 70 * M
 /** A car turns by one radian on a way of so many units, or on a longer one. */
 const TURN = 14
 
@@ -137,6 +139,8 @@ interface Trip {
   pass: number
   /** Seconds left of not minding what its tail swings past. */
   wedged: number
+  /** The same for so many units on the way out of a yard or a meadow. */
+  rough: number
   /** The player asked for the car; counts the seconds since it stands. */
   asked: number | null
   words: string
@@ -150,6 +154,8 @@ export interface Place {
   a: Corner
   b: Corner
   along: number
+  /** So many units it is from there to the first street. */
+  rough?: number
 }
 
 /** Lets somebody get out; the life of the village takes over from there. */
@@ -393,10 +399,15 @@ export class Traffic {
     return best
   }
 
+  /** Does somebody drive it along these streets? */
+  on(car: Vehicle, roads: Roads) {
+    return this.trips.some((t) => t.car === car && t.way.roads === roads)
+  }
+
   /** Where a vehicle is on the streets, whether somebody drives it or not. */
-  place(car: Vehicle): Place | undefined {
+  place(car: Vehicle, roads = this.roads): Place | undefined {
     const trip = this.trips.find((t) => t.car === car)
-    if (!trip) return this.nearest(car, this.roads.open)
+    if (trip?.way.roads !== roads) return this.nearest(car, roads.open)
     const [a, b] = trip.way.street
     return { a, b, along: trip.way.along }
   }
@@ -410,6 +421,9 @@ export class Traffic {
     person: number | Look,
     way: (corner: number) => Corner | undefined,
     line: Halts,
+    roads = this.roads,
+    /** As in `Place`. */
+    rough = 0,
   ): boolean {
     const old = this.trips.find((t) => t.car === car),
       [a, b] = [way(0), way(1)]
@@ -419,7 +433,7 @@ export class Traffic {
       straight = on?.[0] === a && on[1] === b
     this.trips = this.trips.filter((t) => t !== old)
     if (old && straight) {
-      const next = new Way(this.roads, a, b, 0, this.random, way),
+      const next = new Way(roads, a, b, 0, this.random, way),
         from = next.ahead(0)!,
         wheel = old.way.ahead(0) ?? from
       next.go(
@@ -434,7 +448,7 @@ export class Traffic {
       done = this.pullOut(
         car,
         new Way(
-          this.roads,
+          roads,
           a,
           b,
           Math.max(0, Math.min(long, along)),
@@ -444,7 +458,11 @@ export class Traffic {
         person,
       )
     car.speed = speed
-    if (done) this.trips.at(-1)!.line = line
+    if (done)
+      Object.assign(this.trips.at(-1)!, {
+        line,
+        rough: rough && rough + car.size.length,
+      })
     return done
   }
 
@@ -487,6 +505,7 @@ export class Traffic {
       push: 0,
       pass: 0,
       wedged: 0,
+      rough: 0,
       asked: null,
       words: '',
       speaking: 0,
@@ -646,6 +665,18 @@ export class Traffic {
     return trip.glides > 0
   }
 
+  /** All that stands around it, such as for a way out of a yard. */
+  obstacles(car: Vehicle): (x: number, y: number) => boolean {
+    const near = this.fleet.vehicles.filter(
+      (v) => !own(car, v) && !v.high && close(car, v, ROUND),
+    )
+    return (x, y) =>
+      this.map.blocked(x, y) ||
+      near.some(
+        (v) => close({ x, y }, v, 120) && distance(v, v.size, x, y) <= 0,
+      )
+  }
+
   /** Is another vehicle at this place? */
   private others(car: Vehicle, x: number, y: number) {
     return this.fleet.vehicles.some(
@@ -775,6 +806,7 @@ export class Traffic {
     if (car.load) carry(car, car.load)
     trip.aside = aside
     trip.free -= far
+    trip.rough -= far
     way.go(by)
     return true
   }
@@ -796,6 +828,13 @@ export class Traffic {
     const { map, fleet, roads } = this,
       { car } = trip,
       still: Car[] = []
+    // Its way there goes around everything.
+    if (trip.rough > 0) {
+      trip.wanted = 0
+      trip.meets = null
+      trip.free = Infinity
+      return
+    }
     for (const list of [fleet.all, this.post])
       for (const v of list)
         if (close(car, v, 260) && !own(car, v) && !this.moves(trip, v))

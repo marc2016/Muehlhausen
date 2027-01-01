@@ -303,6 +303,8 @@ export interface World {
   viaducts?: [Point[], Point[]][]
   mainRoads: Point[][]
   throughRoads: Point[][]
+  /** The tracks without a name, which lead through the fields. */
+  fieldWays?: Point[][]
   /** Country roads with a white line along each edge and none in the middle. */
   edged?: Point[][]
   /** Streets with pavements of asphalt: metres from the middle to their outer edge, and the line. */
