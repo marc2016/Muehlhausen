@@ -100,6 +100,14 @@ const LORRIES: [KindName, number, number, number, number][] = [
   ['timber', 339.8, 1860, DOWN, 0],
 ]
 
+/** Where taxis wait, in metres: at the station and in the Heerener Straße. */
+const TAXIS: [KindName, number, number, number][] = [
+  ['taxi', 1101.4, 1158, 2.88],
+  ['taxiVan', 1089.3, 1161.2, 2.88],
+  ['taxi', 870.8, 734.9, 1.94],
+  ['taxiVan', 857, 860.7, 2.12],
+]
+
 /**
  * Carriages, in metres: a small one near the start, the covered wagon on the farm
  * beside the horses, and two along the track that passes their pasture.
@@ -435,6 +443,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
         Math.floor(luck * 997) % 3,
       )
   }
+  for (const [kind, x, y, angle] of TAXIS) add(kind, x * M, y * M, angle, 0)
   // The scooter of the pizzeria stands beside the way to its door.
   const pizzeria = world.buildings.find((b) => b.pizzeria)
   if (pizzeria)

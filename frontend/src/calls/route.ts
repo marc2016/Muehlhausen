@@ -38,14 +38,18 @@ const between = (a: Spot, b: Spot, along: number): Spot => {
   return { x: a.x + (b.x - a.x) * part, y: a.y + (b.y - a.y) * part }
 }
 
-/** Finds the way for a vehicle of this length, or null if no street leads there. */
-export function approach(
-  roads: Roads,
-  man: Spot,
-  view: View,
-  length: number,
-): Approach | null {
-  const ends: { a: Corner; b: Corner; along: number; off: number }[] = []
+/** A place where somebody can be let in or out, between two corners. */
+export interface Side {
+  a: Corner
+  b: Corner
+  along: number
+  /** How far it is from where it should be. */
+  off: number
+}
+
+/** The sides of the streets near a place, the best first. */
+export function sides(roads: Roads, man: Spot): Side[] {
+  const ends: Side[] = []
   for (const [a, list] of roads.open)
     for (const b of list) {
       if (!roads.inside(a) || !roads.inside(b)) continue
@@ -66,22 +70,33 @@ export function approach(
           (roads.narrow(a, b) ? NARROW : right ? 0 : SIDE),
       })
     }
-  ends.sort((p, q) => p.off - q.off)
-  for (const { a, b, along } of ends.slice(0, TRIES)) {
-    const way = back(roads, a, b, along, view, HIDDEN + length / 2)
-    if (!way) continue
-    const long = far(a, b),
-      lane = roads.lane(a, b),
-      at = between(a, b, along)
-    return {
-      ...way,
-      end: {
-        edge: way.way.length - 2,
-        part: along / long,
-        x: at.x - ((b.y - a.y) / long) * lane,
-        y: at.y + ((b.x - a.x) / long) * lane,
-      },
-    }
+  return ends.sort((p, q) => p.off - q.off).slice(0, TRIES)
+}
+
+/** Where a vehicle stops there, at the end of a way of so many corners. */
+export function stopAt(roads: Roads, { a, b, along }: Side, corners: number) {
+  const long = far(a, b),
+    lane = roads.lane(a, b),
+    at = between(a, b, along)
+  return {
+    edge: corners - 2,
+    part: along / long,
+    x: at.x - ((b.y - a.y) / long) * lane,
+    y: at.y + ((b.x - a.x) / long) * lane,
+  }
+}
+
+/** Finds the way for a vehicle of this length, or null if no street leads there. */
+export function approach(
+  roads: Roads,
+  man: Spot,
+  view: View,
+  length: number,
+): Approach | null {
+  for (const side of sides(roads, man)) {
+    const { a, b, along } = side,
+      way = back(roads, a, b, along, view, HIDDEN + length / 2)
+    if (way) return { ...way, end: stopAt(roads, side, way.way.length) }
   }
   return null
 }

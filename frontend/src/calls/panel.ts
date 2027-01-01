@@ -6,6 +6,8 @@ import type { Spot } from '../vehicles/roads'
 import type { Calls } from './calls'
 import { type GoodName, nameOf, PAY } from '../play/goods'
 import { portrait } from './picture'
+
+import { FARE, type Rides } from '../rides/rides'
 import type { PizzaCall } from './pizza'
 import type { SweeperCall } from './sweeper'
 
@@ -59,6 +61,7 @@ export function createCallPanel(
   calls: Calls,
   sweeper: SweeperCall,
   pizza: PizzaCall | undefined,
+  rides: Rides,
   guide: Guide,
 ): () => void {
   const panel = document.createElement('div'),
@@ -73,6 +76,85 @@ export function createCallPanel(
   const lead = (name: string, at: Spot) => {
     guide.lead(name, at)
     leave()
+  }
+  /** The taxi, which comes with a driver. */
+  const cab = (): Row[] => {
+    const { current } = rides,
+      picture = { kind: 'taxi', colour: 0 } as const,
+      row = { id: 'taxi', picture, title: 'Taxi rufen' }
+    if (!current) {
+      const { free, near } = rides.offer()
+      return [
+        free
+          ? {
+              ...row,
+              text: `ab ${FARE.start} Taler, mit Fahrer`,
+              button: {
+                icon: 'phone',
+                label: 'Rufen',
+                name: 'Taxi rufen',
+                run: () => {
+                  if (rides.call())
+                    guide.say('Ein Taxi macht sich auf den Weg.')
+                  fill()
+                },
+              },
+            }
+          : near
+            ? {
+                ...row,
+                text: `Eins steht ${metres(guide.far(near))} von dir`,
+                button: {
+                  icon: 'pin',
+                  label: 'Hin',
+                  name: 'Zum Taxi',
+                  run: () => lead('Taxi', near),
+                },
+              }
+            : { ...row, text: 'Gerade ist keins frei.' },
+      ]
+    }
+    const { vehicle, phase, inside, goal, far, open } = current,
+      away = far === null ? '' : metres(far / M)
+    return [
+      {
+        id: 'taxi-now',
+        now: true,
+        picture: vehicle ?? picture,
+        title: inside
+          ? 'Du sitzt im Taxi.'
+          : phase === 'stands'
+            ? 'Dein Taxi steht bereit.'
+            : 'Dein Taxi kommt.',
+        text: inside
+          ? goal
+            ? `Ziel: ${goal.name}`
+            : 'Ohne festes Ziel'
+          : phase === 'stands'
+            ? `${away} von dir`
+            : vehicle
+              ? `Noch ${away}`
+              : 'Es fährt gleich los.',
+        button: open
+          ? {
+              icon: 'cross',
+              label: 'Stopp',
+              name: 'Taxi abbestellen',
+              run: () => {
+                rides.cancel()
+                fill()
+              },
+            }
+          : !inside && vehicle
+            ? {
+                icon: 'pin',
+                label: 'Hin',
+                name: 'Zum Taxi',
+                run: () => lead('Taxi', vehicle),
+              }
+            : undefined,
+      },
+    ]
   }
   /** What the pizzeria brings. */
   const food = (): Row[] => {
@@ -360,7 +442,7 @@ export function createCallPanel(
   /** Changes only what is different, so that no button goes away under a finger. */
   const fill = () => {
     const lists = [
-      [services.list, [...help(), ...food()]],
+      [services.list, [...cab(), ...help(), ...food()]],
       [vehicles.list, rows()],
     ] as const
     const all = lists.flatMap(([, some]) => some)
