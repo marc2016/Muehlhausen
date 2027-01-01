@@ -51,20 +51,19 @@ function meadow() {
     store = { share: (canvas: unknown) => [canvas], release: () => {} },
     fleet = new Fleet(scene, store as unknown as TextureStore, map, world)
   const view = { x: 0, y: 0, w: 2000, h: 2000 },
+    parts = (v: Vehicle) =>
+      (fleet as unknown as { shown: Map<object, { canvas: unknown }[]> }).shown
+        .get(v)
+        ?.map(({ canvas }) => canvas) ?? [],
     frame = () => {
       fleet.draw(view, 1)
-      for (const v of fleet.vehicles) {
-        const shown = (
-          fleet as unknown as {
-            shown: Map<object, { canvas: unknown }[]>
-          }
-        ).shown.get(v)
-        if (!shown?.length) continue
-        if (!seen.has(v)) seen.set(v, new Set())
-        for (const { canvas } of shown) seen.get(v)!.add(canvas)
-      }
+      for (const v of fleet.vehicles)
+        for (const canvas of parts(v)) {
+          if (!seen.has(v)) seen.set(v, new Set())
+          seen.get(v)!.add(canvas)
+        }
     }
-  return { fleet, frame, seen }
+  return { fleet, frame, parts, seen }
 }
 
 const find = (fleet: Fleet, kind: string) =>
@@ -126,3 +125,26 @@ test('others come into view while the driven vehicle turns', () => {
   }
   expect(seen.has(tractor)).toBe(true)
 })
+
+test.each(['bus', 'landau'])(
+  'the headlights of a %s turn together with its picture, however late that is',
+  (kind) => {
+    const { fleet, frame, parts } = meadow(),
+      v = find(fleet, kind),
+      angles = new Map<unknown, number>()
+    only(fleet, v)
+    fleet.driven = v
+    slowClock()
+    for (let i = 0; i < 3000 && new Set(angles.values()).size < 6; i++) {
+      v.angle += 0.03
+      frame()
+      const [lamp] = fleet.headlights().filter((l) => l.angle !== undefined)
+      // Each picture has one direction, and the light always shines there.
+      for (const shown of parts(v)) {
+        if (!angles.has(shown)) angles.set(shown, lamp.angle!)
+        expect(lamp.angle).toBe(angles.get(shown))
+      }
+    }
+    expect(new Set(angles.values()).size).toBe(6)
+  },
+)

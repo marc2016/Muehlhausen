@@ -81,6 +81,14 @@ const EYE = rgb('#2b1a24'),
 /** So many directions are drawn; more are not told apart. */
 export const HEADINGS = 32
 
+/** The one of these directions in which something is drawn. */
+export const headingOf = ({ angle }: { angle: number }) =>
+  ((Math.round((angle / Math.PI / 2) * HEADINGS) % HEADINGS) + HEADINGS) %
+  HEADINGS
+/** The angle that a picture in such a direction shows. */
+export const shownAngle = (heading: number) =>
+  (heading / HEADINGS) * Math.PI * 2
+
 export const MATERIALS: Record<string, Tones> = {
   glass: ['#c8ecf5', '#8fd0e6', '#6db3d0'],
   glint: ['#c8ecf5', '#c8ecf5', '#8fd0e6'],

@@ -506,7 +506,9 @@ test('only what somebody drives has headlights, and they turn with it', () => {
   fleet.enter(car)
   expect(beams()).toHaveLength(2)
   car.angle = 1
-  expect(beams().map((l) => l.angle)).toEqual([1, 1])
+  // In the nearest direction in which there is a picture of the car.
+  const near = (5 / 32) * Math.PI * 2
+  expect(beams().map((l) => l.angle)).toEqual([near, near])
 })
 
 /** A tow truck at (500, 500) that points east, and a car behind it. */
