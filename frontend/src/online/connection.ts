@@ -11,6 +11,7 @@ import type { GearSeen } from '../gear/gear'
 import type { Side } from '../map/player'
 import { fetchServerInfo } from '../server'
 import { wrap } from '../vehicles/drive'
+import type { GroupName } from '../vehicles/groups'
 import { notice } from './notice'
 
 /** What a player drives. All games number the vehicles in the same way. */
@@ -66,6 +67,8 @@ export interface Position {
   /** The player's camp, and what they do at one. */
   camp?: Camp
   pose?: Pose
+  /** Which kind of vehicle it is. The server only counts it. */
+  drives?: GroupName
   /** In the air on foot. */
   jump?: true
   /** The id of the player in whose vehicle they ride along. */
@@ -191,6 +194,7 @@ export class Connection {
       horses,
       inside,
       freight,
+      drives,
     } = position
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
     const time = performance.now()
@@ -220,6 +224,7 @@ export class Connection {
         horses,
         inside: inside && { x: tenth(inside.x), y: tenth(inside.y) },
         freight,
+        drives,
       })
     if (text === this.sent.text) return
     this.socket.send(text)

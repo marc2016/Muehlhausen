@@ -192,8 +192,10 @@ class VillageTests {
         String ride = "\"ride\":{\"vehicle\":7,\"angle\":-1.5,\"blue\":true,\"air\":true,\"work\":true,\"trailer\":8,\"trailerAngle\":0.25,"
             + "\"load\":{\"vehicle\":9,\"part\":0.5,\"turned\":true},"
             + "\"pushed\":[{\"vehicle\":10,\"x\":5.5,\"y\":6.5,\"angle\":1.5}]}}";
-        anna.send(move(12, 22, 2).replace("}", "," + ride));
+        // The kind is only counted.
+        anna.send(move(12, 22, 2).replace("}", ",\"drives\":\"tractor\"," + ride));
         ben.await(m -> m.contains(ride));
+        assertThat(village.driving()).containsEntry(account.id(), "tractor");
         anna.send(move(13, 23, 2));
         ben.await(shows(annaId, 13, 23, 2));
 

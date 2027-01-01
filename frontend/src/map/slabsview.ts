@@ -2,7 +2,7 @@ import type { GameObjects, Scene } from 'phaser'
 
 import { type Canvas, hash, mix, noise, raw, type Rgb, rgb } from './art'
 import type { View } from './life'
-import { ASPHALT, CHUNK, type GameMap, slabAt, SLABS } from './map'
+import { ASPHALT, CHUNK, type GameMap, slabAt, SLABS, TAR } from './map'
 import type { Stroke } from './slabs'
 import type { TextureStore } from './textures'
 import { PX } from './zoom'
@@ -16,6 +16,7 @@ const wet = (tones: readonly string[]) =>
     tones.map((tone) => rgb(mix(tone, '#5a6078', 0.3))),
   SLAB = wet(SLABS),
   STREET = wet(ASPHALT),
+  TARRED = wet(TAR),
   /** The step of the snow in the shade, its lit edge, and what the shovel left. */
   SHADE = rgb('#8ba3c4'),
   RIM = rgb('#f8fbff'),
@@ -25,8 +26,9 @@ const wet = (tones: readonly string[]) =>
 const NONE = 0
 const PAVED = 1
 const ROAD = 2
+const PATH = 3
 
-type Land = Pick<GameMap, 'edge' | 'walk'>
+type Land = Pick<GameMap, 'edge' | 'walk'> & Partial<Pick<GameMap, 'tarred'>>
 type Pixels = Pick<ImageData, 'data' | 'width' | 'height'>
 
 /** What can be cleared on a square whose corner is (x0, y0): one number for each unit. */
@@ -38,7 +40,8 @@ export function groundOf(map: Land, x0: number, y0: number): Uint8Array {
         y = y0 + j + 0.5,
         road = map.edge(1, x, y)
       if (road < -0.5) kinds[j * CHUNK + i] = ROAD
-      else if (map.walk(x, y) < -0.8 && road > 2.2) kinds[j * CHUNK + i] = PAVED
+      else if (map.walk(x, y) < -0.8 && road > 2.2)
+        kinds[j * CHUNK + i] = map.tarred?.(x, y) ? PATH : PAVED
     }
   return kinds
 }
@@ -98,6 +101,7 @@ export function paintSlabs(
         if (j >= step && !free[at - step * width]) tone = SHADE
         else if (noise(X, Y * 2, 7, 4) > 0.8) tone = LEFT[h < 0.5 ? 0 : 1]
         else if (kind === PAVED) tone = SLAB[slabAt(X, Y)]
+        else if (kind === PATH) tone = TARRED[h < 0.07 ? 1 : h > 0.93 ? 2 : 0]
         else tone = STREET[h < 0.05 ? 4 : h < 0.12 ? 1 : h > 0.95 ? 3 : 0]
       } else if (j >= step && free[at - step * width]) tone = RIM
       const much = 0.24 * Math.min(1, grit[at])

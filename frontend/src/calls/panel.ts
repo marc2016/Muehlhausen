@@ -8,6 +8,7 @@ import { type GoodName, nameOf, PAY } from '../play/goods'
 import { portrait } from './picture'
 
 import { FARE, type Rides } from '../rides/rides'
+import type { HelpCall } from './help'
 import type { PizzaCall } from './pizza'
 import type { SweeperCall } from './sweeper'
 
@@ -30,7 +31,18 @@ interface Row {
   text: string
   /** It is on its way or stands ready. */
   now?: boolean
-  button?: { icon: string; label: string; name: string; run(): void }
+  button?: Button
+  /** A second one below it. */
+  below?: Button
+}
+
+interface Button {
+  icon: string
+  label: string
+  name: string
+  /** It is there, but greyed out. */
+  off?: boolean
+  run(): void
 }
 
 const metres = (far: number) => `${Math.max(1, Math.round(far / 10)) * 10} m`
@@ -60,6 +72,7 @@ const section = (name: string) => {
 export function createCallPanel(
   calls: Calls,
   sweeper: SweeperCall,
+  helps: readonly HelpCall[],
   pizza: PizzaCall | undefined,
   rides: Rides,
   guide: Guide,
@@ -271,48 +284,125 @@ export function createCallPanel(
         },
       ]
     }
-    const row = { id: 'gully', picture, title: 'Gully verstopft' }
-    if (!gully) return [{ ...row, text: 'Gerade sind alle frei.' }]
-    const to = (name: string, label: string, at: Spot) => ({
-      icon: 'pin',
-      label: 'Hin',
-      name: label,
-      run: () => lead(name, at),
-    })
-    if (!near)
-      return [
-        {
-          ...row,
-          text: `${metres(guide.far(gully))} von dir. Geh hin, um ihn zu melden.`,
-          button: to('Verstopfter Gully', 'Zum verstopften Gully', gully),
-        },
-      ]
-    if (free)
-      return [
-        {
-          ...row,
-          text: `${metres(guide.far(gully))} von dir, +${PAY.report} Taler`,
-          button: {
-            icon: 'phone',
-            label: 'Melden',
-            name: 'Verstopften Gully melden',
-            run: () => {
-              sweeper.report()
-              fill()
-            },
-          },
-        },
-      ]
     return [
-      here
-        ? {
-            ...row,
-            text: `Kehrmaschine steht ${metres(guide.far(here))} von dir`,
-            button: to('Kehrmaschine', 'Zur Kehrmaschine', here),
-          }
-        : { ...row, text: 'Gerade ist keine Kehrmaschine frei.' },
+      need({
+        row: { id: 'gully', picture, title: 'Gully verstopft' },
+        quiet: 'Gerade sind alle frei.',
+        place: gully && { name: 'Verstopfter Gully', at: gully },
+        near,
+        free: !!free,
+        pays: PAY.report,
+        vehicle: 'Kehrmaschine',
+        here,
+        label: 'Melden',
+        call: 'Verstopften Gully melden',
+        run: () => sweeper.report(),
+      }),
     ]
   }
+  /** What can only be called from nearby; from further away the app leads there. */
+  const need = (on: {
+    row: Pick<Row, 'id' | 'picture' | 'title'>
+    /** Said when there is nothing to do. */
+    quiet: string
+    place: { name: string; at: Spot } | null
+    near: boolean
+    free: boolean
+    pays: number
+    vehicle: string
+    /** The vehicle, if it stands where the player can take it. */
+    here: Spot | null
+    label: string
+    call: string
+    run(): void
+    led?(): void
+  }): Row => {
+    const { row, place, near, free, here, vehicle } = on,
+      button = {
+        icon: 'phone',
+        label: on.label,
+        name: on.call,
+        off: !place || !near || !free,
+        run: () => {
+          on.run()
+          fill()
+        },
+      },
+      to = (name: string, at: Spot, led?: () => void) => ({
+        icon: 'pin',
+        label: 'Hin',
+        name: `Hin: ${name}`,
+        run: () => {
+          led?.()
+          lead(name, at)
+        },
+      })
+    if (!place) return { ...row, text: on.quiet, button }
+    if (!near)
+      return {
+        ...row,
+        text: `${place.name}, ${metres(guide.far(place.at))} von dir`,
+        button,
+        below: to(place.name, place.at, on.led),
+      }
+    if (free)
+      return { ...row, text: `${place.name}, +${on.pays} Taler`, button }
+    return here
+      ? {
+          ...row,
+          text: `${vehicle} steht ${metres(guide.far(here))} von dir`,
+          button,
+          below: to(vehicle, here),
+        }
+      : { ...row, text: `Gerade ist kein Wagen frei.`, button }
+  }
+  /** The fire brigade, the police and the craftspeople. */
+  const crews = (): Row[] =>
+    helps.map((help) => {
+      const { crew, current } = help,
+        { name, title, sample: picture, who, come, are } = crew
+      if (!current) {
+        const { job, near, vehicle, here } = help.offer()
+        return need({
+          row: { id: name, picture, title },
+          quiet: 'Gerade ist nichts passiert.',
+          place: job && { name: job.title, at: job.at },
+          near,
+          free: !!vehicle,
+          pays: PAY.jobs.report!,
+          vehicle: crew.vehicle,
+          here,
+          label: 'Rufen',
+          call: `${title} rufen`,
+          run: () => help.take(),
+          led: () => help.led(),
+        })
+      }
+      const { phase, far, open, vehicle } = current,
+        comes = phase === 'waits' || phase === 'comes'
+      return {
+        id: `${name}-now`,
+        now: true,
+        picture: vehicle ?? picture,
+        title: comes ? `${who} ${come}.` : `${who} ${are} da.`,
+        text: !comes
+          ? current.title
+          : far === null
+            ? `Gleich ${are === 'ist' ? 'fährt' : 'fahren'} sie los.`
+            : `Noch ${metres(far / M)}`,
+        button: open
+          ? {
+              icon: 'cross',
+              label: 'Stopp',
+              name: `${title} abbestellen`,
+              run: () => {
+                help.cancel()
+                fill()
+              },
+            }
+          : undefined,
+      }
+    })
 
   const rows = (): Row[] => {
     const { current } = calls,
@@ -415,7 +505,7 @@ export function createCallPanel(
     return all
   }
 
-  const build = ({ picture, title, text, now, button }: Row) => {
+  const build = ({ picture, title, text, now, button, below }: Row) => {
     const row = document.createElement('li'),
       frame = document.createElement('span'),
       words = document.createElement('div'),
@@ -428,21 +518,26 @@ export function createCallPanel(
     more.textContent = text
     words.append(head, more)
     row.append(frame, words)
-    if (button) {
+    const side = document.createElement('span')
+    side.className = 'calls-buttons'
+    for (const one of [button, below]) {
+      if (!one) continue
       const b = document.createElement('button')
       b.type = 'button'
-      b.dataset.icon = button.icon
-      b.textContent = button.label
-      b.setAttribute('aria-label', button.name)
-      row.append(b)
+      b.dataset.icon = one.icon
+      b.textContent = one.label
+      b.disabled = !!one.off
+      b.setAttribute('aria-label', one.name)
+      side.append(b)
     }
+    if (side.childElementCount) row.append(side)
     return row
   }
 
   /** Changes only what is different, so that no button goes away under a finger. */
   const fill = () => {
     const lists = [
-      [services.list, [...cab(), ...help(), ...food()]],
+      [services.list, [...cab(), ...help(), ...crews(), ...food()]],
       [vehicles.list, rows()],
     ] as const
     const all = lists.flatMap(([, some]) => some)
@@ -453,13 +548,15 @@ export function createCallPanel(
       }
     for (const [list, some] of lists)
       some.forEach((one, n) => {
-        const { picture, title, now, button } = one,
+        const { picture, title, now, button, below } = one,
           is = JSON.stringify([
             picture.kind,
             picture.colour,
             title,
             now,
             button?.name,
+            button?.off,
+            below?.name,
           ])
         let old = shown.get(one.id)
         if (old?.is !== is) {
@@ -469,9 +566,11 @@ export function createCallPanel(
         }
         const { row } = old,
           text = row.querySelector('div > span')!,
-          b = row.querySelector('button')
+          buttons = row.querySelectorAll('button')
         if (text.textContent !== one.text) text.textContent = one.text
-        if (b) b.onclick = button!.run
+        ;[button, below].forEach((each, i) => {
+          if (each) buttons[i].onclick = each.run
+        })
         if (list.children[n] !== row) list.insertBefore(row, list.children[n])
       })
   }

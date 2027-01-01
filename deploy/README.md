@@ -65,7 +65,8 @@ In the admin area, admins see who plays, make others moderators or admins, renam
 delete accounts, help with forgotten passwords, write mails to players, give them Taler, set the season and
 the time, read the notes from the game, set up the mail server, and stop or allow new accounts. A log shows who
 changed what (kept for 180 days), and when players signed in, changed their account or were
-in the village and for how long (kept for 30 days). Moderators see the players and can only mute and block them.
+in the village and for how long (kept for 30 days). Charts show how many players came, when and how long they
+played and what they drove; for these, the server keeps sums without names for 400 days. Moderators see the players and can only mute and block them.
 
 Players can write to each other in the game, to all or only to friends. Moderators and admins mute somebody for an
 hour, a day or 30 days, by a tap on the name in the chat or in the admin area; there they

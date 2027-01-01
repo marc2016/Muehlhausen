@@ -3337,6 +3337,22 @@ body:has(.play-ask:not([hidden])) .notice {
   width: 72px;
 }
 
+.calls-buttons {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* It can be called, but not from here. */
+.calls-list button:disabled {
+  color: #f2ead8;
+  cursor: default;
+  background: #8f887c;
+  border-color: #766e62;
+  outline-color: #5c564e;
+}
+
 /* The friends of the player: the face, the name and where they are. */
 .friends canvas {
   flex: none;

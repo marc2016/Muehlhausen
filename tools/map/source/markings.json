@@ -1,0 +1,26 @@
+{
+ "note": "Read by eye from street photos on Mapillary (CC BY-SA 4.0), in metres on the map. `side` is 1 on the right of the street from `start` to `end`.",
+ "tarred": [
+  {"street": "Bruchstraße"},
+  {"street": "Uelzener Dorfstraße"},
+  {"street": "Heerener Straße", "until": 815},
+  {"street": "Mühlhauser Berg"}
+ ],
+ "unlined": [[372, 700, 525, 875], [524, 640, 540, 680], [574, 565, 660, 600], [661, 455, 676, 490], [676, 540, 990, 665], [782, 969, 793, 980]],
+ "bays": [
+  {"street": "Uelzener Dorfstraße", "side": 1, "start": [101, 901], "end": [86, 898]},
+  {"street": "Bruchstraße", "side": 1, "start": [419, 794], "end": [414, 805]},
+  {"street": "Bruchstraße", "side": -1, "start": [414, 806], "end": [409, 819]},
+  {"street": "Bruchstraße", "side": -1, "start": [501, 724], "end": [481, 730]},
+  {"street": "Bruchstraße", "side": 1, "start": [643, 582], "end": [621, 590]},
+  {"street": "Heerener Straße", "side": 1, "start": [735, 571], "end": [718, 569]},
+  {"street": "Heerener Straße", "side": 1, "start": [766, 602], "end": [774, 613]},
+  {"street": "Heerener Straße", "side": 1, "start": [667, 376], "end": [667, 389]}
+ ],
+ "hatched": [
+  {"street": "Bruchstraße", "side": 1, "start": [655, 578], "end": [645, 581]},
+  {"street": "Heerener Straße", "side": -1, "start": [666, 430], "end": [665, 439]},
+  {"street": "Heerener Straße", "side": 1, "start": [665, 450], "end": [665, 462]}
+ ],
+ "circles": [[787, 974.5, 3.2]]
+}

@@ -5,6 +5,7 @@ import app.muehlhausen.Accounts.Role;
 import app.muehlhausen.Mailer.Mail;
 import java.lang.management.ManagementFactory;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.http.CacheControl;
@@ -63,9 +64,10 @@ class AdminController {
     private final Village village;
     private final JdbcClient database;
     private final BuildProperties build;
+    private final Statistics statistics;
 
     AdminController(Accounts accounts, Mailer mailer, Letters letters, AdminLog log, Village village,
-        JdbcClient database, BuildProperties build) {
+        JdbcClient database, BuildProperties build, Statistics statistics) {
         this.accounts = accounts;
         this.mailer = mailer;
         this.letters = letters;
@@ -73,6 +75,7 @@ class AdminController {
         this.village = village;
         this.database = database;
         this.build = build;
+        this.statistics = statistics;
     }
 
     @GetMapping("/api/admin/overview")
@@ -97,6 +100,14 @@ class AdminController {
                 village.maxPlayers(), accounts.isRegistrationOpen(), mailer.isReady(), row.getInt(8),
                 build.getVersion(), Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime()), days))
             .single());
+    }
+
+    @GetMapping("/api/admin/statistics")
+    ResponseEntity<Statistics.Report> statistics(
+        @CookieValue(name = AccountController.COOKIE, defaultValue = "") String token,
+        @RequestParam(defaultValue = "month") String range) {
+        accounts.require(token, Role.ADMIN);
+        return answer(statistics.report(range, LocalDate.now(Visits.ZONE)));
     }
 
     @GetMapping("/api/admin/mail")

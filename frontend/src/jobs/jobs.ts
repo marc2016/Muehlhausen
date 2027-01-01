@@ -22,6 +22,8 @@ export interface Job {
   at: Spot
   /** Asked for every frame: `gone` if it solved itself without the player. */
   state(): 'open' | 'done' | 'gone'
+  /** From so far away it can be done; otherwise right at the place. */
+  reach?: number
   /** Said when it is done. */
   thanks?: string
   /** Call it for every frame while the job runs and a moment longer. */

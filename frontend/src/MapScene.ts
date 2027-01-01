@@ -76,6 +76,7 @@ import type { Village } from './jobs/places'
 import { parcels } from './jobs/parcels'
 import { police } from './jobs/police'
 import { repairs } from './jobs/repairs'
+import { Troubles } from './jobs/troubles'
 import {
   wintry,
   type Canvas,
@@ -200,6 +201,8 @@ import { grain } from './map/wildlife'
 import { FieldsView } from './farm/view'
 import { FONT } from './TitleScene'
 import { Calls } from './calls/calls'
+import { outside } from './calls/route'
+import { CREWS, HelpCall } from './calls/help'
 import { createCallPanel } from './calls/panel'
 import { PizzaCall } from './calls/pizza'
 import { SweeperCall } from './calls/sweeper'
@@ -218,6 +221,7 @@ import type { Vehicle } from './vehicles/parked'
 import { slopeAt } from './vehicles/sled'
 import { SnowCaps } from './vehicles/snowcaps'
 import { type Pocket, POCKETS, unpacked } from './vehicles/pocket'
+import { groupOf } from './vehicles/groups'
 import { type Kind, KINDS } from './vehicles/kinds'
 import { Wakes } from './vehicles/wake'
 import type { MotorhomeKind } from './vehicles/motorhomes'
@@ -386,6 +390,7 @@ export class MapScene extends Scene {
   private calls!: Calls
   private sweeperCall!: SweeperCall
   private pizzaCall?: PizzaCall
+  private helpCalls: HelpCall[] = []
   /** The player is driven around in a taxi or a bus. */
   private chauffeurs!: Rides
   /** Closes the question where to go. */
@@ -401,6 +406,7 @@ export class MapScene extends Scene {
   private gullies!: Gullies
   private navigation!: Navigation
   private jobs!: Jobs
+  private troubles!: Troubles
   private jobButton?: ReturnType<typeof createJobButton>
   private readonly jobShown = new Map<object, Shown>()
   private trail!: GameObjects.Graphics
@@ -1282,6 +1288,10 @@ export class MapScene extends Scene {
     )
     this.play.update()
     this.jobs.update(Math.min(0.1, delta / 1000))
+    this.troubles.update(
+      Math.min(0.1, delta / 1000),
+      (at) => outside(this.view, at) > MARGIN,
+    )
     this.jobButton?.refresh()
     if (this.todo.update(time / 1000)) this.todoPanel?.refresh()
     this.ears.update(
@@ -1442,9 +1452,16 @@ export class MapScene extends Scene {
       dropped: ({ id }) => this.todo.forget(id),
       say: (text) => play.say(text),
     })
-    this.jobs.add(fireBrigade(village))
-    this.jobs.add(police(village))
-    this.jobs.add(repairs(village, () => this.crafts))
+    const trades = {
+        fire: fireBrigade,
+        police,
+        craft: (around: Village) => repairs(around, () => this.crafts),
+      },
+      troubles = new Troubles(village, trades, () => this.jobs)
+    this.troubles = troubles
+    this.jobs.add(troubles.first('fire', trades.fire(village)))
+    this.jobs.add(troubles.first('police', trades.police(village)))
+    this.jobs.add(troubles.first('craft', trades.craft(village)))
     this.jobs.add({
       name: 'sweeper',
       kinds: ['sweeper'],
@@ -1571,6 +1588,7 @@ export class MapScene extends Scene {
     this.outside += seconds
     this.sweeperCall.update(man, this.view)
     this.pizzaCall?.update(man, this.view)
+    for (const call of this.helpCalls) call.update(seconds, man, this.view)
     this.chauffeurs.update(seconds, man, this.view)
     const { chauffeured } = fleet
     if (chauffeured) ({ x: man.x, y: man.y } = chauffeured)
@@ -1706,6 +1724,19 @@ export class MapScene extends Scene {
           random: Math.random,
         })
       : undefined
+    this.helpCalls = CREWS.map(
+      (crew) =>
+        new HelpCall(crew, {
+          map,
+          fleet,
+          traffic,
+          troubles: this.troubles,
+          pay: () => play.worked('report'),
+          say: (text) => play.say(text),
+          now: () => this.outside,
+          random: Math.random,
+        }),
+    )
     this.chauffeurs = new Rides({
       fleet,
       traffic,
@@ -1733,6 +1764,7 @@ export class MapScene extends Scene {
     this.removeCalls = createCallPanel(
       this.calls,
       this.sweeperCall,
+      this.helpCalls,
       this.pizzaCall,
       this.chauffeurs,
       {
@@ -2407,7 +2439,7 @@ export class MapScene extends Scene {
       ...this.gates.lamps(),
       ...this.post.lamps(),
       ...this.crews.flatMap((crew) => crew.lamps()),
-      ...this.jobs.shown.flatMap(
+      ...this.jobsSeen.flatMap(
         (job) => job.lamps?.(performance.now() / 1000) ?? [],
       ),
       ...this.campView.lamps(
@@ -3447,18 +3479,24 @@ export class MapScene extends Scene {
     this.play.hold('football')
   }
 
-  /** What belongs to the job of the player, as far as it is in view. */
+  /** The job of the player and what else has happened in the village. */
+  private get jobsSeen() {
+    return [...this.jobs.shown, ...this.troubles.shown]
+  }
+
+  /** What belongs to them, as far as it is in view. */
   private jobItems(time: number) {
-    const { view, jobs } = this
-    return jobs.shown
-      .flatMap((job) => job.items?.(time) ?? [])
-      .filter(
-        ({ x, y, c }) =>
-          x < view.x + view.w + MARGIN &&
-          y < view.y + view.h + MARGIN &&
-          x + c.w > view.x - MARGIN &&
-          y + c.h > view.y - MARGIN,
-      )
+    const { view, jobsSeen, helpCalls } = this
+    return [
+      ...jobsSeen.flatMap((job) => job.items?.(time) ?? []),
+      ...helpCalls.flatMap((call) => call.items()),
+    ].filter(
+      ({ x, y, c }) =>
+        x < view.x + view.w + MARGIN &&
+        y < view.y + view.h + MARGIN &&
+        x + c.w > view.x - MARGIN &&
+        y + c.h > view.y - MARGIN,
+    )
   }
 
   private drawCamps(time: number) {
@@ -3798,7 +3836,7 @@ export class MapScene extends Scene {
       ),
       this.aloft,
     )
-    for (const job of this.jobs.shown) job.paint?.(brush(lines), time)
+    for (const job of this.jobsSeen) job.paint?.(brush(lines), time)
     paintPuffs(this.snowballs, brush(lines))
     this.hearSaws(holders, time)
     if (this.gloom > 0.5) this.toysView.flames(brush(sparks), time)
@@ -3854,10 +3892,12 @@ export class MapScene extends Scene {
 
   /** Tells the others where the player is and what they do; `now` does not wait. */
   private tellOthers(now = false) {
+    const { driven } = this.fleet
     this.online?.send(
       {
         ...this.man,
         ride: this.fleet.ride,
+        drives: driven ? groupOf(driven.kind) : undefined,
         gear: this.gearSeen,
         camp: this.camping.own,
         pose: this.doing ?? this.pastime.pose,

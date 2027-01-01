@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -33,8 +34,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 class Village extends TextWebSocketHandler {
 
-    /** What a client sends when its player moved. `aboard` is the id of the player in whose vehicle they ride along. */
-    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses, Inside inside, Freight freight) {
+    /** What a client sends when its player moved. `aboard` is the id of the player in whose vehicle they ride along, `drives` the kind of their own. The others are not told that kind, it is only counted. */
+    record Move(String type, Double x, Double y, Integer side, Ride ride, Gear gear, Camp camp, Integer pose, Boolean jump, Integer aboard, Horses horses, Inside inside, Freight freight, String drives) {
 
         boolean valid() {
             return "move".equals(type) && inRange(x) && inRange(y) && side != null && side >= 0 && side <= 3
@@ -214,6 +215,8 @@ class Village extends TextWebSocketHandler {
         final WebSocketSession session;
         /** Empty until the player has said where they are. */
         volatile Position position;
+        /** The kind of vehicle that the player drives, if any. */
+        volatile String drives;
         volatile Map<String, Integer> avatar;
         /** The nickname of the account, which everybody sees above the figure. */
         volatile String name;
@@ -470,6 +473,7 @@ class Village extends TextWebSocketHandler {
             return;
         }
         player.lastHeard = System.nanoTime();
+        player.drives = move.ride() == null ? null : move.drives();
         player.position = new Position(player.id, move.x(), move.y(), move.side(), move.ride(), move.gear(),
             move.camp(), move.pose(), move.jump(), move.aboard(), move.horses(), move.inside(), move.freight());
     }
@@ -608,6 +612,18 @@ class Village extends TextWebSocketHandler {
     Set<Long> present() {
         return players.values().stream().map(player -> (Long) player.session.getAttributes().get(ACCOUNT))
             .collect(Collectors.toSet());
+    }
+
+    /** What they drive, by account. */
+    Map<Long, String> driving() {
+        Map<Long, String> driving = new HashMap<>();
+        for (Player player : players.values()) {
+            String drives = player.drives;
+            if (drives != null) {
+                driving.put(accountOf(player), drives);
+            }
+        }
+        return driving;
     }
 
     int maxPlayers() {
