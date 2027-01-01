@@ -31,7 +31,7 @@ class Statistics {
     /** The games name what is driven. Whatever else they say counts as the last of these. */
     private static final Set<String> KINDS = Set.of("car", "motorhome", "tractor", "harvester", "fire", "police",
         "rescue", "helicopter", "lorry", "forklift", "bus", "post", "service", "boat", "kart", "bicycle", "board",
-        "sled", "sleigh", "barrow", "other");
+        "carriage", "sled", "sleigh", "barrow", "other");
     private static final int[] LENGTHS = { 5, 15, 30, 60, 120 };
     /** Enough for twelve months. */
     private static final int DAYS = 400;
