@@ -161,6 +161,7 @@ function compose(state: MailState, sent: () => void) {
   const paint = () => {
     person.hidden = audience() !== 'one'
     preview.replaceChildren(
+      h('img', { src: '../title/logo.png', alt: 'Unna Mühlhausen' }),
       h('strong', {}, subject.value || 'Betreff'),
       h(
         'p',

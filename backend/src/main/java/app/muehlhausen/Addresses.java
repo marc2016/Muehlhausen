@@ -99,12 +99,12 @@ class Addresses {
         keys.forEach(addressMails::count);
         forget(account.id(), "address");
         String token = link(account.id(), "address", address, FOR_ADDRESS);
-        mailer.soon(() -> mailer.send(new Mail(address, "Bestätige deine E-Mail-Adresse",
+        mailer.soon(() -> mailer.send(new Mail(address, "Bestätige deine Adresse für Mühlhausen",
             """
             Hallo %s,
 
-            diese Adresse wurde bei deinem Konto in Mühlhausen eingetragen. Bestätige sie, \
-            dann kannst du dir damit ein neues Passwort setzen, falls du deins vergisst.
+            schön, dass du in Mühlhausen dabei bist! Diese Adresse wurde bei deinem Konto eingetragen. \
+            Bestätige sie, dann kannst du dir damit ein neues Passwort setzen, falls du deins vergisst.
 
             Der Link gilt zwei Tage. Kennst du das Spiel nicht, dann lösche diese Mail einfach."""
                 .formatted(account.name()),

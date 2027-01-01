@@ -151,7 +151,7 @@ class AdminController {
         mailer.requireReady();
         try {
             mailer.send(new Mail(address, "Testmail aus Mühlhausen",
-                "Hallo,\n\nwenn du das liest, kann dein Server Mails verschicken.", null,
+                "Hallo,\n\nwenn du das liest, kann dein Server Mails verschicken.\n\nViele Grüße aus dem Dorf", null,
                 "Diese Mail wurde im Admin-Bereich ausgelöst.", null));
             log.add(self, "test-mail", null, null);
             return answer(new Result(null));

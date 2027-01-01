@@ -26,6 +26,8 @@ export interface Model {
   at(x: number, y: number, z: number): string | undefined
   /** Head and body of who rides on it. */
   figure?: Figure
+  /** The same for a second person, whose materials end with a 2. */
+  guest?: Figure
 }
 
 /**
@@ -36,6 +38,8 @@ export interface Figure {
   /** Where its middle and its lower edge are on the vehicle, in half units. */
   x: number
   z: number
+  /** So far to the right of the middle, in half units. */
+  y?: number
   model: Model
   /** The same for a child, and by how many half units it is lower. */
   child: Model
@@ -54,6 +58,7 @@ const FLAT: Record<string, [material: string, tone?: number]> = {
   skin: ['skin'],
   face: ['skin'],
   locks: ['locks'],
+  crown: ['crown'],
   shirt: ['shirt'],
   scarf: ['scarf'],
   jeans: ['jeans'],
@@ -187,7 +192,9 @@ function gridOf(model: Model) {
  */
 export const prepare = (model: Model, until: number) =>
   bake(gridOf(model), until) &&
-  (!model.figure || bake(gridOf(model.figure.model), until))
+  [model.figure, model.guest].every(
+    (one) => !one || bake(gridOf(one.model), until),
+  )
 
 /** The cells of a model, all of them filled. */
 function filled(model: Model) {
@@ -275,8 +282,8 @@ const COVER: [all: number, glass: number, thick: number][] = [
   [1, 0.65, 2],
   [1, 1, 4],
 ]
-/** No snow stays on people. */
-const PEOPLE = /skin|face|locks|hair|shirt|scarf|jeans|helm|visor|crown/
+/** No snow stays on people and on reins. */
+const PEOPLE = /skin|face|locks|hair|shirt|scarf|jeans|helm|visor|crown|strap/
 
 /** Where the highest cell of each column of a shape is; -1: there is none. */
 const tops = new WeakMap<Grid, Int16Array>()
@@ -382,7 +389,9 @@ export const paint = (
   only?: 'body' | 'shadow',
   look?: Look,
   snow = 0,
-): Picture => painting(model, heading, colours, only, look, snow)(Infinity)!
+  guest?: Look,
+): Picture =>
+  painting(model, heading, colours, only, look, snow, guest)(Infinity)!
 
 /**
  * The same in parts, since a lorry takes a phone a twentieth of a second:
@@ -396,6 +405,7 @@ export function painting(
   only?: 'body' | 'shadow',
   look?: Look,
   snow = 0,
+  guest?: Look,
 ): (until: number) => Picture | undefined {
   const grid = filled(model),
     { nx, ny, cells, names } = grid,
@@ -403,7 +413,6 @@ export function painting(
     peaks = thick && topsOf(grid),
     nz = grid.nz + COVER[snow][2],
     { figure } = model,
-    man = figure && filled(look?.child ? figure.child : figure.model),
     angle = (heading / HEADINGS) * Math.PI * 2,
     c = Math.cos(angle),
     s = Math.sin(angle),
@@ -412,7 +421,27 @@ export function painting(
     h = reach * 2 + nz,
     toned = (n: string) => n && (colours[n] ?? MATERIALS[n]).map(rgb),
     tones = names.map((n) => toned((figure && FLAT[n]?.[0]) ?? n)),
-    manTones = man?.names.map((n) => toned(FLAT[n]?.[0] ?? n)),
+    // Who sits on it: the driver and, if there is one, a second person.
+    people = [
+      { figure, look, second: '' },
+      { figure: model.guest, look: guest, second: '2' },
+    ].flatMap(({ figure, look, second }) => {
+      if (!figure) return []
+      const { x, y = 0 } = figure,
+        man = filled(look?.child ? figure.child : figure.model)
+      return {
+        figure,
+        look,
+        man,
+        tones: man.names.map((n) => {
+          const name = FLAT[n]?.[0] ?? n
+          return toned(colours[name + second] ? name + second : name)
+        }),
+        // The middle on the ground
+        manX: x * c - y * s,
+        manY: x * s + y * c,
+      }
+    }),
     [body, g] = mk(w / 2, h / 2),
     id = g.createImageData(w, h),
     [shade, q] = raw(w, h),
@@ -435,36 +464,39 @@ export function painting(
     [0, 1, c, -s],
     [0, -1, -c, s],
   ].sort((a, b) => b[2] - a[2])
-  // The middle of the rider on the ground, and which pixels show them (1) or their face (2).
-  const manX = figure ? figure.x * c : 0,
-    manY = figure ? figure.x * s : 0,
+  const manX = people[0]?.manX ?? 0,
+    // Which pixels show the first person (1) or their face (2), or the second (3, 4).
     face = figure?.face ? new Uint8Array(w * h) : undefined
   /** The tone of a rider at this place: flat, with a strip of shade. */
-  const flat = (name: string, X: number, high: boolean) =>
+  const flat = (name: string, X: number, high: boolean, middle = manX) =>
     FLAT[name][1] ??
-    (high && X - manX > SHADED && !(name === 'face' && Math.abs(c) > 0.5)
+    (high && X - middle > SHADED && !(name === 'face' && Math.abs(c) > 0.5)
       ? 2
       : 1)
-  /** Draws the rider where the line of sight meets them before step `end`. */
+  /** Draws whoever the line of sight meets first before step `end`. */
   const meet = (X: number, Y: number, o: number, end: number) => {
-    if (!man || !figure) return
-    const x = X - manX,
-      top = nz - figure.z - man.nz
-    if (Math.abs(x) > Math.hypot(man.nx, man.ny) / 2) return
-    for (let t = Math.max(0, top); t < Math.min(end, top + man.nz); t++) {
-      const y = (Y - t - manY) / DEPTH,
-        u = Math.floor(x * c + y * s + man.nx / 2),
-        v = Math.floor(y * c - x * s + man.ny / 2)
-      if (u < 0 || v < 0 || u >= man.nx || v >= man.ny) continue
-      const k = man.nz - 1 - (t - top),
-        n = man.cells[(k * man.ny + v) * man.nx + u]
-      if (!n) continue
-      const name = man.names[n]
-      id.data.set(manTones![n][flat(name, X, true)] as unknown as number[], o)
-      id.data[o + 3] = 255
-      if (face) face[o / 4] = name === 'face' ? 2 : 1
-      return
-    }
+    people.forEach(({ figure, man, tones, manX, manY }, i) => {
+      const x = X - manX,
+        top = nz - figure.z - man.nz
+      if (Math.abs(x) > Math.hypot(man.nx, man.ny) / 2) return
+      for (let t = Math.max(0, top); t < Math.min(end, top + man.nz); t++) {
+        const y = (Y - t - manY) / DEPTH,
+          u = Math.floor(x * c + y * s + man.nx / 2),
+          v = Math.floor(y * c - x * s + man.ny / 2)
+        if (u < 0 || v < 0 || u >= man.nx || v >= man.ny) continue
+        const k = man.nz - 1 - (t - top),
+          n = man.cells[(k * man.ny + v) * man.nx + u]
+        if (!n) continue
+        const name = man.names[n],
+          tone = flat(name, X, true, manX)
+        id.data.set(tones[n][tone] as unknown as number[], o)
+        id.data[o + 3] = 255
+        if (face) face[o / 4] = i * 2 + (name === 'face' ? 2 : 1)
+        // Nobody behind this one is seen here.
+        end = t
+        return
+      }
+    })
   }
   let j = 0
   return (until) => {
@@ -533,36 +565,43 @@ export function painting(
             break
           }
         }
-        if (man && figure && !dark.data[o + 3])
+        for (const { figure, man } of people) {
+          if (dark.data[o + 3]) break
           for (let k = 0; k < man.nz; k += 2) {
             const n = (k + figure.z) / 2,
               u = Math.floor(left + n * du - nx / 2 - figure.x + man.nx / 2),
-              v = Math.floor(top + n * dv - ny / 2 + man.ny / 2)
+              v = Math.floor(
+                top + n * dv - ny / 2 - (figure.y ?? 0) + man.ny / 2,
+              )
             if (u < 0 || v < 0 || u >= man.nx || v >= man.ny) continue
             if (man.cells[(k * man.ny + v) * man.nx + u]) {
               dark.data.set([26, 32, 64, 62], o)
               break
             }
           }
+        }
       }
     }
-    if (face && man && figure) {
-      const less = look?.child ? figure.less : 0
-      // The front of the head is nearer to the viewer than its middle.
-      const foot =
-        Math.round(reach + nz + manY + 10 * SCALE * DEPTH) - figure.z + less
-      for (const [x, z, wide, high, colour] of features(c, s))
-        for (let b = 0; b < high; b++)
-          for (let a = 0; a < wide; a++) {
-            const at = (foot - z - b) * w + Math.round(reach + manX) + x + a
-            if (face[at] === 2) id.data.set(colour, at * 4)
-          }
-      if (look)
-        adorn(look, c, s, (x, z, colour) => {
-          const at = (foot - z) * w + Math.round(reach + manX) + x
-          if (face[at]) id.data.set(colour, at * 4)
-        })
-    }
+    if (face)
+      people.forEach(({ figure, look, manX, manY }, i) => {
+        const less = look?.child ? figure.less : 0,
+          own = i * 2
+        // The front of the head is nearer to the viewer than its middle.
+        const foot =
+          Math.round(reach + nz + manY + 10 * SCALE * DEPTH) - figure.z + less
+        for (const [x, z, wide, high, colour] of features(c, s))
+          for (let b = 0; b < high; b++)
+            for (let a = 0; a < wide; a++) {
+              const at = (foot - z - b) * w + Math.round(reach + manX) + x + a
+              if (face[at] === own + 2) id.data.set(colour, at * 4)
+            }
+        if (look)
+          adorn(look, c, s, (x, z, colour) => {
+            const at = (foot - z) * w + Math.round(reach + manX) + x
+            if (face[at] === own + 1 || face[at] === own + 2)
+              id.data.set(colour, at * 4)
+          })
+      })
     g.putImageData(id, 0, 0)
     q.putImageData(dark, 0, 0)
     const drawn = outline(body, '#241a24'),

@@ -1,5 +1,5 @@
 import { type Look, rgb, SCALE } from '../map/art'
-import type { Model, Tones } from './model'
+import type { Figure, Model, Tones } from './model'
 
 /** How somebody sits or stands on a vehicle. */
 export interface Pose {
@@ -39,7 +39,7 @@ const round = (a: number, b: number, long: number, wide: number, r: number) =>
   hypot(max(0, abs(a) - long + r), max(0, abs(b) - wide + r)) < r
 
 /** Head and body with the measures of a figure on foot, from the hips up. */
-const upper = (visor: boolean): Model => ({
+const upper = (visor: boolean, helmet = true): Model => ({
   length: 13,
   width: 13,
   height: 21,
@@ -50,6 +50,7 @@ const upper = (visor: boolean): Model => ({
     if (h > low && round(a, b, dome, dome, 3.5)) {
       if (visor && h > 11.5 && h < 17 && a > 1.5)
         return h > 16 ? 'visorEdge' : h > 14.8 ? 'visorTop' : 'visor'
+      if (!helmet) return 'crown'
       if (b < 1) return 'stripe'
       if (h < low + 1 || a < -3) return h > 19 ? 'helmTop' : 'helmLow'
       return h > 19 ? 'helmTop' : h > 16.8 || visor ? 'helm' : 'helmLow'
@@ -79,19 +80,36 @@ const scaled = ({ length, width, height, at }: Model): Model => ({
   height: Math.round(height * SCALE),
   at: (a, y, h) => at(a / SCALE, y / SCALE, h / SCALE),
 })
-const UPPER = { helmet: scaled(upper(false)), visor: scaled(upper(true)) }
+const UPPER = {
+  helmet: scaled(upper(false)),
+  visor: scaled(upper(true)),
+  bare: scaled(upper(false, false)),
+}
 
 const SMALL = {
   helmet: scaled(small(upper(false))),
   visor: scaled(small(upper(true))),
+  bare: scaled(small(upper(false, false))),
 }
+/** So many half units a child is lower. */
+const LOWER = (UPPER.helmet.height - SMALL.helmet.height) * 2
 
 /** Arms and legs. They reach for the vehicle and are drawn along with it. */
-function limbs(x: number, y: number, z: number, pose: Pose) {
+export function limbs(
+  x: number,
+  y: number,
+  z: number,
+  pose: Pose,
+  /** The hands rest in the lap. */
+  rests = false,
+) {
   const b = abs(y),
     h = (z - pose.z) / SCALE,
     a = x - pose.x
-  if (pose.hands) {
+  if (rests) {
+    if (b > 3.6 && b < 5.4 && near(a, h, -0.5, 6, 4, 1.5, 1.4))
+      return a > 2.6 ? 'skin' : 'shirt'
+  } else if (pose.hands) {
     if (
       b > 4.6 * SCALE &&
       b < 7.2 * SCALE &&
@@ -131,9 +149,20 @@ export const ridden = (
     z: Math.round(pose.z * 2),
     model: visor ? UPPER.visor : UPPER.helmet,
     child: visor ? SMALL.visor : SMALL.helmet,
-    less: (UPPER.helmet.height - SMALL.helmet.height) * 2,
+    less: LOWER,
     face: !visor,
   },
+})
+
+/** Head and body without a helmet, `across` to the right of the middle. */
+export const bare = ({ x, z }: Pose, across: number): Figure => ({
+  x: x * 2,
+  y: across * 2,
+  z: Math.round(z * 2),
+  model: UPPER.bare,
+  child: SMALL.bare,
+  less: LOWER,
+  face: true,
 })
 
 /** The same model higher above the ground, as in a jump. */
