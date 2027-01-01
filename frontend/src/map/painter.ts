@@ -1,5 +1,5 @@
 import { type Canvas, raw } from './art'
-import type { GameMap, MapImages, World } from './map'
+import { type GameMap, M, type MapImages, type World } from './map'
 import {
   type Dress,
   type Order,
@@ -9,6 +9,7 @@ import {
   type Piece,
   spanOf,
   type Stages,
+  type Walls,
 } from './paint'
 
 /** So many bytes of finished pieces are kept for when the player comes back. */
@@ -50,6 +51,7 @@ export class Painter {
   /** When there was last enough to do for two. */
   private busy = 0
   private stages: Stages = new Map()
+  private walls: Walls = new Map()
   /** How often the trees of a piece have changed. */
   private readonly changes = new Map<string, number>()
   /** The large buildings that a worker draws now, by the number of the order. */
@@ -93,6 +95,29 @@ export class Painter {
     this.stages = stages
     this.wanted = []
     for (const { worker } of this.helpers) send(worker, { stages })
+    this.touch(places)
+  }
+
+  /** Houses have got other walls. */
+  repaint(walls: Walls) {
+    const places: [x: number, y: number][] = []
+    for (const id of new Set([...walls.keys(), ...this.walls.keys()])) {
+      if (walls.get(id) === this.walls.get(id)) continue
+      const { x, y, w, h } = this.world.buildings[id]
+      for (let at = x; at < x + w + 8; at += 8)
+        places.push([at * M, (y + h) * M])
+    }
+    this.walls = walls
+    this.dressed++
+    this.halls.clear()
+    this.asking.clear()
+    this.wanted = []
+    for (const { worker } of this.helpers) send(worker, { walls })
+    this.touch(places)
+  }
+
+  /** What is drawn of these places has to be drawn again. */
+  private touch(places: [x: number, y: number][]) {
     const touched = new Set<string>()
     for (const [x, y] of places)
       for (const coarse of [1, 2, 4, 8, 16])
@@ -197,8 +222,8 @@ export class Painter {
         event.preventDefault()
         this.dismiss(helper)
       }
-      const { world, images, dress, stages } = this
-      send(worker, { world, images, dress, stages })
+      const { world, images, dress, stages, walls } = this
+      send(worker, { world, images, dress, stages, walls })
       this.helpers.push(helper)
     } catch {
       // Not every page may start one.

@@ -178,6 +178,12 @@ export interface Building {
   look?: FarmLook | 'station'
 }
 
+/** Is a broken lamp at `x` dark at this moment? */
+const flickers = (x: number, time: number) =>
+  hash(Math.floor(time / 4), x, 3) < 0.45
+    ? hash(Math.floor(time * 11), x, 5) < 0.55
+    : hash(Math.floor(time / 4), x, 4) < 0.35
+
 /** Homes, the shop, the stable of the cows, the stations and the barns have rooms. */
 const canEnter = ({ form, look, wing }: Building) =>
   form === 'haus' ||
@@ -444,6 +450,10 @@ export class GameMap {
   far?: (i: number, coarse: number) => boolean
   private large?: [Building, number][]
   private stages: ReadonlyMap<string, Stage> = new Map()
+  /** The walls of houses that were painted, by the number of the house. */
+  private walls: ReadonlyMap<number, string> = new Map()
+  /** Street lamps that flicker, by their place in units. */
+  broken: ReadonlySet<string> = new Set()
   private until = Infinity
   private deck: Item[] | null = null
   /** Only the through tracks run over a street on a bridge. */
@@ -2307,6 +2317,12 @@ export class GameMap {
           at = tx * M
         if (at < x || at > x + w) continue
         if (kind === 'street_lamp') {
+          if (
+            this.broken.size &&
+            this.broken.has(`${at},${ty * M}`) &&
+            flickers(at, performance.now() / 1000)
+          )
+            continue
           // The bright lamp, and what it throws on the ground.
           out.push({ x: at, y: o.base - 28, size: 22 })
           out.push({ x: at, y: o.base - 4, size: 92, strength: 0.85 })
@@ -2456,12 +2472,12 @@ export class GameMap {
   }
   /** The picture of a large building has come from a helper. */
   keepBuilding(i: number, coarse: number, s: { c: Canvas; ov: number }) {
-    if (coarse > 1) this.small.set(`b${i}@${coarse}`, s)
-    else this.sprites.set('b' + i, s)
+    if (coarse > 1) this.small.set(`${this.nameOf(i)}@${coarse}`, s)
+    else this.sprites.set(this.nameOf(i), s)
   }
   /** Its picture is not needed here any more. */
   forget(i: number) {
-    this.sprites.delete('b' + i)
+    this.sprites.delete(this.nameOf(i))
   }
   /** Asks for the large buildings near a part of the map before they are seen. */
   prepare(x: number, y: number, w: number, h: number, coarse: number) {
@@ -2482,14 +2498,22 @@ export class GameMap {
   }
   private hasBuilding(i: number, coarse: number) {
     return coarse > 1
-      ? this.small.has(`b${i}@${coarse}`)
-      : this.sprites.has('b' + i)
+      ? this.small.has(`${this.nameOf(i)}@${coarse}`)
+      : this.sprites.has(this.nameOf(i))
   }
-  building(b: Building, i: number): { c: Canvas; ov: number } {
-    const key = 'b' + i
+  /** Under this name the picture of a building is kept; painted walls are another picture. */
+  private nameOf(i: number) {
+    return `b${i}${this.walls.get(i) ?? this.world.buildings[i].wall}`
+  }
+  building(built: Building, i: number): { c: Canvas; ov: number } {
+    const wall = this.walls.get(i) ?? built.wall,
+      b = wall === built.wall ? built : { ...built, wall },
+      key = `b${i}${wall}`
     if (
       this.far &&
       b.w * b.h >= LARGE_GROUND &&
+      // A house that is tried out with other walls is not one of the map.
+      this.world.buildings[i] === built &&
       !this.hasBuilding(i, this.coarse) &&
       this.far(i, this.coarse)
     )
@@ -2527,6 +2551,22 @@ export class GameMap {
       // The wall begins behind the edge of the roof.
       return b.pub ? pubFront(c, 5 + doorsOf(b)[0]) : c
     })
+  }
+  /** What a house would look like with other walls. */
+  housePainted(i: number, wall: string) {
+    const b = { ...this.world.buildings[i], wall }
+    return house(b, i, this.season, this.advent, this.litHouses)
+  }
+  /** Takes over the walls of all painted houses; false if nothing has changed. */
+  repainted(walls: ReadonlyMap<number, string>): boolean {
+    const before = this.walls
+    if (
+      walls.size === before.size &&
+      [...walls].every(([i, wall]) => before.get(i) === wall)
+    )
+      return false
+    this.walls = walls
+    return true
   }
   /** The full picture of a tree, also when the map is seen from further away. */
   whole(kind: string, x: number, y: number): Canvas {
