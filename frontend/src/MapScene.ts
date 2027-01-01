@@ -175,6 +175,8 @@ import { FONT } from './TitleScene'
 import { Calls } from './calls/calls'
 import { createCallPanel } from './calls/panel'
 import { SweeperCall } from './calls/sweeper'
+import { outlook } from './forecast/forecast'
+import { createForecastPanel } from './forecast/panel'
 import { createTodoPanel, type TodoPanel } from './todo/panel'
 import { bottleTasks, Chores, partyTasks } from './todo/chores'
 import { Todo } from './todo/todo'
@@ -347,6 +349,7 @@ export class MapScene extends Scene {
   private calls!: Calls
   private sweeperCall!: SweeperCall
   private removeCalls?: () => void
+  private removeForecast?: () => void
   /** What players clear themselves. */
   private clearing!: Clearing
   /** Those who clean the streets all year. */
@@ -956,6 +959,7 @@ export class MapScene extends Scene {
       layers: () => this.layers,
       setLayer: (name, shown) => (this.layers = setLayer(name, shown)),
     })
+    this.removeForecast = createForecastPanel(this.clock)
     this.eve = this.celebrate()
     this.listTasks()
     this.offerQuick()
@@ -1926,6 +1930,7 @@ export class MapScene extends Scene {
     const { season, advent, greeting, time } = this.moment
     this.meant = this.forecast()
     this.hud!.day(SEASONS[season].n, time, greeting)
+    this.hud!.weather(outlook(this.clock))
     if (season === before.season && advent === before.advent) return
     this.map.setSeason(season, advent)
     if (before.season === 'winter') this.thaw()
@@ -4681,6 +4686,8 @@ export class MapScene extends Scene {
     this.todoPanel = undefined
     this.removeCalls?.()
     this.removeCalls = undefined
+    this.removeForecast?.()
+    this.removeForecast = undefined
     this.play.close()
     this.online?.close()
     this.online = undefined
