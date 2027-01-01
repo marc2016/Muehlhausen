@@ -235,16 +235,6 @@ const /** Right of way over oncoming traffic: theirs is red and points down. */
 
 const SIZE: [number, number] = [17, 37]
 
-/** A white triangle with a red rim, which warns of what is drawn in it. */
-function warning(g: Ctx, rows: string, x: number, y: number) {
-  post(g, 8.5, 14, 23)
-  face(g, POINT_UP, 2.5, [
-    [4, RED],
-    [99, WHITE],
-  ])
-  picture(g, rows, x, y, INK)
-  return SIZE
-}
 /** A round sign with a red ring. */
 function ring(g: Ctx, inner = WHITE) {
   post(g, 8.5, 16, 21)
@@ -327,13 +317,6 @@ export const SIGNS: Record<string, Draw> = {
     ring(g, BLUE)
     stroke(g, [6, 6], [28, 28], 1.8, RED)
     stroke(g, [28, 6], [6, 28], 1.8, RED)
-    return SIZE
-  },
-  /** 102, a junction where the traffic from the right goes first */
-  right_first(g) {
-    warning(g, '', 0, 0)
-    stroke(g, [12, 13], [22, 24], 1.7, INK)
-    stroke(g, [22, 13], [12, 24], 1.7, INK)
     return SIZE
   },
   /** 206 */
