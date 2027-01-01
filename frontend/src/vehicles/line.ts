@@ -5,12 +5,24 @@ import type { Roads, Spot } from './roads'
 /** Places that the line leads through, in metres. */
 type Via = [number, number]
 
+/** A line on which buses drive in both directions. */
+export interface BusLine {
+  /** What people call it, such as "1". */
+  name: string
+  /** So many buses drive in each direction. */
+  buses: number
+  /** The closed way in each direction. */
+  ways: Via[][]
+  /** Where it goes: of these places the next one ahead tells its direction. */
+  towards: { stop: string; words: string }[]
+}
+
 /**
- * The line through the village: from the block at Zum Osterfeld past the
- * Denkmal, the Bruchgärten and the Heerener Straße to the station, over the
- * railway, along Hohlweg and Hellweg and back. The other buses drive it the other way round.
+ * Through the village: from the block at Zum Osterfeld past the Denkmal, the
+ * Bruchgärten and the Heerener Straße to the station, over the railway, along
+ * Hohlweg and Hellweg and back.
  */
-export const LINE: Via[] = [
+const VILLAGE: Via[] = [
   [190, 860],
   [190, 918],
   [543, 700],
@@ -26,6 +38,88 @@ export const LINE: Via[] = [
   [543, 700],
   [129, 905],
 ]
+/** In the west of Uelzen a bus turns on the block at the level crossing, in both directions alike. */
+const TURN: Via[] = [
+  [-649, 983],
+  [-823, 1045],
+  [-734, 1111],
+  [-649, 983],
+]
+/**
+ * From Uelzen past the school and along the Dorfstraße to the south of the village,
+ * and on the Werler Straße to the station of Uelzen.
+ */
+const UELZEN: Via[] = [
+  [-174, 903],
+  [-62, 801],
+  [129, 669],
+  [128, 906],
+  [344, 943],
+  [787, 975],
+  [748, 1259],
+  [538, 1455],
+  [99, 1486],
+  [-44, 1318],
+  [-127, 1206],
+  [-174, 903],
+]
+/** At the lake it is a loop for buses, also in both directions alike. */
+const LAKE: Via[] = [
+  [1529, 1385],
+  [1562, 1481],
+  [1529, 1385],
+]
+/** From the lake past Lünern and over the Mühlhauser Berg to the station. */
+const EAST: Via[] = [
+  [1910, 1358],
+  [1885, 526],
+  [1873, 342],
+  [1018, 627],
+  [980, 850],
+  [1146, 1050],
+  [978, 1210],
+  [955, 1426],
+]
+
+/** Each line has places of its own; at the Denkmal and at the station people change. */
+export const LINES: BusLine[] = [
+  {
+    name: '1',
+    buses: 2,
+    ways: [VILLAGE, [...VILLAGE].reverse()],
+    towards: [
+      { stop: 'Bahnhof', words: 'zum Bahnhof' },
+      { stop: 'Denkmal', words: 'zum Denkmal' },
+    ],
+  },
+  {
+    name: '2',
+    buses: 2,
+    ways: [
+      [...TURN, ...UELZEN],
+      [...TURN, ...[...UELZEN].reverse()],
+    ],
+    towards: [
+      { stop: 'Bahnübergang', words: 'nach Uelzen' },
+      { stop: 'Denkmal', words: 'zum Denkmal' },
+    ],
+  },
+  {
+    name: '3',
+    buses: 2,
+    ways: [
+      [...LAKE, ...EAST],
+      [...LAKE, ...[...EAST].reverse()],
+    ],
+    towards: [
+      { stop: 'See', words: 'zum See' },
+      { stop: 'Bahnhof', words: 'zum Bahnhof' },
+    ],
+  },
+]
+
+/** So many buses drive on all lines together. */
+export const BUSES = LINES.reduce((n, line) => n + 2 * line.buses, 0)
 
 /** A stop is so near to the street, in units. */
 const REACH = 11 * M
@@ -88,7 +182,7 @@ function onward(roads: Roads, [a, b]: [Corner, Corner], goal: Corner) {
       const turn =
         ((at.x - from.x) * (to.x - at.x) + (at.y - from.y) * (to.y - at.y)) /
         (far(from, at) * far(at, to) || 1)
-      if (to === from || turn < -0.5) continue
+      if (to === from || turn < -0.6) continue
       open.push({
         at: to,
         from: at,

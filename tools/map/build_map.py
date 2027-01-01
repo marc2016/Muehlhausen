@@ -149,8 +149,22 @@ def site():
     return shapely.Polygon(east()["site"])
 
 
+def more_stops():
+    """The bus stops of this part that exist only in the game."""
+    by = 0 if HOME else west.GROWN
+    plan = json.loads((HERE / "source" / "bus_stops.json").read_text())
+    return [(x + by, y, name) for x, y, name in plan["stops"] if (x >= 0) == HOME]
+
+
 def box_of(x, y, w, h, less=0):
     return shapely.box(x + less, y + less, x + w - less, y + h - less)
+
+
+def halves(line, at):
+    """A line in two parts that meet at this point."""
+    far = line.project(at)
+    one, other = (list(substring(line, *ends).coords) for ends in ((0, far), (far, line.length)))
+    return LineString([*one[:-1], at]), LineString([at, *other[1:]])
 
 
 def with_east(kind, features):
@@ -167,12 +181,18 @@ def with_east(kind, features):
         if not g.is_empty:
             out.append((g, p))
     if kind == "segment":
-        out.append((LineString(plan["road"]), {"subtype": "road", "class": "service", "osm": "lake/road"}))
+        # The way to the lake begins at a corner of the Werler Straße, so that buses and cars can turn off there.
+        start = Point(plan["road"][0])
+        out = [part for g, p in out for part in ([(half, p) for half in halves(g, start)] if p.get("name") == "Werler Straße" and g.distance(start) < 1 else [(g, p)])]
+        for name in ("road", "bus_loop"):
+            out.append((LineString(plan[name]), {"subtype": "road", "class": "unclassified", "name": plan["road_name"], "osm": f"lake/{name}"}))
         out.append((LineString(shore.buffer(plan["path"]).simplify(0.5).exterior.coords), {"subtype": "road", "class": "path", "osm": "lake/path"}))
         out.append((LineString(plan["site_track"]), {"subtype": "road", "class": "track", "osm": "site/track"}))
     elif kind == "land_use":
         x0, x1, wide = plan["beach"]
         out.append((shore.buffer(24), {"class": "shore", "osm": "lake/shore"}))
+        # People wait for the bus on grass, not in the field.
+        out.append((shapely.Polygon(plan["bus_loop"]).buffer(16), {"class": "shore", "osm": "lake/bus_loop"}))
         out.append((shore.buffer(wide - 1).intersection(shapely.box(x0, 0, x1, 1700)), {"class": "beach", "osm": "lake/beach"}))
         out.append((site(), {"class": "site", "osm": "site"}))
     elif kind == "land":
@@ -1420,6 +1440,8 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
                  and not {int(v) for v in ground[int(y) - 1:int(y) + 1, int(x) - 1:int(x) + 2].flat} & no_go]
         if spots:
             put(p["class"], *min(spots, key=lambda s: math.dist(s, (c.x, c.y))))
+
+    stops += [(Point(x, y), name) for x, y, name in more_stops()]
 
     def beside(x, y, u, v, width, along=0, reach=5):
         """The first free square beside a street, seen from a point on it."""

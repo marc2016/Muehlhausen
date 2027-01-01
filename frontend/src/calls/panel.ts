@@ -16,7 +16,11 @@ interface Guide {
   /** How many metres it is to a place. */
   far(at: Spot): number
   /** The nearest bus stop and the next bus there. */
-  bus(): { stop: Spot & { name: string }; seconds: number | null } | null
+  bus(): {
+    stop: Spot & { name: string }
+    seconds: number | null
+    name: string | null
+  } | null
   /** Leads the player to a place. */
   lead(name: string, at: Spot): void
   /** Shows the pizzas, and tells which one the player wants. */
@@ -482,7 +486,7 @@ export function createCallPanel(
     }
     const bus = guide.bus()
     if (bus) {
-      const { stop, seconds } = bus,
+      const { stop, seconds, name } = bus,
         minutes = Math.round((seconds ?? 0) / 60)
       all.push({
         id: 'bus',
@@ -492,8 +496,8 @@ export function createCallPanel(
           seconds === null
             ? 'gerade keiner unterwegs'
             : minutes
-              ? `nächster in ${minutes} min`
-              : 'nächster kommt gleich',
+              ? `${name} in ${minutes} min`
+              : `${name} kommt gleich`,
         button: {
           icon: 'pin',
           label: 'Hin',

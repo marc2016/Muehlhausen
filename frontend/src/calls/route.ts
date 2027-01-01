@@ -95,8 +95,9 @@ export function approach(
   man: Spot,
   view: View,
   length: number,
+  narrow = NARROW,
 ): Approach | null {
-  for (const side of sides(roads, man)) {
+  for (const side of sides(roads, man, narrow)) {
     const { a, b, along } = side,
       way = back(roads, a, b, along, view, HIDDEN + length / 2)
     if (way) return { ...way, end: stopAt(roads, side, way.way.length) }

@@ -1,0 +1,18 @@
+{
+  "note": "Bus stops that OpenStreetMap does not have, in metres on the map. Each goes to the kerb on its side of the nearest street. None of them exists in reality.",
+  "stops": [
+    [-764, 1003, "Bahnübergang"],
+    [124, 712, "Osterfeldschule"],
+    [-102, 1311.5, "Bahnhof Uelzen"],
+    [-62, 1326, "Bahnhof Uelzen"],
+    [410, 944, "Denkmal"],
+    [425, 960, "Denkmal"],
+    [676, 944, "Dorfstraße"],
+    [672, 957, "Dorfstraße"],
+    [1562, 1488, "See"],
+    [1880, 590, "Lünern"],
+    [1896, 560, "Lünern"],
+    [1252, 590, "Mühlhauser Berg"],
+    [1240, 608, "Mühlhauser Berg"]
+  ]
+}
