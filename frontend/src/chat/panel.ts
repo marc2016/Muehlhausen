@@ -35,7 +35,7 @@ const CIRCLES: Record<
     label: 'Freunde',
     icon: 'friend',
     hint: 'An Freunde',
-    none: 'Hier lesen nur deine Freunde mit: alle, die du in deinen Kontakten hast und die dich auch in ihren haben. Gespeichert wird nichts.',
+    none: 'Hier lesen nur deine Freunde mit: alle, die du in deinen Kontakten hast und die dich auch in ihren haben. Wer nicht im Dorf ist, hört davon, wenn Mitteilungen auf dem eigenen Gerät eingeschaltet sind. Gespeichert wird nichts.',
   },
 }
 
@@ -364,7 +364,7 @@ export function createChat(
           message.reason === 'muted'
             ? `Du bist stummgeschaltet, ${left(message.minutes)}.`
             : message.reason === 'alone'
-              ? 'Das liest gerade niemand, weil keiner deiner Freunde im Dorf ist.'
+              ? 'Das liest gerade niemand, weil keiner deiner Freunde im Dorf ist oder Mitteilungen bekommt.'
               : 'Nicht so schnell. Warte ein paar Sekunden.',
         )
         // The player need not type it again.
