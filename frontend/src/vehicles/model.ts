@@ -354,6 +354,9 @@ function snowTone(
     : SNOW[0]
 }
 
+/** So many rows of a picture are drawn before the clock is looked at. */
+const ROWS = 8
+
 /** How far a shadow moves to the east and south per unit of height. */
 export const SHADOW = [0.35, 0.2]
 
@@ -372,14 +375,28 @@ export interface Picture {
  * the body and its shadow are drawn one by one. `look` is who rides on it,
  * and `snow` how much lies on it, from 0 to 4.
  */
-export function paint(
+export const paint = (
   model: Model,
   heading: number,
   colours: Record<string, Tones>,
   only?: 'body' | 'shadow',
   look?: Look,
   snow = 0,
-): Picture {
+): Picture => painting(model, heading, colours, only, look, snow)(Infinity)!
+
+/**
+ * The same in parts, since a lorry takes a phone a twentieth of a second:
+ * call what this returns in each frame, until it gives the picture. The model
+ * has to be ready, see `prepare`.
+ */
+export function painting(
+  model: Model,
+  heading: number,
+  colours: Record<string, Tones>,
+  only?: 'body' | 'shadow',
+  look?: Look,
+  snow = 0,
+): (until: number) => Picture | undefined {
   const grid = filled(model),
     { nx, ny, cells, names } = grid,
     thick = snow ? snowOn(grid, snow) : undefined,
@@ -449,108 +466,116 @@ export function paint(
       return
     }
   }
-  for (let j = 0; j < h; j++)
-    for (let i = 0; i < w; i++) {
-      const X = i + 0.5 - reach,
-        o = (j * w + i) * 4
-      // One step down is one step to the north; so the line of sight goes on.
-      const Y = j + 0.5 - reach - 1
-      const right = X * c + Y * s + nx / 2,
-        down = Y * c - X * s + ny / 2,
-        first = Math.max(0, enter(right, -s, nx), enter(down, -c, ny)),
-        last = Math.min(nz, leave(right, -s, nx), leave(down, -c, ny))
-      let seen = nz
-      for (let t = first; t < last; t++) {
-        const k = nz - 1 - t,
-          across = right - t * s,
-          along = down - t * c
-        if (across < 0 || along < 0 || across >= nx || along >= ny) continue
-        const u = across | 0,
-          v = along | 0,
-          n = cells[(k * ny + v) * nx + u],
-          snowy = white(v * nx + u, k)
-        if (!n && !snowy) continue
-        seen = t
-        if (!snowy && figure && FLAT[names[n]]) {
-          const tone = flat(names[n], X, k >= figure.z)
-          id.data.set(tones[n][tone] as unknown as number[], o)
+  let j = 0
+  return (until) => {
+    const begun = j
+    for (; j < h; j++) {
+      // Some rows each time, so that it ends even when there is never time.
+      if (j > begun && j % ROWS === 0 && performance.now() > until)
+        return undefined
+      for (let i = 0; i < w; i++) {
+        const X = i + 0.5 - reach,
+          o = (j * w + i) * 4
+        // One step down is one step to the north; so the line of sight goes on.
+        const Y = j + 0.5 - reach - 1
+        const right = X * c + Y * s + nx / 2,
+          down = Y * c - X * s + ny / 2,
+          first = Math.max(0, enter(right, -s, nx), enter(down, -c, ny)),
+          last = Math.min(nz, leave(right, -s, nx), leave(down, -c, ny))
+        let seen = nz
+        for (let t = first; t < last; t++) {
+          const k = nz - 1 - t,
+            across = right - t * s,
+            along = down - t * c
+          if (across < 0 || along < 0 || across >= nx || along >= ny) continue
+          const u = across | 0,
+            v = along | 0,
+            n = cells[(k * ny + v) * nx + u],
+            snowy = white(v * nx + u, k)
+          if (!n && !snowy) continue
+          seen = t
+          if (!snowy && figure && FLAT[names[n]]) {
+            const tone = flat(names[n], X, k >= figure.z)
+            id.data.set(tones[n][tone] as unknown as number[], o)
+            id.data[o + 3] = 255
+            break
+          }
+          const side = sides.find(([a, b]) => !cell(u + a, v + b, k))
+          let tone = side && side[3] < 0.5 ? 1 : 2
+          // Slanted glass would get stripes from its steps.
+          if (!cell(u, v, k + 1) && (snowy || !(side && names[n] === 'glass')))
+            tone = 0
+          // Of a dusting only what faces up is white.
+          const colour =
+            snowy && (!n || !tone)
+              ? snowTone(grid, peaks!, thick!, u, v, k)
+              : tones[n][tone]
+          id.data.set(colour as unknown as number[], o)
           id.data[o + 3] = 255
           break
         }
-        const side = sides.find(([a, b]) => !cell(u + a, v + b, k))
-        let tone = side && side[3] < 0.5 ? 1 : 2
-        // Slanted glass would get stripes from its steps.
-        if (!cell(u, v, k + 1) && (snowy || !(side && names[n] === 'glass')))
-          tone = 0
-        // Of a dusting only what faces up is white.
-        const colour =
-          snowy && (!n || !tone)
-            ? snowTone(grid, peaks!, thick!, u, v, k)
-            : tones[n][tone]
-        id.data.set(colour as unknown as number[], o)
-        id.data[o + 3] = 255
-        break
-      }
-      meet(X, Y, o, seen)
-      // The shadow falls to the south-east, as those of the houses.
-      const du = -0.7 * c - 0.4 * s,
-        dv = 0.7 * s - 0.4 * c,
-        ground = j + 0.5 - nz - reach
-      const left = X * c + ground * s + nx / 2,
-        top = ground * c - X * s + ny / 2,
-        from = Math.max(0, enter(left, du, nx), enter(top, dv, ny)),
-        to = Math.min(nz / 2, leave(left, du, nx), leave(top, dv, ny))
-      for (let n = from; n < to; n++) {
-        const k = n * 2,
-          su = left + n * du,
-          sv = top + n * dv
-        if (su < 0 || sv < 0 || su >= nx || sv >= ny) continue
-        if (cells[(k * ny + (sv | 0)) * nx + (su | 0)]) {
-          dark.data.set([26, 32, 64, 62], o)
-          break
-        }
-      }
-      if (man && figure && !dark.data[o + 3])
-        for (let k = 0; k < man.nz; k += 2) {
-          const n = (k + figure.z) / 2,
-            u = Math.floor(left + n * du - nx / 2 - figure.x + man.nx / 2),
-            v = Math.floor(top + n * dv - ny / 2 + man.ny / 2)
-          if (u < 0 || v < 0 || u >= man.nx || v >= man.ny) continue
-          if (man.cells[(k * man.ny + v) * man.nx + u]) {
+        meet(X, Y, o, seen)
+        // The shadow falls to the south-east, as those of the houses.
+        const du = -0.7 * c - 0.4 * s,
+          dv = 0.7 * s - 0.4 * c,
+          ground = j + 0.5 - nz - reach
+        const left = X * c + ground * s + nx / 2,
+          top = ground * c - X * s + ny / 2,
+          from = Math.max(0, enter(left, du, nx), enter(top, dv, ny)),
+          to = Math.min(nz / 2, leave(left, du, nx), leave(top, dv, ny))
+        for (let n = from; n < to; n++) {
+          const k = n * 2,
+            su = left + n * du,
+            sv = top + n * dv
+          if (su < 0 || sv < 0 || su >= nx || sv >= ny) continue
+          if (cells[(k * ny + (sv | 0)) * nx + (su | 0)]) {
             dark.data.set([26, 32, 64, 62], o)
             break
           }
         }
+        if (man && figure && !dark.data[o + 3])
+          for (let k = 0; k < man.nz; k += 2) {
+            const n = (k + figure.z) / 2,
+              u = Math.floor(left + n * du - nx / 2 - figure.x + man.nx / 2),
+              v = Math.floor(top + n * dv - ny / 2 + man.ny / 2)
+            if (u < 0 || v < 0 || u >= man.nx || v >= man.ny) continue
+            if (man.cells[(k * man.ny + v) * man.nx + u]) {
+              dark.data.set([26, 32, 64, 62], o)
+              break
+            }
+          }
+      }
     }
-  if (face && man && figure) {
-    const less = look?.child ? figure.less : 0
-    // The front of the head is nearer to the viewer than its middle.
-    const foot =
-      Math.round(reach + nz + manY + 10 * SCALE * DEPTH) - figure.z + less
-    for (const [x, z, wide, high, colour] of features(c, s))
-      for (let b = 0; b < high; b++)
-        for (let a = 0; a < wide; a++) {
-          const at = (foot - z - b) * w + Math.round(reach + manX) + x + a
-          if (face[at] === 2) id.data.set(colour, at * 4)
-        }
-    if (look)
-      adorn(look, c, s, (x, z, colour) => {
-        const at = (foot - z) * w + Math.round(reach + manX) + x
-        if (face[at]) id.data.set(colour, at * 4)
-      })
-  }
-  g.putImageData(id, 0, 0)
-  q.putImageData(dark, 0, 0)
-  const drawn = outline(body, '#241a24'),
-    [canvas, p] = mk(drawn.w, drawn.h)
-  if (only !== 'body') p.drawImage(shade, 1, 1, w / 2, h / 2)
-  if (only !== 'shadow') put(p, drawn, 0, 0)
-  const first = id.data.findIndex((value, i) => i % 4 === 3 && value > 0),
-    row = Math.floor(first / 4 / w)
-  return {
-    canvas,
-    dx: reach / 2 + 1,
-    dy: (reach + nz) / 2 + 1,
-    rise: (reach + nz - row) / 2 + 1,
+    if (face && man && figure) {
+      const less = look?.child ? figure.less : 0
+      // The front of the head is nearer to the viewer than its middle.
+      const foot =
+        Math.round(reach + nz + manY + 10 * SCALE * DEPTH) - figure.z + less
+      for (const [x, z, wide, high, colour] of features(c, s))
+        for (let b = 0; b < high; b++)
+          for (let a = 0; a < wide; a++) {
+            const at = (foot - z - b) * w + Math.round(reach + manX) + x + a
+            if (face[at] === 2) id.data.set(colour, at * 4)
+          }
+      if (look)
+        adorn(look, c, s, (x, z, colour) => {
+          const at = (foot - z) * w + Math.round(reach + manX) + x
+          if (face[at]) id.data.set(colour, at * 4)
+        })
+    }
+    g.putImageData(id, 0, 0)
+    q.putImageData(dark, 0, 0)
+    const drawn = outline(body, '#241a24'),
+      [canvas, p] = mk(drawn.w, drawn.h)
+    if (only !== 'body') p.drawImage(shade, 1, 1, w / 2, h / 2)
+    if (only !== 'shadow') put(p, drawn, 0, 0)
+    const first = id.data.findIndex((value, i) => i % 4 === 3 && value > 0),
+      row = Math.floor(first / 4 / w)
+    return {
+      canvas,
+      dx: reach / 2 + 1,
+      dy: (reach + nz) / 2 + 1,
+      rise: (reach + nz - row) / 2 + 1,
+    }
   }
 }

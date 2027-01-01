@@ -481,3 +481,36 @@ test('a felled tree leaves the pieces that show it, and only those', () => {
   expect(painter.get(at('ground', 5))).toBeDefined()
   expect(ink(at('standing', 0))).toBeLessThan(tree / 2)
 })
+
+test('the picture of a large building comes from a helper', () => {
+  const hall = home({ x: 2, y: 4, w: 20, h: 12, form: 'halle' }),
+    seen = (map: GameMap, coarse = 1) =>
+      map.view(0, 0, SIZE * M, SIZE * M, coarse).find((item) => 'b' in item.id)!
+  // Nobody helps: the map draws it itself, as small houses always.
+  const alone = meadow({ buildings: [hall] })
+  alone.far = () => false
+  expect(seen(alone).late).toBeFalsy()
+  expect(seen(alone).c.w).toBeGreaterThan(20 * M)
+  const small = meadow({ buildings: [home()] })
+  small.far = () => true
+  expect(seen(small).late).toBeFalsy()
+
+  const map = meadow({ buildings: [hall] }),
+    asked: [number, number][] = []
+  map.far = (i, coarse) => !!asked.push([i, coarse])
+  expect(seen(map).late).toBe(true)
+  // Before it comes into view it is asked for as well, for the view in use.
+  map.prepare(0, 0, SIZE * M, SIZE * M, 2)
+  expect(asked).toEqual([
+    [0, 1],
+    [0, 2],
+  ])
+  const { c, ov } = alone.building(hall, 0)
+  map.keepBuilding(0, 1, { c, ov })
+  expect(seen(map).late).toBeFalsy()
+  expect(seen(map).c).toBe(c)
+  expect(asked).toHaveLength(2)
+  // Other looks need another picture.
+  map.setSeason('winter')
+  expect(seen(map).late).toBe(true)
+})
