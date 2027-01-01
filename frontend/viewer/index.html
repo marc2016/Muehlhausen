@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dorfkarte zum Anschauen</title>
+    <meta
+      name="claude:search"
+      content="Die Spielkarte von Mühlhausen und Uelzen ohne Figuren und Verkehr, zum gemeinsamen Anschauen. Man schiebt und zoomt die Karte unter einem Zielkreuz, liest die Koordinaten ab und merkt nummerierte Punkte mit kurzem Text, die Claude direkt auslesen kann. Pixelgrafik wie im Spiel, ähnlich einer Kartenansicht."
+    />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <script type="module" src="/main.ts"></script>
+  </head>
+  <body>
+    <canvas id="map" aria-label="Karte"></canvas>
+    <div id="marks"></div>
+    <button id="cross" type="button" aria-label="Diese Stelle merken">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <path class="edge" d="M32 4v20M32 40v20M4 32h20M40 32h20" />
+        <path d="M32 4v20M32 40v20M4 32h20M40 32h20" />
+        <circle class="edge" cx="32" cy="32" r="2" />
+        <circle cx="32" cy="32" r="2" />
+      </svg>
+    </button>
+    <header>
+      <div id="plate">
+        <output id="where">Karte wird geladen ...</output>
+        <span id="street"></span>
+      </div>
+      <button id="open" type="button" aria-expanded="false">Punkte: 0</button>
+    </header>
+    <form id="card" hidden>
+      <strong id="title"></strong>
+      <input
+        id="text"
+        maxlength="500"
+        autocomplete="off"
+        aria-label="Was ist hier?"
+        placeholder="Was ist hier? (freiwillig)"
+      />
+      <div>
+        <button>Fertig</button>
+        <button id="remove" type="button">Löschen</button>
+      </div>
+    </form>
+    <section id="list" aria-label="Gemerkte Punkte" hidden><ol></ol></section>
+    <nav>
+      <button id="nearer" type="button" aria-label="Näher heran">+</button>
+      <button id="further" type="button" aria-label="Weiter weg">−</button>
+    </nav>
+    <footer>
+      <button id="keep" type="button">Stelle merken</button>
+      <p id="state" role="status">Verbindung wird aufgebaut ...</p>
+      <small>
+        ©
+        <a
+          href="https://www.openstreetmap.org/copyright"
+          target="_blank"
+          rel="noopener"
+          >OpenStreetMap contributors</a
+        >
+        · Geobasis NRW · EU-DEM, SRTM
+      </small>
+    </footer>
+  </body>
+</html>

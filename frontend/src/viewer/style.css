@@ -1,0 +1,277 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  font:
+    16px/1.4 system-ui,
+    sans-serif;
+  color: #ffe9b8;
+  color-scheme: dark;
+  background: #2a1712;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#map {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+#map:active {
+  cursor: grabbing;
+}
+
+button,
+input {
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+  color: #fff6dc;
+  background: #b8372a;
+  border: 0;
+  touch-action: manipulation;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 1px;
+}
+
+header {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  pointer-events: none;
+}
+
+header > * {
+  pointer-events: auto;
+}
+
+#open {
+  flex: none;
+}
+
+#plate {
+  min-width: 0;
+  padding: 8px 12px;
+  background: #2a1712e6;
+}
+
+#where {
+  display: block;
+  font:
+    15px/1.4 'Press Start 2P',
+    monospace;
+  white-space: pre;
+}
+
+#street {
+  display: block;
+  min-height: 1.4em;
+  font-size: 14px;
+}
+
+#cross {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 72px;
+  height: 72px;
+  min-height: 0;
+  padding: 4px;
+  background: none;
+  transform: translate(-50%, -50%);
+}
+
+#cross svg {
+  display: block;
+  fill: none;
+  stroke: #d3212d;
+  stroke-width: 3;
+}
+
+#cross .edge {
+  stroke: #fff;
+  stroke-width: 7;
+}
+
+#marks button {
+  position: fixed;
+  /* Above the place, so that the place itself can be seen. */
+  top: -44px;
+  left: -16px;
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 700;
+  border: 2px solid #fff;
+  border-radius: 16px;
+}
+
+#marks button::after {
+  position: absolute;
+  top: 100%;
+  left: 10px;
+  content: '';
+  border: 6px solid transparent;
+  border-top: 12px solid #fff;
+  border-bottom: 0;
+}
+
+#marks .hint {
+  max-width: 60vw;
+  color: #2a1712;
+  background: #ffd84a;
+}
+
+#card,
+#list {
+  position: fixed;
+  top: 78px;
+  left: 10px;
+  width: min(400px, calc(100% - 20px));
+  padding: 12px;
+  color: #4a2410;
+  background: #fff6dc;
+}
+
+#card {
+  display: grid;
+  gap: 8px;
+}
+
+#card div {
+  display: flex;
+  justify-content: space-between;
+}
+
+#text {
+  width: 100%;
+  color: #2a1712;
+  background: #fff;
+  border: 2px solid #8a4b20;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+#remove {
+  color: #b8372a;
+  background: none;
+}
+
+#list {
+  max-height: calc(100% - 200px);
+  overflow-y: auto;
+}
+
+#list ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#list button {
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border-bottom: 1px solid #d9b98a;
+}
+
+#list span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+nav {
+  position: fixed;
+  right: 10px;
+  bottom: 110px;
+  display: grid;
+  gap: 8px;
+}
+
+nav button {
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  font-size: 24px;
+}
+
+footer {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+footer > *,
+footer a {
+  pointer-events: auto;
+}
+
+#state {
+  max-width: calc(100% - 20px);
+  margin: 0;
+  padding: 2px 10px;
+  font-size: 13px;
+  text-align: center;
+  background: #2a1712e6;
+}
+
+#state.apart {
+  color: #2a1712;
+  background: #ffd84a;
+}
+
+footer small {
+  align-self: flex-start;
+  padding: 2px 8px;
+  font-size: 11px;
+  background: #2a1712e6;
+}
+
+footer a {
+  color: inherit;
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  nav {
+    top: 64px;
+    bottom: auto;
+  }
+
+  #list {
+    max-height: calc(100% - 90px);
+  }
+}

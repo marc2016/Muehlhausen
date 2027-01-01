@@ -2842,7 +2842,7 @@ export class GameMap {
         dx: 30,
       }))
     if (kind === 'bush') {
-      const seed = ((x * 5 + y) | 0) % 8,
+      const seed = ((x * 5 + y) | 0) & 7,
         lit = this.litBush(x, y)
       return this.sprite((lit ? 'litbush' : 'bush') + seed, () => {
         const c = bush(this.season, seed)
