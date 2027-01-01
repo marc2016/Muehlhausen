@@ -273,12 +273,15 @@ export interface World {
   works?: Thing[]
   /** Who stands there. */
   guards?: [Role, number, number][]
-  /** The two through tracks, the new part of the loop, then sidings. */
+  /** The two through tracks, those of the loops around the villages, then sidings. */
   rails: Point[][]
-  /** The whole way round the village, clockwise; its end leads to its start. */
-  loop?: Point[]
-  /** Which of `rails` are the two tracks of the line that only passes through Uelzen. */
-  branch?: number[]
+  /**
+   * Closed ways on them, whose end leads to their start: the small one around
+   * Mühlhausen, and the large one by way of Uelzen, clockwise and the other way.
+   */
+  loops?: Point[][]
+  /** The ways from Hamm to the east end of the main line, and from there to Hamm. */
+  through?: Point[][]
   railBridges: Point[]
   /** The middle of its track from end to end, its side of it and its depth. */
   platforms?: [
@@ -2868,7 +2871,7 @@ export class GameMap {
         dx: 30,
       }))
     if (kind === 'bush') {
-      const seed = ((x * 5 + y) | 0) % 8,
+      const seed = ((x * 5 + y) | 0) & 7,
         lit = this.litBush(x, y)
       return this.sprite((lit ? 'litbush' : 'bush') + seed, () => {
         const c = bush(this.season, seed)

@@ -21,7 +21,7 @@ import type { Side } from '../map/player'
 import { sheltered } from '../map/umbrella'
 import { pumpkin } from '../camp/food'
 import { type GoodName, PIXELS } from '../play/goods'
-import { isFood } from '../play/pantry'
+import { FEED, isFood } from '../play/pantry'
 import { picture } from '../play/things'
 import { lantern, lanternIcon } from '../lanterns/look'
 import { inHand, toyIcon } from '../toys/look'
@@ -626,7 +626,7 @@ function hold(
   // From the front and from behind, the arm goes up at the side of the body.
   const up = () => (aside ? arm(1, -16, 7, -19) : arm(5, -17, 8, -21))
   if (device !== 'cart' && device !== 'broom' && isFood(device))
-    return snack(g, device as GoodName, side, on, arm)
+    return snack(g, device as GoodName, side, on && device !== FEED, arm)
   switch (device) {
     case 'pumpkins': {
       if (aside) arm(1, -16, 7, -15)

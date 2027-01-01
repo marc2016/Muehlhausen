@@ -62,7 +62,7 @@ import {
 } from './gear/effects'
 import { carrying, FEET, icon, tipOf } from './gear/look'
 import { copy, SHOWN } from './gear/panel'
-import { isFood, SNACKS } from './play/pantry'
+import { FEED, isFood, SNACKS } from './play/pantry'
 import { runApp } from './phone/apps'
 import { news } from './phone/news'
 import { addHandy } from './phone/quick'
@@ -90,6 +90,7 @@ import {
 } from './map/art'
 import { freeSeat, type Seat as BenchSeat, seatAt, standUp } from './map/bench'
 import { type Moment, VillageClock } from './map/calendar'
+import { Deer } from './map/animals'
 import { bubble } from './map/creatures'
 import { Darkness, type Lamp } from './map/darkness'
 import { type Brush, Fireworks } from './map/fireworks'
@@ -724,6 +725,8 @@ export class MapScene extends Scene {
         if (friend) sound.effect('clink')
         this.stamina.rest(SNACK)
       },
+      hungry: () => !!this.life.hungry(this.man),
+      feed: () => this.feed(),
       insect: (x, y, reach) => this.undergrowth.catch(x, y, reach),
       winter: () => wintry(this.moment.season),
       snowy: () => this.moment.season === 'winter',
@@ -1297,6 +1300,7 @@ export class MapScene extends Scene {
         y < seen.y + seen.h &&
         x + w > seen.x &&
         y + h > seen.y
+    this.man.lures = this.handsFree && this.gear.held === FEED
     this.life.update(
       Math.min(0.1, delta / 1000),
       this.man,
@@ -1953,19 +1957,13 @@ export class MapScene extends Scene {
       return
     }
     const { x, y } = trains.ride(trip),
-      { name, open, last } = trains.stop(trip),
+      { name, open } = trains.stop(trip),
       next = `${name},${open}`
     Object.assign(man, { x, y })
     Object.assign(trip, { x, y })
     if (next === trip.next) return
     trip.next = next
     sound.effect('carDoor', 0.8)
-    // Behind its last station the train leaves the map.
-    if (open && last) {
-      this.alight()
-      if (!this.trip)
-        return this.play.say(`Bahnhof ${name}. Hier endet deine Fahrt.`)
-    }
     this.play.say(
       open
         ? `Bahnhof ${name}. Hier kannst du aussteigen.`
@@ -1980,10 +1978,6 @@ export class MapScene extends Scene {
     if (!seat) return
     if (this.horses.leading)
       return this.play.say('Das Pferd kann nicht mit in den Zug.')
-    if (!seat.to)
-      return this.play.say(
-        `Dieser Zug fährt aus dem Dorf hinaus. ${this.nextLoop(trains.at(man)!)}`,
-      )
     const { x, y } = trains.ride(seat),
       { name, open } = trains.stop(seat)
     this.gear.stop()
@@ -2020,9 +2014,9 @@ export class MapScene extends Scene {
     this.hud!.help(this.help())
   }
 
-  /** Says when the next train that takes people along leaves a station. */
+  /** Says when the next train leaves a station. */
   private nextLoop(name: string) {
-    const next = this.trains.departures(name).find(({ to }) => to)
+    const next = this.trains.departures(name)[0] as Departure | undefined
     return next
       ? `Der Zug nach ${next.to} fährt in ${minutes(next.seconds)} Minuten ab.`
       : ''
@@ -3916,6 +3910,7 @@ export class MapScene extends Scene {
       this.aloft,
     )
     for (const job of this.jobsSeen) job.paint?.(brush(lines), time)
+    this.trains.smoke(this.view, brush(lines))
     paintPuffs(this.snowballs, brush(lines))
     this.hearSaws(holders, time)
     if (this.gloom > 0.5) this.toysView.flames(brush(sparks), time)
@@ -4206,6 +4201,26 @@ export class MapScene extends Scene {
 
   private pet() {
     this.life.pettable(this.man)?.pet(this.man)
+  }
+
+  /** Gives the feed in hand to a deer, or says how to find one. */
+  private feed() {
+    const { life, man, play } = this,
+      deer = life.hungry(man)
+    if (deer) {
+      if (!play.feed()) return
+      deer.feed(man)
+      sound.effect('munch')
+      return
+    }
+    sound.effect('swish')
+    play.say(
+      life.pettable(man) instanceof Deer
+        ? 'Hier ist gerade niemand mehr hungrig. Streicheln geht immer!'
+        : life.lures(man)
+          ? 'Die Rehe haben das Futter bemerkt. Warte, bis sie bei dir sind.'
+          : 'Hier sind keine Rehe. Du findest sie auf der Karte unter „Rehwiese“.',
+    )
   }
 
   /** The flower that the player can pick. */
@@ -4930,7 +4945,16 @@ export class MapScene extends Scene {
   private allPlaces() {
     const { advent } = this.map
     if (this.places?.advent !== advent)
-      this.places = { advent, list: placesOf(this.map) }
+      this.places = {
+        advent,
+        list: [
+          ...placesOf(this.map),
+          ...this.life.meadows.map(({ x, y }, i): Place => {
+            const name = `Rehwiese ${i ? 'Ost' : 'West'}`
+            return { kind: 'deer', name, x, y }
+          }),
+        ].sort((a, b) => a.name.localeCompare(b.name, 'de')),
+      }
     return this.places.list
   }
 

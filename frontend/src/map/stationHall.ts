@@ -200,13 +200,12 @@ export class StationHall {
 }
 
 /** Where a train goes, as the board shows it. */
-export const goal = ({ to, west }: Pick<Departure, 'to' | 'west'>) =>
-  to ? to.toUpperCase() : west ? 'NACH WESTEN' : 'NACH OSTEN'
+export const goal = ({ to }: Pick<Departure, 'to'>) => to.toUpperCase()
 
 /** The same as a picture. */
 export function goalPicture(name: string): Canvas {
   const [c, g] = mk(wide(name), 5)
-  text(g, name, 0, 0, name.startsWith('NACH') ? '#9fb0bc' : '#fff')
+  text(g, name, 0, 0, '#fff')
   return c
 }
 

@@ -25,6 +25,8 @@ export interface Walker {
   air?: number
   /** Where they stand on a ladder or a roof: how far beside `x` and above `y`. */
   lift?: { x: number; y: number; base?: number }
+  /** They hold feed in hand, to which deer come. */
+  lures?: boolean
 }
 
 /** How long a jump takes, in seconds. */
