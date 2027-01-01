@@ -55,6 +55,7 @@ import {
   type Holder,
   type Paint,
   sparklerLight,
+  torchLight,
 } from './gear/effects'
 import { carrying, FEET, icon, tipOf } from './gear/look'
 import { copy, SHOWN } from './gear/panel'
@@ -247,18 +248,6 @@ const BUDGET = 11
 const AROUND = 100
 /** Two fingers have to move this much apart or together for the next step. */
 const PINCH = 1.4
-
-/** The light of a torch: a little all around, more in front. */
-const torch = ({ x, y, side }: Walker): Lamp[] => [
-  { x, y: y - 8, size: 44, strength: 0.5 },
-  {
-    x,
-    y: y - 8,
-    size: 120,
-    strength: 0.9,
-    angle: [Math.PI / 2, Math.PI, 0, -Math.PI / 2][side],
-  },
-]
 
 interface Shown {
   canvas: Canvas
@@ -2069,19 +2058,25 @@ export class MapScene extends Scene {
     for (const [id, walker] of [[null, man], ...this.walkers] as const) {
       if (id === null ? fleet.ridden || this.trip : this.seated.has(id))
         continue
-      const gear = id === null ? this.gearSeen : (walker as Guest).gear
-      if (gear?.lamp) lamps.push(...torch(walker))
+      const gear = id === null ? this.gearSeen : (walker as Guest).gear,
+        { child } = id === null ? own.look : this.others.look(id)
+      if (gear?.lamp)
+        lamps.push(
+          ...torchLight(
+            walker,
+            heldOf(gear.held) === 'torch' &&
+              this.handsOf(walker) &&
+              !depthAt(this.map, walker.x, walker.y),
+            child,
+            height(walker),
+          ),
+        )
       // Without a torch one still sees oneself.
       else if (id === null)
         lamps.push({ x: man.x, y: man.y - 12, size: 34, strength: 0.35 })
       if (gear && this.handsOf(walker))
         lamps.push(
-          ...sparklerLight(
-            walker,
-            gear,
-            performance.now() / 1000,
-            (id === null ? own.look : this.others.look(id)).child,
-          ),
+          ...sparklerLight(walker, gear, performance.now() / 1000, child),
         )
     }
     lamps.push(...this.fireworks.lamps(), ...this.eve.lamps(view))
