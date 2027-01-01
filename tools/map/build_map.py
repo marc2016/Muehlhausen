@@ -41,6 +41,7 @@ from roadside import put_up
 from closures import close
 from halls import aprons, raise_halls
 from join import join
+from kerbside import off_the_pavement
 from loop import between, clear, gates_of, lay, lay_west, uncover, ways
 from signs import off_the_street
 
@@ -1270,9 +1271,8 @@ def bridge_rails(roads, ground):
     out = []
     for line, half in streams():
         for g, p in roads:
-            _, width, pavement = ROADS[p["class"]]
+            width = ROADS[p["class"]][1]
             street = surface_of(p) == "asphalt"
-            off = width / 2 + (WALK if pavement else 0) + 0.3
             others = unary_union([o.buffer(ROADS[q["class"]][1] / 2 + (0.8 if surface_of(q) == "asphalt" else 0)) for o, q in roads if o is not g and o.distance(line) < 30]) \
                 if g.intersects(line) else None
             cross = g.intersection(line)
@@ -1283,9 +1283,13 @@ def bridge_rails(roads, ground):
                 sine = abs(ux * vy - uy * vx)
                 if sine < 0.5:
                     continue
-                reach = half / sine + 1
+                reach = half / sine + (1.8 if street else 1)
                 pair = []
-                own = g.buffer(width / 2 + (0.8 if street else 0.1))
+                # Outside the village there is no pavement.
+                paved = ROADS[p["class"]][2] and (ground[int(at.y) - 9:int(at.y) + 10, int(at.x) - 9:int(at.x) + 10] == G["sidewalk"]).any()
+                # A wall stands right beside the street, so that no water shows between them.
+                off = width / 2 + (WALK if paved else 0) + (0.4 if street else 0.3)
+                own = g.buffer(width / 2 + (1.5 if paved else 0.2 if street else 0.1))
                 for side in (-1, 1):
                     for more in (0, 0.5, 1, 1.5):  # Beside a way that bends, a straight rail needs more room.
                         out_by = side * (off + more)
@@ -1295,13 +1299,18 @@ def bridge_rails(roads, ground):
                         rail = LineString([(x - ux * reach, y - uy * reach), (x + ux * reach, y + uy * reach)])
                         cells = [rail.interpolate(k / 16, normalized=True) for k in range(17)]
                         inside = [c for c in cells if 0 <= c.x < WIDTH and 0 <= c.y < HEIGHT]
-                        if not rail.intersects(own) and not any(ground[int(c.y), int(c.x)] in ROAD for c in inside):
+                        if not rail.intersects(own) and (street or not any(ground[int(c.y), int(c.x)] in ROAD for c in inside)):
                             if not rail.intersects(others):
                                 pair.append(["parapet" if street else "handrail", points(rail)])
                             break
                 if len(pair) == 2:  # At a junction there is no room for a bridge with two sides.
                     out += pair
     return out
+
+
+def middles_of_walls(rails):
+    """The middle of every wall beside a street that crosses a stream."""
+    return [[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] for kind, (a, b) in rails if kind == "parapet"]
 
 
 def direction(line, at):
@@ -2331,11 +2340,13 @@ def build_part():
         gates += gates_of(single, asphalt)
     gates += gates_of(between(*double), asphalt, 2.1)
     rails += [(LineString(line), {"subtype": "rail"}) for line in new]
-    uncover(gates, things)
+    uncover([p for x, y, way, long, *middle in gates for p in ((x, y), (x, y + long if way == 2 else y), middle)] + middles_of_walls(rails_of_bridges), things)
     solid = shapely.STRtree([shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]).buffer(1) for b in buildings]
                             + [LineString(line).buffer(0.8) for _, line in barriers] + [LineString(t).buffer(7) for t in tracks]
                             + [shapely.box(min(d[0], d[2]), min(d[1], d[3]), max(d[0], d[2]), max(d[1], d[3])).buffer(9) for d in decks]
-                            + [Point(x, y).buffer(4) for g in gates for x, y in (g[:2], g[4:6])])
+                            + [Point(x, y).buffer(4) for g in gates for x, y in (g[:2], g[4:6])]
+                            # A tree here would hide the gate or the crossing behind it.
+                            + [shapely.box(x - w, y, x + w, y + 9) for g in gates for w, (x, y) in ((4, g[:2]), (7, g[4:6]))])
 
     def free(x, y):
         """Whether a tree of an avenue may stand here: beside all ways, water, houses and the railway."""
@@ -2358,6 +2369,7 @@ def build_part():
     # Last of all, so that nothing but the signs moves.
     doors = [(b["x"] + d, b["y"] + b["h"]) for b in buildings for d in doors_of(b)]
     lost = off_the_street(edges, np.isin(ground, list(ROAD)), taken, tracks, buildings, barriers, things, works, doors)
+    lost += off_the_pavement(edges, slabs, taken, buildings, barriers, things, works, doors)
     works.sort(key=lambda t: (t[2], t[1]))
     dress(buildings, things, barriers)
     if not HOME:

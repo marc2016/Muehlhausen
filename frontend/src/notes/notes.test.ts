@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Account } from '../account/account'
 import { newId, type Note, notesText } from './note'
-import { type Claude, openStore } from './stores'
+import { lines } from './picture'
+import { type Claude, deviceStore, openStore } from './stores'
 
 const note = (id: string, at: string): Note => ({
   id,
@@ -43,6 +44,20 @@ describe('the text for copying', () => {
     expect(text).toContain(
       'Hellweg, x 512 m, y 831 m, Blick nach Norden, 31.12.2026',
     )
+  })
+
+  it('names no direction for a place that was tapped', () => {
+    expect(notesText([{ ...early, facing: '' }])).toContain(
+      'Hellweg, x 512 m, y 831 m, 31.12.2026',
+    )
+  })
+
+  it('breaks into lines below a picture', () => {
+    expect(lines('eins zwei drei\nvier', 9, (text) => text.length)).toEqual([
+      'eins zwei',
+      'drei',
+      'vier',
+    ])
   })
 
   it('has ids the server accepts', () => {
@@ -117,6 +132,19 @@ describe('in the preview', () => {
     expect(await store.list()).toEqual([early, late])
     await store.remove('b')
     expect(await store.list()).toEqual([late])
+  })
+
+  it('keeps the words if the device has no room for the picture', async () => {
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => kept.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (value.length > 1000) throw new Error('Full')
+        kept.set(key, value)
+      },
+    })
+    const store = deviceStore()
+    await store.save({ ...early, picture: 'x'.repeat(2000) })
+    expect(await store.list()).toEqual([{ ...early, picture: null }])
   })
 
   it('offers nothing to visitors', async () => {

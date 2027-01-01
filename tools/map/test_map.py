@@ -178,6 +178,8 @@ class MapTest(unittest.TestCase):
         for kind, line in self.map["world"]["barriers"]:
             if kind in ("boards", "tape", "site_fence"):
                 continue  # They are there to close a street.
+            if kind == "parapet":
+                continue  # Closer than a square metre can tell; test_bridges_have_two_sides_beside_the_way measures them.
             for a, b in zip(line, line[1:]):
                 for t in np.linspace(0, 1, 9):
                     x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
@@ -371,6 +373,39 @@ class MapTest(unittest.TestCase):
         for rail in rails:
             self.assertFalse(rail.intersects(ways), rail.wkt)
             self.assertTrue(any(line.distance(rail) < 1.5 for line, _ in build_map.streams()), rail.wkt)
+
+    def test_walls_of_bridges_stand_right_beside_the_street(self):
+        edges, walks = self.map["edges"], self.map["slabs"]
+        walls = [LineString(line) for kind, line in self.map["world"]["barriers"] if kind == "parapet"]
+        self.assertGreater(len(walls), 5)
+        for wall in walls:
+            x, y = wall.centroid.coords[0]
+            street = min(edges[int(y), int(x), 1], walks[int(y), int(x)])
+            self.assertLess((int(street) - 128) / 20, 1.5, wall.wkt)
+
+    def test_gates_stand_clear_of_the_rails(self):
+        world = self.map["world"]
+        rails = [LineString(t) for t in world["rails"]]
+        for x, y, way, long, *_ in world["gates"]:
+            picture = LineString([(x, y), (x, y - 5.5)])
+            self.assertGreater(min(r.distance(picture) for r in rails), 1.4, (x, y))
+            if way == 2:
+                arm = LineString([(x, y), (x, y + long - 2)])
+                self.assertGreater(min(r.distance(arm) for r in rails), 2.5, (x, y))
+
+    def test_boxes_leave_the_pavement_free(self):
+        edges, walks = self.map["edges"], self.map["slabs"]
+        boxes = [t for t in self.map["world"]["things"] if t[0] in ("cabinet", "letterbox")]
+        self.assertGreater(len(boxes), 15)
+        for kind, x, y in boxes:
+            ways = min(edges[int(y - 0.3), int(x), 1:].min(), walks[int(y - 0.3), int(x)])
+            self.assertGreaterEqual(ways, 128, (kind, x, y))
+
+    def test_the_mine_cart_stands_beside_the_tree_on_the_island(self):
+        world = self.map["world"]
+        (cart,) = [t for t in world["things"] if t[0] == "mine_cart"]
+        self.assertTrue(any(t[0] == "tree" and math.dist(t[1:3], cart[1:3]) < 8 for t in world["things"]))
+        self.assertFalse(any(LineString(line).distance(Point(cart[1:3])) < 3 for _, line in world["barriers"]))
 
     def test_muehlenbach_is_a_stream_with_old_willows(self):
         brook = unary_union([line for line, half in build_map.streams() if half > 1.5])
