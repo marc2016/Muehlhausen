@@ -2365,6 +2365,8 @@ def furnish_home(ground, taken, buildings, barriers, places, things, car):
     """What there is only in Mühlhausen and around it: returns the start, the Christmas tree, slabs and the animals."""
     # On foot the game starts on the pavement beside the place where a car would start.
     free = (ground == G["sidewalk"]) & ~taken
+    # There the first car is parked, see frontend/src/vehicles/parked.ts.
+    free[car[1] - 1:car[1] + 4, car[0] + 2:car[0] + 5] = False
     start = min(((int(x), int(y)) for y, x in zip(*np.nonzero(free[car[1] - 30:car[1] + 30, car[0] - 30:car[0] + 30]))
                  for x, y in [(x + car[0] - 30, y + car[1] - 30)] if all(math.dist((x, y), t[1:3]) > 5 for t in things)),
                 key=lambda c: math.dist(c, car))

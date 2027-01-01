@@ -485,6 +485,13 @@ class MapTest(unittest.TestCase):
                 squares = shapely.box(columns + x, rows + y, columns + x + 1, rows + y + 1)
                 self.assertLess(shapely.area(shapely.intersection(squares, paved)).sum(), 0.1, b)
 
+    def test_the_game_starts_beside_the_first_car(self):
+        # The car stands where frontend/src/vehicles/parked.ts puts it and is 4.4 metres long.
+        world = self.map["world"]
+        car = shapely.box(-0.9, -2.2, 0.9, 2.2)
+        car = shapely.transform(car, lambda c: c + (world["car"]["x"] + 3.1, world["car"]["y"] + 1))
+        self.assertGreater(car.distance(Point(world["start"]["x"], world["start"]["y"])), 0.5)
+
     def test_the_mine_cart_stands_beside_the_tree_on_the_island(self):
         world = self.map["world"]
         (cart,) = [t for t in world["things"] if t[0] == "mine_cart"]
