@@ -117,6 +117,13 @@ canvas {
   image-rendering: pixelated;
 }
 
+/* Five pretzels on the picture itself, without a box. */
+.hud-hunger {
+  flex: none;
+  height: 36px;
+  image-rendering: pixelated;
+}
+
 /* Two arrows in the corner: this can be opened large. */
 .hud-map svg {
   position: absolute;
@@ -2018,6 +2025,11 @@ body:has(.play-ask:not([hidden])) .notice {
     height: 80px;
   }
 
+  .hud-hunger {
+    height: 18px;
+    margin-top: -3px;
+  }
+
   .hud-map svg {
     width: 12px;
     height: 12px;
@@ -2149,6 +2161,7 @@ body:has(.play-ask:not([hidden])) .notice {
   }
 
   .no-map .hud-map,
+  .no-hunger .hud-hunger,
   .no-place .hud-place,
   .no-way .play-way,
   .no-help .hud-help {
@@ -2340,6 +2353,11 @@ body:has(.play-ask:not([hidden])) .notice {
   .hud-map canvas {
     width: 68px;
     height: 68px;
+  }
+
+  /* The joystick is right below the mini map, so the pretzels stand beside it. */
+  :root:not(.no-map) .hud-hunger {
+    margin: -26px 0 0 84px;
   }
 }
 
@@ -4710,6 +4728,7 @@ body:has(.phone) .play .news {
 /* The dive with the submarine: what belongs to the map above makes room. */
 .diving .hud-place:not(.dive-state),
 .diving .hud-map,
+.diving .hud-hunger,
 .diving .hud-zoom,
 .diving .hud-credit,
 .diving .play-way {

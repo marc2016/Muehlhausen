@@ -49,6 +49,8 @@ export interface Surroundings {
   night(): boolean
   /** Fills up the stamina and makes it last longer for so many seconds. */
   rest(seconds: number): void
+  /** The player eats what was made. */
+  dine(dish: Dish): void
   /** Is the button held that roasts? */
   holding(): boolean
   /** Brewing at the camp, which goes on in `brew/brewing.ts`. */
@@ -393,6 +395,7 @@ export class Camping {
       return
     }
     around.rest(FED)
+    around.dine(dish)
     around.sound('find')
     around.say(`${name}: ${PRAISE[dish] ?? 'lecker!'}`, dishIcon(dish))
   }

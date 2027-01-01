@@ -14,6 +14,8 @@ export class Stamina {
   level = 1
   /** Used up, and not enough back yet. */
   tired = false
+  /** Whoever is hungry can sprint only half as long. */
+  hungry = false
   /** For so many seconds sprinting uses up only half. */
   private fresh = 0
   private pressed = 0
@@ -39,7 +41,9 @@ export class Stamina {
       Math.min(
         1,
         this.level +
-          (sprints ? -seconds / LASTS / (this.fresh ? 2 : 1) : seconds / RESTS),
+          (sprints
+            ? (-seconds / LASTS / (this.fresh ? 2 : 1)) * (this.hungry ? 2 : 1)
+            : seconds / RESTS),
       ),
     )
     if (!this.level) this.tired = true

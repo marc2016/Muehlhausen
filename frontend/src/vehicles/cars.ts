@@ -1,8 +1,10 @@
 import { build, type Shape } from './body'
 import { CAR } from './car'
+import { share } from './companion'
 import type { Drive } from './drive'
 import type { Model } from './model'
 import { model } from './parts'
+import { bare, limbs, type Pose } from './rider'
 
 const { abs, hypot, max } = Math
 
@@ -215,12 +217,47 @@ export const CABRIO: Shape = {
   round: 4.5,
   lamps: 'round',
 }
+/** How the two in an open car sit; only one of them holds the wheel. */
+const AT_THE_WHEEL: Pose = {
+  x: -1.6,
+  z: 7,
+  feet: [
+    [6, 3],
+    [6, 3],
+  ],
+  hands: [3.6, 11],
+}
+const BESIDE: Pose = { ...AT_THE_WHEEL, hands: undefined }
+/** They sit so far from the middle. */
+const ASIDE = 4
+
 export const cabrio = (driven: boolean): Model => {
+  const car = open()
+  if (!driven) return car
+  const alone: Model = {
+    ...car,
+    height: 24,
+    at: (x, y, z) => car.at(x, y, z) ?? limbs(x, y + ASIDE, z, AT_THE_WHEEL),
+    figure: bare(AT_THE_WHEEL, -ASIDE),
+  }
+  share(alone, {
+    ...alone,
+    at(x, y, z) {
+      const limb = limbs(x, y - ASIDE, z, BESIDE, true)
+      return alone.at(x, y, z) ?? (limb && `${limb}2`)
+    },
+    guest: bare(BESIDE, ASIDE),
+  })
+  return alone
+}
+
+/** The open car without anybody in it. */
+const open = (): Model => {
   const closed = build(CABRIO, false)
   return model(closed.length, closed.width, 20, (x, y, z) => {
     const b = abs(y)
     if (x < 7.4 && x > -11.5 && b < 8.4 && z > 6) {
-      // Dashboard, wheel, seats and who drives
+      // Dashboard, wheel and seats
       if (x > 5 && z < 11) return 'black'
       if (
         hypot(y + 4, (z - 11) * 1.1) < 2.4 &&
@@ -228,20 +265,6 @@ export const cabrio = (driven: boolean): Model => {
         abs(x - 3.8) < 0.5
       )
         return 'black'
-      if (driven && abs(y + 4) < 2.8 && x > -4 && x < 1.5) {
-        if (z < 12.4 && x < 0 && z > 7) return 'shirt'
-        const d = hypot(x + 1.5, y + 4, (z - 15) * 0.95)
-        if (d < 2.9) return z > 16 || x < -2 ? 'hair' : 'skin'
-      }
-      if (
-        driven &&
-        x > 0 &&
-        x < 4 &&
-        z > 9.6 &&
-        z < 10.8 &&
-        abs(abs(y + 4) - 2) < 0.7
-      )
-        return 'skin'
       for (const at of [-5.2, -11.2])
         if (
           abs(b - 4) < 3 &&

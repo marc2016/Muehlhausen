@@ -8,6 +8,7 @@ import type { FlowerName } from '../map/plants'
 import { type Held, isHeld } from '../gear/held'
 import { type Carrier, isCarrier, isFreight, type Load } from './freight'
 import { readShop, type ShopSaved } from './goods'
+import { EMPTY } from './hunger'
 import { isKnown } from './merge'
 import { isFood, isSupply, type Pantry, type Supplies } from './pantry'
 
@@ -72,6 +73,8 @@ export interface Game {
   patch?: (RowSaved | null)[]
   /** Until when the player does not drive after a beer, in milliseconds since 1970. */
   sober?: number
+  /** Seconds of play since the player was full; missing before the first. */
+  hunger?: number
 }
 
 /** How many blocked gullies the player has freed, and the numbers of the latest. */
@@ -269,6 +272,7 @@ export function readGame(value: unknown): Game | null {
     ...(isCount(game.gifts) && { gifts: game.gifts }),
     ...(Array.isArray(game.brews) && { brews: game.brews.filter(isBrew) }),
     ...(isCount(game.sober) && { sober: game.sober }),
+    ...(isCount(game.hunger) && { hunger: Math.min(EMPTY, game.hunger) }),
     ...readGullies('gullies', game.gullies),
     ...readGullies('reports', game.reports),
     ...readYard(game.yard),

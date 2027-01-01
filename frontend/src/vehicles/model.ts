@@ -11,6 +11,15 @@ import {
   rgb,
   SCALE,
 } from '../map/art'
+import { behindGlass } from './rider'
+import {
+  isGlass,
+  isPerson,
+  type Seat,
+  seatsOf,
+  second as secondOf,
+  windowOf,
+} from './windows'
 
 /** A material has three tones: what faces up, the sides, and sides in shade. */
 export type Tones = [string, string, string]
@@ -389,6 +398,19 @@ function snowTone(
     : SNOW[0]
 }
 
+const seats = new WeakMap<Grid, Seat[]>()
+/** Who is painted onto the windows of a model. */
+function seated(grid: Grid) {
+  let found = seats.get(grid)
+  if (!found) seats.set(grid, (found = seatsOf(grid)))
+  return found
+}
+/** The eyes of a figure are so many pixels above its lower edge. */
+const EYES = 17
+/** The edge of a figure behind glass, and the seat where nobody is seen. */
+const EDGE = rgb('#3a2a38'),
+  EMPTY = rgb(MATERIALS.glass[1])
+
 /** So many rows of a picture are drawn before the clock is looked at. */
 const ROWS = 8
 
@@ -402,6 +424,8 @@ export interface Picture {
   dy: number
   /** How far the vehicle itself reaches above its place, in units. */
   rise?: number
+  /** Where somebody is seen behind glass, from its place, in units. */
+  faces?: [x: number, y: number][]
 }
 
 /**
@@ -526,6 +550,87 @@ export function painting(
       }
     })
   }
+  // Who sits behind glass; the one further away is drawn first.
+  const behind =
+      only === 'shadow' || figure
+        ? []
+        : seated(grid).toSorted(
+            (a, b) => a.x * s + a.y * c - (b.x * s + b.y * c),
+          ),
+    hit = behind.length ? new Int32Array(w * h).fill(-1) : undefined,
+    faces: [number, number][] = []
+  /** Draws the figures in the windows, in place of what the model has there. */
+  const seat = (hit: Int32Array) => {
+    const window = names.map((n) => isGlass(n) || isPerson(n)),
+      paint = (o: number, colour: ArrayLike<number>) => {
+        id.data.set(colour, o * 4)
+        id.data[o * 4 + 3] = 255
+      },
+      clear = (o: number) => hit[o] >= 0 && window[cells[hit[o]]]
+    for (let o = 0; o < hit.length; o++)
+      if (hit[o] >= 0 && isPerson(names[cells[hit[o]]])) paint(o, EMPTY)
+    for (const one of behind) {
+      const at = windowOf(grid, one, hit, w, c, s)
+      if (!at) continue
+      const who = one.second ? guest : look,
+        man = filled(behindGlass(!!who?.child, one.helmet)),
+        tones = man.names.map((n) => {
+          const name = FLAT[n]?.[0] ?? n,
+            own = one.second ? secondOf(name) : name
+          return toned(colours[own] ? own : name) as number[][]
+        }),
+        middle = Math.round(at[0]),
+        row = Math.round(at[1]),
+        foot = row + EYES,
+        half = Math.ceil(Math.hypot(man.nx, man.ny) / 2),
+        // Which pixels show this figure (1) or its face (2)
+        drawn = new Uint8Array(w * h)
+      faces.push([(middle - reach) / 2, (row - reach - nz) / 2])
+      for (let j = Math.max(0, foot - man.nz - half); j < h; j++) {
+        if (j > foot + half) break
+        for (
+          let i = Math.max(0, middle - half);
+          i < Math.min(w, middle + half);
+          i++
+        ) {
+          const o = j * w + i
+          if (!clear(o)) continue
+          const x = i + 0.5 - middle
+          for (let k = man.nz - 1; k >= 0; k--) {
+            // The front of the head is nearer to the viewer than its middle.
+            const y = (j + k + 4.5 - foot) / DEPTH,
+              u = Math.floor(x * c + y * s + man.nx / 2),
+              v = Math.floor(y * c - x * s + man.ny / 2)
+            if (u < 0 || v < 0 || u >= man.nx || v >= man.ny) continue
+            const n = man.cells[(k * man.ny + v) * man.nx + u]
+            if (!n) continue
+            const name = man.names[n]
+            paint(o, tones[n][flat(name, i + 0.5, true, middle)])
+            drawn[o] = name === 'face' ? 2 : 1
+            break
+          }
+        }
+      }
+      for (let o = w; o < drawn.length - w; o++)
+        if (
+          !drawn[o] &&
+          (drawn[o - 1] || drawn[o + 1] || drawn[o - w] || drawn[o + w]) &&
+          clear(o)
+        )
+          paint(o, EDGE)
+      for (const [x, z, wide, high, colour] of features(c, s))
+        for (let b = 0; b < high; b++)
+          for (let a = 0; a < wide; a++) {
+            const o = (foot - z - b) * w + middle + x + a
+            if (drawn[o] === 2) paint(o, colour)
+          }
+      if (who)
+        adorn(who, c, s, (x, z, colour) => {
+          const o = (foot - z) * w + middle + x
+          if (drawn[o]) paint(o, colour)
+        })
+    }
+  }
   let j = 0
   return (until) => {
     const begun = j
@@ -554,6 +659,8 @@ export function painting(
             snowy = white(v * nx + u, k)
           if (!n && !snowy) continue
           seen = t
+          // Nobody is seen through snow on a window.
+          if (hit && !snowy) hit[j * w + i] = (k * ny + v) * nx + u
           if (!snowy && figure && FLAT[names[n]]) {
             const tone = flat(names[n], X, k >= figure.z)
             id.data.set(tones[n][tone] as unknown as number[], o)
@@ -574,6 +681,17 @@ export function painting(
           id.data[o + 3] = 255
           break
         }
+        // Whoever rides in the open is seen through a windscreen, as far as the next
+        // thing behind it.
+        if (people.length && seen < nz)
+          for (; seen < last; seen++) {
+            const u = Math.floor(right - seen * s),
+              v = Math.floor(down - seen * c)
+            if (u < 0 || v < 0 || u >= nx || v >= ny) continue
+            const k = nz - 1 - seen,
+              n = cells[(k * ny + v) * nx + u]
+            if (white(v * nx + u, k) || (n && !isGlass(names[n]))) break
+          }
         meet(X, Y, o, seen)
         // The shadow falls to the south-east, as those of the houses.
         const du = -0.7 * c - 0.4 * s,
@@ -630,6 +748,7 @@ export function painting(
               id.data.set(colour, at * 4)
           })
       })
+    if (hit) seat(hit)
     g.putImageData(id, 0, 0)
     q.putImageData(dark, 0, 0)
     const drawn = outline(body, '#241a24'),
@@ -643,6 +762,7 @@ export function painting(
       dx: reach / 2 + 1,
       dy: (reach + nz) / 2 + 1,
       rise: (reach + nz - row) / 2 + 1,
+      faces,
     }
   }
 }

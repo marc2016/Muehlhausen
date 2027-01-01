@@ -164,6 +164,10 @@ export const ridden = (
   },
 })
 
+/** Head and body of whoever sits behind glass. */
+export const behindGlass = (child: boolean, helmet: boolean) =>
+  (child ? SMALL : UPPER)[helmet ? 'helmet' : 'bare']
+
 /** Head and body without a helmet, `across` to the right of the middle. */
 export const bare = ({ x, z }: Pose, across: number, hat = false): Figure => ({
   x: x * 2,

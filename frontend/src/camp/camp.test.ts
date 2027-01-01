@@ -29,6 +29,7 @@ let game: Game,
   man: Walker,
   said: string[],
   rests: number[],
+  dined: string[],
   time: number,
   holding: boolean,
   night: boolean,
@@ -41,6 +42,7 @@ beforeEach(() => {
   man = { x: 1000, y: 1000, side: 0, step: 0 }
   said = []
   rests = []
+  dined = []
   time = 1_000_000
   holding = night = false
   others = []
@@ -65,6 +67,7 @@ beforeEach(() => {
     others: () => others,
     night: () => night,
     rest: (seconds) => rests.push(seconds),
+    dine: (dish) => dined.push(dish),
     holding: () => holding,
   }
   camping = new Camping(around, () => time)
@@ -144,6 +147,7 @@ test('food let go in time is perfect, and later it is burnt', () => {
   holding = true
   wait(6)
   expect(said.at(-1)).toContain('verbrannt')
+  expect(dined).toEqual(['marshmallow'])
   expect(rests).toEqual([120])
   expect(missing('marshmallow', game.pantry)).toEqual(['Marshmallows'])
 })
