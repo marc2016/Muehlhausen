@@ -19,6 +19,7 @@ import { showNotes } from './notes'
 import { showOverview } from './overview'
 import { showPlayers } from './players'
 import { showSettings } from './settings'
+import { showStatistics } from './statistics'
 import { showVillage } from './village'
 
 /** Fills the page. What it returns is called when the page is left. */
@@ -33,6 +34,12 @@ const PAGES: Record<
     icon: 'clock',
     role: 'moderator',
     show: showOverview,
+  },
+  statistik: {
+    title: 'Statistik',
+    icon: 'chart',
+    role: 'admin',
+    show: showStatistics,
   },
   spieler: {
     title: 'Spieler',

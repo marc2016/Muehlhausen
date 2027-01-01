@@ -20,6 +20,30 @@ export interface Overview {
   days: { day: string; accounts: number }[]
 }
 
+export type Range = 'week' | 'month' | 'year'
+
+export interface Day {
+  day: string
+  players: number
+  seconds: number
+  /** All there were at its end. */
+  accounts: number
+}
+
+/** Sums without names. */
+export interface Statistics {
+  /** The first day on which anything was counted. */
+  since: string | null
+  players: number
+  peak: number
+  days: Day[]
+  /** The seconds played by weekday, from Monday, and hour. */
+  week: number[][]
+  /** The visits by length, from the shortest. */
+  lengths: number[]
+  rides: { kind: string; seconds: number }[]
+}
+
 export interface MailState {
   ready: boolean
   missing: string[]
@@ -81,6 +105,8 @@ const MAIL_PATIENCE = 45_000
 
 export const api = {
   overview: () => ask<Overview>('GET', 'admin/overview'),
+  statistics: (range: Range) =>
+    ask<Statistics>('GET', `admin/statistics?range=${range}`),
   time: () => ask<TimeNews>('GET', 'time'),
   mail: () => ask<MailState>('GET', 'admin/mail'),
   setMail: (settings: MailSettings & { password: string }) =>
