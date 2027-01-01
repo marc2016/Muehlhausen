@@ -43,8 +43,8 @@ const FAIRGROUND: Row[] = [
   ['band', 332.5, 662],
   ['table', 306, 666],
   ['table', 314.5, 666],
-  ['table', 306, 669.6],
-  ['table', 314.5, 669.6],
+  ['table', 306, 670],
+  ['table', 314.5, 670],
   ['lights', 310.5, 664, 18],
   ['lights', 332.5, 669.5, 14],
   ['banner', 297, 665, 9],
@@ -120,7 +120,7 @@ export function solidsOf({ kind, x, y, wide = 0 }: Piece): Rect[] {
 
 /** How far behind the table those sit who can be seen, and where they come from. */
 const BENCH = -10
-const BEHIND = -24
+const BEHIND = -19
 /** On the bench behind each table there is room for three. */
 export const seatsOf = ({ kind, x, y }: Piece): Seat[] =>
   kind === 'table'

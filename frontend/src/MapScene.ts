@@ -134,6 +134,7 @@ import { Resident, Residents } from './map/residents'
 import { Reveller, Revellers } from './map/revellers'
 import { feastAt, type Occasion } from './feasts/feasts'
 import { Guest as FeastGuest, Party } from './feasts/party'
+import { announce, feastTasks, visit } from './feasts/telling'
 import { type Heap, lying, ROLLED, type Stroke, strokesOf } from './map/slabs'
 import { SlabsView } from './map/slabsview'
 import { Treasures } from './marks/treasures'
@@ -1709,6 +1710,7 @@ export class MapScene extends Scene {
     this.todo.add(() =>
       partyTasks(this.moment.party, this.clock.now(), rocketsOf(play.game)),
     )
+    this.todo.add(() => feastTasks(this.occasion))
     this.todo.add(() => bottleTasks(this.clock.real(), play.bottlesLeft))
     // The one that the player has a job for is in the list already.
     this.todo.add(() =>
@@ -2161,6 +2163,9 @@ export class MapScene extends Scene {
       man,
       (x, y) => fleet.taken(x, y) || map.blocked(x, y),
     )
+    const { occasion } = this
+    if (occasion && party.includes(man)) visit(occasion)
+    sound.feast = party.music(man)
     return party.people
   }
 
@@ -2359,6 +2364,9 @@ export class MapScene extends Scene {
     this.moment = this.clock.moment()
     this.life.day = this.today()
     this.occasion = feastAt(this.clock.now())
+    announce(this.occasion, (at) =>
+      this.navigation.start(at.feast.title, Party.at(at)),
+    )
     const { season, advent, thaw, greeting, time } = this.moment
     this.meant = this.forecast()
     this.hud!.day(SEASONS[season].n, time, greeting)
