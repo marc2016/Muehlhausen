@@ -101,6 +101,16 @@ import {
 } from './horsetrailer'
 import { KART, kart } from './kart'
 import { SCOOTER, SCOOTER_TONES, scooter, scooting } from './scooter'
+import {
+  CLOSER,
+  type Fork,
+  FORKLIFT,
+  HEAVY_FORK,
+  HEAVY_FORKLIFT,
+  JACK_FORK,
+  PALLET_JACK,
+  SMALL_FORK,
+} from './forklift'
 import type { Model, Tones } from './model'
 import { COPTER, type Craft, HELICOPTER, helicopter } from './helicopter'
 import { SLEIGH, SLEIGH_CRAFT } from './sleigh'
@@ -209,6 +219,10 @@ export interface Kind {
     model: (piles: readonly number[], wooden: boolean) => Model
     passenger: (wooden: boolean) => Model
   }
+  /** It lifts pallets or containers. */
+  fork?: Fork
+  /** Its player walks behind it, and so much closer than behind a wheelbarrow. */
+  walked?: number
   /** Small vehicles stand on it; what it looks like with some, and with its ramp down. */
   deck?: (riders: readonly Rider[], open: boolean) => Model
   /** It is small enough for such a deck. */
@@ -338,6 +352,14 @@ const carrier = (
     light: 'every' as const,
   }
 }
+const lifter = (size: Drive, fork: Fork, colours: Record<string, Tones>[]) => ({
+  size,
+  empty: fork.model(false, 0, -1),
+  driven: [fork.model(true, 0, -1)],
+  single: true as const,
+  fork,
+  colours,
+})
 const BARE = rampTrailer([], false)
 /** The model of what is drawn from the side. */
 const NOTHING: Model = { length: 1, width: 1, height: 1, at: () => undefined }
@@ -903,6 +925,22 @@ export const KINDS = {
     driven: [barrow([], false)],
     pushed: { model: barrow, passenger },
     colours: BARROW_COLOURS,
+  },
+  forklift: {
+    ...lifter(FORKLIFT, SMALL_FORK, [
+      farm('#ffb64a', '#f0921e', '#b0640f', CREAM),
+      farm('#66a8e0', '#3f7fc0', '#2a5690', CREAM),
+    ]),
+    open: true,
+  },
+  heavyForklift: lifter(HEAVY_FORKLIFT, HEAVY_FORK, [
+    farm('#ee6a4a', '#d2342c', '#9c221f', CREAM),
+  ]),
+  palletJack: {
+    ...lifter(PALLET_JACK, JACK_FORK, [
+      farm('#7ec46a', '#4f9a44', '#356f30', CREAM),
+    ]),
+    walked: CLOSER,
   },
   sleigh: {
     size: SLEIGH,

@@ -58,6 +58,7 @@ import {
   walk,
 } from './map/player'
 import { pose } from './map/poses'
+import type { Yard } from './farm/yard'
 import { RAILS, Stable, type StableCow } from './map/stable'
 import {
   bar,
@@ -65,6 +66,7 @@ import {
   divider,
   dividers,
   milkTank,
+  pail,
   poseOf,
   rails,
   stableCow,
@@ -119,6 +121,8 @@ export type Visit = (House | { home: Home }) & {
   shop: Shopping
   /** What goes on in the brewery. */
   cellar: Cellar
+  /** What was done for the cows. */
+  yard: Yard
   /** The trains from here, in a station. */
   station: Timetable
   /** Shows a line of help, or hides it if there is no text. */
@@ -153,6 +157,9 @@ function layout(visit: Visit) {
   if (building.look === 'station') return new StationHall()
   return storeysOf(building, id, door, { children: company?.children, use })
 }
+
+/** So long it takes to milk a cow, in seconds. */
+const MILKING = 3
 
 /** So fast the stairs draw somebody to their middle, in units per second. */
 const LEAD = 90
@@ -190,6 +197,10 @@ export class HouseScene extends Scene {
   private shelf: Shelf | null = null
   private offer!: Visit['offer']
   private readonly herd = new Map<StableCow, GameObjects.Image>()
+  private yard!: Yard
+  /** The cow that is being milked, and for how long already, in seconds. */
+  private milking: { cow: StableCow; time: number } | null = null
+  private pail?: GameObjects.Image
   private brush?: GameObjects.Image
   private heart?: GameObjects.Image
   /** Who is at home, and what they say. */
@@ -239,6 +250,8 @@ export class HouseScene extends Scene {
     this.shopping = shop
     this.cellar = cellar
     this.station = visit.station
+    this.yard = visit.yard
+    this.milking = null
     this.lines = []
     this.counter = false
     this.taproom = this.evening = undefined
@@ -723,6 +736,7 @@ export class HouseScene extends Scene {
     for (const cow of stable.cows)
       this.herd.set(cow, this.show(stableCow(cow, 0), 0, 0, cow.y))
     this.heart = this.show(bubble(HEART), 0, 0, 1e5).setVisible(false)
+    this.pail = this.show(pail(0), 0, 0, 0).setVisible(false)
     this.graze(stable)
   }
 
@@ -747,11 +761,56 @@ export class HouseScene extends Scene {
     this.brush!.setTexture(
       this.key(this.once(`brush${turn}`, () => brush(turn))),
     )
-    this.offer(
-      stable.near(this.man)
-        ? [{ label: 'Streicheln', button: 'A', run: () => this.pet() }]
-        : [],
-    )
+    const cow = stable.near(this.man),
+      next = cow && this.yard.next(stable.cows.indexOf(cow))
+    if (!cow || this.milking) return this.offer([])
+    this.offer([
+      ...(next
+        ? [
+            {
+              label: next === 'feed' ? 'Füttern' : 'Melken',
+              button: 'A' as const,
+              run: () => this.care(stable, cow, next),
+            },
+          ]
+        : []),
+      {
+        label: 'Streicheln',
+        button: next ? 'L1' : 'A',
+        run: () => this.pet(),
+      },
+    ])
+  }
+
+  /** A cow that has eaten stands still to be milked. */
+  private care(stable: Stable, cow: StableCow, what: 'feed' | 'milk') {
+    this.man.side = cow.head < this.man.x ? 1 : 2
+    if (what === 'milk') {
+      this.milking = { cow, time: 0 }
+      sound.effect('pour', 0.7)
+      return
+    }
+    this.yard.feed(stable.cows.indexOf(cow))
+    cow.happy = this.since + 2.5
+  }
+
+  /** The bucket under the cow fills. Whoever walks away stops. */
+  private fillPail(stable: Stable, seconds: number, moved: boolean) {
+    const { milking } = this
+    if (!milking) return
+    const { cow } = milking
+    milking.time += seconds
+    const full = milking.time >= MILKING
+    if (full) this.yard.milk(stable.cows.indexOf(cow))
+    if (full || moved) this.milking = null
+    const step = Math.min(3, Math.floor((milking.time / MILKING) * 4))
+    this.pail!.setVisible(!!this.milking)
+      .setTexture(this.key(this.once(`pail${step}`, () => pail(step))))
+      .setPosition(
+        Math.floor((cow.x + (cow.side === 2 ? -10 : -2)) * PX),
+        Math.floor((cow.y - 10) * PX),
+      )
+      .setDepth(cow.y + 0.5)
   }
 
   private cowPicture(cow: StableCow, pose: number) {
@@ -799,6 +858,8 @@ export class HouseScene extends Scene {
         this.keys.SHIFT.isDown,
         held.gas,
       )
+    if (house instanceof Stable)
+      this.fillPail(house, Math.min(0.1, delta / 1000), moves(x, y))
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
       walk(house, man, x, y, Math.min(left, 1 / 60), pace)
     fall(man, Math.min(0.1, delta / 1000))

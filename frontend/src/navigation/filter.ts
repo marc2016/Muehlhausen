@@ -53,6 +53,8 @@ const KINDS_OF: Partial<Record<KindName, RideKind>> = {
   chopper: 'tractor',
   beet: 'tractor',
   telehandler: 'tractor',
+  forklift: 'tractor',
+  heavyForklift: 'tractor',
   giant: 'tractor',
   tow: 'tow',
   lorry: 'lorry',

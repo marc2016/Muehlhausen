@@ -188,6 +188,20 @@ export function brush(turn: number): Canvas {
   return outline(c, '#4d3220')
 }
 
+/** A bucket under a cow, with more and more milk in it. */
+export function pail(step: number): Canvas {
+  const [c, g] = mk(12, 12)
+  for (let y = 0; y < 9; y += 0.5) {
+    const a = 5 - y * 0.2
+    R(g, 6 - a, y + 2, a * 2, 0.5, STEEL[1])
+    R(g, 7 - a, y + 2, 1.5, 0.5, STEEL[2])
+    R(g, 4 + a, y + 2, 1.5, 0.5, STEEL[0])
+  }
+  disc(g, 6, 2.5, 5, 1.5, STEEL[0])
+  if (step) disc(g, 6, 2.5, 2 + step * 0.8, 0.6 + step * 0.25, '#fffdf4')
+  return outline(c, '#3a3f46')
+}
+
 /** Names the picture that a cow shows at a time in seconds. */
 export function poseOf(cow: StableCow, time: number) {
   const t = time + cow.luck * 40,

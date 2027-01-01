@@ -656,6 +656,38 @@ export const FARM: Record<string, Draw> = {
     R(g, 0, 0, 23, 3, sn ? '#fff' : '#d8b07c')
     return [24, 23]
   },
+  hen_house(g, _, sn) {
+    // On legs, with a ladder for the hens and a nest box beside the door
+    for (const x of [2, 43]) R(g, x, 32, 3, 10, '#7a4e33')
+    pixels(g, 0, 7, 48, 28, (X, Y) =>
+      Y % 8 === 7
+        ? '#8e3528'
+        : hash(X >> 3, Y >> 3, 3) < 0.3
+          ? '#c24a38'
+          : '#b84232',
+    )
+    for (const x of [0, 46]) R(g, x, 7, 2, 28, '#f4f2ea')
+    R(g, 0, 33, 48, 2, '#f4f2ea')
+    for (let i = 0; i < 14; i += 0.5)
+      R(
+        g,
+        i * 0.35 - 4,
+        8 - i * 0.6,
+        56 - i * 0.7,
+        0.5,
+        sn && i > 4 ? '#ffffff' : i % 4 < 0.5 ? '#4a3a44' : '#6a5660',
+      )
+    R(g, 17, 15, 13, 18, '#f4f2ea')
+    R(g, 18.5, 16.5, 10, 16.5, '#2f2026')
+    R(g, 34, 13, 9, 9, '#f4f2ea')
+    R(g, 35, 14, 7, 7, '#a9d3e6')
+    R(g, 38, 14, 1, 7, '#f4f2ea')
+    R(g, 4, 20, 10, 6, '#7a4e33')
+    straw(g, 4.5, 18, 9, 3)
+    for (let i = 0; i < 9; i += 0.5)
+      R(g, 18.5 - i * 0.9, 33 + i, 9, 0.5, i % 3 < 1 ? '#7a4e33' : '#c08a52')
+    return [56, 43]
+  },
   kennel(g, _, sn) {
     R(g, 2, 9, 20, 14, '#a8743f')
     for (let y = 12; y < 23; y += 3) R(g, 2, y, 20, 0.5, '#7a4f2c')
@@ -692,6 +724,14 @@ export const FARM: Record<string, Draw> = {
     R(g, 0, 17, 32, 1.5, '#7d868e')
     for (const x of [1, 29]) R(g, x, 5, 1.5, 18, '#5f666e')
     return [32, 23]
+  },
+  patch_sign(g, _, sn) {
+    R(g, 17, 9, 2, 9, BOARDS[0])
+    R(g, 0, 1, 36, 10, BOARDS[3])
+    R(g, 1, 2, 34, 8, '#f4ead2')
+    label(g, 'Dein Beet', 18, 6, 5, '#2f6b3a')
+    R(g, 0, 0, 36, 1.5, sn ? '#fff' : BOARDS[1])
+    return [36, 18]
   },
   farm_sign(g, _, sn) {
     for (const x of [5, 43]) R(g, x, 6, 3, 34, BOARDS[0])

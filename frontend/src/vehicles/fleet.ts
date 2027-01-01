@@ -47,7 +47,9 @@ import { pusher, type Pusher, WOODEN } from './barrow'
 import { slide, type Slopes } from './sled'
 import { sleighPicture, sleighPose, sleighShadow } from './sleigh'
 import { HORSES } from '../map/creatures'
+import type { Fork } from './forklift'
 import { type Kind, type KindName, KINDS } from './kinds'
+import { wareTones } from './wares'
 import { type Clothes, clothes } from './rider'
 import { secondTones, withCompanion } from './companion'
 import {
@@ -137,6 +139,12 @@ const hasBlue = (v: Vehicle) => !!(KINDS[v.kind] as Kind).blue
 
 /** What is pushed on foot; see `Kind`. */
 const pushedOf = (v: Vehicle) => (KINDS[v.kind] as Kind).pushed
+/** Is it moved by somebody on foot, as a wheelbarrow or a pallet jack? */
+export const isWalked = (v: Vehicle) => {
+  const { pushed, walked } = KINDS[v.kind] as Kind
+  return !!pushed || walked !== undefined
+}
+const forkOf = (v: Vehicle) => (KINDS[v.kind] as Kind).fork
 
 const boatOf = (v: Vehicle) => (KINDS[v.kind] as Kind).boat
 /** From this far away one can get into a boat, and out of it onto land. */
@@ -254,6 +262,8 @@ export class Fleet implements Ground {
   /** What stands on open trailers, or is on its way up or down. */
   readonly stowed = new Map<Vehicle, Stowed>()
   /** Tow trucks and trailers in all their shapes. */
+  /** The same of forklifts. */
+  private readonly lifts = new Map<string, Model>()
   private readonly shapes = new Map<string, Model>()
   /** The last pictures of the vehicles in the view, of shadows on their own, and of
    * what lies under a semi-trailer. */
@@ -682,6 +692,7 @@ export class Fleet implements Ground {
       !v.load &&
       !flies(v) &&
       !boatOf(v) &&
+      !forkOf(v) &&
       !pushedOf(v)
     )
   }
@@ -1354,7 +1365,7 @@ export class Fleet implements Ground {
     for (const v of this.all) {
       // A trailer has none.
       // The nose of Rudolf shines all the time.
-      if (v.size.eye || pushedOf(v) || !(this.moved(v) || isDrawn(v))) continue
+      if (v.size.eye || isWalked(v) || !(this.moved(v) || isDrawn(v))) continue
       if (isDrawn(v)) {
         const y = v.y - 20 - (v.high ?? 0)
         for (const x of [-40, 0, 40])
@@ -1420,6 +1431,14 @@ export class Fleet implements Ground {
     if (pushedOf(v)) {
       const heavy = this.companions.has(v) ? 4 : (v.piles?.length ?? 0),
         slower = 1 - 0.07 * Math.min(4, heavy)
+      return {
+        ...v.size,
+        speed: v.size.speed * slower,
+        offroad: v.size.offroad * slower,
+      }
+    }
+    if (forkOf(v)) {
+      const slower = v.piles?.[0] ? 0.8 : 1
       return {
         ...v.size,
         speed: v.size.speed * slower,
@@ -1783,7 +1802,7 @@ export class Fleet implements Ground {
       end = v.size.length / 2 + 8
     for (const [along, across] of [
       // Whoever pushed it stands behind it already.
-      ...(pushedOf(v) ? [[-end, 0]] : []),
+      ...(isWalked(v) ? [[-end, 0]] : []),
       [2, -side],
       [2, side],
       [-12, -side],
@@ -1955,7 +1974,7 @@ export class Fleet implements Ground {
         y = v.y - onTheWay(v, stowed).high
       return [{ picture: this.picture(v), x: v.x, y, depth }]
     }
-    if (pushedOf(v)) return this.pushing(v)
+    if (isWalked(v)) return this.pushing(v)
     if (v.size.plate) return this.coupled(v)
     if (!flies(v))
       return [{ picture: this.picture(v), x: v.x, y: v.y, depth: v.y }]
@@ -2037,9 +2056,10 @@ export class Fleet implements Ground {
       step = goes ? Math.floor((lent?.way ?? this.way) / (STEP * 1.4)) % 4 : 0
     let drawn = this.pushers.get(look)
     if (!drawn) this.pushers.set(look, (drawn = new Map()))
-    const key = heading * 4 + step
+    const closer = (KINDS[v.kind] as Kind).walked ?? 0,
+      key = (closer * HEADINGS + heading) * 4 + step
     let man = drawn.get(key)
-    if (!man) drawn.set(key, (man = pusher(look, heading, step)))
+    if (!man) drawn.set(key, (man = pusher(look, heading, step, closer)))
     const depth = v.y + (Math.abs(man.y) < 8 ? -0.1 : man.y)
     return [
       { picture: man.figure, x: v.x + man.x, y: v.y + man.y, depth },
@@ -2183,7 +2203,7 @@ export class Fleet implements Ground {
       kind: Kind = KINDS[v.kind],
       { name, companion, model } = this.look(v, part),
       // Of a wheelbarrow only who sits in it is in the picture.
-      worn = kind.pushed
+      worn = isWalked(v)
         ? companion
         : (this.lent.get(v)?.clothes ??
           (v === this.driven ? this.worn : this.hired.get(v))),
@@ -2197,6 +2217,7 @@ export class Fleet implements Ground {
         heading,
         {
           ...kind.colours[v.colour],
+          ...(kind.fork && v.piles?.[0] && wareTones(v.piles[0] - 1)),
           ...(v.load && loadTones(this.tones(v.load.car))),
           ...(kind.deck &&
             Object.assign(
@@ -2251,6 +2272,7 @@ export class Fleet implements Ground {
       return this.piled(v, (piles) =>
         kind.pushed!.model(piles, v.colour === WOODEN),
       )
+    if (kind.fork) return this.lifting(v, kind.fork, own || !!lent)
     if (kind.horses) return this.stable(v, kind.horses.model)
     if (kind.piles) return this.piled(v, kind.piles.model)
     if (kind.deck) return this.decked(v, kind.deck)
@@ -2265,6 +2287,24 @@ export class Fleet implements Ground {
     }
     const i = Math.floor((lent?.way ?? this.way) / STEP) % driven.length
     return [`driven${i}`, driven[i]]
+  }
+
+  /** A forklift with what lies on its fork, which goes up in steps. */
+  private lifting(v: Vehicle, fork: Fork, driven: boolean): [string, Model] {
+    const [load = 0, up = 0] = v.piles ?? [],
+      name = `${driven ? 'driven' : 'empty'},${load},${up}`,
+      key = `${v.kind},${name}`
+    let model = this.lifts.get(key)
+    if (!model) {
+      // There are many, and each is large; the oldest make room.
+      if (this.lifts.size >= 12)
+        this.lifts.delete(this.lifts.keys().next().value!)
+      this.lifts.set(
+        key,
+        (model = fork.model(driven, up * fork.rise, load - 1)),
+      )
+    }
+    return [name, model]
   }
 
   /** A trailer with what is seen of the things in it. */
