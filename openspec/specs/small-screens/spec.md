@@ -8,7 +8,7 @@ Defines what the game shows on phones all the time, and the menu that holds the 
 
 ### Requirement: Small screens show only what is needed all the time
 
-On touch screens and in small windows the game SHALL show only the street with the time, the mini map, the direction and distance of the errand, the controller, the credit of the map, the button of the phone, the button of the bag and the quick buttons all the time. No display, question or message SHALL cover the player, upright or sideways.
+On touch screens and in small windows the game SHALL show only the street with the time, the weather and the temperature, the mini map, the direction and distance of the errand, the controller, the credit of the map, the button of the phone, the button of the bag and the quick buttons all the time. No display, question or message SHALL cover the player, upright or sideways.
 
 #### Scenario: Smallest iPhone
 
