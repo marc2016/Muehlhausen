@@ -758,8 +758,8 @@ export class Traffic {
       this.plan(trip)
     }
     if (this.near(trip)) {
-      if (this.helps(trip)) trip.back = BACK
-      else trip.tries = trip.stood + STUCK_FOR
+      trip.back = this.helps(trip)
+      if (!trip.back) trip.tries = trip.stood + STUCK_FOR
     }
     if (trip.back > 0) return this.reverse(trip, seconds, beings)
     const top = Math.min(SPEED, car.size.speed * 0.7),
@@ -809,19 +809,24 @@ export class Traffic {
     )
   }
 
-  /** Would it get around what is there if it stood further back? */
-  private helps(trip: Trip) {
+  /** How far back it has to go to get around what is there, or 0 if that does not help. */
+  private helps(trip: Trip): number {
     const { car, way } = trip,
       { x, y } = car
-    car.x -= Math.cos(car.angle) * BACK
-    car.y -= Math.sin(car.angle) * BACK
-    way.go(-BACK)
-    this.plan(trip)
-    const does = trip.free === Infinity || !!trip.meets
+    let far = BACK,
+      does = false
+    for (; far <= 2 * BACK && !does; far += STEP) {
+      car.x = x - Math.cos(car.angle) * far
+      car.y = y - Math.sin(car.angle) * far
+      way.go(-far)
+      this.plan(trip)
+      does = trip.free === Infinity || !!trip.meets
+      way.go(far)
+    }
     Object.assign(car, { x, y })
-    way.go(BACK)
     this.plan(trip)
-    return does
+    // One step more than it needs, which the loop has added already.
+    return does ? far : 0
   }
 
   /** Goes back a bit; who stands behind it in the queue does the same. */

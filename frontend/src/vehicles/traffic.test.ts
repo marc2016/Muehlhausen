@@ -351,24 +351,37 @@ test('cars from both sides get past a burst pipe', () => {
   expect(longest).toBeLessThan(40)
 })
 
-test('a car goes back when a pipe bursts right in front of it', () => {
-  const all = village(),
-    { fleet, traffic } = all,
-    car = straight(all)
-  for (const other of traffic.cars) if (other !== car) fleet.dismiss(other)
-  car.speed = 0
-  const from = { x: car.x, y: car.y },
-    u = Math.cos(car.angle),
-    v = Math.sin(car.angle),
-    hole = burst(car, (car.size.length / 2 + 16) / M),
-    along = () => (car.x - from.x) * u + (car.y - from.y) * v
-  let least = 0
-  for (let i = 0; i < 60 * 25 && along() < 90; i++) {
-    traffic.update(1 / 60, null, [], { x: 0, y: 0, w: 1, h: 1 }, 1, undefined, [
-      hole as never,
-    ])
-    least = Math.min(least, along())
+test('cars of every kind go back when a pipe bursts right in front of them', () => {
+  const view = { x: 0, y: 0, w: SIZE * M, h: SIZE * M },
+    kinds = new Set<string>(),
+    // Which of the spare cars comes is drawn with this.
+    draw = vi.spyOn(Math, 'random')
+  for (let n = 0; n < 24; n++) {
+    draw.mockReturnValue((n + 0.5) / 24)
+    const all = village(),
+      { fleet, traffic } = all,
+      car = straight(all)
+    if (kinds.has(car.kind)) continue
+    kinds.add(car.kind)
+    for (const other of traffic.cars) if (other !== car) fleet.dismiss(other)
+    car.speed = 0
+    const from = { x: car.x, y: car.y },
+      u = Math.cos(car.angle),
+      v = Math.sin(car.angle),
+      hole = burst(car, (car.size.length / 2 + 16) / M),
+      along = () => (car.x - from.x) * u + (car.y - from.y) * v
+    let least = 0,
+      near = Infinity
+    for (let i = 0; i < 60 * 25 && along() < 90; i++) {
+      traffic.update(1 / 60, null, [], view, 1, undefined, [hole as never])
+      least = Math.min(least, along())
+      near = Math.min(near, distance(car, car.size, hole.x, hole.y))
+    }
+    expect(least, car.kind).toBeLessThan(-20)
+    expect(near, car.kind).toBeGreaterThan(8)
+    expect(along(), car.kind).toBeGreaterThanOrEqual(90)
+    expect(along(), car.kind).toBeLessThan(200)
   }
-  expect(least).toBeLessThan(-20)
-  expect(along()).toBeGreaterThanOrEqual(90)
+  draw.mockRestore()
+  expect(kinds.size).toBeGreaterThan(8)
 })
