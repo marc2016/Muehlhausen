@@ -108,7 +108,7 @@ export const DECORATIONS: Record<string, Decoration> = {
   garden_snowman: {
     when: 'snow',
     draw: (_, __, sort) => snowman(sort),
-    solid: [9, 6],
+    solid: [5, 3],
   },
   igloo: { when: 'snow', draw: () => art.igloo(), solid: [19, 14] },
   ice_light: {
@@ -315,7 +315,7 @@ const GROUPS: [share: number, group: Group][] = [
 
 /** So far around the middle of a thing its picture reaches, and above its foot, in units. */
 const SIZES: Record<string, readonly [half: number, high: number]> = {
-  garden_snowman: [20, 54],
+  garden_snowman: [11, 25],
   igloo: [24, 30],
   light_sleigh: [22, 31],
   light_deer: [18, 38],

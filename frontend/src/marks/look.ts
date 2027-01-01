@@ -123,21 +123,21 @@ export const pile = (sort: number) =>
     return c
   })
 
-/** A snowman with a scarf in one of three colours. */
+/** A snowman with a scarf in one of three colours, a little smaller than an adult. */
 export const snowman = (sort: number) =>
   once('snowman' + sort, () => {
-    const [c, g] = mk(42, 56),
+    const [c, g] = mk(22, 26),
       scarf = ['#d9483a', '#3f82d0', '#4a9a4a'][sort % 3]
-    disc(g, 23, 53, 14, 3, 'rgba(48,66,108,.26)')
+    disc(g, 12, 24, 7, 1.5, 'rgba(48,66,108,.26)')
     put(
       g,
-      edged(40, 54, (g) => {
-        const x = 19.5,
-          y = 52.5
+      edged(20, 24, (g) => {
+        const x = 9.5,
+          y = 23
         for (const [up, r] of [
-          [9, 11],
-          [24, 8],
-          [36, 6],
+          [4.5, 5],
+          [11, 3.5],
+          [16, 3],
         ])
           for (let v = -r; v < r; v += 0.5) {
             const q = Math.sqrt(r * r - v * v)
@@ -154,20 +154,17 @@ export const snowman = (sort: number) =>
               )
             }
           }
-        R(g, x - 7, y - 42, 14, 1.5, COAL)
-        R(g, x - 4.5, y - 51, 9, 9, COAL)
-        R(g, x - 4.5, y - 44.5, 9, 1.5, scarf)
-        for (const u of [-3, 2]) R(g, x + u, y - 38, 1.5, 1.5, COAL)
-        R(g, x, y - 36, 7, 1.5, '#f08a2a')
-        R(g, x, y - 34.5, 4, 0.5, '#c06018')
-        R(g, x - 6, y - 32, 12, 2.5, scarf)
-        R(g, x + 2, y - 31, 3, 8, scarf)
-        R(g, x + 2, y - 24.5, 3, 1, '#ffd24a')
-        for (const v of [26, 21, 13]) R(g, x - 0.5, y - v, 1.5, 1.5, COAL)
-        line(g, x - 7, y - 25, x - 17, y - 32, 1, TWIG)
-        line(g, x - 14, y - 30, x - 15, y - 35, 0.5, TWIG)
-        line(g, x + 7, y - 25, x + 17, y - 30, 1, TWIG)
-        line(g, x + 14, y - 28.5, x + 18, y - 26, 0.5, TWIG)
+        R(g, x - 3.5, y - 18.5, 7.5, 1, COAL)
+        R(g, x - 2, y - 22.5, 4.5, 4, COAL)
+        R(g, x - 2, y - 19.5, 4.5, 1, scarf)
+        for (const u of [-1.5, 1]) R(g, x + u, y - 17, 1, 1, COAL)
+        R(g, x, y - 15.5, 3.5, 1, '#f08a2a')
+        R(g, x - 3, y - 14, 6.5, 1.5, scarf)
+        R(g, x + 1, y - 13.5, 1.5, 4, scarf)
+        R(g, x + 1, y - 10, 1.5, 0.5, '#ffd24a')
+        for (const v of [11, 8.5, 5.5]) R(g, x - 0.5, y - v, 1, 1, COAL)
+        line(g, x - 3, y - 11.5, x - 8, y - 15, 0.5, TWIG)
+        line(g, x + 3, y - 11.5, x + 8, y - 14, 0.5, TWIG)
       }),
       0,
       0,
