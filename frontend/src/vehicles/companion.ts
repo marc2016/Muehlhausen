@@ -1,9 +1,5 @@
 import { MATERIALS, type Model, type Tones } from './model'
-
-/** What a person behind the glass or in an open car is made of. */
-const PERSON = ['skin', 'hair', 'shirt', 'helmet']
-/** The same for the second person in a vehicle. */
-const second = (material: string) => `${material}2`
+import { PERSON, second } from './windows'
 
 /** What else is seen of somebody in a boat. */
 const REST = ['locks', 'crown', 'jeans', 'scarf', 'shoe']

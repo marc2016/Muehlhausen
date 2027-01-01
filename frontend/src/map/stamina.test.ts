@@ -27,6 +27,14 @@ test('a sprint ends when the stamina is used up, and needs a rest', () => {
   expect(stamina.level).toBe(1)
 })
 
+test('hungry, a sprint lasts half as long, also right after a rest', () => {
+  const stamina = new Stamina()
+  stamina.hungry = true
+  expect(run(stamina, 4, { key: true })).toBeCloseTo(3, 1)
+  stamina.rest(30)
+  expect(run(stamina, 7, { key: true })).toBeCloseTo(6, 1)
+})
+
 test('standing still uses nothing up', () => {
   const stamina = new Stamina()
   expect(run(stamina, 3, { moving: false, key: true })).toBe(0)

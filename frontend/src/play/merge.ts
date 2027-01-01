@@ -3,6 +3,7 @@ import { type CampSaved, MOST_WOOD, newCamp } from '../camp/camp'
 import { type Game, LATEST_GULLIES, MOST_WORMS } from './game'
 import type { Carrier } from './freight'
 import { GOODS, newShop, type ShopSaved } from './goods'
+import { EMPTY } from './hunger'
 import { rocketsOf } from './rockets'
 
 /**
@@ -93,6 +94,19 @@ function mergeRockets({
     theirs: all(theirs),
     base: base === null ? null : all(base),
   })
+}
+
+/** Time passed and food eaten on either device both count. */
+function mergeHunger({
+  mine,
+  theirs,
+  base,
+}: Copies<number | undefined>): number | undefined {
+  if (mine === undefined || theirs === undefined) return mine ?? theirs
+  return Math.min(
+    EMPTY,
+    count({ mine, theirs, base: base === null ? null : (base ?? 0) }),
+  )
 }
 
 function mergeErrands(
@@ -380,6 +394,7 @@ const RULES: Rules = {
       ? [...new Set([...(theirs ?? []), ...(mine ?? [])])]
       : undefined,
   patch: mergePatch,
+  hunger: mergeHunger,
   sober: ({ mine, theirs }) =>
     mine === undefined ? theirs : Math.max(mine, theirs ?? 0),
 }

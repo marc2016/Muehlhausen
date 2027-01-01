@@ -816,8 +816,6 @@ export class GameMap {
           shop_board: [0.8, 0.6],
           feed_silo: [1.4, 1.4],
           calf_hutch: [1, 1.2],
-          wrapped_bales: [2.4, 1.4],
-          straw_bales: [2, 1.2],
           water_tank: [1.2, 1],
           milk_cans: [1, 0.6],
           pallets: [1.4, 1],
@@ -3680,9 +3678,16 @@ export class GameMap {
   sportsCounter(
     kind: 'sports_kiosk' | 'sports_booth',
   ): { x: number; y: number } | null {
-    const at = this.world.things.find(([one]) => one === kind)
-    return at ? { x: at[1] * M, y: at[2] * M } : null
+    // Asked in every frame, and there are tens of thousands of things.
+    let known = this.counters.get(kind)
+    if (known === undefined) {
+      const at = this.world.things.find(([one]) => one === kind)
+      known = at ? { x: at[1] * M, y: at[2] * M } : null
+      this.counters.set(kind, known)
+    }
+    return known
   }
+  private readonly counters = new Map<string, { x: number; y: number } | null>()
   /** The door at which pizza is sold. */
   get pizzeria(): { x: number; y: number } | null {
     const b = this.world.buildings.find((one) => one.pizzeria)

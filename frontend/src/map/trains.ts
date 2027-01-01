@@ -248,7 +248,9 @@ export class Track {
       const dx = x - p.x,
         dy = y - p.y,
         along = Math.max(0, Math.min(p.long, dx * p.u + dy * p.v)),
-        far = Math.hypot(dx - along * p.u, dy - along * p.v)
+        u = dx - along * p.u,
+        v = dy - along * p.v,
+        far = u * u + v * v
       if (far >= least) continue
       least = far
       best = {
@@ -258,7 +260,7 @@ export class Track {
         v: p.v,
       }
     }
-    return { ...best, far: least }
+    return { ...best, far: Math.sqrt(least) }
   }
 }
 
@@ -275,8 +277,13 @@ export function pace(long: number, stops: number): number {
  * Is the place surely further than `reach` from the train, measured along its
  * track? As the crow flies it is never further than along the track.
  */
-const away = (run: Running, x: number, y: number, reach: number) =>
-  Math.hypot(x - run.x, y - run.y) > run.train.long + reach
+const away = (run: Running, x: number, y: number, reach: number) => {
+  // Asked for every vehicle in every frame, so without a root.
+  const dx = x - run.x,
+    dy = y - run.y,
+    far = run.train.long + reach
+  return dx * dx + dy * dy > far * far
+}
 
 /** A train on its way; `head` is its front, along the track. */
 interface Running {

@@ -62,6 +62,7 @@ import {
 } from './gear/effects'
 import { carrying, FEET, icon, tipOf } from './gear/look'
 import { copy, SHOWN } from './gear/panel'
+import { isHungry } from './play/hunger'
 import { FEED, isFood, SNACKS } from './play/pantry'
 import { runApp } from './phone/apps'
 import { news } from './phone/news'
@@ -101,6 +102,7 @@ import { Clearing } from './map/clearing'
 import { Horses } from './map/horses'
 import { Barrows, RAKED } from './vehicles/barrows'
 import { Cargo } from './vehicles/cargo'
+import { FOR_LOADERS } from './vehicles/wares'
 import { type Deed as Loading, Freighter } from './vehicles/freight'
 import { Life, SAID } from './map/life'
 import { minuteOf } from './map/lights'
@@ -929,6 +931,7 @@ export class MapScene extends Scene {
       others: () => this.campsOfOthers(),
       night: () => this.moment.night > 0.5,
       rest: (seconds) => this.stamina.rest(seconds),
+      dine: (dish) => this.play.dine(dish),
       holding: () => held.a,
       beer: {
         brew: () => brewing.choose('camp'),
@@ -1058,6 +1061,9 @@ export class MapScene extends Scene {
       sound: (effect, volume) => sound.effect(effect, volume),
       season: () => this.moment.season,
       net: this.life.net,
+      extra: FOR_LOADERS,
+      bales: this.fields.bales,
+      harvest: this.harvest,
     })
     this.trains = new Trains(this.map)
     this.highway = new Highway(this.map, (time) => {
@@ -1376,6 +1382,7 @@ export class MapScene extends Scene {
       this.gear.look(x, y, Math.min(0.1, delta / 1000))
       x = y = 0
     }
+    this.live(Math.min(0.1, delta / 1000))
     const pace = this.stamina.update(
       Math.min(0.1, delta / 1000),
       !this.fleet.ridden && !this.trip && !this.sitting && moves(x, y),
@@ -3252,6 +3259,8 @@ export class MapScene extends Scene {
         })
     for (const deed of this.cargo.deeds())
       list.push({ ...deed, key: 'F', button: 'L1' })
+    const { arm } = this.cargo
+    if (arm) list.push({ ...arm, key: 'G', button: 'A' })
     if (fleet.walkable)
       list.push({
         label: 'Nach hinten',
@@ -4788,6 +4797,8 @@ export class MapScene extends Scene {
             sweeper: ' Langsam über verstopfte Gullys fahren',
             forklift:
               ' Fahr an eine Palette heran und halte. L1: anheben, abstellen und stapeln',
+            telehandler:
+              ' Fahr an Ballen, Paletten oder einen Anhänger heran und halte. L1: anheben, stapeln, auf- und abladen. A: Arm heben und senken',
             heavyForklift:
               ' Fahr an die lange Seite eines Containers. L1: anheben, abstellen und stapeln',
           }
@@ -4798,7 +4809,8 @@ export class MapScene extends Scene {
               '. F: Gerät an- und abhängen, rückwärts heranfahren. G: senken',
             chopper: '. G: Vorsatz heben und senken. H: hupen',
             beet: '. G: Vorsatz heben und senken. H: hupen',
-            telehandler: '. H: hupen',
+            telehandler:
+              '. Fahr an Ballen, Paletten oder einen Anhänger heran und halte. F: anheben, stapeln, auf- und abladen. G: Arm heben und senken. H: hupen',
             forklift:
               '. Fahr an eine Palette heran und halte. F: anheben, abstellen und stapeln',
             heavyForklift:
@@ -5018,6 +5030,7 @@ export class MapScene extends Scene {
       ...place,
       night: this.moment.night > 0.5,
       stamina: this.stamina,
+      live: (seconds) => this.live(seconds),
       offer,
       press: (event) => void this.hud!.press(event),
       shop: this.play,
@@ -5372,6 +5385,12 @@ export class MapScene extends Scene {
   /** How much lower the head of somebody is who swims, in units. */
   private sunk({ x, y }: Walker, look: Look) {
     return sunkOf(look, depthAt(this.map, x, y))
+  }
+
+  /** Time passes, and the player gets hungry. */
+  private live(seconds: number) {
+    this.hud!.hunger(this.play.live(seconds))
+    this.stamina.hungry = isHungry(this.play.game)
   }
 
   /** Above the head, so that it takes no room from the displays on phones. */

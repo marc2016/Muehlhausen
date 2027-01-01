@@ -54,7 +54,7 @@ import {
   GIANT,
   giant,
   TELEHANDLER,
-  telehandler,
+  TELE_FORK,
 } from './harvesters'
 import {
   BALER,
@@ -120,6 +120,7 @@ import {
   SMALL_FORK,
 } from './forklift'
 import type { Model, Tones } from './model'
+import { LOADED_TONES } from './wares'
 import { COPTER, type Craft, HELICOPTER, helicopter } from './helicopter'
 import { SLEIGH, SLEIGH_CRAFT } from './sleigh'
 import {
@@ -592,7 +593,7 @@ export const KINDS = {
   flatTrailer: {
     size: FLAT_TRAILER,
     ...carrier(FLAT_PLACES.length, flatTrailer),
-    colours: [{ ...FOREST, ...GOODS_TONES }],
+    colours: [{ ...FOREST, ...GOODS_TONES, ...LOADED_TONES }],
   },
   rampTrailer: {
     size: RAMP_TRAILER,
@@ -733,13 +734,9 @@ export const KINDS = {
     work: { job: 'lift', at: 38, wide: 36 },
     colours: [farm('#ee6a4a', '#c8402c', '#8f2a20', CREAM)],
   },
-  telehandler: {
-    size: TELEHANDLER,
-    empty: telehandler(false),
-    driven: [telehandler(true)],
-    single: true,
-    colours: [farm('#ffe07a', '#f0bc30', '#b88618', CREAM)],
-  },
+  telehandler: lifter(TELEHANDLER, TELE_FORK, [
+    farm('#ffe07a', '#f0bc30', '#b88618', CREAM),
+  ]),
   bus: {
     size: BUS,
     empty: bus(false),

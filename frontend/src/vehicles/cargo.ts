@@ -1,17 +1,22 @@
+import type { Bale, Crop } from '../farm/fields'
 import type { SeasonName } from '../map/art'
 import { type GameMap, type Item, M } from '../map/map'
 import type { Marks } from '../marks/marks'
 import type { FreightNews } from '../online/connection'
 import type { Effect } from '../sound/effects'
-import { covers, place, rim, wrap } from './drive'
+import { covers, distance, place, rim, wrap } from './drive'
 import type { Fleet } from './fleet'
+import type { Fork } from './forklift'
 import { type Kind, KINDS } from './kinds'
 import { HEADINGS, paint, type Picture, prepare } from './model'
+import { isPallet, PALLET, PALLET_PLACES } from './opentrailer'
 import type { Vehicle } from './parked'
 import {
+  alike,
   angleOf,
   cargoOf,
   cargoSort,
+  isBale,
   isContainer,
   LEVELS,
   measure,
@@ -20,6 +25,7 @@ import {
   turnOf,
   TURNS,
   wareModel,
+  WARES,
   wareTones,
 } from './wares'
 
@@ -35,6 +41,16 @@ export interface Depot {
   season(): SeasonName
   /** The streets and lanes, as their corners and where to go from each. */
   net: readonly (Point & { next: readonly Point[] })[]
+  /** What can be lifted besides the things of the map, in the same form. */
+  extra?: readonly [string, number, number][]
+  /** The bales that were just pressed on the fields. */
+  bales: Bale[]
+  /** The trailers for bales. */
+  harvest: {
+    takesBale(v: Vehicle, crop: Crop): boolean
+    baleOn(v: Vehicle): Crop | undefined
+    moveBale(v: Vehicle, crop: Crop, by: 1 | -1): void
+  }
 }
 
 /** A piece with its place among those that stand on each other now. */
@@ -44,12 +60,16 @@ export interface Stood extends Piece {
   top: boolean
   /** Is it one of the first ones, at its first place? */
   first: boolean
+  /** It still lies on the field where it was pressed. */
+  loose?: Bale
 }
 
 /** What a forklift of the player holds: a ware counted from 1, and the steps of its fork. */
 interface Held {
   load: number
   up: number
+  /** The player has raised the arm. */
+  high?: boolean
 }
 
 /** The fork takes what is so close to its middle, and goes up for what is so far ahead. */
@@ -73,6 +93,32 @@ const LOADS = 2
 const LANE = 4.5 * M
 /** From this angle on a container would be taken at its end. */
 const ASKEW = 0.9
+/** The fork is above a trailer, and gets ready for it from so far away. */
+const ABOVE = 8
+const NEAR = 26
+/** The bed of a trailer is so many steps high. */
+const BED = 2
+/** Bales that lie closer than this to a fork are what somebody else has just lifted. */
+const SAME_BALE = 30
+
+const BALE_OF = {
+  straw: WARES.indexOf('bale_straw'),
+  grass: WARES.indexOf('bale_hay'),
+}
+const cropOf = (ware: number): Bale['crop'] | undefined =>
+  ware === BALE_OF.straw
+    ? 'straw'
+    : ware === BALE_OF.grass
+      ? 'grass'
+      : undefined
+/** Can a fork lift this at all? */
+const lifts = (fork: Fork, ware: number) =>
+  isContainer(ware)
+    ? !!fork.containers
+    : isBale(ware)
+      ? !!fork.bales
+      : !fork.containers
+const highest = (fork: Fork) => fork.top ?? LEVELS * PER_LEVEL
 
 const forkOf = (v: Vehicle) => (KINDS[v.kind] as Kind).fork
 const nameOf = ({ x, y, level, ware }: Piece) => `${x},${y},${level},${ware}`
@@ -116,7 +162,7 @@ export class Cargo {
 
   constructor(depot: Depot) {
     this.depot = depot
-    this.first = stock(depot.map.world.things)
+    this.first = stock([...depot.map.world.things, ...(depot.extra ?? [])])
     this.arrange(Date.now())
     depot.map.cargo = (x, y) => this.blocked(x, y)
   }
@@ -260,12 +306,14 @@ export class Cargo {
     fleet.vehicles.forEach((v, n) => {
       if (!forkOf(v)) return
       const held = this.held.get(v),
-        told = theirs.get(n)
+        told = theirs.get(n),
+        before = v.piles?.[0]
       v.piles = held
         ? [held.load, Math.round(held.up)]
         : told
-          ? [told[0] ?? 0, Math.min(told[1] ?? 0, LEVELS * PER_LEVEL)]
+          ? [told[0] ?? 0, Math.min(told[1] ?? 0, highest(forkOf(v)!))]
           : []
+      if (told?.[0] && told[0] !== before) this.fetched(v, told[0] - 1)
     })
   }
 
@@ -274,13 +322,25 @@ export class Cargo {
     return !this.held.has(v) && !!v.piles?.[0]
   }
 
+  /** Another player has lifted a bale from a field; it is gone there in this game too. */
+  private fetched(v: Vehicle, ware: number) {
+    const { bales } = this.depot,
+      [x, y] = place(v, forkOf(v)!.at, 0),
+      i = bales.findIndex(
+        (bale) =>
+          cropOf(ware) === bale.crop &&
+          Math.hypot(bale.x - x, bale.y - y) < SAME_BALE,
+      )
+    if (i >= 0) bales.splice(i, 1)
+  }
+
   /** What stands in front of a fork, if it can be lifted or built upon. */
   private ahead(v: Vehicle, far: number): Stood | undefined {
     const fork = forkOf(v)!
     let best: Stood | undefined,
       least = Infinity
-    for (const piece of this.pieces) {
-      if (!piece.top || isContainer(piece.ware) !== !!fork.containers) continue
+    for (const piece of [...this.pieces, ...this.loose(fork)]) {
+      if (!piece.top || !lifts(fork, piece.ware)) continue
       const dx = piece.x - v.x,
         dy = piece.y - v.y
       if (Math.abs(dx) + Math.abs(dy) > 140) continue
@@ -297,20 +357,126 @@ export class Cargo {
     return best
   }
 
-  private stackable(v: Vehicle, { rank, level }: Stood) {
-    return rank + 1 < forkOf(v)!.levels && level + 1 < LEVELS
+  /** The bales on the fields as pieces, for a fork that takes them. */
+  private loose(fork: Fork): Stood[] {
+    if (!fork.bales) return []
+    return this.depot.bales.map((bale) => ({
+      ware: BALE_OF[bale.crop],
+      x: Math.round(bale.x),
+      y: Math.round(bale.y),
+      // It was rolled across the way of the baler.
+      turn: turnOf(bale.angle + Math.PI / 2),
+      level: 0,
+      rank: 0,
+      top: true,
+      first: false,
+      loose: bale,
+    }))
+  }
+
+  private stackable(v: Vehicle, load: number, { ware, rank, level }: Stood) {
+    return (
+      alike(load - 1, ware) &&
+      rank + 1 < forkOf(v)!.levels &&
+      level + 1 < LEVELS
+    )
+  }
+
+  /** The trailer that stands still below the fork or close to it. */
+  private trailer(v: Vehicle, far: number): Vehicle | undefined {
+    const fork = forkOf(v)!,
+      { fleet } = this.depot
+    if (fork.containers || fork.levels === 1) return undefined
+    const [x, y] = place(v, fork.at, 0)
+    return fleet.vehicles.find(
+      (one) =>
+        (one.kind === 'bales' || one.kind === 'flatTrailer') &&
+        distance(one, one.size, x, y) < far &&
+        !fleet.moved(one),
+    )
+  }
+
+  /** Can this be put on that trailer? */
+  private fitsOn(trailer: Vehicle, ware: number) {
+    if (trailer.kind === 'bales') {
+      const crop = cropOf(ware)
+      return !!crop && this.depot.harvest.takesBale(trailer, crop)
+    }
+    const { piles = [], pallets = [] } = trailer,
+      there = Math.max(pallets.length, piles.filter(isPallet).length)
+    return piles.every(isPallet) && there < PALLET_PLACES.length
+  }
+
+  /** What the fork can take from a trailer, or undefined. */
+  private lastOn(v: Vehicle, trailer: Vehicle): number | undefined {
+    const crop = this.depot.harvest.baleOn(trailer),
+      ware =
+        crop === 'straw' || crop === 'grass'
+          ? BALE_OF[crop]
+          : trailer.pallets?.at(-1)
+    return ware !== undefined && lifts(forkOf(v)!, ware) ? ware : undefined
+  }
+
+  private load(held: Held, trailer: Vehicle) {
+    const ware = held.load - 1,
+      { harvest, sound } = this.depot
+    if (trailer.kind === 'bales') harvest.moveBale(trailer, cropOf(ware)!, 1)
+    else trailer.pallets = [...(trailer.pallets ?? []), ware]
+    held.load = 0
+    sound('wood')
+  }
+
+  private unload(held: Held, trailer: Vehicle, ware: number) {
+    if (this.busy()) return
+    if (trailer.kind === 'bales')
+      this.depot.harvest.moveBale(trailer, cropOf(ware)!, -1)
+    else trailer.pallets = trailer.pallets!.slice(0, -1)
+    held.load = ware + 1
+    this.depot.sound('couple')
+  }
+
+  /** The server hears of a few loads only. Says so if there are too many. */
+  private busy() {
+    if ([...this.held.values()].filter(({ load }) => load).length < LOADS)
+      return false
+    this.depot.say('Deine anderen Stapler tragen noch etwas. Lade sie erst ab.')
+    return true
+  }
+
+  /** Raises the arm of a telescopic loader all the way, and lowers it again. */
+  get arm(): { label: string; run(): void } | null {
+    const v = this.depot.fleet.driven,
+      held = v && this.held.get(v)
+    if (!held || !forkOf(v)!.top) return null
+    return {
+      label: held.high ? 'Arm senken' : 'Arm heben',
+      run: () => {
+        held.high = !held.high
+        this.depot.sound('couple')
+      },
+    }
   }
 
   /** How high the fork wants to be, in steps. */
-  private goal(v: Vehicle, { load }: Held): number {
-    const low = load ? CARRY : 0
-    if (v !== this.depot.fleet.driven) return low
+  private goal(v: Vehicle, held: Held): number {
+    const { load } = held,
+      low = load ? CARRY : 0
+    if (v !== this.depot.fleet.driven) {
+      held.high = false
+      return low
+    }
     const fork = forkOf(v)!
+    if (held.high) return highest(fork)
     if (fork.levels === 1) return low
+    const trailer = this.trailer(v, NEAR)
+    if (trailer && load && this.fitsOn(trailer, load - 1)) return BED + CARRY
+    if (trailer && !load && this.lastOn(v, trailer) !== undefined) return BED
     const piece = this.ahead(v, AHEAD)
     if (!piece) return low
     if (!load) return piece.rank * PER_LEVEL
-    return this.stackable(v, piece) ? (piece.rank + 1) * PER_LEVEL + CARRY : low
+    return this.stackable(v, load, piece)
+      ? (piece.rank + 1) * PER_LEVEL + CARRY
+      : low
   }
 
   /** What the driven forklift can do here. */
@@ -318,27 +484,41 @@ export class Cargo {
     const { fleet } = this.depot,
       v = fleet.driven,
       held = v && this.held.get(v)
-    if (!held || Math.abs(v.speed) > STILL) return []
+    if (!held || held.high || Math.abs(v.speed) > STILL) return []
     // First the fork has to be there.
     const ready = Math.abs(held.up - this.goal(v, held)) < 0.6,
+      trailer = this.trailer(v, ABOVE),
       piece = this.ahead(v, REACH)
+    if (trailer && held.load && this.fitsOn(trailer, held.load - 1))
+      return ready
+        ? [{ label: 'Aufladen', run: () => this.load(held, trailer) }]
+        : []
+    if (trailer && !held.load) {
+      const ware = this.lastOn(v, trailer)
+      if (ware !== undefined)
+        return ready
+          ? [{ label: 'Abladen', run: () => this.unload(held, trailer, ware) }]
+          : []
+    }
     if (!held.load) {
       if (!piece || !ready || piece.rank >= forkOf(v)!.levels) return []
       return [{ label: 'Anheben', run: () => this.lift(v, held, piece) }]
     }
     if (piece) {
-      if (!this.stackable(v, piece) || !ready) return []
+      if (!this.stackable(v, held.load, piece) || !ready) return []
       return [
         {
           label: 'Stapeln',
-          run: () =>
+          run: () => {
+            if (piece.loose) this.settle(piece, piece.loose)
             this.drop(held, {
               ware: held.load - 1,
               x: piece.x,
               y: piece.y,
               turn: piece.turn,
               level: piece.level + 1,
-            }),
+            })
+          },
         },
       ]
     }
@@ -346,15 +526,20 @@ export class Cargo {
   }
 
   private lift(v: Vehicle, held: Held, piece: Stood) {
-    const { marks, sound, say } = this.depot
+    const { marks, sound, say, bales } = this.depot
     if (isContainer(piece.ware)) {
       const askew = Math.abs(wrap((v.angle - angleOf(piece)) * 2)) / 2
       if (askew > ASKEW)
         return say('Fahr von der langen Seite an den Container heran.')
     }
-    const others = [...this.held].filter(([, { load }]) => load)
-    if (others.length >= LOADS)
-      return say('Deine anderen Stapler tragen noch etwas. Lade sie erst ab.')
+    if (this.busy()) return
+    if (piece.loose) {
+      const i = bales.indexOf(piece.loose)
+      if (i < 0) return
+      bales.splice(i, 1)
+      held.load = piece.ware + 1
+      return sound('couple')
+    }
     this.gone.set(`${piece.first},${nameOf(piece)}`, Date.now() + WAIT)
     this.set.delete(nameOf(piece))
     if (piece.first) marks.add('lifted', piece.x, piece.y, piece.level)
@@ -362,6 +547,14 @@ export class Cargo {
     held.load = piece.ware + 1
     sound('couple')
     this.version = -1
+  }
+
+  /** A bale of the field stays where it is from now on, as another one comes onto it. */
+  private settle({ ware, x, y, turn, level }: Stood, bale: Bale) {
+    const { bales } = this.depot,
+      i = bales.indexOf(bale)
+    if (i >= 0) bales.splice(i, 1)
+    this.stand({ ware, x, y, turn, level })
   }
 
   /** Sets the load down on the ground in front. */
@@ -377,6 +570,8 @@ export class Cargo {
       },
       { length, width } = measure(piece.ware),
       n = Math.ceil(width / M)
+    if (this.trailer(v, ABOVE))
+      return say('Dafür ist auf diesem Anhänger kein Platz.')
     // Also in its middle, where a post may stand.
     for (let i = 0; i <= n; i++)
       for (const along of [-0.5, 0, 0.5]) {
@@ -403,28 +598,35 @@ export class Cargo {
   }
 
   private drop(held: Held, piece: Piece) {
-    const { marks, sound } = this.depot,
-      name = nameOf(piece)
+    this.stand(piece)
+    held.load = 0
+    this.depot.sound('wood')
+  }
+
+  /** From now on it stands there for everybody. */
+  private stand(piece: Piece) {
+    const name = nameOf(piece)
     this.gone.delete(`false,${name}`)
     this.set.set(name, { piece, until: Date.now() + WAIT })
-    marks.add('cargo', piece.x, piece.y, cargoSort(piece))
-    held.load = 0
-    sound('wood')
+    this.depot.marks.add('cargo', piece.x, piece.y, cargoSort(piece))
     this.version = -1
   }
 
-  /** What the others have to know of the forks. */
+  /** What the others have to know of the forks, and of what they put on trailers. */
   get news(): NonNullable<FreightNews['loads']> {
-    return [...this.held].flatMap(([v, { load, up }]) =>
-      load || Math.round(up)
-        ? [
-            {
-              trailer: this.depot.fleet.vehicles.indexOf(v),
-              piles: [load, Math.round(up)],
-            },
-          ]
-        : [],
-    )
+    const { vehicles } = this.depot.fleet
+    return [
+      ...[...this.held].flatMap(([v, { load, up }]) =>
+        load || Math.round(up)
+          ? [{ trailer: vehicles.indexOf(v), piles: [load, Math.round(up)] }]
+          : [],
+      ),
+      ...vehicles.flatMap(({ pallets }, trailer) =>
+        pallets?.length
+          ? [{ trailer, piles: pallets.map((ware) => PALLET + ware) }]
+          : [],
+      ),
+    ]
   }
 
   /** What is seen of them, as long as there is time until `until` for new pictures. */

@@ -45,6 +45,8 @@ EU-DEM, SRTM.</sub>
   leaves, snow or dung away, or give a friend a ride.
 - **Drive a forklift.** In the industrial estate you lift pallets and containers, carry them around
   and stack them up to three high.
+- **Work with the telescopic loader.** Its arm lifts bales and pallets, stacks them and loads them onto
+  trailers.
 - **Go out in a boat.** Tow a motorboat or a dinghy to the water, launch it and take a friend
   along. In winter the boats stand on land under a cover.
 - **Play together.** Players see each other, their vehicles and their work in the fields.

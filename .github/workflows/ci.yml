@@ -82,8 +82,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The tests run one after the other, so each half gets a machine of its own.
-        part: [1, 2]
+        # The tests run one after the other, so each part gets a machine of its own.
+        part: [1, 2, 3]
     defaults:
       run:
         working-directory: frontend
@@ -104,7 +104,7 @@ jobs:
       - name: Start the game in the browser
         env:
           SPEED_WARN_ONLY: ${{ github.event_name == 'push' }}
-        run: npm run test:browser -- --shard=${{ matrix.part }}/2
+        run: npm run test:browser -- --shard=${{ matrix.part }}/3
       - name: Keep the pictures of a failure
         if: failure()
         uses: actions/upload-artifact@v4

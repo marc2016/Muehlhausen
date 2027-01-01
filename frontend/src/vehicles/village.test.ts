@@ -35,6 +35,7 @@ test('everything that has a place of its own finds room on the real map', () => 
       ...(['tow', 'bus', 'fire', 'lorry', 'dumper', 'unit'] as const),
       'landau',
       'giant',
+      'telehandler',
       'baler',
       'taxi',
       'taxiVan',
@@ -42,7 +43,7 @@ test('everything that has a place of its own finds room on the real map', () => 
     once: KindName[] = [
       ...(['police', 'policeVan', 'ambulance', 'doctor'] as const),
       ...(['policeHelicopter', 'rescueHelicopter'] as const),
-      ...(['chopper', 'beet', 'telehandler', 'plough'] as const),
+      ...(['chopper', 'beet', 'plough'] as const),
       ...(['harrow', 'drill', 'sprayer', 'slurry', 'spreader'] as const),
       ...(['alcove', 'sleek', 'liner'] as const),
       ...(['mower', 'rake', 'wagon'] as const),

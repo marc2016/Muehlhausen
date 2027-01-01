@@ -92,13 +92,24 @@ export interface Stop {
 
 /** The houses that can be reached from a lane without a detour, in its order. */
 export function stopsOn(map: GameMap, lane: Lane): Stop[] {
-  const out: Stop[] = []
+  const out: Stop[] = [],
+    xs = lane.points.map(({ x }) => x),
+    ys = lane.points.map(({ y }) => y),
+    // `Math.min(...xs)` would put thousands of numbers on the stack.
+    least = (all: number[]) => all.reduce((a, b) => Math.min(a, b), Infinity),
+    most = (all: number[]) => all.reduce((a, b) => Math.max(a, b), -Infinity),
+    west = least(xs) - REACH,
+    east = most(xs) + REACH,
+    north = least(ys) - REACH,
+    south = most(ys) + REACH
   for (const [house, b] of map.world.buildings.entries()) {
     // Behind these is the street; one would walk through the garden.
     if (b.form !== 'haus' || b.back) continue
     const [door] = doorsOf(b)
     if (door === undefined) continue
     const to = { x: b.x * M + door, y: (b.y + b.h) * M + 5 }
+    // Most houses are in another part of the map.
+    if (to.x < west || to.x > east || to.y < north || to.y > south) continue
     let best = -1,
       least = REACH
     // Every fourth point is near enough, about three metres apart.
