@@ -26,6 +26,7 @@ function meadow() {
       openWater: () => false,
       height: () => 0,
       ice: () => false,
+      depthAt: (_: number, y: number) => y,
     } as unknown as GameMap,
     world = {
       car: { x: 12.5, y: 12.5 },
