@@ -268,6 +268,10 @@ class MapTest(unittest.TestCase):
         self.assertGreater(len(served), len(houses) * 0.7)
         decoration = [t for t in world["things"] if t[0] in build_map.DECORATION]
         self.assertEqual(set(build_map.DECORATION), {t[0] for t in decoration})
+        # What stood in the yard of the school is gone in the whole map.
+        left = [t for t in self.map["whole"]["world"]["things"] if t[1] >= 0]
+        bins, decoration = ([t for t in some if t in left] for some in (bins, decoration))
+        self.assertGreater(len(bins) + len(decoration), 500)
         doors = [(b["x"] + d, b["y"] + b["h"]) for b in houses for d in build_map.doors_of(b)]
         for t in bins + decoration:
             half = (wide.get(t[0]) or build_map.DECORATION[t[0]][1]) / 2
