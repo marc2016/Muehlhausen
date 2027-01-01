@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 from shapely import STRtree
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, box
 from shapely.ops import linemerge
 
 from avenues import beside
@@ -76,6 +76,9 @@ def put_up(roads, width_of, free, things, barriers):
         spot = next(((a, b) for _, a, b in around if clear(a, b, 1.5) and all(math.dist((a, b), t[1:3]) > 2.5 for t in new)), None)
         if spot:
             new.append([kind, round(float(spot[0]), 2), round(float(spot[1]), 2)])
+    # The island where the Bruchstraße meets the Heerener Straße
+    make_room(barriers, box(*source["island"]["bare"]))
+    things += source["island"]["things"]
     things += new + [["traffic_light", *light] for light in source["lights"]]
     things += [["direction_sign", *sign["at"], sign["names"]] for sign in source["signs"]]
     things.sort(key=lambda t: (t[2], t[1]))
