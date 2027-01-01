@@ -71,6 +71,9 @@ const CRAFTS: Record<string, { craft: Craft; tool: Tool }> = {
   pipe: { craft: 'plumber', tool: 'wrench' },
 }
 
+/** For the fire brigade a narrow street may be nearer only by this to be the better one. */
+const LADDER = 20 * M
+
 interface Crew {
   name: Helpers
   title: string
@@ -410,7 +413,15 @@ export class HelpCall {
   }
 
   private way(at: Spot, { size }: Vehicle) {
-    return approach(this.village.traffic.roads, at, this.view, size.length)
+    // The ladder is on the engine, so it also takes a narrow street to get near.
+    const narrow = this.crew.name === 'fire' ? LADDER : undefined
+    return approach(
+      this.village.traffic.roads,
+      at,
+      this.view,
+      size.length,
+      narrow,
+    )
   }
 
   private setOut(call: Call) {

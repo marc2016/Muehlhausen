@@ -7,10 +7,11 @@ import { fits } from '../map/player'
 import { place } from './drive'
 import type { Fleet } from './fleet'
 import {
+  type BusLine,
   type BusStop,
   type Call,
   calls,
-  LINE,
+  LINES,
   reached,
   route,
   stopsOf,
@@ -70,9 +71,17 @@ interface Shelter {
   awake: boolean
 }
 
+/** One direction of a line. */
 interface Service {
+  line: BusLine
   way: Corner[]
   calls: Call[]
+}
+
+/** What a bus shows in front, such as "Linie 2" and "nach Uelzen". */
+export interface Sign {
+  line: string
+  goal: string | null
 }
 
 /** The doors are open. */
@@ -131,7 +140,7 @@ class Bus implements Halts {
 const outside = (view: View, { x, y }: Spot) =>
   Math.max(view.x - x, x - view.x - view.w, view.y - y, y - view.y - view.h)
 
-/** The buses of the line, their stops and their passengers. */
+/** The buses of the lines, their stops and their passengers. */
 export class Buses {
   readonly services: Service[] = []
   readonly shelters: Shelter[] = []
@@ -152,7 +161,7 @@ export class Buses {
     traffic: Traffic,
     life: Life,
     random: () => number = Math.random,
-    line = LINE,
+    lines = LINES,
   ) {
     this.map = map
     this.fleet = fleet
@@ -165,26 +174,40 @@ export class Buses {
       .map((car) => new Bus(car))
     const stops = stopsOf(map),
       { roads } = traffic
-    for (const via of stops.length ? [line, [...line].reverse()] : []) {
-      const way = route(roads, via)
-      if (way.length)
-        this.services.push({ way, calls: calls(roads, way, stops) })
-    }
+    for (const line of stops.length ? lines : [])
+      for (const via of line.ways) {
+        const way = route(roads, via)
+        if (way.length)
+          this.services.push({ line, way, calls: calls(roads, way, stops) })
+      }
     for (const { way, calls: list } of this.services)
       for (const { stop, edge } of list)
         if (!this.shelters.some((s) => s.stop === stop))
           this.shelters.push(
             this.shelter(stop, [way[edge], way[(edge + 1) % way.length]]),
           )
-    const mine = this.mine
-    mine.forEach((bus, i) => {
-      const service = this.services[i % 2]
-      if (service)
-        this.start(bus, service, (Math.floor(i / 2) + this.random() / 3) / 2)
+    this.mine.forEach((bus, i) => {
+      const duty = this.duty(i)
+      if (!duty) return
+      const { service, turn } = duty
+      this.start(bus, service, (turn + this.random() / 3) / service.line.buses)
     })
   }
 
-  /** The buses of the line; the others only stand somewhere. */
+  /** Which way the bus with this number drives, and the how manieth of them it is. */
+  private duty(number: number): { service: Service; turn: number } | null {
+    let left = number
+    const { services } = this
+    // First one in each direction of every line, then the second ones, and so on.
+    for (let turn = 0; ; turn++) {
+      const round = services.filter(({ line }) => line.buses > turn)
+      if (!round.length) return null
+      if (left < round.length) return { service: round[left], turn }
+      left -= round.length
+    }
+  }
+
+  /** The buses of the lines; the others only stand somewhere. */
   private get mine() {
     return this.all.filter(({ car }) => this.fleet.buses.includes(car))
   }
@@ -205,11 +228,17 @@ export class Buses {
    * The stop that is nearest to a place, and in how many seconds the next bus is
    * likely to be there; null if none is on its way.
    */
-  next(at: Spot): { stop: BusStop; seconds: number | null } | null {
+  next(at: Spot): {
+    stop: BusStop
+    seconds: number | null
+    /** Which bus that is, such as "Linie 2 zum See". */
+    name: string | null
+  } | null {
     const far = ({ stop }: Shelter) => Math.hypot(stop.x - at.x, stop.y - at.y)
     if (!this.shelters.length) return null
     const { stop } = this.shelters.reduce((a, b) => (far(b) < far(a) ? b : a))
-    let seconds: number | null = null
+    let seconds: number | null = null,
+      name: string | null = null
     for (const bus of this.mine) {
       if (!bus.service || !bus.way || !this.traffic.serves(bus.car)) continue
       const { calls: list } = bus.service,
@@ -218,9 +247,38 @@ export class Buses {
         )
       if (i < 0) continue
       const time = this.until(bus, i)
-      if (seconds === null || time < seconds) seconds = time
+      if (seconds === null || time < seconds) {
+        seconds = time
+        const { line, goal } = this.sign(
+          bus.service,
+          (bus.call + i) % list.length,
+        )
+        name = goal ? `${line} ${goal}` : line
+      }
     }
-    return { stop, seconds }
+    return { stop, seconds, name }
+  }
+
+  /** Which line it is, and where the bus goes when it leaves the stop with this number. */
+  private sign({ line, calls: list }: Service, call: number): Sign {
+    let goal: string | null = null
+    for (let k = 1; k <= list.length && !goal; k++) {
+      const { name } = list[(call + k) % list.length].stop
+      goal = line.towards.find(({ stop }) => stop === name)?.words ?? null
+    }
+    return { line: `Linie ${line.name}`, goal }
+  }
+
+  /** The line and the direction of a bus with a driver. */
+  title(car: Vehicle): Sign | null {
+    const bus = this.all.find((one) => one.car === car)
+    if (!bus?.service?.calls.length || !this.traffic.serves(car)) return null
+    const { length } = bus.service.calls
+    // Between two stops it shows what it showed at the last one.
+    return this.sign(
+      bus.service,
+      bus.opening ? bus.call : (bus.call + length - 1) % length,
+    )
   }
 
   /** In how many seconds a bus is likely to be at the stop after so many others. */
@@ -253,7 +311,7 @@ export class Buses {
         ahead = (i: number, to: number) => (to - at[i] + long) % long,
         next = (i: number) => (i + 1) % list.length
       return {
-        name: '1',
+        name: service.line.name,
         stops: list.map(({ stop }) => stop),
         legs: list.map(({ edge, front }, i) => {
           const { edge: end, front: to } = list[next(i)],
@@ -478,7 +536,7 @@ export class Buses {
   /** Puts a bus back on the line where nobody sees it, away from the others. */
   private resume(bus: Bus, view: View) {
     const service =
-        this.services[this.mine.indexOf(bus) % 2] ?? this.services[0],
+        this.duty(this.mine.indexOf(bus))?.service ?? this.services[0],
       part = this.random(),
       long = whole(service.way)
     let left = part * long
@@ -585,7 +643,9 @@ export class Buses {
     return this.mine.some((other) => {
       if (other === bus || other.service !== bus.service) return false
       const ahead = (other.part - bus.part + 1) % 1
-      return this.fleet.hired.has(other.car) && ahead < 0.25
+      return (
+        this.fleet.hired.has(other.car) && ahead < 0.5 / bus.service!.line.buses
+      )
     })
   }
 

@@ -37,7 +37,7 @@ import estate
 import school
 from area import HEIGHT, HOME, OLD_EAST, SOURCE, VILLAGE, WIDTH, to_tiles
 from avenues import line_up
-from markings import marks, tarred, unlined
+from markings import marks, one_ways, tarred, unlined
 from roadside import planted_islands, put_up
 from closures import close
 from halls import aprons, raise_halls
@@ -150,8 +150,22 @@ def site():
     return shapely.Polygon(east()["site"])
 
 
+def more_stops():
+    """The bus stops of this part that exist only in the game."""
+    by = 0 if HOME else west.GROWN
+    plan = json.loads((HERE / "source" / "bus_stops.json").read_text())
+    return [(x + by, y, name) for x, y, name in plan["stops"] if (x >= 0) == HOME]
+
+
 def box_of(x, y, w, h, less=0):
     return shapely.box(x + less, y + less, x + w - less, y + h - less)
+
+
+def halves(line, at):
+    """A line in two parts that meet at this point."""
+    far = line.project(at)
+    one, other = (list(substring(line, *ends).coords) for ends in ((0, far), (far, line.length)))
+    return LineString([*one[:-1], at]), LineString([at, *other[1:]])
 
 
 def with_east(kind, features):
@@ -168,12 +182,18 @@ def with_east(kind, features):
         if not g.is_empty:
             out.append((g, p))
     if kind == "segment":
-        out.append((LineString(plan["road"]), {"subtype": "road", "class": "service", "osm": "lake/road"}))
+        # The way to the lake begins at a corner of the Werler Straße, so that buses and cars can turn off there.
+        start = Point(plan["road"][0])
+        out = [part for g, p in out for part in ([(half, p) for half in halves(g, start)] if p.get("name") == "Werler Straße" and g.distance(start) < 1 else [(g, p)])]
+        for name in ("road", "bus_loop"):
+            out.append((LineString(plan[name]), {"subtype": "road", "class": "unclassified", "name": plan["road_name"], "osm": f"lake/{name}"}))
         out.append((LineString(shore.buffer(plan["path"]).simplify(0.5).exterior.coords), {"subtype": "road", "class": "path", "osm": "lake/path"}))
         out.append((LineString(plan["site_track"]), {"subtype": "road", "class": "track", "osm": "site/track"}))
     elif kind == "land_use":
         x0, x1, wide = plan["beach"]
         out.append((shore.buffer(24), {"class": "shore", "osm": "lake/shore"}))
+        # People wait for the bus on grass, not in the field.
+        out.append((shapely.Polygon(plan["bus_loop"]).buffer(16), {"class": "shore", "osm": "lake/bus_loop"}))
         out.append((shore.buffer(wide - 1).intersection(shapely.box(x0, 0, x1, 1700)), {"class": "beach", "osm": "lake/beach"}))
         out.append((site(), {"class": "site", "osm": "site"}))
     elif kind == "land":
@@ -1422,6 +1442,8 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
         if spots:
             put(p["class"], *min(spots, key=lambda s: math.dist(s, (c.x, c.y))))
 
+    stops += [(Point(x, y), name) for x, y, name in more_stops()]
+
     def beside(x, y, u, v, width, along=0, reach=5):
         """The first free square beside a street, seen from a point on it."""
         for far in np.arange(width / 2 + 0.8, width / 2 + reach, 0.4):
@@ -2417,7 +2439,7 @@ def build_part():
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
         "mainRoads": main, "throughRoads": unlined(through) if HOME else through, "fieldWays": field_ways, "tarred": tarred(roads, ROADS, WALK), "marks": marks(roads, ROADS, width_of, by_eye=HOME), "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "bays": bays, "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]] if HOME else [],
-        "jetties": east()["jetties"] if HOME else [], "slipways": [east()["slipway"]] if HOME else [], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things, "animals": animals,
+        "jetties": east()["jetties"] if HOME else [], "slipways": [east()["slipway"]] if HOME else [], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "oneWays": one_ways(roads) if HOME else [], "buildings": buildings, "things": things, "animals": animals,
         "closures": closures, "works": works, "guards": guards,
         "islands": planted_islands() if HOME else [],
     }

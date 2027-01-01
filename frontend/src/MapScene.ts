@@ -1887,13 +1887,16 @@ export class MapScene extends Scene {
 
   /** Asks where the taxi, the carriage or the bus is to take the player. */
   private askWhere() {
-    const { chauffeurs } = this,
+    const { chauffeurs, buses, fleet } = this,
       coach = chauffeurs.inside === 'carriage'
     this.closeRide?.()
     this.closeRide =
       chauffeurs.inside === 'bus'
-        ? askBus(chauffeurs.stops, chauffeurs.stop, (stop) =>
-            chauffeurs.rideTo(stop),
+        ? askBus(
+            buses.title(fleet.chauffeured!),
+            chauffeurs.stops,
+            chauffeurs.stop,
+            (stop) => chauffeurs.rideTo(stop),
           )
         : askTaxi(
             coach ? 'Kutsche' : 'Taxi',

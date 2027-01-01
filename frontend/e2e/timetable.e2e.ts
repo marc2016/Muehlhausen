@@ -17,7 +17,7 @@ test('the phone shows where trains and buses stop, and leads there', async ({
   await expect(app.locator('.timetable-time').first()).toHaveText(
     /^(\d:\d\d|hält jetzt)$/,
   )
-  await app.getByRole('button', { name: 'Bus 1' }).tap()
+  await app.getByRole('button', { name: 'Linie 1' }).tap()
   const ways = app.getByRole('group', { name: 'Richtung' }).getByRole('button')
   await expect(ways).toHaveCount(2)
   await ways.last().tap()
