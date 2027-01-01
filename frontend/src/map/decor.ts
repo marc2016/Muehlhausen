@@ -81,12 +81,14 @@ export const DECOR: Record<string, Draw> = {
   },
   planter(g, S, sn) {
     pot(g, 0, 15, '#b8623c')
-    if (sn) {
+    if (!S.fl) {
       // A small conifer
       for (let i = 0; i < 5; i++)
         R(g, 3.5 - i * 0.6, 1 + i * 1.7, 1 + i * 1.2, 1.7, '#2f6c40')
-      R(g, 3, 1, 2, 0.5, '#ffffff')
-      R(g, 2, 5, 3, 0.5, '#ffffff')
+      if (sn) {
+        R(g, 3, 1, 2, 0.5, '#ffffff')
+        R(g, 2, 5, 3, 0.5, '#ffffff')
+      }
     } else {
       for (let i = 0; i < 9; i++)
         R(
@@ -100,7 +102,7 @@ export const DECOR: Record<string, Draw> = {
       for (let i = 0; i < 8; i++) {
         const x = hash(i, 5, 142) * 6.5,
           y = 2.5 + hash(i, 6, 142) * 5
-        R(g, x, y, 1.5, 1.5, S.fl![i % 4])
+        R(g, x, y, 1.5, 1.5, S.fl[i % 4])
         R(g, x + 0.5, y + 0.5, 0.5, 0.5, '#ffe88a')
       }
     }

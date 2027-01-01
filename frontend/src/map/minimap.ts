@@ -2,7 +2,7 @@ import { rgb, SEASONS } from './art'
 import type { Ride } from '../navigation/filter'
 import { badge, BADGE, type Place } from '../navigation/places'
 import { stack } from '../online/names'
-import { CROPS, type GameMap, M } from './map'
+import { CROPS, fallow, type GameMap, M } from './map'
 
 /** Metres for one pixel of the overview. */
 export const SCALE = 2
@@ -60,7 +60,7 @@ export function overview(map: GameMap) {
     data = new Uint8ClampedArray(w * h * 4),
     cover: Record<string, string> = {
       forest:
-        { sommer: '#357a34', winter: g[3], herbst: '#8a6a2c' }[
+        { sommer: '#357a34', winter: g[3], kahl: '#7a6a48', herbst: '#8a6a2c' }[
           season as string
         ] ?? '#418a38',
       yard: snow ? g[3] : '#b9b39c',
@@ -69,7 +69,9 @@ export function overview(map: GameMap) {
       sand: path[2],
       pitch: g[2],
     }
-  if (!snow) for (const crop in CROPS) cover[crop] = CROPS[crop][0]
+  if (!snow)
+    for (const crop in CROPS)
+      cover[crop] = (season === 'kahl' ? fallow(crop) : CROPS[crop])[0]
   const ground = world.land.map((name) => rgb(cover[name] ?? g[0])),
     [water, ice, street, dirt, rail, roof] = [
       WATER,

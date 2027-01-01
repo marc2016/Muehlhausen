@@ -1,4 +1,5 @@
 import {
+  wintry,
   type Canvas,
   disc,
   hash,
@@ -115,12 +116,14 @@ export function hills(season: SeasonName, near: boolean): Canvas {
     [c, g] = raw(HILL, h),
     S = SEASONS[season],
     haze = near ? 0.25 : 0.58,
-    air = season === 'winter' ? '#b9cfe2' : '#a9d0e2',
+    air = wintry(season) ? '#b9cfe2' : '#a9d0e2',
     far = (colour: string) => mix(colour, air, haze),
     grass = S.g.map(far),
-    wood = (S.leaf?.[0] ?? ['#5f7488', '#7d93a6', '#a3b6c6', '#e6eef6']).map(
-      far,
-    ),
+    bare =
+      season === 'winter'
+        ? ['#5f7488', '#7d93a6', '#a3b6c6', '#e6eef6']
+        : ['#5f5148', '#75655a', '#8d7c6e', '#a39284'],
+    wood = (S.leaf?.[0] ?? bare).map(far),
     turn = (x: number, k: number) => Math.sin((x / HILL) * Math.PI * 2 * k),
     top = (x: number) =>
       Math.round(

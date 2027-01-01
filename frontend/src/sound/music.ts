@@ -1,4 +1,4 @@
-import type { SeasonName } from '../map/art'
+import { ofYear, type SeasonName } from '../map/art'
 import { TUNES } from './pieces'
 import { type Note, notesOf, type TimeOfDay } from './tunes'
 
@@ -137,10 +137,10 @@ export class Music {
   /** Call it several times a second. */
   update(season: SeasonName, time: TimeOfDay) {
     const now = this.ctx.currentTime,
-      name = `${season} ${time}`
+      name = `${ofYear(season)} ${time}`
     let { piece } = this
     if (!piece || now > piece.until) {
-      const { notes, long } = notesOf(TUNES[season][time]),
+      const { notes, long } = notesOf(TUNES[ofYear(season)][time]),
         start = now + (piece ? 0 : FIRST) + 0.1,
         out = this.ctx.createGain()
       piece?.out.disconnect()

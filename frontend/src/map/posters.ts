@@ -221,7 +221,7 @@ export const POSTERS: Record<string, Poster> = {
     word: 'KAKAO',
     paper: '#f7dcc0',
     ink: '#6a3820',
-    seasons: ['winter'],
+    seasons: ['winter', 'kahl'],
     draw(g) {
       R(g, 9, 10, 2.5, 3, '#c8322c')
       R(g, 9, 11, 1.5, 1, '#f7dcc0')

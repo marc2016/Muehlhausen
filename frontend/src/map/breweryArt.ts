@@ -321,7 +321,7 @@ function cone(g: Ctx, x: number, y: number) {
   R(g, x + 2, y + 1.5, 1, 1, '#7cc050')
 }
 /** A pole with hops, in every season. Returns its size. */
-export function hopPole(g: Ctx, season: string): [number, number] {
+export function hopPole(g: Ctx, season: string, sn: boolean): [number, number] {
   const high = { Frühling: 22, Winter: 0 }[season] ?? 50,
     leaves =
       season === 'Herbst'
@@ -330,7 +330,7 @@ export function hopPole(g: Ctx, season: string): [number, number] {
   R(g, 9, 2, 1.5, 54, '#8a5230')
   R(g, 9, 2, 0.5, 54, '#b07a48')
   if (season === 'Winter') {
-    R(g, 8.5, 1, 2.5, 1.5, '#ffffff')
+    if (sn) R(g, 8.5, 1, 2.5, 1.5, '#ffffff')
     for (let up = 6; up < 40; up += 7)
       line(g, 8, 54 - up, 12, 50 - up, 0.5, '#a08a5c')
   }

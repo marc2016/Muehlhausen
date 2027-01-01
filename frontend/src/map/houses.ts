@@ -453,8 +453,8 @@ export function house(
     if (advent && r(i + f * 9 + 90) < 0.45)
       candleArch(g, x - (wide > 12 ? 5 : 0.5), y + 12.5)
     if (on?.windows) windowLights(g, x - (wide >> 1), y, wide, 13)
-    if (f === 0 && !sn && r(i + 60) < 0.16)
-      flowers(g, x - 7, y + 14, 14, SEASONS[season].fl!)
+    const { fl } = SEASONS[season]
+    if (f === 0 && fl && r(i + 60) < 0.16) flowers(g, x - 7, y + 14, 14, fl)
   }
   if (b.floors > 1 && BRICK[b.wall])
     for (let f = 1; f < b.floors; f++)
@@ -802,7 +802,7 @@ export function goalFrame(u: number, v: number) {
 export type Draw = (g: Ctx, S: Season, sn: boolean) => number[]
 export const PROPS: Record<string, Draw> = {
   crates: (g) => crates(g, ['apples', 'potatoes']),
-  hop_pole: (g, S) => hopPole(g, S.n),
+  hop_pole: (g, S, sn) => hopPole(g, S.n, sn),
   barrels: (g, _, sn) => barrels(g, sn),
   shop_board: pavementBoard,
   /** A wheel with twigs on a pole, as people put it up for storks. */

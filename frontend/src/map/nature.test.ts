@@ -11,7 +11,13 @@ import { Life } from './life'
 import { Duck, Fox, Hare, Hedgehog, Hen, Squirrel, wildlife } from './wildlife'
 
 const SIZE = 128
-const SEASONS: SeasonName[] = ['fruehling', 'sommer', 'herbst', 'winter']
+const SEASONS: SeasonName[] = [
+  'fruehling',
+  'sommer',
+  'herbst',
+  'winter',
+  'kahl',
+]
 
 /** A stream from y = 80 to 88 and a street from y = 16 to 24 through one kind of land. */
 function country(
@@ -262,7 +268,7 @@ test('storks nest on the pole in the warm seasons only', () => {
   expect(stork.name).toBe('stork')
   expect(stork.flying).toBe(false)
   expect(stork.height).toBeGreaterThan(50)
-  for (const season of ['herbst', 'winter'] as const) {
+  for (const season of ['herbst', 'winter', 'kahl'] as const) {
     expect(nest(season)).toHaveLength(0)
     expect(
       find(country('meadow', season), Bird).filter((b) => b.name === 'stork'),
