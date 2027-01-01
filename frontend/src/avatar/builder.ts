@@ -42,12 +42,12 @@ const HTML = `
   </div>`
 
 /** The room for a figure with a hat, in units, and what the pictures show of it. */
-const ROOM = { w: 20, h: 36 },
+const ROOM = { w: 17, h: 30 },
   CROPS = {
-    all: [0, 0, 20, 36],
-    head: [0, 0, 20, 20],
-    beard: [0, 6, 20, 20],
-    body: [0, 15, 20, 21],
+    all: [0, 0, 17, 30],
+    head: [0, 0, 17, 17],
+    beard: [0, 5, 17, 17],
+    body: [0, 12, 17, 18],
   } as const
 /** The sides one after another when the figure turns to its left. */
 const TURN = [0, 2, 3, 1]

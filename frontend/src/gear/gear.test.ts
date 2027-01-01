@@ -4,7 +4,8 @@ import { newGame, readGame } from '../play/game'
 import { Album, caption, MOST } from './album'
 import { type Catch, CATCHES } from './catches'
 import { type Food, FOODS } from '../play/pantry'
-import { Fuses, frameOf, sparklerLight } from './effects'
+import { Fuses, frameOf, sparklerLight, torchLight } from './effects'
+import { tipOf } from './look'
 import { heldOf, type Held, numberOf } from './held'
 import {
   beepEvery,
@@ -352,6 +353,22 @@ test('a carved pumpkin shines until it is blown out', () => {
   gear.use(man)
   expect(sparklerLight({ ...man, step: 0 }, gear.seen!, 0)).toHaveLength(0)
 })
+
+test.each([0, 1, 2, 3] as const)(
+  'the beam of the torch begins at its lens, seen from side %i',
+  (side) => {
+    const walker = { ...man, side, step: 0 },
+      beam = (...rest: [boolean, boolean?, number?]) =>
+        torchLight(walker, ...rest).find(({ angle }) => angle !== undefined)!
+    for (const child of [false, true]) {
+      const [dx, dy] = tipOf('torch', side, child)
+      expect(beam(true, child)).toMatchObject({ x: man.x + dx, y: man.y + dy })
+      expect(beam(true, child, 5).y).toBe(man.y + dy - 5)
+    }
+    // With something else in hand it is not where the torch would be.
+    expect(beam(false).x).not.toBe(beam(true).x)
+  },
+)
 
 test('messages name everything in hand by its own number', () => {
   const all: Held[] = [

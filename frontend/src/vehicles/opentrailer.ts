@@ -39,6 +39,16 @@ export const GOODS_TONES: Record<string, Tones> = {
   potato: ['#e2c284', '#c9a262', '#987540'],
   gift: ['#66a8e0', '#3f7fc0', '#2a5690'],
   bow: ['#ffe07a', '#f0bc30', '#b88618'],
+  leafA: ['#f0a03a', '#d98424', '#b0661a'],
+  leafB: ['#e0662c', '#c04f20', '#963a16'],
+  leafC: ['#f4cc4a', '#dcae30', '#b0861e'],
+  leafD: ['#a8502c', '#8a3e22', '#682c18'],
+  snowA: ['#ffffff', '#eaf2fa', '#c2d2e6'],
+  snowB: ['#f2f7fc', '#dce8f4', '#b4c6de'],
+  hayA: ['#f4dd8e', '#dcbf68', '#b0913f'],
+  hayB: ['#e4c464', '#c8a548', '#9a7c30'],
+  dungA: ['#7a5232', '#60402a', '#46301f'],
+  dungB: ['#8f6840', '#704c30', '#523824'],
 }
 
 /** Each pile fills a place of this size on the floor, seen from its middle. */
@@ -97,9 +107,19 @@ export const PILES = [
   'red',
   'plum',
   'potato',
+  // These only lie in wheelbarrows.
+  'leaves',
+  'snow',
+  'dung',
+  'straw',
 ] as const
 export type Pile = (typeof PILES)[number]
-const SHAPES: Record<Pile, At> = {
+/** What is loose takes the shape of what it lies in; on a trailer it would be a heap. */
+const loose =
+  (what: string): At =>
+  (x, y, z) =>
+    hypot(x / 5, y / 4, z / 5) < 1 ? what : undefined
+export const SHAPES: Record<Pile, At> = {
   box: box(LONG - 1, WIDE - 0.4, 7, 'card', 'tape'),
   wood,
   pumpkin,
@@ -107,6 +127,10 @@ const SHAPES: Record<Pile, At> = {
   red: crate('red'),
   plum: crate('plum'),
   potato: crate('potato'),
+  leaves: loose('leafA'),
+  snow: loose('snowA'),
+  dung: loose('dungA'),
+  straw: loose('hayA'),
 }
 
 /** The places for piles, the front ones first. */

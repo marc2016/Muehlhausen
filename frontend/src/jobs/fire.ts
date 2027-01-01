@@ -171,7 +171,7 @@ export function smallFire(village: Village, from: Spot): Job | null {
     left = 0,
     crackle = 0
   const burns = () => splashes < SPLASHES || left > 0,
-    hand = () => ({ x: man.x + (at.x < man.x ? -7 : 7), y: man.y - 13 })
+    hand = () => ({ x: man.x + (at.x < man.x ? -6 : 6), y: man.y - 10 })
   return {
     id: newId('fire'),
     title,

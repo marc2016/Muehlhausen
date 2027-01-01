@@ -122,7 +122,7 @@ class Village extends TextWebSocketHandler {
         }
     }
 
-    /** What a player has in open trailers, and the trailer with a ramp they loaded last or pull with the vehicles on it. The games know what the piles are. */
+    /** What a player has in open trailers and in a wheelbarrow, and the trailer with a ramp they loaded last or pull with the vehicles on it. The games know what the piles are. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Freight(List<Load> loads, Integer deck, List<Integer> rides) {
 
@@ -135,7 +135,7 @@ class Village extends TextWebSocketHandler {
         }
 
         boolean valid() {
-            return (loads == null || loads.size() <= 2 && loads.stream().allMatch(load -> load != null && load.valid()))
+            return (loads == null || loads.size() <= 3 && loads.stream().allMatch(load -> load != null && load.valid()))
                 && (deck == null) == (rides == null)
                 && (deck == null || Ride.isNumber(deck) && rides.size() <= 2
                     && rides.stream().allMatch(ride -> ride != null && Ride.isNumber(ride)));

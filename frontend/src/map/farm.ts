@@ -636,18 +636,6 @@ export const FARM: Record<string, Draw> = {
     }
     return [21, 23]
   },
-  wheelbarrow(g, _, sn) {
-    disc(g, 4, 13, 3.5, 3.5, '#26242c')
-    disc(g, 4, 13, 1.5, 1.5, '#c4c8d0')
-    line(g, 4, 13, 24, 7, 1.5, '#8a5a34')
-    R(g, 15, 11, 1.5, 6, '#6a7280')
-    R(g, 5, 4, 13, 6, '#3f7a4e')
-    R(g, 6, 10, 10, 1.5, '#2f5f3c')
-    R(g, 5, 4, 13, 1, '#6fa87c')
-    for (let i = 0; i < 9; i++)
-      R(g, 6 + i * 1.2, 1 + (i % 3), 2, 3, sn ? '#eef3f8' : STRAW[i % 3])
-    return [25, 17]
-  },
   water_tank(g, _, sn) {
     R(g, 0, 21, 20, 3, '#8a6240')
     R(g, 1, 2, 18, 19, '#dfe7e6')

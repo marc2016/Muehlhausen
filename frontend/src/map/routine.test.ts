@@ -40,8 +40,8 @@ function numbers(seed = 1) {
 }
 
 /** The village near a place in metres, seen on a small screen. */
-function around(x: number, y: number, day: Day) {
-  const life = new Life(map, map, numbers(), doors),
+function around(x: number, y: number, day: Day, seed = 1) {
+  const life = new Life(map, map, numbers(seed), doors),
     view = { x: (x - 15) * M, y: (y - 12) * M, w: 30 * M, h: 24 * M },
     inView = (c: { x: number; y: number }) =>
       c.x > view.x &&
@@ -124,52 +124,63 @@ test('the way along the streets leads from any door to the shop', () => {
   expect(found).toBeGreaterThan(placed.length * 0.95)
 })
 
+/** Seeds for what only happens now and then. */
+const MORNINGS = [1, 2, 3, 4, 5]
+
 test('people leave their houses, shop and go in at home', () => {
-  const { people, inView, run } = around(
-      655,
-      612,
-      dayOf(at('2026-07-11T10:00')),
-    ),
-    seen = new Set<Passer>(),
-    before = new Map<Passer, { gone: boolean; bag: boolean }>()
-  let began = false,
-    wentIn = 0,
+  let wentIn = 0,
     cameHome = 0,
     bought = 0
-  run(300, () => {
-    for (const p of people()) {
-      const bag = p.look().endsWith('bag'),
-        old = before.get(p)
-      // Whoever appears in view stands at a door.
-      if (!old && began && inView(p))
-        expect(Math.min(...entrances.map((d) => p.distance(d)))).toBeLessThan(M)
-      if (old && !old.gone && p.gone) {
-        expect(Math.min(...entrances.map((d) => p.distance(d)))).toBeLessThan(M)
-        if (p.home) cameHome++
-        else wentIn++
+  // What a few people do in some minutes is chance, so look at several mornings.
+  for (const seed of MORNINGS) {
+    const { people, inView, run } = around(
+        655,
+        612,
+        dayOf(at('2026-07-11T10:00')),
+        seed,
+      ),
+      before = new Map<Passer, { gone: boolean; bag: boolean }>()
+    let began = false
+    run(300, () => {
+      for (const p of people()) {
+        const bag = p.look().endsWith('bag'),
+          old = before.get(p)
+        // Whoever appears in view stands at a door.
+        if (!old && began && inView(p))
+          expect(Math.min(...entrances.map((d) => p.distance(d)))).toBeLessThan(
+            M,
+          )
+        if (old && !old.gone && p.gone) {
+          expect(Math.min(...entrances.map((d) => p.distance(d)))).toBeLessThan(
+            M,
+          )
+          if (p.home) cameHome++
+          else wentIn++
+        }
+        if (old && !old.bag && bag) bought++
+        before.set(p, { gone: p.gone, bag })
       }
-      if (old && !old.bag && bag) bought++
-      seen.add(p)
-      before.set(p, { gone: p.gone, bag })
-    }
-    began = true
-  })
+      began = true
+    })
+  }
   expect(cameHome).toBeGreaterThan(3)
   expect(wentIn).toBeGreaterThan(0)
   expect(bought).toBeGreaterThan(0)
 }, 60_000)
 
 test('in the morning those who have a dog walk it on a leash', () => {
-  const { life, run } = around(655, 612, dayOf(at('2026-07-08T05:30'))),
-    walkers = new Set<Passer>()
-  run(120, () => {
-    for (const [who, dog] of life.leashes()) {
-      walkers.add(who)
-      expect(dog).toBeInstanceOf(LeashedDog)
-      expect(dog.distance(who)).toBeLessThan(5 * M)
-      expect(householdOf(doorOf(who.villager!)).dog).not.toBeNull()
-    }
-  })
+  const walkers = new Set<Passer>()
+  for (const seed of MORNINGS) {
+    const { life, run } = around(655, 612, dayOf(at('2026-07-08T05:30')), seed)
+    run(120, () => {
+      for (const [who, dog] of life.leashes()) {
+        walkers.add(who)
+        expect(dog).toBeInstanceOf(LeashedDog)
+        expect(dog.distance(who)).toBeLessThan(5 * M)
+        expect(householdOf(doorOf(who.villager!)).dog).not.toBeNull()
+      }
+    })
+  }
   expect(walkers.size).toBeGreaterThan(0)
 }, 60_000)
 
