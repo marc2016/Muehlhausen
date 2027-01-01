@@ -189,11 +189,16 @@ function wreath(g: Ctx, x: number, y: number) {
   }
   R(g, x - 1, y + 2, 2.5, 1.5, '#d2322a')
 }
+/** Is it a barn with a large gate? The smallest and the largest ones have a front door. */
+export const hasGate = ({ form, w, wing }: Building) =>
+  form === 'scheune' && w * 8 >= 92 && w * 8 < 190 && !wing
 /** The middle of each front door, in units from the left edge of the house. */
 export function doorsOf(b: Building): number[] {
   const w = b.w * 8
   if (b.door) return b.door.map((d) => d * 8)
   if (b.wing) return []
+  // The gate of a barn is in the middle.
+  if (hasGate(b)) return [w / 2]
   if (b.ridge === 'front' && b.shape !== 'flat') return [w / 2]
   return b.doors === 2 ? [w / 2 - 13, w / 2 + 13] : [w * 0.32]
 }
