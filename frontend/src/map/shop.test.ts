@@ -21,12 +21,12 @@ while (next.length) {
   next.push([x + 2, y], [x - 2, y], [x, y + 2], [x, y - 2])
 }
 
-test('the village shop and the bakery have an open door', () => {
+test('the shops have an open door', () => {
   const world = JSON.parse(
       readFileSync('public/map/world.json', 'utf8'),
     ) as World,
     shops = world.buildings.filter((b) => b.shop)
-  expect(shops.map((b) => b.shop)).toEqual([1, 2])
+  expect(shops.map((b) => b.shop)).toEqual([3, 1, 2])
   for (const b of shops) {
     expect(b.back).toBeUndefined()
     expect(doorsOf(b)).toHaveLength(1)
@@ -56,7 +56,7 @@ test('nothing in the shop stands in something else or in a wall', () => {
 
 test('every shelf can be reached, and nobody gets behind the counter', () => {
   expect(new Set(reached.map(([x, y]) => shop.reach(x, y)))).toEqual(
-    // The hut at the lake, the stall of the farm, the pub, the restaurant, the pizzeria and
+    // The hut at the lake, the farm shop, the pub, the restaurant, the pizzeria and
     // the stalls of the feasts are not in the shop.
     new Set([
       null,
@@ -65,6 +65,9 @@ test('every shelf can be reached, and nobody gets behind the counter', () => {
           ![
             'lake',
             'stall',
+            'harvest',
+            'dairy',
+            'larder',
             'pub',
             'taverna',
             'pizza',

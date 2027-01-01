@@ -20,7 +20,8 @@ import {
   type Use,
   WALL,
 } from './map/interior'
-import { Shop, shopShell } from './map/shop'
+import { FarmShop } from './map/farmShop'
+import { Shop } from './map/shop'
 import {
   BOARD,
   digit,
@@ -156,6 +157,7 @@ function layout(visit: Visit) {
   const { building, id, door, use, shop, company } = visit
   if (building.brewery) return new Brewery()
   if (building.pub) return new Pub(0, building.pub === 2)
+  if (building.shop === 3) return new FarmShop(shop.clock())
   if (building.shop) return new Shop(shop.clock())
   if (building.look === 'cows') return new Stable()
   if (building.look === 'station') return new StationHall()
@@ -327,7 +329,7 @@ export class HouseScene extends Scene {
   }
 
   private fillShop(shop: Shop, night: boolean) {
-    this.show(shopShell(shop, night), -EDGE, -EDGE - WALL, -1)
+    this.show(shop.shell(night), -EDGE, -EDGE - WALL, -1)
     for (const stand of shop.stands) {
       const c = stand.draw()
       this.show(c, stand.x, stand.y - c.h + 1, stand.y)

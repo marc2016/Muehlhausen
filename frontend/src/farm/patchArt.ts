@@ -11,12 +11,11 @@ import {
 } from '../map/art'
 import { BED, DAYS, type Vegetable } from './rows'
 
-// Pixel art of the own patch and of the stall at the farm.
+// Pixel art of the own patch.
 
 const WOOD = ['#8a5a34', '#a8743f', '#c08a52', '#e0b47c']
 const LEAF = ['#3f8a34', '#62ad40', '#8fd058']
 const RED = '#d9483a'
-const WHITE = '#fff8ea'
 
 const kept = new Map<string, Canvas>()
 function once(key: string, draw: () => Canvas): Canvas {
@@ -172,86 +171,3 @@ export const drops = (step: number): Canvas =>
       )
     return c
   })
-
-/** The stall at the farm: boxes on a counter below a striped roof. */
-export function stall(snow: boolean): Canvas {
-  const [c, g] = mk(78, 64),
-    x = 39,
-    y = 63
-  for (const i of [-32, 29]) {
-    R(g, x + i, y - 52, 3, 52, WOOD[0])
-    R(g, x + i, y - 52, 1, 52, WOOD[2])
-  }
-  R(g, x - 29, y - 40, 58, 22, '#5a3c26')
-  pixels(g, x - 33, y - 22, 66, 22, (X, Y) =>
-    X % 14 === 0
-      ? '#7a4e33'
-      : hash(X >> 1, Y >> 3, 2) < 0.2
-        ? '#b07c48'
-        : WOOD[2],
-  )
-  R(g, x - 35, y - 24, 70, 3, WOOD[2])
-  R(g, x - 35, y - 24, 70, 1, '#ecc08a')
-  const box = (at: number, fill: (left: number) => void) => {
-    R(g, x + at - 7, y - 31, 15, 7, WOOD[0])
-    fill(x + at)
-    R(g, x + at - 7, y - 28, 15, 4, WOOD[3])
-    R(g, x + at - 7, y - 26, 15, 0.5, WOOD[0])
-  }
-  box(-25, (m) => {
-    for (let i = 0; i < 5; i++) {
-      disc(g, m - 5 + i * 2.8, y - 30 - (i % 2), 2.2, 2, '#f08a30')
-      line(g, m - 5 + i * 2.8, y - 32, m - 5.5 + i * 2.8, y - 36, 1, LEAF[1])
-    }
-  })
-  box(-8, (m) => {
-    for (let i = 0; i < 4; i++) {
-      disc(g, m - 5 + i * 3.6, y - 31, 2.5, 2.5, LEAF[1])
-      disc(g, m - 5.5 + i * 3.6, y - 31.5, 1.5, 1.5, '#b5e274')
-    }
-  })
-  box(9, (m) => {
-    for (let i = 0; i < 6; i++)
-      disc(
-        g,
-        m - 5 + i * 2.3,
-        y - 31 - (i % 2) * 1.5,
-        1.8,
-        2,
-        i % 2 ? WHITE : '#f0cfa4',
-      )
-  })
-  for (const i of [20, 25]) {
-    R(g, x + i, y - 35, 4, 11, '#f4f8fa')
-    R(g, x + i, y - 31, 4, 3, '#5a9be0')
-    R(g, x + i + 1, y - 37, 2, 2, '#5a9be0')
-  }
-  for (let i = 0; i < 13; i += 0.5) {
-    const a = 33 + i * 0.4
-    for (let s = -a; s < a; s += 0.5) {
-      const light = Math.floor((s / a + 1) * 5.5) % 2,
-        low = i > 10
-      R(
-        g,
-        x + s,
-        y - 62 + i,
-        0.5,
-        0.5,
-        snow && !low
-          ? i < 1
-            ? '#ffffff'
-            : '#eef4fb'
-          : light
-            ? low
-              ? '#dccfb6'
-              : WHITE
-            : low
-              ? '#a82e22'
-              : RED,
-      )
-    }
-  }
-  for (let k = 0; k < 11; k++)
-    disc(g, x - 34.5 + k * 6.9, y - 49, 3.2, 2.5, k % 2 ? '#dccfb6' : '#a82e22')
-  return outline(c, '#2f2a20')
-}
