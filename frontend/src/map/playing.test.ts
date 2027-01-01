@@ -10,6 +10,7 @@ import {
   type Ride,
   SLID,
 } from './playing'
+import { atKita } from '../school/kita'
 import { atSchool } from '../school/yard'
 
 const world: World = JSON.parse(readFileSync('public/map/world.json', 'utf8')),
@@ -34,8 +35,8 @@ function ride(on: PlaySeat, seconds: number) {
 it('has a seat of its own for everybody', () => {
   const places = new Set(all.map(({ x, y }) => `${x},${y}`))
   expect(seats).toHaveLength(13)
-  expect(all).toHaveLength(45)
-  expect(places.size).toBe(45)
+  expect(all).toHaveLength(51)
+  expect(places.size).toBe(51)
   for (const { x, y } of all)
     expect([Number.isInteger(x), Number.isInteger(y)]).toEqual([true, true])
 })
@@ -82,13 +83,17 @@ it('leaves free seats beside the children, and a partner on the seesaw', () => {
 })
 
 it('tells the playgrounds apart', () => {
-  // At the Mühlpfad and at the school, at the Hellweg and at the Dreishofstraße
+  // At the Mühlpfad, at the school with the kindergarten behind it, at the Hellweg and
+  // at the Dreishofstraße
   const sizes = grounds.map(({ length }) => length)
-  expect(sizes.sort((a, b) => a - b)).toEqual([8, 12, 12, 13])
+  expect(sizes.sort((a, b) => a - b)).toEqual([8, 12, 13, 18])
   const school = grounds.filter(([{ piece }]) =>
     atSchool(piece.x / M, piece.y / M),
   )
   expect(school).toHaveLength(1)
+  const theirs = school[0].map(({ piece: { x, y } }) => [x / M, y / M] as const)
+  expect(theirs.filter(([x, y]) => atSchool(x, y))).toHaveLength(12)
+  expect(theirs.filter(([x, y]) => atKita(x, y))).toHaveLength(6)
   for (const ground of grounds)
     for (let hour = 0; hour < 50; hour++) {
       const children = childrenAt(ground, hour, 5)

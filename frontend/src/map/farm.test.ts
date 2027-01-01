@@ -31,7 +31,7 @@ test('the farm has what its aerial image shows', () => {
         b.x >= 0 && b.look !== 'station' && b.look !== 'shed' && !ofEstate(b),
     )
     .flatMap(({ look }) =>
-      look && look !== 'school' && look !== 'fire' ? look : [],
+      look && !['school', 'fire', 'kita', 'parish'].includes(look) ? look : [],
     )
     .sort()
   expect(looks).toEqual([

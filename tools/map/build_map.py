@@ -36,6 +36,7 @@ import area_west as west
 import estate
 import firehouse
 import henhouse
+import kindergarten
 import machine_shed
 import playground
 import school
@@ -2611,6 +2612,9 @@ def build():
     firehouse.pave(whole["land"][:, west.GROWN * 2:], LAND, here)
     henhouse.build(world["buildings"], world["things"], world["barriers"])
     henhouse.cover(whole["land"][:, west.GROWN * 2:], LAND, here)
+    kindergarten.build(world)
+    here[:] = np.minimum(here, edge_field(kindergarten.yards()))
+    kindergarten.cover(whole["land"][:, west.GROWN * 2:], LAND)
     machine_shed.build(world["buildings"], world["things"])
     machine_shed.pave(whole["land"][:, west.GROWN * 2:], LAND)
     rails = world["rails"]

@@ -36,6 +36,7 @@ import {
   type Season,
   type SeasonName,
 } from './art'
+import { pencils } from './kindergarten'
 import { post, rightOfWay, text, textWidth } from './signs'
 import { FENCES, fence } from './works'
 // Houses as they stand in Mühlhausen today: brick or plaster, one to three storeys, gabled,
@@ -817,6 +818,7 @@ const BARRIERS: Record<string, number> = {
   fence: 11,
   white: 11,
   mesh: 13,
+  pencils: 14,
   pasture: 12,
   handrail: 10,
   pipe_rail: 10,
@@ -827,6 +829,7 @@ export function barrier(
   dx: number,
   dy: number,
   season: SeasonName,
+  first = 0,
 ) {
   const up = BARRIERS[kind] ?? FENCES[kind],
     pad = 5,
@@ -845,6 +848,7 @@ export function barrier(
       y = Y(i),
       post = i === 0 || i === n >> 1
     if (kind in FENCES) fence(kind, g, x, y, i, n, flat, sn)
+    else if (kind === 'pencils') pencils(g, x, y, i + first * 4, flat, sn)
     else if (kind === 'fence' || kind === 'white') {
       const a =
         kind === 'white'
