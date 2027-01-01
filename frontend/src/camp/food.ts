@@ -464,6 +464,39 @@ const FOOD: Record<Food, Draw> = {
     ])
       R(g, x, y, 0.8, 0.8, WHITE)
   },
+  margherita: (g) =>
+    pizza(g, [
+      [4, 6, WHITE],
+      [8.5, 5, WHITE],
+      [6, 9.5, WHITE],
+      [6.5, 7, GREEN],
+      [10, 8.5, GREEN],
+    ]),
+  salamiPizza: (g) =>
+    pizza(g, [
+      [4, 5.5, RED],
+      [8, 5, RED],
+      [10, 7.5, RED],
+      [6, 7.5, '#b8372a'],
+      [7.5, 10, RED],
+      [4, 9, '#b8372a'],
+    ]),
+  mushroomPizza: (g) =>
+    pizza(g, [
+      [4, 6, '#f2e6d0'],
+      [8, 5, '#c8a888'],
+      [10, 8, '#f2e6d0'],
+      [6, 8, '#c8a888'],
+      [7.5, 10, '#f2e6d0'],
+    ]),
+}
+/** A pizza from above, a little flat, with something on it. */
+function pizza(g: Ctx, on: [x: number, y: number, colour: string][]) {
+  disc(g, 7.5, 8.5, 7, 6, '#b8742e')
+  disc(g, 7.5, 8, 7, 6, '#dda050')
+  disc(g, 7.5, 8, 5.7, 4.7, '#d9583a')
+  disc(g, 7.5, 8, 5.2, 4.2, '#ffd257')
+  for (const [x, y, colour] of on) R(g, x, y, 2, 1.5, colour)
 }
 /** An ear of corn that leans to the right; barley has long awns. */
 function ears(g: Ctx, light: string, dark: string, awns: boolean) {

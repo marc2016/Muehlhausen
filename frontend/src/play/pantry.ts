@@ -38,6 +38,9 @@ export const FOODS = {
   fries: 'Pommes',
   schnitzel: 'Schnitzel',
   pretzel: 'Laugenbrezel',
+  margherita: 'Pizza Margherita',
+  salamiPizza: 'Pizza Salami',
+  mushroomPizza: 'Pizza Funghi',
   carrots: 'Möhren',
   lettuce: 'Salat',
 } as const
@@ -72,6 +75,9 @@ export const SNACKS: Partial<Record<Food, string>> = {
   fries: 'Pommes',
   schnitzel: 'Schnitzel',
   pretzel: 'Laugenbrezel',
+  margherita: 'Pizza Margherita',
+  salamiPizza: 'Pizza Salami',
+  mushroomPizza: 'Pizza Funghi',
 }
 export const DRINKS: readonly Food[] = [
   'milk',

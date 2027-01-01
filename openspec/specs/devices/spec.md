@@ -22,7 +22,7 @@ On foot and outside, the key T, a button on the screen and L2 on the controller 
 
 #### Scenario: Get into a car
 - **WHEN** a player with a burning sparkler gets into a car
-- **THEN** the sparkler is gone and L2 brakes
+- **THEN** the sparkler is gone and L2 honks
 
 ### Requirement: One button puts things away
 On foot and outside, the key G, a button on the screen and L1 on the controller SHALL put away whatever is in hand. What was in use SHALL end, and a torch that is put away SHALL go out. With empty hands there SHALL be no such button. When three things can be done at a place, L1 SHALL do the third of them instead.

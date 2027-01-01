@@ -17,7 +17,7 @@ import {
   priceOf,
   type Shelf,
   SHELVES,
-  wanted,
+  boughtAt,
 } from './goods'
 import { isFood } from './pantry'
 import { picture } from './things'
@@ -35,7 +35,10 @@ interface Actions {
 /** What stands on a shelf of the shop, to be bought with a tap. */
 export interface ShopPanel {
   readonly shelf: Shelf | null
-  show(shelf: Shelf | null): void
+  /** With `order` a tap does not buy, but tells what is wanted. */
+  show(shelf: Shelf | null, order?: (name: GoodName) => void): void
+  /** Something is chosen that others bring. */
+  readonly ordering: boolean
   /** Shows how many Taler there are now. */
   refresh(): void
   remove(): void
@@ -61,7 +64,8 @@ export function createShopPanel({
     status = get('[role=status]'),
     list = get('.shop-goods')
   let open: Shelf | null = null,
-    leave = () => {}
+    leave = () => {},
+    wanted: ((name: GoodName) => void) | undefined
 
   /** A tap changes the buttons and does not replace them, so that the focus stays. */
   const buttons = new Map<GoodName, HTMLButtonElement>()
@@ -102,7 +106,7 @@ export function createShopPanel({
   /** What the player has of the things that the shelf buys. */
   const offers = (shelf: Shelf) => {
     const has = (name: GoodName) => countOf(game(), name) ?? 0,
-      names = wanted(shelf).filter(has),
+      names = boughtAt(shelf).filter(has),
       worth = () =>
         names.reduce((sum, name) => sum + has(name) * priceOf(name), 0),
       rows = names.map((name) => ({
@@ -144,23 +148,30 @@ export function createShopPanel({
     if (isBeer(name) && own.look.child && name !== 'maltBeer')
       status.textContent = 'Bier ist nur für Erwachsene. Magst du ein Malzbier?'
     else if (owns(game(), name)) status.textContent = 'Das hast du schon.'
-    else if (buy(name)) {
+    else if (wanted && missing <= 0) {
+      const order = wanted
+      leave()
+      order(name)
+      return
+    } else if (buy(name)) {
       const count = countOf(game(), name)
       status.textContent = `${nameOf(name)} gekauft.${count ? ` Du hast ${count}.` : ''}`
     } else status.textContent = `Dir fehlen noch ${missing} Taler.`
     refresh()
   }
-  const show = (shelf: Shelf | null) => {
-    if (shelf === open) return
+  const show = (shelf: Shelf | null, order?: (name: GoodName) => void) => {
+    if (shelf === open && order === wanted) return
     leave()
     if (!shelf) return
-    status.textContent =
-      shelf === 'brewing'
+    wanted = order
+    status.textContent = order
+      ? 'Antippen zum Bestellen. Bezahlt wird beim Boten.'
+      : shelf === 'brewing'
         ? 'Antippen zum Kaufen. Bier nehmen wir auch!'
         : shelf === 'lake' || shelf === 'pub'
           ? 'Antippen, dann hast du es gleich in der Hand'
           : shelf === 'stall'
-            ? wanted(shelf).some((name) => countOf(game(), name))
+            ? boughtAt(shelf).some((name) => countOf(game(), name))
               ? 'Antippen zum Verkaufen'
               : 'Wir kaufen Gemüse, Eier und Milch. Bring gern etwas vorbei!'
             : 'Antippen zum Kaufen'
@@ -178,7 +189,10 @@ export function createShopPanel({
     }
     list.replaceChildren(...buttons.values(), ...offers(shelf))
     refresh()
-    leave = onPhone(SHELVES[shelf], root, () => (open = null))
+    leave = onPhone(SHELVES[shelf], root, () => {
+      open = null
+      wanted = undefined
+    })
     open = shelf
   }
   // Otherwise the space bar would buy once more instead of jumping.
@@ -189,6 +203,9 @@ export function createShopPanel({
   return {
     get shelf() {
       return open
+    },
+    get ordering() {
+      return !!wanted
     },
     show,
     refresh,

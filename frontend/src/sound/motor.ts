@@ -219,6 +219,15 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     roll: 0.04,
     rollAt: 900,
   },
+  scooter: {
+    idle: 46,
+    full: 165,
+    beat: 0.35,
+    volume: 0.08,
+    dull: 900,
+    roll: 0.03,
+    rollAt: 1000,
+  },
   motorboat: {
     idle: 24,
     full: 105,

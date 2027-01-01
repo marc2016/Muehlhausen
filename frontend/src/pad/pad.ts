@@ -11,7 +11,7 @@ const REACH = 42
 const DEAD = 0.18
 
 export interface Pad {
-  /** What the buttons do now; with pedals L2 and R2 drive. */
+  /** What the buttons do now; with pedals R1 and R2 drive. */
   offer(list: readonly Action[], pedals: boolean): void
   remove(): void
 }
@@ -70,7 +70,8 @@ export function createPad(parent: HTMLElement): Pad {
 
   const pedal = (name: string, down: boolean) => {
     if (name === 'R2') held.gas = down
-    if (name === 'L2') held.brake = down
+    if (name === 'R1') held.brake = down
+    if (name === 'L2') held.use = down
     if (name === 'A') held.a = down
   }
   for (const b of buttons) {
@@ -105,7 +106,7 @@ export function createPad(parent: HTMLElement): Pad {
   const release = () => {
     finger = null
     push(0, 0)
-    held.gas = held.brake = held.a = false
+    held.gas = held.brake = held.use = held.a = false
     for (const b of buttons) b.classList.remove('pad-down')
   }
   addEventListener('blur', release)
@@ -117,7 +118,7 @@ export function createPad(parent: HTMLElement): Pad {
       const labels = new Map<string, string>(
         pedals
           ? [
-              ['L2', 'Bremse'],
+              ['R1', 'Bremse'],
               ['R2', 'Gas'],
             ]
           : [],

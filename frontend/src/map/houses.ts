@@ -1,4 +1,5 @@
 import { barrels, hopPole } from './breweryArt'
+import { pizzaTable, pizzeriaFront } from './pizzeria'
 import { barrelTable, beerTable } from './pubArt'
 import { crates, pavementBoard, shopFront } from './shop'
 import type { Building, Goal } from './map'
@@ -605,6 +606,8 @@ export function house(
     disc(g, x + 1, y, 2, 2, '#b3b7bd')
     R(g, x, y + 4, 1, 4, '#6a6f78')
   }
+  // The sign stands on the edge of the roof.
+  if (b.pizzeria) pizzeriaFront(g, ov + Math.round(doors[0]), H - 1)
   if (on?.chain) chain(g, on.chain, 1, W - 1, (x) => eaveOf(b, id, x))
   if (on?.ridge) {
     for (let y = top + 4; y < y0 - 2; y += 4)
@@ -813,6 +816,7 @@ export const PROPS: Record<string, Draw> = {
   shop_board: pavementBoard,
   beer_table: (g, _, sn) => beerTable(g, sn),
   barrel_table: (g, _, sn) => barrelTable(g, sn),
+  pizza_table: pizzaTable,
   /** A wheel with twigs on a pole, as people put it up for storks. */
   stork_nest(g: Ctx, _S: Season, sn: boolean) {
     R(g, 13, 13, 3, 53, '#7a5a3c')

@@ -166,6 +166,8 @@ export interface Building {
   back?: number
   /** The village shop is in here. */
   shop?: number
+  /** Pizza is sold at the door, and brought from here. */
+  pizzeria?: number
   /** One can brew beer in here. */
   brewery?: number
   pub?: number
@@ -186,8 +188,8 @@ const flickers = (x: number, time: number) =>
     : hash(Math.floor(time / 4), x, 4) < 0.35
 
 /** Homes, the shop, the stable of the cows, the stations and the barns have rooms. */
-const canEnter = ({ form, look, wing }: Building) =>
-  form === 'haus' ||
+const canEnter = ({ form, look, wing, pizzeria }: Building) =>
+  (form === 'haus' && !pizzeria) ||
   look === 'cows' ||
   look === 'station' ||
   (form === 'scheune' && !look && !wing)
@@ -565,6 +567,7 @@ export class GameMap {
         barrel_table: [0.8, 0.7],
         beer_table: [2.1, 1.6],
         shop_board: [0.8, 0.6],
+        pizza_table: [2, 1],
         feed_silo: [1.4, 1.4],
         calf_hutch: [1, 1.2],
         wrapped_bales: [2.4, 1.4],
@@ -2960,6 +2963,11 @@ export class GameMap {
     if (!wintry(this.season) || !this.lakes.length) return null
     const hut = this.world.things.find(([kind]) => kind === 'boat_hut')
     return hut ? { x: hut[1] * M, y: hut[2] * M } : null
+  }
+  /** The door at which pizza is sold. */
+  get pizzeria(): { x: number; y: number } | null {
+    const b = this.world.buildings.find((one) => one.pizzeria)
+    return b ? { x: b.x * M + doorsOf(b)[0], y: (b.y + b.h) * M } : null
   }
   /** The top of the best slope for sledges, beside the board on the hill, while snow lies. */
   get sledSlope(): { x: number; y: number } | null {
