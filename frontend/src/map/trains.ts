@@ -1,5 +1,11 @@
 import type { Drive } from '../vehicles/drive'
-import { HEADINGS, paint, type Picture, prepare } from '../vehicles/model'
+import {
+  HEADINGS,
+  paint,
+  type Picture,
+  prepare,
+  trimmed,
+} from '../vehicles/model'
 import {
   CHIMNEY,
   FREIGHT,
@@ -8,7 +14,7 @@ import {
   type Wagon,
 } from '../vehicles/train'
 import type { Paint } from '../gear/effects'
-import { hash, mk } from './art'
+import { hash } from './art'
 import type { Lamp } from './darkness'
 import type { View } from './life'
 import { type GameMap, type Item, M, type Point } from './map'
@@ -968,7 +974,9 @@ export class Trains {
   private picture(wagon: Wagon, heading: number) {
     const name = this.name(wagon, heading),
       kept = this.pictures.get(name),
-      p = kept ?? trimmed(wagon, heading / FINE)
+      at = heading / FINE,
+      p =
+        kept ?? trimmed(paint(wagon.model, at, wagon.colours), wagon.model, at)
     // The one used last is at the end.
     this.pictures.delete(name)
     this.pictures.set(name, p)
@@ -976,20 +984,4 @@ export class Trains {
       this.pictures.delete(this.pictures.keys().next().value!)
     return p
   }
-}
-
-/** The picture without the empty rows above and below a long wagon. */
-function trimmed({ model, colours }: Wagon, heading: number): Picture {
-  const { canvas, dx, dy } = paint(model, heading, colours),
-    turn = (heading / HEADINGS) * Math.PI * 2,
-    half =
-      (Math.abs(Math.sin(turn)) * model.length +
-        Math.abs(Math.cos(turn)) * model.width) /
-      2,
-    top = Math.max(0, Math.floor(dy - half - model.height - 4)),
-    // The shadow reaches a bit further down.
-    bottom = Math.min(canvas.h, Math.ceil(dy + half + model.height * 0.5 + 4)),
-    [c, g] = mk(canvas.w, bottom - top)
-  g.drawImage(canvas, 0, -top, canvas.w, canvas.h)
-  return { canvas: c, dx, dy: dy - top }
 }

@@ -289,6 +289,15 @@ const trailer = (high: number, body: At): Model =>
     high,
     (x, y, z) => body(x + AXLE, y, z) ?? under(x + AXLE, y, z),
   )
+/** A semi-trailer on the plate of its tractor unit, both straight ahead and as one. */
+export const coupled = (trailer: Model): Model =>
+  model(
+    134,
+    26,
+    36,
+    (x, y, z) => CAB_AND_FRAME.at(x - 38, y, z) ?? trailer.at(x + 13, y, z),
+  )
+const CAB_AND_FRAME = unit(true)
 export const curtain = trailer(34, (x, y, z) => {
   const b = abs(y)
   if (x < -26 || x > 74 || b > 10.6 || z < 10 || z >= 32.5) return undefined
