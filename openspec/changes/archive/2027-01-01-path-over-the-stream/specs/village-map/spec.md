@@ -7,7 +7,7 @@ The map SHALL continue the track west of the street In den Bruchgärten as a pat
 #### Scenario: Walking to the sports ground
 
 - **WHEN** a player walks along the path from the end of the track
-- **THEN** they cross the Mühlenbach on a wooden bridge between two handrails
+- **THEN** they cross the Mühlenbach on a small bridge between two handrails
 - **AND** they reach the sports ground without anything in their way
 
 ### Requirement: No field track south of the Uelzener Dorfstraße

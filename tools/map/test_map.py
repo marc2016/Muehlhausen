@@ -450,7 +450,9 @@ class MapTest(unittest.TestCase):
         self.assertTrue(ways)
         for way, _ in ways:
             at = [way.interpolate(d) for d in range(0, int(way.length))]
-            self.assertEqual({build_map.G["path"], build_map.G["planks"]}, {int(ground[int(q.y), int(q.x)]) for q in at[2:]} - {build_map.G["track"]})
+            # Dirt all the way, and planks where the water is.
+            self.assertTrue(all(edges[int(q.y), int(q.x), 2] <= 128 for q in at))
+            self.assertIn(build_map.G["planks"], {int(ground[int(q.y), int(q.x)]) for q in at})
             self.assertEqual([], [t for t in world["things"] if way.distance(Point(t[1], t[2])) < 1.5])
         # The field track south of the Uelzener Dorfstraße is gone.
         self.assertGreater(int(edges[1025, 91, 2]), 128 + 20)

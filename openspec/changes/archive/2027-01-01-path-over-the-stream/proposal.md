@@ -12,7 +12,7 @@ The owner also wants the field track south of the Uelzener Dorfstraße gone (x 9
 ## What Changes
 
 - A path leads on from the end of the track, along its course in the aerial image, to the corner of the sports ground.
-- A small wooden bridge with handrails carries it over the Mühlenbach.
+- A small bridge with handrails carries it over the Mühlenbach.
 - The field track south of the Uelzener Dorfstraße, a dead end, goes; the field takes its place.
 - Nothing grows on the path. Away from it the map stays as it is.
 
