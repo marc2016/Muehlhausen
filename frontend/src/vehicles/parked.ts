@@ -347,5 +347,15 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   add('liner', 942.5 * M, 700.5 * M, DOWN, 0)
   // Most camper vans stand far out; one is near the start.
   add('camper', 874.5 * M, 782 * M, 0, 1)
+  // The scooter of the pizzeria stands beside the way to its door.
+  const pizzeria = world.buildings.find((b) => b.pizzeria)
+  if (pizzeria)
+    add(
+      'scooter',
+      (pizzeria.x + 8.6) * M,
+      (pizzeria.y + pizzeria.h + 7.6) * M,
+      0.75,
+      0,
+    )
   return all
 }

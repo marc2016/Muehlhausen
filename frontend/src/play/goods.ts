@@ -27,6 +27,8 @@ export const SHELVES = {
   brewing: 'Braubedarf',
   /** Not in the shop, but in the hut at the lake while it is frozen. */
   lake: 'Kakaohütte',
+  /** At the door of the pizzeria, or brought by its scooter. */
+  pizza: 'Pizzeria',
 } as const
 export type Shelf = keyof typeof SHELVES
 
@@ -474,6 +476,42 @@ export const PIXELS: Record<GoodName | Beer | 'coin', string[]> = {
     '.kkkkkkkk.',
     '..k....k..',
   ],
+  margherita: [
+    '...tttt...',
+    '.ttyyyytt.',
+    '.tywyywyt.',
+    'tyyyygyyyt',
+    'tygywyywyt',
+    'tyyyyyyyyt',
+    'tywyygywyt',
+    '.tyywyyyt.',
+    '.TTyyyyTT.',
+    '...TTTT...',
+  ],
+  salamiPizza: [
+    '...tttt...',
+    '.ttyyyytt.',
+    '.tyryyryt.',
+    'tyyyyRyyyt',
+    'tyRyryyryt',
+    'tyyyyyyyyt',
+    'tyryyRyryt',
+    '.tyyryyyt.',
+    '.TTyyyyTT.',
+    '...TTTT...',
+  ],
+  mushroomPizza: [
+    '...tttt...',
+    '.ttyyyytt.',
+    '.tylyylyt.',
+    'tyyyybyyyt',
+    'tybylyylyt',
+    'tyyyyyyyyt',
+    'tylyybylyt',
+    '.tyylyyyt.',
+    '.TTyyyyTT.',
+    '...TTTT...',
+  ],
   coin: [
     '..yyyyy..',
     '.yYYYYYy.',
@@ -523,6 +561,9 @@ export const GOODS: Record<GoodName, readonly [price: number, shelf: Shelf]> = {
   water: [1, 'brewing'],
   kettle: [20, 'brewing'],
   hotCocoa: [2, 'lake'],
+  margherita: [5, 'pizza'],
+  salamiPizza: [6, 'pizza'],
+  mushroomPizza: [6, 'pizza'],
 }
 /** Is this day, a month and a day of it, between two others? The turn of the year may be too. */
 const between = (clock: Date, from: number, to: number) => {

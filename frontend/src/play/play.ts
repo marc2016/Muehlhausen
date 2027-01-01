@@ -25,6 +25,7 @@ import {
   bottlesTaken,
   buy,
   COIN,
+  GOODS,
   type GoodName,
   goodsOn,
   nameOf,
@@ -169,6 +170,22 @@ export class Play {
   /** Shows what a shelf of the shop holds, or closes it again. */
   browse(shelf: Shelf | null) {
     this.shop.show(shelf)
+  }
+
+  /** Lets the player choose something from a shelf that others bring. */
+  choose(shelf: Shelf, order: (name: GoodName) => void) {
+    this.shop.show(shelf, order)
+  }
+
+  get ordering() {
+    return this.shop.ordering
+  }
+
+  /** What was ordered is there, and is paid for now. */
+  deliverFood(name: GoodName): boolean {
+    if (!this.buy(name)) return false
+    this.say(`Hier ist deine Pizza! -${GOODS[name][0]} Taler`)
+    return true
   }
 
   get browsing() {

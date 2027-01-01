@@ -106,6 +106,7 @@ export function homes(map: GameMap): Door[] {
   for (const b of map.world.buildings) {
     if (
       b.form !== 'haus' ||
+      b.pizzeria ||
       map.world.places.some(
         (p) => p.x >= b.x && p.x <= b.x + b.w && Math.abs(p.y - b.y - b.h) <= 1,
       )

@@ -496,7 +496,7 @@ export class Traffic {
   }
 
   /** Puts a vehicle with a fixed way on the street. */
-  send(car: Vehicle, way: Way, person: number, line: Halts) {
+  send(car: Vehicle, way: Way, person: number | Look, line: Halts) {
     const at = way.ahead(0)
     if (!at) return
     Object.assign(car, {

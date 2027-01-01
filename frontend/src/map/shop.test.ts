@@ -49,7 +49,12 @@ test('nothing in the shop stands in something else or in a wall', () => {
 test('every shelf can be reached, and nobody gets behind the counter', () => {
   expect(new Set(reached.map(([x, y]) => shop.reach(x, y)))).toEqual(
     // The hut at the lake is not in the shop.
-    new Set([null, ...Object.keys(SHELVES).filter((name) => name !== 'lake')]),
+    new Set([
+      null,
+      ...Object.keys(SHELVES).filter(
+        (name) => name !== 'lake' && name !== 'pizza',
+      ),
+    ]),
   )
   expect(shop.reach(shop.door, shop.h - 1)).toBeNull()
   expect(reached.some(([x, y]) => x > 47 && x < 110 && y < 44)).toBe(false)
