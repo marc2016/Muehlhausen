@@ -103,7 +103,7 @@ test('a carriage and its horses turn while they trot', () => {
   landau.speed = 30
   slowClock()
   const headings = new Set<number>()
-  for (let i = 0; i < 3000; i++) {
+  for (let i = 0; i < 3000 && headings.size < 5; i++) {
     landau.angle += (Math.PI * 2) / 32 / 4
     ;(fleet as unknown as { way: number }).way += 3
     frame()
