@@ -16,8 +16,10 @@ export interface Moment {
   advent: boolean
   /** Father Christmas is on his way, on Christmas Eve only. */
   santa: boolean
-  /** Rockets per second in view that rise somewhere behind the houses. */
+  /** Rockets per second in the sky of the title; in the village people light them. */
   rockets: number
+  /** How many villagers a second come out alone in view to light something. */
+  alone: number
   /** Which share of the groups is outside that light rockets in the village. */
   groups: number
   /** How many rockets each of them lights in a second. */
@@ -257,6 +259,7 @@ export function momentOf(
     advent: month === 12 || (month === 1 && day <= 6),
     santa: month === 12 && day === 24,
     rockets: 0,
+    alone: 0,
     groups: 0,
     lit: 0,
     party: (eve && hour >= 17) || (newYear && hour < 2),
@@ -266,13 +269,24 @@ export function momentOf(
   }
   if (eve) {
     moment.greeting = 'Silvester'
-    // Until late in the evening only about one a minute.
     moment.rockets =
       hour < 21 ? 0.015 : hour < 22 ? 0.04 : hour < 23 ? 0.12 : 0.4
-    // They gather before the clock strikes twelve.
-    if (hour >= 23.5) moment.groups = 1
+    // Until late in the evening only about one a minute, and none while all sleep.
+    moment.alone =
+      hour < 8
+        ? 0
+        : hour < 21
+          ? 0.015
+          : hour < 22
+            ? 0.04
+            : hour < 23
+              ? 0.08
+              : 0.15
+    // They gather before the clock strikes twelve, and not everybody can wait.
+    if (hour >= 23.5) Object.assign(moment, { alone: 0, groups: 1, lit: 0.04 })
   } else if (newYear) {
     moment.greeting = `Frohes neues Jahr ${clock.getUTCFullYear()}!`
+    moment.rockets = hour < 0.75 ? 4 : hour < 2 ? 1 : 0.06
     // In the night of the feast all are outside, and later only some of them.
     moment.groups = hour < 2 ? 1 : 0.5
     moment.lit = hour < 0.75 ? 0.9 : hour < 2 ? 0.3 : 0.1
