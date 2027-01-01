@@ -1,0 +1,4 @@
+- [x] 1. Server: key, devices, encryption and sending
+- [x] 2. Arrivals and messages of friends
+- [x] 3. Service worker and switches in the options
+- [x] 4. Tests, and a check on phone sizes

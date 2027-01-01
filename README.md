@@ -206,6 +206,12 @@ Players in the village can write to each other: with Enter or the app
 their contacts. A tap on a name hides that player's messages. Moderators can mute players
 there. The server passes messages on and does not store them.
 
+In the options of the phone players can let their own device tell them when a friend comes
+into the village or writes, also while the game is closed. This needs HTTPS, and on iPhones
+and iPads the game on the home screen. The backend sends these notifications, encrypted for
+the one browser, to the push service of its maker (Google, Apple, Mozilla or Microsoft), so
+it must be able to reach the internet. There is nothing to set up.
+
 | Role      | May also                                                                                                             |
 | --------- | -------------------------------------------------------------------------------------------------------------------- |
 | Player    |                                                                                                                      |
