@@ -314,6 +314,30 @@ class MapTest(unittest.TestCase):
         self.assertEqual(eye["roofs"], {k: seen["roofs"][k] for k in eye["roofs"]})
         self.assertGreater(sum("solar" in b for b in self.map["world"]["buildings"]), 110)
 
+    def test_streets_follow_the_street_photos(self):
+        world, ground = self.map["world"], self.map["ground"]
+        names = {name: shapely.MultiLineString([LineString(line) for line in lines]) for name, lines in world["streets"].items()}
+        tarred = shapely.union_all([LineString(line) for _, line in world["tarred"]])
+        self.assertLess(tarred.distance(Point(535, 660)), 8)  # Bruchstraße
+        self.assertGreater(tarred.distance(Point(811, 1320)), 50)  # Nobody took photos in the Heggeweg.
+        for x0, y0, x1, y1, half, dash in world["marks"]:  # White lines lie on the street.
+            self.assertIn(int(ground[int((y0 + y1) / 2), int((x0 + x1) / 2)]), build_map.ROAD, (x0, y0))
+        broken = [Point(m[0], m[1]) for m in world["marks"] if m[5]]
+        self.assertGreater(len(broken), 20)
+        bare = shapely.union_all([LineString(line) for line in world["throughRoads"]])
+        self.assertGreater(bare.distance(names["Heerener Straße"].interpolate(names["Heerener Straße"].project(Point(800, 640)))), 50)
+
+    def test_signs_and_gardens_follow_the_street_photos(self):
+        world = self.map["world"]
+        kinds = [t[0] for t in world["things"]]
+        for kind, count in (("limit70", 12), ("no_stopping", 2), ("right_first", 3), ("stop_sign", 1), ("children", 1)):
+            self.assertEqual(count, kinds.count(kind), kind)
+        crossroads = [t for t in world["things"] if t[0] == "traffic_light" and math.dist(t[1:3], (49, 1490)) < 30]
+        self.assertEqual(7, len(crossroads))
+        hedges = shapely.union_all([LineString(line) for kind, line in world["barriers"] if kind == "hedge"])
+        self.assertLess(hedges.distance(Point(640, 578)), 6)
+        self.assertGreaterEqual(sum("balcony" in b and b["floors"] > 1 for b in world["buildings"]), 5)
+
     def test_roadside_follows_the_street_photos(self):
         world, ground = self.map["world"], self.map["ground"]
         kinds = {kind for kind, _ in world["barriers"]}
@@ -324,7 +348,7 @@ class MapTest(unittest.TestCase):
         self.assertFalse([p for p in spots if int(ground[int(p[1]), int(p[0])]) in build_map.ROAD])
         for x, y in poles:  # None stands in front of a house.
             self.assertFalse([b for b in world["buildings"] if b["x"] - 1 < x < b["x"] + b["w"] + 1 and 0 < y - b["y"] - b["h"] < 8])
-        self.assertEqual(2, sum(t[0] == "direction_sign" for t in world["things"]))
+        self.assertEqual(3, sum(t[0] == "direction_sign" for t in world["things"]))
 
     def test_avenues_line_the_country_roads(self):
         world = self.map["world"]

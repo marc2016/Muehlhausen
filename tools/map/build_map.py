@@ -31,6 +31,7 @@ from shapely.ops import substring, unary_union
 import estate
 from area import HEIGHT, OLD_EAST, VILLAGE, WIDTH, to_tiles
 from avenues import line_up
+from markings import marks, tarred, unlined
 from roadside import put_up
 from closures import close
 from loop import clear, gates_of, lay, uncover
@@ -2216,7 +2217,7 @@ def build():
         "start": {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "loop": loop, "railBridges": bridges, "platforms": decks, "gates": gates,
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
-        "mainRoads": main, "throughRoads": through, "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "bays": bays, "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]],
+        "mainRoads": main, "throughRoads": unlined(through), "tarred": tarred(roads, ROADS, WALK), "marks": marks(roads, ROADS, width_of), "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "bays": bays, "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]],
         "jetties": east()["jetties"], "slipways": [east()["slipway"]], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things, "animals": animals,
         "closures": closures, "works": works, "guards": guards,
     }

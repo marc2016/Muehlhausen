@@ -496,6 +496,8 @@ export function house(
     const { fl } = SEASONS[season]
     if (f === 0 && fl && r(i + 60) < 0.16) flowers(g, x - 7, y + 14, 14, fl)
   }
+  if (b.balcony && b.floors > 1)
+    balcony(g, ov + (w >> 1), H - 31, Math.min(44, w - 20), b.balcony, sn)
   if (b.floors > 1 && BRICK[b.wall] && !b.upper)
     for (let f = 1; f < b.floors; f++)
       R(g, ov, H - 5 - f * 23 + 1, w, 1, BRICK[b.wall]![0])
@@ -652,6 +654,29 @@ export function house(
   R(g, ov + 1, y0, 2, H - y0 - 1, '#9aa0a8')
   R(g, ov + 2, y0, 1, H - y0 - 1, '#6f757e') // downpipe
   return { c: outline(c, '#2f2220'), ov }
+}
+/** A balcony on the first floor; `y` is its lower edge, `colour` that of its boards. */
+function balcony(
+  g: Ctx,
+  cx: number,
+  y: number,
+  wide: number,
+  colour: string,
+  sn: boolean,
+) {
+  const [light, dark] = {
+      rot: ['#b5382f', '#8f2a24'],
+      grau: ['#7d828a', '#62666d'],
+    }[colour] ?? ['#f4f2ea', '#cfccc2'],
+    x = cx - (wide >> 1)
+  R(g, cx - 5, y - 17, 10, 16, '#e8e6df')
+  R(g, cx - 4, y - 16, 8, 15, '#7fa3c4')
+  R(g, cx - 0.5, y - 16, 1, 15, '#e8e6df')
+  R(g, x, y - 8, wide, 8, light)
+  for (let i = 3; i < wide; i += 4) R(g, x + i, y - 7, 0.5, 7, dark)
+  R(g, x - 0.5, y - 9, wide + 1, 1, sn ? '#fff' : dark)
+  R(g, x - 1, y, wide + 2, 1.5, '#a5a29c')
+  R(g, x, y + 1.5, wide, 2, 'rgba(30,20,30,.35)')
 }
 // Solar panels in rows; `at` gives the upper edge, which falls to the side on a gable roof.
 export function panels(
@@ -1578,6 +1603,55 @@ export const SIGNS: Record<string, Draw> = {
     }
     return [17, 35]
   },
+  limit70: (g: Ctx) => limit(g, '70'),
+  limit50: (g: Ctx) => limit(g, '50'),
+  limit30: (g: Ctx) => limit(g, '30'),
+  no_stopping(g: Ctx) {
+    pole(g, 8, 15, 20)
+    disc(g, 8, 8, 7.5, 7.5, '#d2342c')
+    disc(g, 8, 8, 5.5, 5.5, '#1f5fb4')
+    for (const s of [-1, 1])
+      line(g, 8 - 4 * s, 4, 8 + 4 * s, 12, 1.5, '#d2342c')
+    return [17, 35]
+  },
+  children(g: Ctx) {
+    warning(g)
+    for (const [x, y] of [
+      [5.5, 7.5],
+      [9.5, 6.5],
+    ]) {
+      R(g, x, y, 1.5, 1.5, '#1c1c28')
+      R(g, x, y + 1.5, 1.5, 2, '#1c1c28')
+      R(g, x - 0.5, y + 3.5, 0.5, 1, '#1c1c28')
+      R(g, x + 1.5, y + 3.5, 0.5, 1, '#1c1c28')
+    }
+    return [17, 35]
+  },
+  walkers(g: Ctx) {
+    warning(g)
+    R(g, 8, 5, 1.5, 1.5, '#1c1c28')
+    R(g, 7.5, 6.5, 2, 2.5, '#1c1c28')
+    R(g, 7, 9, 1, 2, '#1c1c28')
+    R(g, 9.5, 9, 1, 2, '#1c1c28')
+    return [17, 35]
+  },
+  /** A junction where the traffic from the right goes first. */
+  right_first(g: Ctx) {
+    warning(g)
+    line(g, 6, 6, 11, 11, 1.5, '#1c1c28')
+    line(g, 11, 6, 6, 11, 1.5, '#1c1c28')
+    return [17, 35]
+  },
+  stop_sign(g: Ctx) {
+    pole(g, 8, 15, 20)
+    for (let y = 0; y < 16; y += 0.5) {
+      const w = 8 - Math.max(0, 4.5 - y, y - 11)
+      R(g, 8.5 - w, y, w * 2, 0.5, '#fff')
+      if (y > 0.5 && y < 15) R(g, 9 - w, y, w * 2 - 1, 0.5, '#d2342c')
+    }
+    label(g, 'STOP', 9, 8.5, 5, '#fff')
+    return [17, 35]
+  },
   zone30(g: Ctx) {
     pole(g, 9, 21, 16)
     R(g, 0, 0, 19, 22, '#8a8f98')
@@ -1674,6 +1748,23 @@ export function streetSign(names: string[]) {
     label(g, n, w / 2, i * 9 + 4.6, 5, '#ffffff')
   })
   return { c: outline(c, '#1c2230'), dx: w / 2 + 1 }
+}
+/** A red ring with the highest speed in it. */
+function limit(g: Ctx, speed: string) {
+  pole(g, 8, 15, 20)
+  disc(g, 8, 8, 7.5, 7.5, '#d2342c')
+  disc(g, 8, 8, 5.5, 5.5, '#fff')
+  label(g, speed, 8.5, 8.7, 6, '#1c1c28')
+  return [17, 35]
+}
+/** A white triangle with a red rim, which warns of what is drawn in it. */
+function warning(g: Ctx) {
+  pole(g, 8, 14, 21)
+  for (let y = 0; y < 14; y += 0.5) {
+    const w = (8 * (y + 0.5)) / 14
+    R(g, 8.5 - w, y, w * 2, 0.5, '#d2342c')
+    if (y > 3.5 && y < 12.5) R(g, 10.3 - w, y, w * 2 - 3.6, 0.5, '#fff')
+  }
 }
 /** Yellow signs to other places; `<` or `>` at the end of a name says where it points. */
 export function directionSign(names: string[]) {

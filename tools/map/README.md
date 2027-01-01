@@ -64,7 +64,11 @@ aerial images differ, the aerial image counts. Nothing in this file adds, moves 
 ## Roadside
 
 `source/roadside.json` lists guard rails, railings, wooden poles and yellow direction signs, read by eye from the
-same photos. `roadside.py` puts them beside the street and leaves out every spot that something else already takes.
+same photos. `roadside.py` puts them beside the street and leaves out every spot that something else already takes. Its `gardens` are hedges, walls and fences along the
+pavement; there the made-up ones give way. `traffic` holds signs that Mapillary found on the photos.
+
+`source/markings.json` names the streets with pavements of asphalt, the stretches without a line in the middle, and
+the parking bays and hatched areas. `markings.py` adds the broken lines where a side street joins a through road.
 
 ## Signs
 
