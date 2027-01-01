@@ -90,10 +90,6 @@ Where a burst pipe, a parked vehicle or other work blocks a lane, cars SHALL dri
 - **WHEN** a car stands so near to the hole that it cannot steer around it
 - **THEN** it goes back a bit and then drives around it
 
-### Scenario: Island in the Heerener Straße
-- **WHEN** cars pass the island at the Bruchstraße
-- **THEN** in the western arm they only drive south and in the eastern one only north
-
 ### Requirement: Cars turn round where a street is closed
 Cars SHALL follow a wide street up to a closure and turn round in front of it. They SHALL NOT turn round at a traffic island on the way.
 
