@@ -59,6 +59,7 @@ import {
 } from './gear/effects'
 import { carrying, FEET, icon, tipOf } from './gear/look'
 import { copy, SHOWN } from './gear/panel'
+import { isFood, SNACKS } from './play/pantry'
 import { runApp } from './phone/apps'
 import { news } from './phone/news'
 import { addHandy } from './phone/quick'
@@ -432,7 +433,7 @@ export class MapScene extends Scene {
   private camping!: Camping
   private brewing!: Brewing
   private gathering!: Gathering
-  /** The player in the brewery; meanwhile their place on the map is at its door. */
+  /** The player in the brewery or the pub; meanwhile their place on the map is at its door. */
   private inside: Walker | null = null
   /** The building with the brewery. */
   private barn?: Building
@@ -633,7 +634,7 @@ export class MapScene extends Scene {
       release: (caught) => this.shoals.release(caught),
       bouquet: () => toNumbers(this.play.game.bouquet ?? []),
       eat: (food) => {
-        if (isBeer(food) && own.look.child)
+        if (isBeer(food) && own.look.child && food !== 'maltBeer')
           return this.play.say('Bier ist nur für Erwachsene.')
         const friend = isBeer(food) ? this.drinker : undefined
         if (!this.play.eat(food, friend)) return
@@ -3660,6 +3661,7 @@ export class MapScene extends Scene {
       const { x, y } = guest.inside ?? guest
       if (
         !!guest.inside === !!this.inside &&
+        (!guest.inside || this.isNextTo(guest)) &&
         isBeer(heldOf(guest.gear?.held)) &&
         Math.hypot(x - at.x, y - at.y) < CHEERS
       )
@@ -3787,6 +3789,10 @@ export class MapScene extends Scene {
       this.hud!.help(
         'In der Brauerei: Brau an den Kesseln, dein Bier gärt in den Fässern. Was auf der Theke steht, ist für alle da.',
       )
+    if (door.building.pub)
+      this.hud!.help(
+        'In der Kneipe: Am Tresen gibt es etwas zu trinken und zu essen. Die Treppe links hinten führt hinunter zur Kegelbahn.',
+      )
     if (door.building.look === 'station')
       this.hud!.help(
         'Im Bahnhof: Die Tafel zeigt die nächsten Züge, am Schalter gibt es Auskunft. Hinaus geht es auf den Bahnsteig.',
@@ -3882,7 +3888,7 @@ export class MapScene extends Scene {
       cellar: this.cellar(),
       station: this.timetable(),
       company: this.company(place),
-      tell: (text) => this.hud!.help(text),
+      tell: (text) => (text ? this.hud!.help(text) : this.hud!.hideHelp()),
     }
     this.names?.show([])
     this.scene.launch('house', visit)
@@ -3893,18 +3899,25 @@ export class MapScene extends Scene {
   private company(place: House | { home: Home }) {
     if (place.home) return null
     const { building, id, door, use } = place
-    if (use || building.brewery || building.shop || building.look) return null
+    const { brewery, pub, shop, look } = building
+    if (use || brewery || pub || shop || look) return null
     return this.life.company(this.man, id * 2 + door)
   }
 
-  /** What goes on in the brewery while the map sleeps. */
+  /** What goes on in the brewery and in the pub while the map sleeps. */
   private cellar(): Cellar {
     const { brewing, gathering } = this,
+      snack = () => {
+        const { device, pantry } = this.play.game
+        return device && isFood(device) && SNACKS[device] && pantry?.[device]
+          ? device
+          : null
+      },
       mug = () => {
-        const beer = gathering.inHand
-        return beer
+        const food = snack()
+        return food
           ? {
-              held: numberOf(beer),
+              held: numberOf(food),
               ...(this.gear.on && { on: true as const }),
             }
           : undefined
@@ -3935,7 +3948,7 @@ export class MapScene extends Scene {
       },
       company: () =>
         [...this.walkers].flatMap(([id, guest]) =>
-          guest.inside
+          guest.inside && this.isNextTo(guest)
             ? {
                 ...guest,
                 ...guest.inside,
@@ -3946,6 +3959,7 @@ export class MapScene extends Scene {
             : [],
         ),
       holds: () => gathering.inHand,
+      snack,
       drink: () => this.gear.use(this.man),
       beer: (at) => gathering.beer(at, 5),
       take: (id) => gathering.take(id),
@@ -3965,6 +3979,11 @@ export class MapScene extends Scene {
           }),
         ),
     }
+  }
+
+  /** Is somebody who is inside behind the same door as the player? */
+  private isNextTo({ x, y }: { x: number; y: number }) {
+    return Math.hypot(x - this.man.x, y - this.man.y) < 40
   }
 
   /** Back in front of the door the player went in through. */
