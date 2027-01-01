@@ -20,6 +20,7 @@ function start(returning?: Returning) {
       H: 200,
       world,
       blocked: () => false,
+      tabled: () => false,
       ice: () => false,
       edge: () => 1,
     } as unknown as GameMap,

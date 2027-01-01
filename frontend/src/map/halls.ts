@@ -591,7 +591,7 @@ function roof(
   }
 }
 
-/** A hall. `lit` says that it is night. */
+/** A hall. `lit` says that it is dark outside and somebody works. */
 function hallOf(b: Building, hall: Hall, sn: boolean, lit: boolean) {
   const joins = hall.joins ?? '',
     west = joins.includes('w') ? 0 : 2,
@@ -761,13 +761,18 @@ export function estateBuilding(
 export const ofEstate = ({ look }: Building) =>
   look === 'hall' || look === 'rotunda' || look === 'tank'
 
-/** The lamps on the front: from the left and above the ground. */
-export function hallLights(b: Building): [number, number][] {
+/**
+ * The lights on the front: from the left and above the ground. When nobody works, only
+ * the lamps over gates and doors are left.
+ */
+export function hallLights(b: Building, work = true): [number, number][] {
   const { front, joins } = b.hall ?? { front: '' }
   if (joins?.includes('s')) return []
   const part = (b.w * 8) / front.length,
     high: Record<string, number> = { g: 34, e: 20, s: 22, d: 38 }
   return [...front].flatMap((kind, n): [number, number][] =>
-    high[kind] ? [[(n + 0.5) * part, Math.min(high[kind], wallOf(b) - 8)]] : [],
+    high[kind] && (work || kind === 'g' || kind === 's')
+      ? [[(n + 0.5) * part, Math.min(high[kind], wallOf(b) - 8)]]
+      : [],
   )
 }
