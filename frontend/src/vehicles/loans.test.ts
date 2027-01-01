@@ -19,6 +19,7 @@ function start(returning?: Returning) {
       W: 200,
       H: 200,
       world,
+      furnished: () => false,
       blocked: () => false,
       ice: () => false,
       edge: () => 1,

@@ -21,6 +21,7 @@ function airfield() {
       left: 0,
       right: world.width,
       H: world.height,
+      furnished: () => false,
       blocked: (x: number) => x > 700,
       ice: () => false,
       edge: () => 9,

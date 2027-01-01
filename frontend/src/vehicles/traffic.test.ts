@@ -45,6 +45,7 @@ function village(lights: number[][] = [], helpers?: Helpers) {
       W: SIZE,
       H: SIZE,
       world,
+      furnished: () => false,
       blocked: () => false,
       ice: () => false,
       edge: (_: number, x: number, y: number) =>

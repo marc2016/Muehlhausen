@@ -17,6 +17,7 @@ import { parked, spare, type Vehicle } from './parked'
 /** An open meadow, blocked where `wall` says so, with a car at (108, 108). */
 function meadow(wall: (x: number, y: number) => boolean = () => false) {
   const map = {
+      furnished: () => false,
       blocked: wall,
       ice: () => false,
       edge: () => 9,

@@ -2673,6 +2673,11 @@ export class GameMap {
       .get(Math.floor(y / M) * this.W + Math.floor(x / M))
       ?.some((rail) => distanceTo(rail, x, y) < THICK)
   }
+  /** Does a table or the like stand here in summer or in winter? */
+  furnished(x: number, y: number) {
+    const key = Math.floor(y / M) * this.W + Math.floor(x / M)
+    return this.outdoors.summer.has(key) || this.outdoors.winter.has(key)
+  }
   /** Does a house, a fence or another thing of the map stand at this place? */
   built(x: number, y: number) {
     const key = Math.floor(y / M) * this.W + Math.floor(x / M)

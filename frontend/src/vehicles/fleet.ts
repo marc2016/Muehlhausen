@@ -411,7 +411,14 @@ export class Fleet implements Ground {
     this.store = store
     this.map = map
     this.vehicles = []
-    this.vehicles = parked(this, world)
+    // All players number the vehicles alike, so the same ones are there in every season.
+    this.vehicles = parked(
+      {
+        blocked: (x, y) => this.blocked(x, y) || map.furnished(x, y),
+        road: (x, y) => this.road(x, y),
+      },
+      world,
+    )
     this.spare = spare()
     for (const v of this.vehicles) this.starts.set(v, { ...v })
     this.berths = harbour(this, world as Shore)

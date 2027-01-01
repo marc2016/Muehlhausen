@@ -24,7 +24,11 @@ const make = (kind: KindName, x: number, y: number): Vehicle => ({
 
 /** A meadow with a trailer that has its ramp in the west, and what stands behind it. */
 function meadow(...kinds: KindName[]) {
-  const map = { blocked: () => false, edge: () => 9 } as unknown as GameMap,
+  const map = {
+      blocked: () => false,
+      furnished: () => false,
+      edge: () => 9,
+    } as unknown as GameMap,
     world = { things: [], buildings: [] } as unknown as World,
     fleet = new Fleet({} as Scene, {} as TextureStore, map, world),
     deck = make('rampTrailer', 600, 600),

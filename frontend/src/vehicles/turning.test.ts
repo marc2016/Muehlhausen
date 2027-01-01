@@ -21,6 +21,7 @@ function meadow() {
       H: 1000,
       left: 0,
       right: 1000,
+      furnished: () => false,
       blocked: () => false,
       edge: () => Infinity,
       openWater: () => false,

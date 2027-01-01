@@ -12,6 +12,7 @@ import { paint } from './model'
 
 const KINDS_OF_CARRIAGES = ['landau', 'prairie', 'gig'] as const,
   map = {
+    furnished: () => false,
     blocked: () => false,
     edge: () => 0,
     ice: () => false,
