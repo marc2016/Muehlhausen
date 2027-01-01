@@ -34,6 +34,8 @@ test('everything that has a place of its own finds room on the real map', () => 
     twice: KindName[] = [
       ...(['tow', 'bus', 'fire', 'lorry', 'dumper', 'unit'] as const),
       'landau',
+      'taxi',
+      'taxiVan',
     ],
     once: KindName[] = [
       ...(['police', 'policeVan', 'ambulance', 'doctor'] as const),

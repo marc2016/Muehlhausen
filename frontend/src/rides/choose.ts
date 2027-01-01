@@ -1,0 +1,52 @@
+import { dialog } from '../camp/panel'
+
+/** Adds a button for each answer, which closes the dialog first. */
+function ask(
+  title: string,
+  question: string,
+  answers: { label: string; icon: string; run(): void; chosen?: boolean }[],
+): () => void {
+  const { find, close } = dialog(
+    title,
+    '<p class="ride-ask"></p><div class="camp-dishes ride-answers"></div>',
+  )
+  find('.ride-ask').textContent = question
+  find('.ride-answers').append(
+    ...answers.map(({ label, icon, run, chosen }) => {
+      const b = document.createElement('button')
+      b.type = 'button'
+      b.dataset.icon = icon
+      b.textContent = label
+      if (chosen) b.setAttribute('aria-pressed', 'true')
+      b.onclick = () => {
+        close()
+        run()
+      }
+      return b
+    }),
+  )
+  return close
+}
+
+/** Where should the taxi go? Returns a function that closes the question. */
+export const askTaxi = (goal: () => void, around: () => void) =>
+  ask('Taxi', 'Wohin soll es gehen?', [
+    { label: 'Ziel auf der Karte wählen', icon: 'pin', run: goal },
+    { label: 'Einfach herumfahren', icon: 'wheel', run: around },
+  ])
+
+/** Where does the player want to get out of the bus? */
+export const askBus = (
+  stops: readonly string[],
+  now: string | null,
+  ride: (stop: string | null) => void,
+) =>
+  ask('Bus', 'Wo möchtest du aussteigen?', [
+    { label: 'Einfach mitfahren', icon: 'bus', run: () => ride(null) },
+    ...stops.map((stop) => ({
+      label: stop,
+      icon: 'pin',
+      chosen: stop === now,
+      run: () => ride(stop),
+    })),
+  ])
