@@ -175,24 +175,83 @@ const WALKER: Limb[] = [
     [50.5, 55.4, 52.6, 54.2, 2.4, 2],
   ]
 
+/** Two who run, the left one smaller. */
+const CHILDREN: Limb[] = [
+  [40, 25.6, 40, 25.6, 6],
+  [39.5, 31.5, 38.5, 38, 6.2, 5.2],
+  [37.5, 31, 33.5, 35, 2.5, 2.2],
+  [33.5, 35, 31.5, 33, 2.2, 1.8],
+  [41.5, 31, 45.5, 34.5, 2.5, 2.2],
+  [45.5, 34.5, 47.5, 32, 2.2, 1.8],
+  [37.5, 38.5, 36, 43.5, 3.6, 2.8],
+  [36, 43.5, 38, 48.6, 2.8, 2.2],
+  [38, 49.4, 35.6, 49.6, 2.2, 1.8],
+  [39.5, 38.5, 43.5, 42.5, 3.6, 2.8],
+  [43.5, 42.5, 48, 45, 2.8, 2.2],
+  [48, 45, 48.4, 47, 2, 1.8],
+  [25.8, 31.6, 25.8, 31.6, 5.4],
+  [25.5, 37, 24.8, 42, 5.2, 4.4],
+  [23.8, 36.8, 20.4, 39.4, 2.2, 1.8],
+  [27.2, 36.8, 31.5, 38.8, 2.2, 1.8],
+  [24, 42.5, 21.8, 46, 3, 2.4],
+  [21.8, 46, 20.4, 49.4, 2.4, 1.8],
+  [20.4, 49.8, 18.4, 49.6, 1.8],
+  [25.6, 42.5, 28.4, 45.4, 3, 2.4],
+  [28.4, 45.4, 31.4, 47.6, 2.4, 1.8],
+]
+
+/** A white triangle with a red rim, which warns of what is drawn in it. */
+function warning(g: Ctx) {
+  const corners: Corner[] = [
+    [34, 6],
+    [62, 54],
+    [6, 54],
+  ]
+  post(g, 34, 56, 92)
+  plate(g, corners, 5, 0, WHITE)
+  plate(g, corners, 5, 1, RED)
+  plate(g, corners, 5, 8, WHITE)
+}
+
 /** Size in pixels and how to draw it. */
 type Sign = [w: number, h: number, draw: (g: Ctx) => void]
 /** By their kind on the map; the numbers are those of the StVO. */
 const DRAWN: Record<string, Sign> = {
+  /** 136 */
+  children: [
+    68,
+    148,
+    (g) => {
+      warning(g)
+      limbs(g, CHILDREN, INK)
+    },
+  ],
+  /** 133 */
+  walkers: [
+    68,
+    148,
+    (g) => {
+      warning(g)
+      // He stands a little lower than on the blue sign.
+      limbs(
+        g,
+        WALKER.map(([ax, ay, bx, by, ...wide]) => [
+          ax,
+          ay + 3.6,
+          bx,
+          by + 3.6,
+          ...wide,
+        ]),
+        INK,
+      )
+    },
+  ],
   /** 123 */
   works_sign: [
     68,
     148,
     (g) => {
-      const corners: Corner[] = [
-        [34, 6],
-        [62, 54],
-        [6, 54],
-      ]
-      post(g, 34, 56, 92)
-      plate(g, corners, 5, 0, WHITE)
-      plate(g, corners, 5, 1, RED)
-      plate(g, corners, 5, 8, WHITE)
+      warning(g)
       limbs(g, WORKER, INK)
       area(
         g,

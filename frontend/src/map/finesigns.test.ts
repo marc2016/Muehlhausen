@@ -4,7 +4,13 @@ import { SIGNS } from './signs'
 
 test('the signs with small figures have pixels half as large as others', () => {
   vi.stubGlobal('document', undefined)
-  expect(fineSigns).toEqual(['works_sign', 'crossing', 'living_street'])
+  expect(fineSigns).toEqual([
+    'children',
+    'walkers',
+    'works_sign',
+    'crossing',
+    'living_street',
+  ])
   for (const kind of fineSigns) {
     const { c, dx } = fineSign(kind)
     expect(SIGNS[kind]).toBeUndefined()

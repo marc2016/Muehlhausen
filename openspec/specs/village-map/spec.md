@@ -485,7 +485,7 @@ Traffic signs SHALL have the shape, the colours and the symbols of the German ro
 - **THEN** they recognise the real German sign
 
 #### Scenario: Signs with small figures
-- **WHEN** a player looks at the sign of a home zone, of road works or of a zebra crossing
+- **WHEN** a player looks at the sign of a home zone, of road works, of a zebra crossing, of children or of walkers
 - **THEN** arms, legs, wheels and stripes can be told apart
 
 ### Requirement: Lamps and signs leave the pavement free

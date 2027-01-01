@@ -22,6 +22,6 @@ The signs are drawn pixel by pixel from shapes and small pictures, and have lett
 
 ## Finer pixels
 
-The signs of home zones, road works and zebra crossings have pixels of a quarter of a unit
+The signs of home zones, road works, zebra crossings, children and walkers have pixels of a quarter of a unit
 (`frontend/src/map/finesigns.ts`). Their pictures have a texture of their own that is always
 smoothed, as such a pixel is often not whole on the screen.
