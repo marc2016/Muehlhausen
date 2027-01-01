@@ -3,13 +3,14 @@ import { expect, test } from 'vitest'
 import { rgb } from './art'
 import { type Building, GameMap, M, type World } from './map'
 import { begin, overview, place, SCALE } from './minimap'
+import { PixelCanvas } from './pixels'
 import { fits } from './player'
 import { landing } from './village'
 
 const SIZE = 32
 
 /** Meadow with a wood in the south, a stream at x = 20 to 24 and a street at y = 8 to 12. */
-function village() {
+function village(buildings = [{ x: 4, y: 16, w: 8, h: 6 } as Building]) {
   const metres = (value: (x: number, y: number) => number[]) => {
     const bytes = value(0, 0).length,
       data = new Uint8ClampedArray(SIZE * SIZE * bytes)
@@ -27,7 +28,7 @@ function village() {
     width: SIZE,
     height: SIZE,
     land: ['grass', 'forest'],
-    buildings: [{ x: 4, y: 16, w: 8, h: 6 } as Building],
+    buildings,
     things: [],
     barriers: [],
     goals: [],
@@ -118,4 +119,43 @@ test('slopes are bright towards the north-west and dark on the other side', () =
   expect(map.relief(8 * M, 16 * M)).toBeGreaterThan(1)
   expect(map.relief(24 * M, 16 * M)).toBeLessThan(1)
   expect(map.relief(16 * M, 16 * M)).toBeCloseTo(1)
+})
+
+test('an even slope has no lines across it', () => {
+  const map = village([]),
+    side = SIZE / 4 + 1,
+    hill = new Uint8ClampedArray(side * side * 4)
+  // Two metres up every four metres towards the south
+  for (let i = 0; i < side * side; i++) hill[i * 4] = 2 * Math.floor(i / side)
+  Object.assign(map.world, {
+    land: ['wheat', 'wheat'],
+    lowest: 50,
+    mainRoads: [],
+    throughRoads: [],
+    streams: [],
+    lights: [],
+    zebras: [],
+    manholes: [],
+    pitches: [],
+    bays: [],
+    marks: [],
+    drains: [],
+  })
+  Object.assign((map as unknown as { images: object }).images, {
+    heights: hill,
+  })
+
+  // The ground between the street and the railway, in strips of one metre
+  const span = 16 * M,
+    { data, width } = map.ground(0, 16 * M, span) as unknown as PixelCanvas,
+    strip = (width / span) * M,
+    light: number[] = []
+  for (let y = 2; y < 9; y++) {
+    let sum = 0
+    for (let j = y * strip; j < (y + 1) * strip; j++)
+      for (let i = 2 * strip; i < 14 * strip; i++)
+        sum += data[(j * width + i) * 4]
+    light.push(sum / (12 * strip * strip))
+  }
+  expect(Math.max(...light) - Math.min(...light)).toBeLessThan(12)
 })
