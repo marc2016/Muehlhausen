@@ -13,6 +13,7 @@ import {
   place,
   rim,
 } from './drive'
+import { BUSES } from './line'
 import type { Load } from './haul'
 import { type Kind, type KindName, KINDS } from './kinds'
 
@@ -189,9 +190,9 @@ export const spare = (): Vehicle[] =>
     }
   })
 
-/** The buses that drive the line through the village. */
+/** The buses that drive the lines. */
 export const lineBuses = (): Vehicle[] =>
-  Array.from({ length: 4 }, (_, i) => ({
+  Array.from({ length: BUSES }, (_, i) => ({
     kind: 'bus',
     size: KINDS.bus.size,
     x: AWAY * (i + 50),

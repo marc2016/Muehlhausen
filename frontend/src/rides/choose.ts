@@ -1,3 +1,4 @@
+import type { Sign } from '../vehicles/buses'
 import { dialog } from '../camp/panel'
 
 /** Adds a button for each answer, which closes the dialog first. */
@@ -41,16 +42,21 @@ export const askTaxi = (
 
 /** Where does the player want to get out of the bus? */
 export const askBus = (
+  sign: Sign | null,
   stops: readonly string[],
   now: string | null,
   ride: (stop: string | null) => void,
 ) =>
-  ask('Bus', 'Wo möchtest du aussteigen?', [
-    { label: 'Einfach mitfahren', icon: 'bus', run: () => ride(null) },
-    ...stops.map((stop) => ({
-      label: stop,
-      icon: 'pin',
-      chosen: stop === now,
-      run: () => ride(stop),
-    })),
-  ])
+  ask(
+    sign?.line ?? 'Bus',
+    `${sign?.goal ? `Der Bus fährt ${sign.goal}. ` : ''}Wo möchtest du aussteigen?`,
+    [
+      { label: 'Einfach mitfahren', icon: 'bus', run: () => ride(null) },
+      ...stops.map((stop) => ({
+        label: stop,
+        icon: 'pin',
+        chosen: stop === now,
+        run: () => ride(stop),
+      })),
+    ],
+  )

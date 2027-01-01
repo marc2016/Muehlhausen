@@ -1,6 +1,7 @@
 import { barrels, hopPole } from './breweryArt'
 import { pizzaTable, pizzeriaFront } from './pizzeria'
 import { barrelTable, beerTable } from './pubArt'
+import { TERRACE } from './tavernaArt'
 import { bakeryFront, crates, pavementBoard, shopFront } from './shop'
 import type { Building, Goal } from './map'
 import { type Chain, chain, chainOf, garland, windowLights } from './festive'
@@ -901,6 +902,12 @@ export const PROPS: Record<string, Draw> = {
   beer_table: (g, _, sn) => beerTable(g, sn),
   barrel_table: (g, _, sn) => barrelTable(g, sn),
   pizza_table: pizzaTable,
+  ...Object.fromEntries(
+    Object.entries(TERRACE).map(([kind, draw]) => [
+      kind,
+      (g: Ctx, _: Season, sn: boolean) => draw(g, sn),
+    ]),
+  ),
   /** The wooden hut at the bus stop in the centre: dark boards, open to the street. */
   wooden_shelter(g: Ctx, _S: Season, sn: boolean) {
     facade(g, 3, 14, 22, 23, 'holz')

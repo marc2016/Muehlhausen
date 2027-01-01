@@ -54,6 +54,7 @@ const THINGS: Record<string, [PlaceKind, string]> = {
   patch_sign: ['farm', 'Dein Beet'],
   stork_nest: ['nest', 'Storchennest'],
   post_box: ['post', 'Briefkasten'],
+  poem_board: ['work', 'Poesieweg'],
 }
 const PITCHES: Record<string, string> = {
   soccer: 'Fußballplatz',
@@ -87,7 +88,12 @@ export function placesOf(map: GameMap): Place[] {
     if (b.brewery)
       add('beer', 'Brauerei', b.x + (b.door?.[0] ?? b.w / 2), b.y + b.h + 1)
     else if (b.pub)
-      add('beer', 'Kneipe', b.x + (b.door?.[0] ?? b.w / 2), b.y + b.h + 1)
+      add(
+        'beer',
+        b.pub === 2 ? 'Griechisches Restaurant' : 'Kneipe',
+        b.x + (b.door?.[0] ?? b.w / 2),
+        b.y + b.h + 1,
+      )
   for (const b of world.buildings)
     if (b.look === 'school' && b.door)
       add('school', 'Osterfeldschule', b.x + b.door[0], b.y + b.h + 1)

@@ -1,5 +1,6 @@
 import { breweryFront } from './breweryArt'
 import { pubFront } from './pubArt'
+import { tavernaFront } from './tavernaArt'
 import type { Use } from './interior'
 import { below, deck, pillar, type Span, spans } from './viaduct'
 import { type Seat, seatsOf } from './bench'
@@ -726,6 +727,9 @@ export class GameMap {
           barrels: [2.6, 1],
           barrel_table: [0.8, 0.7],
           beer_table: [2.1, 1.6],
+          taverna_table: [2.1, 1.2],
+          taverna_parasol: [2.1, 1.2],
+          taverna_olive: [0.8, 0.8],
           shop_board: [0.8, 0.6],
           feed_silo: [1.4, 1.4],
           calf_hutch: [1, 1.2],
@@ -2560,8 +2564,8 @@ export class GameMap {
     return this.posters.get(`${x},${y}`)
   }
   private hung() {
-    const { season, postered, posterRound, notice } = this
-    const school = this.world.buildings.find((b) => b.look === 'school')
+    const { season, postered, posterRound, notice } = this,
+      school = this.world.buildings.find((b) => b.look === 'school')
     return postersIn(
       season,
       postered,
@@ -2936,7 +2940,8 @@ export class GameMap {
       }
       const c = house(b, i, this.season, this.advent, this.litHouses)
       // The wall begins behind the edge of the roof.
-      return b.pub ? pubFront(c, 5 + doorsOf(b)[0]) : c
+      if (!b.pub) return c
+      return (b.pub === 2 ? tavernaFront : pubFront)(c, 5 + doorsOf(b)[0])
     })
   }
   /** What a house would look like with other walls. */

@@ -38,7 +38,9 @@ function chance(seed = 7) {
 }
 
 /** The real village with the player at a place in metres. */
-function village(x: number, y: number, seed = 7) {
+function village(x: number, y: number, seed = 7, people = seed) {
+  // The vehicles and the people in the village take their chances from here.
+  vi.spyOn(Math, 'random').mockImplementation(chance(people))
   const random = chance(seed),
     fleet = new Fleet({} as Scene, {} as TextureStore, map, world),
     traffic = new Traffic(map, fleet, net, vi.fn(), random),
@@ -116,7 +118,10 @@ const taxiAt = (fleet: Fleet, x: number, y: number) =>
 beforeEach(() => {
   // Traffic lights go by the clock.
   vi.useFakeTimers({ now: 0, toFake: ['Date', 'performance'] })
-  return () => vi.useRealTimers()
+  return () => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  }
 })
 
 test('there are taxis of both kinds', () => {
@@ -325,13 +330,22 @@ const carriages = (fleet: Fleet) =>
     ['landau', 'prairie', 'gig'].includes(kind),
   )
 
-test.each([0, 1, 2, 3])(
-  'carriage %i drives around in the country',
-  (number) => {
+test.each([
+  [0, 1],
+  [1, 2],
+  [2, 3],
+  [3, 4],
+  // Here it got stuck in a tight bend, with and without a way back for cars.
+  [1, 1289],
+  [1, 1458],
+])(
+  'carriage %i drives around in the country, with the people by %i',
+  (number, people) => {
     const { rides, run, fleet, getIn, choose, man } = village(
         780,
         700,
         number + 1,
+        people,
       ),
       v = carriages(fleet)[number],
       halls = world.buildings.filter((b) => b.hall)

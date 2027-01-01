@@ -342,7 +342,7 @@ export function createTimetable(village: Timetables): () => void {
           ? [{ name: 'Züge', icon: 'train', show: () => showTrains(trains) }]
           : []),
         ...byName(village.buses()).map(([name, ways], n) => ({
-          name: `Bus ${name}`,
+          name: `Linie ${name}`,
           icon: 'bus',
           show: () => showBus(ways, n + 1),
         })),

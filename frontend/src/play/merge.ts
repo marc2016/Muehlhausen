@@ -313,6 +313,9 @@ function mergeYard({ mine, theirs }: Copies<Game['yard']>): Game['yard'] {
     milked: both('milked'),
     eggs: both('eggs'),
     ...((mine.hens || theirs.hens) && { hens: true as const }),
+    ...((mine.work || theirs.work) && {
+      work: [...new Set([...(theirs.work ?? []), ...(mine.work ?? [])])],
+    }),
   }
 }
 
@@ -367,6 +370,10 @@ const RULES: Rules = {
   bouquet: pick,
   brews: mergeBrews,
   yard: mergeYard,
+  poems: ({ mine, theirs }) =>
+    mine || theirs
+      ? [...new Set([...(theirs ?? []), ...(mine ?? [])])]
+      : undefined,
   patch: mergePatch,
   sober: ({ mine, theirs }) =>
     mine === undefined ? theirs : Math.max(mine, theirs ?? 0),

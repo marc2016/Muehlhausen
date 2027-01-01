@@ -504,3 +504,10 @@ Taxis SHALL be light ivory, with the word "TAXI" on their sides and a yellow sig
 
 - **WHEN** a taxi stands in the street
 - **THEN** its colour, the word and the small sign on the roof show that it is a taxi
+
+### Requirement: Vehicles out of view take little of each frame
+While the map is shown, getting vehicles ready that are not in view yet SHALL take only a small part of each frame, less than for those in view.
+
+#### Scenario: Many vehicles near the start
+- **WHEN** the game has started in a place with many vehicles around it
+- **THEN** their pictures are made little by little, without slowing the game down

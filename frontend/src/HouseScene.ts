@@ -155,7 +155,7 @@ function layout(visit: Visit) {
   if (visit.home) return new Motorhome(visit.home.kind)
   const { building, id, door, use, shop, company } = visit
   if (building.brewery) return new Brewery()
-  if (building.pub) return new Pub(0)
+  if (building.pub) return new Pub(0, building.pub === 2)
   if (building.shop) return new Shop(shop.clock())
   if (building.look === 'cows') return new Stable()
   if (building.look === 'station') return new StationHall()
@@ -289,7 +289,7 @@ export class HouseScene extends Scene {
     if (house instanceof Shop) this.fillShop(house, night)
     else if (house instanceof Stable) this.fillStable(house, night)
     else if (house instanceof Brewery) this.fillBrewery(house, visit, night)
-    else if (house instanceof Pub) this.fillPub(night)
+    else if (house instanceof Pub) this.fillPub(house, night)
     else if (house instanceof School) this.fillSchool(visit)
     else if (house instanceof Motorhome) this.fillMotorhome(house, night)
     else if (house instanceof StationHall) this.fillHall(house, night)
@@ -406,15 +406,17 @@ export class HouseScene extends Scene {
     once: (key, draw) => this.once(key, draw),
   }
 
-  private fillPub(night: boolean) {
+  private fillPub({ greek }: Pub, night: boolean) {
     const { shopping } = this
     this.evening = new Evening({
+      greek,
       cellar: this.cellar,
       stage: this.stage,
       man: this.man,
       clock: shopping.clock(),
       night,
-      order: () => shopping.browse(shopping.browsing ? null : 'pub'),
+      order: () =>
+        shopping.browse(shopping.browsing ? null : greek ? 'taverna' : 'pub'),
       leaveBar: () => shopping.browse(null),
       tell: this.tell,
       sound: (effect, volume) => sound.effect(effect, volume),

@@ -209,7 +209,10 @@ import { Fields } from './farm/fields'
 import { Harvest } from './farm/harvest'
 import { Plots } from './farm/plots'
 import { Patch } from './farm/patch'
+import { Farmhand } from './farm/farmhand'
 import { Yard } from './farm/yard'
+import { showPoem } from './poems/panel'
+import { Poems } from './poems/poems'
 import { drawFill, drawGrain, drawStreams } from './farm/stream'
 import { grain } from './map/wildlife'
 import { FieldsView } from './farm/view'
@@ -655,6 +658,8 @@ export class MapScene extends Scene {
   private plots!: Plots
   private harvest!: Harvest
   private yard!: Yard
+  private farmhand!: Farmhand
+  private poems!: Poems
   private patch!: Patch
   private readonly patchShown = new Map<object, Shown>()
   /** What flows from a harvester into a trailer. */
@@ -931,6 +936,21 @@ export class MapScene extends Scene {
       say: (text, picture) => this.play.tell(text, picture),
       sound: (effect, volume) => sound.effect(effect, volume),
       today: () => Math.floor(this.clock.real() / 864e5),
+    })
+    this.farmhand = new Farmhand(this.map, this.yard, {
+      pay: () => this.play.worked('farmhand'),
+      say: (text) => this.play.say(text),
+      sound: (effect, volume) => sound.effect(effect, volume),
+    })
+    this.poems = new Poems(this.map, {
+      read: () => this.play.game.poems ?? [],
+      add: (n) => {
+        ;(this.play.game.poems ??= []).push(n)
+        this.play.keep()
+      },
+      pay: () => this.play.worked('poems'),
+      say: (text) => this.play.say(text),
+      show: showPoem,
     })
     this.patch = new Patch(this.map, {
       game: () => this.play.game,
@@ -1736,6 +1756,7 @@ export class MapScene extends Scene {
       return job ? [{ ...job, cancel: () => this.jobs.cancel() }] : []
     })
     this.todo.add(() => chores.tasks())
+    this.todo.add(() => this.farmhand.tasks())
     this.todo.add(() =>
       partyTasks(this.moment.party, this.clock.now(), rocketsOf(play.game)),
     )
@@ -1870,13 +1891,16 @@ export class MapScene extends Scene {
 
   /** Asks where the taxi, the carriage or the bus is to take the player. */
   private askWhere() {
-    const { chauffeurs } = this,
+    const { chauffeurs, buses, fleet } = this,
       coach = chauffeurs.inside === 'carriage'
     this.closeRide?.()
     this.closeRide =
       chauffeurs.inside === 'bus'
-        ? askBus(chauffeurs.stops, chauffeurs.stop, (stop) =>
-            chauffeurs.rideTo(stop),
+        ? askBus(
+            buses.title(fleet.chauffeured!),
+            chauffeurs.stops,
+            chauffeurs.stop,
+            (stop) => chauffeurs.rideTo(stop),
           )
         : askTaxi(
             coach ? 'Kutsche' : 'Taxi',
@@ -2469,6 +2493,7 @@ export class MapScene extends Scene {
     )
     this.plots.update(seconds, this.view)
     this.yard.update(seconds)
+    this.farmhand.update(this.man, this.handsFree)
     this.patch.update(seconds, this.weather.rain > 0.1)
     grain.at = this.yard.grain
     if (fleet.driven && !fleet.flying) {
@@ -2989,7 +3014,11 @@ export class MapScene extends Scene {
     return [
       ...this.camping.deeds(),
       ...(this.handsFree ? this.gathering.deeds() : []),
-      ...(this.handsFree ? this.yard.deeds(this.man) : []),
+      ...(this.handsFree ? this.farmhand.deeds(this.man) : []),
+      ...(this.handsFree && !this.farmhand.carried
+        ? this.yard.deeds(this.man)
+        : []),
+      ...(this.handsFree ? this.poems.deeds(this.man) : []),
       ...(this.handsFree ? this.patch.deeds(this.man) : []),
     ]
   }
@@ -3686,10 +3715,11 @@ export class MapScene extends Scene {
 
   /** What belongs to them, as far as it is in view. */
   private jobItems(time: number) {
-    const { view, jobsSeen, helpCalls } = this
+    const { view, jobsSeen, helpCalls, man } = this
     return [
       ...jobsSeen.flatMap((job) => job.items?.(time) ?? []),
       ...helpCalls.flatMap((call) => call.items()),
+      ...this.farmhand.items(man),
     ].filter(
       ({ x, y, c }) =>
         x < view.x + view.w + MARGIN &&
@@ -4596,7 +4626,11 @@ export class MapScene extends Scene {
       this.hud!.help(
         'In der Brauerei: Brau an den Kesseln, dein Bier gärt in den Fässern. Was auf der Theke steht, ist für alle da.',
       )
-    if (door.building.pub)
+    if (door.building.pub === 2)
+      this.hud!.help(
+        'Im Restaurant: An der Theke gibt es griechisches Essen. Was du bestellst, hast du gleich in der Hand.',
+      )
+    else if (door.building.pub)
       this.hud!.help(
         'In der Kneipe: Am Tresen gibt es etwas zu trinken und zu essen. Die Treppe links hinten führt hinunter zur Kegelbahn.',
       )

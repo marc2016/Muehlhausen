@@ -38,7 +38,7 @@ import firehouse
 import school
 from area import HEIGHT, HOME, OLD_EAST, SOURCE, VILLAGE, WIDTH, to_tiles
 from avenues import line_up
-from markings import marks, tarred, unlined
+from markings import marks, one_ways, tarred, unlined
 from roadside import planted_islands, put_up
 from closures import close
 from halls import aprons, raise_halls
@@ -89,6 +89,8 @@ PIZZERIA = (341, 919)  # the grey house at the Denkmal, where the owner wants th
 BREWERY = (721.5, 625.5)  # the timbered barn near the spring at the Mühlbach
 PUB = (737, 948)  # the timbered barn at Mühlhausener Dorfstraße, which faces the street
 BAKERY = (-237, 914)  # Uelzener Dorfstraße 36, counted from the corner of Mühlhausen
+# The Greek restaurant of Uelzen
+TAVERNA = (-148, 877)
 SHOP_PATH = [(663, 607.5), (668.5, 609), (673.5, 606), (673.5, 594.5)]  # around the neighbour's house to the street
 TRAFFIC_SIGNS = ("give_way", "priority", "zone30", "living_street", "crossing", "parking_sign")
 # Turning circles as the aerial images show them: the middle, the radius of the middle of the lane
@@ -149,8 +151,22 @@ def site():
     return shapely.Polygon(east()["site"])
 
 
+def more_stops():
+    """The bus stops of this part that exist only in the game."""
+    by = 0 if HOME else west.GROWN
+    plan = json.loads((HERE / "source" / "bus_stops.json").read_text())
+    return [(x + by, y, name) for x, y, name in plan["stops"] if (x >= 0) == HOME]
+
+
 def box_of(x, y, w, h, less=0):
     return shapely.box(x + less, y + less, x + w - less, y + h - less)
+
+
+def halves(line, at):
+    """A line in two parts that meet at this point."""
+    far = line.project(at)
+    one, other = (list(substring(line, *ends).coords) for ends in ((0, far), (far, line.length)))
+    return LineString([*one[:-1], at]), LineString([at, *other[1:]])
 
 
 def with_east(kind, features):
@@ -167,12 +183,18 @@ def with_east(kind, features):
         if not g.is_empty:
             out.append((g, p))
     if kind == "segment":
-        out.append((LineString(plan["road"]), {"subtype": "road", "class": "service", "osm": "lake/road"}))
+        # The way to the lake begins at a corner of the Werler Straße, so that buses and cars can turn off there.
+        start = Point(plan["road"][0])
+        out = [part for g, p in out for part in ([(half, p) for half in halves(g, start)] if p.get("name") == "Werler Straße" and g.distance(start) < 1 else [(g, p)])]
+        for name in ("road", "bus_loop"):
+            out.append((LineString(plan[name]), {"subtype": "road", "class": "unclassified", "name": plan["road_name"], "osm": f"lake/{name}"}))
         out.append((LineString(shore.buffer(plan["path"]).simplify(0.5).exterior.coords), {"subtype": "road", "class": "path", "osm": "lake/path"}))
         out.append((LineString(plan["site_track"]), {"subtype": "road", "class": "track", "osm": "site/track"}))
     elif kind == "land_use":
         x0, x1, wide = plan["beach"]
         out.append((shore.buffer(24), {"class": "shore", "osm": "lake/shore"}))
+        # People wait for the bus on grass, not in the field.
+        out.append((shapely.Polygon(plan["bus_loop"]).buffer(16), {"class": "shore", "osm": "lake/bus_loop"}))
         out.append((shore.buffer(wide - 1).intersection(shapely.box(x0, 0, x1, 1700)), {"class": "beach", "osm": "lake/beach"}))
         out.append((site(), {"class": "site", "osm": "site"}))
     elif kind == "land":
@@ -1421,6 +1443,8 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
         if spots:
             put(p["class"], *min(spots, key=lambda s: math.dist(s, (c.x, c.y))))
 
+    stops += [(Point(x, y), name) for x, y, name in more_stops()]
+
     def beside(x, y, u, v, width, along=0, reach=5):
         """The first free square beside a street, seen from a point on it."""
         for far in np.arange(width / 2 + 0.8, width / 2 + reach, 0.4):
@@ -2058,6 +2082,36 @@ def open_bakery(buildings, things):
     return [(yard, 0)]
 
 
+def open_taverna(ground, buildings, things):
+    """Turn a house in the middle of Uelzen into the Greek restaurant, and return its terrace.
+
+    The terrace ends a metre before the pavement, which slants towards the house, and so do its tables.
+    """
+    x, y = TAVERNA[0] + west.GROWN, TAVERNA[1]
+    house = next(b for b in buildings if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"])
+    house |= {"form": "haus", "wall": "weiss", "roof": "anthrazit", "floors": 1, "pub": 2, "door": [house["w"] / 2]}
+    left, foot, wide = house["x"], house["y"] + house["h"], house["w"]
+    street = ~np.isin(ground, [G[n] for n in ("grass", "lawn", "meadow", "forest", "yard")])
+    deep = []
+    for u in range(left, left + wide):
+        v = foot
+        while v < foot + 9 and not street[v:v + 2, u - 1:u + 2].any():
+            v += 1
+        deep.append(v)
+    terrace = shapely.Polygon([(left, foot - 0.5), *((left + n + 0.5, v) for n, v in enumerate(deep)), (left + wide, foot - 0.5)]).simplify(0.6).buffer(0)
+    things[:] = [t for t in things if t[0] == "street_lamp" or not terrace.buffer(1.6).contains(Point(t[1], t[2]))]
+    way = shapely.box(left + wide / 2 - 1.6, foot, left + wide / 2 + 1.6, foot + 9)
+    for row, v in enumerate((foot + 2.6, foot + 5.4)):
+        for n, u in enumerate((2.6, 7, wide - 7, wide - 2.6)):
+            # With its chairs, and room to pass
+            place = shapely.box(left + u - 2.1, v - 1.4, left + u + 2.1, v + 0.3)
+            if terrace.contains(place) and not place.intersects(way):
+                things.append([("taverna_table", "taverna_parasol")[(n + row) % 2], left + u, round(v, 2)])
+    things += [["taverna_olive", left + wide / 2 - 2.8, foot + 0.9], ["taverna_olive", left + wide / 2 + 2.8, foot + 0.9]]
+    things.sort(key=lambda t: (t[2], t[1]))
+    return [(terrace, 0)]
+
+
 def open_brewery(buildings, things):
     """Turn a barn into the brewery, with hop poles and barrels in front of it."""
     x, y = BREWERY
@@ -2379,6 +2433,7 @@ def build_part():
     if not HOME:
         slabs = np.minimum(slabs, edge_field(open_bakery(buildings, things)))
         animals = furnish_uelzen(ground, buildings, things, barriers, roads)
+        slabs = np.minimum(slabs, edge_field(open_taverna(ground, buildings, things)))
     if HOME:
         x0, y0, x1, y1 = firehouse.read()["bare"]
         edges[y0:y1, x0:x1, 1] = edge_field(firehouse.without_drive(kinds["asphalt"]))[y0:y1, x0:x1]
@@ -2388,7 +2443,7 @@ def build_part():
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
         "mainRoads": main, "throughRoads": unlined(through) if HOME else through, "fieldWays": field_ways, "tarred": tarred(roads, ROADS, WALK), "marks": marks(roads, ROADS, width_of, by_eye=HOME), "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "bays": bays, "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]] if HOME else [],
-        "jetties": east()["jetties"] if HOME else [], "slipways": [east()["slipway"]] if HOME else [], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things, "animals": animals,
+        "jetties": east()["jetties"] if HOME else [], "slipways": [east()["slipway"]] if HOME else [], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "oneWays": one_ways(roads) if HOME else [], "buildings": buildings, "things": things, "animals": animals,
         "closures": closures, "works": works, "guards": guards,
         "islands": planted_islands() if HOME else [],
     }
