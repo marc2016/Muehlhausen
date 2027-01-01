@@ -1,0 +1,11 @@
+{
+  "note": "Ways that OpenStreetMap lacks, in metres on the map. Their course is read by eye from the aerial images. Those under left_out are in OpenStreetMap, but the owner does not want them: a field track south of the Uelzener Dorfstraße.",
+  "left_out": ["w177188631@1"],
+  "ways": [
+    {
+      "osm": "ways/sports-ground",
+      "class": "path",
+      "line": [[473.4, 367.1], [466, 368.6], [448.6, 371.1], [434, 372.2], [420, 372], [404, 372.2], [389.2, 373.6], [387.2, 375.6], [386.1, 379.1]]
+    }
+  ]
+}

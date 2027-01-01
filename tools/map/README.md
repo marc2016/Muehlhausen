@@ -58,6 +58,8 @@ all, so that every other building keeps its number in `world.json`.
 `source/school.json` holds the Osterfeldschule: the look of its buildings, which it names by their number, its yards,
 the playground and what stands there. `school.py` puts it in place after the halls and moves nothing else.
 
+`source/ways.json` adds ways that OpenStreetMap lacks (`ways`) and leaves others out (`left_out`). Where a path crosses a stream, it gets a bridge with handrails by itself.
+
 ## Closed ways
 
 The last step, `closures.py`, closes every street, track and path that leaves the map with a
