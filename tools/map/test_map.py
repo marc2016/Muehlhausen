@@ -471,6 +471,20 @@ class MapTest(unittest.TestCase):
             ways = min(edges[int(y - 0.3), int(x), 1:].min(), walks[int(y - 0.3), int(x)])
             self.assertGreaterEqual(ways, 128, (kind, x, y))
 
+    def test_houses_leave_the_pavement_free(self):
+        # A house may touch the pavement, but no corner of it may reach over its edge.
+        for part in (self.map, self.map["west"]):
+            paved, streets = part["pavement"]
+            for b in part["world"]["buildings"]:
+                x, y, w, h = b["x"], b["y"], b["w"], b["h"]
+                above = shapely.box(x, y, x + w, y + h).intersection(paved)
+                if above.area <= 0.03:
+                    continue
+                # Outside the village the streets have no pavement.
+                rows, columns = np.nonzero(streets[y:y + h, x:x + w])
+                squares = shapely.box(columns + x, rows + y, columns + x + 1, rows + y + 1)
+                self.assertLess(shapely.area(shapely.intersection(squares, paved)).sum(), 0.1, b)
+
     def test_the_mine_cart_stands_beside_the_tree_on_the_island(self):
         world = self.map["world"]
         (cart,) = [t for t in world["things"] if t[0] == "mine_cart"]
