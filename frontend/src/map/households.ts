@@ -1,6 +1,7 @@
 import type { Air } from './greetings'
 import { hash, type Look } from './art'
 import { CHILDREN } from './children'
+import { eveningOf, nightOf } from './bedtime'
 import { DOGS } from './creatures'
 import { PEOPLE } from './passers'
 import type { Day } from './routine'
@@ -83,9 +84,16 @@ export function isAway({ id, child }: Villager, day: Day): boolean {
   return hash(id, date * 64 + part, 632) < chance
 }
 
-/** Children go to bed earlier. Nobody sleeps while there is a party. */
-export const sleeps = (child: boolean, { hour, party }: Day) =>
-  !party && (child ? hour >= 20.5 || hour < 6.5 : hour >= 23 || hour < 5.5)
+/**
+ * Does somebody in the building with this number sleep? Children go to bed earlier, and
+ * the grown-ups when the last light goes out. Nobody sleeps while there is a party.
+ */
+export function sleeps(child: boolean, { hour, date, party }: Day, home = 0) {
+  if (party) return false
+  const { evening, t } = eveningOf(date, hour),
+    { bed, rise } = nightOf(home, evening)
+  return child ? t >= 20.5 && t < Math.max(30.5, rise) : t >= bed && t < rise
+}
 
 /** What they wear indoors: no hat, no scarf and no jacket, whatever the weather. */
 const clothes = new Map<Look, Look>()
