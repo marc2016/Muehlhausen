@@ -90,6 +90,23 @@ test('the footbridges without sides can be crossed too', () => {
     expect(cross(way), `way at ${way[0]}`).toBeLessThan(0.5)
 })
 
+test('the path from In den Bruchgärten leads over the stream to the sports ground', () => {
+  const way: Point[] = [
+    [480, 366.2],
+    [473.4, 367.1],
+    [466, 368.6],
+    [448.6, 371.1],
+    [434, 372.2],
+    [420, 372],
+    [404, 372.2],
+    [389.2, 373.6],
+    [387.2, 375.6],
+    [386.1, 379.1],
+  ]
+  for (const there of both(way))
+    expect(cross(there), `way at ${there[0]}`).toBeLessThan(0.5)
+})
+
 test('one still does not walk through the sides or the water', () => {
   // Across the bridge at Mühlpfad, and into the Mühlbach beside it
   expect(
