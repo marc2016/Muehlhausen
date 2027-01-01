@@ -9,7 +9,7 @@ import { Life, shopDoors } from './life'
 import { GameMap, M, type World } from './map'
 import { Ways } from './outings'
 import { corners, Passer } from './passers'
-import { png } from './png'
+import { grey, png } from './png'
 import { type Day, dayOf, free } from './routine'
 
 const world = JSON.parse(
@@ -19,9 +19,9 @@ const world = JSON.parse(
   map = new GameMap(
     world,
     {
-      land: picture('land'),
+      land: grey('public/map/land.png'),
       edges: picture('edges'),
-      walks: picture('walks'),
+      walks: grey('public/map/walks.png'),
       heights: picture('height'),
     },
     'sommer',

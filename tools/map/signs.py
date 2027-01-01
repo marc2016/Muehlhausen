@@ -84,6 +84,7 @@ def to_the_roadside(edges, pavement, slabs, lines, road, taken, tracks, building
     ways = np.array(doors, dtype=float)
     everything = things + works
     place = np.array([t[1:3] for t in everything], dtype=float)
+    plants = np.array(sorted((o[1], o[2], SMALL_TREE if o[0] == "blossom" else TREE) for o in everything if o[0] in PLANTS), dtype=float).reshape(-1, 3)
 
     def lowest(field, x0, x1, y0, y1):
         """The smallest value in a box, and which part of it is street."""
@@ -114,7 +115,11 @@ def to_the_roadside(edges, pavement, slabs, lines, road, taken, tracks, building
 
     def hidden(t, x, y):
         """Does a tree in front of a traffic sign cover it?"""
-        return t[0] in ROAD_SIGNS and any(o[0] in PLANTS and abs(o[1] - x) < (SMALL_TREE if o[0] == "blossom" else TREE) and 0 < o[2] - y < 8 for o in everything)
+        if t[0] not in ROAD_SIGNS:
+            return False
+        a, b = np.searchsorted(plants[:, 0], (x - TREE, x + TREE))
+        near = plants[a:b]
+        return bool(((np.abs(near[:, 0] - x) < near[:, 2]) & (near[:, 1] - y > 0) & (near[:, 1] - y < 8)).any())
 
     def weight(t):
         """How far a sign goes to stand a metre better. A lamp may as well stand some metres further along the street."""
@@ -162,8 +167,6 @@ def to_the_roadside(edges, pavement, slabs, lines, road, taken, tracks, building
         # Not in a house, and not hidden by the roof of one.
         if taken[c - 1:c + 1, a:b].any() or ((houses[:, 0] - w / 2 < x) & (x < houses[:, 0] + houses[:, 2] + w / 2) & (houses[:, 1] + houses[:, 3] - y > -1) & (houses[:, 1] - y < 5)).any():
             return False
-        if not stands_free(x, y, foot):
-            return False
         base = LineString([(x - half, y - 0.3), (x + half, y - 0.3)])
         room = 0.5 if t[0] in LOOSE else 0.3
         if any(fences[k].distance(base) < room for k in near_fence.query(base.buffer(room))) or rails.distance(base) < 4:
@@ -187,7 +190,7 @@ def to_the_roadside(edges, pavement, slabs, lines, road, taken, tracks, building
                     return False
             elif dx[k] < max(half, 0.4) + 1.3 and -1 < dy[k] < 1.6:
                 return False
-        return True
+        return stands_free(x, y, foot)  # The slowest question comes last.
 
     def same_side(a, b):
         for s in np.linspace(0, 1, max(2, math.ceil(math.dist(a, b) * 2))):

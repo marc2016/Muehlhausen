@@ -13,12 +13,15 @@ let time = PERIOD * 100
 const trains = new Trains({ world } as GameMap),
   lines = trains.lines(() => time)
 
-test('every station of the map can be reached, and the times are those of its board', () => {
+test('every station of the villages can be reached, and the times are those of its board', () => {
   const names = new Set(lines.flatMap(({ stops }) => stops.map((s) => s.name)))
   expect([...names].sort()).toEqual(
     world.places
       .flatMap(({ name }) =>
-        name.startsWith('Bahnhof ') ? [name.slice('Bahnhof '.length)] : [],
+        // No train stops in Unna yet.
+        name.startsWith('Bahnhof ') && name !== 'Bahnhof Unna'
+          ? [name.slice('Bahnhof '.length)]
+          : [],
       )
       .sort(),
   )

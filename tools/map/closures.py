@@ -10,19 +10,17 @@ import numpy as np
 from shapely.geometry import LineString, Point
 
 # How far inside the rim a way is closed, in metres; where a junction is nearer, it is less.
-DEPTH = {"unna": 24, "works": 18, "police": 14, "tree": 15, "boards": 9}
+DEPTH = {"works": 18, "police": 14, "tree": 15, "boards": 9}
 CLOSE = 14  # Of two ways so near to each other the second one gets plain boards.
 SHORT = 7  # A way that is at the rim for less than this only touches it.
 # What closes which street, by the side of the map and its name; None leaves it open. What stands
-# there is invented. The Werler Straße leads to Unna.
+# there is invented.
 WAYS = {
-    ("W", "Werler Straße"): "unna", ("E", "Werler Straße"): "police", ("N", "Heerener Straße"): "police",
-    ("W", "Uelzener Dorfstraße"): "works", ("W", "Twiete"): "police", ("W", "Dreishofstraße"): "boards",
-    ("W", "Stollenhofstraße"): "boards", ("W", "Marie-Curie-Straße"): "works", ("E", "Mühlhauser Berg"): "works",
+    ("E", "Werler Straße"): "police", ("N", "Heerener Straße"): "police", ("E", "Mühlhauser Berg"): "works",
     ("N", "Mühlhauser Berg"): "tree", ("E", "Siedlung"): "works",
 }
 # The others by their class, taking turns along the rim
-TURNS = {"primary": ("police", "works"), "secondary": ("police", "works"), "tertiary": ("works", "police"),
+TURNS = {"trunk": ("police", "works"), "primary": ("police", "works"), "secondary": ("police", "works"), "tertiary": ("works", "police"),
          "residential": ("works", "boards"), "track": ("tree", "boards"), "path": ("tree", "boards")}
 
 
@@ -50,8 +48,11 @@ def trace(field, side, start):
     return out
 
 
-def ways(edges, roads):
-    """Every way that leaves the map, as [side, kind, the places along its middle from the rim on]."""
+def ways(edges, roads, short=SHORT):
+    """Every way that leaves the map, as [side, kind, the places along its middle from the rim on].
+
+    One that meets another way after less than `SHORT` metres gets boards, if it has at least `short`.
+    """
     found, height, width = [], *edges.shape[:2]
     for side in "NWES":
         for channel in (1, 2):
@@ -59,9 +60,9 @@ def ways(edges, roads):
             rim = {"N": field[1], "S": field[height - 2], "W": field[:, 1], "E": field[:, width - 2]}[side]
             for start in runs(rim):
                 line = trace(field, side, start)
-                if len(line) < SHORT:
+                if len(line) < short or len(line) < SHORT and (channel == 2 or line[0][3] > 12):
                     continue
-                middle = Point(line[3][1:3])
+                middle = Point(line[min(3, len(line) - 1)][1:3])
                 p = min(roads, key=lambda r: r[0].distance(middle))[1]
                 if p["class"] != "motorway":
                     found.append(((side, p.get("name")), p["class"] if channel == 1 else "path", line))
@@ -70,7 +71,7 @@ def ways(edges, roads):
         turns = TURNS.get(sort, ("boards",))
         if key in WAYS:
             kind = WAYS[key]
-        elif any(math.dist(line[0][1:3], other[0][1:3]) < CLOSE for *_, other in out):
+        elif len(line) < SHORT or any(math.dist(line[0][1:3], other[0][1:3]) < CLOSE for *_, other in out):
             kind = "boards"
         else:
             kind = turns[count.get(turns, 0) % len(turns)]
@@ -83,17 +84,17 @@ def ways(edges, roads):
 TALL = ("tree", "spruce", "willow", "pollard", "ivy_tree", "blossom", "thuja")
 
 
-def close(edges, slabs, roads, things, barriers, drains, manholes, seam):
+def close(edges, slabs, roads, things, barriers, drains, manholes, seam, short=SHORT):
     """Closes the ways: returns `closures`, `works` and `guards` for world.json.
 
     Changes the ground and the lists that it is given: at building sites the street is dug up.
-    At the side `seam` the map goes on, so the ways stay open there.
+    At the sides in `seam` the map goes on, so the ways stay open there.
     """
     closures, works, guards = [], [], []
     height, width = edges.shape[:2]
-    for number, (side, kind, line) in enumerate(ways(edges, roads)):
+    for number, (side, kind, line) in enumerate(ways(edges, roads, short)):
         line = line[:DEPTH[kind]]
-        if side == seam:
+        if side in seam:
             continue
         deep, x, y, _ = line[-1]
         near = line[max(0, len(line) - 7)]
@@ -117,24 +118,11 @@ def close(edges, slabs, roads, things, barriers, drains, manholes, seam):
         turn = -1 if number % 2 else 1
         fence = "tape" if kind in ("police", "tree") else "boards"
         barriers.append([fence, [list(at(0, -half - 1)), list(at(0, half + 1))]])
-        if kind in ("unna", "works"):
+        if kind == "works":
             for n in range(count := max(3, round(half))):
                 put("beacon", -0.9, (n / (count - 1) * 2 - 1) * (half - 0.3), 0.3)
             put("works_sign", -5, half + 1.6)
-        if kind == "unna":
-            put("closed_sign", -1.5, half + 1.8)
-            put("site_unna", 7.5, half + 1.2)
-            put("site_office", 12, -half - 4.5)
-            put("digger", 9, -1, 1.5)
-            put("sand_heap", 17, 3.5)
-            put("loader", 16, -3, 1.5)
-            put("pipes", 4.5, -half - 4)
-            put("earth_heap", 18, half + 2.5)
-            for side in (-1, 1):
-                barriers.append(["site_fence", [list(at(0, side * (half + 1))), list(at(0, side * (half + 8)))]])
-            stand("worker", 2.2, 1.5)
-            stand("worker", 12.5, 3)
-        elif kind == "works":
+        if kind == "works":
             put(("digger", "loader")[number % 2], min(deep - 6, 8), turn * 0.8, 1.5)
             put(("earth_heap", "sand_heap")[number % 2], deep - 4, -turn * 1.5, 0.8)
             put("pipes", 4, -turn * (half + 2.2))
@@ -151,12 +139,15 @@ def close(edges, slabs, roads, things, barriers, drains, manholes, seam):
         else:
             put("closed_sign", -1.2, half + 1.4)
         # Nothing else stands on the closed end or hides it.
-        room = LineString([at(-3), at(deep)]).buffer(half + (9 if kind == "unna" else 3), cap_style="flat")
+        room = LineString([at(-3), at(deep)]).buffer(half + 3, cap_style="flat")
+        reach = deep + half + 20
         for t in things[:]:
+            if abs(t[1] - x) > reach or abs(t[2] - y) > reach:
+                continue
             spots = [(t[1], t[2] - up) for up in ((0, 4, 7) if t[0] in TALL else (0,))]
             if t[0] not in ("street_sign", "traffic_light", "bus_stop") and any(room.contains(Point(q)) for q in spots):
                 things.remove(t)
-        if kind in ("unna", "works"):
+        if kind == "works":
             dig(edges, slabs, x, y, u, v, half + 2.5)
             for holes in (drains, manholes):
                 holes[:] = [h for h in holes if (h[0] - x) * u + (h[1] - y) * v < 2 or not room.contains(Point(h[0], h[1]))]

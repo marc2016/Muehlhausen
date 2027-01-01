@@ -1,3 +1,4 @@
+import { UNNA } from './villages'
 import { hash, type SeasonName, type Sprite, wintry } from './art'
 import { habitat } from './flora'
 import { doorsOf } from './houses'
@@ -355,6 +356,7 @@ export function decorate(map: GameMap): Thing[] {
         }
     },
     clear = ([a, b, c, d]: Box) => {
+      if (a < map.left * M || c > map.right * M || d > map.H * M) return false
       for (let v = square(b); v <= square(d); v++)
         for (let u = square(a); u <= square(c); u++)
           for (const [e, f, g, h] of taken.get(v * 4096 + u) ?? [])
@@ -372,6 +374,16 @@ export function decorate(map: GameMap): Thing[] {
   for (const [, x, y] of things)
     take([x * M - 9, y * M - 12, x * M + 9, y * M + 3])
   for (const [a, b, c, d] of KEPT) take([a * M, b * M, c * M, d * M])
+  // In the town the gardens are so small that cars in front of garages and bicycles
+  // beside the houses need their room.
+  for (const { form, x, y, w, h, back } of buildings)
+    if (form === 'garage' && x < UNNA) {
+      const top = back ? y - 7 : y + h
+      take([x * M, top * M, (x + w) * M, (top + 7) * M])
+    } else if (form === 'haus' && x < UNNA && !back) {
+      const right = (x + w) * M
+      take([right - 30, (y + h) * M, right, (y + h) * M + 16])
+    }
   // In front of a door nothing may hide who comes out.
   const doors = buildings.flatMap((b) =>
     doorsOf(b).map((at): [number, number] => [b.x * M + at, (b.y + b.h) * M]),

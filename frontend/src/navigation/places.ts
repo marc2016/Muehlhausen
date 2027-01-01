@@ -23,6 +23,10 @@ export type PlaceKind =
   | 'sled'
   | 'deer'
   | 'feast'
+  | 'police'
+  | 'rescue'
+  | 'church'
+  | 'market'
 
 /** A place worth going to, in units. */
 export interface Place {
@@ -35,8 +39,22 @@ export interface Place {
 /** Named on the map, but nobody would want to go there. */
 const DULL = /Schalthaus/
 
+const KINDS: [RegExp, PlaceKind][] = [
+  [/^Polizeiwache/, 'police'],
+  [/^(Krankenhaus|Rettungswache)/, 'rescue'],
+  [/kirche$/, 'church'],
+  [/^Markt /, 'market'],
+  [/^Lindenbrauerei/, 'beer'],
+  [/[Ss]chule|^Schulzentrum|^Gymnasium/, 'school'],
+  [/^(Freibad|Sporthalle)/, 'sport'],
+  [
+    /^(Rathaus|Kreishaus|Stadthalle|Eulenturm|Kurpark|Hotel|Bibliothek|Alte Post|Nicolaihaus)/,
+    'house',
+  ],
+]
 const kindOf = (name: string): PlaceKind =>
-  /^Kindergarten/.test(name)
+  KINDS.find(([part]) => part.test(name))?.[1] ??
+  (/^Kindergarten/.test(name)
     ? 'school'
     : /Löschgruppe|Feuerwehr/.test(name)
       ? 'fire'
@@ -46,7 +64,7 @@ const kindOf = (name: string): PlaceKind =>
           ? 'farm'
           : /Haus$/.test(name)
             ? 'house'
-            : 'work'
+            : 'work')
 
 /** Things that stand for a place. Those with the same name nearby are one place. */
 const THINGS: Record<string, [PlaceKind, string]> = {
@@ -380,6 +398,32 @@ const SIGNS: Record<
       '.###....',
       '.##.....',
       '#.......',
+    ],
+  ],
+  church: [
+    '#6a5a4a',
+    [
+      '...#....',
+      '..###...',
+      '...#....',
+      '..###...',
+      '..######',
+      '.#######',
+      '.###..##',
+      '.###..##',
+    ],
+  ],
+  market: [
+    '#c2471f',
+    [
+      '........',
+      '.######.',
+      '########',
+      '#.##.##.',
+      '.#....#.',
+      '.######.',
+      '.#....#.',
+      '.#....#.',
     ],
   ],
   police: [

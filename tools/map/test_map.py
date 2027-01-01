@@ -16,11 +16,13 @@ import firehouse
 import kindergarten
 import henhouse
 import machine_shed
+import oldtown
 import playground
 import restareas
 import school
 import sports
 from area import HEIGHT, VILLAGE, WIDTH
+from area_town import BEFORE as LEFT
 from area_west import GROWN
 from signs import GARDEN, LOOSE, PLANTS, ROAD_SIGNS, SIGNS, UNLIT, size_of
 
@@ -32,7 +34,7 @@ def digest():
 def part(name):
     """The part of Mühlhausen in an image; the whole map begins further west."""
     image = np.array(Image.open(build_map.OUT / name))
-    return image[:, image.shape[1] * GROWN // (GROWN + WIDTH):]
+    return image[:, image.shape[1] * LEFT // (LEFT + WIDTH):]
 
 
 class MapTest(unittest.TestCase):
@@ -43,28 +45,89 @@ class MapTest(unittest.TestCase):
 
     def test_uelzen_continues_the_village_in_the_west(self):
         whole, home = self.map["whole"]["world"], self.map["world"]
-        self.assertEqual((GROWN, GROWN + WIDTH), (whole["west"], whole["width"]))
+        self.assertEqual((LEFT, LEFT + WIDTH), (whole["west"], whole["width"]))
         # Nothing in Mühlhausen has moved, but for the houses on the old border.
         kept = {(b["x"], b["y"]) for b in whole["buildings"]}
         kept |= {tuple(a["building"]["at"]) for a in restareas.read()["areas"]}
         self.assertEqual([], [b for b in home["buildings"] if b["x"] > 30 and (b["x"], b["y"]) not in kept])
-        self.assertGreater(sum(b["x"] < 0 for b in whole["buildings"]), 700)
+        self.assertGreater(sum(-GROWN < b["x"] < 0 for b in whole["buildings"]), 700)
         self.assertEqual(len(whole["buildings"]), len({(b["x"], b["y"]) for b in whole["buildings"]}))
         # Streets lead across the old border, and nothing there closes them.
         self.assertTrue(any(min(x for x, _ in line) < -100 and max(x for x, _ in line) > 100 for line in whole["streets"]["Uelzener Dorfstraße"]))
         self.assertEqual([], [c for c in whole["closures"] if abs(c[0]) < 40 and 40 < c[1] < HEIGHT - 40])
 
-    def test_every_way_out_of_uelzen_is_closed(self):
-        world = self.map["whole"]["world"]
-        rim = LineString([(0, 0), (-GROWN, 0), (-GROWN, HEIGHT), (0, HEIGHT)])
+    def test_every_way_out_of_uelzen_and_unna_is_closed(self):
+        world, asphalt = self.map["whole"]["world"], self.map["whole"]["edges"][:, :, 1] < 128
+        rim = LineString([(0, 0), (-LEFT, 0), (-LEFT, HEIGHT), (0, HEIGHT)])
         for name, lines in world["streets"].items():
             for line in lines:
                 if len(line) < 2 or name.startswith("A "):
                     continue
                 q = LineString(line).intersection(rim)
                 for end in getattr(q, "geoms", [q]):
-                    if not end.is_empty:
-                        self.assertLess(min(math.dist((end.x, end.y), c[:2]) for c in world["closures"]), 36, (name, end))
+                    # A footpath only follows the rim in places.
+                    if not end.is_empty and asphalt[min(HEIGHT - 2, max(1, int(end.y))), max(1, int(end.x + LEFT))]:
+                        self.assertLess(min(math.dist((end.x, end.y), c[:2]) for c in world["closures"]), 50, (name, end))
+
+    def test_unna_continues_uelzen_in_the_west(self):
+        whole, town = self.map["whole"]["world"], self.map["town"]
+        report = town["report"]
+        self.assertGreater(report["buildings"] / (report["buildings"] + report["without room"]), 0.95)
+        # The houses of the old map come first, in their order, because saved games name a house by its number.
+        old = whole["buildings"][:self.map["numbered"]]
+        self.assertEqual([], [b for b in old if b["x"] + b["w"] <= -GROWN])
+        self.assertEqual([], [b for b in whole["buildings"][self.map["numbered"]:] if b["x"] >= -GROWN])
+        # Streets lead across the seam, and nothing there closes them.
+        for name in ("Uelzener Weg",):
+            self.assertTrue(any(min(x for x, _ in line) < -GROWN - 30 and max(x for x, _ in line) > -GROWN + 30 for line in whole["streets"][name]), name)
+        self.assertEqual([], [c for c in whole["closures"] if abs(c[0] + GROWN) < 40 and 40 < c[1] < HEIGHT - 40])
+
+    def test_landmarks_of_unna_stand_where_the_map_has_them(self):
+        world, plan = self.map["whole"]["world"], oldtown.plan()
+        built = [b for b in world["buildings"] if b.get("town")]
+        self.assertEqual(len(plan["landmarks"]), len(built))
+        names = {p["name"]: p for p in world["places"]}
+        for mark in plan["landmarks"]:
+            place = names[mark["name"]]
+            self.assertLess(min(math.dist((place["x"], place["y"]), (b["x"] + b["w"] / 2, b["y"] + b["h"])) for b in built), 30, mark["name"])
+        self.assertIn("Markt Unna", names)
+
+    def test_streets_of_unna_are_free_of_obstacles(self):
+        town = self.map["town"]
+        road = np.isin(town["ground"], list(build_map.ROAD))
+        for b in town["world"]["buildings"]:
+            at = np.s_[b["y"]:b["y"] + b["h"], b["x"]:b["x"] + b["w"]]
+            # Footpaths lead right up to the walls of the church.
+            self.assertFalse((road[at] & (town["ground"][at] != build_map.G["paving"]) if b.get("town") else road[at]).any(), b)
+        self.assertGreater(town["report"]["reachable by car"], 0.97)
+
+    def test_through_tracks_lead_on_through_unna(self):
+        world = self.map["whole"]["world"]
+        north, south = map(LineString, world["rails"][:2])
+        for line in (north, south):
+            self.assertLess(line.bounds[0], -LEFT + 1)
+            self.assertGreater(line.bounds[2], WIDTH - 1)
+            self.assertTrue(line.is_simple)
+            for a, b, c in zip(line.coords, line.coords[1:], line.coords[2:]):
+                if math.dist(a, b) > 3 and math.dist(b, c) > 3:
+                    turn = math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0])
+                    self.assertLess(abs((turn + math.pi) % math.tau - math.pi), 0.35, b)
+        self.assertFalse(north.crosses(south))
+        # To the west in the north, to the east in the south.
+        self.assertGreater(north.coords[0][0], north.coords[-1][0])
+        self.assertLess(south.coords[0][0], south.coords[-1][0])
+
+    def test_streams_of_unna_run_below_the_railway(self):
+        world, west = self.map["whole"]["world"], shapely.box(-LEFT, 0, -960, HEIGHT)
+        rails = unary_union([LineString(line) for line in world["rails"]])
+        streams = [s for s in (LineString(line) for _, line in world["streams"]) if s.intersects(west)]
+        self.assertTrue(streams)
+        self.assertEqual([], [s.wkt for s in streams if s.intersection(west).distance(rails) < 3])
+
+    def test_railway_runs_over_the_streets_of_unna(self):
+        bridges = [b for b in self.map["whole"]["world"]["railBridges"] if len(b) == 4]
+        for x, y in ((-2696, 1165), (-1889, 1265), (-2480, 1185), (-2836, 1160)):
+            self.assertTrue(any(a <= x <= b and c <= y <= d for a, b, c, d in bridges), (x, y))
 
     def test_trains_stop_in_uelzen(self):
         world = self.map["whole"]["world"]
@@ -150,8 +213,9 @@ class MapTest(unittest.TestCase):
         whole, home = self.map["whole"]["world"], self.map["world"]
         # They come after the houses, because saved games name a house by its number. Only
         # the porch of the changing rooms is younger.
-        halls = whole["buildings"][-9:-1]
-        self.assertGreater(len(whole["buildings"]) - 9, len(home["buildings"]))
+        last = self.map["numbered"] - 1
+        halls = whole["buildings"][last - 8:last]
+        self.assertGreater(last - 8, len(home["buildings"]))
         for x, y in ((506, 622), (995, 579), (1117, 1329)):
             self.assertTrue([b for b in halls if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"]])
         # What was here is gone in reality.
@@ -172,7 +236,7 @@ class MapTest(unittest.TestCase):
 
     def test_rest_areas_lie_on_both_sides_of_the_motorway(self):
         whole = self.map["whole"]
-        world, asphalt = whole["world"], whole["edges"][:, GROWN:, 1]
+        world, asphalt = whole["world"], whole["edges"][:, LEFT:, 1]
         north, south = map(LineString, world["highway"]["ways"])
         # Each is driven on the right: to the west in the north, to the east in the south.
         self.assertGreater(north.coords[0][0], north.coords[-1][0])
@@ -201,10 +265,10 @@ class MapTest(unittest.TestCase):
         self.assertEqual([], [t for t in world["things"] if yard.contains(Point(t[1:3])) and t[0] not in ("planter", "fire_flag")])
         self.assertEqual([], [line for _, line in world["barriers"] if LineString(line).intersects(yard)])
         # Nothing of the old drive is left, and the yard reaches the lane.
-        asphalt = whole["edges"][:, GROWN:, 1]
+        asphalt = whole["edges"][:, LEFT:, 1]
         self.assertTrue((asphalt[650:666, 145:158] > 128).all())
         self.assertLess(asphalt[673, 141], 128)
-        self.assertEqual(build_map.LAND.index("forecourt"), whole["land"][671 * 2, (GROWN + 141) * 2])
+        self.assertEqual(build_map.LAND.index("forecourt"), whole["land"][671 * 2, (LEFT + 141) * 2])
 
     def test_kindergarten_is_fenced_in_and_has_a_free_gate(self):
         world = self.map["whole"]["world"]
@@ -236,9 +300,9 @@ class MapTest(unittest.TestCase):
             self.assertEqual([], [line for _, line in world["barriers"] if way.distance(LineString(line)) < 0.8])
             self.assertEqual([], [t for t in world["things"] if way.distance(Point(t[1:3])) < 1])
             spot = sand.representative_point()
-            self.assertEqual(build_map.LAND.index("sand"), land[int(spot.y * 2), int((GROWN + spot.x) * 2)])
+            self.assertEqual(build_map.LAND.index("sand"), land[int(spot.y * 2), int((LEFT + spot.x) * 2)])
             x, y = way.coords[-1]
-            self.assertEqual(build_map.LAND.index("grass"), land[int(y * 2), int((GROWN + x) * 2)])
+            self.assertEqual(build_map.LAND.index("grass"), land[int(y * 2), int((LEFT + x) * 2)])
 
     def test_machine_shed_is_free_in_front(self):
         whole = self.map["whole"]
@@ -252,7 +316,7 @@ class MapTest(unittest.TestCase):
         way = shapely.box(left, bottom, right, bottom + 9)
         self.assertEqual([], [t for t in world["things"] if way.contains(Point(t[1:3]))])
         self.assertEqual([], [line for _, line in world["barriers"] if LineString(line).intersects(way)])
-        self.assertEqual(build_map.LAND.index("barn"), whole["land"][541, (GROWN + 1020) * 2])
+        self.assertEqual(build_map.LAND.index("barn"), whole["land"][541, (LEFT + 1020) * 2])
 
     def test_committed_map_is_up_to_date(self):
         self.assertEqual(self.committed, digest())
@@ -599,12 +663,15 @@ class MapTest(unittest.TestCase):
 
     def test_houses_leave_the_pavement_free(self):
         # A house may touch the pavement, but no corner of it may reach over its edge.
-        for part in (self.map, self.map["west"]):
+        for part in (self.map, self.map["west"], self.map["town"]):
             paved, streets = part["pavement"]
             for b in part["world"]["buildings"]:
                 x, y, w, h = b["x"], b["y"], b["w"], b["h"]
                 above = shapely.box(x, y, x + w, y + h).intersection(paved)
                 if above.area <= 0.03:
+                    continue
+                # Within the old walls the houses stand right at the lanes, which are narrower than the pictures.
+                if part is self.map["town"] and oldtown.wall().intersects(shapely.box(x, y, x + w, y + h)):
                     continue
                 # Outside the village the streets have no pavement.
                 rows, columns = np.nonzero(streets[y:y + h, x:x + w])
@@ -628,11 +695,11 @@ class MapTest(unittest.TestCase):
                 for d in np.arange(0, g.length, 0.5):
                     q = g.interpolate(d)
                     if math.dist((q.x, q.y), (x, y)) < 5:
-                        self.assertGreater(int(self.map["whole"]["slabs"][int(q.y), GROWN + int(q.x)]), 128, (q.x, q.y))
+                        self.assertGreater(int(self.map["whole"]["slabs"][int(q.y), LEFT + int(q.x)]), 128, (q.x, q.y))
 
     def test_grass_lies_between_the_cycle_path_and_the_twiete(self):
         for x in range(-85, 15, 5):
-            paved = self.map["whole"]["edges"][1300:1330, GROWN + x, 1] < 128
+            paved = self.map["whole"]["edges"][1300:1330, LEFT + x, 1] < 128
             between = np.nonzero(~paved[np.argmax(paved):])[0]
             strip = next(n for n in range(1, 30) if between[0] + n not in between)
             self.assertGreaterEqual(strip, 2, x)

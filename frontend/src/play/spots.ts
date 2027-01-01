@@ -1,3 +1,4 @@
+import { UNNA } from '../map/villages'
 import { hash } from '../map/art'
 import { doorsOf } from '../map/houses'
 import { type GameMap, M } from '../map/map'
@@ -45,6 +46,7 @@ export function besideStreets(
       for (let i = 1; i < line.length; i++) {
         const [ax, ay] = line[i - 1],
           [bx, by] = line[i]
+        if (Math.min(ax, bx) < UNNA) continue
         parts.push({ ax, ay, bx, by })
         ends.push((length += Math.hypot(bx - ax, by - ay)))
       }
@@ -106,6 +108,7 @@ export function homes(map: GameMap): Door[] {
   for (const b of map.world.buildings) {
     if (
       b.form !== 'haus' ||
+      b.x < UNNA ||
       b.pizzeria ||
       map.world.places.some(
         (p) => p.x >= b.x && p.x <= b.x + b.w && Math.abs(p.y - b.y - b.h) <= 1,

@@ -1,3 +1,4 @@
+import { UNNA } from './villages'
 import { readFileSync } from 'node:fs'
 
 import { expect, test } from 'vitest'
@@ -16,9 +17,11 @@ interface Home {
   door: number
   use?: Use
 }
-/** Every home of the village, with its number and its door. */
+/** Every home of the villages, with its number and its door, and one in eight of the thousands in Unna. */
 const homes: Home[] = world.buildings.flatMap((b, id) =>
-  b.form === 'haus' ? doorsOf(b).map((_, door) => ({ b, id, door })) : [],
+  b.form === 'haus' && (b.x >= UNNA || id % 8 === 0)
+    ? doorsOf(b).map((_, door) => ({ b, id, door }))
+    : [],
 )
 const barns: Home[] = world.buildings.flatMap((b, id) =>
   b.form === 'scheune' && !b.wing && !b.look && !b.brewery && !b.pub

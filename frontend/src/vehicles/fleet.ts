@@ -406,6 +406,12 @@ export class Fleet implements Ground {
   private readonly store: TextureStore
   private readonly map: GameMap
 
+  /** The vehicles by squares, and where each was when it was put there, see `sorted`. */
+  private readonly squares = {
+    cells: new Map<number, Vehicle[]>(),
+    places: new Map<Vehicle, readonly [x: number, y: number, far: number]>(),
+  }
+
   constructor(scene: Scene, store: TextureStore, map: GameMap, world: World) {
     this.scene = scene
     this.store = store
@@ -477,18 +483,37 @@ export class Fleet implements Ground {
 
   /** The vehicles sorted by place, as long as none moves further than `DRIFT`. */
   sorted(): Obstacles {
-    const cells = new Map<number, Vehicle[]>(),
+    const { cells, places } = this.squares,
       cell = (a: number) => Math.floor(a / CELL),
-      none: Vehicle[] = []
+      none: Vehicle[] = [],
+      each = (x: number, y: number, far: number, what: (k: number) => void) => {
+        for (let j = cell(y - far); j <= cell(y + far); j++)
+          for (let i = cell(x - far); i <= cell(x + far); i++) what(j * ROW + i)
+      },
+      leave = (v: Vehicle, [x, y, far]: readonly [number, number, number]) =>
+        each(x, y, far, (key) => {
+          const there = cells.get(key)!
+          there.splice(there.indexOf(v), 1)
+        })
+    // Nearly all stand where they stood before; only the others change their squares.
     for (const v of this.vehicles) {
-      const far = (v.size.length + v.size.width) / 2 + DRIFT
-      for (let j = cell(v.y - far); j <= cell(v.y + far); j++)
-        for (let i = cell(v.x - far); i <= cell(v.x + far); i++) {
-          const key = j * ROW + i,
-            there = cells.get(key)
-          if (there) there.push(v)
-          else cells.set(key, [v])
-        }
+      const far = (v.size.length + v.size.width) / 2 + DRIFT,
+        last = places.get(v)
+      if (last && last[0] === v.x && last[1] === v.y && last[2] === far)
+        continue
+      if (last) leave(v, last)
+      places.set(v, [v.x, v.y, far])
+      each(v.x, v.y, far, (key) => {
+        const there = cells.get(key)
+        if (there) there.push(v)
+        else cells.set(key, [v])
+      })
+    }
+    if (places.size > this.vehicles.length) {
+      // One of them is gone.
+      cells.clear()
+      places.clear()
+      return this.sorted()
     }
     return {
       blocked: (x, y) =>

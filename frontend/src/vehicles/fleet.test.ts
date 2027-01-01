@@ -34,7 +34,7 @@ function meadow(wall: (x: number, y: number) => boolean = () => false) {
 const walker = (x: number, y: number): Walker => ({ x, y, side: 0, step: 0 })
 
 /** So many seconds after the timetable begins, a train starts on the track to the east. */
-const EASTBOUND = 88
+const EASTBOUND = -15
 
 test('the player gets into the car beside them and out again', () => {
   const fleet = meadow(),

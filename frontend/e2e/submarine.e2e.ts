@@ -26,7 +26,10 @@ test('the hidden submarine comes up, dives and brings back a find', async ({
 
   // The chest lies on a ledge to the left, twelve metres down.
   await page.keyboard.down('ArrowDown')
-  await expect(page.locator('.dive-depth')).toHaveText(/^1[01] m/)
+  // Asked in every frame: it sinks past the ledge in less than a second.
+  await page.waitForFunction(() =>
+    /^1[01] m/.test(document.querySelector('.dive-depth')?.textContent ?? ''),
+  )
   await page.keyboard.up('ArrowDown')
   const arm = page.getByRole('button', { name: 'Greifen' })
   await page.keyboard.down('ArrowLeft')

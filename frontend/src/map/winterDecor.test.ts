@@ -78,7 +78,6 @@ test('nothing stands in the way of doors, vehicles and feasts', () => {
           expect(blocks(x, y)).toBeUndefined()
   const vehicles = (map: GameMap) =>
       new Fleet({} as Scene, {} as TextureStore, map, world).vehicles
-        .filter(({ x }) => x > -1e5)
         .map(({ kind }) => kind)
         .sort(),
     winter = new GameMap(world, images, 'winter', true)

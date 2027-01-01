@@ -160,3 +160,22 @@ test('from far away only the pieces with changed lights are painted again', () =
   expect(others).toBeLessThan(now.length / 2)
   expect(names('ground')).toEqual(ground)
 })
+
+test('the known buildings of Unna are lit while somebody is there', () => {
+  const lit = (sign: string | undefined, time: string) =>
+    on(
+      find((b) => b.look === 'town' && b.town!.sign === sign),
+      time,
+    )
+  for (const sign of ['POLIZEI', 'KLINIKUM', 'RETTUNGSWACHE', 'BAHNHOF UNNA'])
+    expect(lit(sign, '2027-01-14T03:00'), sign).toBe(1)
+  for (const sign of ['RATHAUS', 'GYMNASIUM', 'ZIB', 'LINDENBRAUEREI']) {
+    expect(lit(sign, '2027-01-14T11:00'), sign).toBe(1)
+    expect(lit(sign, '2027-01-14T03:00'), sign).toBe(0)
+  }
+  // Nobody works in the town hall on a Saturday.
+  expect(lit('RATHAUS', '2027-01-16T11:00')).toBe(0)
+  // A church
+  expect(lit(undefined, '2027-01-14T20:00')).toBe(1)
+  expect(lit(undefined, '2027-01-14T23:00')).toBe(0)
+})

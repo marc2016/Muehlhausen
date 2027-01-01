@@ -942,7 +942,7 @@ export class MapScene extends Scene {
     this.campsKnown = ''
     this.store = new TextureStore(this.textures)
     this.figure = this.show(this.picture(own.look, this.man), 0, 0)
-    for (const d of this.map.bridge()) this.showItem(d)
+    this.showBridges()
     this.current = this.add.graphics().setDepth(-0.5)
     this.wetGround = this.add.graphics().setDepth(-0.4)
     this.foam = this.add.graphics().setDepth(-0.7)
@@ -1365,6 +1365,7 @@ export class MapScene extends Scene {
       this.hud.hideHelp()
     this.knowCamps()
     this.knowTrees()
+    this.showBridges()
     this.settle()
     this.camping.update(Math.min(0.1, delta / 1000))
     this.brewing.update(Math.min(0.1, delta / 1000))
@@ -6076,6 +6077,13 @@ export class MapScene extends Scene {
       this.store.take(canvas),
     )
     this.overview.image.setDepth(-3)
+  }
+
+  /** Draws a railway bridge as soon as one comes near it. */
+  private showBridges() {
+    const { centerX, width } = this.cameras.main.worldView
+    for (const x of [this.man.x, centerX])
+      for (const d of this.map.bridge(x, width + 200 * M)) this.showItem(d)
   }
 
   private showItem(item: Item) {

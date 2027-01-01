@@ -124,7 +124,8 @@ const TIMETABLE: Line[] = [
   { train: REGIO, track: LARGE, at: 168 },
   { train: REGIO, track: BACK, at: 72 },
   { train: GOODS, track: 0, at: 206, steam: 1 },
-  { train: GOODS, track: 1, at: 88, steam: 3 },
+  // It comes from Unna now, so much earlier that it is in Mühlhausen at the same time as before.
+  { train: GOODS, track: 1, at: -15, steam: 3 },
   { train: GOODS, track: FROM_HAMM, at: 206 },
   { train: GOODS, track: TO_HAMM, at: 86 },
 ]
@@ -247,7 +248,9 @@ export class Track {
       const dx = x - p.x,
         dy = y - p.y,
         along = Math.max(0, Math.min(p.long, dx * p.u + dy * p.v)),
-        far = Math.hypot(dx - along * p.u, dy - along * p.v)
+        u = dx - along * p.u,
+        v = dy - along * p.v,
+        far = u * u + v * v
       if (far >= least) continue
       least = far
       best = {
@@ -257,7 +260,7 @@ export class Track {
         v: p.v,
       }
     }
-    return { ...best, far: least }
+    return { ...best, far: Math.sqrt(least) }
   }
 }
 
@@ -274,8 +277,13 @@ export function pace(long: number, stops: number): number {
  * Is the place surely further than `reach` from the train, measured along its
  * track? As the crow flies it is never further than along the track.
  */
-const away = (run: Running, x: number, y: number, reach: number) =>
-  Math.hypot(x - run.x, y - run.y) > run.train.long + reach
+const away = (run: Running, x: number, y: number, reach: number) => {
+  // Asked for every vehicle in every frame, so without a root.
+  const dx = x - run.x,
+    dy = y - run.y,
+    far = run.train.long + reach
+  return dx * dx + dy * dy > far * far
+}
 
 /** A train on its way; `head` is its front, along the track. */
 interface Running {
@@ -661,52 +669,55 @@ export class Trains {
     ] of TIMETABLE.entries()) {
       const track = this.tracks[n]
       if (!track) continue
-      const round = Math.floor((time - at) / PERIOD),
-        since = time - at - round * PERIOD,
-        train = round % SELDOM === steam ? NOSTALGIC : usual,
-        soon = (seconds: number) => this.runs[i].head(since + seconds),
-        head = soon(0)
-      if (!track.round && head - train.long > track.long) continue
-      const key = `${i},${round}`,
-        last = before.get(key),
-        pace = (soon(0.05) - soon(-0.05)) / 0.1 / this.runs[i].speed,
-        [x, y] = track.point(head),
-        run: Running = {
-          key,
-          train,
-          track,
-          head,
-          x,
-          y,
-          ahead: soon(CLOSING) - head,
-          soon,
-          pace,
-          warned: last?.warned ?? false,
+      const now = Math.floor((time - at) / PERIOD)
+      // A train from one end of the map to the other may still be on its way when the next one starts.
+      for (const round of track.round ? [now] : [now - 1, now]) {
+        const since = time - at - round * PERIOD,
+          train = round % SELDOM === steam ? NOSTALGIC : usual,
+          soon = (seconds: number) => this.runs[i].head(since + seconds),
+          head = soon(0)
+        if (!track.round && head - train.long > track.long) continue
+        const key = `${i},${round}`,
+          last = before.get(key),
+          pace = (soon(0.05) - soon(-0.05)) / 0.1 / this.runs[i].speed,
+          [x, y] = track.point(head),
+          run: Running = {
+            key,
+            train,
+            track,
+            head,
+            x,
+            y,
+            ahead: soon(CLOSING) - head,
+            soon,
+            pace,
+            warned: last?.warned ?? false,
+          }
+        this.running.push(run)
+        // After a pause, as inside a house, nothing is made up for.
+        if (!last || passed > 1) continue
+        const then = soon(WARNING)
+        let whistle = this.crossings[n].some(
+          (c) =>
+            track.seen(c, then) > last.soon(WARNING) &&
+            track.seen(c, then) <= then,
+        )
+        if (player && !run.warned && !this.below(player)) {
+          const { at, far } = track.locate(player.x, player.y),
+            on = track.seen(at, head)
+          if (far < SIDE + 4 && on > head && on < then)
+            whistle = run.warned = true
         }
-      this.running.push(run)
-      // After a pause, as inside a house, nothing is made up for.
-      if (!last || passed > 1) continue
-      const then = soon(WARNING)
-      let whistle = this.crossings[n].some(
-        (c) =>
-          track.seen(c, then) > last.soon(WARNING) &&
-          track.seen(c, then) <= then,
-      )
-      if (player && !run.warned && !this.below(player)) {
-        const { at, far } = track.locate(player.x, player.y),
-          on = track.seen(at, head)
-        if (far < SIDE + 4 && on > head && on < then)
-          whistle = run.warned = true
+        if (whistle) {
+          const [x, y] = track.point(head)
+          this.whistles.push({ x, y, steam: train === NOSTALGIC })
+        }
+        if (
+          train === NOSTALGIC &&
+          Math.floor(head / PUFF) > Math.floor(last.head / PUFF)
+        )
+          this.puffs.push({ x, y })
       }
-      if (whistle) {
-        const [x, y] = track.point(head)
-        this.whistles.push({ x, y, steam: train === NOSTALGIC })
-      }
-      if (
-        train === NOSTALGIC &&
-        Math.floor(head / PUFF) > Math.floor(last.head / PUFF)
-      )
-        this.puffs.push({ x, y })
     }
   }
 
@@ -931,12 +942,14 @@ export class Trains {
   }
 
   private onBridge(x: number, y: number, reach: number) {
-    return (
-      this.map.world.railBridges.some(
-        ([a, b]) => x > a * M - reach && x < b * M + reach,
-      ) &&
-      // The loop passes the same street far away from the bridge.
-      this.tracks.slice(0, SMALL).some((t) => t.locate(x, y).far < 40 * M)
+    return this.map.world.railBridges.some(
+      ([a, b, north, south]) =>
+        x > a * M - reach &&
+        x < b * M + reach &&
+        (north === undefined
+          ? // The loop passes the same street far away from the bridge.
+            this.tracks.slice(0, SMALL).some((t) => t.locate(x, y).far < 40 * M)
+          : y > (north - 8) * M && y < (south! + 8) * M),
     )
   }
 

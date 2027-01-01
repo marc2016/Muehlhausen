@@ -14,7 +14,7 @@ import { Lane } from '../map/deliveries'
 import { GameMap, M, type World } from '../map/map'
 import { corners } from '../map/passers'
 import type { Walker } from '../map/player'
-import { png } from '../map/png'
+import { grey, png } from '../map/png'
 import { round } from '../map/round'
 import type { TextureStore } from '../map/textures'
 import { homes } from '../play/spots'
@@ -28,9 +28,9 @@ const world = JSON.parse(
   ) as World,
   picture = (name: string) => png(`public/map/${name}.png`),
   map = new GameMap(world, {
-    land: picture('land'),
+    land: grey('public/map/land.png'),
     edges: picture('edges'),
-    walks: picture('walks'),
+    walks: grey('public/map/walks.png'),
     heights: picture('height'),
   }),
   net = corners(map),

@@ -1,3 +1,4 @@
+import { UNNA } from '../map/villages'
 import type { Lane, Stop } from '../map/deliveries'
 import { hash } from '../map/art'
 import { roofOf } from '../map/houses'
@@ -322,7 +323,9 @@ const JUNCTION = 9 * M
 /** Places at the side of a street where a pipe may burst. */
 export function pipeSites(map: GameMap, lane: Lane): Site[] {
   const out: Site[] = [],
-    junctions = corners(map).filter(({ next }) => next.length > 2)
+    junctions = corners(map).filter(
+      ({ next, x }) => next.length > 2 && x >= UNNA * M,
+    )
   for (let far = 300; far < lane.long - 300; far += 420) {
     const a = lane.at(far),
       b = lane.at(far + AHEAD)

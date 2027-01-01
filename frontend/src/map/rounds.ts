@@ -1,3 +1,4 @@
+import { UNNA } from './villages'
 import { open as unclosed } from './closures'
 import { type GameMap, M, type Point } from './map'
 import { allowed, wrongWay } from './oneways'
@@ -53,7 +54,7 @@ function network(map: GameMap) {
     return i
   }
   const paved = (x: number, y: number) =>
-    x < map.left * M ||
+    x < Math.max(map.left, UNNA) * M ||
     y < 0 ||
     x > map.right * M ||
     y > map.H * M ||
@@ -78,7 +79,8 @@ function network(map: GameMap) {
     ways.push({ from: b, to: a, back: n, angle: angle + Math.PI })
   }
   const w = map.right * M,
-    left = map.left * M,
+    // The town of Unna is too far away for the vehicles of the villages.
+    left = Math.max(map.left, UNNA) * M,
     h = map.H * M,
     out = ([x, y]: Pair) => Math.max(left - x, -y, x - w, y - h) - OUTSIDE
   for (const lines of Object.values(map.world.streets))

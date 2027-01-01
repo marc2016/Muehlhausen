@@ -10,7 +10,7 @@ import { homes } from './animals'
 import { swims } from './fish'
 import { GameMap, M, type World } from './map'
 import { walk } from './player'
-import { png } from './png'
+import { grey, png } from './png'
 import { depthAt, SLOW } from './swim'
 import type { TextureStore } from './textures'
 
@@ -19,9 +19,9 @@ const world = JSON.parse(
   ) as World,
   picture = (name: string) => png(`public/map/${name}.png`),
   images = {
-    land: picture('land'),
+    land: grey('public/map/land.png'),
     edges: picture('edges'),
-    walks: picture('walks'),
+    walks: grey('public/map/walks.png'),
     heights: picture('height'),
   },
   summer = new GameMap(world, images, 'sommer'),

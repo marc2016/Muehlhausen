@@ -18,11 +18,13 @@ import {
   straighten,
   type WallPiece,
 } from './walls'
+import { UNNA } from './villages'
 import { FIRE_LIGHTS, fireHouse, forecourt, GATE, inBay } from './firehouse'
 import { inShed, machineShed, SHED_LIGHTS, shedFloor } from './machineshed'
 import { painted, schoolHouse, schoolLights } from '../school/front'
 import { kitaHouse, kitaLights, track } from './kindergarten'
 import { PARISH_LIGHTS, parishHouse } from './parish'
+import { townHouse, townLights, type TownLook } from './town'
 import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
 import type { Lamp } from './darkness'
@@ -120,6 +122,7 @@ import {
   stationHouse,
   stationSign,
 } from './station'
+import { Marked } from './marked'
 import {
   type Notice,
   posterPlaces,
@@ -197,8 +200,22 @@ const BARE = new Set([
 /** What people have laid with a straight edge. */
 const STRAIGHT = new Set(['paving', 'forecourt', 'barn'])
 
+/** How bright a slope is that rises by so much to the east and to the south over 16 metres. */
+export const slope = (across: number, down: number) =>
+  1 + Math.max(-0.32, Math.min(0.22, (across * 0.6 + down) * 0.22))
+
+/** So near to a street, in metres, one is on it. */
+const STREET_NEAR = 9
+/** The streets are looked up by squares with this side, in metres. */
+const LANES = 32
+type Lane = [name: string, ax: number, ay: number, bx: number, by: number]
+const laneKey = (x: number, y: number) =>
+  Math.floor(y / LANES) * 4096 + Math.floor(x / LANES)
+
 /** An x and a y in metres. */
 export type Point = [number, number]
+/** From x to x. In the town also from y to y, and there it carries all tracks in between. */
+export type RailBridge = [a: number, b: number, north?: number, south?: number]
 /**
  * A thing on the map: kind and position, for street signs the names, and for
  * traffic lights a number: lights with different numbers take turns.
@@ -258,11 +275,14 @@ export interface Building {
     | 'parish'
     | 'shed'
     | 'toilets'
+    | 'town'
     | 'club'
     | 'changing'
   /** The corners of the run around a hen house, and where grain is strewn in it. */
   run?: Point[]
   grain?: Point
+  /** What a well-known building of the town shows. */
+  town?: TownLook
   /** The front and the roof of a hall on the industrial estate. */
   hall?: Hall
 }
@@ -341,7 +361,7 @@ export interface World {
   loops?: Point[][]
   /** The ways from Hamm to the east end of the main line, and from there to Hamm. */
   through?: Point[][]
-  railBridges: Point[]
+  railBridges: RailBridge[]
   /** The middle of its track from end to end, its side of it and its depth. */
   platforms?: [
     x0: number,
@@ -596,7 +616,7 @@ export class GameMap {
   /** Square metres that cannot be entered. */
   /** Lamps and signs by the square metres they reach into. */
   private readonly posts = new Map<number, Point[]>()
-  private readonly solids = new Set<number>()
+  private readonly solids: Marked
   /** The same of tables and the like, as they stand in summer and put away in winter. */
   private readonly outdoors = {
     summer: new Set<number>(),
@@ -614,7 +634,7 @@ export class GameMap {
   /** Where pipes end in streams: middle of the wall, the way out of it, half its width, slant of the stream. */
   private readonly mouths: number[][]
   /** Squares of four metres around the houses, where people mow and plant. */
-  private readonly gardens = new Set<number>()
+  private readonly gardens: Marked
   private laid?: Gardens
   private posters?: Map<string, string>
   /** What is to hang there as soon as nobody looks. */
@@ -653,7 +673,9 @@ export class GameMap {
   /** Street lamps that flicker, by their place in units. */
   broken: ReadonlySet<string> = new Set()
   private until = Infinity
-  private deck: Item[] | null = null
+  /** The railway bridges that are drawn already, by their number. */
+  private readonly decks = new Set<number>()
+  private lanes?: Map<number, Lane[]>
   /** Only the through tracks run over a street on a bridge. */
   private readonly through: Point[][]
   private readonly windows = new Map<
@@ -695,6 +717,10 @@ export class GameMap {
     this.H = world.height
     this.left = -(world.west ?? 0)
     this.right = this.left + this.W
+    // Some more rows on each side, for what reaches over the edge.
+    const squares = () => new Marked(-2 * this.W, this.W * (this.H + 4))
+    this.solids = squares()
+    this.gardens = squares()
     this.lakes = (world.lakes ?? []).map((l) => l.map((v) => v * M))
     this.mouths = world.barriers
       .filter(([kind]) => kind === 'culvert')
@@ -722,7 +748,7 @@ export class GameMap {
       y: number,
       w: number,
       h: number,
-      solids = this.solids,
+      solids: { add(square: number): unknown } = this.solids,
     ) => {
       for (let j = Math.floor(y); j < y + h; j++)
         for (let i = Math.floor(x); i < x + w; i++) solids.add(j * this.W + i)
@@ -810,7 +836,6 @@ export class GameMap {
           sand_heap: [3.4, 1.6],
           earth_heap: [2.7, 1.2],
           site_office: [3.9, 1.6],
-          site_unna: [6, 0.6],
           site_board: [7, 0.6],
           shell_house: [7.8, 8],
           scaffold_house: [8.6, 9],
@@ -1020,7 +1045,6 @@ export class GameMap {
     this.posters = this.postersDue = undefined
     this.sprites = new Map()
     this.small = new Map()
-    this.deck = null
   }
 
   /** Are the windows of the houses lit? */
@@ -1126,7 +1150,7 @@ export class GameMap {
     if (!this.images.heights.length) return 1
     const across = this.height(x + 64, y) - this.height(x - 64, y),
       down = this.height(x, y + 64) - this.height(x, y - 64)
-    return 1 + Math.max(-0.32, Math.min(0.22, (across * 0.6 + down) * 0.22))
+    return slope(across, down)
   }
   water(x: number, y: number) {
     const w =
@@ -2447,19 +2471,29 @@ export class GameMap {
       colours = this.world.land.map((name) =>
         rgb(plain[name] ?? (winter ? undefined : CROPS[name]?.[0]) ?? green[0]),
       ),
-      { edges, land } = this.images
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const edge = (ch: 0 | 1 | 2) => pixelOf(edges[ch], x * 2, y * 2),
-          k =
-            edge(1) < 128
-              ? [103, 101, 109]
-              : edge(2) < 128
-                ? rgb(path[0])
-                : edge(0) < 128
-                  ? [63, 143, 196]
-                  : colours[pixelOf(land, x * 4, y * 4)]
-        id.data.set([...k, 255], (y * w + x) * 4)
+      {
+        edges: [water, asphalt, dirt],
+        land,
+      } = this.images,
+      street = [103, 101, 109],
+      earth = rgb(path[0]),
+      blue = [63, 143, 196],
+      { data } = id
+    // Millions of pixels, so nothing is put into lists here.
+    for (let y = 0, o = 0; y < h; y++)
+      for (let x = 0; x < w; x++, o += 4) {
+        const k =
+          pixelOf(asphalt, x * 2, y * 2) < 128
+            ? street
+            : pixelOf(dirt, x * 2, y * 2) < 128
+              ? earth
+              : pixelOf(water, x * 2, y * 2) < 128
+                ? blue
+                : colours[pixelOf(land, x * 4, y * 4)]
+        data[o] = k[0]
+        data[o + 1] = k[1]
+        data[o + 2] = k[2]
+        data[o + 3] = 255
       }
     g.putImageData(id, 0, 0)
     g.strokeStyle = '#67656d'
@@ -2558,26 +2592,35 @@ export class GameMap {
   }
 
   /* The railway bridge, drawn above cars and people */
-  bridge() {
-    if (this.deck) return this.deck
+  bridge(near: number, reach: number) {
     const out: Item[] = []
-    for (const [a, b] of this.world.railBridges) {
-      const x0 = a * M,
+    for (const [n, span] of this.world.railBridges.entries()) {
+      const [a, b, north, south] = span
+      if (this.decks.has(n) || near < a * M - reach || near > b * M + reach)
+        continue
+      this.decks.add(n)
+      const lines = north === undefined ? this.through : this.world.rails,
+        x0 = a * M,
         // Its eastern wall stands beyond the pavement.
         w = (b - a) * M + 12,
-        ys = this.near(this.through, x0, -1e6, w, 2e6, 0).flatMap(
-          ([px, py, u, v, len]) => {
-            const f = (x: number) => py + (v * (x - px)) / u
-            return [
-              f(Math.max(x0, Math.min(px, px + u * len))),
-              f(Math.min(x0 + w, Math.max(px, px + u * len))),
-            ]
-          },
-        )
+        ys = this.near(
+          lines,
+          x0,
+          north === undefined ? -1e6 : north * M,
+          w,
+          north === undefined ? 2e6 : (south! - north) * M,
+          0,
+        ).flatMap(([px, py, u, v, len]) => {
+          const f = (x: number) => py + (v * (x - px)) / u
+          return [
+            f(Math.max(x0, Math.min(px, px + u * len))),
+            f(Math.min(x0 + w, Math.max(px, px + u * len))),
+          ]
+        })
       const y0 = (Math.min(...ys) - 34) | 0,
         h = (Math.max(...ys) + 64 - y0) | 0,
         [c, g] = mk(w, h),
-        segs = this.near(this.through, x0, y0, w, h, 60),
+        segs = this.near(lines, x0, y0, w, h, 60),
         // A light lets the cars through one way at a time where it is narrow.
         narrow = this.world.lights.some(
           ([x, y]) =>
@@ -2639,7 +2682,7 @@ export class GameMap {
       }
       out.push({ id: this, c, x: x0, y: y0, base: 1e6 })
     }
-    return (this.deck = out)
+    return out
   }
 
   /** Is this place, in metres, near a house? */
@@ -2935,6 +2978,7 @@ export class GameMap {
     if (b.look === 'kita') return kitaLights(b)
     if (b.look === 'parish') return PARISH_LIGHTS
     if (b.look === 'toilets') return TOILET_LIGHTS
+    if (b.look === 'town') return townLights(b)
     if (b.look === 'shed') return SHED_LIGHTS
     let all = this.windows.get(b)
     if (!all) {
@@ -3056,6 +3100,8 @@ export class GameMap {
         return kitaHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'parish')
         return parishHouse(b, this.season === 'winter', !!lit)
+      if (b.look === 'town')
+        return townHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'toilets')
         return toiletHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'shed')
@@ -3210,7 +3256,7 @@ export class GameMap {
         'car' + (((x * 3 + y * 7) | 0) % 6) + ((y * 10) & 1),
         () => {
           const c = auto(
-            PAINT[((x * 3 + y * 7) | 0) % 6],
+            PAINT[((((x * 3 + y * 7) | 0) % 6) + 6) % 6],
             (y * 10) & 1 ? 0 : 3,
             0,
             false,
@@ -3223,7 +3269,9 @@ export class GameMap {
         // Who comes from the fields has priority under the railway.
         first =
           !more &&
-          this.world.railBridges.some(([a, b]) => x > a - 15 && x < b + 15)
+          this.world.railBridges.some(
+            ([a, b, c]) => !c && x > a - 15 && x < b + 15,
+          )
       return this.sprite(kind + p + first, () => trafficLight(p, sn, first))
     }
     if (kind === 'pillar')
@@ -3630,9 +3678,16 @@ export class GameMap {
   sportsCounter(
     kind: 'sports_kiosk' | 'sports_booth',
   ): { x: number; y: number } | null {
-    const at = this.world.things.find(([one]) => one === kind)
-    return at ? { x: at[1] * M, y: at[2] * M } : null
+    // Asked in every frame, and there are tens of thousands of things.
+    let known = this.counters.get(kind)
+    if (known === undefined) {
+      const at = this.world.things.find(([one]) => one === kind)
+      known = at ? { x: at[1] * M, y: at[2] * M } : null
+      this.counters.set(kind, known)
+    }
+    return known
   }
+  private readonly counters = new Map<string, { x: number; y: number } | null>()
   /** The door at which pizza is sold. */
   get pizzeria(): { x: number; y: number } | null {
     const b = this.world.buildings.find((one) => one.pizzeria)
@@ -3690,6 +3745,8 @@ export class GameMap {
     const site = this.world.land[this.land(x, y)] === 'soil'
     if (site && x > 1408 * M) return 'Baustelle Lünern'
     if (x >= 0) return 'Mühlhausen'
+    // North of the railway lies Königsborn, a part of the town.
+    if (x < UNNA * M) return y < 1170 * M ? 'Königsborn' : 'Unna'
     return y < 1330 * M ? 'Uelzen' : 'Gewerbegebiet'
   }
   /** The nearest place on land for someone below whom the ice has melted, or null. */
@@ -3801,27 +3858,51 @@ export class GameMap {
   }
   street(x: number, y: number) {
     let name = '',
-      near = 9
+      near = STREET_NEAR
     x /= M
     y /= M
-    for (const [n, lines] of Object.entries(this.world.streets))
+    this.lanes ??= this.byLane()
+    for (const [n, ax, ay, bx, by] of this.lanes.get(laneKey(x, y)) ?? []) {
+      const u = bx - ax,
+        v = by - ay,
+        t = Math.max(
+          0,
+          Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1)),
+        ),
+        d = Math.hypot(ax + t * u - x, ay + t * v - y)
+      if (d < near) {
+        near = d
+        name = n
+      }
+    }
+    return name
+  }
+  /** The pieces of the streets by the squares from which they are near, in their order. */
+  private byLane() {
+    const lanes = new Map<number, Lane[]>()
+    for (const [name, lines] of Object.entries(this.world.streets))
       for (const l of lines)
         for (let i = 1; i < l.length; i++) {
           const [ax, ay] = l[i - 1],
             [bx, by] = l[i],
-            u = bx - ax,
-            v = by - ay,
-            t = Math.max(
-              0,
-              Math.min(1, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1)),
-            ),
-            d = Math.hypot(ax + t * u - x, ay + t * v - y)
-          if (d < near) {
-            near = d
-            name = n
-          }
+            cell = (n: number) => Math.floor(n / LANES)
+          for (
+            let v = cell(Math.min(ay, by) - STREET_NEAR);
+            v <= cell(Math.max(ay, by) + STREET_NEAR);
+            v++
+          )
+            for (
+              let u = cell(Math.min(ax, bx) - STREET_NEAR);
+              u <= cell(Math.max(ax, bx) + STREET_NEAR);
+              u++
+            ) {
+              const key = laneKey(u * LANES, v * LANES)
+              let list = lanes.get(key)
+              if (!list) lanes.set(key, (list = []))
+              list.push([name, ax, ay, bx, by])
+            }
         }
-    return name
+    return lanes
   }
 }
 /** Leaves on the ground in autumn */

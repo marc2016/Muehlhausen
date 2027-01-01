@@ -10,6 +10,7 @@ import { PERIOD, Run, STAND, Track, Trains } from './trains'
 
 const real = JSON.parse(readFileSync('public/map/world.json', 'utf8')) as World
 
+const FAR = 2188.75
 /** Two straight tracks to the west and the east, crossed by one street. */
 const world = {
   rails: [
@@ -18,7 +19,8 @@ const world = {
       [0, 100],
     ],
     [
-      [0, 104],
+      // As in the game, it comes from further away.
+      [-FAR, 104],
       [1000, 104],
     ],
   ],
@@ -43,7 +45,7 @@ const trains = (of = world) => new Trains({ world: of } as GameMap),
   always = () => true
 /** The first train to the east, when its front is so many metres along. */
 const START = PERIOD * 100,
-  east = (metres: number) => START + 88 + (metres * M) / 170
+  east = (metres: number) => START - 15 + ((metres + FAR) * M) / 170
 
 /** Small loop, large loop, large loop the other way, as in the timetable. */
 const LOOPS = [0, 1, 2]

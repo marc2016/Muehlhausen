@@ -41,6 +41,16 @@ const SHOPS: Record<number, [from: number, to: number][]> = {
   ],
 }
 
+/** The same for the known buildings of Unna, by their signs; those without one are churches and a tower. */
+const TOWN: [RegExp, [from: number, to: number], everyDay?: boolean][] = [
+  [/RATHAUS|KREISHAUS|POST/, [7, 18]],
+  // Courses and clubs go on in the evening.
+  [/ZIB|SPORTHALLE/, [8, 22], true],
+  [/STADTHALLE|BRAUEREI/, [10, 24], true],
+]
+/** When the churches are lit, on every day. */
+const CHURCH = [7, 22]
+
 /** Is somebody there who needs light? For buildings where nobody lives. */
 function inUse(b: Building, id: number, clock: Date): boolean {
   const hour = clock.getUTCHours() + clock.getUTCMinutes() / 60,
@@ -56,6 +66,16 @@ function inUse(b: Building, id: number, clock: Date): boolean {
       return hour >= 8 && hour < 22
     case 'shed':
       return hour >= 5 && hour < 22
+    case 'town': {
+      const { sign } = b.town!
+      if (!sign) return hour >= CHURCH[0] && hour < CHURCH[1]
+      if (/SCHUL|GYMNASIUM/.test(sign)) return !shut(clock)
+      const times = TOWN.find(([name]) => name.test(sign))
+      // The police, the ambulance, the hospital, the hotel and the station never close.
+      if (!times) return true
+      const [, [from, to], everyDay] = times
+      return (everyDay || week) && hour >= from && hour < to
+    }
     case 'hall':
     case 'rotunda': {
       const shift = hash(id, 0, 653)
@@ -70,6 +90,14 @@ function inUse(b: Building, id: number, clock: Date): boolean {
   }
 }
 
+/** The windows of each building, as all are asked for every minute. */
+const windowsKnown = new WeakMap<Building, ReturnType<typeof windowsOf>>()
+function windowsIn(b: Building, id: number) {
+  let all = windowsKnown.get(b)
+  if (!all) windowsKnown.set(b, (all = windowsOf(b, id)))
+  return all
+}
+
 /**
  * Which lights of a building are on at a time, as `minuteOf` gives it. In the evening the
  * windows of a home go dark one after another until all are in bed, at night hardly one
@@ -78,9 +106,9 @@ function inUse(b: Building, id: number, clock: Date): boolean {
 export function litAt(b: Building, id: number, at: number): Lit {
   if (!b.look && (b.form === 'garage' || b.form === 'halle' || hasGate(b)))
     return false
-  const clock = new Date(at),
-    windows = windowsOf(b, id)
+  const clock = new Date(at)
   if (b.look && b.look !== 'club') return inUse(b, id, clock)
+  const windows = windowsIn(b, id)
   const all = (on: boolean) => windows.map(({ lit }) => lit && on),
     hour = clock.getUTCHours() + clock.getUTCMinutes() / 60
   if (b.look) return all(inUse(b, id, clock))

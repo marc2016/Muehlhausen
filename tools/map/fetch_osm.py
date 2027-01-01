@@ -6,6 +6,7 @@ machine-detected buildings, and no business listings.
 
     python3 tools/map/fetch_osm.py [release]
     python3 tools/map/fetch_osm.py west [release]   # the part with Uelzen, into source/west/
+    python3 tools/map/fetch_osm.py town [release]   # the part with Unna, into source/town/
 """
 
 import json
@@ -21,6 +22,8 @@ import shapely
 
 if "west" in sys.argv[1:2]:
     from area_west import EAST, NORTH, SOURCE, SOUTH, WEST
+elif "town" in sys.argv[1:2]:
+    from area_town import EAST, NORTH, SOURCE, SOUTH, WEST
 else:
     from area import EAST, NORTH, SOURCE, SOUTH, WEST
 
@@ -55,7 +58,7 @@ def filesystem():
 
 
 def main():
-    release = next((a for a in sys.argv[1:] if a != "west"), RELEASE)
+    release = next((a for a in sys.argv[1:] if a not in ("west", "town")), RELEASE)
     target = Path(__file__).parent / SOURCE
     target.mkdir(exist_ok=True)
     s3 = filesystem()
