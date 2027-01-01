@@ -36,8 +36,9 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
+          # The checkout is the pull request merged with the newest main, which is the
+          # first parent. The base in the event may be older.
           printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
-          scripts/check-openspec-issues.sh --base "$BASE_SHA" --body-file "$RUNNER_TEMP/pr-body.md"
+          scripts/check-openspec-issues.sh --base HEAD^1 --body-file "$RUNNER_TEMP/pr-body.md"

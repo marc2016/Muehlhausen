@@ -588,8 +588,8 @@ export function plan(sites: Site[], long: number, firm: number): Site[] {
 /** All craftspeople of the village. */
 export class Crafts {
   readonly crews: Crew[] = []
-  /** The place that a player mends: it is broken until then. */
-  own: Site | null = null
+  /** The places that a player or somebody who was called mends: broken until then. */
+  readonly own = new Set<Site>()
   private readonly sites: Site[] = []
   private readonly map: GameMap
   private next = 0
@@ -635,8 +635,9 @@ export class Crafts {
         [...crew.broken(time)].map(({ x, y }) => `${x},${y}`),
       ),
     )
-    if (this.own?.kind === 'lamp')
-      (this.map.broken as Set<string>).add(`${this.own.at.x},${this.own.at.y}`)
+    for (const { kind, at } of this.own)
+      if (kind === 'lamp')
+        (this.map.broken as Set<string>).add(`${at.x},${at.y}`)
   }
 
   get workers(): Worker[] {
@@ -645,14 +646,16 @@ export class Crafts {
 
   holes(time: number): Car[] {
     const list = this.crews.flatMap((crew) => crew.holes(time))
-    if (this.own?.kind === 'pipe') list.push(hole(this.own))
+    for (const site of this.own) if (site.kind === 'pipe') list.push(hole(site))
     return list
   }
 
   /** Places with such work where nobody comes soon or has just been. */
   places(kind: Kind, time = this.next): Site[] {
     const taken = new Set(this.crews.flatMap((crew) => [...crew.soon(time)]))
-    return this.sites.filter((s) => s.kind === kind && !taken.has(s.at))
+    return this.sites.filter(
+      (s) => s.kind === kind && !taken.has(s.at) && !this.own.has(s),
+    )
   }
 
   view(time: number, view: View): Item[] {

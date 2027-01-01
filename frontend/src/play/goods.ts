@@ -688,6 +688,8 @@ export const PAY = {
     barrow: 3,
     field: 10,
     harvest: 1,
+    // Whoever calls the fire brigade, the police or craftspeople
+    report: 2,
   } as Partial<Record<string, number>>,
 }
 
