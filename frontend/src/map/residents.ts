@@ -1,3 +1,4 @@
+import { type Air, FAIR, greeting } from './greetings'
 import type { Canvas, Look } from './art'
 import type { VillageClock } from './calendar'
 import { Creature } from './creatures'
@@ -68,7 +69,7 @@ const NEAR = 40
 
 const HELLOS = [
   'Boah, wat’n Schnee!',
-  'Moin! Erstmal schippen.',
+  'Erstmal schippen.',
   'Nich dat hier einer ausrutscht!',
   'Kannse bei mir gleich weitermachen!',
   'Dat gibt Rücken!',
@@ -298,6 +299,7 @@ export class Resident extends Creature {
   readonly person: number
   private readonly legs: Leg[]
   private readonly hold: Hold
+  private readonly air: Air
   private tool: Tool | null
   private on = false
   private shy = 0
@@ -310,11 +312,13 @@ export class Resident extends Creature {
     person: number,
     legs: Leg[],
     hold: Hold,
+    air: Air = FAIR,
   ) {
     super(map, random, legs[0].from.x, legs[0].from.y)
     this.person = person
     this.legs = legs
     this.hold = hold
+    this.air = air
     this.tool = legs[0].tool
   }
 
@@ -366,7 +370,7 @@ export class Resident extends Creature {
   protected live(seconds: number, man: Walker) {
     this.shy -= seconds
     if (this.shy > 0 || this.words || this.distance(man) > NEAR) return
-    this.say(HELLOS[Math.floor(this.random() * HELLOS.length)], 3)
+    this.say(greeting(this.air, this.random, { own: HELLOS }), 3)
     this.shy = 30 + 20 * this.random()
   }
 
@@ -433,6 +437,7 @@ export class Residents {
   private readonly map: GameMap
   private readonly doors: readonly Spot[]
   private readonly clock: Sky
+  private readonly air: Air
   private readonly hold: Hold
   private readonly strips = new Map<number, Strip | null>()
   private readonly shifts = new Map<string, Shift | null>()
@@ -443,11 +448,18 @@ export class Residents {
   current: Shift[] = []
   private next = 0
 
-  constructor(map: GameMap, doors: readonly Spot[], clock: Sky, hold: Hold) {
+  constructor(
+    map: GameMap,
+    doors: readonly Spot[],
+    clock: Sky,
+    hold: Hold,
+    air: Air = FAIR,
+  ) {
     this.map = map
     this.doors = doors
     this.clock = clock
     this.hold = hold
+    this.air = air
   }
 
   /** `now` is in seconds. In other seasons nobody has anything to clear. */
@@ -482,7 +494,14 @@ export class Residents {
           shift,
           (people = shift.people.map(
             ({ person, legs }) =>
-              new Resident(this.map, Math.random, person, legs, this.hold),
+              new Resident(
+                this.map,
+                Math.random,
+                person,
+                legs,
+                this.hold,
+                this.air,
+              ),
           )),
         )
       shift.people.forEach(({ legs }, i) => {
