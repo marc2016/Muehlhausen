@@ -174,7 +174,7 @@ export function createShopPanel({
           : shelf === 'stall'
             ? boughtAt(shelf).some((name) => countOf(game(), name))
               ? 'Antippen zum Verkaufen'
-              : 'Wir kaufen Gemüse, Eier und Milch. Bring gern etwas vorbei!'
+              : 'Der Hofladen kauft Gemüse, Eier und Milch. Bring gern etwas vorbei!'
             : 'Antippen zum Kaufen'
     buttons.clear()
     for (const name of goodsOn(shelf, clock())) {
