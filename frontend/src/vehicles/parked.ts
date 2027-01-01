@@ -322,7 +322,17 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       hash(x, y, 91) * 6,
       (hash(x, y, 92) * 3) | 0,
     )
-  for (const { form, x, y, w, h, back, brewery, pub } of world.buildings) {
+  for (const {
+    form,
+    look,
+    x,
+    y,
+    w,
+    h,
+    back,
+    brewery,
+    pub,
+  } of world.buildings) {
     const luck = hash(x, y, 90),
       front = (y + h) * M
     if (form === 'garage' && luck < 0.6)
@@ -336,7 +346,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
           : [left, top, luck < 0.3 ? -DOWN : DOWN]
       })
     // Some people leave their bicycle in front of the house, not in the garden.
-    if (form === 'haus' && !back && luck < 0.2)
+    if (form === 'haus' && !back && look !== 'toilets' && luck < 0.2)
       add('bicycle', (x + w) * M - 16, front + 8, 0, (luck * 15) | 0)
     if (form === 'scheune' && w >= 13 && !brewery && !pub) {
       const kind = luck < 0.5 ? 'tipper' : 'bales',
@@ -443,9 +453,9 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   for (const [x, y, angle, colour] of BARROWS)
     add('barrow', x * M, y * M, angle, colour)
   // Some people leave theirs beside the house.
-  for (const { form, x, y, h, back } of world.buildings) {
+  for (const { form, look, x, y, h, back } of world.buildings) {
     const luck = hash(x, y, 96)
-    if (form === 'haus' && !back && luck < 0.12)
+    if (form === 'haus' && !back && look !== 'toilets' && luck < 0.12)
       add(
         'barrow',
         x * M - 14,
@@ -467,5 +477,8 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     )
   for (const [kind, x, y, angle, colour = 0] of FORKLIFTS)
     add(kind, x * M, y * M, angle, colour)
+  // At the rest areas of the motorway they stand slantwise.
+  for (const [x, y, angle] of world.highway?.cars ?? [])
+    car(hash(x, y, 93), () => [x * M, y * M, (angle / 180) * Math.PI])
   return all
 }

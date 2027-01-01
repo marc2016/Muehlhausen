@@ -125,6 +125,8 @@ import { fineSign, fineSigns } from './finesigns'
 import { SIGNS } from './signs'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 import { YARD } from './yards'
+import type { HighwayPlan } from '../vehicles/highway'
+import { TOILET_LIGHTS, toiletHouse } from './restareas'
 import { winterLamp, wound } from './winterArt'
 import {
   type Box as Ground,
@@ -238,7 +240,7 @@ export interface Building {
    */
   rear?: boolean
   /** What it is on the farm or the estate, if it does not look like others of its form. */
-  look?: FarmLook | HallLook | 'station' | 'school' | 'fire'
+  look?: FarmLook | HallLook | 'station' | 'school' | 'fire' | 'toilets'
   /** The front and the roof of a hall on the industrial estate. */
   hall?: Hall
 }
@@ -338,6 +340,8 @@ export interface World {
   ][]
   /** The carriageways of the motorway on the ground, with half of their width. */
   motorway?: [number, Point[]][]
+  /** What drives on it and stands at its rest areas, see `Highway`. */
+  highway?: HighwayPlan
   /** The northern and the southern carriageway of each viaduct, from west to east. */
   viaducts?: [Point[], Point[]][]
   mainRoads: Point[][]
@@ -584,6 +588,8 @@ export class GameMap {
   private posterPlaces?: readonly Point[]
   /** Does something stand here that forklifts move? */
   cargo?: (x: number, y: number) => boolean
+  /** The same of those who stop at a rest area. */
+  guests?: (x: number, y: number) => boolean
   /** Where one can sit; camps bring more seats. */
   seats: readonly Seat[]
   private stalls: readonly Rect[] = []
@@ -807,7 +813,10 @@ export class GameMap {
       add({ goal, base: y * M }, y)
     }
     // Nobody walks or turns around on the motorway.
-    for (const [half, l] of world.motorway ?? [])
+    for (const [half, l] of [
+      ...(world.motorway ?? []),
+      ...(world.highway?.closed ?? []),
+    ])
       for (let i = 1; i < l.length; i++) {
         const [ax, ay] = l[i - 1],
           [bx, by] = l[i],
@@ -1392,12 +1401,27 @@ export class GameMap {
           return [a * M, b * M, (u - a) / long, (v - b) / long, long * M, half * M, dash * M] // prettier-ignore
         })
         .filter(
-          ([a, b, , , long]) =>
-            a > ox - long &&
-            a < ox + span + long &&
-            b > oy - long &&
-            b < oy + span + long,
+          ([a, b, u, v, long, half]) =>
+            Math.max(a, a + u * long) > ox - half &&
+            Math.min(a, a + u * long) < ox + span + half &&
+            Math.max(b, b + v * long) > oy - half &&
+            Math.min(b, b + v * long) < oy + span + half,
         )
+    /** Is there a white line? */
+    const marked = (x: number, y: number) => {
+      for (const [a, b, u, v, long, half, dash] of marks) {
+        const m = (x - a) * u + (y - b) * v,
+          n = (y - b) * u - (x - a) * v
+        if (
+          m >= 0 &&
+          m <= long &&
+          Math.abs(n) <= half &&
+          (!dash || m % (dash * 1.5) < dash)
+        )
+          return true
+      }
+      return false
+    }
     const streams = this.near(
       this.world.streams.map((s) => s[1]),
       ox,
@@ -1622,18 +1646,7 @@ export class GameMap {
             if (Math.abs(m) < 14 && Math.abs(n) < (wide * M) / 2 - 2)
               k = ((n % 8) + 8) % 8 < 4 && h > 0.05 ? as[2] : as[0]
           }
-          for (const [a, b, u, v, long, half, dash] of marks) {
-            const m = (x - a) * u + (y - b) * v,
-              n = (y - b) * u - (x - a) * v
-            if (
-              m >= 0 &&
-              m <= long &&
-              Math.abs(n) <= half &&
-              (!dash || m % (dash * 1.5) < dash) &&
-              h > 0.06
-            )
-              k = as[2]
-          }
+          if (marked(x, y) && h > 0.06) k = as[2]
           // A line on the right-hand lane, where the traffic waits.
           for (const [a, b, u, v, wide] of lights) {
             const m = (x - a * M) * u + (y - b * M) * v,
@@ -1904,6 +1917,7 @@ export class GameMap {
                     : dirt
                       ? co[4]
                       : co[0]
+            if (!win && h > 0.06 && marks.length && marked(x, y)) k = as[2]
           } else if (v === 'forecourt') {
             const { x: a, y: b } = this.gateway!,
               rim =
@@ -2890,6 +2904,7 @@ export class GameMap {
       if (b.look === 'station') return STATION_WINDOWS
       if (b.look === 'school') return schoolLights(b)
       if (b.look === 'fire') return FIRE_LIGHTS
+      if (b.look === 'toilets') return TOILET_LIGHTS
       if (ofEstate(b)) return hallLights(b)
       all = isHouse(b)
         ? windowsOf(b, id)
@@ -2994,6 +3009,8 @@ export class GameMap {
         return schoolHouse(b, this.season === 'winter', this.litHouses)
       if (b.look === 'fire')
         return fireHouse(b, this.season === 'winter', this.litHouses)
+      if (b.look === 'toilets')
+        return toiletHouse(b, this.season === 'winter', this.litHouses)
       if (ofEstate(b))
         return estateBuilding(b, this.season === 'winter', this.litHouses)
       if (b.look) return farmBuilding(b, this.season === 'winter')
@@ -3630,7 +3647,8 @@ export class GameMap {
         ({ left, top, right, bottom }) =>
           x >= left && x <= right && y >= top && y <= bottom,
       ) ||
-      this.cargo?.(x, y)
+      this.cargo?.(x, y) ||
+      this.guests?.(x, y)
     )
       return true
     const { tree } = this.world
