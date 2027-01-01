@@ -1,5 +1,7 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
+import type { Bale } from '../farm/fields'
+import { Harvest } from '../farm/harvest'
 import type { GameMap } from '../map/map'
 import { Marks } from '../marks/marks'
 import type { FreightNews } from '../online/connection'
@@ -48,9 +50,20 @@ function yard(things: [string, number, number][], kind: KindName = 'forklift') {
       driven: driven as Vehicle | null,
       ridden: driven as Vehicle | null,
       vehicles: [driven],
+      moved: (v: Vehicle) => v === driven,
       blocked: (x: number, y: number) => map.blocked(x, y),
     },
     marks = new Marks(),
+    bales: Bale[] = [],
+    harvest = new Harvest({
+      fields: { bales },
+      fleet: fleet as unknown as Fleet,
+      send: () => true,
+      earn: () => 0,
+      say: () => {},
+      sound: () => {},
+      lead: () => {},
+    }),
     said: string[] = [],
     cargo = new Cargo({
       map: map as unknown as GameMap,
@@ -60,6 +73,8 @@ function yard(things: [string, number, number][], kind: KindName = 'forklift') {
       sound: () => {},
       season: () => 'sommer',
       net: [{ x: 0, y: 0, next: [{ x: 1000, y: 0 }] }],
+      bales,
+      harvest,
     } satisfies Depot),
     others = new Map<number, { freight?: FreightNews }>(),
     wait = (seconds = 3, now = Date.now()) => {
@@ -82,7 +97,10 @@ function yard(things: [string, number, number][], kind: KindName = 'forklift') {
       wait(0.1)
     }
   wait(0.1)
-  return { cargo, driven, fleet, map, marks, others, press, reach, said, wait }
+  return {
+    ...{ cargo, driven, fleet, map, marks, others, press, reach, said, wait },
+    ...{ bales, harvest },
+  }
 }
 
 test('one number says what a piece is, how it is turned and how high it stands', () => {
@@ -95,9 +113,13 @@ test('one number says what a piece is, how it is turned and how high it stands',
         expect(cargoOf(sort)).toEqual({ ware, turn, level })
       }
   // As in Marks.java
-  expect(Math.max(...seen)).toBe(239)
+  expect(seen.size).toBe(WARES.length * TURNS * 3)
+  expect(Math.max(...seen)).toBeLessThan(480)
+  expect(cargoSort({ ware: 9, turn: 7, level: 2 })).toBe(239)
   expect(cargoSort({ ware: 0, turn: 0, level: 1 })).toBe(80)
-  expect(cargoOf(240)).toBeNull()
+  expect(cargoOf(240)).toEqual({ ware: 10, turn: 0, level: 0 })
+  expect(cargoOf(249)).toBeNull()
+  expect(cargoOf(480)).toBeNull()
   expect(turnOf(Math.PI)).toBe(0)
   expect(turnOf(-Math.PI / 2)).toBe(4)
 })
@@ -264,4 +286,133 @@ test('what is stacked sits as high as the fork goes', () => {
     const { rise, containers } = KINDS[kind].fork
     expect(rise * 3).toBeCloseTo(measure(containers ? 5 : 0).high)
   }
+})
+
+const bale = (ware: 'bale_straw' | 'bale_hay' | 'bale_wrapped') =>
+  WARES.indexOf(ware)
+const set = (marks: Marks, ware: number, x: number, y: number) =>
+  marks.add('cargo', x, y, cargoSort({ ware, turn: 0, level: 0 }))
+
+test('the telescopic loader lifts bales and pallets, a forklift only pallets', () => {
+  for (const [kind, n] of [
+    ['telehandler', 1],
+    ['forklift', 0],
+  ] as const) {
+    const { cargo, marks, reach } = yard([], kind)
+    set(marks, bale('bale_wrapped'), 1000, 1000)
+    set(marks, 0, 2000, 1000)
+    reach(1000, 1000)
+    expect(cargo.deeds(), kind).toHaveLength(n)
+    reach(2000, 1000)
+    expect(cargo.deeds(), kind).toHaveLength(1)
+  }
+})
+
+test('bales are taken from the field and stacked on each other, not on pallets', () => {
+  const { bales, cargo, marks, press, reach } = yard([], 'telehandler')
+  bales.push(
+    { x: 1000, y: 1000, angle: 0, crop: 'straw' },
+    { x: 2000, y: 1000, angle: 1, crop: 'grass' },
+  )
+  set(marks, 0, 3000, 1000)
+  reach(1000, 1000)
+  press('Anheben')
+  expect(bales).toHaveLength(1)
+  reach(3000, 1000)
+  expect(cargo.deeds()).toEqual([])
+  reach(2000, 1000)
+  press('Stapeln')
+  expect(bales).toEqual([])
+  expect(cargo.all.filter(({ x }) => x === 2000)).toMatchObject([
+    { ware: bale('bale_hay'), rank: 0 },
+    { ware: bale('bale_straw'), rank: 1 },
+  ])
+})
+
+test('bales go onto their trailer and off again', () => {
+  const { cargo, fleet, harvest, marks, press, reach, said } = yard(
+      [],
+      'telehandler',
+    ),
+    trailer = vehicle('bales', 1000, 1000)
+  fleet.vehicles.push(trailer)
+  for (let i = 0; i < 4; i++) {
+    set(marks, bale('bale_straw'), 2000 + i * 100, 1000)
+    reach(2000 + i * 100, 1000)
+    press('Anheben')
+    reach(1000, 1000)
+    if (i < 3) press('Aufladen')
+  }
+  expect(harvest.amount(trailer)).toBeCloseTo(1)
+  // The fourth one has no room.
+  press('Abstellen')
+  expect(said).toHaveLength(1)
+  reach(3000, 3000)
+  press('Abstellen')
+  reach(1000, 1000)
+  press('Abladen')
+  expect(harvest.amount(trailer)).toBeCloseTo(2 / 3)
+  expect(cargo.news[0].piles[0]).toBe(bale('bale_straw') + 1)
+})
+
+test('pallets and bales go onto the large trailer, but not onto other things', () => {
+  const { cargo, fleet, marks, press, reach } = yard([], 'telehandler'),
+    trailer = vehicle('flatTrailer', 1000, 1000)
+  fleet.vehicles.push(trailer)
+  const wares = [0, bale('bale_wrapped'), 3]
+  for (const [i, ware] of wares.entries()) {
+    set(marks, ware, 2000 + i * 100, 1000)
+    reach(2000 + i * 100, 1000)
+    press('Anheben')
+    reach(1000, 1000)
+    press('Aufladen')
+  }
+  reach(4000, 4000)
+  expect(trailer.pallets).toEqual(wares)
+  expect(cargo.news).toEqual([
+    { trailer: 1, piles: wares.map((ware) => 50 + ware) },
+  ])
+  reach(1000, 1000)
+  press('Abladen')
+  expect(trailer.pallets).toEqual(wares.slice(0, 2))
+  trailer.pallets = []
+  trailer.piles = [1]
+  reach(1000, 1000)
+  expect(cargo.deeds().map(({ label }) => label)).toEqual(['Abstellen'])
+})
+
+test('the arm goes up to its full height and down again', () => {
+  const { cargo, driven, fleet, marks, reach, wait } = yard([], 'telehandler')
+  expect(cargo.arm?.label).toBe('Arm heben')
+  cargo.arm!.run()
+  wait()
+  expect(driven.piles).toEqual([0, 12])
+  // Up there it does not reach what is on the ground.
+  set(marks, 0, 1000, 1000)
+  reach(1000, 1000)
+  expect(cargo.deeds()).toEqual([])
+  cargo.arm!.run()
+  wait()
+  expect(cargo.deeds()).toHaveLength(1)
+  cargo.arm!.run()
+  wait()
+  // Nobody leaves it with its arm up.
+  fleet.driven = null
+  wait()
+  expect(driven.piles?.[1] ?? 0).toBe(0)
+  expect(yard([]).cargo.arm).toBeNull()
+})
+
+test('a bale that somebody else lifts is gone from the field here too', () => {
+  const { bales, driven, fleet, others, wait } = yard([], 'telehandler')
+  fleet.driven = fleet.ridden = null
+  wait(1)
+  const piles = [bale('bale_straw') + 1, 0]
+  bales.push(
+    { x: driven.x + 40, y: driven.y, angle: 0, crop: 'straw' },
+    { x: driven.x + 400, y: driven.y, angle: 0, crop: 'straw' },
+  )
+  others.set(7, { freight: { loads: [{ trailer: 0, piles }] } })
+  wait(0.2)
+  expect(bales).toHaveLength(1)
 })

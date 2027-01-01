@@ -34,9 +34,10 @@ const DRIFTING: MarkKind[] = ['toy', 'lantern']
 
 /** Cargo stands on other cargo, so two of them in one place differ by their level. */
 const PER_LEVEL = 80
+const BLOCK = 3 * PER_LEVEL
 const levelOf = (kind: MarkKind, sort: number) =>
   kind === 'cargo'
-    ? Math.floor(sort / PER_LEVEL)
+    ? Math.floor((sort % BLOCK) / PER_LEVEL)
     : kind === 'lifted' || kind === 'taken'
       ? sort
       : 0

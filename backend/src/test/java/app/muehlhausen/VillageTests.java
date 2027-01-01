@@ -404,7 +404,10 @@ class VillageTests {
         assertThat(marks.add(account.id(), "lifted", 1, 7700, 7000).marks()).hasSize(1);
         assertThat(marks.add(account.id(), "lifted", 1, 7700, 7000)).isNull();
         assertThat(marks.add(account.id(), "cargo", 163, 7700, 7000).marks()).hasSize(1);
-        assertThat(Marks.valid("cargo", 240)).isFalse();
+        // Bales have numbers from 240 on, and stand at the same levels.
+        assertThat(marks.add(account.id(), "cargo", 243, 7700, 7000)).isNull();
+        assertThat(Marks.valid("cargo", 479)).isTrue();
+        assertThat(Marks.valid("cargo", 480)).isFalse();
         assertThat(Marks.valid("lifted", 3)).isFalse();
     }
 

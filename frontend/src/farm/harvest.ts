@@ -155,6 +155,24 @@ export class Harvest {
     if (this.pause <= 0) this.tell()
   }
 
+  /** Has a trailer for bales room for one more of these? */
+  takesBale(v: Vehicle, crop: Crop) {
+    return v.kind === 'bales' && this.room(v, crop) >= 0.5 / BALES
+  }
+
+  /** What the bales on a trailer are of, or undefined if there is none. */
+  baleOn(v: Vehicle): Crop | undefined {
+    return v.kind === 'bales' && this.amount(v) >= 0.5 / BALES
+      ? this.loads.get(v)!.crop
+      : undefined
+  }
+
+  /** A loader puts a bale on a trailer, or takes one off. */
+  moveBale(v: Vehicle, crop: Crop, by: 1 | -1) {
+    this.put(v, crop, by / BALES)
+    this.total.set('fetch', Math.max(0, this.done('fetch') + by))
+  }
+
   /** What the player can unload here, or undefined. */
   get deliverable(): { trailer: Vehicle; farm: string } | undefined {
     const { driven } = this.around.fleet,

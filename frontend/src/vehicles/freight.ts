@@ -6,7 +6,7 @@ import { distance, hasRoom, place } from './drive'
 import { type Fleet, onTheWay } from './fleet'
 import { seen, type Spot } from './haul'
 import { type Kind, KINDS } from './kinds'
-import { behind, RAMP } from './opentrailer'
+import { behind, isPallet, PALLET, RAMP } from './opentrailer'
 import type { Vehicle } from './parked'
 
 /** From this far beside a trailer the player reaches into it. */
@@ -215,6 +215,9 @@ export class Freighter {
     return this.fleet.vehicles.find(
       (v) =>
         placesOf(v) &&
+        // Between pallets there is no room for anything from the bag.
+        !v.pallets?.length &&
+        !v.piles?.some(isPallet) &&
         !this.fleet.moved(v) &&
         distance(v, v.size, x, y) < BESIDE,
     )
@@ -359,7 +362,11 @@ export class Freighter {
 
   /** What is seen in a trailer: the player's own things and those of others. */
   private pilesIn(v: Vehicle, places: number, others: Map<number, Other>) {
-    const own = isCarrier(v.kind) ? pilesOf(this.game(), v.kind, places) : [],
+    const own = v.pallets?.length
+        ? v.pallets.map((ware) => PALLET + ware)
+        : isCarrier(v.kind)
+          ? pilesOf(this.game(), v.kind, places)
+          : [],
       n = this.fleet.vehicles.indexOf(v),
       theirs = [...others.values()].flatMap(({ freight }) =>
         (freight?.loads ?? [])

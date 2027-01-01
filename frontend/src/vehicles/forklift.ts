@@ -40,6 +40,10 @@ export interface Fork {
   at: number
   /** Does it take containers, or else pallets? */
   containers?: true
+  /** Does it take round bales as well? */
+  bales?: true
+  /** The player can raise it up to this step at any time. */
+  top?: number
   /** One step of it is so high; three are as high as what it carries. */
   rise: number
   /** So many can stand on each other. */
@@ -49,10 +53,10 @@ export interface Fork {
 }
 
 /** The fork is this thick. */
-const THICK = 1.7
+export const THICK = 1.7
 
 /** What lies on the fork, whose top is at `z0`. */
-const load = (
+export const load = (
   ware: number,
   at: number,
   x: number,
@@ -159,7 +163,7 @@ const small =
   }
 
 /** How high a model is with its mast and its load. */
-const tall = (own: number, mast: number, up: number, ware: number) =>
+export const tall = (own: number, mast: number, up: number, ware: number) =>
   ceil(
     max(
       own,
@@ -204,7 +208,7 @@ const SHIFT = 3.5
 /** The heavy one for containers, with a closed cabin. */
 export const HEAVY_FORK: Fork = {
   at: 32,
-  rise: measure(WARES.length - 1).high / 3,
+  rise: measure(WARES.indexOf('container_blue')).high / 3,
   containers: true,
   levels: 3,
   model: (driven, up, ware) =>

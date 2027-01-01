@@ -607,35 +607,6 @@ const LOOKS: Record<
 export const farmBuilding = (b: Building, sn: boolean) =>
   LOOKS[b.look as FarmLook](b, sn)
 
-/** Round bales in stretch film, three below and two above. */
-function wrapped(g: Ctx, sn: boolean) {
-  for (const [x, y, k] of [
-    [9, 27, 0],
-    [25, 27, 1],
-    [41, 27, 0],
-    [17, 14, 1],
-    [33, 14, 0],
-  ]) {
-    const c = k
-      ? ['#8fa58c', '#b4c9ae', '#d5e4cf']
-      : ['#c4c8c4', '#e6e8e2', '#ffffff']
-    disc(g, x, y, 8, 8, c[0])
-    disc(g, x - 0.5, y - 0.5, 7, 7, c[1])
-    disc(g, x - 2, y - 3, 3, 2, c[2])
-    for (let a = 0; a < 6; a++)
-      line(
-        g,
-        x,
-        y,
-        x + Math.cos(a * 1.05) * 6,
-        y + Math.sin(a * 1.05) * 6,
-        0.5,
-        c[0],
-      )
-    if (sn) R(g, x - 5, y - 8, 10, 2, '#fff')
-  }
-}
-
 export const FARM: Record<string, Draw> = {
   feed_silo(g, _, sn) {
     for (const x of [2, 18]) R(g, x, 44, 2, 22, '#8a9098')
@@ -668,23 +639,6 @@ export const FARM: Record<string, Draw> = {
       disc(g, 10, 2, 7, 2, '#fff')
     }
     return [21, 23]
-  },
-  wrapped_bales(g, _, sn) {
-    wrapped(g, sn)
-    return [50, 36]
-  },
-  straw_bales(g, _, sn) {
-    round(g, 9, 26, 8.5)
-    round(g, 27, 26, 8.5)
-    round(g, 18, 11, 8.5)
-    if (sn)
-      for (const [x, y] of [
-        [5, 18],
-        [23, 18],
-        [14, 2.5],
-      ])
-        R(g, x, y, 8, 1.5, '#fff')
-    return [36, 35]
   },
   milk_cans(g) {
     for (const [x, y] of [

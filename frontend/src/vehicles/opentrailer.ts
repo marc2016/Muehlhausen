@@ -4,6 +4,7 @@ import type { Model, Tones } from './model'
 import type { Vehicle } from './parked'
 import { bar, model, wheel } from './parts'
 import { TRAILER } from './trailer'
+import { loadedAt } from './wares'
 
 const { abs, atan2, hypot, max, min, sin } = Math
 
@@ -133,6 +134,12 @@ export const SHAPES: Record<Pile, At> = {
   straw: loose('hayA'),
 }
 
+/** From this number on a pile is a whole pallet or a bale, by its place in `WARES`. */
+export const PALLET = 50
+export const isPallet = (pile: number) => pile >= PALLET
+/** Where those stand on the large trailer, which has no room for anything else then. */
+export const PALLET_PLACES = [16.6, 0, -16.6]
+
 /** The places for piles, the front ones first. */
 const places = (along: number[], across: number) =>
   along.flatMap((x) => [-across, across].map((y) => [x, y] as const))
@@ -213,8 +220,9 @@ export const boxTrailer = (piles: readonly number[]): Model =>
       : loaded(piles, BOX_PLACES, floor + 0.6, x, y, z)
   })
 
-export const flatTrailer = (piles: readonly number[]): Model =>
-  model(98, 30, 28, (x, y, z) => {
+export const flatTrailer = (piles: readonly number[]): Model => {
+  const pallets = piles.filter(isPallet)
+  return model(98, 30, 28, (x, y, z) => {
     const half = 26,
       wide = 10.6,
       floor = 8,
@@ -230,10 +238,18 @@ export const flatTrailer = (piles: readonly number[]): Model =>
       if ((end && side) || (side && a < 0.8)) return 'chrome'
       return z > 12.6 ? 'paint' : (z | 0) % 3 === 1 ? 'log' : 'wood'
     }
-    return z < floor + 0.6
-      ? 'wood'
-      : loaded(piles, FLAT_PLACES, floor + 0.6, x, y, z)
+    if (z < floor + 0.6) return 'wood'
+    if (!pallets.length) return loaded(piles, FLAT_PLACES, floor + 0.6, x, y, z)
+    for (const [i, at] of PALLET_PLACES.entries()) {
+      const part =
+        i < pallets.length &&
+        abs(x - at) < 7.6 &&
+        loadedAt(pallets[i] - PALLET, x - at, y, z - floor - 0.6)
+      if (part) return part
+    }
+    return undefined
   })
+}
 
 const DECK = 6.2
 const HALF = 23
