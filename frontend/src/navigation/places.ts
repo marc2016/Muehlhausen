@@ -119,8 +119,8 @@ export function placesOf(map: GameMap): Place[] {
   if (slope)
     add('sled', 'Rodelhang am Mühlhauser Berg', slope.x / M, slope.y / M)
   const { pizzeria, cocoaHut: hut } = map,
-    kiosk = map.sportsCounter('sports_kiosk')
-  if (kiosk) add('sport', 'Sportheim mit Kiosk', kiosk.x / M, kiosk.y / M + 1)
+    kiosk = world.things.find(([kind]) => kind === 'sports_kiosk')
+  if (kiosk) add('sport', 'Sportheim mit Kiosk', kiosk[1], kiosk[2] + 1)
   if (pizzeria) add('shop', 'Pizzeria', pizzeria.x / M, pizzeria.y / M + 1)
   if (hut) add('shop', 'Kakaohütte am See', hut.x / M, hut.y / M + 1)
   // Two bus stops of the same name are told apart by their street or by where they lie.

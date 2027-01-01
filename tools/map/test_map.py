@@ -142,9 +142,10 @@ class MapTest(unittest.TestCase):
 
     def test_halls_from_the_aerial_images_stand(self):
         whole, home = self.map["whole"]["world"], self.map["world"]
-        halls = whole["buildings"][-8:]
-        # They come last, because saved games name a house by its number.
-        self.assertGreater(len(whole["buildings"]) - 8, len(home["buildings"]))
+        # They come after the houses, because saved games name a house by its number. Only
+        # the porch of the changing rooms is younger.
+        halls = whole["buildings"][-9:-1]
+        self.assertGreater(len(whole["buildings"]) - 9, len(home["buildings"]))
         for x, y in ((506, 622), (995, 579), (1117, 1329)):
             self.assertTrue([b for b in halls if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"]])
         # What was here is gone in reality.
