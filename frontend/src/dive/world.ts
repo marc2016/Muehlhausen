@@ -339,7 +339,7 @@ export const FINDS: readonly Find[] = [
     name: 'Versunkene Mühle',
     text: 'Ihr Rad dreht sich noch, und oben brennt Licht.',
     hint: 'In einem Dorf im Osten, das keiner mehr kennt',
-    x: 5330,
+    x: 5415,
     y: 640,
   },
   {
