@@ -41,6 +41,11 @@ const PLASTER: Record<string, string[] | undefined> = {
   weiss: ['#f3f0e8', '#e2ddd0'],
   creme: ['#f1e3bd', '#dfcd9f'],
   grau: ['#cfd0cf', '#b9bbbc'],
+  // Only painters bring these.
+  gelb: ['#f3cf74', '#dfb95c'],
+  blau: ['#b9d2e2', '#a2bdd0'],
+  rosa: ['#eec2b2', '#dbab9a'],
+  gruen: ['#c6d7ab', '#b1c394'],
 }
 export const TILES: Record<string, string[]> = {
   rot: ['#8f3626', '#ab4630', '#c25a3c', '#6b2519'],

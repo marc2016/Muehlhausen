@@ -1,3 +1,4 @@
+import type { KindName } from '../vehicles/kinds'
 import { distance, type Drive } from '../vehicles/drive'
 import {
   BIKE_TONES,
@@ -21,7 +22,14 @@ import {
 import { type Canvas, type Look, mk, outline, person, put, R } from './art'
 import { bubble, type Car, Creature, seenFrom } from './creatures'
 import type { Lamp } from './darkness'
-import { Lane, spaced, type Stop, stopsOn, Timetable } from './deliveries'
+import {
+  type Doing,
+  Lane,
+  spaced,
+  type Stop,
+  stopsOn,
+  Timetable,
+} from './deliveries'
 import { SAID, type View } from './life'
 import type { GameMap, Item } from './map'
 import type { Walker } from './player'
@@ -52,14 +60,18 @@ const SQUEEZE = 3
 const STEP = 7
 
 /** What it looks like when someone delivers something. */
-interface Trade {
+export interface Trade {
+  /** What it drives. */
+  kind: KindName
+  /** Its name in `Fleet.regulars`. */
+  name: string
   size: Pick<Drive, 'length' | 'width'>
   empty: Model
   driven: Model[]
   tones: Record<string, Tones>
   look: Look
   /** What is carried to the door. */
-  load: 'parcel' | 'letter'
+  load: 'parcel' | 'letter' | 'tools'
   /** Units per second on the street and on foot. */
   speed: number
   walk: number
@@ -70,9 +82,14 @@ interface Trade {
   /** When someone is in the way. */
   angry: string
   sound: 'horn' | 'bell'
+  /** Seconds at the door, and after how many rounds everything begins again. */
+  hand?: number
+  laps?: number
 }
 
 const VAN: Trade = {
+  name: 'van',
+  kind: 'parcelVan',
   size: PARCEL_VAN,
   empty: parcelVan.empty,
   driven: [parcelVan.driven],
@@ -88,6 +105,8 @@ const VAN: Trade = {
   sound: 'horn',
 }
 const BIKE: Trade = {
+  name: 'bike',
+  kind: 'postBike',
   size: POST_BIKE,
   empty: postBike.empty,
   driven: postBike.driven,
@@ -140,7 +159,7 @@ export class Courier extends Creature {
   atDoor = false
   /** Seconds until this one greets again. */
   private shy = 0
-  private readonly trade: Trade
+  protected readonly trade: Trade
 
   constructor(map: GameMap, random: () => number, trade: Trade) {
     super(map, random, 0, 0)
@@ -233,11 +252,11 @@ export class Delivery implements Car, Regular {
   heard: 'horn' | 'bell' | 'carDoor' | null = null
   words = ''
   /** Its own place in the timetable, behind the real one if it was held up. */
-  private clock = NaN
+  protected clock = NaN
   /** The real one at the last update. */
   private due = NaN
-  private far = 0
-  private driving = false
+  protected far = 0
+  protected driving = false
   private way = 0
   /** How far it is beside its lane, and wants to be. */
   private aside = 0
@@ -248,8 +267,8 @@ export class Delivery implements Car, Regular {
   /** Seconds that a whistle still keeps it where it is. */
   halt = 0
   private taken = false
-  private readonly map: GameMap
-  private readonly lane: Lane
+  protected readonly map: GameMap
+  protected readonly lane: Lane
   /** The doors on its round. */
   readonly stops: readonly Stop[]
   private readonly pictures = new Map<string, Picture>()
@@ -263,22 +282,27 @@ export class Delivery implements Car, Regular {
     lane: Lane,
     stops: Stop[],
     random: () => number,
+    courier = new Courier(map, random, trade),
   ) {
     this.map = map
     this.trade = trade
     this.size = trade.size
     this.lane = lane
     this.stops = stops
-    this.table = new Timetable(lane, stops, {
+    this.table = new Timetable({ long: lane.long * (trade.laps ?? 1) }, stops, {
       speed: trade.speed,
       power: 90,
       walk: trade.walk,
+      hand: trade.hand,
     })
-    this.courier = new Courier(map, random, trade)
+    this.courier = courier
   }
 
+  get kind() {
+    return this.trade.kind
+  }
   get name() {
-    return this.trade.load === 'parcel' ? 'van' : 'bike'
+    return this.trade.name
   }
   get look() {
     return this.trade.look
@@ -357,10 +381,25 @@ export class Delivery implements Car, Regular {
     this.place(jump)
   }
 
+  /** Is it out at this hour of the village? */
+  opens(hour: number) {
+    return hour >= OPEN && hour < CLOSE
+  }
+  /** How far to the side it pulls over at this moment. */
+  protected pull(_doing: Doing) {
+    return 0
+  }
+  /** What the courier does at the door, `stays` seconds after getting there. */
+  protected visit(_doing: Doing, arrived: boolean) {
+    if (arrived) this.courier.tell(this.trade.words, 2.4)
+  }
+
   /** Puts everything where it has to be at this time. */
   private place(jump: boolean) {
     const { courier, table, trade } = this,
-      { far, walk } = table.at(this.clock),
+      doing = table.at(this.clock),
+      { far, walk } = doing,
+      aside = this.aside + this.pull(doing),
       { x, y, angle } = this.lane.at(far),
       was = courier.gone,
       gone = jump ? 0 : Math.max(0, far - this.far)
@@ -369,11 +408,11 @@ export class Delivery implements Car, Regular {
     this.driving = !walk
     this.far = far
     this.angle = angle
-    this.x = x - Math.sin(angle) * this.aside
-    this.y = y + Math.cos(angle) * this.aside
+    this.x = x - Math.sin(angle) * aside
+    this.y = y + Math.cos(angle) * aside
     if (!walk) {
       courier.gone = true
-      if (!was && !jump && trade.load === 'parcel') this.heard = 'carDoor'
+      if (!was && !jump && trade.load !== 'letter') this.heard = 'carDoor'
       return
     }
     courier.goal = { x: walk.x, y: walk.y }
@@ -381,11 +420,12 @@ export class Delivery implements Car, Regular {
     if (was || jump) {
       courier.x = walk.x
       courier.y = walk.y
-      if (!jump) this.heard = trade.load === 'parcel' ? 'carDoor' : 'bell'
+      if (!jump) this.heard = trade.load === 'letter' ? 'bell' : 'carDoor'
     }
     courier.full = walk.full
-    if (walk.door && !courier.atDoor) courier.tell(trade.words, 2.4)
+    const arrived = walk.door && !courier.atDoor
     courier.atDoor = walk.door
+    this.visit(doing, arrived)
   }
 
   /** Can it go on, or is there something in the way? */
@@ -496,7 +536,7 @@ export class Delivery implements Car, Regular {
         x: x + Math.cos(angle) * front - Math.sin(angle) * across,
         y: y + Math.sin(angle) * front + Math.cos(angle) * across - 6,
       }),
-      side = trade.load === 'parcel' ? [-8, 8] : [0]
+      side = trade.load === 'letter' ? [0] : [-8, 8]
     return [
       ...side.map((across) => ({
         ...at(across),
@@ -568,6 +608,8 @@ export class Delivery implements Car, Regular {
 /** The parcel van and the postman on their rounds through the village. */
 export class Post {
   readonly deliveries: Delivery[] = []
+  /** The lane of the van, along which others can drive, too. */
+  readonly lane?: Lane
 
   constructor(map: GameMap, random: () => number = Math.random) {
     const corners = round(map)
@@ -580,6 +622,7 @@ export class Post {
         BIKE.size.width / 2,
         BIKE.out,
       )
+    this.lane = van
     for (const [trade, lane] of [
       [VAN, van],
       [BIKE, bike],
@@ -602,14 +645,13 @@ export class Post {
     view: View,
     around: Around,
   ) {
-    const open = hour >= OPEN && hour < CLOSE
     const [van, bike] = this.deliveries,
       squeezes = !!bike && bike.passes(seconds, van)
     for (const d of this.deliveries) {
       const others = this.deliveries.filter(
         (other) => other !== d && !(d === bike && squeezes),
       )
-      d.update(seconds, time, open, view, {
+      d.update(seconds, time, d.opens(hour), view, {
         ...around,
         taken: (x, y) =>
           around.taken(x, y) || others.some((other) => other.covers(x, y)),

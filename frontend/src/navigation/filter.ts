@@ -10,6 +10,7 @@ export const LAYERS = {
   bus: ['Busse', 'Bus', 'bus'],
   car: ['Autos', 'Auto', 'car'],
   post: ['Post', 'Post', 'mail'],
+  craft: ['Handwerker', 'Handwerker', 'hammer'],
   tractor: ['Landmaschinen', 'Landmaschine', 'tractor'],
   service: ['Winterdienst', 'Räumfahrzeug', 'snow'],
   sweeper: ['Kehrmaschinen', 'Kehrmaschine', 'broom'],

@@ -39,9 +39,19 @@ export interface Dress {
 /** What has become of the trees that were felled, by their place in metres. */
 export type Stages = ReadonlyMap<string, Stage>
 
+/** The walls of the houses that were painted, by the number of the house. */
+export type Walls = ReadonlyMap<number, string>
+
 /** What the game tells the worker. */
 export type Order =
-  | { world: World; images: MapImages; dress: Dress; stages: Stages }
+  | {
+      world: World
+      images: MapImages
+      dress: Dress
+      stages: Stages
+      walls: Walls
+    }
+  | { walls: Walls }
   | { stages: Stages }
   | { dress: Dress }
   | { id: number; piece: Piece }

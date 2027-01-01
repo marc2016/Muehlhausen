@@ -86,12 +86,14 @@ export interface Stop {
   /** The way of the courier, from beside the vehicle to the door. */
   from: { x: number; y: number }
   to: { x: number; y: number }
+  /** The number of the house in the world, if `to` is its door. */
+  house?: number
 }
 
 /** The houses that can be reached from a lane without a detour, in its order. */
 export function stopsOn(map: GameMap, lane: Lane): Stop[] {
   const out: Stop[] = []
-  for (const b of map.world.buildings) {
+  for (const [house, b] of map.world.buildings.entries()) {
     // Behind these is the street; one would walk through the garden.
     if (b.form !== 'haus' || b.back) continue
     const [door] = doorsOf(b)
@@ -117,7 +119,8 @@ export function stopsOn(map: GameMap, lane: Lane): Stop[] {
     let free = true
     for (let far = 16; free && far <= least; far += 4)
       free = fits(map, x + u * far, y + v * far)
-    if (free && fits(map, to.x, to.y)) out.push({ far: best * GRID, from, to })
+    if (free && fits(map, to.x, to.y))
+      out.push({ far: best * GRID, from, to, house })
   }
   return out.sort((a, b) => a.far - b.far)
 }
@@ -136,6 +139,9 @@ export function spaced(stops: Stop[], gap: number): Stop[] {
 export interface Doing {
   /** How far along the lane the vehicle is. */
   far: number
+  /** The stop that comes next, or where it stands, and how far away the last one is. */
+  stop: Stop
+  since: number
   /** On foot: where, with something in the hands or not. */
   walk: {
     x: number
@@ -143,6 +149,8 @@ export interface Doing {
     full: boolean
     /** Right in front of the door. */
     door: boolean
+    /** So many seconds ago the courier came to the door; negative before. */
+    stays: number
   } | null
 }
 
@@ -168,12 +176,21 @@ export class Timetable {
   private readonly speed: number
   private readonly power: number
   private readonly walk: number
+  /** Seconds at the door. */
+  private readonly hand: number
 
+  /** The way is as long as `lane`, which may be several rounds. */
   constructor(
-    lane: Lane,
+    lane: Pick<Lane, 'long'>,
     stops: Stop[],
-    { speed, power, walk }: { speed: number; power: number; walk: number },
+    {
+      speed,
+      power,
+      walk,
+      hand = HAND,
+    }: { speed: number; power: number; walk: number; hand?: number },
   ) {
+    this.hand = hand
     this.speed = speed
     this.power = power
     this.walk = walk
@@ -184,7 +201,7 @@ export class Timetable {
         stands = time + this.lasts(stop.far - far),
         way = Math.hypot(to.x - from.x, to.y - from.y) / walk,
         hands = stands + DOOR + way,
-        ends = hands + HAND + way + DOOR
+        ends = hands + hand + way + DOOR
       this.legs.push({ stop, far, since: time, stands, hands, ends })
       far = stop.far
       time = ends
@@ -216,13 +233,11 @@ export class Timetable {
       { from, to } = stop
     if (time < stands) {
       const way = stop.far - leg.far
-      return {
-        far: leg.far + this.gone(time - since, stands - since, way),
-        walk: null,
-      }
+      const gone = this.gone(time - since, stands - since, way)
+      return { far: leg.far + gone, stop, since: gone, walk: null }
     }
     if (time < stands + DOOR || time > ends - DOOR)
-      return { far: stop.far, walk: null }
+      return { far: stop.far, stop, since: stop.far - leg.far, walk: null }
     const long = Math.hypot(to.x - from.x, to.y - from.y),
       way =
         time < hands
@@ -231,11 +246,14 @@ export class Timetable {
       part = long ? way / long : 1
     return {
       far: stop.far,
+      stop,
+      since: stop.far - leg.far,
       walk: {
         x: from.x + (to.x - from.x) * part,
         y: from.y + (to.y - from.y) * part,
-        full: time < hands + HAND / 2,
-        door: time >= hands && time < hands + HAND,
+        full: time < hands + this.hand / 2,
+        door: time >= hands && time < hands + this.hand,
+        stays: time - hands,
       },
     }
   }
@@ -244,7 +262,7 @@ export class Timetable {
   left(time: number): Stop[] {
     return this.legs
       .filter(({ hands }) => {
-        const since = time - hands - HAND / 2
+        const since = time - hands - this.hand / 2
         return (
           (since + this.period) % this.period < Math.min(LEFT, this.period / 2)
         )
