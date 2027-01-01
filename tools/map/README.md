@@ -46,6 +46,13 @@ The last step, `closures.py`, closes every street, track and path that leaves th
 building site, a police road block, a fallen tree or boards. It finds them by itself; the table
 `WAYS` says what stands at which street, and `None` leaves one open.
 
+## Avenues
+
+`avenues.py` plants the trees beside the country roads from `source/avenues.json`, where each stands as
+a distance along its road, read by eye from the aerial images. Street photos on
+[Mapillary](https://www.mapillary.com) (CC BY-SA 4.0) helped to read them; no photo is part of the game.
+The stretches under `edged` get a white line along each edge instead of one in the middle, and no lamps.
+
 ## Signs
 
 After everything else, `signs.py` moves the signs that stand on a street or hang over one to the
