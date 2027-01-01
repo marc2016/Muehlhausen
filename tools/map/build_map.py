@@ -36,6 +36,7 @@ import area_west as west
 import estate
 import firehouse
 import henhouse
+import machine_shed
 import school
 from area import HEIGHT, HOME, OLD_EAST, SOURCE, VILLAGE, WIDTH, to_tiles
 from avenues import line_up
@@ -54,7 +55,7 @@ OUT = HERE.parent.parent / "frontend" / "public" / "map"
 GROUND = ["grass", "lawn", "meadow", "forest", "wheat", "maize", "beet", "furrow", "soil", "yard", "pitch", "sand",
           "gravel", "water", "path", "track", "sidewalk", "planks", "paving", "asphalt", "main_road", "concrete"]
 G = {name: i for i, name in enumerate(GROUND)}
-LAND = ["grass", "meadow", "forest", "wheat", "maize", "beet", "furrow", "yard", "pitch", "sand", "gravel", "concrete", "soil", "paving", "forecourt"]
+LAND = ["grass", "meadow", "forest", "wheat", "maize", "beet", "furrow", "yard", "pitch", "sand", "gravel", "concrete", "soil", "paving", "forecourt", "barn"]
 CROPS = ["", "wheat", "maize", "beet", "furrow"]  # numbers in source/fields.png
 GREEN = {G[n] for n in ("grass", "lawn", "meadow", "forest")}
 ROAD = {G[n] for n in ("track", "paving", "asphalt", "main_road")}
@@ -2609,6 +2610,8 @@ def build():
     firehouse.pave(whole["land"][:, west.GROWN * 2:], LAND, here)
     henhouse.build(world["buildings"], world["things"], world["barriers"])
     henhouse.cover(whole["land"][:, west.GROWN * 2:], LAND, here)
+    machine_shed.build(world["buildings"], world["things"])
+    machine_shed.pave(whole["land"][:, west.GROWN * 2:], LAND)
     rails = world["rails"]
     line = sorted((rails[i] for i in branch(rails)), key=lambda track: min(track, key=lambda q: q[1])[0])
     world["loops"], world["through"] = ways(rails, *rails[2:5], *line)

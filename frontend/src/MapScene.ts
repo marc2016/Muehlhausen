@@ -1081,7 +1081,9 @@ export class MapScene extends Scene {
     this.life.visitors = this.post.couriers
     this.fallen = new Fallen(this.clock)
     this.caps = new SnowCaps(this.clock)
-    this.fleet.snowOn = (v) => this.caps.level(v)
+    this.fleet.snowOn = (v) =>
+      // Below a roof nothing falls on them.
+      this.map.garaged(v.x, v.y, false) ? 0 : this.caps.level(v)
     this.residents = new Residents(
       this.map,
       this.play.doors,
