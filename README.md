@@ -35,6 +35,8 @@ EU-DEM, SRTM.</sub>
   and leave their traces on the ground. Combine harvesters reap the corn.
 - **Take the horses along.** Lead them into a horse trailer and out again on another meadow.
 - **Load a trailer.** Cars pull open trailers for firewood, pumpkins, a go-kart or bicycles.
+- **Push a wheelbarrow.** Load it with firewood or pumpkins and tip it out somewhere else, take
+  leaves, snow or dung away, or give a friend a ride.
 - **Go out in a boat.** Tow a motorboat or a dinghy to the water, launch it and take a friend
   along. In winter the boats stand on land under a cover.
 - **Play together.** Players see each other, their vehicles and their work in the fields.

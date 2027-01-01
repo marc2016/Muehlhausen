@@ -14,13 +14,16 @@ const RULES = {
   snowman: { life: 24 * HOUR, most: 3 },
   flower: { life: 7 * 24 * HOUR, most: 20 },
   tree: { life: 365 * 24 * HOUR, most: 20 },
-  /** A beer that is there for everybody, and that somebody took it. */
+  /** A beer that is there for everybody, and that somebody took it or a heap. */
   beer: { life: 24 * HOUR, most: 12 },
   taken: { life: 1000, most: 10 },
   /** A toy in a stream; it drifts, so many may start in one place. */
   toy: { life: 15 * MINUTE, most: 8 },
   /** A lantern in the sky; it drifts as well. */
   lantern: { life: 4 * MINUTE, most: 20 },
+  /** What was tipped out of a wheelbarrow, and a heap of leaves that is gone. */
+  heap: { life: 24 * HOUR, most: 20 },
+  raked: { life: 24 * HOUR, most: 60 },
 } as const
 export type MarkKind = keyof typeof RULES
 /** They leave the place where they start. */
@@ -33,7 +36,7 @@ export const HOLE = 16
 export interface Mark {
   id: number
   kind: MarkKind
-  /** Which flower or tree was planted, or which beer, toy or lantern it is. */
+  /** Which flower or tree was planted, which beer, toy or lantern it is, or what lies in a heap. */
   sort: number
   x: number
   y: number
@@ -163,7 +166,8 @@ export class Marks {
         if (m.kind === 'trunk' && near(m, x, y, SAME)) marks.delete(m.id)
     if (kind === 'taken')
       for (const m of here)
-        if (m.kind === 'beer' && near(m, x, y, SAME)) marks.delete(m.id)
+        if (['beer', 'heap'].includes(m.kind) && near(m, x, y, SAME))
+          marks.delete(m.id)
     const own = here.filter((m) => m.kind === kind)
     if (own.length >= RULES[kind].most) marks.delete(own[0].id)
     marks.set(mark.id, mark)

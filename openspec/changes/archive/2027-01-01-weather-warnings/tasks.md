@@ -1,0 +1,2 @@
+- [x] 1. Warn from the forecast, once for each change
+- [x] 2. Topic in the options and tests

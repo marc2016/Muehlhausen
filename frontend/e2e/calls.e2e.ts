@@ -11,7 +11,12 @@ test('the phone calls a vehicle, and it can be called off', async ({
   await page.getByRole('button', { name: 'Rufen' }).tap()
   const calls = page.getByRole('dialog', { name: 'Rufen' }),
     now = calls.locator('.calls-now')
-  await expect(calls.locator('li')).toContainText([
+  await expect(
+    calls.getByRole('list', { name: 'Dienste' }).locator('li'),
+  ).toContainText(['Gully verstopft'])
+  await expect(
+    calls.getByRole('list', { name: 'Fahrzeuge' }).locator('li'),
+  ).toContainText([
     'Kombi',
     'Kleinwagen',
     'Traktor',

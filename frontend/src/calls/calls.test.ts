@@ -38,6 +38,8 @@ function village(x: number, y: number) {
     },
     alight = vi.fn(),
     say = vi.fn(),
+    arrived = vi.fn(),
+    over = vi.fn(),
     traffic = new Traffic(map, fleet, net, alight, () => 0.4)
   let time = 0
   const calls = new Calls({
@@ -47,6 +49,8 @@ function village(x: number, y: number) {
       soft: () => true,
       alight,
       say,
+      arrived,
+      over,
       now: () => time,
       random: () => 0.4,
     }),
@@ -72,7 +76,21 @@ function village(x: number, y: number) {
     },
     far = (at: { x: number; y: number }) =>
       Math.hypot(at.x - man.x, at.y - man.y) / M
-  return { fleet, man, alight, say, traffic, calls, run, there, get, far, view }
+  return {
+    fleet,
+    man,
+    alight,
+    say,
+    arrived,
+    over,
+    traffic,
+    calls,
+    run,
+    there,
+    get,
+    far,
+    view,
+  }
 }
 
 beforeEach(() => {
@@ -92,19 +110,27 @@ const PLACES: [string, number, number][] = [
 ]
 
 test.each(PLACES)('a small car comes %s', (_, x, y) => {
-  const { get, far, fleet, alight, say, traffic } = village(x, y),
+  const { get, far, fleet, alight, arrived, traffic } = village(x, y),
     car = get('small', 75)
   expect(car.kind).toBe('tiny')
   expect(car.speed).toBe(0)
   expect(fleet.hired.has(car)).toBe(false)
   expect(far(car)).toBeLessThan(40)
   expect(alight).toHaveBeenCalledTimes(1)
-  expect(say).toHaveBeenCalledWith(expect.stringMatching(/^Dein Kleinwagen/))
+  expect(arrived).toHaveBeenCalledExactlyOnceWith(
+    expect.stringMatching(/^Dein Kleinwagen ist da/),
+    'Kleinwagen',
+    car,
+    expect.any(Boolean),
+  )
   expect(traffic.reserved).toBe(car)
 })
 
 test('it never appears in view, and it can be driven away', () => {
-  const { calls, run, fleet, view, there, man, traffic } = village(862, 790)
+  const { calls, run, fleet, view, there, man, traffic, over } = village(
+    862,
+    790,
+  )
   calls.order('estate')
   run(75, () => calls.current?.phase === 'comes')
   const { x, y } = calls.current!.vehicle!,
@@ -116,6 +142,7 @@ test('it never appears in view, and it can be driven away', () => {
   Object.assign(man, { x: car.x, y: car.y })
   run(0.1)
   expect(calls.current).toBeNull()
+  expect(over).toHaveBeenCalledOnce()
   expect(traffic.reserved).toBeNull()
 })
 
@@ -166,7 +193,7 @@ test('without a meadow nobody sends the helicopter', () => {
 })
 
 test('the tow truck brings the last car, puts it down and drives on', () => {
-  const { fleet, man, run, calls, there, far, say } = village(862, 790),
+  const { fleet, man, run, calls, there, far, arrived } = village(862, 790),
     car = fleet.vehicles.find((v) => v.kind === 'car' && v.x > 0)!
   Object.assign(man, { x: car.x, y: car.y })
   fleet.enter(car)
@@ -183,7 +210,9 @@ test('the tow truck brings the last car, puts it down and drives on', () => {
   expect(calls.current!.vehicle).toBe(car)
   expect(far(car)).toBeLessThan(35)
   expect(truck.load).toBeUndefined()
-  expect(say).toHaveBeenCalledWith(expect.stringMatching(/^Dein Auto ist da/))
+  expect(arrived.mock.calls[0][0]).toEqual(
+    expect.stringMatching(/^Dein Auto ist da/),
+  )
   const { x, y } = truck
   // Out of its way, behind the car.
   Object.assign(man, {

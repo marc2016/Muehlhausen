@@ -29,6 +29,5 @@ export function addApp(app: App): () => void {
 export const allApps = () =>
   [...apps.values()].sort((a, b) => a.order - b.order)
 
-/** What waits in all apps together. */
-export const waiting = () =>
-  allApps().reduce((sum, { count }) => sum + (count?.() ?? 0), 0)
+/** Opens an app as a tap on it does. */
+export const runApp = (id: string) => apps.get(id)?.run()

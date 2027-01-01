@@ -14,8 +14,8 @@ import {
 export type Freight = 'wood' | Supply | Food
 export type Load = Partial<Record<Freight, number>>
 
-/** The trailers for it, and how many pieces each takes. */
-export const ROOM = { boxTrailer: 30, flatTrailer: 60 } as const
+/** The trailers for it and the wheelbarrow, and how many pieces each takes. */
+export const ROOM = { boxTrailer: 30, flatTrailer: 60, barrow: 12 } as const
 export type Carrier = keyof typeof ROOM
 
 export const isFreight = (name: string): name is Freight =>
@@ -23,7 +23,8 @@ export const isFreight = (name: string): name is Freight =>
 export const isCarrier = (name: string): name is Carrier =>
   Object.hasOwn(ROOM, name)
 
-const ALL: Freight[] = [
+/** The heaps of wheelbarrows name these by their place. */
+export const ALL: Freight[] = [
   'wood',
   ...(Object.keys(SUPPLIES) as Supply[]),
   ...(Object.keys(FOODS) as Food[]),
@@ -36,6 +37,12 @@ const inBag = (game: Game, what: Freight): number =>
   what === 'wood'
     ? (game.camp ?? newCamp()).wood
     : ((isFood(what) ? game.pantry?.[what] : game.supplies?.[what]) ?? 0)
+
+function put(game: Game, what: Freight, count: number) {
+  if (what === 'wood') campOf(game).wood = count
+  else if (isFood(what)) (game.pantry ??= {})[what] = count
+  else (game.supplies ??= {})[what] = count
+}
 
 /** What the player has in the bag, or in a trailer. */
 export const listed = (
@@ -72,9 +79,7 @@ export function move(
     )
   if (!n) return 0
   const left = here + (into ? -n : n)
-  if (what === 'wood') campOf(game).wood = left
-  else if (isFood(what)) (game.pantry ??= {})[what] = left
-  else (game.supplies ??= {})[what] = left
+  put(game, what, left)
   game.freight = {
     ...game.freight,
     [carrier]: { ...load, [what]: there + (into ? n : -n) },
@@ -92,6 +97,17 @@ const LOOKS: Partial<Record<Freight, [Pile, number]>> = {
   strawberries: ['red', 5],
   plums: ['plum', 5],
   potatoes: ['potato', 5],
+}
+
+/** The pile that it looks like. */
+export const pileOf = (what: Freight): Pile => LOOKS[what]?.[0] ?? 'box'
+
+/** Puts something into the bag; returns how much there was room for. */
+export function pocket(game: Game, what: Freight, count: number): number {
+  const here = inBag(game, what),
+    n = what === 'wood' ? Math.max(0, Math.min(count, MOST_WOOD - here)) : count
+  put(game, what, here + n)
+  return n
 }
 
 /** What is seen of a load: something of everything as long as there is a place. */
