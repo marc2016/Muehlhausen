@@ -1,4 +1,5 @@
 import { onLog } from '../camp/camp'
+import { news } from '../phone/news'
 import { foodIcon } from '../camp/food'
 import { session } from '../account/account'
 import { openAccount, openNoAccount } from '../account/panel'
@@ -362,11 +363,11 @@ export class Play {
     const coins = receive(this.game, gifts)
     if (!coins) return
     this.keep()
-    sound.effect('thanks')
-    this.tell(
-      `Du hast ${coins.toLocaleString('de-DE')} Taler geschenkt bekommen!`,
-      picture(COIN),
-    )
+    news.add({
+      id: `coins:${gifts}:`,
+      topic: 'coins',
+      text: `Du hast ${coins.toLocaleString('de-DE')} Taler geschenkt bekommen!`,
+    })
     this.shop.refresh()
   }
 

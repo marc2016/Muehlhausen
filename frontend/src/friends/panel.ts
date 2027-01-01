@@ -4,7 +4,9 @@ import { M } from '../map/map'
 import { lookOf, type Present } from '../online/others'
 import { addApp } from '../phone/apps'
 import { onPhone } from '../phone/case'
+import { news } from '../phone/news'
 import type { KindName } from '../vehicles/kinds'
+import { Arrivals } from './arrivals'
 import { driving, Friends, type Row } from './friends'
 
 /** What the list needs to know about the village. */
@@ -30,6 +32,8 @@ export interface FriendsPanel {
   circle(): { here: string[]; waiting: string[] }
   /** Asks the server for the list again. */
   load(): Promise<void>
+  /** What leads to somebody, if they are a friend and in the village. */
+  lead(account: number): (() => void) | undefined
   /** Is there a connection to the others? */
   online(connected: boolean): void
   remove(): void
@@ -78,8 +82,8 @@ const button = (text: string, label: string, run: () => void, icon = '') => {
   return b
 }
 
-/** The friends of the player, as the app "Kontakte" on the phone. */
-export function createFriends(guide: Guide): FriendsPanel {
+/** The friends of the player, as the app "Kontakte" on the phone. `write` opens the chat with them. */
+export function createFriends(guide: Guide, write: () => void): FriendsPanel {
   const friends = new Friends(),
     panel = make('div', 'friends phone-page'),
     none = make('p'),
@@ -248,13 +252,22 @@ export function createFriends(guide: Guide): FriendsPanel {
         : 'Du hast noch keine Kontakte. Tippe auf „Dazu“, dann findest du die anderen hier und auf der Karte wieder.'
   }
 
+  /** Since the connection was made. */
+  let loaded = false
   const load = () =>
-    friends.load().then(fill, (error: Error) => {
-      state.textContent = error.message
-    })
+    friends.load().then(
+      () => {
+        loaded = true
+        fill()
+      },
+      (error: Error) => {
+        state.textContent = error.message
+      },
+    )
 
   const show = () => {
     chosen = null
+    news.see('friend:')
     state.textContent = ''
     drawn = ''
     order = []
@@ -276,19 +289,61 @@ export function createFriends(guide: Guide): FriendsPanel {
     run: show,
   })
 
+  const lead = (account: number) => {
+    const find = () => guide.present().find((one) => one.account === account)
+    if (!friends.has(account) || !find()) return undefined
+    return () => {
+      const now = find()
+      if (now) guide.lead(now)
+    }
+  }
+
+  const arrivals = new Arrivals()
+  /** Tells which friends have come. */
+  const watch = () => {
+    if (!connected || !loaded) return
+    const here = guide.present().filter(({ account }) => friends.has(account)),
+      came = arrivals.update(
+        performance.now() / 1000,
+        here.map(({ account }) => account),
+      )
+    for (const { account, name } of here)
+      if (came.includes(account))
+        news.add({
+          id: `friend:${account}:`,
+          topic: 'friends',
+          title: name,
+          text: 'ist gerade ins Dorf gekommen.',
+          acts: [
+            {
+              icon: 'pin',
+              label: 'Hinführen',
+              run: () => lead(account)?.(),
+            },
+            { icon: 'chat', label: 'Schreiben', run: write },
+          ],
+          open: show,
+        })
+  }
+  const watcher = setInterval(watch, PAUSE)
+
   return {
+    lead,
     has: (account) => friends.has(account),
     circle: () => friends.circle(guide.present()),
     load,
     online(now) {
       if (now === connected) return
       connected = now
+      loaded = false
+      arrivals.reset()
       if (now) void load()
       fill()
     },
     remove() {
       leave()
       clearInterval(timer)
+      clearInterval(watcher)
       removeApp()
     },
   }

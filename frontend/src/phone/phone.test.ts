@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest'
 
-import { addApp, allApps, waiting } from './apps'
+import { addApp, allApps } from './apps'
 import { addHandy, choices, choose, chosen } from './quick'
 
 const kept = new Map<string, string>()
@@ -22,12 +22,11 @@ const app = (order: number, id: string, count?: number) => ({
   ...(count !== undefined && { count: () => count }),
 })
 
-test('apps stand in their order, say what waits and can be taken away', () => {
+test('apps stand in their order and can be taken away', () => {
   const removeB = addApp(app(2, 'b', 3)),
     removeA = addApp(app(1, 'a', 2)),
     removeC = addApp(app(3, 'c'))
   expect(allApps().map(({ id }) => id)).toEqual(['a', 'b', 'c'])
-  expect(waiting()).toBe(5)
   removeA()
   removeC()
   expect(allApps().map(({ id }) => id)).toEqual(['b'])

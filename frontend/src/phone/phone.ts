@@ -1,8 +1,19 @@
 import { notForGame, showKey } from '../map/action-keys'
 import { setTankKeys, tankKeys } from '../controls'
-import { type App, addApp, allApps, waiting } from './apps'
+import { type App, addApp, allApps } from './apps'
+import { appOf, createBanner, topicFace, wordsOf } from './banner'
 import { icon, onPhone, onScreen, putAway, setUp, tick } from './case'
 import { type Display, DISPLAYS, hiddenDisplays, setDisplay } from './displays'
+import {
+  keepOldChoice,
+  MODES,
+  type Mode,
+  modeOf,
+  news,
+  setMode,
+  type Topic,
+  TOPICS,
+} from './news'
 import { type Choice, choices, choose, chosen, MOST } from './quick'
 
 /** What the phone needs to know about the village. */
@@ -140,10 +151,84 @@ export function createPhone(side: Element, village: Village): () => void {
         return b
       }),
     )
-    wall.append(place, grid)
+    wall.append(place)
+    if (news.list.length) {
+      const way = make('button', 'news-way'),
+        n = news.unseen
+      way.type = 'button'
+      way.dataset.icon = 'bell'
+      way.textContent = n
+        ? `${n} neue Mitteilung${n > 1 ? 'en' : ''}`
+        : 'Mitteilungen'
+      way.onclick = readNews
+      wall.append(way)
+    }
+    wall.append(grid)
     onPhone('Handy', wall, () => (faces = new Map()), true)
     faces = shows
   }
+
+  /** All notifications, those that the player has not seen yet at the top. */
+  const readNews = () => {
+    const box = make('div', 'phone-page news-page')
+    let leave = () => {}
+    for (const [title, seen] of [
+      ['Neu', false],
+      ['Früher', true],
+    ] as const) {
+      const some = news.list.filter((one) => one.seen === seen)
+      if (!some.length) continue
+      const list = make('ul', 'news-list')
+      list.append(
+        ...some.map((entry) => {
+          const row = make('li'),
+            b = make('button')
+          b.type = 'button'
+          b.append(
+            topicFace(entry.topic),
+            wordsOf(entry),
+            make('time', '', entry.time),
+          )
+          b.disabled = !entry.open
+          b.onclick = () => {
+            leave()
+            entry.open!()
+          }
+          row.append(b)
+          return row
+        }),
+      )
+      box.append(make('h3', '', title), list)
+    }
+    leave = onPhone('Mitteilungen', box)
+    news.see()
+    refresh()
+  }
+
+  /** For each topic how it makes itself known. */
+  const topicRows = () =>
+    (Object.keys(TOPICS) as Topic[]).filter(appOf).map((topic) => {
+      const row = make('div', 'news-topic'),
+        modes = make('div', 'news-modes'),
+        { label } = TOPICS[topic]
+      row.setAttribute('role', 'group')
+      row.setAttribute('aria-label', `Mitteilungen: ${label}`)
+      const buttons = (Object.keys(MODES) as Mode[]).map((mode) => {
+        const b = make('button', '', MODES[mode][1])
+        b.type = 'button'
+        b.dataset.icon = MODES[mode][0]
+        b.setAttribute('aria-pressed', String(modeOf(topic) === mode))
+        b.onclick = () => {
+          setMode(topic, mode)
+          for (const one of buttons)
+            one.setAttribute('aria-pressed', String(one === b))
+        }
+        return b
+      })
+      modes.append(...buttons)
+      row.append(topicFace(topic), make('span', '', label), modes)
+      return row
+    })
 
   const settings = () => {
     const box = make('div', 'phone-page'),
@@ -212,6 +297,8 @@ export function createPhone(side: Element, village: Village): () => void {
       make('h3', '', 'Schnellknöpfe'),
       hint,
       quicks,
+      make('h3', '', 'Mitteilungen'),
+      ...topicRows(),
       head,
       shows,
       about,
@@ -224,10 +311,10 @@ export function createPhone(side: Element, village: Village): () => void {
   /** Shows what is new. A button stays the same as long as it means the same. */
   const refresh = () => {
     tick()
-    badge(button, waiting())
+    badge(button, news.unseen)
     button.setAttribute(
       'aria-label',
-      waiting() ? `Handy, ${waiting()} Neuigkeiten` : 'Handy',
+      news.unseen ? `Handy, neue Mitteilungen: ${news.unseen}` : 'Handy',
     )
     const all = choices(),
       shown = chosen().flatMap((id) => all.find((c) => c.id === id) ?? []),
@@ -290,6 +377,9 @@ export function createPhone(side: Element, village: Village): () => void {
   }
   addEventListener('keydown', onKey)
   setUp(open, village.time)
+  keepOldChoice()
+  news.clock = village.time
+  const removeBanner = createBanner(side, button)
   const removeApp = addApp({
       id: 'options',
       order: 8,
@@ -308,6 +398,8 @@ export function createPhone(side: Element, village: Village): () => void {
     removeEventListener('keydown', onKey)
     putAway()
     removeApp()
+    removeBanner()
+    news.withdraw()
     button.remove()
     quick.remove()
   }
