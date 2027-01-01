@@ -25,37 +25,37 @@ function beam(g: Ctx, x: number, y: number, w: number, sn = false) {
 const rope = (g: Ctx, x0: number, y0: number, x1: number, y1: number) =>
   line(g, x0, y0, x1, y1, 0.5, '#4a3a30')
 
-/** A hut on stilts with ropes, a wall to climb and a roof. */
+/** A hut on stilts with ropes, a wall to climb and a roof. One can look into it. */
 const tower = (sn: boolean) =>
-  edged(70, 74, (g) => {
-    for (const x of [22, 46]) post(g, x, 14, 50)
+  edged(70, 80, (g) => {
+    for (const x of [22, 46]) post(g, x, 14, 56)
     // The net on the left and the ramp on the right
     for (let i = 0; i <= 4; i++) {
-      rope(g, 22, 34 + i * 7, 2, 68 + i * 1.2)
-      rope(g, 21 - i * 4.6, 38 + i * 7, 23, 68)
+      rope(g, 22, 40 + i * 7, 2, 74 + i * 1.2)
+      rope(g, 21 - i * 4.6, 44 + i * 7, 23, 74)
     }
-    R(g, 0, 68, 4, 4, WOOD[0])
+    R(g, 0, 74, 4, 4, WOOD[0])
     for (let i = 0; i < 9; i++) {
-      R(g, 50 + i * 2, 36 + i * 4, 6, 4, WOOD[i % 2 ? 1 : 2])
+      R(g, 50 + i * 2, 42 + i * 4, 6, 4, WOOD[i % 2 ? 1 : 2])
       if (i % 2)
-        disc(g, 53 + i * 2, 38 + i * 4, 1, 1, [RED[1], BLUE[1]][(i >> 1) % 2])
+        disc(g, 53 + i * 2, 44 + i * 4, 1, 1, [RED[1], BLUE[1]][(i >> 1) % 2])
     }
-    R(g, 20, 34, 32, 4, WOOD[1])
-    R(g, 20, 34, 32, 1, WOOD[2])
-    R(g, 24, 20, 23, 14, '#4a3528')
-    for (let x = 24; x < 47; x += 4) R(g, x, 24, 3, 10, WOOD[2])
-    R(g, 24, 23, 23, 1, WOOD[0])
+    R(g, 20, 40, 32, 4, WOOD[1])
+    R(g, 20, 40, 32, 1, WOOD[2])
+    R(g, 24, 32, 23, 8, '#4a3528')
+    for (let x = 24; x < 47; x += 4) R(g, x, 31, 3, 9, WOOD[2])
+    R(g, 24, 30, 23, 1, WOOD[0])
     for (let y = 0; y < 14; y++) {
       const w = 12 + y * 1.8
       R(g, 36 - w / 2, 2 + y, w, 1, sn ? SNOW : y % 4 === 3 ? RED[0] : RED[1])
     }
     R(g, 35, 0, 2, 3, RED[0])
-    for (const x of [20, 44]) post(g, x, 20, 52, sn)
-    for (let y = 42; y < 70; y += 6) {
+    for (const x of [20, 44]) post(g, x, 16, 62, sn)
+    for (let y = 48; y < 76; y += 6) {
       R(g, 29, y, 10, 1.5, WOOD[2])
       R(g, 29, y + 1.5, 10, 0.5, WOOD[0])
     }
-    for (const x of [28, 39]) R(g, x, 38, 1, 34, '#4a3a30')
+    for (const x of [28, 39]) R(g, x, 44, 1, 34, '#4a3a30')
   })
 
 /** A wide slide down a small mound */
@@ -75,7 +75,7 @@ const slide = (sn: boolean) =>
     R(g, 38, 5, 14, 1.5, STEEL[1])
   })
 
-/** Two swings on a frame of round wood */
+/** Two swings hang on a frame of round wood; what moves is in `playing.ts`. */
 const swings = (sn: boolean) =>
   edged(74, 52, (g) => {
     for (const x of [4, 68]) {
@@ -83,18 +83,9 @@ const swings = (sn: boolean) =>
       line(g, x, 2, x + 3, 50, 3, WOOD[1])
     }
     beam(g, 2, 1, 70, sn)
-    for (const [x, c] of [
-      [14, RED],
-      [44, BLUE],
-    ] as [number, string[]][]) {
-      R(g, x, 4, 0.5, 34, STEEL[0])
-      R(g, x + 14, 4, 0.5, 34, STEEL[0])
-      R(g, x - 1, 38, 17, 3, c[1])
-      R(g, x - 1, 38, 17, 1, sn ? SNOW : c[2])
-    }
   })
 
-/** A swing like a nest, for lying in */
+/** The frame of a swing like a nest, for lying in */
 const nest = (sn: boolean) =>
   edged(50, 48, (g) => {
     for (const x of [4, 44]) {
@@ -102,67 +93,25 @@ const nest = (sn: boolean) =>
       line(g, x, 2, x + 3, 46, 3, WOOD[1])
     }
     beam(g, 2, 1, 46, sn)
-    for (const x of [15, 34]) rope(g, 25 + (x - 25) * 0.6, 4, x, 36)
-    disc(g, 25, 38, 13, 5, BLUE[0])
-    disc(g, 25, 37.5, 11, 3.5, sn ? SNOW : '#3a3f4a')
-    for (let x = 16; x < 35; x += 3) R(g, x, 36, 0.5, 3, '#8a929e')
   })
 
-const seesaw = (sn: boolean) =>
-  edged(54, 24, (g) => {
-    R(g, 24, 13, 6, 10, STEEL[0])
-    R(g, 24, 13, 2, 10, STEEL[1])
-    for (let x = 0; x < 54; x += 0.5) {
-      const y = 6 + x * 0.19
-      R(g, x, y, 0.5, 3, RED[1])
-      R(g, x, y, 0.5, 1, sn ? SNOW : RED[2])
-    }
-    for (const [x, y] of [
-      [8, 1],
-      [44, 8],
-    ]) {
-      R(g, x, y, 1, 7, STEEL[0])
-      R(g, x - 1.5, y, 4, 1, STEEL[1])
-    }
+/** The post below the plank */
+const seesaw = () =>
+  edged(8, 11, (g) => {
+    R(g, 1, 0, 6, 10, STEEL[0])
+    R(g, 1, 0, 2, 10, STEEL[1])
   })
 
-/** A round floor that turns, with rails to hold on to */
-const carousel = (sn: boolean) =>
-  edged(40, 32, (g) => {
-    disc(g, 20, 23, 19, 8, '#3a4a58')
-    disc(g, 20, 21, 19, 8, BLUE[1])
-    disc(g, 20, 20.5, 17, 6.5, sn ? SNOW : BLUE[2])
-    for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3
-      line(
-        g,
-        20,
-        20.5,
-        20 + Math.cos(a) * 16,
-        20.5 + Math.sin(a) * 6,
-        0.5,
-        BLUE[1],
-      )
-    }
-    R(g, 19, 3, 2, 18, STEEL[1])
-    for (const x of [6, 33]) R(g, x, 9, 1, 12, STEEL[0])
-    R(g, 6, 9, 28, 1, STEEL[1])
-    disc(g, 20, 4, 5, 2, STEEL[2])
-    disc(g, 20, 4, 3.5, 1, STEEL[0])
+/** What a round floor turns on */
+const carousel = () =>
+  edged(40, 18, (g) => {
+    disc(g, 20, 9, 19, 8, '#3a4a58')
   })
 
-/** A little horse on a spring */
-const rocker = (sn: boolean) =>
-  edged(20, 22, (g) => {
-    for (let y = 14; y < 21; y += 2) R(g, 7, y, 6, 1, STEEL[y % 4 ? 0 : 1])
-    R(g, 3, 8, 13, 6, RED[1])
-    R(g, 3, 8, 13, 1, sn ? SNOW : RED[2])
-    R(g, 13, 2, 5, 8, RED[1])
-    R(g, 16, 4, 4, 3, RED[2])
-    R(g, 12, 2, 2, 6, '#f2d22e')
-    R(g, 15, 4, 1, 1, '#2f2a2c')
-    R(g, 10, 5, 5, 1, STEEL[2])
-    R(g, 1, 9, 2, 5, '#f2d22e')
+/** The plate below a little horse on a spring */
+const rocker = () =>
+  edged(10, 2, (g) => {
+    R(g, 0, 0, 10, 2, STEEL[0])
   })
 
 /** Wooden channels with a pump, for playing with water */

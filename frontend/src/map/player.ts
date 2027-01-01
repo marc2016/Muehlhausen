@@ -24,7 +24,7 @@ export interface Walker {
   /** Seconds until the next jump is possible; missing or 0 on the ground. */
   air?: number
   /** Where they stand on a ladder or a roof: how far beside `x` and above `y`. */
-  lift?: { x: number; y: number }
+  lift?: { x: number; y: number; base?: number }
 }
 
 /** How long a jump takes, in seconds. */

@@ -1052,6 +1052,49 @@ export const PROPS: Record<string, Draw> = {
     }
     return [18, 11]
   },
+  /** A tub from a coal mine on a piece of its track, as a memorial. */
+  mine_cart(g: Ctx, _: Season, sn: boolean) {
+    for (const x of [2, 9, 16]) R(g, x, 18.5, 3, 3, sn ? '#e6eef7' : '#5d4431')
+    R(g, 0, 19, 21, 1, '#8a8f98')
+    R(g, 0, 20, 21, 0.5, '#565a62')
+    // Coal, or the snow on it
+    for (const [x, y, w] of [
+      [6, 4, 4],
+      [11, 3, 4.5],
+      [15, 4, 3.5],
+    ]) {
+      disc(g, x, y, w, 2.5, sn ? '#dbe7f4' : '#1d1e24')
+      disc(g, x - 0.5, y - 0.5, w - 1, 1.5, sn ? '#fff' : '#33353e')
+    }
+    if (!sn)
+      for (const [x, y] of [
+        [5, 3],
+        [9.5, 2],
+        [12, 3],
+        [15, 3.5],
+      ])
+        R(g, x, y, 1, 0.5, '#6a6e7a')
+    // The tub gets narrower towards the wheels.
+    for (let y = 4.5; y < 16; y += 0.5) {
+      const w = 9.5 - Math.max(0, y - 9) * 0.35
+      R(g, 10.5 - w, y, w * 2, 0.5, y < 10 ? '#6f4636' : '#5f3b2e')
+      R(g, 10.5 - w, y, 1, 0.5, '#8d5d48')
+      R(g, 9.5 + w, y, 1, 0.5, '#472b22')
+    }
+    R(g, 0.5, 4.5, 20, 1.5, '#8b909a')
+    R(g, 0.5, 4.5, 20, 0.5, sn ? '#fff' : '#b9bec8')
+    for (const x of [4, 10, 16]) {
+      R(g, x, 6, 1, 9.5, '#82533f')
+      for (const y of [7, 10, 13]) R(g, x, y, 0.5, 0.5, '#b98a72')
+    }
+    for (const x of [5.5, 15.5]) {
+      disc(g, x, 17, 2.5, 2.5, '#2c2e36')
+      disc(g, x, 17, 1.5, 1.5, '#6d727c')
+      R(g, x - 0.5, 16.5, 1, 1, '#2c2e36')
+    }
+    R(g, 8, 15.5, 5, 1, '#3a3c44')
+    return [21, 22]
+  },
   hollow_tree(g: Ctx, _: Season, sn: boolean) {
     // The stump of an old willow, open to the front
     for (let y = 0; y < 30; y++) {
