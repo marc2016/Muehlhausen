@@ -576,3 +576,12 @@ On touch screens the options SHALL offer that the joystick steers motor vehicles
 #### Scenario: Wheel on a tablet
 - **WHEN** the player has chosen it, holds R2 and pushes the joystick to the right
 - **THEN** the car turns to the right of its driver
+
+### Requirement: The same vehicles in every season
+
+The same vehicles SHALL be parked in every season, as players tell each other about them by their number.
+
+#### Scenario: Furniture is put away in winter
+
+- **WHEN** a table leaves room for a wheelbarrow in winter only
+- **THEN** no wheelbarrow stands there in any season
