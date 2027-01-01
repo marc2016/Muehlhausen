@@ -232,6 +232,8 @@ const BESIDE = 14
 const NEXT_TO = 40 * M
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
+/** So far around the view the pictures of large buildings are made ready, in units. */
+const HALLS_AHEAD = 480
 /** So far the player reaches to pick a flower. */
 const REACH = 16
 /** So close together two players drink to each other. */
@@ -608,6 +610,7 @@ export class MapScene extends Scene {
       images,
       Math.max(this.moment.night, 0.6 * this.weather.storm) > 0.5,
     )
+    this.map.far = (i, coarse) => this.painter.building(i, coarse)
     const { start } = this.map.world
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
     this.shoals = new Shoals(this.map)
@@ -4618,6 +4621,14 @@ export class MapScene extends Scene {
       view.h + margin * 2,
     ] as const
     const until = Math.max(this.until, performance.now() + 2)
+    // Halls take long to draw; they are asked for before they come into view.
+    map.prepare(
+      view.x - HALLS_AHEAD,
+      view.y - HALLS_AHEAD,
+      view.w + HALLS_AHEAD * 2,
+      view.h + HALLS_AHEAD * 2,
+      coarse,
+    )
     const items = this.play
       .items(...part)
       .map((item) => ({ ...item, c: reduce(item.c, coarse) }))

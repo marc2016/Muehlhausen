@@ -382,6 +382,8 @@ export interface Item {
 /** Stands for a picture that is not drawn yet. */
 let NOTHING: Canvas | undefined
 const LATE = { x: 0, y: 0, dx: 0, ov: 0 }
+/** Buildings with more square metres of ground are drawn beside the game. */
+const LARGE_GROUND = 200
 
 /** Does it have the windows of a house? Sheds and most barns do not. */
 const isHouse = (b: Building) =>
@@ -424,6 +426,12 @@ export class GameMap {
   /** Reduced pictures for a view from further away. */
   private small = new Map<string, { c: Canvas }>()
   private coarse = 1
+  /**
+   * Asks a helper for the picture of a large building, which would make the
+   * game stand still; true if it will come through `keepBuilding`.
+   */
+  far?: (i: number, coarse: number) => boolean
+  private large?: [Building, number][]
   private stages: ReadonlyMap<string, Stage> = new Map()
   private until = Infinity
   private deck: Item[] | null = null
@@ -687,6 +695,11 @@ export class GameMap {
     this.sprites = new Map()
     this.small = new Map()
     this.deck = null
+  }
+
+  /** Are the windows of the houses lit? */
+  get litWindows() {
+    return this.litHouses
   }
 
   /** Is it night on the map? */
@@ -2397,8 +2410,47 @@ export class GameMap {
     if (!this.advent || b.look) return
     return chainOf(i, b.form === 'garage' ? 0.4 : 0.75) ?? undefined
   }
-  building(b: Building, i: number) {
-    return this.sprite('b' + i, () => {
+  /** The picture of a large building has come from a helper. */
+  keepBuilding(i: number, coarse: number, s: { c: Canvas; ov: number }) {
+    if (coarse > 1) this.small.set(`b${i}@${coarse}`, s)
+    else this.sprites.set('b' + i, s)
+  }
+  /** Its picture is not needed here any more. */
+  forget(i: number) {
+    this.sprites.delete('b' + i)
+  }
+  /** Asks for the large buildings near a part of the map before they are seen. */
+  prepare(x: number, y: number, w: number, h: number, coarse: number) {
+    if (!this.far) return
+    this.large ??= this.world.buildings.flatMap((b, i): [Building, number][] =>
+      b.w * b.h >= LARGE_GROUND ? [[b, i]] : [],
+    )
+    for (const [b, i] of this.large)
+      if (
+        b.x * M < x + w &&
+        (b.x + b.w) * M > x &&
+        b.y * M < y + h &&
+        (b.y + b.h) * M > y &&
+        !this.hasBuilding(i, coarse)
+      )
+        // Without a helper it is drawn when it is seen, not before.
+        this.far(i, coarse)
+  }
+  private hasBuilding(i: number, coarse: number) {
+    return coarse > 1
+      ? this.small.has(`b${i}@${coarse}`)
+      : this.sprites.has('b' + i)
+  }
+  building(b: Building, i: number): { c: Canvas; ov: number } {
+    const key = 'b' + i
+    if (
+      this.far &&
+      b.w * b.h >= LARGE_GROUND &&
+      !this.hasBuilding(i, this.coarse) &&
+      this.far(i, this.coarse)
+    )
+      return { ...LATE, c: (NOTHING ??= raw(0, 0)[0]) }
+    return this.sprite(key, () => {
       if (b.look === 'station')
         return stationHouse(b, this.season === 'winter', this.litHouses)
       if (b.look) return farmBuilding(b, this.season === 'winter')

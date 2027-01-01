@@ -5,6 +5,7 @@ import {
   type Order,
   paint,
   type Painted,
+  type PaintedBuilding,
   type Piece,
   spanOf,
   type Stages,
@@ -51,6 +52,14 @@ export class Painter {
   private stages: Stages = new Map()
   /** How often the trees of a piece have changed. */
   private readonly changes = new Map<string, number>()
+  /** The large buildings that a worker draws now, by the number of the order. */
+  private readonly halls = new Map<
+    number,
+    { key: string; coarse: number; dressed: number }
+  >()
+  private readonly asking = new Set<string>()
+  /** How often the village has changed its looks. */
+  private dressed = 0
 
   constructor(map: GameMap, world: World, images: MapImages, lit: boolean) {
     this.map = map
@@ -67,6 +76,9 @@ export class Painter {
       return
     this.dress = dress
     this.wanted = []
+    this.dressed++
+    this.halls.clear()
+    this.asking.clear()
     for (const { worker } of this.helpers) send(worker, { dress })
   }
 
@@ -133,6 +145,32 @@ export class Painter {
     return sum
   }
 
+  /**
+   * Has the picture of a large building drawn by a worker, because that takes
+   * a phone a quarter of a second. It is handed to the map once it is there.
+   * False if nobody can do it, so that the map draws it itself.
+   */
+  building(i: number, coarse: number): boolean {
+    const [helper] = this.helpers,
+      { map } = this,
+      { season, advent, lit } = this.dress
+    // For a moment the map may look different from what the workers know.
+    if (
+      !helper ||
+      map.season !== season ||
+      map.advent !== advent ||
+      map.litWindows !== lit
+    )
+      return false
+    const key = `${i},${coarse}`
+    if (this.asking.has(key)) return true
+    const id = this.last++
+    this.asking.add(key)
+    this.halls.set(id, { key, coarse, dressed: this.dressed })
+    send(helper.worker, { id, building: i, coarse })
+    return true
+  }
+
   close() {
     for (const { worker } of this.helpers) worker.terminate()
     this.helpers = []
@@ -145,8 +183,8 @@ export class Painter {
           type: 'module',
         }),
         helper: Helper = { worker, asked: new Map() }
-      worker.onmessage = ({ data }: MessageEvent<Painted>) =>
-        this.receive(helper, data)
+      worker.onmessage = ({ data }: MessageEvent<Painted | PaintedBuilding>) =>
+        'building' in data ? this.hall(data) : this.receive(helper, data)
       worker.onerror = (event) => {
         // The game goes on without it.
         event.preventDefault()
@@ -163,6 +201,9 @@ export class Painter {
   private dismiss(helper: Helper) {
     helper.worker.terminate()
     this.helpers = this.helpers.filter((each) => each !== helper)
+    // What it was asked for is asked for again, or drawn by the map.
+    this.halls.clear()
+    this.asking.clear()
   }
 
   private share() {
@@ -221,6 +262,24 @@ export class Painter {
     )
     this.keep(order.name, canvas)
     this.ask()
+  }
+
+  private hall(data: PaintedBuilding) {
+    const order = this.halls.get(data.id)
+    if (!order) return
+    this.halls.delete(data.id)
+    this.asking.delete(order.key)
+    if (order.dressed !== this.dressed) return
+    const { width, height, pixels, w, h, ov } = data,
+      [c, g] = raw(width, height)
+    c.w = w
+    c.h = h
+    g.putImageData(
+      new ImageData(new Uint8ClampedArray(pixels), width, height),
+      0,
+      0,
+    )
+    this.map.keepBuilding(data.building, order.coarse, { c, ov })
   }
 
   private keep(name: string, canvas: Canvas) {
