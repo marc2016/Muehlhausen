@@ -18,6 +18,7 @@ The village is nearly twice as high as wide, so on a large screen its map is a n
 ### New Capabilities
 
 ### Modified Capabilities
+
 - `mini-map`: both maps are wider on large screens
 
 ## Impact

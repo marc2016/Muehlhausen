@@ -1,42 +1,53 @@
 ## ADDED Requirements
 
 ### Requirement: Motorhomes in the village
+
 The village SHALL have three motorhomes without real brands: one with a bed over the driver, a low one and a large one. The player SHALL be able to drive each of them; they SHALL be slower than most cars, and the large one the slowest. A test SHALL check that each has its place on the real map.
 
 #### Scenario: Drive a motorhome
+
 - **WHEN** the player gets into a motorhome as into a car
 - **THEN** they drive it like any car
 
 ### Requirement: Go into a motorhome
+
 The player SHALL get into the back of a motorhome by walking against its door, by button and by key, as long as nobody is in it, and from the wheel while it stands. No other player SHALL be able to drive it away meanwhile. Whoever leaves through the door SHALL stand in front of it, or beside the motorhome if there is no room.
 
 #### Scenario: Through the door
+
 - **WHEN** the player walks against the door of an empty motorhome
 - **THEN** its inside appears, and the player stands behind the door
 
 #### Scenario: From the wheel
+
 - **WHEN** the player stops and chooses to go to the back
 - **THEN** they stand behind the seats
 
 #### Scenario: Another player has it
+
 - **WHEN** another player is in the motorhome
 - **THEN** the door does not open
 
 ### Requirement: Live in a motorhome
+
 A motorhome SHALL have a bed, a bath, a kitchen, a table with benches and the seats of the driver, and SHALL be lit by lamps at night. The player SHALL be able to sleep in the bed, with the same effect as in a tent, to cook at the hob what can be cooked on a camping stove without having one, to sit down at the table, and to drive off from the seats.
 
 #### Scenario: Sleep
+
 - **WHEN** the player lies down in the bed
 - **THEN** they are seen asleep in it, and after a few seconds they are rested
 
 #### Scenario: Cook
+
 - **WHEN** the player has the food for a dish and chooses it at the hob
 - **THEN** it is ready after a few seconds, and the food is used up
 
 #### Scenario: Drive off
+
 - **WHEN** the player uses the seats at the front
 - **THEN** the village appears, and they sit at the wheel
 
 #### Scenario: Small screen
+
 - **WHEN** the motorhome is wider than the screen
 - **THEN** the view follows the player

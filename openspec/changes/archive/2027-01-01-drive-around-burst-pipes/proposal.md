@@ -18,6 +18,7 @@ Cars queue behind a burst pipe and never get past. They wait so close to the hol
 ## Capabilities
 
 ### Modified Capabilities
+
 - `traffic`: getting around obstacles and turning at closures
 
 ## Impact

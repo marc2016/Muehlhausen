@@ -14,6 +14,7 @@ The draft of the notifications that the owner chose tells of a thunderstorm some
 ## Capabilities
 
 ### Modified Capabilities
+
 - `phone`: the weather is one more topic of the notifications
 
 ## Impact

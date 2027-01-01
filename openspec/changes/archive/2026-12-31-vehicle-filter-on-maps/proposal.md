@@ -18,6 +18,7 @@ The owner wants to see on the map where vehicles are, chosen by kind with a smal
 ### New Capabilities
 
 ### Modified Capabilities
+
 - `mini-map`: a filter decides what the maps show
 - `post`: the van and the postman are shown on request
 - `navigation`: the way follows a goal that moves

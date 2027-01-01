@@ -8,12 +8,12 @@ All players share one WebSocket connection to `Village`, which knows the account
 
 ### Messages of their own
 
-| From   | Message                                   | Meaning                                            |
-| ------ | ----------------------------------------- | -------------------------------------------------- |
-| Game   | `say` with `text`                         | The player writes                                  |
-| Server | `said` with `account`, `name` and `text`  | Goes to everybody, the writer included             |
-| Server | `unsaid` with `reason` and `minutes`      | Only to the writer: too fast (`fast`) or `muted`   |
-| Server | `hush` with `account`                     | Remove what this player wrote                      |
+| From   | Message                                  | Meaning                                          |
+| ------ | ---------------------------------------- | ------------------------------------------------ |
+| Game   | `say` with `text`                        | The player writes                                |
+| Server | `said` with `account`, `name` and `text` | Goes to everybody, the writer included           |
+| Server | `unsaid` with `reason` and `minutes`     | Only to the writer: too fast (`fast`) or `muted` |
+| Server | `hush` with `account`                    | Remove what this player wrote                    |
 
 Positions and looks stay as they are, so older games ignore the new messages. The nickname travels with each message, because the writer may be gone when it is read. The number of the account does too: hiding and muting must hold after a new connection and a new name. It gives no access to anything.
 

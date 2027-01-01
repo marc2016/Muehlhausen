@@ -9,6 +9,7 @@ import { type PlaySeat, playSeats } from './playing'
 import { covers, type Place, seatsAt } from '../camp/camp'
 import type { Rect } from '../feasts/sites'
 import { grow, hedge, type Piece } from './hedges'
+import { between, bytesOf, pixelOf, type Surface, surfaceOf } from './squares'
 import {
   build,
   drawWall,
@@ -576,7 +577,8 @@ export class GameMap {
   /** Light in the windows. */
   private night = false
   litHouses = false
-  private readonly images: MapImages
+  /** What the map knows about its ground; the helpers get the same. */
+  readonly images: Surface
   private readonly rows = new Map<number, Placed[]>()
   /** The same things by squares, see `covers`. */
   private readonly cells = new Map<number, Placed[]>()
@@ -651,7 +653,7 @@ export class GameMap {
 
   constructor(
     world: World,
-    images: MapImages,
+    images: Surface | MapImages,
     season: SeasonName = 'sommer',
     advent = false,
     thaw = false,
@@ -663,7 +665,10 @@ export class GameMap {
     }
     this.patch = thing('patch_sign', 2)
     this.through = world.rails.slice(0, 2)
-    this.images = images
+    this.images =
+      images.land instanceof Uint8ClampedArray
+        ? surfaceOf(images as MapImages, world.width, world.height)
+        : (images as Surface)
     const station = world.buildings.find((b) => b.look === 'fire')
     this.gateway = station
       ? { x: station.x * M + GATE.at, y: (station.y + station.h) * M }
@@ -1004,8 +1009,7 @@ export class GameMap {
   }
   /** What the kept pictures and the map take of the memory. */
   get bytes() {
-    let sum = 0
-    for (const each of Object.values(this.images)) sum += each.length
+    let sum = bytesOf(this.images)
     for (const kept of [this.sprites, this.small])
       for (const { c } of kept.values()) sum += c.width * c.height * 4
     return sum
@@ -1020,43 +1024,17 @@ export class GameMap {
   }
 
   /* Ground */
-  edge(ch: number, x: number, y: number) {
+  edge(ch: 0 | 1 | 2, x: number, y: number) {
     // Distance to an edge in pixels; negative is inside.
     const u = Math.max(0, Math.min(this.W - 1.001, x / M - this.left - 0.5)),
       v = Math.max(0, Math.min(this.H - 1.001, y / M - 0.5))
-    const a = u | 0,
-      b = v | 0,
-      p = u - a,
-      q = v - b,
-      i = (b * this.W + a) * 4 + ch,
-      d = this.images.edges,
-      n = this.W * 4
-    return (
-      (((d[i] * (1 - p) + d[i + 4] * p) * (1 - q) +
-        (d[i + n] * (1 - p) + d[i + n + 4] * p) * q -
-        128) *
-        M) /
-      20
-    )
+    return ((between(this.images.edges[ch], u, v) - 128) * M) / 20
   }
   walk(x: number, y: number) {
     // The same for pavements.
     const u = Math.max(0, Math.min(this.W - 1.001, x / M - this.left - 0.5)),
-      v = Math.max(0, Math.min(this.H - 1.001, y / M - 0.5)),
-      a = u | 0,
-      b = v | 0,
-      p = u - a,
-      q = v - b,
-      i = b * this.W + a,
-      d = this.images.walks,
-      n = this.W
-    return (
-      (((d[i] * (1 - p) + d[i + 1] * p) * (1 - q) +
-        (d[i + n] * (1 - p) + d[i + n + 1] * p) * q -
-        128) *
-        M) /
-      20
-    )
+      v = Math.max(0, Math.min(this.H - 1.001, y / M - 0.5))
+    return ((between(this.images.walks, u, v) - 128) * M) / 20
   }
   /** Is the pavement here made of asphalt, not of slabs? */
   tarred(x: number, y: number) {
@@ -1274,7 +1252,7 @@ export class GameMap {
         0,
         Math.min(this.H * 2 - 1, (y / 4 + (noise(x, y, 13, 22) - 0.5) * 5) | 0),
       )
-    return this.world.land[this.images.land[j * this.W * 2 + i]]
+    return this.world.land[pixelOf(this.images.land, i, j)]
   }
   /** What covers a place, as a number in `world.land`, without the frayed edges of `cover`. */
   land(x: number, y: number) {
@@ -1283,7 +1261,7 @@ export class GameMap {
         Math.min(this.W * 2 - 1, (x / 4 - this.left * 2) | 0),
       ),
       j = Math.max(0, Math.min(this.H * 2 - 1, (y / 4) | 0))
-    return this.images.land[j * this.W * 2 + i]
+    return pixelOf(this.images.land, i, j)
   }
   near(
     lines: Point[][],
@@ -1571,16 +1549,17 @@ export class GameMap {
       const at = (x / 4 - this.left * 2) | 0,
         hard =
           this.world.land[
-            this.images.land[
-              Math.min(H2 - 1, (y / 4) | 0) * W2 +
-                Math.max(0, Math.min(W2 - 1, at))
-            ]
+            pixelOf(
+              this.images.land,
+              Math.max(0, Math.min(W2 - 1, at)),
+              Math.min(H2 - 1, (y / 4) | 0),
+            )
           ]
       // What people have paved has a straight edge.
       if (STRAIGHT.has(hard)) return hard
       const i = Math.max(0, Math.min(W2 - 1, (x / 4 - this.left * 2 + ca) | 0)),
         j = Math.max(0, Math.min(H2 - 1, (y / 4 + cb) | 0))
-      const v = this.world.land[this.images.land[j * W2 + i]]
+      const v = this.world.land[pixelOf(this.images.land, i, j)]
       return STRAIGHT.has(v) ? hard : v
     }
     const gutter = list(win ? ['#a7b3c5', '#8f9cb0'] : ['#8f8b86', '#75716d']),
@@ -2418,15 +2397,15 @@ export class GameMap {
       { edges, land } = this.images
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
-        const e = (y * 2 * this.W + x * 2) * 4,
+        const edge = (ch: 0 | 1 | 2) => pixelOf(edges[ch], x * 2, y * 2),
           k =
-            edges[e + 1] < 128
+            edge(1) < 128
               ? [103, 101, 109]
-              : edges[e + 2] < 128
+              : edge(2) < 128
                 ? rgb(path[0])
-                : edges[e] < 128
+                : edge(0) < 128
                   ? [63, 143, 196]
-                  : colours[land[y * 4 * this.W * 2 + x * 4]]
+                  : colours[pixelOf(land, x * 4, y * 4)]
         id.data.set([...k, 255], (y * w + x) * 4)
       }
     g.putImageData(id, 0, 0)

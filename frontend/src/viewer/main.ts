@@ -33,10 +33,9 @@ const files = await fetchMap().catch((error: unknown) => {
   where.textContent = 'Karte nicht geladen'
   throw error
 })
-const { land, edges, walks, height: heights } = files.pixels,
-  whole = files.world as World,
+const whole = files.world as World,
   world = { ...whole, things: whole.things.filter(([kind]) => kind !== 'car') },
-  images = { land, edges, walks, heights },
+  images = files.ground,
   // Without snow, which would hide the ground.
   map = new GameMap(world, images, 'sommer'),
   painter = new Painter(map, world, images, false),

@@ -16,6 +16,7 @@ For the first 120 frames after the start, and after every return to the window, 
 ## Capabilities
 
 ### Modified Capabilities
+
 - `platform-runtime`: the speed of the game does not depend on the frame rate
 
 ## Impact

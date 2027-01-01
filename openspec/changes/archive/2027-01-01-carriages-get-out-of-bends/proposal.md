@@ -15,6 +15,7 @@ On a round trip a carriage sometimes stopped in a tight bend and never went on, 
 ## Capabilities
 
 ### Modified Capabilities
+
 - `traffic`: long vehicles get out of tight bends
 
 ## Impact

@@ -17,9 +17,11 @@ The owner wants the player to have a mobile phone that is the menu, with the map
 ## Capabilities
 
 ### New Capabilities
+
 - `phone`: the phone, its apps and the quick buttons
 
 ### Modified Capabilities
+
 - `small-screens`: the phone instead of the menu
 - `to-do-list`: the list is an app, its button a quick button
 - `chat`: the chat is an app

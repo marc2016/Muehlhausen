@@ -17,9 +17,11 @@ The village has grown to a map of 1.4 by 2.6 kilometres. Players do not know wha
 ## Capabilities
 
 ### New Capabilities
+
 - `navigation`: leading players to a place on foot, by vehicle and in the air
 
 ### Modified Capabilities
+
 - `mini-map`: the maps mark points of interest and the way
 - `teleport`: admins confirm the chosen place with a button
 

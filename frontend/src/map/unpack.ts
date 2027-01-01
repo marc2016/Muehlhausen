@@ -70,9 +70,8 @@ export async function unpack(file: ArrayBuffer): Promise<Uint8ClampedArray> {
   return all
 }
 
-/** Fetches a picture and reads its numbers. */
-export async function fetchPicture(address: string) {
-  const answer = await fetch(address)
-  if (!answer.ok) throw new Error(`${address}: ${answer.status}`)
-  return unpack(await answer.arrayBuffer())
+/** The width and the height of a PNG in pixels. */
+export function sizeOf(file: ArrayBuffer): [width: number, height: number] {
+  const view = new DataView(file)
+  return [view.getUint32(16), view.getUint32(20)]
 }

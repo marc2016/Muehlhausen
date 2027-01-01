@@ -18,7 +18,7 @@ The signs are drawn pixel by pixel from shapes and small pictures, and have lett
 
 ## Alternatives
 
-- *Wider pavements*: they would move fences, hedges, gardens and drives all over the map, and a lamp in the middle would still be in the way.
+- _Wider pavements_: they would move fences, hedges, gardens and drives all over the map, and a lamp in the middle would still be in the way.
 
 ## Finer pixels
 

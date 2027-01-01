@@ -15,6 +15,7 @@ The owner wants an app "Kontakte" from which the player can be led to somebody o
 ## Capabilities
 
 ### Modified Capabilities
+
 - `friends`: the name of the app and the second button
 - `teleport`: players may teleport to their contacts
 
