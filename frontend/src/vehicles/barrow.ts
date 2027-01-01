@@ -1,5 +1,15 @@
-import { type Canvas, hash, line, type Look, mk, noise, R } from '../map/art'
-import { pose } from '../map/poses'
+import {
+  type Canvas,
+  hash,
+  line,
+  type Look,
+  mk,
+  noise,
+  person,
+  put,
+  R,
+  SCALE,
+} from '../map/art'
 import type { Drive } from './drive'
 import { HEADINGS, type Model, paint, type Picture, type Tones } from './model'
 import { GOODS_TONES, type Pile, PILES, SHAPES } from './opentrailer'
@@ -11,8 +21,8 @@ type At = Model['at']
 
 /** It goes as fast everywhere, a little slower than somebody without one. */
 export const BARROW: Drive = {
-  length: 40,
-  width: 13,
+  length: 32,
+  width: 11,
   speed: 72,
   offroad: 72,
   power: 320,
@@ -63,9 +73,20 @@ const AHEAD = 3
 const AXLE = 13
 const FLOOR = 5.5
 const TOP = 13
-/** The grips, as seen from the middle, and where whoever pushes it stands. */
-const GRIP = { along: -19, across: 5, high: 10 }
-const BEHIND = -22
+
+/** Where the hands hold what is pushed, from its middle, in units of the map. */
+export interface Grips {
+  along: number
+  across: number
+  high: number
+}
+/**
+ * Seen from the side one hand is above the other by twice `across`: any wider, and
+ * the far one would be at the face.
+ */
+export const GRIPS: Grips = { along: -16, across: 2.8, high: 7.2 }
+/** So far behind the grips is the middle of whoever pushes. */
+const BEHIND = 4.5
 
 /** How far a point is outside the tub, which gets wider to the top. */
 function outside(x: number, y: number, z: number, wooden: boolean) {
@@ -88,23 +109,32 @@ function wheelAt(x: number, y: number, z: number, wooden: boolean) {
   return abs(x - AXLE) < 0.6 || abs(z - r) < 0.6 ? 'frame' : undefined
 }
 
+/** How far the handles are from the middle: narrow at the axle and at the grips. */
+function handle(x: number) {
+  if (x > 5) return 1.8 + (AXLE - x) * 0.28
+  return x > -9 ? 4.2 + (5 - x) * 0.05 : max(3.5, 4.9 + (x + 9) * 0.16)
+}
+
+/** Drawn larger than it is, as the figures are; see `SCALE`. */
 const hollow =
   (load: At | undefined, wooden: boolean): At =>
-  (a, y, z) => {
-    const x = a - AHEAD,
+  (a, across, up) => {
+    const x = a / SCALE - AHEAD,
+      y = across / SCALE,
+      z = up / SCALE,
       b = abs(y),
       wheel = wheelAt(x, y, z, wooden)
     if (wheel) return wheel
     // From the axle below the tub to the grips
-    const side = x > 5 ? 1.8 + (AXLE - x) * 0.28 : 4.2 + (5 - x) * 0.05,
-      high = x > -7 ? 4 + (AXLE - x) * 0.06 : 5.2 + (-7 - x) * 0.33
+    const side = handle(x),
+      high = x > -7 ? 4 + (AXLE - x) * 0.06 : 5.2 + (-7 - x) * 0.25
     if (
-      x > -23 &&
+      x > -24.5 &&
       x < AXLE + 0.8 &&
       abs(b - side) < 0.75 &&
       abs(z - high) < 0.8
     )
-      return x < -18 ? 'grip' : 'frame'
+      return x < -20 ? 'grip' : 'frame'
     if (x < -5 && x > -7 && b > 3.6 && b < 5 && z < 6) return 'frame'
     if (z >= TOP) return load?.(x, y, z)
     if (z < FLOOR - 0.6) return undefined
@@ -193,10 +223,10 @@ function load(piles: readonly number[]): At | undefined {
   }
 }
 
-const SIZE = { length: 50, width: 18 }
+const SIZE = { length: 44, width: 15 }
 
 export const barrow = (piles: readonly number[], wooden: boolean): Model =>
-  model(SIZE.length, SIZE.width, 28, hollow(load(piles), wooden))
+  model(SIZE.length, SIZE.width, 23, hollow(load(piles), wooden))
 
 const taken = [false, true].map((wooden) =>
   ridden({ ...SIZE, height: 31 }, hollow(undefined, wooden), {
@@ -229,49 +259,57 @@ export function sideOf(heading: number): number {
   return abs(c) > abs(s) - 0.01 ? (c > 0 ? 2 : 1) : s > 0 ? 0 : 3
 }
 
-const ARMS = { w: 64, h: 64 }
+const SHEET = { w: 64, h: 64 }
 
-/** `closer` is for what has its grips nearer to its middle than a wheelbarrow. */
+/** `grips` are for what is not held as a wheelbarrow. */
 export function pusher(
   look: Look,
   heading: number,
   step: number,
-  closer = 0,
+  { along: ahead, across, high }: Grips = GRIPS,
 ): Pusher {
   const angle = (heading / HEADINGS) * Math.PI * 2,
     c = Math.cos(angle),
     s = Math.sin(angle),
     side = sideOf(heading),
     along = side === 1 || side === 2,
-    figure = pose(look, side, step),
-    grip = GRIP.along + closer,
-    behind = BEHIND + closer,
+    body = person(look, side, step, false, false, { bent: true }),
+    behind = ahead - BEHIND,
     x = c * behind,
-    y = s * behind + (along ? 3 : 2),
-    short = look.child ? 5 : 0,
-    [arms, g] = mk(ARMS.w, ARMS.h),
-    // The grips from the feet of the figure
+    // A child stands a little further away, or its hands would be at its face.
+    y = s * behind + (along ? (look.child ? -1.5 : 1) : 2),
+    shoulder = look.child ? 8.5 : 11.5,
+    // The grips from the feet of the figure, and the nearer one first
     grips = [-1, 1]
       .map((k) => [
-        c * grip - s * GRIP.across * k - x,
-        s * grip + c * GRIP.across * k - GRIP.high - y,
+        c * ahead - s * across * k - x,
+        s * ahead + c * across * k - high - y,
       ])
       .sort((a, b) => (along ? b[1] - a[1] : a[0] - b[0])),
-    X = ARMS.w / 2,
-    Y = ARMS.h / 2 + 12
-  // From the side the other arm is behind the body.
-  for (const [i, [u, v]] of (along ? grips.slice(0, 1) : grips).entries()) {
-    const from = along ? 0 : (i ? 1 : -1) * 5.5,
-      high = 14 - short
-    line(g, X + from - 1, Y - high, X + u - 1, Y + v, 2.5, look.shirt)
-    R(g, X + u - 1.5, Y + v - 0.5, 3, 2.5, look.gloves ?? look.skin)
-  }
-  return {
-    x,
-    y,
-    figure: picture(figure, figure.w / 2, figure.h - 1),
-    arms: picture(arms, X, Y),
-  }
+    X = SHEET.w / 2,
+    Y = SHEET.h / 2 + 12,
+    sheet = () => mk(SHEET.w, SHEET.h),
+    [figure, f] = sheet(),
+    [arms, g] = sheet()
+  grips.forEach(([u, v], i) => {
+    // From the side the other arm is behind the body, and from behind both are.
+    const from = along ? i : (i ? 1 : -1) * 4.5,
+      hidden = along ? i > 0 : side === 3,
+      // Walking away from the viewer, the body is before that hand, too.
+      away = hidden && y >= 8
+    line(
+      hidden ? f : g,
+      X + from - 1,
+      Y - shoulder,
+      X + u - 1,
+      Y + v - 1,
+      2,
+      look.shirt,
+    )
+    R(away ? f : g, X + u - 1.5, Y + v - 1, 2.5, 2.5, look.gloves ?? look.skin)
+  })
+  put(f, body, X - body.w / 2, Y - body.h + 1)
+  return { x, y, figure: picture(figure, X, Y), arms: picture(arms, X, Y) }
 }
 
 const picture = (canvas: Canvas, dx: number, dy: number): Picture => ({

@@ -2192,7 +2192,7 @@ export function person(
   f: number,
   sitting = false,
   large = false,
-  /** Seen from the front: closed eyes, and arms that hold something before the chest. */
+  /** Seen from the front: closed eyes. And arms that hold something, which is drawn elsewhere. */
   { shut = false, bent = false } = {},
 ) {
   const high =
@@ -2234,7 +2234,7 @@ export function person(
       R(g, X + 7, Y + 16, 6, 2.5, p.shirt)
       R(g, X + 7, Y + 18, 6, 0.5, DIM)
       R(g, X + 12.5, Y + 15.5, 2.5, 2.5, hand)
-    } else {
+    } else if (!bent) {
       R(g, X + 7 + s, Y + 14, 3, 8, hand)
       R(g, X + 7 + s, Y + 14, 3, sleeve, p.shirt)
       R(g, X + 7 + s, Y + 14, 1, 6, DIM)
