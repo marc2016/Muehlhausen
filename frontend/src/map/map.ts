@@ -86,7 +86,6 @@ import {
   goalCorners,
   goalFrame,
   PROPS,
-  SIGNS,
   streetSign,
   summit,
   directionSign,
@@ -105,7 +104,9 @@ import {
   stationHouse,
   stationSign,
 } from './station'
-import { posterPlaces, postersIn, withPoster } from './posters'
+import { posterPlaces, postersIn, readable, withPoster } from './posters'
+import { fineSign, fineSigns } from './finesigns'
+import { SIGNS } from './signs'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 import { YARD } from './yards'
 import { isMovable } from '../vehicles/wares'
@@ -373,6 +374,23 @@ type Placed =
 type Rail = [ax: number, ay: number, bx: number, by: number]
 /** So far from its line the side of a bridge stops everyone, in units. */
 const THICK = 2
+/** Lamps and signs: one gets past them where a whole square metre would close the pavement. */
+const THIN = new Set([
+  'street_lamp',
+  'street_sign',
+  'direction_sign',
+  'hydrant_sign',
+  'traffic_light',
+  'delineator',
+  'wooden_pole',
+  ...Object.keys(SIGNS),
+  ...fineSigns,
+])
+/**
+ * What a post stops around its foot, in units. Not less, as people on their way look
+ * for obstacles only every seven units or so.
+ */
+const POST = { half: 3.3, up: 5, down: 2.1 }
 /** So much of the water the northern bank hides, in units. */
 const BANK = 3.5
 /** So far beside a footbridge one does not fall into the water yet, in units. */
@@ -501,6 +519,8 @@ export class GameMap {
   /** So far below the view a building may stand and still reach into it, in units. */
   private deepest = 400
   /** Square metres that cannot be entered. */
+  /** Lamps and signs by the square metres they reach into. */
+  private readonly posts = new Map<number, Point[]>()
   private readonly solids = new Set<number>()
   /** Frames around the lakes, in units. */
   private readonly lakes: number[][]
@@ -511,7 +531,10 @@ export class GameMap {
   /** Squares of four metres around the houses, where people mow and plant. */
   private readonly gardens = new Set<number>()
   private laid?: Gardens
-  private posters?: ReadonlyMap<string, string>
+  private posters?: Map<string, string>
+  /** What is to hang there as soon as nobody looks. */
+  private postersDue?: Map<string, string>
+  private posterRound = 0
   private posterPlaces?: readonly Point[]
   /** Does something stand here that forklifts move? */
   cargo?: (x: number, y: number) => boolean
@@ -711,7 +734,8 @@ export class GameMap {
           fallen_tree_down: [0.9, 9],
           pizza_table: [2, 1],
         }[t[0]]) || [0.3, 0.6]
-      if (
+      if (THIN.has(t[0])) this.addPost(t[1] * M, t[2] * M)
+      else if (
         ![
           'reeds',
           'bush',
@@ -824,7 +848,7 @@ export class GameMap {
     this.season = s
     this.advent = advent
     this.thaw = thaw
-    this.posters = undefined
+    this.posters = this.postersDue = undefined
     this.sprites = new Map()
     this.small = new Map()
     this.deck = null
@@ -2165,7 +2189,6 @@ export class GameMap {
             'bush',
             'street_lamp',
             'waste_basket',
-            'bus_stop',
             'delineator',
             'hydrant_sign',
             'street_sign',
@@ -2179,6 +2202,7 @@ export class GameMap {
             'fire_bowl',
             ...SMALL,
             ...Object.keys(SIGNS),
+            ...fineSigns,
             ...Object.keys(STATION),
             'station_sign',
           ].includes(o.t[0])
@@ -2453,11 +2477,36 @@ export class GameMap {
   }
   /** The poster on the street lamp at this place, if it carries one. */
   posterAt(x: number, y: number): string | undefined {
-    this.posters ??= postersIn(
-      this.season,
-      (this.posterPlaces ??= posterPlaces(this)),
-    )
+    this.posters ??= postersIn(this.season, this.postered, this.posterRound)
     return this.posters.get(`${x},${y}`)
+  }
+  /** The places of the lamps with a poster, in metres. */
+  private get postered() {
+    return (this.posterPlaces ??= posterPlaces(this))
+  }
+  /** The poster that can be read from here, in units, and where it hangs, in metres. */
+  posterNear(x: number, y: number) {
+    const at = readable(this.postered, x / M, y / M),
+      name = at && this.posterAt(...at)
+    return at && name ? { name, x: at[0], y: at[1] } : undefined
+  }
+  /** Hangs up the posters of a round, each of them only once nobody sees its lamp. */
+  turnPosters(round: number, seen: (x: number, y: number) => boolean) {
+    if (round !== this.posterRound) {
+      this.posterRound = round
+      if (this.posters)
+        this.postersDue = postersIn(this.season, this.postered, round)
+    }
+    const due = this.postersDue
+    if (!due || !this.posters) return
+    for (const [x, y] of this.postered) {
+      const key = `${x},${y}`,
+        name = due.get(key)
+      if (!name || seen(x * M, y * M)) continue
+      this.posters.set(key, name)
+      due.delete(key)
+    }
+    if (!due.size) this.postersDue = undefined
   }
   /** The beds of the gardens. */
   get beds() {
@@ -2465,7 +2514,10 @@ export class GameMap {
   }
   /** Does a house, a fence or another thing of the map stand at this place? */
   built(x: number, y: number) {
-    return this.solids.has(Math.floor(y / M) * this.W + Math.floor(x / M))
+    return (
+      this.solids.has(Math.floor(y / M) * this.W + Math.floor(x / M)) ||
+      this.atPost(x, y)
+    )
   }
   /** Tells for places in a part of the map whether they are on the railway. */
   /** Is this place on the railway? For single places, quicker than `railsNear`. */
@@ -2680,7 +2732,9 @@ export class GameMap {
       if (performance.now() > this.until)
         return { ...LATE, c: (NOTHING ??= raw(0, 0)[0]) } as unknown as T
       const whole = make(),
-        small = { ...whole, c: reduce(whole.c, this.coarse) }
+        // Some pictures have finer pixels than the others.
+        fine = whole.c.width / (whole.c.w * 2) || 1,
+        small = { ...whole, c: reduce(whole.c, this.coarse * fine) }
       this.small.set(name, small)
       if (this.small.size > 3000)
         this.small.delete(this.small.keys().next().value!)
@@ -2938,6 +2992,7 @@ export class GameMap {
         put(q, c, 0, 0)
         return { c: outline(d), dx: w / 2 + 1 }
       })
+    if (fineSigns.includes(kind)) return this.sprite(kind, () => fineSign(kind))
     const draw =
       PROPS[kind] || SIGNS[kind] || FARM[kind] || DECOR[kind] || STATION[kind]
     if (draw)
@@ -2976,19 +3031,6 @@ export class GameMap {
         R(g, 2, 0, 2, 16, '#4a2a18')
         R(g, 26, 0, 2, 16, '#4a2a18')
         return { c: outline(c), dx: 16 }
-      }
-      if (kind === 'bus_stop') {
-        const [c, g] = mk(15, 40)
-        R(g, 6, 13, 3, 27, '#9aa0a8')
-        disc(g, 7, 7, 7, 7, '#2f7d3c')
-        disc(g, 7, 7, 5, 5, '#ffd21f')
-        R(g, 5, 4, 1, 7, '#2f7d3c')
-        R(g, 9, 4, 1, 7, '#2f7d3c')
-        R(g, 6, 7, 3, 1, '#2f7d3c')
-        R(g, 2, 17, 11, 9, '#fff8e6')
-        R(g, 3, 19, 9, 1, '#8a8f98')
-        R(g, 3, 22, 7, 1, '#8a8f98')
-        return { c: outline(c, '#1c2230'), dx: 8 }
       }
       if (kind === 'information') {
         const [c, g] = mk(26, 26)
@@ -3225,6 +3267,23 @@ export class GameMap {
     this.camps = camps
     this.seats = [...this.benches, ...camps.flatMap(seatsAt)]
   }
+  private addPost(x: number, y: number) {
+    for (const j of [y - POST.up, y + POST.down])
+      for (const i of [x - POST.half, x + POST.half]) {
+        const key = Math.floor(j / M) * this.W + Math.floor(i / M),
+          there = this.posts.get(key) ?? []
+        if (!there.some(([a, b]) => a === x && b === y))
+          this.posts.set(key, [...there, [x, y]])
+      }
+  }
+  /** Does a post stand here that is thinner than a square metre? */
+  private atPost(x: number, y: number) {
+    const near = this.posts.get(Math.floor(y / M) * this.W + Math.floor(x / M))
+    return !!near?.some(
+      ([a, b]) =>
+        Math.abs(x - a) < POST.half && y > b - POST.up && y < b + POST.down,
+    )
+  }
   private addRail(rail: Rail) {
     const [ax, ay, bx, by] = rail,
       square = (n: number) => Math.floor(n / M)
@@ -3337,6 +3396,7 @@ export class GameMap {
       this.rails
         .get(j * this.W + i)
         ?.some((rail) => distanceTo(rail, x, y) < THICK) ||
+      this.atPost(x, y) ||
       this.camps.some((camp) => covers(camp, x, y)) ||
       this.cargo?.(x, y)
     )

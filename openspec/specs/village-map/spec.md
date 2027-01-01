@@ -467,7 +467,7 @@ Where a stream leads into or comes out of a pipe, a wall SHALL stand across the 
 - **THEN** the character stops in front of it
 
 ### Requirement: Signs stand beside the street
-Place name signs, street name signs, traffic signs, bus stops and traffic lights SHALL stand beside the street with their whole width, and neither in water nor on a way. Where there is room, their boards SHALL NOT hang over the street.
+Place name signs, street name signs, traffic signs, bus stops and traffic lights SHALL stand beside the street, and neither in water nor on a way. Where there is room, they SHALL stand there with their whole width, and their boards SHALL NOT hang over the street. Traffic signs SHALL stand at the edge of their street, behind the pavement if there is one, on the right-hand side for the traffic they are meant for, and SHALL NOT stand behind the fence of a garden.
 
 #### Scenario: Drive into the village
 - **WHEN** a player drives past a place name sign
@@ -476,6 +476,28 @@ Place name signs, street name signs, traffic signs, bus stops and traffic lights
 #### Scenario: Look at a junction
 - **WHEN** a player stands at a junction with a street name sign
 - **THEN** the post stands beside both streets
+
+#### Scenario: A street with gardens
+- **WHEN** a player walks along a street with a traffic sign
+- **THEN** the sign stands between the street and the gardens
+
+### Requirement: Traffic signs look like the real ones
+Traffic signs SHALL have the shape, the colours and the symbols of the German road traffic regulations. Figures and names on signs SHALL be readable and look the same in every browser.
+
+#### Scenario: Read the signs
+- **WHEN** a player looks at a warning sign, a speed limit, a stop sign or the sign of a bus stop
+- **THEN** they recognise the real German sign
+
+#### Scenario: Signs with small figures
+- **WHEN** a player looks at the sign of a home zone, of road works, of a zebra crossing, of children or of walkers
+- **THEN** arms, legs, wheels and stripes can be told apart
+
+### Requirement: Lamps and signs leave the pavement free
+Street lamps SHALL stand behind the pavement and not in its middle wherever there is room. A lamp or a sign SHALL stop a player only at its post.
+
+#### Scenario: Walk past a lamp
+- **WHEN** a player walks along a pavement with street lamps
+- **THEN** they pass each lamp without leaving the pavement
 
 ### Requirement: Snow comes and goes in winter
 
@@ -502,7 +524,7 @@ In winter snow SHALL lie in the village for some days, melt for one day, and the
 - **THEN** people skate on the frozen lake, and the hut sells hot cocoa
 
 ### Requirement: Some street lamps carry posters
-Single street lamps SHALL carry a small advertising poster, the same lamps for all players. The posters SHALL advertise what there is in the game, SHALL suit the season and SHALL NOT show real brands. They SHALL NOT hang over a street, and the same poster SHALL NOT hang twice close together.
+Single street lamps SHALL carry a small advertising poster, the same lamps for all players. The posters SHALL advertise what there is in the game, SHALL suit the season and SHALL NOT show real brands. They SHALL NOT hang over a street, and the same poster SHALL NOT hang twice close together. Every ten minutes another poster SHALL hang on each of these lamps, but a poster SHALL NOT change while the player can see its lamp.
 
 #### Scenario: Walk along a street
 - **WHEN** a player walks through the village
@@ -510,11 +532,30 @@ Single street lamps SHALL carry a small advertising poster, the same lamps for a
 
 #### Scenario: Winter
 - **WHEN** it is winter in the village
-- **THEN** posters advertise cocoa, and sledging while snow lies, and none advertises boats or bathing
+- **THEN** posters advertise sledging and cocoa, and none advertises boats or bathing
 
 #### Scenario: Christmas
 - **WHEN** the street lamps wear their Christmas stars
 - **THEN** star and poster can both be seen
+
+#### Scenario: Come back later
+- **WHEN** a player comes back to a lamp after a quarter of an hour
+- **THEN** another poster hangs there
+
+#### Scenario: Stay at a lamp
+- **WHEN** a player stands at a lamp with a poster for a quarter of an hour
+- **THEN** the poster stays until the lamp is out of view
+
+### Requirement: Posters can be read from close by
+Whoever stands on foot at a street lamp with a poster SHALL be able to look at the poster large, with a picture, a text and the place it is about. It SHALL fit on every screen, and a button, a touch beside it or any key SHALL close it.
+
+#### Scenario: Look at a poster
+- **WHEN** a player stands at a lamp with a poster and chooses "Ansehen"
+- **THEN** the same poster fills the screen as far as it fits
+
+#### Scenario: Walk on
+- **WHEN** the player presses a key to walk while a poster is shown
+- **THEN** the poster closes
 
 ### Requirement: Industrial estate looks like one
 The map SHALL show the industrial estate south of the village with its halls, offices, yards and car parks where the aerial images have them. Halls SHALL show gates, docks or offices on their front, and the yards SHALL hold goods and vehicles of trade.

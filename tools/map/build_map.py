@@ -43,7 +43,7 @@ from halls import aprons, raise_halls
 from join import join
 from kerbside import off_the_pavement
 from loop import between, clear, gates_of, lay, lay_west, uncover, ways
-from signs import off_the_street
+from signs import PARKED, to_the_roadside
 
 HERE = Path(__file__).parent
 OUT = HERE.parent.parent / "frontend" / "public" / "map"
@@ -2398,11 +2398,13 @@ def build_part():
         closures.append(east()["closure"])
         works = sorted(works + east()["works"], key=lambda t: (t[2], t[1]))
         guards += east()["guards"]
-    # Last of all, so that nothing but the signs moves.
+    # Last of all, so that nothing but the signs and lamps moves.
     doors = [(b["x"] + d, b["y"] + b["h"]) for b in buildings for d in doors_of(b)]
-    lost = off_the_street(edges, np.isin(ground, list(ROAD)), taken, tracks, buildings, barriers, things, works, doors)
+    middles = [line for g, p in roads if p["class"] in PAVED for line in getattr(g, "geoms", [g])]
+    lost = to_the_roadside(edges, pavement, slabs, middles, np.isin(ground, list(ROAD)), taken, tracks, buildings, barriers, things, works, doors, gates, PARKED if HOME else [])
     lost += off_the_pavement(edges, slabs, taken, buildings, barriers, things, works, doors)
     works.sort(key=lambda t: (t[2], t[1]))
+    things.sort(key=lambda t: (t[2], t[1]))
     dress(buildings, things, barriers)
     if not HOME:
         slabs = np.minimum(slabs, edge_field(open_bakery(buildings, things)))
