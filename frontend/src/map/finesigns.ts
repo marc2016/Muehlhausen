@@ -217,6 +217,26 @@ function warning(g: Ctx) {
 type Sign = [w: number, h: number, draw: (g: Ctx) => void]
 /** By their kind on the map; the numbers are those of the StVO. */
 const DRAWN: Record<string, Sign> = {
+  /** 102, a junction where the traffic from the right goes first */
+  right_first: [
+    68,
+    148,
+    (g) => {
+      warning(g)
+      // Two bars, the same to the left and to the right of the middle
+      for (const side of [-1, 1])
+        area(
+          g,
+          [
+            [34 - side * 9.5, 33],
+            [34 - side * 6, 29.5],
+            [34 + side * 9.5, 45],
+            [34 + side * 6, 48.5],
+          ],
+          INK,
+        )
+    },
+  ],
   /** 136 */
   children: [
     68,
