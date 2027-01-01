@@ -259,7 +259,10 @@ test('lights up most homes and some garages at Christmas only', () => {
         before = allLamps(map).length
       map.setSeason('winter', true)
       const during = allLamps(map).length
+      // Only lanterns and the like stay until the winter is over.
       map.setSeason('winter', false)
+      expect(allLamps(map).length).toBeLessThan(before + 9)
+      map.setSeason('sommer', false)
       expect(allLamps(map)).toHaveLength(before)
       return during > before + 3
     }).filter(Boolean).length

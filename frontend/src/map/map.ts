@@ -123,6 +123,16 @@ import { fineSign, fineSigns } from './finesigns'
 import { SIGNS } from './signs'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 import { YARD } from './yards'
+import { winterLamp, wound } from './winterArt'
+import {
+  type Box as Ground,
+  decorate,
+  DECORATIONS,
+  inTime,
+  shinesOf,
+  solidsOf,
+  turnOf,
+} from './winterDecor'
 import { isMovable } from '../vehicles/wares'
 // Draws the map from land.png, edges.png and world.json with the art of the drafts.
 // One metre is eight units of two pixels. The ground is drawn in chunks when they come into view.
@@ -424,6 +434,10 @@ function distanceTo([ax, ay, bx, by]: Rail, x: number, y: number) {
 
 /** From where to where a thing may reach from left to right, in units. */
 function extent(o: Placed): [number, number] {
+  if ('t' in o && o.t[0] === 'light_arch') {
+    const half = (o.t[3] as number) / 2 + 8
+    return [o.t[1] * M - half, o.t[1] * M + half]
+  }
   if ('f' in o) return [o.f[1] - 20, o.f[1] + 20]
   if ('hedge' in o) return [o.hedge.from[0] - 40, o.hedge.from[0] + 40]
   if ('wall' in o) return [o.wall.from[0] - 40, o.wall.from[0] + 40]
@@ -591,6 +605,9 @@ export class GameMap {
   /** Of the bushes with lights, those that no house hides. */
   private readonly seen = new Map<Placed, boolean>()
   private readonly glows = new Map<Building, Glow[]>()
+  private decorated?: Thing[]
+  /** Where decorations stand in the way, by square metres. */
+  private readonly stoods = new Map<number, [kind: string, box: Ground][]>()
 
   constructor(
     world: World,
@@ -633,25 +650,7 @@ export class GameMap {
       })
     this.playing = playSeats(world, M)
     this.seats = this.benches = [...seatsOf(world, M), ...this.playing]
-    const add = (o: Placed, y: number) => {
-      const r = Math.floor(y / 32)
-      ;(this.rows.get(r) ?? this.rows.set(r, []).get(r)!).push(o)
-      const [x0, x1] = extent(o)
-      // A hall is so deep that it is looked for in each row that its roof covers.
-      const last = Math.floor(o.base / CELL),
-        first = 'b' in o ? Math.floor(topOf(o) / CELL) : last
-      for (let row = first; row <= last; row++)
-        for (let c = Math.floor(x0 / CELL); c <= Math.floor(x1 / CELL); c++) {
-          const cell = row * 1000 + c
-          ;(this.cells.get(cell) ?? this.cells.set(cell, []).get(cell)!).push(o)
-        }
-      if (
-        't' in o &&
-        (['traffic_light', 'christmas_tree', 'spruce'].includes(o.t[0]) ||
-          FLASHING.has(o.t[0]))
-      )
-        this.changing.push(o)
-    }
+    const add = (o: Placed, y: number) => this.add(o, y)
     const block = (x: number, y: number, w: number, h: number) => {
       for (let j = Math.floor(y); j < y + h; j++)
         for (let i = Math.floor(x); i < x + w; i++)
@@ -868,10 +867,65 @@ export class GameMap {
       }
     this.setSeason(season, advent, thaw)
   }
+  private add(o: Placed, y: number) {
+    const r = Math.floor(y / 32)
+    ;(this.rows.get(r) ?? this.rows.set(r, []).get(r)!).push(o)
+    const [x0, x1] = extent(o)
+    // A hall is so deep that it is looked for in each row that its roof covers.
+    const last = Math.floor(o.base / CELL),
+      first = 'b' in o ? Math.floor(topOf(o) / CELL) : last
+    for (let row = first; row <= last; row++)
+      for (let c = Math.floor(x0 / CELL); c <= Math.floor(x1 / CELL); c++) {
+        const cell = row * 1000 + c
+        ;(this.cells.get(cell) ?? this.cells.set(cell, []).get(cell)!).push(o)
+      }
+    if (
+      't' in o &&
+      (['traffic_light', 'christmas_tree', 'spruce'].includes(o.t[0]) ||
+        DECORATIONS[o.t[0]]?.turns ||
+        FLASHING.has(o.t[0]))
+    )
+      this.changing.push(o)
+  }
+  /** In the first winter it is worked out what the village puts up. */
+  private putUp() {
+    if (this.decorated) return
+    this.decorated = decorate(this)
+    for (const t of this.decorated) {
+      this.add({ t, base: t[2] * M }, t[2])
+      for (const box of solidsOf(t))
+        for (let j = Math.floor(box[1] / M); j <= Math.floor(box[3] / M); j++)
+          for (
+            let i = Math.floor(box[0] / M);
+            i <= Math.floor(box[2] / M);
+            i++
+          ) {
+            const key = j * this.W + i,
+              there = this.stoods.get(key)
+            if (there) there.push([t[0], box])
+            else this.stoods.set(key, [[t[0], box]])
+          }
+    }
+  }
+  /** What the village puts up at Christmas and in winter, at any time of it. */
+  get decorations(): readonly Thing[] {
+    this.putUp()
+    return this.decorated!
+  }
+  /** Does one of them stand in the way now? */
+  private atDecoration(x: number, y: number) {
+    return !!this.stoods
+      .get(Math.floor(y / M) * this.W + Math.floor(x / M))
+      ?.some(
+        ([kind, [a, b, c, d]]) =>
+          x >= a && x <= c && y >= b && y <= d && inTime(kind, this),
+      )
+  }
   setSeason(s: SeasonName, advent = this.advent, thaw = false) {
     this.season = s
     this.advent = advent
     this.thaw = thaw
+    if (advent || wintry(s)) this.putUp()
     this.posters = this.postersDue = undefined
     this.sprites = new Map()
     this.small = new Map()
@@ -2577,6 +2631,12 @@ export class GameMap {
   get beds() {
     return (this.laid ??= new Gardens(this))
   }
+  /** Is the side of a bridge or a fence of wire here? */
+  railed(x: number, y: number) {
+    return !!this.rails
+      .get(Math.floor(y / M) * this.W + Math.floor(x / M))
+      ?.some((rail) => distanceTo(rail, x, y) < THICK)
+  }
   /** Does a house, a fence or another thing of the map stand at this place? */
   built(x: number, y: number) {
     return (
@@ -2670,6 +2730,14 @@ export class GameMap {
           out.push({ x: at, y: o.base - 4, size: 92, strength: 0.85 })
           if (this.advent)
             out.push({ x: at + 7, y: o.base - 23, size: 26, strength: 0.9 })
+          else if (wintry(this.season))
+            out.push({
+              x: at + 9,
+              y: o.base - 25,
+              size: 26,
+              strength: 0.9,
+              white: true,
+            })
         } else if (kind === 'station_lamp') {
           out.push({ x: at, y: o.base - 40, size: 24 })
           out.push({ x: at, y: o.base - 4, size: 100, strength: 0.85 })
@@ -2695,10 +2763,31 @@ export class GameMap {
           out.push({ x: at, y: o.base - 32, size: 48 })
         else if (windows && kind === 'planter' && this.advent)
           out.push({ x: at, y: o.base - 9, size: 13, strength: 0.8 })
+        else if (kind in DECORATIONS)
+          for (const { at: aside = 0, up, ...light } of shinesOf(
+            kind,
+            o.t[3] as number,
+          ))
+            out.push({ ...light, x: at + aside, y: o.base - up })
+        else if (windows && kind === 'tree' && this.woundTree(tx, ty))
+          out.push(
+            { x: at, y: o.base - 30, size: 44, strength: 0.85 },
+            { x: at, y: o.base - 6, size: 40, strength: 0.5 },
+          )
         else if (windows && kind === 'bush' && this.bushShines(o, tx, ty))
           out.push({ x: at, y: o.base - 9, size: 22, strength: 0.75 })
       }
     return out
+  }
+
+  /** Around some trees in the gardens lights are wound all winter. */
+  private woundTree(x: number, y: number) {
+    return (
+      wintry(this.season) &&
+      hash(x * M, y * M, 540) < 0.16 &&
+      this.homely(x, y) &&
+      !this.stage(x, y)
+    )
   }
 
   /** Many of the bushes around the houses wear lights in their season. */
@@ -2714,18 +2803,18 @@ export class GameMap {
     if (!this.litBush(x, y)) return false
     let seen = this.seen.get(o)
     if (seen === undefined)
-      this.seen.set(o, (seen = !this.hidden(x * M, o.base - 9, o.base)))
+      this.seen.set(o, (seen = !this.hides(x * M, o.base - 9, o.base)))
     return seen
   }
 
   /** Whether a building in front of `foot` hides a place; all in units. */
-  private hidden(x: number, y: number, foot: number) {
+  hides(x: number, y: number, foot: number) {
     return this.world.buildings.some((b, i) => {
+      // Nearly all of them are ruled out by this.
+      if (x <= b.x * M - 4 || x >= (b.x + b.w) * M + 4) return false
       const base = (b.y + b.h) * M
       return (
         base > foot &&
-        x > b.x * M - 4 &&
-        x < (b.x + b.w) * M + 4 &&
         y < base &&
         y > (isHouse(b) ? base - heightOf(b, i) : b.y * M - 8)
       )
@@ -2751,7 +2840,7 @@ export class GameMap {
             )
           : []
       all = all.filter(
-        ({ at, up }) => !this.hidden(b.x * M + at, base - up, base),
+        ({ at, up }) => !this.hides(b.x * M + at, base - up, base),
       )
       this.glows.set(b, all)
     }
@@ -2769,7 +2858,7 @@ export class GameMap {
         ? windowsOf(b, id)
             .filter(({ lit }) => lit)
             .map(({ x, f }): [number, number] => [x, 13 + f * 23])
-            .filter(([x, up]) => !this.hidden(b.x * M + x, base - up, base))
+            .filter(([x, up]) => !this.hides(b.x * M + x, base - up, base))
         : []
       this.windows.set(b, all)
     }
@@ -2781,12 +2870,7 @@ export class GameMap {
     const out: Placed[] = []
     for (let r = Math.floor(y0 / M / 32); r <= Math.floor(y1 / M / 32); r++)
       for (const o of this.rows.get(r) || [])
-        if (
-          o.base >= y0 &&
-          o.base <= y1 &&
-          (this.advent || !('t' in o) || o.t[0] !== 'christmas_tree')
-        )
-          out.push(o)
+        if (o.base >= y0 && o.base <= y1 && this.shows(o)) out.push(o)
     return out
   }
   private sprite<T extends { c: Canvas }>(key: string, make: () => T): T {
@@ -2944,6 +3028,14 @@ export class GameMap {
               ? 'gelb'
               : 'laub',
       }
+    if (kind in DECORATIONS) {
+      const turn = turnOf(kind, performance.now()),
+        wide = Number(more ?? 0)
+      return this.sprite(`${kind}${turn},${wide}`, () => {
+        const c = DECORATIONS[kind].draw(this.season, turn, wide)
+        return { c, dx: c.w / 2 }
+      })
+    }
     // Every other second, half of the lights is brighter.
     const phase = Math.floor(performance.now() / 1000) % 2
     if (kind === 'christmas_tree')
@@ -2957,10 +3049,11 @@ export class GameMap {
         dx: 30,
       }))
     if (kind === 'tree' || (kind === 'spruce' && isPine(this, x, y))) {
-      const name = kind === 'tree' ? treeAt(this, x, y) : 'pine'
-      return this.sprite(name + v, () => {
+      const name = kind === 'tree' ? treeAt(this, x, y) : 'pine',
+        lit = kind === 'tree' && this.woundTree(x, y)
+      return this.sprite((lit ? 'wound' : '') + name + v, () => {
         const c = species(this.season, name, v)
-        return { c, dx: c.w / 2 }
+        return { c: lit ? wound(c) : c, dx: c.w / 2 }
       })
     }
     if (names[kind])
@@ -3074,18 +3167,17 @@ export class GameMap {
     if (kind === 'farm_stall')
       return this.sprite(kind, () => ({ c: stall(sn), dx: 40 }))
     if (kind === 'street_lamp') {
-      const poster = this.posterAt(x, y)
+      const poster = this.posterAt(x, y),
+        dress = this.advent
+          ? festiveLamp
+          : wintry(this.season)
+            ? winterLamp
+            : undefined
       return this.sprite(kind + (poster ?? ''), () => {
         const c = streetLamp(sn)
         if (poster)
-          return withPoster(
-            c,
-            poster,
-            sn,
-            this.advent ? festiveLamp : undefined,
-            this.dates.get(poster),
-          )
-        return this.advent ? festiveLamp(c) : { c, dx: 6 }
+          return withPoster(c, poster, sn, dress, this.dates.get(poster))
+        return dress ? dress(c) : { c, dx: 6 }
       })
     }
     return this.sprite(kind, () => {
@@ -3236,12 +3328,16 @@ export class GameMap {
     return (
       kind === 'traffic_light' ||
       kind === 'christmas_tree' ||
+      !!DECORATIONS[kind]?.turns ||
       FLASHING.has(kind) ||
       (kind === 'spruce' && this.advent && this.inGarden(x, y))
     )
   }
   private shows(o: Placed) {
-    return this.advent || !('t' in o) || o.t[0] !== 'christmas_tree'
+    return (
+      !('t' in o) ||
+      (o.t[0] === 'christmas_tree' ? this.advent : inTime(o.t[0], this))
+    )
   }
   private item(o: Placed): Item {
     const at = (s: { c: Canvas }, x: number, y: number): Item => ({
@@ -3472,10 +3568,9 @@ export class GameMap {
       i >= this.right ||
       j >= this.H ||
       this.solids.has(j * this.W + i) ||
-      this.rails
-        .get(j * this.W + i)
-        ?.some((rail) => distanceTo(rail, x, y) < THICK) ||
+      this.railed(x, y) ||
       this.atPost(x, y) ||
+      this.atDecoration(x, y) ||
       this.camps.some((camp) => covers(camp, x, y)) ||
       this.stalls.some(
         ({ left, top, right, bottom }) =>
