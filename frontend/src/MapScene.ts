@@ -136,6 +136,8 @@ import { Treasures } from './marks/treasures'
 import { heapItem, MarksView } from './marks/view'
 import { Creature } from './map/creatures'
 import { cable, HOLDS } from './map/power'
+import { CHILDREN } from './map/children'
+import { childrenAt, Playground, PLAYS, type PlaySeat } from './map/playing'
 import { Passer } from './map/passers'
 import { recall, remember } from './storage'
 import { Crafts, type Worker } from './crafts/crews'
@@ -543,6 +545,11 @@ export class MapScene extends Scene {
   /** Pictures of kites and floats, and what is painted under and above the night. */
   private readonly aloft = new Map<object, Shown>()
   private lines!: GameObjects.Graphics
+  private playground!: Playground
+  private readonly playShown = new Map<object, Shown>()
+  /** The children on the playground, by the seat, and how they are shown. */
+  private playmates: Map<PlaySeat, number> | null = null
+  private readonly mates = new Map<PlaySeat, Shown>()
   private cables: {
     g: GameObjects.Graphics
     x: number
@@ -1075,6 +1082,10 @@ export class MapScene extends Scene {
     this.leashes = this.add.graphics()
     this.lines = this.add.graphics().setDepth(1.55e6)
     this.hangCables()
+    this.playground = new Playground(this.map.playing)
+    this.playmates = null
+    this.mates.clear()
+    this.playShown.clear()
     this.sparks = this.add.graphics().setDepth(2e6 + 2)
     this.glow = this.add
       .graphics()
@@ -1213,7 +1224,7 @@ export class MapScene extends Scene {
     this.settle()
     this.camping.update(Math.min(0.1, delta / 1000))
     this.brewing.update(Math.min(0.1, delta / 1000))
-    this.pastime.update(Math.min(0.1, delta / 1000), this.sitting)
+    this.pastime.update(Math.min(0.1, delta / 1000), this.sitting && !this.ride)
     this.gear.update(Math.min(0.1, delta / 1000), this.man, this.handsFree)
     this.tools.update(Math.min(0.1, delta / 1000))
     if (this.gear.looking) {
@@ -1331,6 +1342,7 @@ export class MapScene extends Scene {
     this.ears.post(this.post.deliveries, this.man)
     this.ears.work(this.crafts.workers, this.man)
     this.tellOthers()
+    this.playOn(Math.min(0.1, delta / 1000))
     this.drawFigure(this.figure, own.look, this.man, this.gearSeen)
     this.fleet.wear(own.look)
     this.drawStamina()
@@ -3062,19 +3074,26 @@ export class MapScene extends Scene {
     if (this.sitting) {
       const { pastime } = this
       list.push({
-        label: 'Aufstehen',
+        label: this.ride ? 'Absteigen' : 'Aufstehen',
         button: free(),
         run: () => this.getUp(),
       })
-      if (free() !== 'B')
+      if (!this.ride && free() !== 'B')
         list.push({
           label: pastime.reading ? 'Weglegen' : 'Lesen',
           button: free(),
           run: () => pastime.toggle(),
         })
     }
-    if (!this.sitting && this.seat && free() !== 'B')
-      list.push({ label: 'Hinsetzen', button: free(), run: () => this.sit() })
+    const seat = this.sitting ? undefined : this.seat
+    if (seat && free() !== 'B') {
+      const ride = this.playground.seatAt(seat)?.ride
+      list.push({
+        label: ride ? PLAYS[ride] : 'Hinsetzen',
+        button: free(),
+        run: () => this.sit(),
+      })
+    }
     if (
       !fleet.ridden &&
       !this.swimming &&
@@ -4044,7 +4063,88 @@ export class MapScene extends Scene {
   /** The free seat that the player can reach. */
   private get seat() {
     if (this.fleet.ridden || this.trip) return undefined
-    return freeSeat(this.map.seats, this.man, [...this.walkers.values()])
+    return freeSeat(this.map.seats, this.man, [
+      ...this.walkers.values(),
+      ...(this.playmates?.keys() ?? []),
+    ])
+  }
+
+  /** The seat on the playground that the player is on. */
+  private get ride() {
+    return this.playground.seatAt(this.man)
+  }
+
+  /** Swings swing, and children play on them by day. */
+  private playOn(seconds: number) {
+    const { playground, man, view, map } = this,
+      now = performance.now(),
+      { piece } = playground.seats[0] ?? {}
+    if (!piece) return
+    const seen =
+      Math.abs(piece.x - view.x - view.w / 2) < view.w / 2 + 500 &&
+      Math.abs(piece.y - view.y - view.h / 2) < view.h / 2 + 400
+    // They come and go while nobody looks.
+    if (!seen || !this.playmates) {
+      this.playmates =
+        map.dark || this.weather.rain > 0.2
+          ? new Map()
+          : childrenAt(
+              playground.seats,
+              Math.floor(this.clock.real() / 3.6e6),
+              CHILDREN.length,
+            )
+      if (this.ride) this.playmates.delete(this.ride)
+    }
+    const { playmates } = this
+    const others: [Guest, PlaySeat][] = []
+    for (const guest of this.walkers.values()) {
+      const seat =
+        guest.ride || guest.inside ? undefined : playground.seatAt(guest)
+      if (seat) others.push([guest, seat])
+      else guest.lift = undefined
+    }
+    const own = this.fleet.ridden || this.trip ? undefined : this.ride
+    playground.update(
+      seconds,
+      new Set([
+        ...(own ? [own] : []),
+        ...others.map(([, seat]) => seat),
+        ...playmates.keys(),
+      ]),
+      now,
+    )
+    for (const [guest, seat] of others) guest.lift = playground.lift(seat, now)
+    if (own) {
+      man.lift = playground.lift(own, now)
+      if (playground.down(own, now)) this.getUp()
+    }
+    const mates = seen ? [...playmates] : []
+    for (const [seat, child] of mates) {
+      const figure: Guest = {
+          x: seat.x,
+          y: seat.y,
+          side: 0,
+          step: 0,
+          lift: playground.lift(seat, now),
+        },
+        look = CHILDREN[child]
+      let shown = this.mates.get(seat)
+      if (!shown)
+        this.mates.set(
+          seat,
+          (shown = this.show(this.picture(look, figure), 0, 0)),
+        )
+      this.drawFigure(shown, look, figure)
+    }
+    for (const [seat, shown] of this.mates)
+      if (!seen || !playmates.has(seat)) {
+        this.hide(shown)
+        this.mates.delete(seat)
+      }
+    this.drawMoving(
+      playground.items(view, this.moment.season === 'winter'),
+      this.playShown,
+    )
   }
 
   private sit() {
@@ -4056,6 +4156,12 @@ export class MapScene extends Scene {
   }
 
   private getUp() {
+    const { ride } = this
+    if (ride) {
+      this.man.lift = undefined
+      // The slide ends on its left.
+      if (ride.ride === 'slide') this.man.x = ride.piece.x - 34
+    }
     Object.assign(this.man, standUp(this.fleet, this.man))
     this.hud!.help(this.help())
   }
@@ -4647,6 +4753,11 @@ export class MapScene extends Scene {
       rest = seat && this.restOf(seat, man),
       rested = rest && resting(look, rest.pose, rest.t, bookAt(seat))
     if (rested) return rested
+    const playing = seat && this.playground.seatAt(man),
+      now = performance.now()
+    if (playing && this.playground.climbs(playing, now))
+      return pose(look, 3, Math.floor(now / 150) % 4)
+    if (playing?.ride === 'tower') return pose(look, 0, 0)
     const f = jumping(man) ? 1 : Math.floor(man.step) % 4,
       plain = pose(look, man.side, f, sitting),
       device = sitting ? undefined : heldOf(gear?.held)
@@ -4713,7 +4824,7 @@ export class MapScene extends Scene {
       c,
       x: man.x + (man.lift?.x ?? 0) - c.w / 2,
       y: man.y + 1 - Math.min(c.h, FEET) - height(man),
-      base: man.y,
+      base: man.lift?.base ?? man.y,
     })
   }
 
