@@ -387,3 +387,17 @@ test('from a carriage one can choose another goal on the way', () => {
   run(600, () => rides.current?.phase === 'stands')
   expect(Math.hypot(v.x / M - 1100, v.y / M - 930)).toBeLessThan(40)
 })
+
+test('a carriage takes the player to Uelzen in the west, and not into the town', () => {
+  const { rides, run, fleet, getIn } = village(780, 700),
+    v = carriages(fleet)[0],
+    // On the track through the fields west of Uelzen
+    goal = { x: -920 * M, y: 700 * M }
+  getIn(v)
+  // Between the halls of Unna-Ost
+  expect(rides.driveTo('Unna', { x: -450 * M, y: 2200 * M })).toBe(false)
+  expect(rides.driveTo('Uelzen', goal)).toBe(true)
+  run(900, () => rides.current?.phase === 'stands')
+  expect(rides.current).toMatchObject({ phase: 'stands', inside: true })
+  expect(Math.hypot(v.x - goal.x, v.y - goal.y)).toBeLessThan(25 * M)
+})

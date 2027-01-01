@@ -90,6 +90,7 @@ def join(west, home, by):
     buildings = houses(b["buildings"], [{**o, "x": o["x"] - by} for o in a["buildings"]], things)
     barriers = [[kind, [q for q in shift(line, by) if q[0] < 0 or kind in ("parapet", "handrail", "culvert")]] for kind, line in a["barriers"] if min(x for x, _ in line) < by]
     halves = sorted({half for part in (a, b) for half, _ in part["streams"]})
+    tarred = sorted({half for part in (a, b) for half, _ in part["tarred"]})
     lanes = sorted({half for part in (a, b) for half, _ in part["motorway"]})
     # A viaduct stands in one piece, so the one at the seam comes from the west.
     viaducts = [[shift(line, by) for line in pair] for pair in a["viaducts"] if min(x for line in pair for x, _ in line) < by]
@@ -104,6 +105,8 @@ def join(west, home, by):
         "viaducts": viaducts + [pair for pair in b["viaducts"] if min(x for line in pair for x, _ in line) >= 0],
         "mainRoads": sew(b["mainRoads"], lines("mainRoads")), "throughRoads": sew(b["throughRoads"], lines("throughRoads")),
         "fieldWays": sew(b["fieldWays"], lines("fieldWays")),
+        "tarred": [[h, line] for h in tarred for line in sew([line for half, line in b["tarred"] if half == h], [shift(line, by) for half, line in a["tarred"] if half == h])],
+        "marks": [m for m in b["marks"] if m[0] >= 0] + [[round(m[0] - by, 2), m[1], round(m[2] - by, 2), *m[3:]] for m in a["marks"] if m[0] < by],
         "barriers": b["barriers"] + [[kind, line] for kind, line in barriers if len(line) > 1],
         "places": sorted(b["places"] + [{**p, "x": p["x"] - by} for p in a["places"] if p["x"] < by], key=lambda p: p["name"]),
         "streets": {name: sew(b["streets"].get(name, []), [shift(line, by) for line in a["streets"].get(name, [])]) for name in sorted({*a["streets"], *b["streets"]})},

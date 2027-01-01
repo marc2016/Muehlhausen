@@ -5,12 +5,50 @@
   {"kind": "guard_rail", "street": "Werler Straße", "side": -1, "off": 1.7, "start": [1128, 1413], "end": [1206, 1408]},
   {"kind": "pipe_rail", "street": "Heerener Straße", "side": -1, "off": 2.4, "start": [767.5, 1150], "end": [765.3, 1174]}
  ],
+ "gardens": [
+  {"kind": "hedge", "street": "Bruchstraße", "side": 1, "start": [580, 604], "end": [570, 608]},
+  {"kind": "hedge", "street": "Bruchstraße", "side": -1, "start": [650, 579], "end": [618, 591]},
+  {"kind": "hedge", "street": "Bruchstraße", "side": 1, "start": [654, 578], "end": [618, 591]},
+  {"kind": "hedge", "street": "Bruchstraße", "side": 1, "start": [520, 717], "end": [488, 728]},
+  {"kind": "low_wall", "street": "Bruchstraße", "side": 1, "start": [481, 730], "end": [463, 737]},
+  {"kind": "hedge", "street": "Bruchstraße", "side": -1, "start": [480, 731], "end": [466, 735]},
+  {"kind": "low_wall", "street": "Bruchstraße", "side": 1, "start": [535, 633], "end": [537, 650]},
+  {"kind": "hedge", "street": "Bruchstraße", "side": 1, "start": [538, 654], "end": [539, 667]},
+  {"kind": "mesh", "street": "Bruchstraße", "side": -1, "start": [538, 654], "end": [541, 682]},
+  {"kind": "hedge", "street": "Bruchstraße", "side": -1, "start": [422, 785], "end": [417, 797]},
+  {"kind": "white", "street": "Bruchstraße", "side": -1, "start": [408, 820], "end": [402, 833]},
+  {"kind": "fence", "street": "Heerener Straße", "side": 1, "start": [858, 646], "end": [828, 642]},
+  {"kind": "hedge", "street": "Heerener Straße", "side": -1, "start": [884, 650], "end": [866, 647]},
+  {"kind": "hedge", "street": "Heerener Straße", "side": 1, "start": [736, 572], "end": [692, 569]},
+  {"kind": "hedge", "street": "Heerener Straße", "side": -1, "start": [740, 573], "end": [755, 584]},
+  {"kind": "hedge", "street": "Heerener Straße", "side": -1, "start": [761, 591], "end": [774, 613]},
+  {"kind": "low_wall", "street": "Heerener Straße", "side": 1, "start": [764, 597], "end": [772, 608]},
+  {"kind": "hedge", "street": "Heerener Straße", "side": 1, "start": [808, 640], "end": [826, 642]},
+  {"kind": "pipe_rail", "street": "Heerener Straße", "side": 1, "start": [799, 636], "end": [806, 639]},
+  {"kind": "low_wall", "street": "Mühlhauser Berg", "side": 1, "start": [930, 653], "end": [905, 651]},
+  {"kind": "hedge", "street": "Mühlhauser Berg", "side": -1, "start": [947, 655], "end": [933, 653]},
+  {"kind": "fence", "street": "Mühlhauser Berg", "side": 1, "start": [1014, 629], "end": [989, 650]}
+ ],
  "poles": [
-  {"street": "Werler Straße", "side": -1, "start": [1479, 1388], "end": [1905, 1358.4], "every": 44},
+  {"street": "Werler Straße", "side": -1, "start": [1452, 1390], "end": [1905, 1358.4], "at": [1454, 1483, 1514, 1545, 1577, 1608, 1645, 1676, 1713, 1742, 1776, 1795, 1828, 1860, 1891]},
   {"street": "Werler Straße", "side": -1, "start": [1925, 1356.8], "end": [2145, 1341], "every": 44}
  ],
+ "single": [["wooden_pole", 17, 1305], ["wooden_pole", 44, 1288], ["wooden_pole", 1016, 638], ["wooden_pole", 1884, 927]],
+ "traffic": {
+  "limit70": [[228, 1469], [222, 1486], [457, 1447], [558, 1461], [921, 1419], [1006, 1431], [1236, 1396], [1267, 1416], [1426, 1380], [1473, 1397], [1868, 338]],
+  "limit50": [[56, 1450]],
+  "limit30": [[136, 896]],
+  "no_stopping": [[521, 710], [809, 659]],
+  "children": [[282, 933]],
+  "walkers": [[777, 629], [849, 637]],
+  "right_first": [[691, 558], [946, 646], [1025, 612]],
+  "stop_sign": [[1448, 1382]],
+  "priority": [[511, 1450], [940, 1411], [973, 1433], [1293, 1408], [1360, 1386], [1665, 1365], [1674, 1376], [1868, 1347], [1952, 1364]]
+ },
+ "lights": [[49.8, 1502, 0], [34.5, 1484.5, 1], [61.5, 1496, 1]],
  "signs": [
   {"at": [902, 656], "names": ["<Bundesstraße", "<Lünern"]},
+  {"at": [1873, 335], "names": ["<Mühlhausen"]},
   {"at": [776.8, 981], "names": ["Bundesstraße>"]}
  ]
 }

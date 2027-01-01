@@ -116,6 +116,8 @@ const PATTERNS = 95_760
 /** Asphalt and the slabs of pavements without snow. */
 export const ASPHALT = ['#67656d', '#6f6d75', '#eeeae0', '#5a5861', '#7b7982']
 export const SLABS = ['#b7b2a8', '#c5c0b6', '#98938a']
+/** Asphalt of pavements, paler than the street. */
+export const TAR = ['#85828a', '#918e95', '#79767e']
 /** Which tone of the slabs a pixel of the art has: laid in rows, with dark joints. */
 export function slabAt(X: number, Y: number) {
   const row = Math.floor(Y / 9),
@@ -178,6 +180,8 @@ export interface Building {
   upper?: string
   /** What the gable above the eaves is made of, if it is not the wall below. */
   gable?: string
+  /** The colour of a balcony on the first floor. */
+  balcony?: string
   roof: string
   shape: string
   ridge: string
@@ -303,6 +307,10 @@ export interface World {
   fieldWays?: Point[][]
   /** Country roads with a white line along each edge and none in the middle. */
   edged?: Point[][]
+  /** Streets with pavements of asphalt: metres from the middle to their outer edge, and the line. */
+  tarred?: [number, Point[]][]
+  /** White lines: from, to, half the width, and the length of a dash or 0. */
+  marks?: [number, number, number, number, number, number][]
   streets: Record<string, Point[][]>
   /** Buildings with a name, such as the fire station; the point is below their front. */
   places: { name: string; x: number; y: number }[]
@@ -873,6 +881,13 @@ export class GameMap {
       20
     )
   }
+  /** Is the pavement here made of asphalt, not of slabs? */
+  tarred(x: number, y: number) {
+    return (this.world.tarred ?? []).some(([half, line]) => {
+      const r = half * M
+      return GameMap.along(this.near([line], x, y, 0, 0, r), x, y)[0] < r
+    })
+  }
   height(x: number, y: number) {
     // Metres above the sea; one value every four metres.
     const W = this.W / 4 + 1,
@@ -1182,6 +1197,7 @@ export class GameMap {
         win ? ['#7f8a9e', '#8a95a9', '#f4f7fb', '#a9b6c8', '#707b90'] : ASPHALT,
       ),
       sl = list(win ? ['#d6e0ec', '#e6eef7', '#b3c0d2'] : SLABS),
+      tar = list(TAR),
       kerb = list(win ? ['#eef4fb', '#9fb0c6'] : ['#d5d1c7', '#8b877f'])
     const co = list(
       win
@@ -1214,7 +1230,28 @@ export class GameMap {
     const rails = this.near(this.world.rails, ox, oy, span, span, 30),
       main = this.near(this.world.mainRoads, ox, oy, span, span, 60),
       through = this.near(this.world.throughRoads, ox, oy, span, span, 60),
-      edged = this.near(this.world.edged ?? [], ox, oy, span, span, 60)
+      edged = this.near(this.world.edged ?? [], ox, oy, span, span, 60),
+      tarred = (this.world.tarred ?? [])
+        .map(
+          ([half, line]) =>
+            [
+              half * M,
+              this.near([line], ox, oy, span, span, half * M),
+            ] as const,
+        )
+        .filter(([, line]) => line.length),
+      marks = (this.world.marks ?? [])
+        .map(([a, b, u, v, half, dash]) => {
+          const long = Math.hypot(u - a, v - b)
+          return [a * M, b * M, (u - a) / long, (v - b) / long, long * M, half * M, dash * M] // prettier-ignore
+        })
+        .filter(
+          ([a, b, , , long]) =>
+            a > ox - long &&
+            a < ox + span + long &&
+            b > oy - long &&
+            b < oy + span + long,
+        )
     const streams = this.near(
       this.world.streams.map((s) => s[1]),
       ox,
@@ -1438,6 +1475,18 @@ export class GameMap {
             if (Math.abs(m) < 14 && Math.abs(n) < (wide * M) / 2 - 2)
               k = ((n % 8) + 8) % 8 < 4 && h > 0.05 ? as[2] : as[0]
           }
+          for (const [a, b, u, v, long, half, dash] of marks) {
+            const m = (x - a) * u + (y - b) * v,
+              n = (y - b) * u - (x - a) * v
+            if (
+              m >= 0 &&
+              m <= long &&
+              Math.abs(n) <= half &&
+              (!dash || m % (dash * 1.5) < dash) &&
+              h > 0.06
+            )
+              k = as[2]
+          }
           // A line on the right-hand lane, where the traffic waits.
           for (const [a, b, u, v, wide] of lights) {
             const m = (x - a * M) * u + (y - b * M) * v,
@@ -1474,6 +1523,18 @@ export class GameMap {
                     ? sl[0]
                     : kerb[0]
         }
+        if (
+          !k &&
+          e < 0 &&
+          !win &&
+          tarred.some(([half, line]) => GameMap.along(line, x, y)[0] < half)
+        )
+          k =
+            e > -0.8
+              ? sl[2]
+              : tar[
+                  h < 0.07 ? 1 : h > 0.93 || noise(x, y, 40, 61) > 0.72 ? 2 : 0
+                ]
         if (!k && e < 0) k = sl[e > -0.8 ? 2 : slabAt(X, Y)]
         if (!k && s < 0) {
           if (w < 0)
