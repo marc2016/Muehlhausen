@@ -29,6 +29,7 @@ from shapely.geometry import LineString, Point, shape
 from shapely.ops import substring, unary_union
 
 from area import HEIGHT, OLD_EAST, VILLAGE, WIDTH, to_tiles
+from avenues import line_up
 from closures import close
 from loop import clear, gates_of, lay, uncover
 from signs import off_the_street
@@ -2147,6 +2148,18 @@ def build():
     gates = [g for name in STATIONS for g in station(name)["gates"]] + gates_of(new, [(g, ROADS[p["class"]][1]) for g, p in roads if surface_of(p) == "asphalt"])
     uncover(gates, things)
     rails.append((LineString(new), {"subtype": "rail"}))
+    solid = shapely.STRtree([shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]).buffer(1) for b in buildings]
+                            + [LineString(line).buffer(0.8) for _, line in barriers] + [LineString(t).buffer(7) for t in tracks]
+                            + [shapely.box(min(d[0], d[2]), min(d[1], d[3]), max(d[0], d[2]), max(d[1], d[3])).buffer(9) for d in decks]
+                            + [Point(x, y).buffer(4) for g in gates for x, y in (g[:2], g[4:6])])
+
+    def free(x, y):
+        """Whether a tree of an avenue may stand here: beside all ways, water, houses and the railway."""
+        if not (1 <= x < WIDTH - 1 and 1 <= y < HEIGHT - 1) or taken[int(y), int(x)] or ground[int(y - 0.1), int(x)] in ROAD:
+            return False
+        return (edges[int(y), int(x)] > 128 + 10).all() and slabs[int(y), int(x)] > 128 + 6 and not len(solid.query(Point(x, y), "intersects"))
+
+    edged = line_up(roads, lambda name: max(ROADS[p["class"]][1] for _, p in roads if p.get("name") == name and p["class"] == "tertiary"), free, things)
     closures, works, guards = close(edges, slabs, roads, things, barriers, gullies, covers)
     closures.append(east()["closure"])
     works = sorted(works + east()["works"], key=lambda t: (t[2], t[1]))
@@ -2160,7 +2173,7 @@ def build():
         "start": {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "loop": loop, "railBridges": bridges, "platforms": decks, "gates": gates,
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
-        "mainRoads": main, "throughRoads": through, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]],
+        "mainRoads": main, "throughRoads": through, "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]],
         "jetties": east()["jetties"], "slipways": [east()["slipway"]], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things, "animals": animals,
         "closures": closures, "works": works, "guards": guards,
     }
