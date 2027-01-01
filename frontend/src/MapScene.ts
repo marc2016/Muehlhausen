@@ -218,6 +218,7 @@ import type { Vehicle } from './vehicles/parked'
 import { slopeAt } from './vehicles/sled'
 import { SnowCaps } from './vehicles/snowcaps'
 import { type Pocket, POCKETS, unpacked } from './vehicles/pocket'
+import { groupOf } from './vehicles/groups'
 import { type Kind, KINDS } from './vehicles/kinds'
 import { Wakes } from './vehicles/wake'
 import type { MotorhomeKind } from './vehicles/motorhomes'
@@ -3854,10 +3855,12 @@ export class MapScene extends Scene {
 
   /** Tells the others where the player is and what they do; `now` does not wait. */
   private tellOthers(now = false) {
+    const { driven } = this.fleet
     this.online?.send(
       {
         ...this.man,
         ride: this.fleet.ride,
+        drives: driven ? groupOf(driven.kind) : undefined,
         gear: this.gearSeen,
         camp: this.camping.own,
         pose: this.doing ?? this.pastime.pose,

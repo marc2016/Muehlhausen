@@ -1,7 +1,8 @@
 import { ofYear, SEASONS } from '../map/art'
 import { VillageClock } from '../map/calendar'
 import { api, type Overview } from './api'
-import { count, date, fill, h, moment } from './dom'
+import { columns } from './charts'
+import { card, count, date, fill, h, moment } from './dom'
 import type { Page } from './main'
 
 const REFRESH = 30_000
@@ -71,52 +72,19 @@ const number = (label: string, value: number, more: string) =>
   )
 
 function chart(days: Overview['days']) {
-  const most = Math.max(4, ...days.map((day) => day.accounts)),
-    all = days.reduce((sum, day) => sum + day.accounts, 0),
-    text = (day: Overview['days'][number]) =>
-      `${date(`${day.day}T12:00`)}: ${count(day.accounts, 'neues Konto', 'neue Konten')}`,
-    tip = h('p', { className: 'tip', 'aria-live': 'polite' }),
-    rest = `${count(all, 'neues Konto', 'neue Konten')} in 30 Tagen`
-  tip.textContent = rest
-  const bars = h('div', { className: 'bars', 'aria-hidden': 'true' })
-  for (const day of days) {
-    const bar = h('i', {})
-    bar.style.height = `${(day.accounts / most) * 100}%`
-    const slot = h('span', {}, bar)
-    slot.onpointerenter = slot.onpointerdown = () =>
-      (tip.textContent = text(day))
-    bars.append(slot)
-  }
-  bars.onpointerleave = () => (tip.textContent = rest)
-  return h(
-    'section',
-    { className: 'card' },
-    h('h2', {}, 'Neue Konten'),
-    tip,
-    h(
-      'div',
-      { className: 'plot' },
-      h('small', { className: 'top' }, String(most)),
-      bars,
-    ),
-    h(
-      'div',
-      { className: 'axis' },
-      h('small', {}, date(`${days[0].day}T12:00`)),
-      h('small', {}, 'heute'),
-    ),
-    h(
-      'details',
-      {},
-      h('summary', {}, 'Als Liste'),
-      h(
-        'ul',
-        {},
-        ...days
-          .filter((day) => day.accounts)
-          .reverse()
-          .map((day) => h('li', {}, text(day))),
-      ),
+  const all = days.reduce((sum, day) => sum + day.accounts, 0)
+  return card(
+    'Neue Konten',
+    ...columns(
+      days.map((day) => ({
+        name: date(`${day.day}T12:00`),
+        value: day.accounts,
+      })),
+      {
+        rest: `${count(all, 'neues Konto', 'neue Konten')} in 30 Tagen`,
+        text: (n) => count(n, 'neues Konto', 'neue Konten'),
+        last: 'heute',
+      },
     ),
   )
 }
