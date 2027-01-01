@@ -175,17 +175,21 @@ function fallen(season: SeasonName, down: boolean): Big {
     long = whole.h + 7,
     wide = whole.w,
     [c, g] = mk(down ? wide : long, down ? long : wide)
-  g.imageSmoothingEnabled = false
-  g.save()
-  if (down) {
-    g.translate(wide, long)
-    g.rotate(Math.PI)
-  } else {
-    g.translate(long, 0)
-    g.rotate(Math.PI / 2)
-  }
-  put(g, whole, 0, 0)
-  g.restore()
+  // Turned pixel by pixel: the helpers that draw the wide view cannot rotate.
+  const { width, height } = whole,
+    from = whole.getContext('2d')!.getImageData(0, 0, width, height).data,
+    to = g.createImageData(c.width, c.height)
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const at = down
+        ? (c.height - 1 - y) * c.width + c.width - 1 - x
+        : x * c.width + c.width - 1 - y
+      to.data.set(
+        from.subarray((y * width + x) * 4, (y * width + x) * 4 + 4),
+        at * 4,
+      )
+    }
+  g.putImageData(to, 0, 0)
   // The torn-out roots with the earth on them
   const [x, y] = down ? [wide / 2, 7] : [7, wide / 2]
   for (let i = 0; i < 13; i++) {

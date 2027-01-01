@@ -1791,7 +1791,7 @@ function crest(g: Ctx, p: Look, d: number, Y: number) {
   }
 }
 
-function glasses(g: Ctx, p: Look, d: number, Y: number) {
+function glasses(g: Ctx, p: Look, d: number, Y: number, shut = false) {
   if (!p.glasses) return
   if (p.glasses === 'patch') {
     // The band runs across the head, over the eye on the right of the picture.
@@ -1809,6 +1809,10 @@ function glasses(g: Ctx, p: Look, d: number, Y: number) {
     return
   }
   if (d === 3) return
+  const pupil = (x: number) =>
+    shut
+      ? R(g, X + x - 1, Y + 9, 2, 0.5, INK)
+      : R(g, X + x - 0.5, Y + 7.5, 1, 2.5, INK)
   if (p.glasses === 'hearts') {
     const heart = (x: number, w: number) => {
       R(g, X + x, Y + 6.5, w, 2, '#e8407a')
@@ -1838,7 +1842,7 @@ function glasses(g: Ctx, p: Look, d: number, Y: number) {
         }
         const e = thick ? 1 : 0.5
         R(g, X + x + e, Y + 6 + e, w - 2 * e, 5 - 2 * e, '#eef8fb')
-        R(g, X + x + (w - 1) / 2, Y + 7.5, 1, 2.5, INK)
+        pupil(x + w / 2)
       }
     if (d === 0) {
       lens(4, 4)
@@ -1855,7 +1859,7 @@ function glasses(g: Ctx, p: Look, d: number, Y: number) {
     if (p.glasses === 'dark') R(g, X + x + 0.5, Y + 7, 1, 0.5, '#8a8fb0')
     else {
       R(g, X + x + 0.5, Y + 7, w - 1, 3, '#d8f0f8')
-      R(g, X + x + (w - 1) / 2, Y + 7.5, 1, 2.5, INK)
+      pupil(x + w / 2)
     }
   }
   if (d === 0) {
@@ -2178,6 +2182,8 @@ export function person(
   f: number,
   sitting = false,
   large = false,
+  /** Seen from the front: closed eyes, and arms that hold something before the chest. */
+  { shut = false, bent = false } = {},
 ) {
   const high =
       (p.hat
@@ -2234,6 +2240,10 @@ export function person(
         R(g, X + a, Y + 12, 2.5, 3, hand)
         continue
       }
+      if (bent) {
+        R(g, X + a, Y + 14, 2, 4, p.shirt)
+        continue
+      }
       R(g, X + a, Y + 14, 2, 7 + k, hand)
       R(g, X + a, Y + 14, 2, sleeve === 3 ? 3 : 5 + k, p.shirt)
     }
@@ -2248,11 +2258,11 @@ export function person(
   R(g, X + 4, Y + 1, 5, 1, shaved ? mix(p.skin, '#ffffff', 0.35) : p.hl)
   locks(g, p, d, Y)
   if (d === 0) {
-    R(g, X + 6, Y + 7, 1, 3, INK)
-    R(g, X + 10, Y + 7, 1, 3, INK)
+    if (shut) for (const x of [5.5, 9.5]) R(g, X + x, Y + 9, 2, 0.5, INK)
+    else for (const x of [6, 10]) R(g, X + x, Y + 7, 1, 3, INK)
     R(g, X + 4, Y + 10, 2, 1, '#ef9a80')
     R(g, X + 11, Y + 10, 2, 1, '#ef9a80')
-    eyesAndBeard(g, p, false, Y)
+    eyesAndBeard(g, shut ? { ...p, eyes: undefined } : p, false, Y)
   } else if (side) {
     R(g, X + 11, Y + 7, 1, 3, INK)
     R(g, X + 14, Y + 9, 1, 1, p.skin)
@@ -2284,12 +2294,11 @@ export function person(
   if (p.top !== 'overall' && !thick)
     R(g, X + (side ? 4 : 3), Y + 20.5, side ? 9 : 11, 0.5, '#3a2a20')
   if (d === 0) {
-    R(g, X + 6.5, Y + 7, 0.5, 0.5, '#fff')
-    R(g, X + 10.5, Y + 7, 0.5, 0.5, '#fff')
+    if (!shut) for (const x of [6.5, 10.5]) R(g, X + x, Y + 7, 0.5, 0.5, '#fff')
     R(g, X + 8, Y + 9.5, 1.5, 0.5, 'rgba(150,60,30,.5)')
     mouth(g, p, Y)
   }
-  glasses(g, p, d, Y)
+  glasses(g, p, d, Y, shut)
   const drawing = p.child ? small(c, side, high, Y, sitting) : c
   let o = outline(large ? drawing : reduced(drawing, side, high, Y, 0, p.child))
   if (d === 1) {
