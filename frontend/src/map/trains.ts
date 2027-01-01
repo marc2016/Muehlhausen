@@ -503,6 +503,7 @@ export class Trains {
 
   /** The lines that take people along. `time` tells the seconds as for `update`. */
   lines(time: () => number): Route[] {
+    let name = 0
     return this.halts.flatMap((halts, line): Route[] => {
       const track = this.tracks[TIMETABLE[line].track]
       if (!halts.length || !track.round) return []
@@ -516,8 +517,10 @@ export class Trains {
           const [x, y] = track.point(at)
           return { x, y }
         }
+      name++
       return [
         {
+          name: `${name}`,
           stops: halts.map(({ name, head }) => ({
             name,
             ...spot(head - half),

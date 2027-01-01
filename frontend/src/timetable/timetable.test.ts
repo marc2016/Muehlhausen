@@ -4,8 +4,8 @@ import { expect, test } from 'vitest'
 
 import { type GameMap, M, type World } from '../map/map'
 import { PERIOD, STAND, Trains } from '../map/trains'
-import type { Spot } from './lines'
-import { exact, roughly } from './panel'
+import type { Line, Spot } from './lines'
+import { byName, exact, roughly, wayOf } from './panel'
 import { partOf, plain, planOf, shifted, WIDE } from './plan'
 
 const world = JSON.parse(readFileSync('public/map/world.json', 'utf8')) as World
@@ -101,4 +101,26 @@ test('trains are told exactly, buses roughly', () => {
     '1 min',
     '3 min',
   ])
+})
+
+test('both directions of a bus line belong together and tell where they go', () => {
+  const line = (name: string, stops: string[], towards?: string) =>
+      ({
+        name,
+        towards,
+        stops: stops.map((stop) => ({ name: stop, x: 0, y: 0 })),
+      }) as Line,
+    there = line('1', ['A', 'B', 'C']),
+    back = line('1', ['A', 'C', 'B']),
+    far = line('2', ['A'], 'Uelzen')
+  expect(byName([there, back, far])).toEqual([
+    ['1', [there, back]],
+    ['2', [far]],
+  ])
+  expect([there, back].map((one) => wayOf(one, [there, back]))).toEqual([
+    'über B',
+    'über C',
+  ])
+  expect(wayOf(far, [far])).toBe('nach Uelzen')
+  expect(wayOf(there, [there])).toBe('Rundfahrt')
 })

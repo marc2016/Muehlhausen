@@ -46,6 +46,24 @@ export const exact = (seconds: number) => {
 export const roughly = (seconds: number) =>
   seconds < 45 ? 'gleich' : `${Math.round(seconds / 60)} min`
 
+/** The directions of each line by its name, in their order. */
+export function byName(lines: Line[]): [string, Line[]][] {
+  const all = new Map<string, Line[]>()
+  for (const line of lines)
+    all.set(line.name, [...(all.get(line.name) ?? []), line])
+  return [...all]
+}
+
+/** How a direction is told from the others of its line. */
+export function wayOf(line: Line, others: Line[]): string {
+  if (line.towards) return `nach ${line.towards}`
+  // The first stop that comes at another time in the other direction.
+  const stop = line.stops.find(({ name }, i) =>
+    others.some((other) => other !== line && other.stops[i]?.name !== name),
+  )
+  return stop ? `über ${stop.name}` : 'Rundfahrt'
+}
+
 /** The sign of a line. */
 function chip(text: string, n: number) {
   const made = el('b', 'timetable-chip', text)
@@ -127,6 +145,7 @@ export function createTimetable(village: Timetables): () => void {
   let leave = () => {},
     timer = 0,
     tab = 0,
+    way = 0,
     update = () => {}
 
   const metres = (to: Spot) => {
@@ -144,6 +163,39 @@ export function createTimetable(village: Timetables): () => void {
       }
       return b
     }
+
+  /** A row of buttons of which one is pressed. */
+  const choice = (
+    label: string,
+    all: { name: string; icon: string }[],
+    now: number,
+    choose: (n: number) => void,
+  ) => {
+    const row = el('div', 'timetable-tabs')
+    row.setAttribute('role', 'group')
+    row.setAttribute('aria-label', label)
+    row.append(
+      ...all.map(({ name, icon }, i) => {
+        const b = el('button')
+        b.type = 'button'
+        b.dataset.icon = icon
+        b.append(el('span', '', name))
+        b.setAttribute('aria-pressed', `${i === now}`)
+        b.onclick = () => {
+          choose(i)
+          fill()
+          panel.scrollTop = 0
+          panel
+            .querySelector<HTMLElement>(
+              `[aria-label='${label}'] [aria-pressed=true]`,
+            )
+            ?.focus({ preventScroll: true })
+        }
+        return b
+      }),
+    )
+    return row
+  }
 
   /** All stations, the nearest first, with their next trains. */
   const showTrains = (lines: Line[]) => {
@@ -177,7 +229,7 @@ export function createTimetable(village: Timetables): () => void {
               (one) => one.name,
             )
           row.append(
-            chip(`${n + 1}`, n),
+            chip(lines[n].name, n),
             el('span', 'timetable-to', after.join(', ')),
             time,
           )
@@ -222,9 +274,10 @@ export function createTimetable(village: Timetables): () => void {
     }
   }
 
-  /** One direction of the buses with its stops in order. */
-  const showBus = (line: Line, n: number) => {
-    const plan = planOf([line]),
+  /** One direction of a bus line with its stops in order. */
+  const showBus = (ways: Line[], n: number) => {
+    const line = ways[way % ways.length],
+      plan = planOf([line]),
       [picture, move] = draw(plan, n, true),
       list = el('ol'),
       far = line.stops.map(metres),
@@ -249,6 +302,15 @@ export function createTimetable(village: Timetables): () => void {
         return time
       })
     list.style.setProperty('--line', colour(n))
+    if (ways.length > 1)
+      panel.append(
+        choice(
+          'Richtung',
+          ways.map((one) => ({ name: wayOf(one, ways), icon: 'direction' })),
+          way % ways.length,
+          (i) => (way = i),
+        ),
+      )
     panel.append(
       picture,
       el('p', '', 'An diesen Haltestellen kannst du einsteigen:'),
@@ -279,33 +341,17 @@ export function createTimetable(village: Timetables): () => void {
         ...(trains.length
           ? [{ name: 'Züge', icon: 'train', show: () => showTrains(trains) }]
           : []),
-        ...village.buses().map((line, n) => ({
-          name: `Bus ${n + 1}`,
+        ...byName(village.buses()).map(([name, ways], n) => ({
+          name: `Bus ${name}`,
           icon: 'bus',
-          show: () => showBus(line, n + 1),
+          show: () => showBus(ways, n + 1),
         })),
       ]
     tab = Math.min(tab, Math.max(0, views.length - 1))
-    const tabs = el('div', 'timetable-tabs')
-    tabs.setAttribute('role', 'group')
-    tabs.setAttribute('aria-label', 'Was fährt?')
-    tabs.append(
-      ...views.map(({ name, icon }, i) => {
-        const b = el('button', '', name)
-        b.type = 'button'
-        b.dataset.icon = icon
-        b.setAttribute('aria-pressed', `${i === tab}`)
-        b.onclick = () => {
-          tab = i
-          fill()
-          panel.scrollTop = 0
-          panel
-            .querySelector<HTMLElement>('[aria-pressed=true]')
-            ?.focus({ preventScroll: true })
-        }
-        return b
-      }),
-    )
+    const tabs = choice('Was fährt?', views, tab, (i) => {
+      tab = i
+      way = 0
+    })
     panel.replaceChildren(tabs)
     update = () => {}
     if (views.length) update = views[tab].show()

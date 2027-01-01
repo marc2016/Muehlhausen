@@ -689,6 +689,11 @@ body:has(.play-ask:not([hidden])) .notice {
   border: 2px solid #8a4b20;
 }
 
+.timetable-tabs span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .timetable-tabs button[aria-pressed='true'] {
   color: #fff6dc;
   background: #8a4b20;

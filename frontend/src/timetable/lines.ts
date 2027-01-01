@@ -22,6 +22,10 @@ export interface Moment {
 
 /** A closed line on which players can ride along. */
 export interface Line {
+  /** What it is called; both directions of a line have the same name. */
+  name: string
+  /** Where it goes, if that is known; otherwise its stops tell. */
+  towards?: string
   stops: Stop[]
   /** The way from each stop to the next one, and from the last to the first. */
   legs: Spot[][]

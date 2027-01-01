@@ -253,6 +253,7 @@ export class Buses {
         ahead = (i: number, to: number) => (to - at[i] + long) % long,
         next = (i: number) => (i + 1) % list.length
       return {
+        name: '1',
         stops: list.map(({ stop }) => stop),
         legs: list.map(({ edge, front }, i) => {
           const { edge: end, front: to } = list[next(i)],

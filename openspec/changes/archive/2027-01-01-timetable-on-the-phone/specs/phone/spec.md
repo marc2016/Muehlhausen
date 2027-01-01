@@ -2,7 +2,7 @@
 
 ### Requirement: An app shows the timetables
 
-The phone SHALL have an app "Fahrplan" that shows the lines on which players can ride along as a simple diagram, with every stop and the trains or buses on their way. Lines, stops and times SHALL follow from the timetable and the map. For each station it SHALL tell the next trains, where they go and when they leave; for each direction of the buses it SHALL list the stops in order and about when the next bus is there. A button beside each stop SHALL lead the player there.
+The phone SHALL have an app "Fahrplan" that shows the lines on which players can ride along as a simple diagram, with every stop and the trains or buses on their way. Lines, stops and times SHALL follow from the timetable and the map. For each station it SHALL tell the next trains, where they go and when they leave; for each bus line, in the direction that the player chooses, it SHALL list the stops in order and about when the next bus is there. A button beside each stop SHALL lead the player there.
 
 #### Scenario: Next train
 
