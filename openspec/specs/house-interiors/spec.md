@@ -22,7 +22,7 @@ The player SHALL enter a house by walking into its front door, without a further
 - **THEN** the player stays outside
 
 ### Requirement: Homes are open, other buildings are closed
-Every house with a visible front door SHALL be open to the player. The cow barn of the dairy farm and both station buildings SHALL be open, too. Garages, other barns, halls and other named public buildings SHALL stay closed.
+Every house with a visible front door SHALL be open to the player. Barns with a gate at the front, the cow barn of the dairy farm, both station buildings, the fire station and the Philipp-Nicolai-Haus SHALL be open, too. Garages, halls and other named public buildings SHALL stay closed.
 
 #### Scenario: Walk against a garage
 - **WHEN** the player walks against the gate of a garage
@@ -32,6 +32,10 @@ Every house with a visible front door SHALL be open to the player. The cow barn 
 - **WHEN** the player walks into the open gate of the cow barn
 - **THEN** the inside of the barn appears, with the player in the alley between the cows
 
+#### Scenario: Visit the fire station
+- **WHEN** the player walks into the fire station
+- **THEN** the inside appears with a fire engine and lockers, and the storey above can be reached
+
 ### Requirement: Interiors are made up
 The inside of a house SHALL be invented and SHALL NOT show names or other details of the people who live there in reality.
 
@@ -40,7 +44,7 @@ The inside of a house SHALL be invented and SHALL NOT show names or other detail
 - **THEN** nothing there names or describes real residents
 
 ### Requirement: Every home has its own rooms
-A home SHALL have a kitchen, a bedroom and, when the house is large enough, further rooms, all furnished. Homes SHALL differ from each other, and a home SHALL look the same on every visit.
+A home SHALL have a kitchen, a bedroom and, when the house is large enough, further rooms, all furnished. Homes with children SHALL have children's rooms. Rooms SHALL differ in furniture, colours and small details, also between homes, and a home SHALL look the same on every visit.
 
 #### Scenario: Visit a house twice
 - **WHEN** a player leaves a house and enters it again
@@ -79,3 +83,25 @@ Every home SHALL have invented residents who are the same on every visit. Those 
 #### Scenario: Pet the dog
 - **WHEN** the player stands next to the dog of the house and presses the button
 - **THEN** the dog is happy about it
+
+### Requirement: Houses have several storeys
+A home SHALL have as many full storeys inside as it shows outside. Most homes SHALL have a cellar, and most homes with a pitched roof rooms below it. The player SHALL change the storey by walking into the stairs, without a key or a button, and the game SHALL name the storey reached.
+
+#### Scenario: Go down to the cellar
+- **WHEN** the player walks into the stairs that lead down
+- **THEN** the cellar appears, the player stands beside its stairs, and the game says that this is the cellar
+
+#### Scenario: Keep walking on arrival
+- **WHEN** the player still holds the direction after changing the storey
+- **THEN** the player stays on the storey reached
+
+#### Scenario: Leave from upstairs
+- **WHEN** the player is on an upper storey
+- **THEN** the front door can be reached over the stairs
+
+### Requirement: Residents use all storeys
+Residents SHALL be on any storey of their home and SHALL take the stairs between them. Only those on the storey of the player SHALL be seen and greet.
+
+#### Scenario: Look for the sleepers
+- **WHEN** the player enters a home with an upper storey at three in the morning
+- **THEN** the residents sleep in the rooms where their beds are, which can be upstairs
