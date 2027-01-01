@@ -128,6 +128,8 @@ export interface Surroundings {
   release(caught: boolean): void
   /** Eats what is in hand. */
   eat(food: Food): void
+  /** Is this the player's lucky day? */
+  lucky(): boolean
   /** Puts a worm on the hook, if there is one. */
   bait(): boolean
   /** How many rockets are in the bag. */
@@ -172,6 +174,8 @@ const FUSE = 0.8
 const FORM = 0.4
 /** With a worm on the hook, only this part of the time passes. */
 const BAIT = 0.4
+/** On a lucky day they bite so much sooner, and there are no boots. */
+const LUCK = 0.5
 /** The same where a fish swims next to the float. */
 const NEARBY = 0.6
 /** How often there is a boot on the hook instead of the fish. */
@@ -575,7 +579,9 @@ export class Gear {
     const { what, near } = this.around.lure(float)
     this.prey = what
     this.wait =
-      (3 + this.random() * 6) * (this.baited ? BAIT : near ? NEARBY : 1)
+      (3 + this.random() * 6) *
+      (this.baited ? BAIT : near ? NEARBY : 1) *
+      (this.around.lucky() ? LUCK : 1)
   }
 
   private fish(man: Place) {
@@ -596,7 +602,7 @@ export class Gear {
   private pull() {
     const { around, biting } = this
     if (!biting) return this.stop()
-    const boot = this.random() > 1 - BOOTS,
+    const boot = this.random() > 1 - BOOTS && !around.lucky(),
       fish = boot ? 'boot' : this.prey
     if (!boot) around.release(true)
     this.stop()

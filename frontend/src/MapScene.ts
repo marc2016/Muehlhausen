@@ -59,6 +59,7 @@ import {
 } from './gear/effects'
 import { carrying, FEET, icon, tipOf } from './gear/look'
 import { copy, SHOWN } from './gear/panel'
+import { isFood, SNACKS } from './play/pantry'
 import { runApp } from './phone/apps'
 import { news } from './phone/news'
 import { addHandy } from './phone/quick'
@@ -73,6 +74,7 @@ import { Jobs } from './jobs/jobs'
 import type { Village } from './jobs/places'
 import { parcels } from './jobs/parcels'
 import { police } from './jobs/police'
+import { repairs } from './jobs/repairs'
 import {
   wintry,
   type Canvas,
@@ -131,7 +133,9 @@ import { Treasures } from './marks/treasures'
 import { heapItem, MarksView } from './marks/view'
 import { Creature } from './map/creatures'
 import { Passer } from './map/passers'
-import { dayOf } from './map/routine'
+import { recall, remember } from './storage'
+import { Crafts, type Worker } from './crafts/crews'
+import { dayOf, free as holiday } from './map/routine'
 import { Courier, Post } from './map/post'
 import { pose } from './map/poses'
 import { depthAt, SLOW, sunkOf, swimmer } from './map/swim'
@@ -204,6 +208,7 @@ import { ChristmasEve } from './christmas/eve'
 import { presentSpots, sleighPlace } from './christmas/places'
 import type { Vehicle } from './vehicles/parked'
 import { slopeAt } from './vehicles/sled'
+import { SnowCaps } from './vehicles/snowcaps'
 import { type Pocket, POCKETS, unpacked } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
 import { Wakes } from './vehicles/wake'
@@ -359,6 +364,9 @@ export class MapScene extends Scene {
   private traffic!: Traffic
   private buses!: Buses
   private post!: Post
+  private crafts!: Crafts
+  /** The day on which a chimney sweep has brought luck. */
+  private luckyDay = recall('luck')
   private loans!: Loans
   private calls!: Calls
   private sweeperCall!: SweeperCall
@@ -393,6 +401,8 @@ export class MapScene extends Scene {
   private heaps: Heap[] = []
   private readonly piles = new Map<object, Shown>()
   private fallen!: Fallen
+  /** The snow on the vehicles. */
+  private caps!: SnowCaps<Vehicle>
   private ears!: Ears
   private hud?: Hud
   private play!: Play
@@ -438,7 +448,7 @@ export class MapScene extends Scene {
   private camping!: Camping
   private brewing!: Brewing
   private gathering!: Gathering
-  /** The player in the brewery; meanwhile their place on the map is at its door. */
+  /** The player in the brewery or the pub; meanwhile their place on the map is at its door. */
   private inside: Walker | null = null
   /** The building with the brewery. */
   private barn?: Building
@@ -641,12 +651,13 @@ export class MapScene extends Scene {
         release: () => this.tools.saw.release(),
       },
       holding: () => this.gripping || held.brake,
+      lucky: () => this.lucky,
       bait: () => this.tools.bait(),
       lure: (at) => this.shoals.lure(at),
       release: (caught) => this.shoals.release(caught),
       bouquet: () => toNumbers(this.play.game.bouquet ?? []),
       eat: (food) => {
-        if (isBeer(food) && own.look.child)
+        if (isBeer(food) && own.look.child && food !== 'maltBeer')
           return this.play.say('Bier ist nur für Erwachsene.')
         const friend = isBeer(food) ? this.drinker : undefined
         if (!this.play.eat(food, friend)) return
@@ -931,9 +942,19 @@ export class MapScene extends Scene {
     this.employ()
     this.offerCalls()
     this.post = new Post(this.map, Math.random, this.life.air)
+    // The craftspeople go the same way, and get on with the post.
+    this.crafts = new Crafts(
+      this.map,
+      this.post.lane,
+      Math.random,
+      this.life.air,
+    )
+    this.post.deliveries.push(...this.crafts.crews)
     this.fleet.others = this.post
     this.life.visitors = this.post.couriers
     this.fallen = new Fallen(this.clock)
+    this.caps = new SnowCaps(this.clock)
+    this.fleet.snowOn = (v) => this.caps.level(v)
     this.residents = new Residents(
       this.map,
       this.play.doors,
@@ -1220,6 +1241,7 @@ export class MapScene extends Scene {
     this.ears.rail(this.trains, this.man, !!this.trip)
     this.ears.traffic(this.runners(), this.traffic.honks, this.man)
     this.ears.post(this.post.deliveries, this.man)
+    this.ears.work(this.crafts.workers, this.man)
     this.tellOthers()
     this.drawFigure(this.figure, own.look, this.man, this.gearSeen)
     this.fleet.wear(own.look)
@@ -1237,6 +1259,7 @@ export class MapScene extends Scene {
     this.follow()
     meter.mark('Übriges Spiel')
     this.workFields(time, Math.min(0.1, delta / 1000))
+    this.caps.update(this.fleet.all)
     this.fleet.draw(this.view, this.coarse, this.hidden !== undefined)
     // The pictures of the cars are drawn here when a train first comes into view.
     const trains = this.trains.view(this.view),
@@ -1255,6 +1278,7 @@ export class MapScene extends Scene {
         ...this.clearing.view(this.fleet.snowy),
         ...this.revellers.items(),
         ...this.post.view(this.view),
+        ...this.crafts.view(this.clock.real() / 1000, this.view),
         ...this.loans.view(this.man),
         ...this.shadows(),
       ],
@@ -1315,8 +1339,8 @@ export class MapScene extends Scene {
     for (const crew of this.crews) yield* crew.running()
     for (const who of this.post.out)
       // At the doors the engine is off.
-      if (who.name === 'van' && !who.walker)
-        yield { who, kind: 'parcelVan', x: who.x, y: who.y, speed: who.speed }
+      if (who.kind !== 'postBike' && !who.walker)
+        yield { who, kind: who.kind, x: who.x, y: who.y, speed: who.speed }
   }
 
   /** Everything the jobs of the vehicles need, and who has some. */
@@ -1352,6 +1376,7 @@ export class MapScene extends Scene {
     })
     this.jobs.add(fireBrigade(village))
     this.jobs.add(police(village))
+    this.jobs.add(repairs(village, () => this.crafts))
     this.jobs.add({
       name: 'sweeper',
       kinds: ['sweeper'],
@@ -1468,7 +1493,11 @@ export class MapScene extends Scene {
       this.view,
       life.day.cars,
       this.trains,
-      [...this.post.out, ...this.crews.flatMap(({ out }) => out)],
+      [
+        ...this.post.out,
+        ...this.crafts.holes(this.clock.real() / 1000),
+        ...this.crews.flatMap(({ out }) => out),
+      ],
     )
     this.calls.update(seconds, man, this.view)
     this.sweeperCall.update(man, this.view)
@@ -1792,10 +1821,16 @@ export class MapScene extends Scene {
   private runPost(seconds: number) {
     const { post, fleet, life, trains, man } = this,
       guests = [...this.walkers].filter(([id]) => !this.seated.has(id))
+    const now = this.clock.now()
+    this.crafts.update(
+      this.clock.real() / 1000,
+      holiday(now) ? 'free' : now.getUTCDay() === 6 ? 'saturday' : 'work',
+      (walls) => this.painter.repaint(walls),
+    )
     post.update(
       seconds,
       this.clock.real() / 1000,
-      this.clock.now().getUTCHours(),
+      now.getUTCHours(),
       this.view,
       {
         taken: (x, y) => fleet.taken(x, y),
@@ -1810,6 +1845,21 @@ export class MapScene extends Scene {
       },
     )
     life.traffic = [...post.out, ...this.traffic.pushing, ...fleet.sliding]
+  }
+
+  /** Whoever greets a chimney sweep has luck for the rest of the day. */
+  private get lucky() {
+    return this.luckyDay === this.date()
+  }
+  private date() {
+    return this.clock.now().toISOString().slice(0, 10)
+  }
+  private greet(sweep: Worker) {
+    this.luckyDay = this.date()
+    remember('luck', this.luckyDay)
+    sweep.tell(['Viel Glück heute!'], 4)
+    sound.effect('find')
+    this.play.say('Heute hast du Glück, zum Beispiel beim Angeln.')
   }
 
   /** The winter service is there only while snow lies. */
@@ -1935,8 +1985,7 @@ export class MapScene extends Scene {
     }
     for (const d of this.post.out)
       if (near(d)) {
-        const kind = d.name === 'van' ? 'parcelVan' : 'postBike'
-        prints.roll(d, d, tyresOf(kind, KINDS[kind])!)
+        prints.roll(d, d, tyresOf(d.kind, KINDS[d.kind])!)
       }
     for (const { vehicles } of this.crews)
       for (const { id, away, spot } of vehicles)
@@ -2781,6 +2830,15 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.pet(),
       })
+    if (!fleet.ridden && !this.lucky && free() !== 'B') {
+      const sweep = this.crafts.sweepNear(man)
+      if (sweep)
+        list.push({
+          label: 'Grüßen',
+          button: free(),
+          run: () => this.greet(sweep),
+        })
+    }
     if (horseDeeds.length > 1 && free() !== 'B')
       list.push({
         ...horseDeeds[1],
@@ -3735,6 +3793,7 @@ export class MapScene extends Scene {
       const { x, y } = guest.inside ?? guest
       if (
         !!guest.inside === !!this.inside &&
+        (!guest.inside || this.isNextTo(guest)) &&
         isBeer(heldOf(guest.gear?.held)) &&
         Math.hypot(x - at.x, y - at.y) < CHEERS
       )
@@ -3862,6 +3921,10 @@ export class MapScene extends Scene {
       this.hud!.help(
         'In der Brauerei: Brau an den Kesseln, dein Bier gärt in den Fässern. Was auf der Theke steht, ist für alle da.',
       )
+    if (door.building.pub)
+      this.hud!.help(
+        'In der Kneipe: Am Tresen gibt es etwas zu trinken und zu essen. Die Treppe links hinten führt hinunter zur Kegelbahn.',
+      )
     if (door.building.look === 'station')
       this.hud!.help(
         'Im Bahnhof: Die Tafel zeigt die nächsten Züge, am Schalter gibt es Auskunft. Hinaus geht es auf den Bahnsteig.',
@@ -3958,7 +4021,7 @@ export class MapScene extends Scene {
       yard: this.yard,
       station: this.timetable(),
       company: this.company(place),
-      tell: (text) => this.hud!.help(text),
+      tell: (text) => (text ? this.hud!.help(text) : this.hud!.hideHelp()),
     }
     this.names?.show([])
     this.scene.launch('house', visit)
@@ -3969,18 +4032,25 @@ export class MapScene extends Scene {
   private company(place: House | { home: Home }) {
     if (place.home) return null
     const { building, id, door, use } = place
-    if (use || building.brewery || building.shop || building.look) return null
+    const { brewery, pub, shop, look } = building
+    if (use || brewery || pub || shop || look) return null
     return this.life.company(this.man, id * 2 + door)
   }
 
-  /** What goes on in the brewery while the map sleeps. */
+  /** What goes on in the brewery and in the pub while the map sleeps. */
   private cellar(): Cellar {
     const { brewing, gathering } = this,
+      snack = () => {
+        const { device, pantry } = this.play.game
+        return device && isFood(device) && SNACKS[device] && pantry?.[device]
+          ? device
+          : null
+      },
       mug = () => {
-        const beer = gathering.inHand
-        return beer
+        const food = snack()
+        return food
           ? {
-              held: numberOf(beer),
+              held: numberOf(food),
               ...(this.gear.on && { on: true as const }),
             }
           : undefined
@@ -4011,7 +4081,7 @@ export class MapScene extends Scene {
       },
       company: () =>
         [...this.walkers].flatMap(([id, guest]) =>
-          guest.inside
+          guest.inside && this.isNextTo(guest)
             ? {
                 ...guest,
                 ...guest.inside,
@@ -4022,6 +4092,7 @@ export class MapScene extends Scene {
             : [],
         ),
       holds: () => gathering.inHand,
+      snack,
       drink: () => this.gear.use(this.man),
       beer: (at) => gathering.beer(at, 5),
       take: (id) => gathering.take(id),
@@ -4041,6 +4112,11 @@ export class MapScene extends Scene {
           }),
         ),
     }
+  }
+
+  /** Is somebody who is inside behind the same door as the player? */
+  private isNextTo({ x, y }: { x: number; y: number }) {
+    return Math.hypot(x - this.man.x, y - this.man.y) < 40
   }
 
   /** Back in front of the door the player went in through. */
@@ -4231,7 +4307,7 @@ export class MapScene extends Scene {
     const c = this.picture(look, man, gear)
     this.put(figure, {
       c,
-      x: man.x - c.w / 2,
+      x: man.x + (man.lift?.x ?? 0) - c.w / 2,
       y: man.y + 1 - Math.min(c.h, FEET) - height(man),
       base: man.y,
     })
@@ -4249,7 +4325,7 @@ export class MapScene extends Scene {
     bar.clear()
     if (this.fleet.ridden || this.trip) return
     this.stamina.bar(
-      man.x,
+      man.x + (man.lift?.x ?? 0),
       man.y -
         (TALL + 1) +
         shorter(own.look) +
@@ -4316,7 +4392,12 @@ export class MapScene extends Scene {
         rides.push({ id: v, kind, x: v.x, y: v.y })
     }
     for (const d of post.out)
-      rides.push({ id: d, kind: 'post', x: d.x, y: d.y })
+      rides.push({
+        id: d,
+        kind: d.kind === 'van' ? 'craft' : 'post',
+        x: d.x,
+        y: d.y,
+      })
     service?.out.forEach(({ x, y }, i) =>
       rides.push({ id: `service${i}`, kind: 'service', x, y }),
     )

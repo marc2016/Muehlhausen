@@ -1,8 +1,10 @@
 import {
   type Canvas,
   faceOf,
+  hash,
   type Look,
   mk,
+  noise,
   outline,
   put,
   raw,
@@ -260,6 +262,98 @@ function adorn(
   }
 }
 
+/** The tones of snow on a vehicle. */
+const SNOW = ['#ffffff', '#dfe8f5', '#b6c6de'].map(rgb)
+/**
+ * For each amount of snow: how much of a vehicle and of its glass is white, and
+ * how thick the snow is, in half units.
+ */
+const COVER: [all: number, glass: number, thick: number][] = [
+  [0, 0, 0],
+  [0.5, 0, 0],
+  [0.85, 0.3, 1],
+  [1, 0.65, 2],
+  [1, 1, 4],
+]
+/** No snow stays on people. */
+const PEOPLE = /skin|face|locks|hair|shirt|scarf|jeans|helm|visor|crown/
+
+/** Where the highest cell of each column of a shape is; -1: there is none. */
+const tops = new WeakMap<Grid, Int16Array>()
+function topsOf(grid: Grid) {
+  let top = tops.get(grid)
+  if (top) return top
+  const { nx, ny, nz, cells } = grid
+  tops.set(grid, (top = new Int16Array(nx * ny).fill(-1)))
+  for (let i = 0; i < top.length; i++)
+    for (let k = Math.ceil(nz) - 1; k >= 0; k--)
+      if (cells[k * nx * ny + i]) {
+        top[i] = k
+        break
+      }
+  return top
+}
+
+/** How thick the snow is on each column of a shape; -1: there is none. */
+function snowOn(grid: Grid, amount: number) {
+  const { nx, ny, cells, names } = grid,
+    top = topsOf(grid),
+    [all, glass, most] = COVER[amount],
+    thick = new Int8Array(nx * ny).fill(-1),
+    bare = names.map((name) => PEOPLE.test(name))
+  for (let v = 0, i = 0; v < ny; v++)
+    for (let u = 0; u < nx; u++, i++) {
+      const k = top[i]
+      if (k < 0) continue
+      const n = cells[k * nx * ny + i],
+        share = names[n] === 'glass' ? glass : all
+      if (bare[n] || noise(u, v, 5, 71) * 0.75 + hash(u, v, 72) * 0.25 >= share)
+        continue
+      // Towards an edge it gets thinner, so that it looks round.
+      const falls = (far: number) =>
+        [far, -far].some(
+          (d) =>
+            u + d < 0 ||
+            v + d < 0 ||
+            u + d >= nx ||
+            v + d >= ny ||
+            top[i + d] < k - 3 ||
+            top[i + d * nx] < k - 3,
+        )
+      thick[i] = Math.max(
+        Math.min(1, most),
+        most - (falls(1) ? 2 : falls(2) ? 1 : 0),
+      )
+    }
+  return thick
+}
+
+/** The tone of snow: slopes are a little darker, or roof and bonnet would be one. */
+function snowTone(
+  { nx, ny }: Grid,
+  top: Int16Array,
+  thick: Int8Array,
+  u: number,
+  v: number,
+  k: number,
+) {
+  const i = v * nx + u,
+    high = top[i] + thick[i]
+  if (k < high - 3) return SNOW[2]
+  if (k < high) return SNOW[1]
+  const slope = (a: number, b: number) => {
+    if (a < 0 || b < 0 || a >= nx || b >= ny) return false
+    const other = b * nx + a
+    return Math.abs(top[other] + thick[other] - high) > 1
+  }
+  return slope(u - 1, v) ||
+    slope(u + 1, v) ||
+    slope(u, v - 1) ||
+    slope(u, v + 1)
+    ? SNOW[1]
+    : SNOW[0]
+}
+
 /** How far a shadow moves to the east and south per unit of height. */
 export const SHADOW = [0.35, 0.2]
 
@@ -275,7 +369,8 @@ export interface Picture {
 /**
  * Draws a vehicle that points to one of the headings. As everywhere on the map
  * the ground is seen from above and heights point up the screen. For what flies
- * the body and its shadow are drawn one by one. `look` is who rides on it.
+ * the body and its shadow are drawn one by one. `look` is who rides on it,
+ * and `snow` how much lies on it, from 0 to 4.
  */
 export function paint(
   model: Model,
@@ -283,8 +378,13 @@ export function paint(
   colours: Record<string, Tones>,
   only?: 'body' | 'shadow',
   look?: Look,
+  snow = 0,
 ): Picture {
-  const { nx, ny, nz, cells, names } = filled(model),
+  const grid = filled(model),
+    { nx, ny, cells, names } = grid,
+    thick = snow ? snowOn(grid, snow) : undefined,
+    peaks = thick && topsOf(grid),
+    nz = grid.nz + COVER[snow][2],
     { figure } = model,
     man = figure && filled(look?.child ? figure.child : figure.model),
     angle = (heading / HEADINGS) * Math.PI * 2,
@@ -300,9 +400,15 @@ export function paint(
     id = g.createImageData(w, h),
     [shade, q] = raw(w, h),
     dark = q.createImageData(w, h)
+  /** Is there snow in this cell, or on it as a dusting? */
+  const white = (i: number, k: number) =>
+    !!thick &&
+    thick[i] >= 0 &&
+    k <= peaks![i] + thick[i] &&
+    k > peaks![i] - (thick[i] ? 0 : 1)
   const cell = (u: number, v: number, k: number) =>
     u >= 0 && v >= 0 && k >= 0 && u < nx && v < ny && k < nz
-      ? cells[(k * ny + v) * nx + u]
+      ? cells[(k * ny + v) * nx + u] || +white(v * nx + u, k)
       : 0
   // The sides of the vehicle: the step out of it and how much it faces the
   // viewer in the south and the shade in the east.
@@ -361,10 +467,11 @@ export function paint(
         if (across < 0 || along < 0 || across >= nx || along >= ny) continue
         const u = across | 0,
           v = along | 0,
-          n = cells[(k * ny + v) * nx + u]
-        if (!n) continue
+          n = cells[(k * ny + v) * nx + u],
+          snowy = white(v * nx + u, k)
+        if (!n && !snowy) continue
         seen = t
-        if (figure && FLAT[names[n]]) {
+        if (!snowy && figure && FLAT[names[n]]) {
           const tone = flat(names[n], X, k >= figure.z)
           id.data.set(tones[n][tone] as unknown as number[], o)
           id.data[o + 3] = 255
@@ -373,8 +480,14 @@ export function paint(
         const side = sides.find(([a, b]) => !cell(u + a, v + b, k))
         let tone = side && side[3] < 0.5 ? 1 : 2
         // Slanted glass would get stripes from its steps.
-        if (!cell(u, v, k + 1) && !(side && names[n] === 'glass')) tone = 0
-        id.data.set(tones[n][tone] as unknown as number[], o)
+        if (!cell(u, v, k + 1) && (snowy || !(side && names[n] === 'glass')))
+          tone = 0
+        // Of a dusting only what faces up is white.
+        const colour =
+          snowy && (!n || !tone)
+            ? snowTone(grid, peaks!, thick!, u, v, k)
+            : tones[n][tone]
+        id.data.set(colour as unknown as number[], o)
         id.data[o + 3] = 255
         break
       }

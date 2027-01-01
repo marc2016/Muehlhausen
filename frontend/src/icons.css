@@ -151,6 +151,10 @@
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill-rule='evenodd' d='M0 0h1v1h-1zM11 0h1v1h-1zM0 1h2v1h-2zM10 1h2v1h-2zM1 2h2v1h-2zM9 2h2v1h-2zM2 3h2v1h-2zM8 3h2v1h-2zM3 4h2v1h-2zM7 4h2v1h-2zM4 5h4v2h-4zM1 7h3v1h-3zM8 7h3v1h-3zM0 8h1v2h-1zM3 8h1v2h-1zM8 8h1v2h-1zM11 8h1v2h-1zM1 10h2v1h-2zM9 10h2v1h-2z'/%3E%3C/svg%3E");
 }
 
+[data-icon='hammer'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill-rule='evenodd' d='M3 1h5v1h-5zM2 2h8v1h-8zM1 3h10v1h-10zM2 4h7v1h-7zM10 4h1v1h-1zM4 5h4v1h-4zM4 6h3v1h-3zM3 7h3v1h-3zM2 8h3v1h-3zM1 9h3v1h-3zM1 10h2v1h-2z'/%3E%3C/svg%3E");
+}
+
 [data-icon='hand'] {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill-rule='evenodd' d='M3 0h2v6h-2zM6 1h2v5h-2zM0 2h2v4h-2zM9 3h2v3h-2zM0 6h11v3h-11zM1 9h9v1h-9zM1 10h8v1h-8zM2 11h6v1h-6z'/%3E%3C/svg%3E");
 }

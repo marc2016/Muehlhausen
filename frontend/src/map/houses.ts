@@ -1,4 +1,5 @@
 import { barrels, hopPole } from './breweryArt'
+import { barrelTable, beerTable } from './pubArt'
 import { crates, pavementBoard, shopFront } from './shop'
 import type { Building, Goal } from './map'
 import { type Chain, chain, chainOf, garland, windowLights } from './festive'
@@ -41,6 +42,11 @@ const PLASTER: Record<string, string[] | undefined> = {
   weiss: ['#f3f0e8', '#e2ddd0'],
   creme: ['#f1e3bd', '#dfcd9f'],
   grau: ['#cfd0cf', '#b9bbbc'],
+  // Only painters bring these.
+  gelb: ['#f3cf74', '#dfb95c'],
+  blau: ['#b9d2e2', '#a2bdd0'],
+  rosa: ['#eec2b2', '#dbab9a'],
+  gruen: ['#c6d7ab', '#b1c394'],
 }
 export const TILES: Record<string, string[]> = {
   rot: ['#8f3626', '#ab4630', '#c25a3c', '#6b2519'],
@@ -230,7 +236,7 @@ export function windowsOf(b: Building, id: number) {
         wide = f === 0 && r(i + 9) < 0.3 && w / n > 26 ? 18 : 12
       if (f === 0 && doors.some((d) => Math.abs(d - x) < 11 + wide / 2))
         continue
-      out.push({ i, f, x, wide, lit: r(i + f * 9 + 120) < 0.55 })
+      out.push({ i, f, x, wide, lit: !!b.pub || r(i + f * 9 + 120) < 0.55 })
     }
   return out
 }
@@ -805,6 +811,8 @@ export const PROPS: Record<string, Draw> = {
   hop_pole: (g, S, sn) => hopPole(g, S.n, sn),
   barrels: (g, _, sn) => barrels(g, sn),
   shop_board: pavementBoard,
+  beer_table: (g, _, sn) => beerTable(g, sn),
+  barrel_table: (g, _, sn) => barrelTable(g, sn),
   /** A wheel with twigs on a pole, as people put it up for storks. */
   stork_nest(g: Ctx, _S: Season, sn: boolean) {
     R(g, 13, 13, 3, 53, '#7a5a3c')
