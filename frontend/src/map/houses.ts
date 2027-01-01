@@ -5,6 +5,7 @@ import { TERRACE } from './tavernaArt'
 import { farmFront, farmSign } from './farmShop'
 import { bakeryFront, crates, pavementBoard, shopFront } from './shop'
 import type { Building, Goal } from './map'
+import type { Lit } from './lights'
 import { type Chain, chain, chainOf, garland, windowLights } from './festive'
 import { climber, icicles, skis, sledge, star, winterWreath } from './winterArt'
 import {
@@ -502,7 +503,8 @@ export function house(
   id: number,
   season: SeasonName,
   advent = false,
-  night = false,
+  /** At night the lights of each window; `true`: wherever somebody is at home. */
+  night: Lit = false,
 ) {
   const { w, ov, W, flat, front, gh, top, D, H, chimney } = frameOf(b, id),
     sn = season === 'winter',
@@ -536,12 +538,15 @@ export function house(
   R(g, ov, H - 5, w, 1, '#a5a29c')
   // Doors and windows, floor by floor.
   const doors = doorsOf(b)
-  for (const { i, f, x: middle, wide, lit } of windowsOf(b, id)) {
+  for (const [n, { i, f, x: middle, wide, lit }] of windowsOf(
+    b,
+    id,
+  ).entries()) {
     if (b.shop && f === 0) continue
     const x = ov + middle,
       y = H - 24 - f * 23
     pane(g, x - (wide >> 1), y, wide, 13, sn, shutter(i + f * 9))
-    if (night && lit) {
+    if (night === true ? lit : night && night[n]) {
       // Someone is at home.
       const top = shutter(i + f * 9)
       g.globalCompositeOperation = 'multiply'
@@ -567,7 +572,7 @@ export function house(
       ov,
       H - 1,
       frontOf(b),
-      night,
+      typeof night === 'boolean' ? night : night[0],
     )
   for (const [i, d] of b.shop ? [] : doors.entries()) {
     const x = ov + Math.round(d)

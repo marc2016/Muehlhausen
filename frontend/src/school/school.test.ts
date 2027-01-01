@@ -213,7 +213,7 @@ test('the school is dark and locked when nobody is there', () => {
       readFileSync('public/map/world.json', 'utf8'),
     ),
     school = world.buildings.find((b) => b.look === 'school' && b.door)!,
-    lights = (closed: boolean) => {
+    lights = (time: string) => {
       const none = new Uint8ClampedArray(0),
         map = new GameMap(
           world,
@@ -225,11 +225,11 @@ test('the school is dark and locked when nobody is there', () => {
           },
           'winter',
         )
-      map.setNight(true, true, closed)
+      map.setNight(true, true, +at(time))
       return map
         .lamps(school.x * M, school.y * M, school.w * M, school.h * M + 1, true)
         .filter(({ size }) => size === 24)
     }
-  expect(lights(false).length).toBeGreaterThan(0)
-  expect(lights(true)).toHaveLength(0)
+  expect(lights('2027-01-14T07:50').length).toBeGreaterThan(0)
+  expect(lights('2027-01-14T19:30')).toHaveLength(0)
 })

@@ -14,6 +14,7 @@ const KINDS_OF_CARRIAGES = ['landau', 'prairie', 'gig'] as const,
   map = {
     blocked: () => false,
     edge: () => 0,
+    tabled: () => false,
     ice: () => false,
     openWater: () => false,
     world: { width: 2000, height: 2000 },

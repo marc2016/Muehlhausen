@@ -36,8 +36,8 @@ export interface Dress {
   thaw: boolean
   /** Are the windows of the houses lit? */
   lit: boolean
-  /** Are those of the school dark all the same? */
-  schoolShut?: boolean
+  /** The time by which they go on and off, see `GameMap.setNight`. */
+  at?: number
 }
 
 /** What has become of the trees that were felled, by their place in metres. */

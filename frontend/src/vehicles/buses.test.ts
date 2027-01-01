@@ -70,6 +70,7 @@ function village() {
       world,
       blocked: () => false,
       swimmable: () => false,
+      tabled: () => false,
       ice: () => false,
       deep: () => false,
       walk: () => 1,
