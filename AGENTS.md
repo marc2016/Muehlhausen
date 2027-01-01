@@ -117,6 +117,7 @@ says that there are notes, fetch them:
 - **As text**, if the user pastes them.
 
 `x` and `y` are metres from the top left of the map, as in `frontend/public/map/world.json`.
+Admins can also read them out: "Koordinaten" in the admin menu shows them, in the preview from the start.
 They are the spot that the admin tapped in the picture, which a red ring marks there. Without
 a tap (the note then names a direction, or was written while looking around) they are only
 where the character stood or the view was. `picture` holds what the game showed: in the
