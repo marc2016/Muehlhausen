@@ -11,22 +11,18 @@ Defines the mobile phone of the player, which holds everything that is not neede
 A button above the one of the bag and the key P SHALL take out a phone that shows the map of the village, the tasks, the photos, the tents, the figure, the sound, the options, the account, the chat while there is a connection, the friends of a player who is signed in and, for admins, the notes and the admin menu. The first screen SHALL show the place and the time.
 
 #### Scenario: Open the map
-
 - **WHEN** a player on a phone taps "Karte"
 - **THEN** the map of the village is on the screen of the phone, and can be scrolled and shown as a whole
 
 #### Scenario: Turn the music off
-
 - **WHEN** a player taps the sound
 - **THEN** the first screen stays and names the new choice
 
 #### Scenario: Ordinary player
-
 - **WHEN** a player who is no admin takes out the phone
 - **THEN** it offers neither notes nor the admin menu
 
 #### Scenario: Playing without an account
-
 - **WHEN** the game runs without a server
 - **THEN** the phone has no app for friends
 
@@ -35,7 +31,6 @@ A button above the one of the bag and the key P SHALL take out a phone that show
 Each app on the screen SHALL have a button back to all apps and one that puts the phone away. Escape, P and a tap beside the phone on small screens SHALL put it away, too. The bag and the phone SHALL NOT be open at once.
 
 #### Scenario: From the tasks to the chat
-
 - **WHEN** a player looks at the tasks and presses the bar at the edge of the phone
 - **THEN** all apps are shown again
 
@@ -44,7 +39,6 @@ Each app on the screen SHALL have a button back to all apps and one that puts th
 On large screens the phone SHALL stand in the corner without covering the player, and the player SHALL be able to walk on.
 
 #### Scenario: Walk with the list open
-
 - **WHEN** a player at a computer opens the tasks and holds the key D
 - **THEN** the figure walks to the right
 
@@ -53,7 +47,6 @@ On large screens the phone SHALL stand in the corner without covering the player
 An app SHALL show how many tasks are open or messages were missed. The button of the phone SHALL show how many notifications the player has not seen.
 
 #### Scenario: Two messages and three tasks
-
 - **WHEN** two messages were missed and three tasks are open since the start
 - **THEN** the apps show 2 and 3, and the button of the phone shows 2
 
@@ -62,27 +55,22 @@ An app SHALL show how many tasks are open or messages were missed. The button of
 The game SHALL tell the player of new messages in the chat, of friends who come into the village, of a called vehicle that is there, of Taler from admins, of rain, snow or a thunderstorm that begins in some minutes, and of new tasks. A notification SHALL slide out of the button of the phone for some seconds, one at a time, with up to two buttons to act on it at once. At a computer the keys 4 and 5 SHALL press them. It SHALL NOT cover the player or the controller, and SHALL wait while something covers it. Tapping its text SHALL open the app it belongs to.
 
 #### Scenario: A called car is there
-
 - **WHEN** a called car has parked 60 metres away
 - **THEN** a notification says so, and its button "Hinführen" leads the player there
 
 #### Scenario: A friend comes
-
 - **WHEN** a friend comes into the village
 - **THEN** a notification offers to lead the player to them or to write
 
 #### Scenario: A friend loses the connection
-
 - **WHEN** a friend is gone for some seconds and comes back
 - **THEN** there is no notification
 
 #### Scenario: No longer true
-
 - **WHEN** the player gets into the called car, or a task is over
 - **THEN** its notification is gone, also from the list
 
 #### Scenario: A thunderstorm comes
-
 - **WHEN** a thunderstorm begins in ten minutes
 - **THEN** a notification says so once, and it is gone when the thunderstorm is there
 
@@ -91,7 +79,6 @@ The game SHALL tell the player of new messages in the chat, of friends who come 
 The first screen of the phone SHALL lead to a list of the last notifications with their times, the unseen ones first. The list SHALL only be kept while the game is open. Opening it, or the app a notification belongs to, SHALL mark them as seen.
 
 #### Scenario: Missed
-
 - **WHEN** a player has missed three notifications and takes out the phone
 - **THEN** it says that there are three, and a tap shows them
 
@@ -100,7 +87,6 @@ The first screen of the phone SHALL lead to a list of the last notifications wit
 In the options players SHALL choose for each topic whether its notifications are shown, only counted or left out. At first new tasks SHALL only be counted and everything else shown. The browser SHALL remember the choice.
 
 #### Scenario: Only count the chat
-
 - **WHEN** a player chooses "Zahl" for the chat and somebody writes
 - **THEN** the button of the phone shows the number, and nothing appears over the map
 
@@ -109,12 +95,10 @@ In the options players SHALL choose for each topic whether its notifications are
 In the options players SHALL be able to give up to three apps or devices from the bag a button below the one of the bag. At first the tasks SHALL have one. The browser SHALL remember the choice. The quick button of an app SHALL open the phone with it, that of a device SHALL take it in hand or put it away, and that of the skateboard or the skates SHALL ride off or pack them up.
 
 #### Scenario: Skateboard at hand
-
 - **WHEN** a player has chosen the skateboard and taps its button where there is room
 - **THEN** the figure rides off, and the next tap packs the skateboard up
 
 #### Scenario: A fourth button
-
 - **WHEN** three buttons are chosen and the player turns on another
 - **THEN** it stays off, and the options say that no more than three fit
 
@@ -123,7 +107,6 @@ In the options players SHALL be able to give up to three apps or devices from th
 The phone SHALL hold an app "Rufen" with which players call vehicles. It SHALL be possible to give it a quick button.
 
 #### Scenario: Open it
-
 - **WHEN** a player taps "Rufen" on the first screen
 - **THEN** the vehicles that can be called are shown
 
