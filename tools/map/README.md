@@ -61,6 +61,8 @@ the playground and what stands there. `school.py` puts it in place after the hal
 `source/playground.json` holds the playgrounds at the Mühlpfad and at the Dreishofstraße in Uelzen. `playground.py` clears
 their plots, lays lawn and sand and puts everything up, after all else.
 
+`source/ways.json` adds ways that OpenStreetMap lacks (`ways`) and leaves others out (`left_out`). Where a path crosses a stream, it gets a bridge with handrails by itself.
+
 ## Closed ways
 
 The last step, `closures.py`, closes every street, track and path that leaves the map with a
