@@ -581,6 +581,8 @@ class VillageTests {
     @Test
     void everybodyReadsWhatAPlayerWrites() throws Exception {
         Client anna = connect(), ben = connect(accounts.register("Ben", "password"));
+        // Only who is in the village already gets what is written.
+        ben.id();
         anna.send(say("  Hallo\\n\\u202e <b>Ben</b> "));
         anna.await(said(account, "Anna", "Hallo <b>Ben</b>")::equals);
         ben.await(said(account, "Anna", "Hallo <b>Ben</b>")::equals);
