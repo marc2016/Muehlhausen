@@ -135,3 +135,8 @@ without drawing lots, so that nothing else moves. Lanes, bays, toilets and the n
 images; signs, tables and who parks there are invented. It writes `highway` into `world.json`: both carriageways in the
 direction in which they are driven, the ways from the motorway to a parking place and back, and the vehicles that stand there.
 `frontend/src/vehicles/highway.ts` lets the traffic drive on them.
+
+## The sports ground
+
+`sports.py` fences the sports ground and gives its buildings their use from `source/sports.json`. It comes after everything else and
+appends the porch of the changing rooms, so that every other building keeps its number.

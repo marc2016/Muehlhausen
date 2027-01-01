@@ -26,8 +26,10 @@ const barns: Home[] = world.buildings.flatMap((b, id) =>
     : [],
 )
 const fire: Home = { ...homes[0], use: 'fire' },
-  parish: Home = { ...homes[0], use: 'parish' }
-const all = [...homes, ...barns, fire, parish]
+  parish: Home = { ...homes[0], use: 'parish' },
+  club: Home = { ...homes[0], use: 'club' },
+  changing: Home = { ...homes[0], use: 'changing' }
+const all = [...homes, ...barns, fire, parish, club, changing]
 const layout = ({ b, id, door, use }: Home) =>
   // Some with the beds of children
   storeysOf(b, id, door, { children: id % 3, use })

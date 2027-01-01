@@ -84,6 +84,7 @@ const ICONS: Record<string, string> = {
   'Ins Wasser setzen': 'drop',
   'Katze retten': 'heart',
   'Kakao kaufen': 'cup',
+  'Karte kaufen': 'coin',
   Kaufen: 'coin',
   Kegeln: 'ball',
   Kippen: 'up',

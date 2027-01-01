@@ -19,6 +19,7 @@ import {
 import { type TreeKind, species } from './foliage'
 import { label } from './houses'
 import { text } from './signs'
+import { SPORTS_FENCE, sportsFence } from './sports'
 
 // What closes a street: beacons, fences and signs, machines and heaps of a
 // building site, a police car and a fallen tree.
@@ -282,6 +283,7 @@ export const FENCES: Record<string, number> = {
   site_fence: 23,
   tape: 10,
   boards: 15,
+  sports_fence: SPORTS_FENCE,
 }
 
 /** Unit `i` of `n` of a piece; its foot is at x and y. */
@@ -295,7 +297,8 @@ export function fence(
   flat: boolean,
   sn: boolean,
 ) {
-  if (kind === 'site_fence') {
+  if (kind === 'sports_fence') sportsFence(g, x, y, i, flat, sn)
+  else if (kind === 'site_fence') {
     if (flat ? i % 3 === 0 : i % 2 === 0) R(g, x, y - 21, 0.5, 19, '#c4cbd6aa')
     for (const up of [21, 14, 7, 2]) R(g, x, y - up, 1, 0.5, '#d5dbe4')
     R(g, x, y - 22.5, 1, 1, sn ? SNOW : '#c4cbd6')

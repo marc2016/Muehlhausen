@@ -127,6 +127,7 @@ import {
 } from './posters'
 import { fineSign, fineSigns } from './finesigns'
 import { SIGNS } from './signs'
+import { CHANGING_LIGHTS, changingRooms, clubFront, MAST } from './sports'
 import { BEAT, BEATS, spring, UP } from './springs'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 import { YARD } from './yards'
@@ -254,6 +255,8 @@ export interface Building {
     | 'parish'
     | 'shed'
     | 'toilets'
+    | 'club'
+    | 'changing'
   /** The corners of the run around a hen house, and where grain is strewn in it. */
   run?: Point[]
   grain?: Point
@@ -288,6 +291,8 @@ const canEnter = ({ form, look, wing, pizzeria, door }: Building) =>
   look === 'cows' ||
   look === 'station' ||
   look === 'fire' ||
+  look === 'club' ||
+  look === 'changing' ||
   look === 'parish' ||
   (look === 'school' && !!door) ||
   (form === 'scheune' && !look && !wing)
@@ -2776,6 +2781,9 @@ export class GameMap {
         } else if (kind === 'yard_lamp') {
           out.push({ x: at, y: o.base - 62, size: 30 })
           out.push({ x: at, y: o.base - 4, size: 130, strength: 0.8 })
+        } else if (kind === 'floodlight') {
+          out.push({ x: at, y: o.base - MAST, size: 56, white: true })
+          out.push({ x: at, y: o.base - 4, size: 190, strength: 0.8 })
         } else if (kind === 'station_canopy') {
           // Lamps below the roof, and bulbs along it at Christmas
           for (const aside of [-66, 0, 66])
@@ -2887,6 +2895,7 @@ export class GameMap {
       if (b.look === 'station') return STATION_WINDOWS
       if (b.look === 'school') return schoolLights(b)
       if (b.look === 'fire') return FIRE_LIGHTS
+      if (b.look === 'changing') return CHANGING_LIGHTS
       if (b.look === 'kita') return kitaLights(b)
       if (b.look === 'parish') return PARISH_LIGHTS
       if (b.look === 'toilets') return TOILET_LIGHTS
@@ -2995,6 +3004,13 @@ export class GameMap {
         return schoolHouse(b, this.season === 'winter', this.litHouses)
       if (b.look === 'fire')
         return fireHouse(b, this.season === 'winter', this.litHouses)
+      if (b.look === 'changing')
+        return changingRooms(b, this.season === 'winter', this.litHouses)
+      if (b.look === 'club')
+        return clubFront(
+          house(b, i, this.season, this.advent, this.litHouses),
+          5 + doorsOf(b)[0],
+        )
       if (b.look === 'kita')
         return kitaHouse(b, this.season === 'winter', this.litHouses)
       if (b.look === 'parish')
@@ -3558,6 +3574,13 @@ export class GameMap {
     const hut = this.world.things.find(([kind]) => kind === 'boat_hut')
     return hut ? { x: hut[1] * M, y: hut[2] * M } : null
   }
+  /** The middle of a counter on the sports ground: that of the kiosk or of the ticket booth. */
+  sportsCounter(
+    kind: 'sports_kiosk' | 'sports_booth',
+  ): { x: number; y: number } | null {
+    const at = this.world.things.find(([one]) => one === kind)
+    return at ? { x: at[1] * M, y: at[2] * M } : null
+  }
   /** The door at which pizza is sold. */
   get pizzeria(): { x: number; y: number } | null {
     const b = this.world.buildings.find((one) => one.pizzeria)
@@ -3711,9 +3734,11 @@ export class GameMap {
       if (door < 0) continue
       const use: Use | undefined = named
         ? OPEN.find(([name]) => name.test(named.name))?.[1]
-        : b.form === 'scheune' && !b.brewery && !b.pub
-          ? 'barn'
-          : undefined
+        : b.look === 'club' || b.look === 'changing'
+          ? b.look
+          : b.form === 'scheune' && !b.brewery && !b.pub
+            ? 'barn'
+            : undefined
       if (!named || use || b.look === 'station' || b.look === 'school')
         return { building: b, id: i, door, ...(use && { use }) }
     }

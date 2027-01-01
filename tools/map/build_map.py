@@ -41,6 +41,7 @@ import machine_shed
 import playground
 import restareas
 import school
+import sports
 from area import HEIGHT, HOME, OLD_EAST, SOURCE, VILLAGE, WIDTH, to_tiles
 from avenues import line_up
 from markings import marks, one_ways, tarred, unlined
@@ -2700,6 +2701,9 @@ def build():
     playground.build(world["things"], world["barriers"], world["places"])
     playground.cover(whole["land"], LAND, west.GROWN)
     restareas.build(world, whole["land"][:, west.GROWN * 2:], LAND, whole["edges"][:, west.GROWN:], here, edge_field)
+    # Last, as it appends a building.
+    sports.build(world["buildings"], world["things"], world["barriers"])
+    sports.pave(whole["land"][:, west.GROWN * 2:], LAND)
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()
     Image.fromarray(whole["land"]).save(OUT / "land.png", optimize=True)

@@ -43,6 +43,9 @@ export const SHELVES = {
   grill: 'Grillstand',
   drinks: 'Getränkestand',
   treats: 'Süßes und Gebäck',
+  /** On the sports ground. */
+  kiosk: 'Kiosk am Sportplatz',
+  tickets: 'Kartenverkauf',
 } as const
 export type Shelf = keyof typeof SHELVES
 
@@ -56,7 +59,8 @@ export type GearName = keyof typeof GEAR
 const isGear = (name: string): name is GearName => Object.hasOwn(GEAR, name)
 
 /** A rocket is a device of its own, see `rockets.ts`. */
-export type GoodName = Exclude<Food, 'fish'> | GearName | Supply | 'rocket'
+export type GoodName =
+  Exclude<Food, 'fish'> | GearName | Supply | 'rocket' | 'ticket'
 
 /** The small pictures on the shelves, one letter per colour as in `things.ts`. */
 export const PIXELS: Record<GoodName | Beer | 'coin', string[]> = {
@@ -702,6 +706,16 @@ export const PIXELS: Record<GoodName | Beer | 'coin', string[]> = {
     '..bbbb....',
     '..ssss....',
   ],
+  ticket: [
+    '..........',
+    'wwwwwwwlww',
+    'wggggwwlww',
+    '.wwwwwwlw.',
+    '.wgggwwlw.',
+    'wwwwwwwlww',
+    'wYYYYYwlww',
+    'WWWWWWWLWW',
+  ],
   coin: [
     '..yyyyy..',
     '.yYYYYYy.',
@@ -775,6 +789,7 @@ export const GOODS: Record<GoodName, readonly [price: number, shelf: Shelf]> = {
   frappe: [2, 'taverna'],
   appleJuice: [1, 'larder'],
   iceCream: [2, 'dairy'],
+  ticket: [3, 'tickets'],
 }
 /** Is this day, a month and a day of it, between two others? The turn of the year may be too. */
 const between = (clock: Date, from: number, to: number) => {
@@ -811,6 +826,14 @@ export const STALLS: Partial<Record<Shelf, (clock: Date) => GoodName[]>> = {
     cold(clock)
       ? ['gingerbread', 'pretzel', 'chocolate', 'biscuits']
       : ['pretzel', 'strawberries', 'chocolate', 'biscuits'],
+  kiosk: (clock) => [
+    'bratwurst',
+    'fries',
+    'pretzel',
+    'chocolate',
+    'lemonade',
+    cold(clock) ? 'hotCocoa' : 'wheatBeer',
+  ],
 }
 
 /** The farm shop sells some of what the village shop has, at the same prices. */
@@ -890,6 +913,8 @@ export interface ShopSaved {
   sold?: number
   /** How many Taler the player ever got for vegetables, eggs and milk at the farm. */
   market?: number
+  /** How many tickets for the sports ground the player has. */
+  tickets?: number
   /** The day of the last bottle, counted from 1970, and which ones of that day are gone. */
   day?: number
   taken?: number[]
@@ -902,7 +927,7 @@ const isCount = (value: unknown): value is number =>
 
 /** Reads what a saved game holds; what is not understood starts anew. */
 export function readShop(value: Partial<ShopSaved>): ShopSaved {
-  const { spent, gear, bottles, sold, market, day, taken } = value
+  const { spent, gear, bottles, sold, market, tickets, day, taken } = value
   return {
     spent: isCount(spent) ? spent : 0,
     gear: Array.isArray(gear)
@@ -911,6 +936,7 @@ export function readShop(value: Partial<ShopSaved>): ShopSaved {
     bottles: isCount(bottles) ? bottles : 0,
     ...(isCount(sold) && { sold }),
     ...(isCount(market) && { market }),
+    ...(isCount(tickets) && { tickets }),
     ...(isCount(day) &&
       Array.isArray(taken) && { day, taken: taken.filter(isCount) }),
   }
@@ -951,6 +977,7 @@ export function balance({
 
 export function nameOf(name: GoodName): string {
   if (name === 'rocket') return 'Rakete'
+  if (name === 'ticket') return 'Eintrittskarte'
   if (isSupply(name)) return SUPPLIES[name]
   return isGear(name) ? GEAR[name] : FOODS[name]
 }
@@ -958,6 +985,7 @@ export function nameOf(name: GoodName): string {
 /** How many of it the player has, or undefined if it is bought only once. */
 export function countOf(game: Game, name: GoodName): number | undefined {
   if (name === 'rocket') return rocketsOf(game)
+  if (name === 'ticket') return game.shop?.tickets ?? 0
   if (isSupply(name)) return game.supplies?.[name] ?? 0
   return isFood(name) ? (game.pantry?.[name] ?? 0) : undefined
 }
@@ -972,6 +1000,7 @@ export function buy(game: Game, name: GoodName): boolean {
   const shop = (game.shop ??= newShop())
   shop.spent += price
   if (isGear(name)) shop.gear.push(name)
+  else if (name === 'ticket') shop.tickets = (shop.tickets ?? 0) + 1
   else if (isFood(name)) addFood(game, name)
   else if (isSupply(name)) addSupply(game, name)
   else addRockets(game, 1)

@@ -354,7 +354,8 @@ export function parked(ground: Ground, world: World): Vehicle[] {
           : [left, top, luck < 0.3 ? -DOWN : DOWN]
       })
     // Some people leave their bicycle in front of the house, not in the garden.
-    if (form === 'haus' && !back && luck < 0.2) {
+    // At the clubhouse it would stand in the way to the door.
+    if (form === 'haus' && !back && look !== 'club' && luck < 0.2) {
       // Beside the doors of the toilets there is no room for it.
       const aside = look === 'toilets' ? 3 * M : 0
       add('bicycle', (x + w) * M - 16 + aside, front + 8, 0, (luck * 15) | 0)

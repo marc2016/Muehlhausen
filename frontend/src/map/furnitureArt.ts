@@ -1299,6 +1299,65 @@ export const MORE: Partial<Record<PieceKind, Draw>> = {
       R(g, x + 5.5, h - 7, 2.5, 5, BLACK[0])
     }
   },
+  hook_bench(g, w, h, p) {
+    const home = p.x % 2
+    R(g, 0, 2, w, 3, WOOD[0][2])
+    R(g, 0, 4.5, w, 0.5, WOOD[0][0])
+    for (const x of [1, w - 2.5]) R(g, x, 0, 1.5, h, STEEL[1])
+    for (let i = 0; i < 5; i++) {
+      const x = 3 + i * 7.5,
+        k = hash(p.seed + p.x, i, 73)
+      R(g, x + 3, 4, 1, 2, STEEL[2])
+      if (k < 0.3) continue
+      if (k < 0.8) {
+        const c = home ? '#2f6b4a' : '#3f6fa8'
+        R(g, x, 6, 7, 3, c)
+        R(g, x + 1, 6, 5, 11, c)
+        R(g, x + 3, 10, 1, 4, '#fff')
+      } else {
+        R(g, x + 1, 7, 5, 9, '#d9483a')
+        R(g, x + 2, 5, 3, 2, '#a83426')
+      }
+    }
+    R(g, 0, h - 11, w, 5, WOOD[0][2])
+    R(g, 0, h - 8.5, w, 0.5, WOOD[0][0])
+    R(g, 0, h - 6, w, 1, WOOD[0][0])
+  },
+  trophies(g, w, h) {
+    R(g, 0, 0, w, h, WOOD[0][1])
+    R(g, 0, 0, w, 1.5, WOOD[0][2])
+    R(g, 2, 3, w - 4, h - 12, '#3a2c2a')
+    for (const [row, y] of [13, 26].entries()) {
+      R(g, 2, y, w - 4, 1, WOOD[0][2])
+      for (let i = 0; i < 3; i++) {
+        const x = 4 + i * 7.5,
+          c = (i + row) % 3 ? '#e0ab42' : STEEL[2]
+        R(g, x, y - 8, 5, 4, c)
+        R(g, x - 0.5, y - 7.5, 6, 1, c)
+        R(g, x + 2, y - 4, 1, 2, c)
+        R(g, x + 1, y - 2, 3, 2, BLACK[2])
+        R(g, x + 0.5, y - 8, 1, 3, '#fff3c0')
+      }
+    }
+    line(g, 5, 24, 12, 5, 0.5, 'rgba(255,255,255,.45)')
+    R(g, w / 2 - 0.25, 3, 0.5, h - 12, WOOD[0][2])
+    R(g, 2, h - 7, w - 4, 5, WOOD[0][0])
+  },
+  shower_row(g, w, h) {
+    R(g, 0, 0, w, h - 3, '#dfe8ea')
+    for (let y = 0; y < h - 14; y += 5) R(g, 0, y, w, 0.5, '#b8c6cb')
+    for (let x = 0; x < w; x += 5) R(g, x, 0, 0.5, h - 14, '#b8c6cb')
+    R(g, 0, h - 14, w, 14, '#b9c7cc')
+    for (let x = 0; x < 3; x++) {
+      const at = 5 + x * 15
+      R(g, at, 4, 1, 17, STEEL[1])
+      R(g, at, 4, 5, 1, STEEL[1])
+      R(g, at + 3, 5, 4, 1.5, STEEL[2])
+      for (const d of [3, 4.5, 6])
+        line(g, at + d, 8, at + d, h - 9, 0.5, '#8fd0e6')
+      disc(g, at + 4, h - 7, 1.5, 1, STEEL[0])
+    }
+  },
   hoses(g, w, h) {
     R(g, 0, 0, 1.5, h, '#b04a46')
     R(g, w - 1.5, 0, 1.5, h, '#b04a46')

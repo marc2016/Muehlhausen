@@ -171,7 +171,7 @@ function mergeShop({
       theirs: theirs.bottles,
       base: start && start.bottles,
     })
-  const sum = (name: 'sold' | 'market') =>
+  const sum = (name: 'sold' | 'market' | 'tickets') =>
     (mine[name] === undefined && theirs[name] === undefined
       ? {}
       : {
@@ -184,6 +184,7 @@ function mergeShop({
   return {
     ...sum('sold'),
     ...sum('market'),
+    ...sum('tickets'),
     spent: twice(mine.gear, theirs.gear, start?.gear).reduce(
       (sum, name) => sum - GOODS[name][0],
       spent,
