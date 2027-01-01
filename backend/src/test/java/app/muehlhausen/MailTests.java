@@ -60,6 +60,9 @@ class MailTests {
     Mailer mailer;
 
     @Autowired
+    VillageTime time;
+
+    @Autowired
     MockMvc server;
 
     @BeforeEach
@@ -136,6 +139,24 @@ class MailTests {
         assertThat(link.find()).as(text).isTrue();
         assertThat(text(mail, "text/html")).contains(link.group());
         return link.group(1);
+    }
+
+    /** The picture with the logo that is part of the mail. */
+    private static byte[] picture(Part part) throws Exception {
+        if (part.isMimeType("image/jpeg")) {
+            assertThat(part.getHeader("Content-ID")).containsExactly("<dorf>");
+            assertThat(part.getDisposition()).isEqualTo(Part.INLINE);
+            return part.getInputStream().readAllBytes();
+        }
+        if (part.getContent() instanceof Multipart parts) {
+            for (int i = 0; i < parts.getCount(); i++) {
+                byte[] found = picture(parts.getBodyPart(i));
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     private ResultActions signIn(String name, String password) throws Exception {
@@ -318,6 +339,27 @@ class MailTests {
         assertThat(MAILS.next().getSubject()).isEqualTo("Hallo");
     }
 
+    @Test
+    void mailsShowTheLogoInTheSeasonOfTheVillage() throws Exception {
+        Cookie chef = admin();
+        try {
+            for (String season : new String[] { "fruehling", "sommer", "herbst", "winter" }) {
+                time.set(season, null, 24 * 60, null);
+                send(HttpMethod.POST, "/api/admin/mail/test", chef, "{'address':'chef@example.org'}")
+                    .andExpect(jsonPath("$.error").isEmpty());
+                MimeMessage mail = MAILS.next();
+                assertThat(text(mail, "text/html")).contains("src=\"cid:dorf\"", "alt=\"Unna Mühlhausen\"",
+                    "href=\"https://spiel.example/\"");
+                assertThat(picture(mail)).isEqualTo(getClass().getResourceAsStream("/mail/" + season + ".jpg").readAllBytes());
+            }
+            // The clocks of the village count, not the date of the server: 31 May 2026, 23:30.
+            time.set(null, 1_780_270_200_000L, 24 * 60, null);
+            assertThat(time.season()).isEqualTo("fruehling");
+        } finally {
+            time.set(null, null, 24 * 60, null);
+        }
+    }
+
     private int attempts() {
         return database.sql("select attempts from delivery").query(Integer.class).single();
     }
@@ -362,7 +404,7 @@ class MailTests {
         assertThat(MAILS.isSilent()).isTrue();
         assertThat(mailer.link("adresse", "x")).startsWith("https://neu.example/konto/");
         // The settings are there again after a restart.
-        assertThat(new Mailer(new Mailer.Settings("", "", 587, true, "", "", ""), database).host())
+        assertThat(new Mailer(new Mailer.Settings("", "", 587, true, "", "", ""), database, time).host())
             .isEqualTo("127.0.0.1:" + other.port());
 
         send(HttpMethod.DELETE, "/api/admin/mail", chef, "").andExpect(jsonPath("$.stored").value(false))
