@@ -1953,19 +1953,13 @@ export class MapScene extends Scene {
       return
     }
     const { x, y } = trains.ride(trip),
-      { name, open, last } = trains.stop(trip),
+      { name, open } = trains.stop(trip),
       next = `${name},${open}`
     Object.assign(man, { x, y })
     Object.assign(trip, { x, y })
     if (next === trip.next) return
     trip.next = next
     sound.effect('carDoor', 0.8)
-    // Behind its last station the train leaves the map.
-    if (open && last) {
-      this.alight()
-      if (!this.trip)
-        return this.play.say(`Bahnhof ${name}. Hier endet deine Fahrt.`)
-    }
     this.play.say(
       open
         ? `Bahnhof ${name}. Hier kannst du aussteigen.`
@@ -1980,10 +1974,6 @@ export class MapScene extends Scene {
     if (!seat) return
     if (this.horses.leading)
       return this.play.say('Das Pferd kann nicht mit in den Zug.')
-    if (!seat.to)
-      return this.play.say(
-        `Dieser Zug fährt aus dem Dorf hinaus. ${this.nextLoop(trains.at(man)!)}`,
-      )
     const { x, y } = trains.ride(seat),
       { name, open } = trains.stop(seat)
     this.gear.stop()
@@ -2020,9 +2010,9 @@ export class MapScene extends Scene {
     this.hud!.help(this.help())
   }
 
-  /** Says when the next train that takes people along leaves a station. */
+  /** Says when the next train leaves a station. */
   private nextLoop(name: string) {
-    const next = this.trains.departures(name).find(({ to }) => to)
+    const next = this.trains.departures(name)[0] as Departure | undefined
     return next
       ? `Der Zug nach ${next.to} fährt in ${minutes(next.seconds)} Minuten ab.`
       : ''
@@ -3916,6 +3906,7 @@ export class MapScene extends Scene {
       this.aloft,
     )
     for (const job of this.jobsSeen) job.paint?.(brush(lines), time)
+    this.trains.smoke(this.view, brush(lines))
     paintPuffs(this.snowballs, brush(lines))
     this.hearSaws(holders, time)
     if (this.gloom > 0.5) this.toysView.flames(brush(sparks), time)
