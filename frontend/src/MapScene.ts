@@ -67,6 +67,7 @@ import { ballItems } from './football/look'
 import { Shoals } from './map/fish'
 import type { Home, House, HouseScene, Visit } from './HouseScene'
 import { createJobButton } from './jobs/button'
+import { farming } from './jobs/farming'
 import { fireBrigade } from './jobs/fire'
 import { Jobs } from './jobs/jobs'
 import type { Village } from './jobs/places'
@@ -182,6 +183,9 @@ import { Ears, footOf, HORNS, type Runner } from './sound/ears'
 import type { Effect } from './sound/effects'
 import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
+import { Harvest } from './farm/harvest'
+import { Plots } from './farm/plots'
+import { drawFill, drawStreams } from './farm/stream'
 import { FieldsView } from './farm/view'
 import { FONT } from './TitleScene'
 import { Calls } from './calls/calls'
@@ -560,6 +564,10 @@ export class MapScene extends Scene {
   private current!: GameObjects.Graphics
   private fields!: Fields
   private fieldsView!: FieldsView
+  private plots!: Plots
+  private harvest!: Harvest
+  /** What flows from a harvester into a trailer. */
+  private flow!: GameObjects.Graphics
   private steps: Zoom[] = [{ coarse: 1, size: 1 }]
   /** Which of the steps is shown; 0 is the nearest. */
   private step = 0
@@ -805,6 +813,23 @@ export class MapScene extends Scene {
       !!this.streets?.bareAt(x, y, this.coarse)?.(0, 0)
     this.fields = new Fields(this.map)
     this.fieldsView = new FieldsView(this, this.store, this.fields)
+    this.plots = new Plots(this.fields, this.map, (plots) =>
+      this.online?.till(plots),
+    )
+    this.harvest = new Harvest({
+      fields: this.fields,
+      fleet: this.fleet,
+      send: (vehicle, what, by) =>
+        this.online?.haul(vehicle, what, by) ?? false,
+      earn: (tenths) => this.play.worked('harvest', tenths),
+      say: (text) => this.play.say(text),
+      sound: (effect, volume) => sound.effect(effect, volume),
+      lead: (name, to) => {
+        if (!this.navigation.goal) this.navigation.start(name, to)
+      },
+    })
+    // Above the machines, below the night.
+    this.flow = this.add.graphics().setDepth(1.5e6)
     this.map.setNight(this.moment.night > 0.5)
     this.life = new Life(this.map, this.fleet, Math.random, this.play.doors)
     this.life.day = this.today()
@@ -1011,6 +1036,8 @@ export class MapScene extends Scene {
         (looks) => this.others.dress(looks),
       )
     if (this.online) {
+      this.online.onPlots = (news) => this.plots.hear(news)
+      this.online.onLoads = (news) => this.harvest.hear(news)
       this.online.onMarks = (news) =>
         news ? this.marks.hear(news) : this.marks.disconnect()
       this.online.onBalls = (news, self) =>
@@ -1196,7 +1223,7 @@ export class MapScene extends Scene {
     this.widen(Math.min(0.1, delta / 1000))
     this.follow()
     meter.mark('Übriges Spiel')
-    this.workFields(time)
+    this.workFields(time, Math.min(0.1, delta / 1000))
     this.fleet.draw(this.view, this.coarse, this.hidden !== undefined)
     // The pictures of the cars are drawn here when a train first comes into view.
     const trains = this.trains.view(this.view),
@@ -1318,6 +1345,16 @@ export class MapScene extends Scene {
       next: (from) => this.gullies.next(from),
     })
     this.jobs.add(parcels(village, fleet, () => this.post.deliveries))
+    this.jobs.add(
+      farming(village, {
+        fields: this.fields,
+        plots: this.plots,
+        harvest: this.harvest,
+        season: () => this.moment.season,
+        driven: () => fleet.driven,
+        idle: (v) => !fleet.moved(v),
+      }),
+    )
     this.jobButton?.remove()
     this.jobButton = createJobButton(this.jobs)
   }
@@ -2008,14 +2045,29 @@ export class MapScene extends Scene {
   }
 
   /** Machines leave their traces, and vehicles roll bales away. */
-  private workFields(time: number) {
-    const { fields, fleet } = this
-    fields.update(fleet.working())
+  private workFields(time: number, seconds: number) {
+    const { fields, fleet, harvest } = this,
+      { season } = this.moment
+    fields.season = season
+    harvest.update(
+      seconds,
+      fields.update(fleet.working()),
+      (v) => v === fleet.driven || v === fleet.driven?.tows,
+    )
+    this.plots.update(seconds, this.view)
     if (fleet.driven && !fleet.flying) {
       const { size } = fleet.driven
       fields.push(fleet.driven, size.length, size.width)
     }
-    this.fieldsView.draw(this.view, this.coarse, this.moment.season, time)
+    this.fieldsView.draw(this.view, this.coarse, season, time)
+    drawStreams(this.flow, harvest.streams, time / 1000)
+    const full = [fleet.driven?.tows, fleet.driven].find(
+      (v) => harvest.level(v) !== undefined,
+    )
+    if (full)
+      drawFill(this.flow, full, harvest.level(full)!, this.coarse, (v) =>
+        this.snap(v),
+      )
   }
 
   /** Leads the player on, and says so on the signpost. */
@@ -2615,6 +2667,12 @@ export class MapScene extends Scene {
     const { deed } = this.jobs
     if (deed && !this.sitting)
       list.push({ label: deed.label, button: free(), run: () => deed.run() })
+    if (this.harvest.deliverable)
+      list.push({
+        label: 'Abladen',
+        button: free(),
+        run: () => this.harvest.deliver(),
+      })
     if (!fleet.ridden && this.trains.boards(man))
       list.push({
         label: 'Einsteigen',

@@ -8,6 +8,7 @@ import {
   rgb,
   type SeasonName,
 } from '../map/art'
+import { CROPS } from '../map/map'
 import {
   CELL,
   type Cover,
@@ -24,8 +25,18 @@ const PX = 2
 const SIDE = CELL * PX
 const SIZE = TILE * PX
 
-/** `b` is the way across the rows, `n` a cloudy noise and `h` a fine one. */
-type Pattern = (b: number, n: number, h: number) => string | null
+/**
+ * `b` is the way across the rows and `a` the one along them, `n` a cloudy noise and `h`
+ * a fine one, `x` and `y` the pixel on the map.
+ */
+type Pattern = (
+  b: number,
+  n: number,
+  h: number,
+  a: number,
+  x: number,
+  y: number,
+) => string | null
 
 const pick = (tones: string[], n: number, h: number) =>
   tones[Math.min(tones.length - 1, ((n * 0.6 + h * 0.4) * tones.length) | 0)]
@@ -56,6 +67,26 @@ const SOIL: Record<Exclude<Soil, 'none'>, Pattern> = {
       n,
       h,
     ),
+  green: (b, n, h, a) => {
+    const d = at(b, 6.4)
+    return d < 3.2 + hash(a | 0, (b / 6.4) | 0, 5) * 1.4
+      ? pick(['#4f9a38', '#66b244', '#86cc58'], n, h)
+      : pick(FINE, n, h)
+  },
+  tall: (b, n, h) =>
+    at(b, 6.4) < 1 && h < 0.7
+      ? '#37702c'
+      : pick(['#4a8f36', '#5da544', '#74ba50'], n, h),
+  ripe: (_b, _n, h, _a, x, y) => stalks(CROPS.wheat, h, x, y),
+  corn: (_b, _n, h, _a, x, y) => stalks(CROPS.maize, h, x, y, '#dcbe5a'),
+  beets: (b, n, h, a) => {
+    const row = Math.floor(b / 9),
+      d = Math.hypot(at(b, 9) - 4.5, at(a + row * 4, 8.5) - 4.2)
+    if (d < 1.1) return '#b8507a'
+    return d < 3.5 + h * 0.9
+      ? pick(['#3f8a35', '#5da544', '#7cc254'], n, h)
+      : pick(FINE, n, h)
+  },
   mown: (_, n, h) => pick(['#a3c566', '#b0cf72', '#bcd87e'], n, h),
 }
 const COVER: Record<Exclude<Cover, 'none'>, Pattern> = {
@@ -66,6 +97,29 @@ const COVER: Record<Exclude<Cover, 'none'>, Pattern> = {
     at(b, 7.2) < 2.6 ? pick(['#4a3a20', '#574626'], n, h) : null,
   dung: (_, n, h) =>
     h < 0.36 ? pick(['#5a3c22', '#6e4a2c', '#8a6234'], n, h * 2.7) : null,
+}
+
+/** Crops as the map draws them: [plain, light, dark], and sometimes a cob. */
+function stalks(
+  [plain, light, dark]: string[],
+  h: number,
+  x: number,
+  y: number,
+  cob?: string,
+) {
+  const u = at(x, 9),
+    n = hash((x / 9) | 0, (y / 7) | 0, 43),
+    m = at(y + ((n * 7) | 0), 7)
+  if (cob) {
+    const a = Math.abs(u - 4)
+    if (n > 0.6 && m < 3 && a < 2) return cob
+    if (a === 0 || m === a || m === a + 3) return light
+    return a === 4 || h < 0.25 ? dark : plain
+  }
+  if (u === 8 || (u === 6 && m > 4)) return dark
+  if (((u === 3 || u === 4) && m < 4) || (u === 2 && m === 1)) return light
+  if (u === 5 && m === 3) return light
+  return h < 0.1 ? dark : plain
 }
 
 const colours = new Map<string, Rgb>()
@@ -103,7 +157,14 @@ export function paintTile(tile: Tile, canvas: Canvas, season: SeasonName) {
         grain = hash(x * PX, y * PX, 3)
       const tone = (pattern: Pattern, row: number) => {
         const angle = (row / ROWS) * Math.PI
-        return pattern(y * Math.cos(angle) - x * Math.sin(angle), cloud, grain)
+        return pattern(
+          y * Math.cos(angle) - x * Math.sin(angle),
+          cloud,
+          grain,
+          x * Math.cos(angle) + y * Math.sin(angle),
+          x * PX,
+          y * PX,
+        )
       }
       const colour =
         (cover !== 'none' && tone(COVER[cover], tile.coverRows[cell])) ||

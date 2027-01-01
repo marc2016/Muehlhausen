@@ -32,7 +32,8 @@ EU-DEM, SRTM.</sub>
 - **Drive nearly everything.** Cars, buses, bicycles, skateboards, go-karts, fire engines,
   police cars, ambulances, a tow truck that takes other cars away, and helicopters.
 - **Work in the fields.** Tractors pull trailers, ploughs, seed drills, balers and more,
-  and leave their traces on the ground. Combine harvesters reap the corn.
+  and leave their traces on the ground. What you sow grows in real time. Reap it together,
+  fill a trailer beside the combine harvester and bring the harvest to a farm.
 - **Take the horses along.** Lead them into a horse trailer and out again on another meadow.
 - **Load a trailer.** Cars pull open trailers for firewood, pumpkins, a go-kart or bicycles.
 - **Push a wheelbarrow.** Load it with firewood or pumpkins and tip it out somewhere else, take
