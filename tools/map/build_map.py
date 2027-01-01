@@ -46,7 +46,7 @@ from halls import aprons, raise_halls
 from join import join
 from kerbside import off_the_pavement
 from loop import between, clear, gates_of, lay, lay_west, uncover, ways
-from signs import PARKED, to_the_roadside
+from signs import PARKED, to_the_roadside, unlit
 
 HERE = Path(__file__).parent
 OUT = HERE.parent.parent / "frontend" / "public" / "map"
@@ -2553,6 +2553,8 @@ def build_part():
     middles = [line for g, p in roads if p["class"] in PAVED for line in getattr(g, "geoms", [g])]
     lost = to_the_roadside(edges, pavement, slabs, middles, np.isin(ground, list(ROAD)), taken, tracks, buildings, barriers, things, works, doors, gates, PARKED if HOME else [])
     lost += off_the_pavement(edges, slabs, taken, buildings, barriers, things, works, doors)
+    if HOME:
+        unlit(things)
     works.sort(key=lambda t: (t[2], t[1]))
     things.sort(key=lambda t: (t[2], t[1]))
     dress(buildings, things, barriers)
