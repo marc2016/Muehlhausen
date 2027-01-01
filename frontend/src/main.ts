@@ -30,6 +30,9 @@ const game = new Game({
   // The game makes its sounds itself, see the folder sound.
   audio: { noAudio: true },
   scale: { mode: Scale.NONE, ...size() },
+  // Otherwise each of the first 120 frames after the start, and all without the focus,
+  // would count as 1/60 of a second at most, and slow devices would play in slow motion.
+  fps: { smoothStep: false },
   scene: [TitleScene, MapScene, HouseScene],
 })
 
