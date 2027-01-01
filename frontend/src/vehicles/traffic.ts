@@ -100,6 +100,8 @@ export interface Halts {
   readonly next: Spot | null
   /** The doors are open, so it stands. */
   readonly holds: boolean
+  /** It waits at the side of the street, so that others drive around it. */
+  readonly stands?: boolean
   /** The way ends there, at the side of the street; `edge` and `part` as for `Way`. */
   readonly end?: Spot & { edge: number; part: number }
   arrived(): void
@@ -141,6 +143,13 @@ interface Trip {
   speaking: number
   /** The identity of what the driver says. */
   id: object
+}
+
+/** A place between two corners, so many units after the first. */
+export interface Place {
+  a: Corner
+  b: Corner
+  along: number
 }
 
 /** Lets somebody get out; the life of the village takes over from there. */
@@ -342,10 +351,34 @@ export class Traffic {
   /** Somebody drives on with a car that stands somewhere, if there is a street. */
   takeOver(car: Vehicle, person: number | Look): boolean {
     const { roads } = this
-    let best: { a: Corner; b: Corner; along: number } | undefined,
+    const best = this.nearest(car, roads.next)
+    if (!best) return false
+    const { a, b, along } = best,
+      way = new Way(roads, a, b, along, this.random)
+    return this.pullOut(car, way, person)
+  }
+
+  /** Sets out from where the vehicle stands, beside the beginning of the way. */
+  private pullOut(car: Vehicle, way: Way, person: number | Look) {
+    const at = way.ahead(0)
+    if (!at) return false
+    const trip = this.setOut(car, way, person)
+    trip.aside = (car.y - at.y) * at.u - (car.x - at.x) * at.v
+    // The others let it out.
+    trip.push = 2 * PUSH
+    way.go(trip.wheel)
+    return true
+  }
+
+  /** The street beside which a vehicle stands, best in the direction it heads. */
+  private nearest(
+    car: Vehicle,
+    streets: ReadonlyMap<Corner, readonly Corner[]>,
+  ): Place | undefined {
+    let best: Place | undefined,
       least = 12 * M
-    for (const a of this.corners)
-      for (const b of roads.next.get(a)!) {
+    for (const [a, list] of streets)
+      for (const b of list) {
         const long = Math.hypot(b.x - a.x, b.y - a.y) || 1,
           u = (b.x - a.x) / long,
           v = (b.y - a.y) / long,
@@ -357,17 +390,73 @@ export class Traffic {
           far = off + turn * 30
         if (far < least) [best, least] = [{ a, b, along: at }, far]
       }
-    if (!best) return false
-    const { a, b, along } = best,
-      way = new Way(roads, a, b, along, this.random),
-      at = way.ahead(0)
-    if (!at) return false
-    const trip = this.setOut(car, way, person)
-    trip.aside = (car.y - at.y) * at.u - (car.x - at.x) * at.v
-    // The others let it out.
-    trip.push = 2 * PUSH
-    way.go(trip.wheel)
-    return true
+    return best
+  }
+
+  /** Where a vehicle is on the streets, whether somebody drives it or not. */
+  place(car: Vehicle): Place | undefined {
+    const trip = this.trips.find((t) => t.car === car)
+    if (!trip) return this.nearest(car, this.roads.open)
+    const [a, b] = trip.way.street
+    return { a, b, along: trip.way.along }
+  }
+
+  /**
+   * A villager drives on from where the vehicle is, along a way that begins with the
+   * street there or with the same one the other way round.
+   */
+  lead(
+    car: Vehicle,
+    person: number | Look,
+    way: (corner: number) => Corner | undefined,
+    line: Halts,
+  ): boolean {
+    const old = this.trips.find((t) => t.car === car),
+      [a, b] = [way(0), way(1)]
+    if (!a || !b) return false
+    const long = Math.hypot(b.x - a.x, b.y - a.y) || 1,
+      on = old?.way.street,
+      straight = on?.[0] === a && on[1] === b
+    this.trips = this.trips.filter((t) => t !== old)
+    if (old && straight) {
+      const next = new Way(this.roads, a, b, 0, this.random, way),
+        from = next.ahead(0)!,
+        wheel = old.way.ahead(0) ?? from
+      next.go(
+        Math.max(0, (wheel.x - from.x) * from.u + (wheel.y - from.y) * from.v),
+      )
+      this.trips.push({ ...old, way: next, line, left: Infinity, look: 0 })
+      return true
+    }
+    const along =
+        ((car.x - a.x) * (b.x - a.x) + (car.y - a.y) * (b.y - a.y)) / long,
+      { speed } = car,
+      done = this.pullOut(
+        car,
+        new Way(
+          this.roads,
+          a,
+          b,
+          Math.max(0, Math.min(long, along)),
+          this.random,
+          way,
+        ),
+        person,
+      )
+    car.speed = speed
+    if (done) this.trips.at(-1)!.line = line
+    return done
+  }
+
+  /** Who drives it, if it is on its way. */
+  driver(car: Vehicle): number | Look | undefined {
+    return this.trips.find((t) => t.car === car)?.person
+  }
+
+  /** It stops for somebody who wants to get in. */
+  hail(car: Vehicle) {
+    const trip = this.trips.find((t) => t.car === car)
+    if (trip) trip.halt = Math.max(trip.halt, PATIENCE)
   }
 
   private setOut(car: Vehicle, way: Way, person: number | Look): Trip {
@@ -817,7 +906,8 @@ export class Traffic {
   private moves(trip: Trip, v: Car | Vehicle) {
     const { fleet } = this
     if (!('kind' in v)) return v.speed > 0
-    if (fleet.hired.has(v)) return true
+    if (fleet.hired.has(v))
+      return !this.trips.some((t) => t.car === v && t.line?.stands)
     return trip.pass <= 0 && fleet.moved(v)
   }
 

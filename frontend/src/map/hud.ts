@@ -8,7 +8,7 @@ import type { GameMap } from './map'
 import { actionIcon } from './action-icons'
 import { actionKeys, notForGame, showKey } from './action-keys'
 import { MiniMap, type Shows } from './minimap'
-import { type Guide, VillageMap } from './village'
+import { type Ask, type Guide, VillageMap } from './village'
 
 /** What a button says and does. */
 export interface Action {
@@ -40,6 +40,8 @@ export interface Hud {
   hideHelp(): void
   /** Lets an admin go to a place on the map of the village. */
   teleport(go: (x: number, y: number) => void): void
+  /** Opens the map of the village to choose a place. */
+  pick(asks: Ask): void
   /** Shows a button for each thing the player can do here; `driving` also needs pedals. */
   actions(list: Action[], driving?: boolean): void
   /** Does what the button with this key does. Returns whether there is one. */
@@ -205,6 +207,7 @@ export function createHud(
       action?.run()
       return !!action
     },
+    pick: (asks) => village.pick(asks),
     teleport: (go) => (village.go = go),
     hideHelp: () => (tip.hidden = true),
     remove() {

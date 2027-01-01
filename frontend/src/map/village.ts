@@ -63,6 +63,13 @@ export interface Guide {
   setLayer(name: MapLayer, shown: boolean): void
 }
 
+/** What a place is chosen for, if not to be led there. */
+export interface Ask {
+  text: string
+  button: string
+  done(name: string, spot: Spot): void
+}
+
 /** Such screens show more of the map than fits on the phone of the player. */
 const LARGE = '(min-width: 900px) and (min-height: 600px)'
 /** A place that was touched so many pixels away is meant. */
@@ -78,6 +85,8 @@ const icon = (path: string) =>
 /** Opens the map of the whole village with the button of the mini map. */
 export class VillageMap {
   private readonly button: HTMLButtonElement
+  private readonly map: () => GameMap
+  private readonly here: () => Spot
   private readonly shows: () => Shows
   private readonly guide: Guide
   private sheet?: HTMLElement
@@ -86,6 +95,7 @@ export class VillageMap {
   /** Draws what is on the open map again. */
   private show?: () => void
   private shown = ''
+  private asks?: Ask
   /** Takes an admin to the chosen place at once. */
   go?: (x: number, y: number) => void
 
@@ -97,26 +107,38 @@ export class VillageMap {
     guide: Guide,
   ) {
     this.button = button
+    this.map = map
+    this.here = here
     this.shows = shows
     this.guide = guide
     button.onclick = () => {
       // Otherwise the space bar would open it again later.
       button.blur()
-      this.close()
-      this.sheet = this.open(map(), here)
-      if (matchMedia(LARGE).matches) {
-        document.body.append(this.sheet)
-        this.sheet.querySelector<HTMLElement>('.village-close')!.focus()
-      } else {
-        this.sheet.removeAttribute('role')
-        this.leave = onPhone('Karte', this.sheet, () => {
-          this.leave = undefined
-          this.close()
-        })
-      }
-      this.show!()
+      this.unfold()
     }
     addEventListener('resize', this.resize)
+  }
+
+  /** Lets the player choose a place for something else than to be led there. */
+  pick(asks: Ask) {
+    this.unfold(asks)
+  }
+
+  private unfold(asks?: Ask) {
+    this.close()
+    this.asks = asks
+    this.sheet = this.open(this.map(), this.here)
+    if (matchMedia(LARGE).matches) {
+      document.body.append(this.sheet)
+      this.sheet.querySelector<HTMLElement>('.village-close')!.focus()
+    } else {
+      this.sheet.removeAttribute('role')
+      this.leave = onPhone('Karte', this.sheet, () => {
+        this.leave = undefined
+        this.close()
+      })
+    }
+    this.show!()
   }
 
   remove() {
@@ -140,7 +162,8 @@ export class VillageMap {
   }
 
   private open(map: GameMap, here: () => Spot) {
-    const { go, guide } = this,
+    const { asks, guide } = this,
+      go = asks ? undefined : this.go,
       own = this.shows().signs.flatMap(({ kind, x, y }): Chosen[] =>
         kind === 'goal' || kind === 'camp' ? [{ name: OWN[kind], x, y }] : [],
       ),
@@ -236,12 +259,14 @@ export class VillageMap {
       drawFriends(c, signs, { left: 0, top: 0, w, h, scale })
       text.textContent = spot
         ? spot.name
-        : guide.to()
-          ? `Ziel: ${guide.to()}`
-          : 'Wohin? Karte antippen'
+        : asks
+          ? asks.text
+          : guide.to()
+            ? `Ziel: ${guide.to()}`
+            : 'Wohin? Karte antippen'
       lead.dataset.icon = spot ? 'pin' : 'cross'
-      lead.textContent = spot ? 'Hinführen' : 'Beenden'
-      lead.hidden = !spot && !guide.to()
+      lead.textContent = spot ? (asks?.button ?? 'Hinführen') : 'Beenden'
+      lead.hidden = !spot && (!!asks || !guide.to())
       jump.hidden = !go || !spot
     }
     const aim = (event: MouseEvent) => {
@@ -313,9 +338,11 @@ export class VillageMap {
       if (spot) reveal(spot)
     }
     lead.onclick = () => {
-      if (spot) guide.start(spot.name, spot, spot.id)
-      else guide.stop()
+      const chosen = spot
+      if (!asks && chosen) guide.start(chosen.name, chosen, chosen.id)
+      else if (!asks) guide.stop()
       this.close()
+      if (asks && chosen) asks.done(chosen.name, chosen)
     }
     jump.onclick = () => {
       const free = spot && landing(map, spot)
