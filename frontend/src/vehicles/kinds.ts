@@ -100,6 +100,7 @@ import {
   large,
 } from './horsetrailer'
 import { KART, kart } from './kart'
+import { SCOOTER, SCOOTER_TONES, scooter, scooting } from './scooter'
 import type { Model, Tones } from './model'
 import { COPTER, type Craft, HELICOPTER, helicopter } from './helicopter'
 import { SLEIGH, SLEIGH_CRAFT } from './sleigh'
@@ -797,6 +798,14 @@ export const KINDS = {
     jump: leaping,
     open: true,
     colours: LACK.map(paint),
+  },
+  scooter: {
+    size: SCOOTER,
+    empty: scooter,
+    driven: [scooting],
+    open: true,
+    single: true,
+    colours: [SCOOTER_TONES],
   },
   sled: {
     size: SLED,

@@ -190,6 +190,7 @@ import { FieldsView } from './farm/view'
 import { FONT } from './TitleScene'
 import { Calls } from './calls/calls'
 import { createCallPanel } from './calls/panel'
+import { PizzaCall } from './calls/pizza'
 import { SweeperCall } from './calls/sweeper'
 import { outlook } from './forecast/forecast'
 import { createForecastPanel } from './forecast/panel'
@@ -366,6 +367,9 @@ export class MapScene extends Scene {
   private loans!: Loans
   private calls!: Calls
   private sweeperCall!: SweeperCall
+  private pizzaCall?: PizzaCall
+  /** Seconds that the player has been outside. */
+  private outside = 0
   private removeCalls?: () => void
   private removeForecast?: () => void
   /** What players clear themselves. */
@@ -1151,7 +1155,13 @@ export class MapScene extends Scene {
     )
     if (!this.freight.reaches(this.man) && !this.barrows.reaches(this.man))
       this.play.closeHold()
-    if (this.play.browsing && !this.atCocoaHut) this.play.browse(null)
+    if (
+      this.play.browsing &&
+      !this.play.ordering &&
+      !this.atCocoaHut &&
+      !this.atPizzeria
+    )
+      this.play.browse(null)
     choosing(this.man)
     const { rain, snow, storm, grey } = this.weather
     Object.assign(this.life.air, {
@@ -1453,7 +1463,9 @@ export class MapScene extends Scene {
       ],
     )
     this.calls.update(seconds, man, this.view)
+    this.outside += seconds
     this.sweeperCall.update(man, this.view)
+    this.pizzaCall?.update(man, this.view)
     const car = traffic.handed()
     this.lendRegulars(seconds)
     // Whoever has walked away meanwhile finds the car where it stands.
@@ -1570,15 +1582,35 @@ export class MapScene extends Scene {
       freed: (id) => !!play.game.gullies?.last.includes(id),
       thank: (id) => play.reported(id),
       say: (text) => play.say(text),
-      now: () => performance.now() / 1000,
+      now: () => this.outside,
       random: Math.random,
     })
+    const door = map.pizzeria
+    this.pizzaCall = door
+      ? new PizzaCall({
+          fleet,
+          traffic,
+          door,
+          pay: (pizza) => play.deliverFood(pizza),
+          say: (text) => play.say(text),
+          now: () => this.outside,
+          clock: () => performance.now() / 1000,
+          random: Math.random,
+        })
+      : undefined
     this.removeCalls?.()
-    this.removeCalls = createCallPanel(this.calls, this.sweeperCall, {
-      far: ({ x, y }) => Math.hypot(x - man.x, y - man.y) / M,
-      bus: () => buses.next(man),
-      lead: (name, at) => navigation.start(name, at),
-    })
+    this.removeCalls = createCallPanel(
+      this.calls,
+      this.sweeperCall,
+      this.pizzaCall,
+      {
+        choose: (order) => play.choose('pizza', order),
+        far: ({ x, y }) => Math.hypot(x - man.x, y - man.y) / M,
+        bus: () => buses.next(man),
+        lead: (name, at) => navigation.start(name, at),
+        say: (text) => play.say(text),
+      },
+    )
   }
 
   /** All that drives by timetable and can be lent. */
@@ -2739,6 +2771,12 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.play.browse(this.play.browsing ? null : 'lake'),
       })
+    if (this.atPizzeria && free() !== 'B')
+      list.push({
+        label: 'Pizza kaufen',
+        button: free(),
+        run: () => this.play.browse(this.play.browsing ? null : 'pizza'),
+      })
     if (this.sitting)
       list.push({
         label: 'Aufstehen',
@@ -3655,6 +3693,19 @@ export class MapScene extends Scene {
     )
   }
 
+  /** Does the player stand at the door of the pizzeria? */
+  private get atPizzeria() {
+    const door = this.map.pizzeria,
+      { x, y } = this.man
+    return (
+      !!door &&
+      this.handsFree &&
+      Math.abs(x - door.x) < 2 * M &&
+      y >= door.y &&
+      y < door.y + 2.5 * M
+    )
+  }
+
   /** The free seat that the player can reach. */
   private get seat() {
     if (this.fleet.ridden || this.trip) return undefined
@@ -3811,6 +3862,7 @@ export class MapScene extends Scene {
             doctor: SIREN,
             tow: '. F: Auto auf- und abladen, rückwärts heranfahren und halten. H: hupen',
             kart: '. H: hupen',
+            scooter: '. H: hupen',
             sweeper: '. Langsam über verstopfte Gullys fahren. H: hupen',
             alcove: LIVED_IN,
             sleek: LIVED_IN,
