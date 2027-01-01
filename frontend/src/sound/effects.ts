@@ -244,6 +244,25 @@ export const EFFECTS = {
       hertz: [1100],
     })
   },
+  /** A large gate that rolls on its rails */
+  rollDoor: (kit) => {
+    tone(kit, {
+      long: 1.5,
+      rise: 0.15,
+      volume: 0.07,
+      type: 'sawtooth',
+      pitch: [88, 104, 96],
+      dull: 500,
+    })
+    for (let i = 0; i < 8; i++)
+      hiss(kit, {
+        after: i * 0.2,
+        long: 0.07,
+        volume: 0.16,
+        filter: 'bandpass',
+        hertz: [700 * vary(0.2)],
+      })
+  },
   carDoor: (kit) => {
     tone(kit, { long: 0.14, volume: 0.4, pitch: [180, 65] })
     hiss(kit, { long: 0.08, volume: 0.35, filter: 'lowpass', hertz: [1600] })

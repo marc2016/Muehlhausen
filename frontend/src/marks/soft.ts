@@ -1,7 +1,7 @@
 import type { GameMap } from '../map/map'
 
-/** Fields and pitches, on which nobody camps or digs. */
-const CROP = new Set(['wheat', 'maize', 'beet', 'furrow', 'pitch'])
+/** Fields, pitches and the yard of the fire brigade, on which nobody camps or digs. */
+const CROP = new Set(['wheat', 'maize', 'beet', 'furrow', 'pitch', 'forecourt'])
 
 /** Is there open ground: no road, water, track, path, crop or doorstep? */
 export const soft = (map: GameMap, x: number, y: number) =>

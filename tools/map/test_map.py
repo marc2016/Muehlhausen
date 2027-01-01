@@ -12,6 +12,7 @@ from shapely.geometry import LineString, Point
 
 import build_map
 import estate
+import firehouse
 import school
 from area import HEIGHT, VILLAGE, WIDTH
 from area_west import GROWN
@@ -160,6 +161,22 @@ class MapTest(unittest.TestCase):
         self.assertTrue(unary_union([g for g, _ in school.yards()]).contains(door))
         way = LineString([(132, 704.5), (140, 704.5), door])
         self.assertEqual([], [t for t in world["things"] if t[0] not in ("car", "bush") and way.distance(Point(t[1:3])) < 0.8])
+
+    def test_fire_station_has_a_clear_yard_to_the_street(self):
+        whole = self.map["whole"]
+        world = whole["world"]
+        [b] = [b for b in world["buildings"] if b.get("look") == "fire"]
+        self.assertEqual(b, world["buildings"][firehouse.read()["building"]["number"]])
+        [place] = [p for p in world["places"] if p["name"].startswith("Löschgruppe")]
+        self.assertTrue(b["x"] <= place["x"] <= b["x"] + b["w"] and abs(place["y"] - b["y"] - b["h"]) <= 1)
+        yard = firehouse.yard()
+        self.assertEqual([], [t for t in world["things"] if yard.contains(Point(t[1:3])) and t[0] not in ("planter", "fire_flag")])
+        self.assertEqual([], [line for _, line in world["barriers"] if LineString(line).intersects(yard)])
+        # Nothing of the old drive is left, and the yard reaches the lane.
+        asphalt = whole["edges"][:, GROWN:, 1]
+        self.assertTrue((asphalt[650:666, 145:158] > 128).all())
+        self.assertLess(asphalt[673, 141], 128)
+        self.assertEqual(build_map.LAND.index("forecourt"), whole["land"][671 * 2, (GROWN + 141) * 2])
 
     def test_committed_map_is_up_to_date(self):
         self.assertEqual(self.committed, digest())

@@ -11,7 +11,7 @@ test('a sausage is sold at the feast of the fire brigade', async ({ page }) => {
       finds: [],
       errands: { done: [1, 0, 0], active: null },
       // In front of the grill
-      place: { x: 1216, y: 5264 },
+      place: { x: 1248, y: 5264 },
       device: null,
     },
   )

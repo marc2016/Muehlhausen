@@ -1,0 +1,17 @@
+{
+  "about": "The fire station and its paved yard: plan, paving, drain, hedge and roof read from the aerial image, the front and what stands around invented. Metres of the map; the building by its number in world.json.",
+  "building": {"number": 463, "roof": "rot", "wall": "creme", "shape": "gabled", "ridge": "front", "floors": 2, "door": [10.75]},
+  "garage": [145, 640, 152, 649],
+  "yard": [[140.5, 649], [158, 649], [158, 666.5], [143.5, 666.5], [143.5, 671.5], [137.5, 671.5], [137.5, 657], [140.5, 657]],
+  "bare": [142, 645, 168, 670],
+  "clear": [[140, 634.5, 161, 672], [158, 634.5, 169.4, 670]],
+  "keep": ["street_lamp", "street_sign", "drain", "bus_stop"],
+  "things": [
+    ["fire_carport", 160.3, 648.4], ["bins_two", 166.6, 648.8], ["fire_target", 165, 652.6], ["bench", 161, 652.8], ["barbecue", 168.4, 652.8],
+    ["fire_mast", 141.9, 645.4], ["fire_flag", 142.3, 651], ["fire_hydrant", 139.7, 656.4], ["planter", 153.6, 650], ["planter", 156.6, 650],
+    ["fire_notice", 146.6, 669.4], ["tree", 162.6, 636.8], ["bush", 139, 642], ["bush", 139.4, 648.6]
+  ],
+  "fences": [
+    ["hedge", [[144.2, 667.8], [161.5, 667.8]]]
+  ]
+}

@@ -29,12 +29,13 @@ export interface Piece {
 
 type Row = readonly [kind: PieceKind, x: number, y: number, wide?: number]
 
+// The west of the yard stays free, as the fire engine leaves that way.
 const FIRE_STATION: Row[] = [
-  ['grill', 152, 656.5],
-  ['drinks', 144.5, 656.5],
-  ['table', 151.5, 662],
-  ['table', 151.5, 666],
-  ['lights', 151.5, 659.5, 8.5],
+  ['grill', 156, 656.5],
+  ['drinks', 163.4, 656.5],
+  ['table', 156, 661.5],
+  ['table', 156, 665.6],
+  ['lights', 156, 659, 8.5],
 ]
 const FAIRGROUND: Row[] = [
   ['grill', 306, 662],
@@ -50,10 +51,10 @@ const FAIRGROUND: Row[] = [
   ['banner', 297, 665, 9],
 ]
 const LAYOUTS: Record<FeastName, readonly Row[]> = {
-  knut: [...FIRE_STATION, ['fire', 142, 664.5]],
-  easterFire: [...FIRE_STATION, ['fire', 142, 664.5]],
+  knut: [...FIRE_STATION, ['fire', 165.8, 664.6]],
+  easterFire: [...FIRE_STATION, ['fire', 165.8, 664.6]],
   may: [...FAIRGROUND, ['maypole', 343, 666]],
-  barbecue: [...FIRE_STATION, ['castle', 142, 665]],
+  barbecue: [...FIRE_STATION, ['castle', 166, 666]],
   summer: [...FAIRGROUND, ['castle', 344.5, 667]],
   christmas: [
     ['drinks', 845.4, 818.6],
@@ -70,7 +71,7 @@ const LAYOUTS: Record<FeastName, readonly Row[]> = {
 
 /** Where posters say that it is; the player is led there. */
 export const MIDDLE: Record<SiteName, readonly [number, number]> = {
-  fireStation: [146, 660.5],
+  fireStation: [158, 660],
   fairground: [322, 666],
   stream: [850, 821],
 }

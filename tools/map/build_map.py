@@ -34,6 +34,7 @@ from shapely.ops import substring, unary_union
 
 import area_west as west
 import estate
+import firehouse
 import school
 from area import HEIGHT, HOME, OLD_EAST, SOURCE, VILLAGE, WIDTH, to_tiles
 from avenues import line_up
@@ -52,7 +53,7 @@ OUT = HERE.parent.parent / "frontend" / "public" / "map"
 GROUND = ["grass", "lawn", "meadow", "forest", "wheat", "maize", "beet", "furrow", "soil", "yard", "pitch", "sand",
           "gravel", "water", "path", "track", "sidewalk", "planks", "paving", "asphalt", "main_road", "concrete"]
 G = {name: i for i, name in enumerate(GROUND)}
-LAND = ["grass", "meadow", "forest", "wheat", "maize", "beet", "furrow", "yard", "pitch", "sand", "gravel", "concrete", "soil", "paving"]
+LAND = ["grass", "meadow", "forest", "wheat", "maize", "beet", "furrow", "yard", "pitch", "sand", "gravel", "concrete", "soil", "paving", "forecourt"]
 CROPS = ["", "wheat", "maize", "beet", "furrow"]  # numbers in source/fields.png
 GREEN = {G[n] for n in ("grass", "lawn", "meadow", "forest")}
 ROAD = {G[n] for n in ("track", "paving", "asphalt", "main_road")}
@@ -2433,6 +2434,9 @@ def build_part():
         slabs = np.minimum(slabs, edge_field(open_bakery(buildings, things)))
         animals = furnish_uelzen(ground, buildings, things, barriers, roads)
         slabs = np.minimum(slabs, edge_field(open_taverna(ground, buildings, things)))
+    if HOME:
+        x0, y0, x1, y1 = firehouse.read()["bare"]
+        edges[y0:y1, x0:x1, 1] = edge_field(firehouse.without_drive(kinds["asphalt"]))[y0:y1, x0:x1]
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
         "start": start and {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "railBridges": bridges, "platforms": decks, "gates": gates,
@@ -2473,6 +2477,8 @@ def build():
     here = whole["slabs"][:, west.GROWN:]
     here[:] = np.minimum(here, edge_field(school.yards()))
     school.cover(whole["land"][:, west.GROWN * 2:], LAND)
+    firehouse.build(world["buildings"], world["things"], world["barriers"])
+    firehouse.pave(whole["land"][:, west.GROWN * 2:], LAND, here)
     rails = world["rails"]
     line = sorted((rails[i] for i in branch(rails)), key=lambda track: min(track, key=lambda q: q[1])[0])
     world["loops"], world["through"] = ways(rails, *rails[2:5], *line)

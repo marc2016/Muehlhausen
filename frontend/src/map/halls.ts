@@ -95,7 +95,8 @@ const LETTERS: Record<string, string> = {
   '0': '01110 10001 10001 10001 10001 10001 01110',
   ' ': '000 000 000 000 000 000 000',
 }
-const dotsOf = (text: string) => [...text].map((c) => LETTERS[c].split(' '))
+export const dotsOf = (text: string) =>
+  [...text].map((c) => LETTERS[c].split(' '))
 /** So wide is a line of letters whose dots have the size `dot`. */
 export const widthOf = (text: string, dot: number) =>
   (dotsOf(text).reduce((sum, [row]) => sum + row.length + 1, 0) - 1) * dot

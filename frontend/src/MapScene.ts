@@ -101,6 +101,7 @@ import { Barrows, RAKED } from './vehicles/barrows'
 import { Cargo } from './vehicles/cargo'
 import { type Deed as Loading, Freighter } from './vehicles/freight'
 import { Life, SAID } from './map/life'
+import { FireGate } from './map/firehouse'
 import { Gates } from './map/gates'
 import { Gullies } from './map/gullies'
 import { type Building, GameMap, type Item, M, type World } from './map/map'
@@ -401,6 +402,7 @@ export class MapScene extends Scene {
   /** The station on whose platform the player is. */
   private platform: string | null = null
   private gates!: Gates
+  private fireGate!: FireGate
   private traffic!: Traffic
   private buses!: Buses
   private post!: Post
@@ -1011,6 +1013,7 @@ export class MapScene extends Scene {
     })
     this.trains = new Trains(this.map)
     this.gates = new Gates(this.map)
+    this.fireGate = new FireGate(this.map)
     this.traffic = new Traffic(
       this.map,
       this.fleet,
@@ -1446,6 +1449,7 @@ export class MapScene extends Scene {
         ...this.buses.view(),
         ...trains,
         ...this.gates.view(this.view),
+        ...this.fireGate.view(this.view),
         ...service,
         ...this.clearing.view(this.fleet.snowy),
         ...this.revellers.items(),
@@ -1964,6 +1968,22 @@ export class MapScene extends Scene {
       if (Math.hypot(d.x - at.x, d.y - at.y) < HEARD) d.halt = HALT
   }
 
+  /** The gate of the fire station opens for everybody who comes close. */
+  private runFireGate(seconds: number) {
+    const { fleet, map, man, fireGate } = this,
+      { gateway } = map
+    if (!gateway) return
+    const near = fleet.around(gateway)
+    for (const { x, y } of [
+      ...(fleet.ridden || this.trip ? [] : [man]),
+      ...this.walkers.values(),
+    ])
+      near.push({ x, y, half: 0 })
+    if (!fireGate.update(seconds, near)) return
+    const far = Math.hypot(gateway.x - man.x, gateway.y - man.y)
+    if (far < 300) sound.effect('rollDoor', 1 - far / 320)
+  }
+
   /** Moves the trains on, and everyone else off their tracks. */
   private runTrains(seconds: number) {
     const { trains, fleet, man, life } = this
@@ -1975,6 +1995,7 @@ export class MapScene extends Scene {
     this.travel()
     fleet.makeWay(trains, seconds)
     this.gates.update(this.clock.real() / 1000, (x, y) => trains.closed(x, y))
+    this.runFireGate(seconds)
     const { crews } = this,
       now = this.clock.real() / 1000
     if (this.service) this.fallen.update(now)

@@ -1,6 +1,7 @@
 import { Track } from '../map/trains'
 import { hash } from '../map/art'
 import type { Crop } from '../farm/fields'
+import { GATE } from '../map/firehouse'
 import { M, type World } from '../map/map'
 import {
   distance,
@@ -380,7 +381,16 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   // A bus waits at the stop in the Werler Straße, a fire engine at the station
   // of the volunteers, and one of each in the streets near the start.
   add('bus', 1084 * M, 1413.6 * M, Math.PI - 0.07, 0)
-  add('fire', 157.5 * M, 656 * M, DOWN, 0)
+  // It stands in the garage, whose gate is the only part of it that closes.
+  const station = world.buildings.find((b) => b.look === 'fire')
+  if (station)
+    add(
+      'fire',
+      station.x * M + GATE.at,
+      (station.y + station.h) * M - 36,
+      DOWN,
+      0,
+    )
   add('bus', 869.7 * M, 824 * M, DOWN - 0.12, 1)
   add('fire', 903 * M, 734.3 * M, Math.PI + 0.2, 0)
   // The emergency vehicles are spread over the village.
