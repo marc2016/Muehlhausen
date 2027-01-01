@@ -197,7 +197,7 @@ test('without a goal it drives around, and lets the player out anywhere', () => 
     run(1)
     still = Math.hypot(taxi.x - x, taxi.y - y) < 1 ? still + 1 : 0
     expect(still, 'seconds without getting on').toBeLessThan(60)
-    expect(man.x > 0 && man.y > 0).toBe(true)
+    expect(man.x > map.left * M && man.y > 0).toBe(true)
     places.add(`${Math.round(man.x / M / 50)},${Math.round(man.y / M / 50)}`)
   }
   expect(places.size).toBeGreaterThan(20)

@@ -10,7 +10,7 @@ import type { Task } from './todo'
 
 /** What the chores need from the village. */
 export interface Village {
-  map: Pick<GameMap, 'W' | 'H' | 'cover' | 'edge' | 'walk' | 'street'>
+  map: Pick<GameMap, 'left' | 'W' | 'H' | 'cover' | 'edge' | 'walk' | 'street'>
   marks: Pick<Marks, 'all'>
   treasures: Pick<Treasures, 'at'>
   fields: Pick<Fields, 'at'>
@@ -160,7 +160,7 @@ export class Chores {
     const id = `field-${name}-${turn}`,
       at = this.once(id, () => {
         for (let k = 0; k < TRIES * 10; k++) {
-          const x = Math.floor(hash(turn, k, 421) * map.W * M),
+          const x = Math.floor((map.left + hash(turn, k, 421) * map.W) * M),
             y = Math.floor(hash(turn, k, 422) * map.H * M)
           if (
             [{ x: 0, y: 0 }, ...RING].every(

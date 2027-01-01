@@ -13,6 +13,7 @@ from shapely.geometry import LineString, Point
 import build_map
 import estate
 from area import HEIGHT, VILLAGE, WIDTH
+from area_west import GROWN
 from signs import SIGNS, size_of
 
 
@@ -20,11 +21,66 @@ def digest():
     return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(build_map.OUT.iterdir())}
 
 
+def part(name):
+    """The part of Mühlhausen in an image; the whole map begins further west."""
+    image = np.array(Image.open(build_map.OUT / name))
+    return image[:, image.shape[1] * GROWN // (GROWN + WIDTH):]
+
+
 class MapTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.committed = digest()
         cls.map = build_map.build()
+
+    def test_uelzen_continues_the_village_in_the_west(self):
+        whole, home = self.map["whole"]["world"], self.map["world"]
+        self.assertEqual((GROWN, GROWN + WIDTH), (whole["west"], whole["width"]))
+        # Nothing in Mühlhausen has moved, but for the houses on the old border.
+        kept = {(b["x"], b["y"]) for b in whole["buildings"]}
+        self.assertEqual([], [b for b in home["buildings"] if b["x"] > 30 and (b["x"], b["y"]) not in kept])
+        self.assertGreater(sum(b["x"] < 0 for b in whole["buildings"]), 700)
+        self.assertEqual(len(whole["buildings"]), len({(b["x"], b["y"]) for b in whole["buildings"]}))
+        # Streets lead across the old border, and nothing there closes them.
+        self.assertTrue(any(min(x for x, _ in line) < -100 and max(x for x, _ in line) > 100 for line in whole["streets"]["Uelzener Dorfstraße"]))
+        self.assertEqual([], [c for c in whole["closures"] if abs(c[0]) < 40 and 40 < c[1] < HEIGHT - 40])
+
+    def test_every_way_out_of_uelzen_is_closed(self):
+        world = self.map["whole"]["world"]
+        rim = LineString([(0, 0), (-GROWN, 0), (-GROWN, HEIGHT), (0, HEIGHT)])
+        for name, lines in world["streets"].items():
+            for line in lines:
+                if len(line) < 2 or name.startswith("A "):
+                    continue
+                q = LineString(line).intersection(rim)
+                for end in getattr(q, "geoms", [q]):
+                    if not end.is_empty:
+                        self.assertLess(min(math.dist((end.x, end.y), c[:2]) for c in world["closures"]), 36, (name, end))
+
+    def test_trains_stop_in_uelzen(self):
+        world = self.map["whole"]["world"]
+        place = next(p for p in world["places"] if p["name"] == "Bahnhof Uelzen")
+        for line in map(LineString, world["rails"][:2]):
+            self.assertLess(line.distance(Point(place["x"], place["y"])), 30)
+        self.assertEqual(5, len(world["platforms"]))
+
+    def test_photographed_houses_in_uelzen_have_their_real_look(self):
+        world = self.map["whole"]["world"]
+        seen = build_map.json.loads((build_map.HERE / "source" / "west" / "fronts.json").read_text())
+        for front in seen["fronts"]:
+            x, y = front.pop("at")
+            [house] = [b for b in world["buildings"] if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"]]
+            self.assertEqual(front, {k: house.get(k) for k in front})
+            self.assertTrue(house["floors"] > 1 or "upper" not in house, house)
+        for kind, line in seen["barriers"]:
+            self.assertIn([kind, line], world["barriers"])
+
+    def test_the_line_to_hamm_leads_from_rim_to_rim(self):
+        world = self.map["whole"]["world"]
+        self.assertEqual(2, len(world["branch"]))
+        for line in (LineString(world["rails"][n]) for n in world["branch"]):
+            ends = [line.coords[0], line.coords[-1]]
+            self.assertEqual([True, True], [x < -GROWN or y < 0 for x, y in ends])
 
     def test_committed_map_is_up_to_date(self):
         self.assertEqual(self.committed, digest())
@@ -72,11 +128,12 @@ class MapTest(unittest.TestCase):
 
     def test_every_way_out_of_the_map_is_closed(self):
         closed = self.map["world"]["closures"]
-        self.assertGreater(len(closed), 20)
+        self.assertGreater(len(closed), 12)
         for g, p in build_map.load("segment"):
             if p["subtype"] != "road" or p["class"] == "motorway" or not p.get("name"):
                 continue
-            q = g.intersection(shapely.box(0, 0, WIDTH, HEIGHT).boundary)
+            # In the west the map goes on.
+            q = g.intersection(LineString([(0, 0), (WIDTH, 0), (WIDTH, HEIGHT), (0, HEIGHT)]))
             for end in getattr(q, "geoms", [q]):
                 if not end.is_empty:
                     self.assertLess(min(math.dist((end.x, end.y), c[:2]) for c in closed), 32, (p["name"], end))
@@ -120,7 +177,7 @@ class MapTest(unittest.TestCase):
 
     def test_doors_are_free_and_have_a_path(self):
         world, taken = self.map["world"], self.map["taken"]
-        walks = np.array(Image.open(build_map.OUT / "walks.png"))
+        walks = part("walks.png")
         lonely = 0
         for b in world["buildings"]:
             if b["form"] != "haus" or b.get("wing"):
@@ -157,7 +214,7 @@ class MapTest(unittest.TestCase):
         self.assertAlmostEqual((field[40, 44] - 128) / 20, 4 / math.sqrt(2) - 1, delta=0.1)
 
     def test_houses_have_bins_and_decoration_that_leave_the_ways_free(self):
-        world, ground, walks = self.map["world"], self.map["ground"], np.array(Image.open(build_map.OUT / "walks.png")).astype(int)
+        world, ground, walks = self.map["world"], self.map["ground"], part("walks.png").astype(int)
         wide = {"bins": 4, "bins_three": 3, "bins_two": 2, "bin_shed": 4}
         bins = [t for t in world["things"] if t[0] in wide]
         houses = [b for b in world["buildings"] if b["form"] == "haus" and not b.get("wing")]
@@ -180,7 +237,7 @@ class MapTest(unittest.TestCase):
         row = [b for b in world["buildings"] if 770 < b["x"] < 910 and 1370 < b["y"] < 1390 and not (b["form"] == "haus" and b.get("wing"))]
         self.assertGreater(len(row), 20)
         self.assertEqual([], [b for b in row if not b.get("back")])
-        walks = np.array(Image.open(build_map.OUT / "walks.png"))
+        walks = part("walks.png")
         for b in world["buildings"]:
             for t in world["things"]:
                 if t[0] == "car" and b["form"] == "garage" and b.get("back"):
@@ -341,7 +398,7 @@ class MapTest(unittest.TestCase):
             self.assertEqual([], [t for t in world["things"] if t[0] == "street_lamp" and line.distance(Point(t[1:3])) < 9])
 
     def test_heights(self):
-        image = np.array(Image.open(build_map.OUT / "height.png")).astype(float)
+        image = part("height.png").astype(float)
         height = build_map.LOW + image[..., 0] + image[..., 1] / 256
         self.assertEqual((HEIGHT // 4 + 1, WIDTH // 4 + 1), height.shape)
         # The village lies in a hollow between the Hellweg in the south and the hill in the east.
@@ -418,7 +475,7 @@ class MapTest(unittest.TestCase):
 
     def check_station(self, plan):
         world = self.map["world"]
-        slabs = build_map.np.array(Image.open(build_map.OUT / "walks.png"))
+        slabs = part("walks.png")
         paved = self.map["edges"][..., 1] < 128
         for x0, y0, x1, y1, side, depth in world["platforms"]:
             for t in (0.05, 0.5, 0.95):
@@ -442,7 +499,7 @@ class MapTest(unittest.TestCase):
         self.assertFalse(any(abs(r[0][0] - r[-1][0]) > WIDTH for r in rails[2:]))
 
     def metres(self):
-        image = np.array(Image.open(build_map.OUT / "height.png")).astype(float)
+        image = part("height.png").astype(float)
         return build_map.LOW + image[..., 0] + image[..., 1] / 256
 
     def walked(self):

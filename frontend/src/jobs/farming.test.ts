@@ -19,7 +19,13 @@ function farm(kind: KindName, land: string, season: SeasonName = 'sommer') {
     done: Partial<Record<string, number>> = {},
     state = { soil: 'none' as Soil, season },
     bales: Bale[] = [],
-    map = { W: 1000, H: 1000, cover: () => land } as unknown as GameMap,
+    map = {
+      left: 0,
+      right: 1000 / 8,
+      W: 1000,
+      H: 1000,
+      cover: () => land,
+    } as unknown as GameMap,
     trade = farming(
       {
         map,

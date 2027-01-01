@@ -151,9 +151,13 @@ export function footway(
   tries = TRIES,
 ): Spot[] | null {
   const wide = Math.ceil((map.W * M) / GRID) + 1,
-    cell = (p: Spot) => [Math.round(p.x / GRID), Math.round(p.y / GRID)],
+    first = Math.floor((map.left * M) / GRID),
+    cell = (p: Spot) => [
+      Math.round(p.x / GRID) - first,
+      Math.round(p.y / GRID),
+    ],
     spot = (key: number): Spot => ({
-      x: (key % wide) * GRID,
+      x: ((key % wide) + first) * GRID,
       y: Math.floor(key / wide) * GRID,
     }),
     ends = goals.map(cell),
@@ -180,7 +184,7 @@ export function footway(
   for (let b = j0 - 2; b <= j0 + 2; b++)
     for (let a = i0 - 2; a <= i0 + 2; a++) {
       const key = b * wide + a,
-        far = Math.hypot(a - from.x / GRID, b - from.y / GRID)
+        far = Math.hypot(a + first - from.x / GRID, b - from.y / GRID)
       if (a < 1 || b < 1 || a >= wide - 1 || price(key) === Infinity) continue
       cost.set(key, far * VERGE)
       open.push(far * VERGE + left(a, b) * HASTE, key)

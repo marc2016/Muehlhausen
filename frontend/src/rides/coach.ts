@@ -7,7 +7,9 @@ import type { Streets } from './way'
 
 /** A street with so many halls so near to it belongs to the town. */
 const HALLS = 2
-const NEAR = 70 * M
+const NEAR = 60 * M
+/** Smaller halls stand on farms, in square metres. */
+const LARGE = 1000
 /** A coachman prefers tracks; a way along a street counts so many times. */
 const STREET = 1.6
 /** So far across a meadow a carriage gets to the next way, if there is one. */
@@ -121,16 +123,22 @@ export function country(map: GameMap): Country {
         line.map(([x, y]) => key(x * M, y * M)),
       ),
     ),
-    halls = world.buildings
-      .filter((b) => b.hall)
-      .map((b) => ({ x: (b.x + b.w / 2) * M, y: (b.y + b.h / 2) * M })),
+    halls = world.buildings.filter(
+      (b) => b.hall || (b.form === 'halle' && b.w * b.h > LARGE),
+    ),
     isMain = ({ x, y }: Corner) => main.has(key(x, y)),
+    large = (x: number, y: number) =>
+      halls.filter((h) => {
+        const dx = Math.max(h.x * M - x, 0, x - (h.x + h.w) * M),
+          dy = Math.max(h.y * M - y, 0, y - (h.y + h.h) * M)
+        return Math.hypot(dx, dy) < NEAR
+      }).length >= HALLS,
     town = (a: Corner, b: Corner) => {
-      const x = (a.x + b.x) / 2,
-        y = (a.y + b.y) / 2
-      return (
-        halls.filter((h) => Math.hypot(h.x - x, h.y - y) < NEAR).length >= HALLS
-      )
+      const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / NEAR)
+      for (let i = 0; i <= n; i++)
+        if (large(a.x + ((b.x - a.x) * i) / n, a.y + ((b.y - a.y) * i) / n))
+          return true
+      return false
     },
     known = new WeakMap<Corner, Corner[]>(),
     from = (at: Corner) => {

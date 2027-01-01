@@ -1,6 +1,7 @@
 # Proposal
 
 Issue: #476
+Version: minor
 
 ## Why
 
@@ -15,7 +16,7 @@ Marc wants to ride along in a horse-drawn carriage, not only to drive one. Then 
 
 ### Assumptions (not yet confirmed by the owner)
 
-- "The town" is the industrial estate for now, as Unna itself is not on the map. The streets of the villages are allowed.
+- "The town" is the industrial estate and the halls of Unna-Ost for now, as the rest of Unna is not on the map. The streets of the villages are allowed.
 - A ride costs as much as in a taxi.
 - Carriages wait where they stand; they cannot be called by phone.
 

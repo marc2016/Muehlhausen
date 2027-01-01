@@ -13,6 +13,8 @@ function street(
   pavement = 3,
 ) {
   return {
+    left: 0,
+    right: 80,
     W: 80,
     H: 40,
     swimmable: () => false,
