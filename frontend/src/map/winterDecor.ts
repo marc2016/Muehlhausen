@@ -247,7 +247,7 @@ const ARCHES: [x: number, y: number][] = [
 
 /** Feasts and some vehicles need this room themselves: left, top, right and bottom in metres. */
 const KEPT: Box[] = [
-  [134, 648, 162, 672],
+  [134, 648, 172, 672],
   [290, 654, 352, 676],
   [814, 812, 868, 826],
   // The fire in front of the village shop stands here alone.
