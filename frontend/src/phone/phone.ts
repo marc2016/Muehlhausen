@@ -1,5 +1,11 @@
 import { notForGame, showKey } from '../map/action-keys'
 import { setTankKeys, tankKeys } from '../controls'
+import {
+  drivingAid,
+  setDrivingAid,
+  setTouchWheel,
+  touchWheel,
+} from '../vehicles/handling'
 import { session } from '../account/account'
 import { type App, addApp, allApps } from './apps'
 import { appOf, createBanner, topicFace, wordsOf } from './banner'
@@ -296,6 +302,31 @@ export function createPhone(side: Element, village: Village): () => void {
         keys,
       )
     }
+    const driving = make('div', 'switches')
+    driving.append(
+      toggle(
+        'car',
+        'Fahrhilfe: Straße führt, sanft lenken',
+        drivingAid(),
+        (on) => {
+          setDrivingAid(on)
+          return true
+        },
+      ),
+    )
+    if (matchMedia('(pointer: coarse)').matches)
+      driving.append(
+        toggle(
+          'wheel',
+          'Joystick lenkt wie ein Lenkrad',
+          touchWheel(),
+          (on) => {
+            setTouchWheel(on)
+            return true
+          },
+        ),
+      )
+    box.append(make('h3', '', 'Fahren'), driving)
     box.append(
       make('h3', '', 'Schnellknöpfe'),
       hint,
