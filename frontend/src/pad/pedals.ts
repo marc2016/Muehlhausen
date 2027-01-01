@@ -1,4 +1,4 @@
-import { type Motion, wrap } from '../vehicles/drive'
+import { type Motion, type Wheel, wrap } from '../vehicles/drive'
 
 /** How far the front turns away at most with gas, and the rear with the brake. */
 const AHEAD = 1.3
@@ -32,4 +32,18 @@ export function pedals(
   }
   const turn = steers ? wrap(Math.atan2(y, x) - at.angle) : 0
   return towards(at.angle + Math.max(-AHEAD, Math.min(AHEAD, turn)))
+}
+
+/**
+ * Without a pedal a motor vehicle rolls to a stop, and the joystick (x, y) only
+ * steers: forwards the front turns to where it points, backwards the rear.
+ */
+export function roll(at: Motion, x: number, y: number): Wheel {
+  if (!x && !y) return { gas: 0, turn: 0 }
+  const off = wrap(Math.atan2(y, x) - at.angle)
+  return {
+    gas: 0,
+    // Seen from the rear the other way round; pushed to the front it stays straight.
+    turn: at.speed < 0 ? Math.sin(off) : Math.max(-1, Math.min(1, off * 3)),
+  }
 }
