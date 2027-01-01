@@ -18,6 +18,7 @@ import {
   type SeasonName,
   tree,
   trunk,
+  wintry,
 } from './art'
 
 // The kinds of broad-leaved trees that grow around Mühlhausen, and the pine.
@@ -242,10 +243,10 @@ export function species(
     [c, g] = mk(k.w, k.h)
   trunk(g, k.w / 2, k.trunk[1], k.h - 1, k.trunk[0], k.bark, seed, {
     smooth: name === 'beech',
-    shaded: season !== 'winter',
+    shaded: !wintry(season),
   })
-  if (season === 'winter') {
-    branches(g, k.w, k.trunk, k.bark, k.rise, seed)
+  if (wintry(season)) {
+    branches(g, k.w, k.trunk, k.bark, k.rise, seed, season === 'winter')
     return outline(c, mix(k.bark[2], '#201818', 0.4))
   }
   const leaves = coloursOf(k, season),

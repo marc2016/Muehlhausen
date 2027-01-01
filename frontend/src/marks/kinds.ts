@@ -1,4 +1,4 @@
-import type { SeasonName } from '../map/art'
+import { ofYear, type SeasonName } from '../map/art'
 import type { TreeKind } from '../map/foliage'
 import type { Thing } from '../play/things'
 
@@ -124,7 +124,7 @@ export const TREES: { name: string; look: TreeKind | 'fir' }[] = [
 /** What suits the season, and trees at any time. */
 export const plantsFor = (season: SeasonName): Plant[] => [
   ...FLOWERS.flatMap(({ name, season: of }, sort) =>
-    of === season ? [{ kind: 'flower' as const, sort, name }] : [],
+    of === ofYear(season) ? [{ kind: 'flower' as const, sort, name }] : [],
   ),
   ...TREES.map(({ name }, sort) => ({ kind: 'tree' as const, sort, name })),
 ]

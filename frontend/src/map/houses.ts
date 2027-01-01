@@ -1,4 +1,5 @@
 import { barrels, hopPole } from './breweryArt'
+import { barrelTable, beerTable } from './pubArt'
 import { crates, pavementBoard, shopFront } from './shop'
 import type { Building, Goal } from './map'
 import { type Chain, chain, chainOf, garland, windowLights } from './festive'
@@ -230,7 +231,7 @@ export function windowsOf(b: Building, id: number) {
         wide = f === 0 && r(i + 9) < 0.3 && w / n > 26 ? 18 : 12
       if (f === 0 && doors.some((d) => Math.abs(d - x) < 11 + wide / 2))
         continue
-      out.push({ i, f, x, wide, lit: r(i + f * 9 + 120) < 0.55 })
+      out.push({ i, f, x, wide, lit: !!b.pub || r(i + f * 9 + 120) < 0.55 })
     }
   return out
 }
@@ -453,8 +454,8 @@ export function house(
     if (advent && r(i + f * 9 + 90) < 0.45)
       candleArch(g, x - (wide > 12 ? 5 : 0.5), y + 12.5)
     if (on?.windows) windowLights(g, x - (wide >> 1), y, wide, 13)
-    if (f === 0 && !sn && r(i + 60) < 0.16)
-      flowers(g, x - 7, y + 14, 14, SEASONS[season].fl!)
+    const { fl } = SEASONS[season]
+    if (f === 0 && fl && r(i + 60) < 0.16) flowers(g, x - 7, y + 14, 14, fl)
   }
   if (b.floors > 1 && BRICK[b.wall])
     for (let f = 1; f < b.floors; f++)
@@ -802,9 +803,11 @@ export function goalFrame(u: number, v: number) {
 export type Draw = (g: Ctx, S: Season, sn: boolean) => number[]
 export const PROPS: Record<string, Draw> = {
   crates: (g) => crates(g, ['apples', 'potatoes']),
-  hop_pole: (g, S) => hopPole(g, S.n),
+  hop_pole: (g, S, sn) => hopPole(g, S.n, sn),
   barrels: (g, _, sn) => barrels(g, sn),
   shop_board: pavementBoard,
+  beer_table: (g, _, sn) => beerTable(g, sn),
+  barrel_table: (g, _, sn) => barrelTable(g, sn),
   /** A wheel with twigs on a pole, as people put it up for storks. */
   stork_nest(g: Ctx, _S: Season, sn: boolean) {
     R(g, 13, 13, 3, 53, '#7a5a3c')

@@ -1,4 +1,6 @@
 import {
+  wintry,
+  ofYear,
   type Canvas,
   type Ctx,
   disc,
@@ -653,10 +655,10 @@ const COLD: readonly SeasonName[] = ['herbst', 'winter']
 
 /** Which birds are where: sparrows and pigeons at the houses, ravens on the fields. */
 function mixAt(cover: string, homely: boolean, season: SeasonName): Mix {
-  const winter = season === 'winter',
+  const winter = wintry(season),
     // Starlings and goldfinches move south.
     warm = winter ? 0 : 1,
-    cold = COLD.includes(season) ? 1 : 0
+    cold = COLD.includes(ofYear(season)) ? 1 : 0
   if (cover in CROPS)
     return {
       crow: 4,
@@ -735,8 +737,9 @@ export function flock(
 }
 
 /** Storks come back from the south in spring and leave at the end of summer. */
-export const storksAreHere = (season: SeasonName) => !COLD.includes(season)
+export const storksAreHere = (season: SeasonName) =>
+  !COLD.includes(ofYear(season))
 
 /** At the water: herons, and wagtails in the warm seasons. */
 export const atWater = (season: SeasonName, home: Point): BirdName =>
-  hash(home.x, home.y, 171) < 0.45 || season === 'winter' ? 'heron' : 'wagtail'
+  hash(home.x, home.y, 171) < 0.45 || wintry(season) ? 'heron' : 'wagtail'

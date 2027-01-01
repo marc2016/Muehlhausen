@@ -446,7 +446,12 @@ test('without workers the pieces are drawn one by one', () => {
   expect(painter.bytes).toBeGreaterThan(0)
 
   // At night the windows are lit, so the houses are drawn again, the ground is not.
-  painter.wear({ season: map.season, advent: map.advent, lit: true })
+  painter.wear({
+    season: map.season,
+    advent: map.advent,
+    thaw: false,
+    lit: true,
+  })
   expect(pieces.map((p) => !!painter.get(p))).toEqual([true, false])
 })
 

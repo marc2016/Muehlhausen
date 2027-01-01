@@ -280,6 +280,8 @@ export class Fleet implements Ground {
         ? this.cleared(x, y)
         : this.map.edge(1, x, y) < 4 || this.map.edge(2, x, y) < 4,
   }
+  /** How much snow lies on a vehicle, from 0 to 4; without it there is none. */
+  snowOn?: (v: Vehicle) => number
   /** Do blades push snow at the moment? */
   snowy = false
   /** What the player has just pushed, and how long the others still hear of it. */
@@ -1990,7 +1992,8 @@ export class Fleet implements Ground {
         : (this.lent.get(v)?.clothes ??
           (v === this.driven ? this.worn : this.hired.get(v))),
       light = kind.blue && (v.blue ? this.phase : kind.blue.length - 1),
-      key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''},${light},${only},${v.load?.car.colour ?? ''},${v.load?.car.blue ? this.phase : ''},${companion?.key ?? ''}`,
+      snow = only === 'shadow' ? 0 : (this.snowOn?.(v) ?? 0),
+      key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''},${light},${only},${v.load?.car.colour ?? ''},${v.load?.car.blue ? this.phase : ''},${companion?.key ?? ''},${snow}`,
       last = this.last[only === 'shadow' ? 1 : 0]
     const begin = () =>
       painting(
@@ -2012,6 +2015,7 @@ export class Fleet implements Ground {
         },
         only,
         worn?.look,
+        snow,
       )
     let done: Picture | undefined
     if (!this.pictures.has(key)) {

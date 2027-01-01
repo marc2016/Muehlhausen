@@ -54,7 +54,12 @@ export function outlook(clock: VillageClock, at = clock.real()): Outlook {
     time = clock.at(at)
   return {
     kind: nameOf(weather),
-    degrees: temperatureOf(time, clock.seasonAt(at), weather),
+    degrees: temperatureOf(
+      time,
+      clock.seasonAt(at),
+      weather,
+      clock.snowOf(at) === 'taut',
+    ),
     night: sunHeight(time) < 0,
   }
 }

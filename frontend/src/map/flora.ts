@@ -1,4 +1,4 @@
-import { hash, noise, type SeasonName } from './art'
+import { ofYear, hash, noise, type YearSeason } from './art'
 import type { TreeKind } from './foliage'
 import { CHUNK, CROPS, type GameMap, M } from './map'
 import { type PlantName, VARIANTS, WOODY } from './plants'
@@ -21,7 +21,7 @@ export type Habitat =
 type Mix = [PlantName, number][]
 
 /** How much of the ground is covered, and with what in which season. */
-const GROWS: Record<Habitat, { cover: number } & Record<SeasonName, Mix>> = {
+const GROWS: Record<Habitat, { cover: number } & Record<YearSeason, Mix>> = {
   // Beds of the gardens
   bed: {
     cover: 1,
@@ -239,7 +239,7 @@ const GROWS: Record<Habitat, { cover: number } & Record<SeasonName, Mix>> = {
 }
 
 /** What grows below the windows, where the taller plants would hide them. */
-const LOW: Record<SeasonName, Mix> = {
+const LOW: Record<YearSeason, Mix> = {
   fruehling: [
     ['tulip', 4],
     ['hyacinth', 3],
@@ -362,7 +362,7 @@ export function habitat(map: GameMap, x: number, y: number): Habitat | null {
 /** The plant for a place in a bed; several of one kind stand together. */
 function inBed(map: GameMap, x: number, y: number) {
   const mixes = map.beds.bed(x, y) === 'wall' ? LOW : GROWS.bed
-  return choose(mixes[map.season], drift(x, y, 26, 114, 0.12))
+  return choose(mixes[ofYear(map.season)], drift(x, y, 26, 114, 0.12))
 }
 
 /** What grows on one piece of ground, from north to south, or only the `shrubs`. */
@@ -442,7 +442,7 @@ export function plantsOn(
         name =
           place === 'bed'
             ? inBed(map, x, y)
-            : choose(grows[map.season], drift(x, y, 60, 108, 0.45))
+            : choose(grows[ofYear(map.season)], drift(x, y, 60, 108, 0.45))
       }
       if (WOODY.has(name) && luck >= (shrub ?? 0) && map.dirt(x, y) < 14)
         continue

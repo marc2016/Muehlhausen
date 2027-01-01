@@ -31,6 +31,30 @@ test('it is never above zero while snow lies, and warm in summer', () => {
   expect(Math.min(...july)).toBeGreaterThan(6)
 })
 
+test('it is above zero while the snow melts and after that, but never warm', () => {
+  for (const thaw of [true, false]) {
+    const warmth = year
+      .filter((clock) => [0, 1, 11].includes(clock.getUTCMonth()))
+      .map((clock) => temperatureOf(clock, 'kahl', DRY, thaw))
+    expect(Math.min(...warmth)).toBeGreaterThanOrEqual(1)
+    expect(Math.max(...warmth)).toBeLessThan(10)
+  }
+})
+
+test('the forecast knows when the snow melts', () => {
+  const clock = at('?datum=2027-01-03T12:00'),
+    lying = new Set<string>()
+  for (let hour = 0; hour < 24 * 14; hour++) {
+    const when = clock.real() + hour * 36e5,
+      { degrees } = outlook(clock, when),
+      snow = clock.snowOf(when)!
+    lying.add(snow)
+    if (snow === 'liegt') expect(degrees).toBeLessThanOrEqual(0)
+    else expect(degrees).toBeGreaterThan(0)
+  }
+  expect(lying.size).toBe(3)
+})
+
 test('the afternoon is warmer than the early morning', () => {
   const on = (hour: number) =>
     temperatureOf(new Date(Date.UTC(2027, 5, 10, hour)), 'sommer', DRY)

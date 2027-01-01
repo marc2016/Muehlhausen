@@ -8,7 +8,7 @@ Defines the tyre tracks and footprints in the snow, and how they vanish.
 
 ### Requirement: Wheels leave tracks in the snow
 
-In winter, every vehicle on wheels that moves over snow SHALL leave tyre tracks where its tyres are, whoever drives it. Bicycles SHALL leave a single narrow track, and tractors broad ones with lugs. In the other seasons there SHALL be none.
+While snow lies in winter, every vehicle on wheels that moves over snow SHALL leave tyre tracks where its tyres are, whoever drives it. Bicycles SHALL leave a single narrow track, and tractors broad ones with lugs. Without snow there SHALL be none.
 
 #### Scenario: Drive over a lawn in winter
 
@@ -22,7 +22,7 @@ In winter, every vehicle on wheels that moves over snow SHALL leave tyre tracks 
 
 ### Requirement: Feet leave prints in the snow
 
-In winter, the player, other players, passers-by and the postman SHALL leave footprints when they walk through snow, the left and the right foot in turn.
+While snow lies in winter, the player, other players, passers-by and the postman SHALL leave footprints when they walk through snow, the left and the right foot in turn.
 
 #### Scenario: Walk through the snow
 

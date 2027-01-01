@@ -1,4 +1,4 @@
-import type { Look, SeasonName } from './art'
+import { ofYear, type Look, type SeasonName } from './art'
 
 /** Invented children, who are out in the village by day. */
 export const CHILDREN: Look[] = [
@@ -64,7 +64,7 @@ function clothes(who: number, season: SeasonName): Clothes {
   const shirt = BRIGHT[who],
     hat = SECOND[who],
     skirt = who === 0 || who === 2
-  switch (season) {
+  switch (ofYear(season)) {
     case 'winter':
       return {
         top: 'puffer',

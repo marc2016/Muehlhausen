@@ -21,7 +21,7 @@ const homes: Home[] = world.buildings.flatMap((b, id) =>
   b.form === 'haus' ? doorsOf(b).map((_, door) => ({ b, id, door })) : [],
 )
 const barns: Home[] = world.buildings.flatMap((b, id) =>
-  b.form === 'scheune' && !b.wing && !b.look && !b.brewery
+  b.form === 'scheune' && !b.wing && !b.look && !b.brewery && !b.pub
     ? [{ b, id, door: 0, use: 'barn' as const }]
     : [],
 )

@@ -1,4 +1,4 @@
-import { SEASONS } from '../map/art'
+import { ofYear, SEASONS } from '../map/art'
 import { VillageClock } from '../map/calendar'
 import { api, type Overview } from './api'
 import { count, date, fill, h, moment } from './dom'
@@ -16,7 +16,7 @@ export const showOverview: Page = (place) => {
   const paint = () => {
     const { night, time, season, greeting } = clock.moment()
     scene.style.setProperty('--night', String(night))
-    scene.dataset.season = season
+    scene.dataset.season = ofYear(season)
     scene.replaceChildren(
       h('strong', {}, time),
       h('span', {}, [SEASONS[season].n, greeting].filter(Boolean).join(' · ')),

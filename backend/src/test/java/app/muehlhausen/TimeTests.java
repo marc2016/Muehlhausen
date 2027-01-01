@@ -53,7 +53,7 @@ class TimeTests {
 
     @AfterEach
     void realTime() {
-        time.set(null, null, 1440);
+        time.set(null, null, 1440, null);
         time.setWeather(null, null);
     }
 
@@ -66,12 +66,13 @@ class TimeTests {
     @Test
     void anAdminSetsTheTimeForGood() throws Exception {
         long before = System.currentTimeMillis();
-        send("{'season':'sommer','start':%d,'dayMinutes':60}".formatted(START))
+        send("{'season':'sommer','start':%d,'dayMinutes':60,'snow':'taut'}".formatted(START))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.type").value("time"))
             .andExpect(jsonPath("$.clock.season").value("sommer"))
             .andExpect(jsonPath("$.clock.start").value(START))
-            .andExpect(jsonPath("$.clock.dayMinutes").value(60));
+            .andExpect(jsonPath("$.clock.dayMinutes").value(60))
+            .andExpect(jsonPath("$.clock.snow").value("taut"));
 
         // What a server finds that starts with the same database.
         VillageTime.News news = new VillageTime(database).news();
@@ -80,7 +81,7 @@ class TimeTests {
 
         send(REAL).andExpect(status().isOk());
         assertThat(new VillageTime(database).news().clock())
-            .isEqualTo(new VillageTime.Clock(null, null, null, 1440));
+            .isEqualTo(new VillageTime.Clock(null, null, null, 1440, null));
     }
 
     @ParameterizedTest
@@ -95,6 +96,7 @@ class TimeTests {
         "{}",
         "{'dayMinutes':60}",
         "{'season':'karneval','dayMinutes':1440}",
+        "{'snow':'bunt','dayMinutes':1440}",
         "{'start':1798758000000,'dayMinutes':0}",
         "{'start':1798758000000,'dayMinutes':100000}",
         "{'start':-1,'dayMinutes':1440}",

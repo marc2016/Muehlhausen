@@ -28,6 +28,9 @@ muehlhausen:
   # Whoever is signed in and enters this code becomes an admin. Requests for notes may
   # also carry it instead of a session. Empty: neither is possible.
   admin-code: ${MUEHLHAUSEN_ADMIN_CODE:}
+  push:
+    # Friends hear on their phones that somebody came only if they were away for so long.
+    away: 10m
   # Mails: links for forgotten passwords and what admins write. Without the first two there
   # are none. These are not Spring's own settings, because those would report the server as
   # unhealthy whenever the mail server is away.

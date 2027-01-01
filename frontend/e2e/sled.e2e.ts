@@ -17,7 +17,7 @@ test('a sled slides down the hill in winter', async ({ page }) => {
     (game) => localStorage.setItem('muehlhausen.game', JSON.stringify(game)),
     GAME,
   )
-  await start(page, '/?datum=2027-01-10T14:00&wetter=sonne')
+  await start(page, '/?datum=2027-01-10T14:00&wetter=sonne&schnee=liegt')
   await page.getByRole('button', { name: 'Aufsteigen' }).click()
   const off = page.getByRole('button', { name: 'Absteigen' })
   await expect(off).toBeVisible()

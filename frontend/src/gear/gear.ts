@@ -105,6 +105,8 @@ export interface Surroundings {
   /** Takes an insect near this place out of the air. */
   insect(x: number, y: number, reach: number): Catch | null
   winter(): boolean
+  /** Does snow lie in the village? */
+  snowy(): boolean
   /** Keeps something that was caught. */
   keep(what: Catch): void
   photograph(): void
@@ -511,9 +513,9 @@ export class Gear {
       around.sound('snow')
     } else
       around.say(
-        around.winter()
+        around.snowy()
           ? 'Hier liegt kein Schnee. Geh ein Stück weiter, zum Beispiel auf eine Wiese.'
-          : 'Für einen Schneeball braucht es Schnee. Warte auf den Winter!',
+          : 'Für einen Schneeball braucht es Schnee. Warte, bis es schneit!',
       )
   }
 

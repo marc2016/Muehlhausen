@@ -401,7 +401,7 @@ Where the game looks for the vehicle next to the player, for vehicles in the way
 - **AND** a vehicle on the track is still moved out of the way
 
 ### Requirement: Sled for the slopes in winter
-Every player SHALL have a sled in the bag. In winter it SHALL slide down slopes by itself, faster where they are steeper, and SHALL come to rest on level ground. The player SHALL be able to steer, to brake and to push off slowly, but not to ride up a slope. Cleared streets SHALL brake it. Obstacles SHALL stop it without harm. In the other seasons nobody SHALL get on it.
+Every player SHALL have a sled in the bag. While snow lies in winter it SHALL slide down slopes by itself, faster where they are steeper, and SHALL come to rest on level ground. The player SHALL be able to steer, to brake and to push off slowly, but not to ride up a slope. Cleared streets SHALL brake it. Obstacles SHALL stop it without harm. Without snow nobody SHALL get on it.
 
 #### Scenario: Slide down the hill
 - **WHEN** the player gets on the sled in winter at the board of the Mühlhauser Berg, facing the valley
@@ -416,12 +416,27 @@ Every player SHALL have a sled in the bag. In winter it SHALL slide down slopes 
 - **THEN** the sled does not get up, and the player has to walk
 
 #### Scenario: Summer
-- **WHEN** the player uses the sled in summer
+- **WHEN** the player uses the sled in summer, or in winter while no snow lies
 - **THEN** a message says that there is no snow
 
 #### Scenario: Winter ends
-- **WHEN** the season changes while somebody sits on a sled
+- **WHEN** the snow melts or the season changes while somebody sits on a sled
 - **THEN** they stand beside it and it is back in the bag
+
+### Requirement: Parked vehicles get snowed in
+While snow lies in the village, snow SHALL gather on vehicles that stand still, the more the longer and the harder it snows, from a dusting to a thick cap that also covers the windscreen. It SHALL fall off within the first metres of a drive. It SHALL melt when the village thaws, and no vehicle SHALL carry snow while none lies in the village. Snow SHALL NOT lie on people in a vehicle, and SHALL NOT hinder anybody from driving.
+
+#### Scenario: Snowed in
+- **WHEN** a player parks a car and it goes on snowing
+- **THEN** the car is dusted with snow first, and in the end a thick white cap lies on it
+
+#### Scenario: Drive away
+- **WHEN** a player drives off in a car that is snowed in
+- **THEN** the snow falls off bit by bit within the first metres, and the colour of the car shows again
+
+#### Scenario: Thaw
+- **WHEN** the snow in the village melts
+- **THEN** the snow on the vehicles melts, too, and they are bare soon after
 
 ### Requirement: Pictures of vehicles are drawn in parts
 The picture of a vehicle for a new heading SHALL be drawn over as many frames as it needs within the time that vehicles have in each frame; until it is there the vehicle SHALL keep the picture it had.
