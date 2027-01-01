@@ -283,9 +283,10 @@ export class Buses {
     }
     if (!shelter.awake && far < FAR / 1.5) {
       shelter.awake = true
+      // Nobody waits there in the middle of the night.
       const n = Math.min(
         spots.length,
-        1 + Math.floor(this.random() * spots.length),
+        Math.ceil((1 + this.random() * spots.length) * this.life.day.share),
       )
       for (let i = 0; i < n; i++) {
         const p = this.life.stranger(street, waiting)

@@ -86,15 +86,16 @@ class Skater extends Creature {
   }
 }
 
-/** In winter some villagers skate near the jetty. */
+/** In winter some villagers skate near the jetty, as long as it is light. */
 export function skaters(map: GameMap): Home[] {
   return (map.world.jetties ?? []).slice(0, 1).map(([x, y, , long]) => {
     const home = { x: (x + 34) * M, y: (y + long + 18) * M }
     return {
       ...home,
       always: true,
+      changes: true,
       make: (random) =>
-        map.ice(home.x, home.y)
+        map.ice(home.x, home.y) && !map.dark
           ? LOOKS.map((_, i) => new Skater(map, random, home, i))
           : [],
     }

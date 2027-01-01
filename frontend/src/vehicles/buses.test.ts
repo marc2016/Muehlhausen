@@ -92,7 +92,7 @@ function village() {
       for (let t = 0; t < seconds; t += 1 / 30) {
         buses.update(1 / 30, view)
         life.visitors = buses.waiting
-        traffic.update(1 / 30, null, [], view, 1)
+        traffic.update(1 / 30, null, [], view, 2)
         life.update(1 / 30, man, view)
         if (each()) return true
       }

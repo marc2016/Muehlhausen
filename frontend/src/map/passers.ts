@@ -1,11 +1,15 @@
 import type { Look, SeasonName } from './art'
+import { withBag } from './bag'
 import { childDressed } from './children'
 import { type Car, Creature } from './creatures'
 import { open } from './closures'
 import { footway, sides, type Spot } from './footway'
+import type { LeashedDog } from './leash'
 import { type GameMap, M } from './map'
+import type { Outing, Place, Ways } from './outings'
 import { type Side, SPEED, type Walker, walk } from './player'
 import { pose } from './poses'
+import type { Activity } from './routine'
 import { sheltered, type Umbrella, UMBRELLAS } from './umbrella'
 import { dressed } from './wardrobe'
 import type { Weather } from './weather'
@@ -110,13 +114,30 @@ const WET_GREETINGS = [
   'Gut für den Garten!',
 ]
 const STORMY_GREETINGS = ['Schnell nach Hause!', 'Hömma, dat donnert!']
+const MORNING_GREETINGS = ['Guten Morgen!', 'Morgen!', 'Moin!']
+const EVENING_GREETINGS = ['Guten Abend!', "'n Abend!", 'Schönen Feierabend!']
+/** What people say about what they are doing. */
+const DOINGS: Record<Activity, string[]> = {
+  work: ['Muss los, die Arbeit ruft!', 'Moin! Bin spät dran.'],
+  dog: ['Der Hund muss ma raus.', 'Der tut nix!'],
+  walk: ['Bisken frische Luft!', 'Ne Runde durchs Dorf!'],
+  shop: ['Muss noch einkaufen.', 'Brauchse wat aussem Laden?'],
+  visit: ['Bin zum Kaffee eingeladen!', 'Geh ma eben rüber.'],
+}
+const TO_SCHOOL = ['Ab in die Schule!', 'Hab Mathe inner Ersten!']
+const SCHOOL_OUT = ['Endlich schulfrei!']
+const HOMEWARD = ['Ab nach Hause!', 'So, Feierabend!']
+const SHOPPED = ['Alles bekommen!', 'Die Tasche is schwer!']
 
 /** What the passers-by notice of the time of year and the weather. */
 export type Air = Pick<Weather, 'rain' | 'snow' | 'storm' | 'grey'> & {
   season: SeasonName
+  /** The time on the clocks, in hours. */
+  hour: number
 }
 export const FAIR: Air = {
   season: 'sommer',
+  hour: 12,
   rain: 0,
   snow: 0,
   storm: 0,
@@ -215,6 +236,22 @@ export class Passer extends Creature {
   private readonly patience: number
   /** The storm turns this one's umbrella inside out. */
   private readonly unlucky: boolean
+  /** What this one has left the house for. */
+  private outing: Outing | null = null
+  private ways: Ways | null = null
+  /** The corners on the way there, and how far to go behind the last but one. */
+  private route: Corner[] | null = null
+  private last = 0
+  /** On the last steps to a door. */
+  private entering = false
+  /** Seconds until this one comes out of a house again. */
+  private indoors = 0
+  private bag = false
+  /** It is late, and this one goes home. */
+  late = false
+  /** Has gone in at home and does not come out again. */
+  home = false
+  dog: LeashedDog | null = null
 
   constructor(
     map: GameMap,
@@ -254,6 +291,96 @@ export class Passer extends Creature {
     return footway(this.map, this, [this.middle()]) !== null
   }
 
+  /**
+   * Leaves the house at `place`, or is already on the street there if it has no door.
+   * False if there is no way.
+   */
+  leave(outing: Outing, ways: Ways, place: Place, bag = false): boolean {
+    const { from, to, along, path } = place
+    Object.assign(this, { from, to, along, ways, outing, bag })
+    if (place.door) {
+      this.x = place.door.x
+      this.y = place.door.y
+    }
+    if ((!path && !this.free()) || !this.head()) return false
+    this.way = path ? [...path] : []
+    return true
+  }
+
+  /** Whatever this one was doing, now they go home. */
+  goHome(ways: Ways, home: Place) {
+    this.late = true
+    this.ways = ways
+    this.outing = {
+      why: this.outing?.why ?? 'walk',
+      stops: [{ place: home, stay: 0 }],
+    }
+    this.resume()
+  }
+
+  /** Looks up the streets to the next stop; without a way this one just walks on. */
+  private head(): boolean {
+    const { from, to, along, ways, outing } = this,
+      found =
+        outing?.stops.length &&
+        ways?.way({ from, to, along }, outing.stops[0].place)
+    this.entering = false
+    if (!found) {
+      this.giveUp()
+      return false
+    }
+    Object.assign(this, found.place)
+    this.route = found.route
+    this.last = found.last
+    return true
+  }
+
+  /** Goes on with the outing from wherever this one is now. */
+  private resume() {
+    const place = this.outing && this.ways?.near(this)
+    this.way = []
+    this.stuck = this.failed = 0
+    if (!place) return this.giveUp()
+    Object.assign(this, { from: place.from, to: place.to, along: place.along })
+    this.head()
+  }
+
+  private giveUp() {
+    this.outing = this.route = null
+    this.entering = this.late = false
+  }
+
+  /** At the end of the streets to the next stop. */
+  private reach() {
+    const stop = this.outing!.stops[0],
+      { door, path } = stop.place
+    if (door && this.distance(door) >= (this.entering ? 14 : 3)) {
+      this.looks.left--
+      // If something stands on the usual way, the second time another one is found.
+      const known = this.entering || !path ? null : path,
+        way = footway(this.map, this, [known?.at(-1) ?? door])
+      if (!way) return this.giveUp()
+      if (known) way.push(...known.toReversed())
+      this.entering = true
+      this.way = [...way, { x: door.x, y: door.y }]
+      return
+    }
+    this.outing!.stops.shift()
+    this.step = 0
+    if (!door) this.pause = stop.stay
+    else {
+      this.gone = true
+      if (!this.outing!.stops.length) {
+        this.home = true
+        return
+      }
+      this.indoors = stop.stay
+      this.bag ||= this.outing!.why === 'shop'
+    }
+    if (this.outing!.stops.length) this.head()
+    else this.giveUp()
+  }
+
   /** Begins somewhere on the way, with a word to the player. */
   start({ x, y }: { x: number; y: number }, words: string) {
     const { from, to } = this,
@@ -285,6 +412,10 @@ export class Passer extends Creature {
 
   /** Whoever waits for a bus does not jump away from it. */
   override update(seconds: number, man: Walker, car: Car | null = null) {
+    if (this.indoors > 0) {
+      this.indoors -= seconds
+      if (this.indoors <= 0) this.gone = false
+    }
     super.update(seconds, man, this.place ? null : car)
   }
 
@@ -321,7 +452,8 @@ export class Passer extends Creature {
 
   /** Is this one free to do something for others? Children are not asked. */
   get idle() {
-    return !this.errand && !this.gone && !this.uniform && this.kid === null
+    const { errand, gone, uniform, dog, kid } = this
+    return !errand && !gone && !uniform && !dog && kid === null
   }
 
   /** Goes to a place, with a word about it. False if there is no way. */
@@ -343,6 +475,7 @@ export class Passer extends Creature {
     this.errand = null
     this.way = []
     this.stuck = 0
+    if (this.outing) this.resume()
   }
 
   /** In the snow everybody dresses warmly, also when an admin made it snow in July. */
@@ -359,9 +492,9 @@ export class Passer extends Creature {
 
   look() {
     const { person, side, frame, clothes, raincoat, shelter, umbrella } = this,
-      { uniform, kid } = this,
+      { uniform, kid, bag } = this,
       who = kid === null ? person : `child${kid}`
-    return `person${uniform ? uniform.shirt + uniform.pants : who}${side}${frame}${clothes}${raincoat}${shelter && shelter + umbrella}`
+    return `person${uniform ? uniform.shirt + uniform.pants : who}${side}${frame}${clothes}${raincoat}${shelter && shelter + umbrella}${bag ? 'bag' : ''}`
   }
   draw() {
     const { shelter, side, frame, person, kid, clothes, raincoat } = this,
@@ -369,15 +502,33 @@ export class Passer extends Creature {
         this.uniform ??
         (kid === null
           ? dressed(PEOPLE[person], person, clothes, raincoat)
-          : childDressed(kid, clothes, raincoat))
-    return shelter
-      ? sheltered(look, side, frame, this.umbrella!, shelter === 'blown')
-      : pose(look, side, frame)
+          : childDressed(kid, clothes, raincoat)),
+      figure = shelter
+        ? sheltered(look, side, frame, this.umbrella!, shelter === 'blown')
+        : pose(look, side, frame)
+    return this.bag ? withBag(figure, side) : figure
   }
 
   private greeting() {
-    const { rain, storm } = this.sky,
-      child = this.kid !== null,
+    const { rain, storm, hour } = this.sky,
+      { outing, kid } = this,
+      child = kid !== null,
+      own =
+        !outing || (child && outing.why !== 'work')
+          ? null
+          : outing.why === 'dog'
+            ? DOINGS.dog
+            : outing.stops.length > 1 || outing.why === 'work'
+              ? hour < 12 || outing.why !== 'work'
+                ? child
+                  ? TO_SCHOOL
+                  : DOINGS[outing.why]
+                : child
+                  ? SCHOOL_OUT
+                  : HOMEWARD
+              : this.bag
+                ? SHOPPED
+                : HOMEWARD,
       list =
         storm > 0.5
           ? STORMY_GREETINGS
@@ -385,9 +536,15 @@ export class Passer extends Creature {
             ? child
               ? CHILD_WET
               : WET_GREETINGS
-            : child
-              ? CHILD_GREETINGS
-              : GREETINGS
+            : own && this.random() < 0.5
+              ? own
+              : child
+                ? CHILD_GREETINGS
+                : hour >= 4 && hour < 10
+                  ? MORNING_GREETINGS
+                  : hour >= 18 || hour < 4
+                    ? EVENING_GREETINGS
+                    : GREETINGS
     return list[Math.floor(this.random() * list.length)]
   }
 
@@ -415,9 +572,11 @@ export class Passer extends Creature {
       this.shy = 25
     }
     if (this.place) return this.approach(seconds, this.place)
+    // Whoever strokes the dog is not left standing.
+    if (this.dog?.enjoys) this.pause = Math.max(this.pause, 0.3)
     if (this.pause > 0) {
       this.step = 0
-      if (far > 1) this.turn(man.x - this.x, man.y - this.y)
+      if (far > 1 && far < 6 * M) this.turn(man.x - this.x, man.y - this.y)
       return
     }
     const [goal] = this.way
@@ -465,8 +624,11 @@ export class Passer extends Creature {
    */
   private advance() {
     if (this.looks.left <= 0) return
+    if (this.route && !this.route.length && this.along >= this.last)
+      return this.reach()
     this.looks.left--
-    const { from, to, along, failed } = this
+    const { from, to, along, failed } = this,
+      route = this.route && [...this.route]
     this.further(failed ? AHEAD / 3 : AHEAD)
     const goals = failed < 2 ? this.goals() : [this.middle()]
     this.way = footway(this.map, this, goals) ?? []
@@ -474,7 +636,7 @@ export class Passer extends Creature {
       this.failed = 0
       return
     }
-    Object.assign(this, { from, to, along })
+    Object.assign(this, { from, to, along, route })
     this.failed++
     if (this.failed < 3) return
     // Searching all the time would slow down the game.
@@ -488,14 +650,19 @@ export class Passer extends Creature {
     let length = Math.hypot(this.to.x - this.from.x, this.to.y - this.from.y)
     this.along += step
     for (let i = 0; this.along > length && i < 20; i++) {
+      if (this.route && !this.route.length) break
       this.along -= length
       const ways = this.to.next.filter((c) => c !== this.from && c.lively),
-        next = ways[Math.floor(this.random() * ways.length)] ?? this.from
+        next =
+          this.route?.shift() ??
+          ways[Math.floor(this.random() * ways.length)] ??
+          this.from
       this.from = this.to
       this.to = next
       length = Math.hypot(this.to.x - this.from.x, this.to.y - this.from.y)
     }
-    this.along = Math.min(this.along, length)
+    const end = this.route && !this.route.length ? this.last : length
+    this.along = Math.min(this.along, end)
   }
 
   /** The place on the centre line beside which the goal is. */
@@ -521,6 +688,7 @@ export class Passer extends Creature {
   }
 
   private back() {
+    this.giveUp()
     const length = Math.hypot(this.to.x - this.from.x, this.to.y - this.from.y)
     ;[this.from, this.to] = [this.to, this.from]
     this.along = Math.max(0, length - this.along)
