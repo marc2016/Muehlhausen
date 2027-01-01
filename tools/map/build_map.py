@@ -31,6 +31,7 @@ from shapely.ops import substring, unary_union
 from area import HEIGHT, OLD_EAST, VILLAGE, WIDTH, to_tiles
 from closures import close
 from loop import clear, gates_of, lay, uncover
+from signs import off_the_street
 
 HERE = Path(__file__).parent
 OUT = HERE.parent.parent / "frontend" / "public" / "map"
@@ -2119,6 +2120,10 @@ def build():
     closures.append(east()["closure"])
     works = sorted(works + east()["works"], key=lambda t: (t[2], t[1]))
     guards += east()["guards"]
+    # Last of all, so that nothing but the signs moves.
+    doors = [(b["x"] + d, b["y"] + b["h"]) for b in buildings for d in doors_of(b)]
+    lost = off_the_street(edges, np.isin(ground, list(ROAD)), taken, tracks, buildings, barriers, things, works, doors)
+    works.sort(key=lambda t: (t[2], t[1]))
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
         "start": {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "loop": loop, "railBridges": bridges, "platforms": decks, "gates": gates,
@@ -2137,7 +2142,7 @@ def build():
             if isinstance(v, list) and k != "land" else json.dumps(v, ensure_ascii=False, separators=(",", ":"))) for k, v in world.items()]
     (OUT / "world.json").write_text("{\n" + ",\n".join(rows) + "\n}\n")
     report = {"buildings": len(placed), "without room": dropped, "parts": Counter(b["form"] for b in buildings),
-              "things": Counter(t[0] for t in things), "barriers": Counter(b[0] for b in barriers), "zebras": len(zebras), "streets": len(names), "start": start,
+              "things": Counter(t[0] for t in things), "barriers": Counter(b[0] for b in barriers), "zebras": len(zebras), "streets": len(names), "start": start, "signs on a street": lost,
               "rail bridges": world["railBridges"], "reachable by car": round(float(seen.sum() / fits.sum()), 4)}
     return {"ground": ground, "taken": taken, "edges": edges, "world": world, "gardens": gardens, "seen": seen, "report": report}
 

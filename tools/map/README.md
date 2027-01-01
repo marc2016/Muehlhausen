@@ -46,6 +46,13 @@ The last step, `closures.py`, closes every street, track and path that leaves th
 building site, a police road block, a fallen tree or boards. It finds them by itself; the table
 `WAYS` says what stands at which street, and `None` leaves one open.
 
+## Signs
+
+After everything else, `signs.py` moves the signs that stand on a street or hang over one to the
+nearest free place beside it. It knows the size of their pictures from the table `SIGNS`; a sign
+that gets a wider picture needs a new width there. What finds no place is listed at the end of the
+build as `signs on a street`.
+
 ## The railway loop and the stations
 
 `loop.py` lays the loop around the village from `source/loop.json`: corners with the radius of their
