@@ -2,6 +2,7 @@ import { barrels, hopPole } from './breweryArt'
 import { pizzaTable, pizzeriaFront } from './pizzeria'
 import { barrelTable, beerTable } from './pubArt'
 import { TERRACE } from './tavernaArt'
+import { farmFront, farmSign } from './farmShop'
 import { bakeryFront, crates, pavementBoard, shopFront } from './shop'
 import type { Building, Goal } from './map'
 import { type Chain, chain, chainOf, garland, windowLights } from './festive'
@@ -561,7 +562,13 @@ export function house(
     for (let f = 1; f < b.floors; f++)
       R(g, ov, H - 5 - f * 23 + 1, w, 1, BRICK[b.wall]![0])
   if (b.shop)
-    (b.shop === 2 ? bakeryFront : shopFront)(g, ov, H - 1, frontOf(b), night)
+    [shopFront, bakeryFront, farmFront][b.shop - 1](
+      g,
+      ov,
+      H - 1,
+      frontOf(b),
+      night,
+    )
   for (const [i, d] of b.shop ? [] : doors.entries()) {
     const x = ov + Math.round(d)
     if (b.back) terraceDoor(g, x, H - 1, sn)
@@ -717,6 +724,7 @@ export function house(
     R(g, x, y + 4, 1, 4, '#6a6f78')
   }
   // The sign stands on the edge of the roof.
+  if (b.shop === 3) farmSign(g, ov + Math.round(doors[0]), H - 1)
   if (b.pizzeria) pizzeriaFront(g, ov + Math.round(doors[0]), H - 1)
   // Icicles hang from every second roof that has no chain of lights like them.
   if (sn && r(85) < 0.5 && on?.chain !== 'icicles')

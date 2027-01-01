@@ -52,11 +52,16 @@ const kindOf = (name: string): PlaceKind =>
 const THINGS: Record<string, [PlaceKind, string]> = {
   bus_stop: ['bus', 'Bushaltestelle'],
   farm_sign: ['farm', 'Milchhof'],
-  farm_stall: ['farm', 'Hofstand'],
   patch_sign: ['farm', 'Dein Beet'],
   stork_nest: ['nest', 'Storchennest'],
   post_box: ['post', 'Briefkasten'],
   poem_board: ['work', 'Poesieweg'],
+}
+/** What the shops are called, by their number. */
+const SHOPS: Record<number, string> = {
+  1: 'Dorfladen Höltermann',
+  2: 'Bäckerei Höltermann',
+  3: 'Hofladen',
 }
 const PITCHES: Record<string, string> = {
   soccer: 'Fußballplatz',
@@ -82,7 +87,7 @@ export function placesOf(map: GameMap): Place[] {
     if (b.shop)
       add(
         'shop',
-        b.shop === 2 ? 'Bäckerei Höltermann' : 'Dorfladen Höltermann',
+        SHOPS[b.shop],
         b.x + (doorsOf(b)[0] ?? (b.w * M) / 2) / M,
         b.y + b.h + 1,
       )

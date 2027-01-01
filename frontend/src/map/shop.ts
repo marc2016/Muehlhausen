@@ -25,7 +25,7 @@ const WOOD = ['#8a5a34', '#a87442', '#c08a52'],
   DARK = ['#5f3c28', '#7a4e33', '#936243'],
   WHITE = ['#b9bcc0', '#e4e6e6', '#f7f7f2']
 const SHADOW = 'rgba(30,18,30,.22)'
-const LINE = '#2f2220'
+export const LINE = '#2f2220'
 
 const small = new Map<GoodName, Canvas>()
 /** A good on a shelf at half its size; y is the board it stands on. */
@@ -35,7 +35,7 @@ function mini(g: Ctx, name: GoodName, x: number, y: number) {
   g.drawImage(c, x, y - c.h / 2, c.w / 2, c.h / 2)
 }
 /** Goods side by side, with a gap here and there. */
-function row(
+export function row(
   g: Ctx,
   names: GoodName[],
   x: number,
@@ -120,7 +120,7 @@ export function text(
 }
 export const wide = (s: string, k = 1) =>
   [...s].reduce((a, l) => a + (WIDE[l] ?? FONT[l]).length / 5 + 1, -1) * k
-function shelf(
+export function shelf(
   w: number,
   boards: GoodName[][],
   c = WOOD,
@@ -221,7 +221,7 @@ function fridge(w: number): Canvas {
   return outline(o, LINE)
 }
 
-function baskets(): Canvas {
+export function baskets(): Canvas {
   const [o, g] = mk(13, 16)
   for (let i = 3; i >= 0; i--) {
     R(g, 0, 3 + i * 3, 13, 4, i % 2 ? '#b8372a' : '#d9483a')
@@ -478,7 +478,7 @@ export function bakeryFront(
 }
 
 /** Something that stands in the shop: its left edge, its foot and how much floor it takes. */
-interface Stand {
+export interface Stand {
   draw: () => Canvas
   /** The width of the picture with its outline. */
   w: number
@@ -509,10 +509,12 @@ const threeCrates = () => {
 }
 
 export class Shop {
-  readonly w = 176
-  readonly h = 122
-  readonly door = 88
-  private readonly clock: Date
+  readonly w: number = 176
+  readonly h: number = 122
+  readonly door: number = 88
+  /** The place behind the counter: from here to there, and how deep. */
+  protected readonly behind: readonly [number, number, number] = [47, 112, 44]
+  protected readonly clock: Date
 
   /** `clock` says what is on the table for the season. */
   constructor(clock: Date) {
@@ -586,10 +588,16 @@ export class Shop {
     { x: 150, y: 112, w: 22, d: 9, draw: parcels },
   ]
 
+  /** The empty room. */
+  shell(night: boolean): Canvas {
+    return shopShell(this, night)
+  }
+
   /** Is there a wall, something that stands here, or the place behind the counter? */
   blocked(x: number, y: number): boolean {
     if (y >= this.h) return Math.abs(x - this.door) > DOOR || y > this.h + 12
-    if (x < 0 || x >= this.w || y < 0 || (y < 44 && x >= 47 && x < 112))
+    const [from, to, deep] = this.behind
+    if (x < 0 || x >= this.w || y < 0 || (y < deep && x >= from && x < to))
       return true
     return this.stands.some(
       (s) => x >= s.x && x < s.x + s.w && y >= s.y - s.d && y < s.y,
@@ -614,10 +622,7 @@ export class Shop {
 }
 
 /** The empty room, laid out as the one of a home in `furniture.ts`. */
-export function shopShell(
-  { w, h, door, stands }: Shop,
-  night: boolean,
-): Canvas {
+function shopShell({ w, h, door, stands }: Shop, night: boolean): Canvas {
   const [c, g] = mk(w + EDGE * 2, EDGE + WALL + h + 12)
   R(g, 0, 0, c.w, EDGE + WALL + h + EDGE, '#4b3a3c')
   R(g, 0, 0, c.w, 1, '#6a5454')
