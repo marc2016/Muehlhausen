@@ -8,7 +8,7 @@ Players form snowballs in winter and throw them at each other, at passers-by and
 
 ### Requirement: Form a snowball
 
-In winter a player on foot SHALL be able to form a snowball wherever snow lies within reach. Where no snow lies the game SHALL say so. A snowball that is formed SHALL stay in hand, also away from the snow, until it is thrown or put away.
+While snow lies in winter a player on foot SHALL be able to form a snowball wherever snow lies within reach. Where no snow lies the game SHALL say so. A snowball that is formed SHALL stay in hand, also away from the snow, until it is thrown or put away.
 
 #### Scenario: On a meadow
 

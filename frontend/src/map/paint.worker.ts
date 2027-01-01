@@ -5,16 +5,16 @@ import { type Dress, type Order, paint, type Painted } from './paint'
 
 let map: GameMap
 
-function wear({ season, advent, lit }: Dress) {
-  if (season !== map.season || advent !== map.advent)
-    map.setSeason(season, advent)
+function wear({ season, advent, thaw, lit }: Dress) {
+  if (season !== map.season || advent !== map.advent || thaw !== map.thaw)
+    map.setSeason(season, advent, thaw)
   map.setNight(lit, lit)
 }
 
 addEventListener('message', ({ data }: MessageEvent<Order>) => {
   if ('world' in data) {
-    const { season, advent } = data.dress
-    map = new GameMap(data.world, data.images, season, advent)
+    const { season, advent, thaw } = data.dress
+    map = new GameMap(data.world, data.images, season, advent, thaw)
   }
   if ('stages' in data) map.setStages(data.stages)
   if ('dress' in data) return wear(data.dress)

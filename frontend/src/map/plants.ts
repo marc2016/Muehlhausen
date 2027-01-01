@@ -1,4 +1,5 @@
 import {
+  wintry,
   blob,
   bush,
   type Canvas,
@@ -23,6 +24,7 @@ const GREEN: Record<SeasonName, Tones> = {
   sommer: ['#37792d', '#4f9a38', '#77bd48', '#cfc873'],
   herbst: ['#7d6d2c', '#a08d3a', '#c4ad52', '#e2cd80'],
   winter: ['#8a7750', '#ab9668', '#cdba8c', '#ffffff'],
+  kahl: ['#7a6a44', '#9a8858', '#b9a676', '#cdbd90'],
 }
 
 /** One blade from the ground up; it leans more towards its tip. */
@@ -296,7 +298,7 @@ function flower(
   foot: number,
 ) {
   const f: Flower = FLOWERS[name],
-    tones = GREEN[s === 'winter' || s === 'herbst' ? 'sommer' : s]
+    tones = GREEN[wintry(s) || s === 'herbst' ? 'sommer' : s]
   for (let i = 0; i < 5; i++)
     blade(g, w / 2 - 2 + i, foot, 1.5 + hash(i, v, 64) * 2, (i - 2) * 1.2, [
       tones[0],
@@ -332,8 +334,8 @@ function flower(
   }
 }
 
-/** What flowers leave behind for the winter: brown stalks with snow on them. */
-function stalks(g: Ctx, v: number, w: number, foot: number) {
+/** What flowers leave behind for the winter: brown stalks, with snow on them if it lies. */
+function stalks(g: Ctx, s: SeasonName, v: number, w: number, foot: number) {
   for (let i = 0; i < 4; i++) {
     const x = w / 2 - 3 + i * 2,
       h = 6 + hash(i, v, 66) * 5
@@ -345,7 +347,7 @@ function stalks(g: Ctx, v: number, w: number, foot: number) {
     ])
     const X = x + (i - 1.5) * 1.3
     R(g, X - 1, foot - h, 2.5, 0.5, '#6b5238')
-    R(g, X - 1, foot - h - 0.5, 2.5, 0.5, '#fff')
+    if (s === 'winter') R(g, X - 1, foot - h - 0.5, 2.5, 0.5, '#fff')
   }
 }
 
@@ -355,6 +357,7 @@ function fern(g: Ctx, s: SeasonName, v: number, w: number, foot: number) {
     sommer: ['#235f2c', '#35803a', '#5ba548'],
     herbst: ['#8a4f1e', '#b8742a', '#d99b3f'],
     winter: ['#6d5236', '#8c6d4a', '#f4f9ff'],
+    kahl: ['#5f4a32', '#7c6242', '#9a7d56'],
   }[s]
   for (let i = 0; i < 7; i++) {
     const a = -Math.PI * (0.1 + (0.8 * (i + 0.5)) / 7),
@@ -409,6 +412,7 @@ function hosta(g: Ctx, s: SeasonName, v: number, w: number, foot: number) {
     sommer: ['#2c6e4a', '#4a9560', '#a9d79a'],
     herbst: ['#8f7424', '#bd9c34', '#e6cc62'],
     winter: ['#6d5236', '#8c6d4a', '#f4f9ff'],
+    kahl: ['#5f4a32', '#7c6242', '#9a7d56'],
   }[s]
   for (let i = 0; i < 9; i++) {
     const a = -Math.PI * (0.06 + (0.88 * ((i * 4) % 9)) / 8),
@@ -509,10 +513,10 @@ function shrub(
       )
     }
   }
-  if (s === 'winter' && !evergreen) {
+  if (wintry(s) && !evergreen) {
     spread(26, (x, y, i) => {
       line(g, x, y, x + (i % 2 ? 2 : -2), y - 2, 0.5, '#6f5642')
-      R(g, x - 0.5, y - 0.5, 3, 1, '#f4f9ff')
+      if (s === 'winter') R(g, x - 0.5, y - 0.5, 3, 1, '#f4f9ff')
     })
   } else
     put(
@@ -538,11 +542,11 @@ function shrub(
     spread(60, (x, y, i) =>
       R(g, x, y, i % 3 ? 1 : 1.5, 1, i % 4 ? flowers : '#fff'),
     )
-  if (berries && (s === 'herbst' || s === 'winter'))
+  if (berries && (s === 'herbst' || wintry(s)))
     spread(s === 'herbst' ? 30 : 9, (x, y) => R(g, x, y, 1, 1, berries))
   return outline(
     c,
-    s === 'winter' ? '#4a3a34' : s === 'herbst' ? '#4d2a18' : '#1f3a20',
+    wintry(s) ? '#4a3a34' : s === 'herbst' ? '#4d2a18' : '#1f3a20',
   )
 }
 
@@ -825,7 +829,7 @@ export function plant(season: SeasonName, name: PlantName, v: number): Canvas {
     plume(g, season, v, h - 0.5)
   } else if (name === 'nettle') nettle(g, season, v, w, h - 0.5)
   else if (name === 'mushrooms') mushrooms(g, v, w, h)
-  else if (name === 'stalks') stalks(g, v, w, h - 0.5)
+  else if (name === 'stalks') stalks(g, season, v, w, h - 0.5)
   else flower(g, season, name as FlowerName, v, w, h - 0.5)
   return c
 }

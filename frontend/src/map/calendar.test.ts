@@ -6,7 +6,8 @@ import { sunHeight } from './sun'
 const at = (time: string) => momentOf(new Date(`${time}Z`))
 
 test.each([
-  ['2027-02-28T12:00', 'winter'],
+  ['2026-12-27T12:00', 'winter'],
+  ['2027-02-28T12:00', 'kahl'],
   ['2027-03-01T00:00', 'fruehling'],
   ['2027-06-01T00:00', 'sommer'],
   ['2027-09-01T00:00', 'herbst'],
@@ -207,4 +208,61 @@ test('sends Father Christmas out on Christmas Eve only', () => {
   expect(at('2026-12-24T23:59').santa).toBe(true)
   expect(at('2026-12-25T00:00').santa).toBe(false)
   expect(at('2026-12-31T12:00').santa).toBe(false)
+})
+
+test('tells for any moment whether snow lies', () => {
+  const clock = new VillageClock('?datum=2027-01-06T12:00'),
+    noon = clock.real(),
+    days = [0, 1, 2, 3, 4, 5].map((day) => clock.snowOf(noon + day * 864e5))
+  expect(days).toEqual([
+    'liegt',
+    'taut',
+    'keiner',
+    'keiner',
+    'keiner',
+    'keiner',
+  ])
+  expect(clock.moment()).toMatchObject({ season: 'winter', thaw: false })
+  expect(new VillageClock('?datum=2027-07-06').snowOf(Date.now())).toBe(null)
+  expect(new VillageClock('?datum=2027-01-07').moment()).toMatchObject({
+    season: 'kahl',
+    thaw: true,
+  })
+})
+
+test('an admin decides whether snow lies', () => {
+  const clock = new VillageClock('?datum=2027-01-06T12:00'),
+    start = Date.parse('2027-01-09T12:00Z')
+  clock.set(null, start, 1440)
+  expect(clock.moment().season).toBe('kahl')
+  clock.set(null, start, 1440, 'liegt')
+  expect(clock.moment().season).toBe('winter')
+  clock.set(null, start, 1440, 'taut')
+  expect(clock.moment()).toMatchObject({ season: 'kahl', thaw: true })
+  // Snow that an admin lets fall stays on the ground.
+  clock.choose('schnee', null)
+  expect(clock.moment().season).toBe('winter')
+  clock.choose(null, null)
+  // In summer there is none, whatever was set for the winter.
+  clock.set('sommer', null, 1440, 'liegt')
+  expect(clock.moment().season).toBe('sommer')
+  expect(clock.snowOf(clock.real())).toBe(null)
+})
+
+test('the address says whether snow lies, until an admin does', () => {
+  const clock = new VillageClock('?datum=2027-01-09T12:00&schnee=liegt')
+  expect(clock.moment().season).toBe('winter')
+  clock.set(null, null, 1440, 'keiner')
+  expect(clock.snowOf(Date.parse('2027-01-20T12:00Z'))).toBe('keiner')
+})
+
+test('in winter without snow it rains instead', () => {
+  const clock = new VillageClock('?datum=2027-01-09T05:00&schnee=keiner'),
+    from = clock.real(),
+    hours = Array.from({ length: 48 * 12 }, (_, i) =>
+      clock.weatherOf(from + i * 300_000),
+    )
+  expect(hours.every(({ snow, storm }) => !snow && !storm)).toBe(true)
+  expect(hours.some(({ rain }) => rain > 0)).toBe(true)
+  expect(hours.some(({ rain }) => !rain)).toBe(true)
 })

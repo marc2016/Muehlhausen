@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { Snow, snowfall } from './snow'
+import { Snow, snowAt, snowfall } from './snow'
 
 const MINUTE = 60_000
 
@@ -13,7 +13,8 @@ function days(from: string, count: number): number[] {
 }
 
 test('snows now and then in winter, with pauses in between', () => {
-  const winter = days('2026-12-01', 90),
+  // The days around New Year, on which snow lies for certain.
+  const winter = days('2026-12-24', 9),
     share = winter.filter((s) => s > 0).length / winter.length
   expect(share).toBeGreaterThan(0.25)
   expect(share).toBeLessThan(0.5)
@@ -29,6 +30,57 @@ test('snows now and then in winter, with pauses in between', () => {
     )[0]
   expect(longest((s) => s === 0)).toBeLessThan(120)
   expect(longest((s) => s > 0)).toBeLessThan(30)
+})
+
+/** What lies at noon on each day of some days from a date on. */
+const lying = (from: string, count: number) =>
+  Array.from({ length: count }, (_, i) =>
+    snowAt(new Date(Date.parse(`${from}T12:00Z`) + i * 864e5)),
+  )
+
+test('snow lies for some days, melts for one, and stays away for some', () => {
+  // Away from Christmas, where the spells are of other lengths.
+  const spells = lying('2027-01-20', 400)
+    .slice(0, 300)
+    .join(' ')
+    .match(/(liegt ?)+|(taut ?)+|(keiner ?)+/g)!
+    .slice(1, -1)
+  for (const spell of spells) {
+    const long = spell.trim().split(' ').length
+    if (spell.startsWith('taut')) expect(long).toBe(1)
+    else {
+      expect(long).toBeGreaterThanOrEqual(3)
+      expect(long).toBeLessThanOrEqual(6)
+    }
+  }
+  expect(spells.length).toBeGreaterThan(60)
+})
+
+test('Christmas and New Year are always white', () => {
+  for (let year = 2026; year < 2060; year++)
+    expect(new Set(lying(`${year}-12-23`, 11))).toEqual(new Set(['liegt']))
+})
+
+test('snow comes and goes at four in the morning', () => {
+  const changes = []
+  let before = snowAt(new Date('2027-01-10T00:00Z'))
+  for (let hour = 1; hour < 24 * 30; hour++) {
+    const time = new Date(Date.parse('2027-01-10T00:00Z') + hour * 36e5),
+      now = snowAt(time)
+    if (now !== before) changes.push(time.getUTCHours())
+    before = now
+  }
+  expect(changes.length).toBeGreaterThan(5)
+  expect(new Set(changes)).toEqual(new Set([4]))
+})
+
+test('it snows only while snow lies', () => {
+  for (let day = 0; day < 59; day++) {
+    const noon = Date.parse('2027-01-01T05:00Z') + day * 864e5
+    if (snowAt(new Date(noon)) === 'liegt') continue
+    for (let m = 0; m < 20 * 60; m += 5)
+      expect(snowfall(new Date(noon + m * MINUTE))).toBe(0)
+  }
 })
 
 test('does not snow in the other seasons', () => {

@@ -1,5 +1,5 @@
 import type { Home } from './animals'
-import { type Ctx, disc, hash, line, R } from './art'
+import { wintry, type Ctx, disc, hash, line, R } from './art'
 import {
   atWater,
   Bird,
@@ -531,7 +531,7 @@ export function wildlife(map: GameMap): Home[] {
             ...home,
             // They sleep through the winter.
             make: (random) =>
-              map.dark && map.season !== 'winter'
+              map.dark && !wintry(map.season)
                 ? [new Hedgehog(map, random, home, 0)]
                 : [],
           }
@@ -591,9 +591,7 @@ export function wildlife(map: GameMap): Home[] {
         ...home,
         make: (random) => {
           const name = map.dark ? 'bat' : 'swallow',
-            here = map.dark
-              ? map.season !== 'winter'
-              : storksAreHere(map.season)
+            here = map.dark ? !wintry(map.season) : storksAreHere(map.season)
           return Array.from(
             { length: here ? 2 : 0 },
             () => new Flyer(map, random, home, name),

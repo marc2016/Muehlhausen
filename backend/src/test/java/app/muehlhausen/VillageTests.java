@@ -277,13 +277,13 @@ class VillageTests {
     void everybodyHearsTheTimeAtTheStartAndWhenItChanges() throws Exception {
         Client anna = connect();
         anna.await(m -> m.contains("\"time\"") && m.contains("\"start\":null"));
-        time.set("winter", 1_798_758_000_000L, 60);
+        time.set("winter", 1_798_758_000_000L, 60, null);
         try {
             village.sendTime();
             anna.await(m -> m.contains("\"season\":\"winter\",\"start\":1798758000000"));
             connect().await(m -> m.contains("\"dayMinutes\":60"));
         } finally {
-            time.set(null, null, 1440);
+            time.set(null, null, 1440, null);
         }
     }
 
