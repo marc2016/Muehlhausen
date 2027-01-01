@@ -188,7 +188,7 @@ export interface Building {
   wing?: number
   /** The street is behind the building; the side that one sees faces the garden. */
   back?: number
-  /** The village shop is in here. */
+  /** A shop is in here: 1 is the village shop, 2 the bakery in Uelzen. */
   shop?: number
   /** Pizza is sold at the door, and brought from here. */
   pizzeria?: number

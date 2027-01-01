@@ -4107,7 +4107,7 @@ export class MapScene extends Scene {
     if (door.use) this.hud!.help(INSIDE[door.use])
     if (door.building.shop)
       this.hud!.help(
-        `Im Dorfladen: Geh zu einem Regal und drück ${matchMedia('(pointer: coarse)').matches ? 'A' : 'E'}. Gerade gibt es: ${this.play.season}.`,
+        `${door.building.shop === 2 ? 'In der Bäckerei' : 'Im Dorfladen'}: Geh zu einem Regal und drück ${matchMedia('(pointer: coarse)').matches ? 'A' : 'E'}. Gerade gibt es: ${this.play.season}.`,
       )
     return true
   }

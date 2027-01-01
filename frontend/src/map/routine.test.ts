@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 import { homes } from '../play/spots'
 import { doorOf, householdOf } from './households'
 import { LeashedDog } from './leash'
-import { Life, shopDoor } from './life'
+import { Life, shopDoors } from './life'
 import { GameMap, M, type World } from './map'
 import { Ways } from './outings'
 import { corners, Passer } from './passers'
@@ -27,9 +27,13 @@ const world = JSON.parse(
     'sommer',
   ),
   doors = homes(map),
-  entrances = [...doors, shopDoor(map)!],
+  entrances = [...doors, ...shopDoors(map)],
   nobody = { x: -5000, y: -5000, side: 0 as const, step: 0 },
   at = (text: string) => new Date(`${text}Z`)
+
+test('people can go shopping in Mühlhausen and in Uelzen', () => {
+  expect(shopDoors(map).map(({ x }) => x < 0)).toEqual([false, true])
+})
 
 /** Always the same numbers, so that a failure can be repeated. */
 function numbers(seed = 1) {
@@ -96,7 +100,7 @@ test('in the dark fewer take a walk, but dogs have to go out', () => {
 
 test('the way along the streets leads from any door to the shop', () => {
   const ways = new Ways(corners(map)),
-    goal = ways.door(map, shopDoor(map)!)!,
+    goal = ways.door(map, shopDoors(map)[0])!,
     placed = doors.filter((d) => ways.door(map, d))
   let found = 0
   expect(placed.length).toBeGreaterThan(doors.length * 0.7)

@@ -21,14 +21,22 @@ while (next.length) {
   next.push([x + 2, y], [x - 2, y], [x, y + 2], [x, y - 2])
 }
 
-test('there is one shop, and its door is open', () => {
+test('the village shop and the bakery have an open door', () => {
   const world = JSON.parse(
       readFileSync('public/map/world.json', 'utf8'),
     ) as World,
     shops = world.buildings.filter((b) => b.shop)
-  expect(shops).toHaveLength(1)
-  expect(shops[0].back).toBeUndefined()
-  expect(doorsOf(shops[0])).toHaveLength(1)
+  expect(shops.map((b) => b.shop)).toEqual([1, 2])
+  for (const b of shops) {
+    expect(b.back).toBeUndefined()
+    expect(doorsOf(b)).toHaveLength(1)
+    // No other house hides the front with its windows.
+    const right = b.x + (doorsOf(b)[0] * 2) / 8,
+      foot = b.y + b.h
+    for (const o of world.buildings)
+      if (o !== b && o.y + o.h > foot && o.y < foot + 4)
+        expect(o.x + o.w <= b.x || o.x >= right).toBe(true)
+  }
 })
 
 test('nothing in the shop stands in something else or in a wall', () => {
