@@ -23,7 +23,7 @@
     ["wrapped_bales", 865, 579.5], ["wrapped_bales", 903, 584],
     ["straw_bales", 889.5, 599], ["straw_bales", 847, 602],
     ["milk_cans", 909.6, 629.4], ["water_tank", 888.6, 590],
-    ["pallets", 846.5, 614], ["farm_sign", 878, 639], ["kennel", 875.5, 628], ["hen_house", 840, 616.5], ["crates", 869, 638.3], ["shop_board", 866.3, 638.6], ["patch_sign", 825, 577],
+    ["pallets", 846.5, 614], ["farm_sign", 878, 639], ["kennel", 875.5, 628], ["crates", 869, 638.3], ["shop_board", 866.3, 638.6], ["patch_sign", 825, 577],
     ["vending_machine", 880.6, 641.7], ["vending_machine", 883.1, 641.7],
     ["trough", 866, 565], ["hay_rack", 852, 560],
     ["table", 830, 623.5], ["table", 838, 624], ["flowerbed", 834, 619], ["flowerbed", 846.5, 633.5], ["vegetables", 839, 635.5], ["tree", 826, 618]

@@ -81,3 +81,23 @@ test('the day at the farm is saved, and put together from two devices', () => {
   theirs.yard!.day++
   expect(mergeGames({ mine, theirs, base }).yard).toEqual(theirs.yard)
 })
+
+test('grain is strewn in the run, and the eggs are taken at the house', () => {
+  const state = { game: newGame() as Game },
+    house = { x: 10, y: 20, w: 6, h: 7, grain: [8, 24] },
+    map = { world: { things: [], buildings: [house] } } as unknown as GameMap,
+    yard = new Yard(map, {
+      game: () => state.game,
+      keep: () => {},
+      say: () => {},
+      sound: () => {},
+      today: () => 20_000,
+    }),
+    labels = (x: number, y: number) =>
+      yard.deeds({ x: x * 8, y: y * 8 }).map((d) => d.label)
+  expect(labels(13, 28)).toEqual(['Eier nehmen', 'Körner streuen'])
+  expect(labels(8, 23)).toEqual(['Körner streuen'])
+  expect(labels(30, 23)).toEqual([])
+  yard.deeds({ x: 64, y: 184 })[0].run()
+  expect(yard.grain).toMatchObject({ x: 64, y: 192 })
+})

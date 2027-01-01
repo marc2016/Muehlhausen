@@ -35,6 +35,7 @@ from shapely.ops import substring, unary_union
 import area_west as west
 import estate
 import firehouse
+import henhouse
 import machine_shed
 import school
 from area import HEIGHT, HOME, OLD_EAST, SOURCE, VILLAGE, WIDTH, to_tiles
@@ -2607,6 +2608,8 @@ def build():
     school.cover(whole["land"][:, west.GROWN * 2:], LAND)
     firehouse.build(world["buildings"], world["things"], world["barriers"])
     firehouse.pave(whole["land"][:, west.GROWN * 2:], LAND, here)
+    henhouse.build(world["buildings"], world["things"], world["barriers"])
+    henhouse.cover(whole["land"][:, west.GROWN * 2:], LAND, here)
     machine_shed.build(world["buildings"], world["things"])
     machine_shed.pave(whole["land"][:, west.GROWN * 2:], LAND)
     rails = world["rails"]
