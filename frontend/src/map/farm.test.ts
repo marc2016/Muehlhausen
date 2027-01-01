@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test } from 'vitest'
 
+import { ofEstate } from './halls'
 import type { World } from './map'
 import { fits } from './player'
 import { Stable } from './stable'
@@ -25,7 +26,8 @@ function reached() {
 
 test('the farm has what its aerial image shows', () => {
   const looks = world.buildings
-    .flatMap(({ look }) => (look && look !== 'station' ? look : []))
+    .filter((b) => b.look !== 'station' && !ofEstate(b))
+    .flatMap(({ look }) => look ?? [])
     .sort()
   expect(looks).toEqual([
     'cows',
