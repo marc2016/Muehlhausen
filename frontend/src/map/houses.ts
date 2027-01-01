@@ -31,6 +31,7 @@ import {
   type Season,
   type SeasonName,
 } from './art'
+import { post, rightOfWay, text, textWidth } from './signs'
 import { FENCES, fence } from './works'
 // Houses as they stand in Mühlhausen today: brick or plaster, one to three storeys, gabled,
 // hipped or flat roofs, white windows with roller shutters. Uses the helpers of art.js.
@@ -1349,7 +1350,7 @@ export const PROPS: Record<string, Draw> = {
     R(g, 1.5, 1.5, 52, 21, '#1c1a18')
     R(g, 2, 2, 51, 20, '#ffd21f')
     label(g, village ? String(village) : 'Mühlhausen', 27.5, 9, 7, '#1c1a18')
-    label(g, 'Kreisstadt Unna', 27.5, 17.5, 5, '#1c1a18')
+    text(g, 'Kreisstadt Unna', 27.5, 15.5, '#1c1a18')
     if (sn) R(g, 0, 0, 55, 1.5, '#fff')
     return [55, 38]
   },
@@ -1581,138 +1582,6 @@ export const label = (
   size: number,
   c: string,
 ) => letters(g, s, x, y, size, c)
-const pole = (g: Ctx, x: number, y: number, h: number) => {
-  R(g, x - 0.5, y, 2, h, '#9aa0a8')
-  R(g, x - 0.5, y, 0.5, h, '#d5d9de')
-}
-export const SIGNS: Record<string, Draw> = {
-  give_way(g: Ctx) {
-    pole(g, 8, 13, 22)
-    for (let y = 0; y < 14; y += 0.5) {
-      const w = 8 * (1 - y / 14)
-      R(g, 8.5 - w, y, w * 2, 0.5, '#d2342c')
-    }
-    for (let y = 1.5; y < 9; y += 0.5) {
-      const w = 5.6 * (1 - (y - 1.5) / 9.5)
-      R(g, 8.5 - w, y, w * 2, 0.5, '#fff')
-    }
-    return [17, 35]
-  },
-  priority(g: Ctx) {
-    pole(g, 8, 14, 21)
-    for (let y = -8; y <= 8; y += 0.5) {
-      const w = 8 - Math.abs(y)
-      R(g, 8.5 - w, 8 + y, w * 2, 0.5, '#fff')
-    }
-    for (let y = -5; y <= 5; y += 0.5) {
-      const w = 5 - Math.abs(y)
-      R(g, 8.5 - w, 8 + y, w * 2, 0.5, '#ffcf1f')
-    }
-    return [17, 35]
-  },
-  limit70: (g: Ctx) => limit(g, '70'),
-  limit50: (g: Ctx) => limit(g, '50'),
-  limit30: (g: Ctx) => limit(g, '30'),
-  no_stopping(g: Ctx) {
-    pole(g, 8, 15, 20)
-    disc(g, 8, 8, 7.5, 7.5, '#d2342c')
-    disc(g, 8, 8, 5.5, 5.5, '#1f5fb4')
-    for (const s of [-1, 1])
-      line(g, 8 - 4 * s, 4, 8 + 4 * s, 12, 1.5, '#d2342c')
-    return [17, 35]
-  },
-  children(g: Ctx) {
-    warning(g)
-    for (const [x, y] of [
-      [5.5, 7.5],
-      [9.5, 6.5],
-    ]) {
-      R(g, x, y, 1.5, 1.5, '#1c1c28')
-      R(g, x, y + 1.5, 1.5, 2, '#1c1c28')
-      R(g, x - 0.5, y + 3.5, 0.5, 1, '#1c1c28')
-      R(g, x + 1.5, y + 3.5, 0.5, 1, '#1c1c28')
-    }
-    return [17, 35]
-  },
-  walkers(g: Ctx) {
-    warning(g)
-    R(g, 8, 5, 1.5, 1.5, '#1c1c28')
-    R(g, 7.5, 6.5, 2, 2.5, '#1c1c28')
-    R(g, 7, 9, 1, 2, '#1c1c28')
-    R(g, 9.5, 9, 1, 2, '#1c1c28')
-    return [17, 35]
-  },
-  /** A junction where the traffic from the right goes first. */
-  right_first(g: Ctx) {
-    warning(g)
-    line(g, 6, 6, 11, 11, 1.5, '#1c1c28')
-    line(g, 11, 6, 6, 11, 1.5, '#1c1c28')
-    return [17, 35]
-  },
-  stop_sign(g: Ctx) {
-    pole(g, 8, 15, 20)
-    for (let y = 0; y < 16; y += 0.5) {
-      const w = 8 - Math.max(0, 4.5 - y, y - 11)
-      R(g, 8.5 - w, y, w * 2, 0.5, '#fff')
-      if (y > 0.5 && y < 15) R(g, 9 - w, y, w * 2 - 1, 0.5, '#d2342c')
-    }
-    label(g, 'STOP', 9, 8.5, 5, '#fff')
-    return [17, 35]
-  },
-  zone30(g: Ctx) {
-    pole(g, 9, 21, 16)
-    R(g, 0, 0, 19, 22, '#8a8f98')
-    R(g, 0.5, 0.5, 18, 21, '#fff')
-    disc(g, 9, 8, 7, 7, '#d2342c')
-    disc(g, 9, 8, 5, 5, '#fff')
-    label(g, '30', 9.5, 8.7, 5, '#1c1c28')
-    label(g, 'ZONE', 9.5, 18.5, 3.6, '#1c1c28')
-    return [19, 37]
-  },
-  crossing(g: Ctx) {
-    pole(g, 8, 16, 19)
-    // A blue and white sleeve, so that drivers see the crossing early.
-    for (let y = 22; y < 34; y += 3)
-      R(g, 7.5, y, 2.5, 3, (y - 22) % 6 ? '#f4f2ea' : '#1f5fb4')
-    R(g, 0, 0, 17, 17, '#1f5fb4')
-    R(g, 0, 0, 17, 0.5, '#fff')
-    R(g, 0, 16.5, 17, 0.5, '#fff')
-    R(g, 0, 0, 0.5, 17, '#fff')
-    R(g, 16.5, 0, 0.5, 17, '#fff')
-    for (let y = 2; y < 15; y += 0.5) {
-      const w = (7 * (y - 2)) / 13
-      R(g, 8.5 - w, y, w * 2, 0.5, '#fff')
-    }
-    R(g, 8, 5, 1.5, 1.5, '#1c1c28')
-    R(g, 7.5, 7, 2.5, 3.5, '#1c1c28')
-    line(g, 8, 10, 6.5, 13, 1, '#1c1c28')
-    line(g, 9, 10, 10.5, 13, 1, '#1c1c28')
-    return [17, 35]
-  },
-  living_street(g: Ctx) {
-    pole(g, 12, 15, 20)
-    R(g, 0, 0, 26, 17, '#fff')
-    R(g, 0.5, 0.5, 25, 16, '#1f5fb4')
-    R(g, 17, 4, 7, 6, '#fff')
-    for (let i = 0; i < 4; i++) R(g, 17 + i, 4 - i, 7 - i * 2, 1, '#fff')
-    R(g, 4, 3, 2, 2, '#fff')
-    R(g, 3.5, 5.5, 3, 5, '#fff')
-    R(g, 4, 10, 1, 4, '#fff')
-    R(g, 5.5, 10, 1, 4, '#fff')
-    R(g, 10, 6, 1.5, 1.5, '#fff')
-    R(g, 9.5, 8, 2.5, 3, '#fff')
-    R(g, 10, 11, 1.5, 3, '#fff')
-    R(g, 13, 12, 6, 2, '#fff')
-    return [26, 35]
-  },
-  parking_sign(g: Ctx) {
-    pole(g, 8, 16, 19)
-    R(g, 0, 0, 17, 17, '#fff')
-    R(g, 0.5, 0.5, 16, 16, '#1f5fb4')
-    label(g, 'P', 8.7, 9, 11, '#ffffff')
-    return [17, 35]
-  },
-}
 /** A cairn and a board of wood with the name and the height of a hill. */
 export function summit(names: string[], sn: boolean) {
   const w =
@@ -1745,41 +1614,22 @@ export function summit(names: string[], sn: boolean) {
 }
 export function streetSign(names: string[]) {
   // white letters on blue, one board for each street
-  const w =
-      Math.max(...names.map((n) => letters(null, n, 0, 0, 5, '#ffffff'))) + 7,
+  const w = Math.max(...names.map(textWidth)) + 6,
     [c, g] = mk(w, 30 + names.length * 9)
-  pole(g, w / 2 - 0.5, 2, 28 + names.length * 9)
+  post(g, half(w / 2), 2, 28 + names.length * 9)
   names.forEach((n, i) => {
-    R(g, 0, i * 9, w, 8.5, '#f4f2ea')
-    R(g, 0.5, i * 9 + 0.5, w - 1, 7.5, '#1d4f9c')
-    label(g, n, w / 2, i * 9 + 4.6, 5, '#ffffff')
+    R(g, 0, i * 9, w, 8.5, '#fbfbf7')
+    R(g, 0.5, i * 9 + 0.5, w - 1, 7.5, '#1a57a5')
+    text(g, n, w / 2, i * 9 + 2, '#fbfbf7')
   })
   return { c: outline(c, '#1c2230'), dx: w / 2 + 1 }
-}
-/** A red ring with the highest speed in it. */
-function limit(g: Ctx, speed: string) {
-  pole(g, 8, 15, 20)
-  disc(g, 8, 8, 7.5, 7.5, '#d2342c')
-  disc(g, 8, 8, 5.5, 5.5, '#fff')
-  label(g, speed, 8.5, 8.7, 6, '#1c1c28')
-  return [17, 35]
-}
-/** A white triangle with a red rim, which warns of what is drawn in it. */
-function warning(g: Ctx) {
-  pole(g, 8, 14, 21)
-  for (let y = 0; y < 14; y += 0.5) {
-    const w = (8 * (y + 0.5)) / 14
-    R(g, 8.5 - w, y, w * 2, 0.5, '#d2342c')
-    if (y > 3.5 && y < 12.5) R(g, 10.3 - w, y, w * 2 - 3.6, 0.5, '#fff')
-  }
 }
 /** Yellow signs to other places; `<` or `>` at the end of a name says where it points. */
 export function directionSign(names: string[]) {
   const texts = names.map((n) => n.replace(/[<>]/g, '')),
-    w =
-      Math.max(...texts.map((n) => letters(null, n, 0, 0, 5, '#1c1c28'))) + 13,
+    w = Math.max(...texts.map(textWidth)) + 13,
     [c, g] = mk(w, 24 + names.length * 9)
-  pole(g, w / 2 - 0.5, 2, 22 + names.length * 9)
+  post(g, half(w / 2), 2, 22 + names.length * 9)
   names.forEach((n, i) => {
     const left = n.startsWith('<')
     for (let y = 0; y < 8.5; y += 0.5) {
@@ -1787,9 +1637,9 @@ export function directionSign(names: string[]) {
         edge = y === 0 || y === 8
       R(g, left ? tip : 0, i * 9 + y, w - tip, 0.5, '#1c1c28')
       if (!edge)
-        R(g, left ? tip + 0.5 : 0.5, i * 9 + y, w - tip - 1, 0.5, '#f5c400')
+        R(g, left ? tip + 0.5 : 0.5, i * 9 + y, w - tip - 1, 0.5, '#ffcb05')
     }
-    label(g, texts[i], w / 2 + (left ? 2 : -2), i * 9 + 4.6, 5, '#1c1c28')
+    text(g, texts[i], w / 2 + (left ? 2 : -2), i * 9 + 2, '#1c1c28')
   })
   return { c: outline(c, '#1c2230'), dx: w / 2 + 1 }
 }
@@ -1798,15 +1648,8 @@ export function trafficLight(phase: number, sn: boolean, first = false) {
   const high = first ? 13 : 0,
     [c, g] = mk(11, 46 + high)
   if (first) {
-    // The sign for priority over oncoming cars: a red arrow down, a white one up
-    R(g, 0, 0, 11, 11, '#f4f2ea')
-    R(g, 0.5, 0.5, 10, 10, '#1d4f9c')
     R(g, 5, 11, 1, 2, '#8a8f98')
-    R(g, 3, 3, 1, 5, '#e0483a')
-    R(g, 2, 6.5, 3, 1, '#e0483a')
-    R(g, 7, 3, 1.5, 6, '#ffffff')
-    R(g, 6, 3.5, 3.5, 1, '#ffffff')
-    R(g, 7, 2, 1.5, 1, '#ffffff')
+    rightOfWay(g)
     g.translate(0, high)
   }
   R(g, 4, 22, 3, 24, '#8a8f98')

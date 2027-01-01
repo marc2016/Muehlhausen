@@ -59,7 +59,10 @@ export function fits(map: Obstacles, x: number, y: number): boolean {
     !map.blocked(x - 5, y - 4) &&
     !map.blocked(x + 5, y - 4) &&
     !map.blocked(x - 5, y) &&
-    !map.blocked(x + 5, y)
+    !map.blocked(x + 5, y) &&
+    // A post is thinner than the character is wide.
+    !map.blocked(x, y - 4) &&
+    !map.blocked(x, y)
   )
 }
 

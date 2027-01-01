@@ -83,10 +83,11 @@ the parking bays and hatched areas. `markings.py` adds the broken lines where a 
 
 ## Signs
 
-After everything else, `signs.py` moves the signs that stand on a street or hang over one to the
-nearest free place beside it. It knows the size of their pictures from the table `SIGNS`; a sign
-that gets a wider picture needs a new width there. What finds no place is listed at the end of the
-build as `signs on a street`.
+After everything else, `signs.py` moves signs and street lamps to the best place beside their street: right
+behind the pavement, or beside the road where there is none, and never behind the fence of a garden. A traffic
+sign stays on its side of the street. The table `SIGNS` holds the size of the pictures; a sign that gets a
+wider picture needs a new width there, and a new kind of sign a new line. What finds no place beside the
+street is listed at the end of the build as `signs on a street`.
 
 ## The railway loop and the stations
 
