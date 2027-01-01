@@ -794,3 +794,12 @@ The map SHALL leave out the field track that led from the Uelzener Dorfstraße a
 
 - **WHEN** a player stands in the field at x 92, y 1026
 - **THEN** there is field all around them and no track
+
+### Requirement: Houses leave the pavement free
+
+No house, garage or hall SHALL reach over the edge of a pavement, also not with a corner where the street runs at a slant.
+
+#### Scenario: Along the Heerener Straße
+
+- **WHEN** a player walks along the pavement of the Heerener Straße past a house
+- **THEN** the whole width of the pavement is free

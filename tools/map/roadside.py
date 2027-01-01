@@ -16,6 +16,9 @@ from shapely.ops import linemerge
 from avenues import beside
 
 
+MADE_UP = ("hedge", "fence", "white", "mesh", "low_wall")  # fences around gardens that no photo shows
+
+
 def street_of(row, roads):
     """The street in the direction from `start` to `end`."""
     ends = [Point(row["start"]), Point(row["end"])]
@@ -30,7 +33,7 @@ def make_room(barriers, area):
     """Take the made-up fences out of the area, where a photo shows the real one."""
     for n in range(len(barriers) - 1, -1, -1):
         kind, line = barriers[n]
-        if kind in ("hedge", "fence", "white", "mesh", "low_wall") and area.intersects(LineString(line)):
+        if kind in MADE_UP and area.intersects(LineString(line)):
             rest = LineString(line).difference(area)
             barriers[n:n + 1] = [[kind, [[round(x, 1), round(y, 1)] for x, y in part.coords]]
                                  for part in getattr(rest, "geoms", [rest]) if part.length > 2]
@@ -51,7 +54,7 @@ def put_up(roads, width_of, free, things, barriers):
         start, end = (line.project(Point(p)) for p in (rail["start"], rail["end"]))
         for at in [*(start + 1.5 * i for i in range(int((end - start) / 1.5) + 1)), None]:
             spot = at is not None and beside(line, at, off)
-            if spot and (clear(*spot, 0.6) if "off" in rail else free(*spot) and not len(near.query(Point(spot), "dwithin", 0.6))):
+            if spot and (clear(*spot, 0.6) if "off" in rail else free(*spot, fences=False) and not len(near.query(Point(spot), "dwithin", 0.6))):
                 piece.append([round(v, 1) for v in spot])
                 continue
             if len(piece) > 2:  # Shorter ones would only be posts between two drives.

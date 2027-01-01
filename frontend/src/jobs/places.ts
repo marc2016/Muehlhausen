@@ -20,6 +20,8 @@ export interface Village {
   say(text: string): void
   /** Has the player not taken it on, so that no sign leads there? */
   unmarked?(): boolean
+  /** Somebody who was called does it, and has brought the tools along. */
+  helped?(): boolean
   random(): number
 }
 
