@@ -772,4 +772,70 @@ class VillageTests {
         village.give(account.id(), accounts.give(account.id(), 20));
         anna.await(m -> m.equals("{\"type\":\"gifts\",\"gifts\":50}"));
     }
+
+    private static Plots.Till till(Integer... plots) {
+        return new Plots.Till("till", List.of(plots));
+    }
+
+    @Test
+    void keepsTheSoilOfTheFields() throws Exception {
+        database.sql("delete from plot").update();
+        Client anna = connect();
+        anna.send(move(1000, 1000, 0));
+        anna.send("{\"type\":\"till\",\"plots\":[62,62,0,5,200,62,0,5]}");
+        // Only what is near the player counts.
+        assertThat(anna.await(m -> m.contains("\"plots\""))).contains("\"plots\":[62,62,0,5,0]");
+        Client ben = connect();
+        ben.await(m -> m.contains("\"plots\":[62,62,0,5,"));
+    }
+
+    @Autowired
+    org.springframework.jdbc.core.JdbcTemplate template;
+
+    @Autowired
+    org.springframework.transaction.support.TransactionTemplate transaction;
+
+    @Test
+    void leavesGrowingCropsAlone() {
+        database.sql("delete from plot").update();
+        Plots plots = new Plots(template, transaction);
+        long now = System.currentTimeMillis(), sown = now - Plots.RIPE + 60_000;
+        assertThat(plots.till(0, 0, till(1, 1, Plots.SOWN, 0), sown)).isNotNull();
+        assertThat(plots.till(0, 0, till(1, 1, 0, 0), now)).isNull();
+        assertThat(plots.till(0, 0, till(1, 1, 3, 0), now + 120_000)).isNotNull();
+        // Another server finds the same.
+        assertThat(new Plots(template, transaction).all().getFirst().plots().subList(0, 4)).containsExactly(1L, 1L, 3L, 0L);
+    }
+
+    @Test
+    void forgetsSoilThatIsOver() {
+        database.sql("delete from plot").update();
+        Plots plots = new Plots(template, transaction);
+        long now = System.currentTimeMillis();
+        plots.till(0, 0, till(1, 1, 0, 0), now - Plots.RIPE - 60_000);
+        plots.till(0, 0, till(2, 1, Plots.SOWN, 0), now - Plots.RIPE - 60_000);
+        plots.tidy();
+        assertThat(database.sql("select x from plot").query(Integer.class).list()).containsExactly(2);
+    }
+
+    @Test
+    void refusesSoilThatNoGameKnows() {
+        assertThat(till(1, 1, 3, 31).valid()).isTrue();
+        assertThat(till(1, 1, 4, 0).valid()).isFalse();
+        assertThat(till(1, 1, 0, 32).valid()).isFalse();
+        assertThat(till(1, 1, 0).valid()).isFalse();
+        assertThat(till(-1, 1, 0, 0).valid()).isFalse();
+    }
+
+    @Test
+    void knowsHowFullTrailersAre() {
+        Loads loads = new Loads();
+        loads.haul(new Loads.Haul("haul", 7, 0, 0.75));
+        assertThat(loads.haul(new Loads.Haul("haul", 7, 0, 0.75)).loads().getFirst().amount()).isEqualTo(1);
+        // Beets do not go on top of grain.
+        assertThat(loads.haul(new Loads.Haul("haul", 7, 2, 0.5)).loads().getFirst().what()).isZero();
+        assertThat(loads.haul(new Loads.Haul("haul", 7, 0, -1.0)).loads().getFirst().amount()).isZero();
+        assertThat(loads.all().loads()).isEmpty();
+        assertThat(new Loads.Haul("haul", 7, 0, 1.5).valid()).isFalse();
+    }
 }

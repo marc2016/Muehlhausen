@@ -1,5 +1,6 @@
 import { Track } from '../map/trains'
 import { hash } from '../map/art'
+import type { Crop } from '../farm/fields'
 import { M, type World } from '../map/map'
 import {
   distance,
@@ -38,6 +39,8 @@ export interface Vehicle extends Motion {
   open?: boolean
   /** What is seen of the things in a trailer; see `PILES`. */
   piles?: readonly number[]
+  /** How much of the harvest is seen in it. */
+  harvest?: { step: number; crop: Crop }
   /** The car on its bed, for a tow truck. */
   load?: Load
 }

@@ -1,4 +1,6 @@
 import type { Drive } from './drive'
+import type { Crop } from '../farm/fields'
+import { GOODS } from './trailer'
 import { bar, folded, lifted, model, mount, wheel } from './parts'
 
 const { abs, hypot, max } = Math
@@ -317,38 +319,37 @@ export const baler = model(64, 30, 32, (x, y, z) => {
 })
 export const BALER = towed(40, 26, 30)
 
-/** A wagon that picks up grass. */
-export const wagon = model(92, 28, 34, (x, y, z) => {
-  const b = abs(y)
-  for (const at of [-14, -1]) {
-    const w = wheel(x, b, z, at, 6.2, 7.5, 11.5)
-    if (w) return w
-  }
-  const d = bar(x, b, z, 26, 45)
-  if (d) return d
-  const p = hypot(x - 21, z - 4)
-  if (b < 10 && p < 3.6)
-    return b % 2.4 < 0.7 ? 'reel' : p < 2.4 ? 'black' : undefined
-  if (abs(x) < 30 && b < 10.5 && z >= 9 && z < 30) {
-    const out = b > 9.6 || abs(x) > 29.1
-    if (z < 11) return 'seam'
-    if (out) {
-      if (z < 18) return (abs(x) + 1) % 8 < 0.8 ? 'seam' : 'paint'
-      if (z > 28.8 || (abs(x) + 1) % 8 < 1.2 || (abs(x) > 29.1 && b > 9))
-        return 'paint'
-      if (abs(z - 23.5) < 0.5) return 'seam'
-      return undefined
+/** A wagon that picks up grass, with so much of it inside. */
+export const wagon = (step = 0, crop: Crop = 'grass') =>
+  model(92, 28, 34, (x, y, z) => {
+    const b = abs(y)
+    for (const at of [-14, -1]) {
+      const w = wheel(x, b, z, at, 6.2, 7.5, 11.5)
+      if (w) return w
     }
-    const top = 25 + 3 * (1 - (x / 30) ** 2)
-    if (x > 24) return z > 18 ? undefined : 'black'
-    return z < top
-      ? (((x * 2.6 + y * 5) | 0) + ((z * 2) | 0)) % 4
-        ? 'grass'
-        : 'herb'
-      : undefined
-  }
-  return undefined
-})
+    const d = bar(x, b, z, 26, 45)
+    if (d) return d
+    const p = hypot(x - 21, z - 4)
+    if (b < 10 && p < 3.6)
+      return b % 2.4 < 0.7 ? 'reel' : p < 2.4 ? 'black' : undefined
+    if (abs(x) < 30 && b < 10.5 && z >= 9 && z < 30) {
+      const out = b > 9.6 || abs(x) > 29.1
+      if (z < 11) return 'seam'
+      if (out) {
+        if (z < 18) return (abs(x) + 1) % 8 < 0.8 ? 'seam' : 'paint'
+        if (z > 28.8 || (abs(x) + 1) % 8 < 1.2 || (abs(x) > 29.1 && b > 9))
+          return 'paint'
+        if (abs(z - 23.5) < 0.5) return 'seam'
+        return undefined
+      }
+      const top = 11 + step * 3.5 + 3 * (1 - (x / 30) ** 2)
+      if (x > 24) return z > 18 ? undefined : 'black'
+      return step && z < top
+        ? GOODS[crop][(((x * 2.6 + y * 5) | 0) + ((z * 2) | 0)) % 4 ? 0 : 1]
+        : undefined
+    }
+    return undefined
+  })
 export const WAGON = towed(62, 23, 44)
 
 export const mowerFolded = folded(mower, 6, 9)

@@ -641,7 +641,10 @@ export const PAY = {
   report: 2,
   /** What the shop pays for a beer. */
   beer: 2,
-  /** For each other job done with a vehicle, with the bucket of grit or a wheelbarrow. */
+  /**
+   * For each other job done with a vehicle, with the bucket of grit or a wheelbarrow,
+   * and for each tenth of a load of the harvest.
+   */
   jobs: {
     fire: 10,
     police: 10,
@@ -649,6 +652,8 @@ export const PAY = {
     craft: 10,
     grit: 3,
     barrow: 3,
+    field: 10,
+    harvest: 1,
   } as Partial<Record<string, number>>,
 }
 

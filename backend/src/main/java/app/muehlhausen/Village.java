@@ -230,6 +230,8 @@ class Village extends TextWebSocketHandler {
         int kicks;
         /** And the snowballs. */
         int throwing;
+        /** And what was done on the fields. */
+        int working;
 
         Player(int id, WebSocketSession session) {
             this.id = id;
@@ -244,6 +246,7 @@ class Village extends TextWebSocketHandler {
                 messages = 0;
                 kicks = 0;
                 throwing = 0;
+                working = 0;
             }
             return ++messages > MAX_MESSAGES;
         }
@@ -264,6 +267,8 @@ class Village extends TextWebSocketHandler {
     static final int MAX_KICKS = 100;
     /** Forming a snowball takes nearly half a second. */
     static final int MAX_THROWS = 40;
+    /** A game tells of its work on the fields twice a second, and of two loads at the same time. */
+    static final int MAX_WORK = 100;
     /** So far from their last known place somebody can throw, 15 metres, and so fast. */
     private static final double THROWN_FROM = 120;
     private static final double FASTEST_THROW = 300;
@@ -300,6 +305,8 @@ class Village extends TextWebSocketHandler {
     private final Chat chat;
     private final Friends friends;
     private final Balls balls;
+    private final Plots plots;
+    private final Loads loads;
     private final Accounts accounts;
     private final Pushes pushes;
     private final Map<String, Player> players = new ConcurrentHashMap<>();
@@ -310,7 +317,7 @@ class Village extends TextWebSocketHandler {
     private List<Look> sentLooks = List.of();
 
     Village(JsonMapper json, VillageTime time, Avatars avatars, Marks marks, Chat chat, Friends friends, Balls balls,
-        Accounts accounts, Pushes pushes,
+        Plots plots, Loads loads, Accounts accounts, Pushes pushes,
         @Value("${muehlhausen.max-players}") int maxPlayers) {
         this.json = json;
         this.time = time;
@@ -319,6 +326,8 @@ class Village extends TextWebSocketHandler {
         this.chat = chat;
         this.friends = friends;
         this.balls = balls;
+        this.plots = plots;
+        this.loads = loads;
         this.accounts = accounts;
         this.pushes = pushes;
         this.maxPlayers = maxPlayers;
@@ -371,6 +380,10 @@ class Village extends TextWebSocketHandler {
         if (gifts > 0) {
             send(player, giftsMessage(gifts));
         }
+        send(player, new TextMessage(json.writeValueAsString(loads.all())));
+        for (Plots.News news : plots.all()) {
+            send(player, new TextMessage(json.writeValueAsString(news)));
+        }
         for (Marks.News news : marks.all()) {
             send(player, new TextMessage(json.writeValueAsString(news)));
         }
@@ -392,6 +405,8 @@ class Village extends TextWebSocketHandler {
         boolean toFriends = false;
         Balls.Kick kick = null;
         Toss toss = null;
+        Plots.Till till = null;
+        Loads.Haul haul = null;
         try {
             JsonNode content = json.readTree(message.getPayload());
             if ("mark".equals(content.path("type").asString(""))) {
@@ -404,6 +419,10 @@ class Village extends TextWebSocketHandler {
                 kick = json.treeToValue(content, Balls.Kick.class);
             } else if ("throw".equals(content.path("type").asString(""))) {
                 toss = json.treeToValue(content, Toss.class);
+            } else if ("till".equals(content.path("type").asString(""))) {
+                till = json.treeToValue(content, Plots.Till.class);
+            } else if ("haul".equals(content.path("type").asString(""))) {
+                haul = json.treeToValue(content, Loads.Haul.class);
             } else {
                 move = json.treeToValue(content, Move.class);
             }
@@ -432,6 +451,18 @@ class Village extends TextWebSocketHandler {
         if (toss != null && toss.valid()) {
             player.lastHeard = System.nanoTime();
             toss(player, toss);
+            return;
+        }
+        if (till != null && till.valid()) {
+            player.lastHeard = System.nanoTime();
+            till(player, till);
+            return;
+        }
+        if (haul != null && haul.valid()) {
+            player.lastHeard = System.nanoTime();
+            if (++player.working <= MAX_WORK) {
+                tellAll(loads.haul(haul));
+            }
             return;
         }
         if (move == null || !move.valid()) {
@@ -467,6 +498,18 @@ class Village extends TextWebSocketHandler {
             return;
         }
         Balls.News news = balls.kick(accountOf(player), player.id, kick);
+        if (news != null) {
+            tellAll(news);
+        }
+    }
+
+    /** Tells everybody at once. What is too far away or too often is left out. */
+    private void till(Player player, Plots.Till till) {
+        Position position = player.position;
+        if (++player.working > MAX_WORK || position == null) {
+            return;
+        }
+        Plots.News news = plots.till(position.x(), position.y(), till);
         if (news != null) {
             tellAll(news);
         }
