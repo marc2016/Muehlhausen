@@ -2,12 +2,14 @@
 
     python3 tools/map/read_aerial.py <folder with nw.jpg, no.jpg, sw.jpg, so.jpg, tal-w.jpg and tal-o.jpg>
     python3 tools/map/read_aerial.py west <folder with the images of TILES>   # the part with Uelzen
+    python3 tools/map/read_aerial.py town <folder with the images of TILES>   # the part with Unna
 
 The images are not in the repository, only what is read from them: source/aerial.json and
 source/fields.png. Solar panels and pools were found by eye, see source/aerial_by_eye.json.
 Needs pyproj and scipy besides requirements.txt.
 """
 
+import importlib
 import json
 import sys
 from pathlib import Path
@@ -18,10 +20,8 @@ from pyproj import Transformer
 from scipy import ndimage
 from shapely import affinity
 
-if WESTERN := "west" in sys.argv[1:2]:
-    import area_west
-
-    sys.modules["area"] = area_west
+if WESTERN := sys.argv[1:2] in (["west"], ["town"]):
+    sys.modules["area"] = importlib.import_module(f"area_{sys.argv[1]}")
     del sys.argv[1]
 
 from area import HEIGHT, M_LAT, M_LON, NORTH, SOURCE, VILLAGE, WEST, WIDTH
@@ -31,7 +31,7 @@ from build_map import CROPS, HERE, load, polygons, raster, seeded
 LEFT, RIGHT = 411660, 413100
 VILLAGE_ROWS = [(("nw", "no"), 5711750, 5710965), (("sw", "so"), 5710965, 5710180)]
 VALLEY_ROWS = [(("tal-w", "tal-o"), 5710180, 5709130)]
-# The images of the west: their western, southern, eastern and northern edge.
+# The images of the parts in the west: their western, southern, eastern and northern edge.
 TILES = {
     "unna-25": (410060, 5712050, 410860, 5712780), "unna-26": (410860, 5712050, 411660, 5712780),
     "unna-35": (410060, 5711320, 410860, 5712050), "unna-36": (410860, 5711320, 411660, 5712050),
@@ -40,6 +40,23 @@ TILES = {
     "unna-65": (410060, 5709130, 410860, 5709860), "unna-66": (410860, 5709130, 411660, 5709860),
     "nw": (411660, 5710965, 412380, 5711750), "sw": (411660, 5710180, 412380, 5710965),
     "tal-w1": (411660, 5709655, 412380, 5710180), "tal-w2": (411660, 5709130, 412380, 5709655),
+}
+# Those of the town
+TILES |= {
+    "unna-11": (406860, 5712780, 407660, 5713510), "unna-12": (407660, 5712780, 408460, 5713510),
+    "unna-13": (408460, 5712780, 409260, 5713510), "unna-14": (409260, 5712780, 410060, 5713510),
+    "unna-21": (406860, 5712050, 407660, 5712780), "unna-22": (407660, 5712050, 408460, 5712780),
+    "unna-23": (408460, 5712050, 409260, 5712780), "unna-24": (409260, 5712050, 410060, 5712780),
+    "unna-31": (406860, 5711320, 407660, 5712050), "unna-32": (407660, 5711320, 408460, 5712050),
+    "unna-33": (408460, 5711320, 409260, 5712050), "unna-34": (409260, 5711320, 410060, 5712050),
+    "unna-41": (406860, 5710590, 407660, 5711320), "unna-42": (407660, 5710590, 408460, 5711320),
+    "unna-43": (408460, 5710590, 409260, 5711320), "unna-44": (409260, 5710590, 410060, 5711320),
+    "unna-51": (406860, 5709860, 407660, 5710590), "unna-52": (407660, 5709860, 408460, 5710590),
+    "unna-53": (408460, 5709860, 409260, 5710590), "unna-54": (409260, 5709860, 410060, 5710590),
+    "unna-61": (406860, 5709130, 407660, 5709860), "unna-62": (407660, 5709130, 408460, 5709860),
+    "unna-63": (408460, 5709130, 409260, 5709860), "unna-64": (409260, 5709130, 410060, 5709860),
+    "unna-71": (406860, 5708400, 407660, 5709130), "unna-72": (407660, 5708400, 408460, 5709130),
+    "unna-73": (408460, 5708400, 409260, 5709130), "unna-74": (409260, 5708400, 410060, 5709130),
 }
 SCALE = 2.5  # pixels per metre after the images are laid on the map
 
@@ -164,11 +181,13 @@ def trees(picture, start, end):
     gardens, free = gardens[start:end], free[start:end]
     at = (np.arange(end - start) * SCALE).astype(int), (np.arange(WIDTH) * SCALE).astype(int)
     grid = np.where(free, score[np.ix_(*at)], -99)
+    # The best place first; those around it are out then.
+    ys, xs = np.nonzero(grid >= 14)
+    best = np.argsort(-grid[ys, xs], kind="stable")
     out = []
-    while True:
-        y, x = np.unravel_index(np.argmax(grid), grid.shape)
+    for y, x in zip(ys[best].tolist(), xs[best].tolist()):
         if grid[y, x] < 14:
-            return out
+            continue
         room = 9 if gardens[y, x] else 6  # Between houses much else is dark and rough.
         if gardens[y, x] and grid[y, x] < 19:
             grid[y, x] = -99
@@ -177,6 +196,7 @@ def trees(picture, start, end):
         out.append([int(x), int(y) + start, int(g[j, i] > r[j, i] + 6 and mean[j, i] < 75)])
         yy, xx = np.ogrid[max(0, y - room):min(end - start, y + room + 1), max(0, x - room):min(WIDTH, x + room + 1)]
         grid[max(0, y - room):y + room + 1, max(0, x - room):x + room + 1][(yy - y) ** 2 + (xx - x) ** 2 <= room * room] = -99
+    return out
 
 
 if __name__ == "__main__":

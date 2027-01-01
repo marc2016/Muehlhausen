@@ -8,6 +8,7 @@ import { POEM_BOARD } from './poemBoard'
 import { POWER } from './power'
 import { SPORTS_THINGS } from './sports'
 import { REST_THINGS } from './restareas'
+import { TOWN_THINGS } from './town'
 import { type Big, edged } from './works'
 
 // What stands in the yards of the industrial estate: lorries and trailers, containers,
@@ -360,6 +361,7 @@ export const YARD: Record<string, YardThing> = {
   ...FIRE_THINGS,
   ...KITA_THINGS,
   ...PARISH_THINGS,
+  ...TOWN_THINGS,
   ...REST_THINGS,
   ...POEM_BOARD,
   ...SPORTS_THINGS,

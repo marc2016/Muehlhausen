@@ -1,4 +1,5 @@
-import type { GameMap } from './map'
+import { type GameMap, M } from './map'
+import { UNNA } from './villages'
 import { type Corner, corners } from './passers'
 
 /** A street between two corners; one that is driven twice is in the list twice. */
@@ -11,7 +12,7 @@ const far = (a: Corner, b: Corner) => Math.hypot(a.x - b.x, a.y - b.y)
 
 /** The largest connected part of the streets with houses. */
 function lively(map: GameMap): Corner[] {
-  const left = new Set(corners(map).filter((c) => c.lively)),
+  const left = new Set(corners(map).filter((c) => c.lively && c.x >= UNNA * M)),
     parts: Corner[][] = []
   for (const start of left) {
     const part = [start]

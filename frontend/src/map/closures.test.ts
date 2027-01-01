@@ -42,12 +42,6 @@ test('a street is cut off in front of a closed place', () => {
   ])
 })
 
-test('the way to Unna is a building site', () => {
-  const [, x, y] = world.works!.find(([kind]) => kind === 'site_unna')!
-  expect(map.street(x * M, (y + 9) * M)).toBe('Werler Straße')
-  expect(x).toBeLessThan(map.left + 40)
-})
-
 test('nobody gets past a closed place on the street', () => {
   // Only at the rim; people may look around the building site of Lünern.
   const rim = closures.filter(

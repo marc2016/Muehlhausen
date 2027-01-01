@@ -205,7 +205,11 @@ export function join(lines: Point[][]): Point[][] {
       out.forEach((other, j) => {
         if (j === i) return
         for (const q of [end(other, false), end(other, true)])
-          if (far(at, q) <= CORNER && (!best || far(at, q) < far(at, best)))
+          if (
+            Math.abs(at[0] - q[0]) <= CORNER &&
+            far(at, q) <= CORNER &&
+            (!best || far(at, q) < far(at, best))
+          )
             best = q
       })
       if (!best || far(at, best) < 0.05) continue
@@ -267,13 +271,21 @@ export function build(kind: string, lines: Point[][]): WallPiece[] {
     meets = (p: Point, i: number) =>
       ends.some((e, j) => j !== i && e.some((q) => far(p, q) < 0.5))
   // Walls that touch or cross are built of the same.
+  const boxes = lines.map((l) => {
+    const xs = l.map(([x]) => x),
+      ys = l.map(([, y]) => y)
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]
+  })
+  const near = ([a, b, c, d]: number[], [e, f, g, h]: number[]) =>
+    a < g + 8 && e < c + 8 && b < h + 8 && f < d + 8
   const touches = (i: number, j: number) =>
     lines[i].some((p) =>
       lines[j].some((b, k) => k > 0 && beside(p, lines[j][k - 1], b).d < 8),
     )
   lines.forEach((_, i) => {
     for (let j = 0; j < i; j++)
-      if (touches(i, j) || touches(j, i)) group[root(i)] = root(j)
+      if (near(boxes[i], boxes[j]) && (touches(i, j) || touches(j, i)))
+        group[root(i)] = root(j)
   })
   const walls = new Map<number, Wall>(),
     names = Object.keys(GARDEN)

@@ -196,46 +196,6 @@ function fallen(season: SeasonName, down: boolean): Big {
   return { c, dx: c.w / 2 }
 }
 
-/** The board at the site towards Unna. */
-const unna = (sn: boolean) =>
-  edged(100, 74, (g) => {
-    R(g, 8, 50, 4, 24, '#8a5f38')
-    R(g, 88, 50, 4, 24, '#8a5f38')
-    R(g, 0, 0, 100, 58, '#fff8ea')
-    R(g, 0, 0, 100, 20, '#2f63a0')
-    if (sn) R(g, 0, 0, 100, 2, SNOW)
-    label(g, 'Hier entsteht', 50, 6.5, 6.5, '#fff8ea')
-    label(g, 'Unna', 50, 14.5, 9, '#ffe07a')
-    // The old town as it may look one day
-    R(g, 4, 23, 92, 24, '#a8dcf0')
-    R(g, 4, 41, 92, 6, '#6fb04c')
-    for (const [x, w, h, wall, roof] of [
-      [9, 14, 9, '#fff3dc', '#b8402f'],
-      [24, 12, 11, '#e8c896', '#5a5866'],
-      [59, 13, 10, '#fff3dc', '#7a3a2a'],
-      [74, 16, 9, '#d99a70', '#b8402f'],
-    ] as [number, number, number, string, string][]) {
-      R(g, x, 43 - h, w, h, wall)
-      for (let i = 0; i < 6; i += 0.5)
-        R(
-          g,
-          x + w / 2 - i * (w / 11),
-          37 - h + i,
-          i * ((w * 2) / 11),
-          0.5,
-          roof,
-        )
-      R(g, x + 3, 45 - h, 2.5, 2.5, '#5a8ab0')
-      R(g, x + w - 5.5, 45 - h, 2.5, 2.5, '#5a8ab0')
-    }
-    // The tower of the church
-    R(g, 43, 30, 9, 13, '#c9bfa8')
-    for (let i = 0; i < 6; i += 0.5)
-      R(g, 47.5 - i * 0.8, 24 + i, i * 1.6, 0.5, '#4a7a6a')
-    R(g, 46, 33, 3, 4, INK)
-    label(g, 'Bald geht es hier weiter', 50, 53, 6, INK)
-  })
-
 const office = (sn: boolean) =>
   edged(62, 44, (g) => {
     R(g, 0, 0, 62, 10, sn ? SNOW : '#8fb6dc')
@@ -273,7 +233,6 @@ export const LARGE: Record<string, (season: SeasonName, phase: number) => Big> =
     earth_heap: (s) =>
       heap(46, 18, ['#96704a', '#7a5638', '#b08a60'], s === 'winter'),
     site_office: (s) => office(s === 'winter'),
-    site_unna: (s) => unna(s === 'winter'),
     fallen_tree: (s) => fallen(s, false),
     fallen_tree_down: (s) => fallen(s, true),
   }

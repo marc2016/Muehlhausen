@@ -11,7 +11,9 @@ from area import HEIGHT, M_LAT, M_LON, NORTH, SOUTH, VILLAGE  # noqa: F401
 GROWN = 960  # metres; the height data need a multiple of 16
 OVERLAP = 64
 WIDTH = OLD_EAST = GROWN + OVERLAP
-HOME, SOURCE = False, "source/west"
+PART, SOURCE = "west", "source/west"
+HOME = False
+BEFORE = GROWN
 WEST = area.WEST - GROWN / M_LON
 EAST = WEST + WIDTH / M_LON
 

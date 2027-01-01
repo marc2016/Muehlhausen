@@ -765,6 +765,7 @@ function families(map: GameMap, herds: Home[]): Home[] {
       map.edge(0, x, y) > 10 &&
       map.edge(1, x, y) > 25 &&
       room(map, x, y, 10)
+  // What is quick to tell comes first; the rest is only asked about the nearest places.
   let cover: string
   for (let v = 40; v < map.H - 40; v += 8)
     for (let u = map.left + 40; u < map.right - 40; u += 8) {
@@ -773,26 +774,30 @@ function families(map: GameMap, herds: Home[]): Home[] {
       if (
         (cover = map.cover(x, y)) &&
         (cover === 'meadow' || cover === 'grass') &&
-        woods(x, y) &&
-        herds.every((h) => Math.hypot(h.x - x, h.y - y) > 60 * M) &&
-        buildings.every(
-          (b) =>
-            Math.hypot(
-              Math.max(b.x - u, u - b.x - b.w, 0),
-              Math.max(b.y - v, v - b.y - b.h, 0),
-            ) > 40,
-        ) &&
-        // Last, because looking for obstacles takes the longest
-        open({ x, y }) &&
-        [4, 9].every((far) => ring(x, y, far).every(open))
+        woods(x, y)
       )
         places.push({ x, y })
     }
-  const homes: Home[] = []
-  places.sort((a, b) => fromStart(map, a) - fromStart(map, b))
+  const homes: Home[] = [],
+    lonely = ({ x, y }: Point) =>
+      herds.every((h) => Math.hypot(h.x - x, h.y - y) > 60 * M) &&
+      buildings.every(
+        (b) =>
+          Math.hypot(
+            Math.max(b.x - x / M, x / M - b.x - b.w, 0),
+            Math.max(b.y - y / M, y / M - b.y - b.h, 0),
+          ) > 40,
+      ),
+    steps = new Map(places.map((place) => [place, fromStart(map, place)]))
+  places.sort((a, b) => steps.get(a)! - steps.get(b)!)
   for (const place of places) {
     if (homes.length === FAMILIES) break
-    if (homes.some((h) => Math.hypot(h.x - place.x, h.y - place.y) < APART))
+    if (
+      homes.some((h) => Math.hypot(h.x - place.x, h.y - place.y) < APART) ||
+      !open(place) ||
+      !lonely(place) ||
+      ![4, 9].every((far) => ring(place.x, place.y, far).every(open))
+    )
       continue
     const { x, y } = place
     homes.push({

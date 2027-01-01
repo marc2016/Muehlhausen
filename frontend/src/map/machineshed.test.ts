@@ -7,16 +7,16 @@ import { KINDS } from '../vehicles/kinds'
 import { parked } from '../vehicles/parked'
 import { BAYS, machineShed } from './machineshed'
 import { GameMap, M, type World } from './map'
-import { png } from './png'
+import { grey, png } from './png'
 
 const world: World = JSON.parse(readFileSync('public/map/world.json', 'utf8')),
   picture = (name: string) => png(`public/map/${name}.png`),
   map = new GameMap(
     world,
     {
-      land: picture('land'),
+      land: grey('public/map/land.png'),
       edges: picture('edges'),
-      walks: picture('walks'),
+      walks: grey('public/map/walks.png'),
       heights: picture('height'),
     },
     'sommer',

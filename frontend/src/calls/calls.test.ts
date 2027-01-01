@@ -6,7 +6,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 import { GameMap, M, type World } from '../map/map'
 import { corners } from '../map/passers'
 import { fits } from '../map/player'
-import { png } from '../map/png'
+import { grey, png } from '../map/png'
 import type { TextureStore } from '../map/textures'
 import { landing } from '../map/village'
 import { Fleet } from '../vehicles/fleet'
@@ -21,9 +21,9 @@ const world = JSON.parse(
   ) as World,
   picture = (name: string) => png(`public/map/${name}.png`),
   map = new GameMap(world, {
-    land: picture('land'),
+    land: grey('public/map/land.png'),
     edges: picture('edges'),
-    walks: picture('walks'),
+    walks: grey('public/map/walks.png'),
     heights: picture('height'),
   }),
   net = corners(map)

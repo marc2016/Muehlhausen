@@ -123,7 +123,12 @@ function together(lines: Point[][]) {
     for (let j = 0; j < i; j++)
       if (
         ends[i].some((a) =>
-          ends[j].some((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 14),
+          ends[j].some(
+            (b) =>
+              // Nearly all are far away, and this is quicker to tell.
+              Math.abs(a[0] - b[0]) < 14 &&
+              Math.hypot(a[0] - b[0], a[1] - b[1]) < 14,
+          ),
         )
       )
         group[root(i)] = root(j)

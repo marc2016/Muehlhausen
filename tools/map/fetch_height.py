@@ -6,6 +6,7 @@ pixel for 16 metres; the height is its value / 256 + LOW metres, with 16 bits.
 
     python3 tools/map/fetch_height.py
     python3 tools/map/fetch_height.py west   # the part with Uelzen, into source/west/
+    python3 tools/map/fetch_height.py town   # the part with Unna, into source/town/
 """
 
 import io
@@ -20,6 +21,10 @@ if "west" in sys.argv[1:2]:
     import area_west
 
     sys.modules["area"] = area_west
+elif "town" in sys.argv[1:2]:
+    import area_town
+
+    sys.modules["area"] = area_town
 
 from area import HEIGHT, M_LAT, M_LON, NORTH, SOURCE, WEST, WIDTH
 from build_map import HERE, LOW

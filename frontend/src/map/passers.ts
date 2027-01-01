@@ -112,10 +112,26 @@ export interface Corner {
   next: Corner[]
 }
 
+/** So near to a house, in metres, people are on the street. */
+const NEIGHBOURS = 35
+
 /** Joins the centre lines of the streets, and of `more`; lines that meet share a point. */
 export function corners(map: GameMap, more: Point[][] = []): Corner[] {
   const net = new Map<string, Corner>(),
-    houses = map.world.buildings.filter((b) => b.form === 'haus'),
+    // The middles of the houses by squares of the map, as there are thousands of them.
+    houses = new Map<string, [number, number][]>(),
+    square = (n: number) => Math.floor(n / NEIGHBOURS),
+    homely = (x: number, y: number) => {
+      for (const u of [-1, 0, 1])
+        for (const v of [-1, 0, 1])
+          if (
+            houses
+              .get(`${square(x) + u},${square(y) + v}`)
+              ?.some(([a, b]) => Math.hypot(a - x, b - y) < NEIGHBOURS)
+          )
+            return true
+      return false
+    },
     corner = ([x, y]: [number, number]) => {
       const key = `${x},${y}`
       let c = net.get(key)
@@ -124,17 +140,19 @@ export function corners(map: GameMap, more: Point[][] = []): Corner[] {
         c = {
           x: x * M,
           y: y * M,
-          lively:
-            inside &&
-            houses.some(
-              (b) => Math.hypot(b.x + b.w / 2 - x, b.y + b.h / 2 - y) < 35,
-            ),
+          lively: inside && homely(x, y),
           next: [],
         }
         net.set(key, c)
       }
       return c
     }
+  for (const { form, x, y, w, h } of map.world.buildings) {
+    if (form !== 'haus') continue
+    const middle: [number, number] = [x + w / 2, y + h / 2],
+      key = middle.map(square).join()
+    houses.set(key, [...(houses.get(key) ?? []), middle])
+  }
   for (const lines of [...Object.values(map.world.streets), more])
     for (const line of lines)
       for (let i = 1; i < line.length; i++) {

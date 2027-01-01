@@ -4,7 +4,7 @@ import type { Scene } from 'phaser'
 import { expect, test } from 'vitest'
 
 import { GameMap, M, type World } from '../map/map'
-import { png } from '../map/png'
+import { grey, png } from '../map/png'
 import type { TextureStore } from '../map/textures'
 import { onFoot } from '../navigation/onfoot'
 import { placesOf } from '../navigation/places'
@@ -91,9 +91,9 @@ const world = JSON.parse(
   ) as World,
   picture = (name: string) => png(`public/map/${name}.png`),
   images = {
-    land: picture('land'),
+    land: grey('public/map/land.png'),
     edges: picture('edges'),
-    walks: picture('walks'),
+    walks: grey('public/map/walks.png'),
     heights: picture('height'),
   },
   winter = new GameMap(world, images, 'winter'),

@@ -89,15 +89,16 @@ export function overview(map: GameMap) {
     data.set(colour, (y * w + x) * 4)
     data[(y * w + x) * 4 + 3] = 255
   }
+  const lit = (c: readonly number[], u: number, v: number) => {
+    const relief = map.relief(u, v),
+      // Snow is nearly white already, so only the shade shows on it.
+      light = snow ? Math.min(1, relief) : relief
+    return light === 1 ? c : [c[0] * light, c[1] * light, c[2] * light]
+  }
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const u = ((x + 0.5) * SCALE + map.left) * M,
         v = (y + 0.5) * SCALE * M
-      const relief = map.relief(u, v),
-        // Snow is nearly white already, so only the shade shows on it.
-        light = snow ? Math.min(1, relief) : relief,
-        lit = (c: readonly number[]) =>
-          light === 1 ? c : c.map((n) => Math.min(255, n * light))
       // Half a metre more on each side, so that narrow roads have no gaps.
       paint(
         x,
@@ -110,7 +111,7 @@ export function overview(map: GameMap) {
               ? map.ice(u, v)
                 ? ice
                 : water
-              : lit(ground[map.land(u, v)]),
+              : lit(ground[map.land(u, v)], u, v),
       )
     }
   for (const [line, colour, wide] of [

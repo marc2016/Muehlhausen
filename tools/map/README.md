@@ -27,14 +27,30 @@ To show another part of the village, change `area.py`, download the data and bui
 
 ## The west with Uelzen
 
-The map has two parts. `area.py` describes Mühlhausen and `area_west.py` the 960 metres west of it, with
-Uelzen. `build_map.py` builds each part on its own, both at the same time, and `join.py` sews them together at
+The map has three parts. `area.py` describes Mühlhausen, `area_west.py` the 960 metres west of it, with
+Uelzen, and `area_town.py` the town of Unna. `build_map.py` builds each part on its own, all at the same time, and `join.py` sews them together at
 the old rim. So a change in one part moves nothing in the other. The origin of the map is the top left corner of
 Mühlhausen; places in the west have a negative `x`, also in the files in `source/` that are written by hand, unless
 their note says otherwise. The data of the west lie in `source/west/`, and these scripts fetch them when they get
 `west` as an argument: `fetch_osm.py`, `fetch_height.py` and `read_aerial.py`.
 
 `source/west/fronts.json` holds the looks of houses in Uelzen and the wall against the noise of the railway.
+
+## The town of Unna
+
+`area_town.py` describes the 2176 metres west of Uelzen, and its data lie in `source/town/`; the fetching scripts take
+`town` as an argument. The part is joined last, after everything else, because saved games name a house by its number.
+
+Inside the old town wall `oldtown.py` lays paving and lets houses stand close together; a house may reach a little over
+a lane there. `source/town/town.json`, written by hand in metres on the map, holds the line of that wall, the
+`landmarks` with a look of their own, the fountains, stalls and trees of the squares, the `places` for the navigation
+and the buildings that are left out. The fronts, the signs and the stalls are made up.
+
+`railway.py` leads the two through tracks of Uelzen on to the western rim along the tracks of the data. Where streets
+pass below them, `railBridges` in `world.json` has an entry. Streams run in pipes below the railway.
+
+Trains do not stop in the town yet, and post, winter service and errands stay in the villages (`UNNA` in
+`frontend/src/map/villages.ts`).
 
 ## Licence of the data
 

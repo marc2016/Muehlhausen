@@ -6,6 +6,7 @@ import { GameMap, M, type World } from './map'
 import { png } from './png'
 import { VillageClock } from './calendar'
 import { CLEAR, GAP, open } from './rounds'
+import { UNNA } from './villages'
 import { PACE, Service, TRAINS, VEHICLES } from './service'
 import { Fallen, SALT } from './streetsnow'
 import { Trains } from './trains'
@@ -31,7 +32,7 @@ const world = JSON.parse(
   always = () => true,
   indices = Array.from({ length: round.length }, (_, i) => i),
   inside = (x: number, y: number) =>
-    x > map.left * M && y > 0 && x < map.right * M && y < map.H * M
+    x > UNNA * M && y > 0 && x < map.right * M && y < map.H * M
 
 test('the round stays on the streets', () => {
   const off = indices.filter(

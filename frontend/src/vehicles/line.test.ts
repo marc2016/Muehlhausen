@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 
 import { GameMap, M, type World } from '../map/map'
 import { corners } from '../map/passers'
-import { png } from '../map/png'
+import { grey, png } from '../map/png'
 import { Track } from '../map/trains'
 import { calls, LINES, route, stopsOf } from './line'
 import { Roads } from './roads'
@@ -14,9 +14,9 @@ const world = JSON.parse(
   ) as World,
   picture = (name: string) => png(`public/map/${name}.png`),
   map = new GameMap(world, {
-    land: picture('land'),
+    land: grey('public/map/land.png'),
     edges: picture('edges'),
-    walks: picture('walks'),
+    walks: grey('public/map/walks.png'),
     heights: picture('height'),
   })
 
