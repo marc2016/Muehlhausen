@@ -889,7 +889,7 @@ export class MapScene extends Scene {
     )
     this.employ()
     this.offerCalls()
-    this.post = new Post(this.map)
+    this.post = new Post(this.map, Math.random, this.life.air)
     this.fleet.others = this.post
     this.life.visitors = this.post.couriers
     this.fallen = new Fallen(this.clock)
@@ -899,6 +899,7 @@ export class MapScene extends Scene {
       this.clock,
       (look, side, step, tool, on) =>
         carrying(pose(look, side, step), look, side, step, tool, on),
+      this.life.air,
     )
     this.revellers = new Revellers(
       this.map,
@@ -1128,7 +1129,6 @@ export class MapScene extends Scene {
     const { rain, snow, storm, grey } = this.weather
     Object.assign(this.life.air, {
       season: this.moment.season,
-      hour: this.life.day.hour,
       rain,
       snow,
       storm,
@@ -1994,7 +1994,9 @@ export class MapScene extends Scene {
   /** What the villagers do at this time. */
   private today() {
     const { night, party } = this.moment
-    return dayOf(this.clock.now(), night, party)
+    const clock = this.clock.now()
+    this.life.air.clock = clock
+    return dayOf(clock, night, party)
   }
 
   /** Machines leave their traces, and vehicles roll bales away. */

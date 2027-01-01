@@ -1,3 +1,4 @@
+import type { Air } from './greetings'
 import { hash, type Look } from './art'
 import { CHILDREN } from './children'
 import { DOGS } from './creatures'
@@ -33,7 +34,8 @@ export interface Company {
   /** How many children live there, at home or not. */
   children: number
   dog: number | null
-  hour: number
+  /** The time and the weather when the player comes in. */
+  air: Air
 }
 
 /** Homes without a front door of their own at a street are counted from here. */

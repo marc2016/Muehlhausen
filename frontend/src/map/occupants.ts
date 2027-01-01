@@ -1,3 +1,4 @@
+import { type Air, greeting, hourOf } from './greetings'
 import type { Company } from './households'
 import type { Interior, Piece } from './interior'
 import { fits, type Side, type Walker } from './player'
@@ -33,30 +34,8 @@ const GRID = 4
 const NEAR = 34
 const GIRTH = 9
 
-const HELLOS = [
-  'Moin! Komm rein!',
-  'Tach! Schön, dat du da bist.',
-  'Na, magste ’n Kaffee?',
-  'Fühl dich wie zu Hause!',
-  'Oh, Besuch!',
-]
-const EVENING = [
-  'Guten Abend! Komm rein!',
-  'Feierabend, endlich!',
-  'Setz dich doch dazu!',
-  'Et gibt gleich Abendbrot.',
-]
-const MORNING = [
-  'Morgen! Auch ’n Kaffee?',
-  'Guten Morgen!',
-  'So früh schon auf?',
-]
-const CHILD = [
-  'Hallo!',
-  'Spielst du mit mir?',
-  'Ich wohn hier!',
-  'Kuck ma, mein Bett!',
-]
+/** What people at home have to say around supper. */
+const SUPPER = ['Feierabend, endlich!', 'Et gibt gleich Abendbrot.']
 
 /** What can be done at a piece of furniture. */
 function spotsAt(p: Piece): Omit<Spot, 'level'>[] {
@@ -252,15 +231,17 @@ export class Occupants {
   private readonly random: () => number
   private readonly spots: Spot[]
   private readonly hour: number
+  private readonly air: Air
 
   constructor(
     storeys: Interior[],
-    { people, dog, hour }: Company,
+    { people, dog, air }: Company,
     random: () => number = Math.random,
   ) {
     this.storeys = storeys
     this.random = random
-    this.hour = hour
+    this.hour = hourOf(air)
+    this.air = air
     this.spots = storeys.flatMap((house) => {
       const { level, door, flights, h } = house,
         reached = flood(
@@ -450,14 +431,11 @@ export class Occupants {
   }
 
   private greet(who: Occupant, man: Walker) {
-    const list = who.child
-      ? CHILD
-      : this.hour < 11
-        ? MORNING
-        : this.hour >= 18
-          ? EVENING
-          : HELLOS
-    who.words = list[Math.floor(this.random() * list.length)]
+    who.words = greeting(this.air, this.random, {
+      child: who.child,
+      inside: true,
+      own: this.hour >= 17 && this.hour < 20 && !who.child ? SUPPER : null,
+    })
     who.speaking = 3
     who.shy = 25 + 20 * this.random()
     if (who.way.length || who.sitting) return

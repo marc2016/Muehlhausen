@@ -1,3 +1,4 @@
+import { FAIR } from './greetings'
 import { readFileSync } from 'node:fs'
 
 import { expect, test } from 'vitest'
@@ -112,6 +113,11 @@ const interiors = world.buildings.flatMap((b, id) =>
     : [],
 )
 
+const airAt = (hour: number) => ({
+  ...FAIR,
+  clock: new Date(Date.UTC(2026, 6, 10, hour)),
+})
+
 test('at home they sit, walk around and do not get stuck in the furniture', () => {
   const levels = new Set<number>()
   for (const { b, id, door } of interiors) {
@@ -125,7 +131,7 @@ test('at home they sit, walk around and do not get stuck in the furniture', () =
       })),
       family = new Occupants(
         storeys,
-        { people, children, dog, hour: 19 },
+        { people, children, dog, air: airAt(19) },
         numbers(id + 1),
       )
     expect(family.awake.length).toBe(people.length)
@@ -163,7 +169,7 @@ test('at night everybody lies in a bed', () => {
           })),
           children,
           dog: null,
-          hour: 3,
+          air: airAt(3),
         },
         numbers(id + 1),
       )
