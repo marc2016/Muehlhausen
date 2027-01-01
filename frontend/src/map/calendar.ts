@@ -16,8 +16,12 @@ export interface Moment {
   advent: boolean
   /** Father Christmas is on his way, on Christmas Eve only. */
   santa: boolean
-  /** Rockets per second in view. */
+  /** Rockets per second in view that rise somewhere behind the houses. */
   rockets: number
+  /** Which share of the groups is outside that light rockets in the village. */
+  groups: number
+  /** How many rockets each of them lights in a second. */
+  lit: number
   /** From the afternoon of New Year's Eve until the night is over, people celebrate. */
   party: boolean
   /** From 0 for day to 1 for night. */
@@ -238,6 +242,8 @@ export function momentOf(
     advent: month === 12 || (month === 1 && day <= 6),
     santa: month === 12 && day === 24,
     rockets: 0,
+    groups: 0,
+    lit: 0,
     party: (eve && hour >= 17) || (newYear && hour < 2),
     ...lightOf(sun),
     time: clock.toISOString().slice(11, 16),
@@ -248,9 +254,13 @@ export function momentOf(
     // Until late in the evening only about one a minute.
     moment.rockets =
       hour < 21 ? 0.015 : hour < 22 ? 0.04 : hour < 23 ? 0.12 : 0.4
+    // They gather before the clock strikes twelve.
+    if (hour >= 23.5) moment.groups = 1
   } else if (newYear) {
     moment.greeting = `Frohes neues Jahr ${clock.getUTCFullYear()}!`
-    moment.rockets = hour < 0.75 ? 4 : hour < 2 ? 1 : 0.06
+    // In the night of the feast all are outside, and later only some of them.
+    moment.groups = hour < 2 ? 1 : 0.5
+    moment.lit = hour < 0.75 ? 0.9 : hour < 2 ? 0.3 : 0.1
   } else if (month === 12 && day >= 24 && day <= 26)
     moment.greeting = 'Frohe Weihnachten!'
   else if (month === 12 && day < 24) moment.greeting = 'Advent'

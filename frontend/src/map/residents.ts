@@ -1,4 +1,4 @@
-import type { Look } from './art'
+import type { Canvas, Look } from './art'
 import type { VillageClock } from './calendar'
 import { Creature } from './creatures'
 import { hash, mk, put } from './art'
@@ -285,7 +285,14 @@ export function whereOn(legs: readonly Leg[], since: number) {
 
 /** So much of a picture with a tool is kept above the feet, and below them. */
 const ABOVE = 46
-const BELOW = 4
+export const BELOW = 4
+
+/** Cuts a picture of somebody with a tool to what is needed around them. */
+export function atTheFeet(c: Canvas): Canvas {
+  const [d, g] = mk(c.w, ABOVE + BELOW)
+  put(g, c, 0, d.h - c.h)
+  return d
+}
 
 /** Somebody who came out of their house. */
 export class Resident extends Creature {
@@ -326,11 +333,7 @@ export class Resident extends Creature {
     const { person, side, frame, tool, on } = this,
       look = dressed(PEOPLE[person], person, 'winter')
     if (!tool) return pose(look, side, frame)
-    const c = this.hold(look, side, frame, tool, on),
-      // The feet are `BELOW` above the lower edge.
-      [d, g] = mk(c.w, ABOVE + BELOW)
-    put(g, c, 0, d.h - c.h)
-    return d
+    return atTheFeet(this.hold(look, side, frame, tool, on))
   }
 
   /** Does this one grit at the moment? */

@@ -17,7 +17,9 @@ export interface Area {
 }
 
 interface Rocket {
+  /** Where it bursts, and how far to the left of that it starts. */
   x: number
+  lean: number
   /** Where it starts and where it bursts. */
   from: number
   to: number
@@ -28,7 +30,7 @@ interface Rocket {
   kind: 'ball' | 'ring' | 'willow'
   /** Turns the sparks, so that no two bursts look the same. */
   turn: number
-  /** Did a player send it up? */
+  /** Did somebody in the village send it up? */
   own?: true
 }
 
@@ -42,7 +44,13 @@ const MOST = 40
 /** How far up a rocket is, from 0 to 1. */
 const climb = (age: number) => 1 - (1 - age / RISE) ** 2
 
-/** The rockets over the village. They start somewhere in view and stay there. */
+/** Where a rocket is on its way up. */
+const placeAt = ({ x, lean, from, to }: Rocket, age: number) => ({
+  x: x - lean * (1 - climb(age)),
+  y: from + (to - from) * climb(age),
+})
+
+/** The rockets over the village: some start somewhere in view, others at a place. */
 export class Fireworks {
   private rockets: Rocket[] = []
   private due = 0
@@ -77,12 +85,19 @@ export class Fireworks {
     this.begin(x, y, y - rise * (0.85 + this.random() * 0.15), true)
   }
 
-  /** The light of the rockets that players sent up. */
+  /** A group lights one at (x, y). It does not matter if it bursts out of view. */
+  light(x: number, y: number) {
+    if (this.rockets.length >= MOST) return
+    const { random } = this
+    this.begin(x, y, y - 85 - random() * 75, true, (random() - 0.5) * 70)
+  }
+
+  /** The light of the rockets that rose in the village. */
   lamps(): Lamp[] {
-    return this.rockets.flatMap(({ x, from, to, age, own }) => {
+    return this.rockets.flatMap((rocket) => {
+      const { x, to, age, own } = rocket
       if (!own) return []
-      if (age < RISE)
-        return [{ x, y: from + (to - from) * climb(age), size: 50 }]
+      if (age < RISE) return [{ ...placeAt(rocket, age), size: 50 }]
       const left = 1 - (age - RISE) / (GLOW * 0.72)
       return left > 0 ? [{ x, y: to, size: 170, strength: left }] : []
     })
@@ -98,14 +113,15 @@ export class Fireworks {
     )
   }
 
-  private begin(x: number, from: number, to: number, own?: true) {
+  private begin(x: number, from: number, to: number, own?: true, lean = 0) {
     const { random } = this,
       pick = () => COLOURS[Math.floor(random() * COLOURS.length)],
       kind = (['ball', 'ball', 'ring', 'willow'] as const)[
         Math.floor(random() * 4)
       ]
     this.rockets.push({
-      x,
+      x: x + lean,
+      lean,
       from,
       to,
       age: 0,
@@ -129,10 +145,10 @@ export class Fireworks {
     for (let i = 0; i < 12; i++) {
       const age = r.age - i * 0.025 * RISE
       if (age < 0) break
-      const height = climb(age)
+      const { x, y } = placeAt(r, age)
       brush(
-        r.x + Math.sin(i * 2.4) * i * 0.12,
-        r.from + (r.to - r.from) * height,
+        x + Math.sin(i * 2.4) * i * 0.12,
+        y,
         i ? 1.5 : 2.5,
         i < 3 ? 0xfff3c4 : GOLD,
         1 - i / 12,

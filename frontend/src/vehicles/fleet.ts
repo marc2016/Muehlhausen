@@ -177,6 +177,8 @@ const SLOWEST = 15
 const FASTEST = 85
 /** Vehicles are sorted into squares of this size, in units. */
 const CELL = 128
+/** So much room is left around parked vehicles. */
+const ROOM = 8
 /** More squares than there are in a row, also for what is off the map. */
 const ROW = 1 << 20
 /** No vehicle gets this far within one picture. */
@@ -392,6 +394,33 @@ export class Fleet implements Ground {
       (!!this.own && here(this.own)) ||
       [...this.bags.values()].some(here)
     )
+  }
+
+  /**
+   * Tells where vehicles stand when nobody has moved any, so that the answer is the
+   * same for everybody. Around each there is a little room.
+   */
+  parkedAtFirst(): (x: number, y: number) => boolean {
+    const cells = new Map<string, [Motion, Drive][]>(),
+      key = (x: number, y: number) =>
+        `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`
+    for (const [{ size }, v] of this.starts) {
+      const room = {
+          ...size,
+          length: size.length + 2 * ROOM,
+          width: size.width + 2 * ROOM,
+        },
+        far = room.length / 2,
+        near = new Set(
+          [-far, far].flatMap((dx) =>
+            [-far, far].map((dy) => key(v.x + dx, v.y + dy)),
+          ),
+        )
+      for (const cell of near)
+        cells.set(cell, [...(cells.get(cell) ?? []), [v, room]])
+    }
+    return (x, y) =>
+      !!cells.get(key(x, y))?.some(([v, room]) => covers(v, room, x, y))
   }
 
   road(x: number, y: number) {
