@@ -120,7 +120,7 @@ export function corners(map: GameMap): Corner[] {
       const key = `${x},${y}`
       let c = net.get(key)
       if (!c) {
-        const inside = Math.min(x, y, map.W - x, map.H - y) > 10
+        const inside = Math.min(x - map.left, y, map.right - x, map.H - y) > 10
         c = {
           x: x * M,
           y: y * M,

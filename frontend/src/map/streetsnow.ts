@@ -161,7 +161,12 @@ export class StreetSnow {
     let ahead = false
     for (let v = v0 - border; v < v1 + border; v++)
       for (let u = u0 - border; u < u1 + border; u++) {
-        if (u < 0 || v < 0 || u * span >= map.W * M || v * span >= map.H * M)
+        if (
+          (u + 1) * span <= map.left * M ||
+          v < 0 ||
+          u * span >= map.right * M ||
+          v * span >= map.H * M
+        )
           continue
         const outside = u < u0 || v < v0 || u >= u1 || v >= v1,
           key = `${u},${v},${coarse}`

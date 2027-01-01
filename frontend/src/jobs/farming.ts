@@ -122,7 +122,11 @@ export function farming(village: Village, land: Farmland): Trade {
       return best
     },
     open = (x: number, y: number) =>
-      x > 0 && y > 0 && x < map.W * M && y < map.H * M && fields.open(x, y),
+      x > map.left * M &&
+      y > 0 &&
+      x < map.right * M &&
+      y < map.H * M &&
+      fields.open(x, y),
     /** Where there is something to do with this tool now. */
     place: Record<keyof typeof CHORES, (from: Spot) => Spot | null> = {
       plough: (from) =>

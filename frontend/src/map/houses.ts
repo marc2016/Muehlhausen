@@ -1,7 +1,7 @@
 import { barrels, hopPole } from './breweryArt'
 import { pizzaTable, pizzeriaFront } from './pizzeria'
 import { barrelTable, beerTable } from './pubArt'
-import { crates, pavementBoard, shopFront } from './shop'
+import { bakeryFront, crates, pavementBoard, shopFront } from './shop'
 import type { Building, Goal } from './map'
 import { type Chain, chain, chainOf, garland, windowLights } from './festive'
 import {
@@ -232,6 +232,8 @@ export function doorsOf(b: Building): number[] {
   if (b.ridge === 'front' && b.shape !== 'flat') return [w / 2]
   return b.doors === 2 ? [w / 2 - 13, w / 2 + 13] : [w * 0.32]
 }
+/** How wide the front of a shop is. Its door is in the middle, and another house may hide the rest. */
+const frontOf = (b: Building) => doorsOf(b)[0] * 2
 /** Windows are this far apart. */
 const GAP = 24
 
@@ -240,21 +242,24 @@ const GAP = 24
  * lower edge above the ground, their width and whether somebody is at home behind them.
  */
 export function windowsOf(b: Building, id: number) {
-  // The shop has two large ones beside its door.
-  if (b.shop)
-    return [0.21, 0.79].map((part, i) => ({
-      i,
-      f: 0,
-      x: Math.round(part * b.w * 8),
-      wide: b.w * 4 - 15,
-      lit: true,
-    }))
   const w = b.w * 8,
     r = (n: number) => hash(id, n, 77),
     doors = doorsOf(b),
     n = Math.max(1, Math.floor((w - 8) / GAP)),
     out: { i: number; f: number; x: number; wide: number; lit: boolean }[] = []
-  for (let f = 0; f < b.floors; f++)
+  // A shop has two large ones beside its door.
+  if (b.shop)
+    for (const [i, part] of [0.21, 0.79].entries()) {
+      const wide = frontOf(b)
+      out.push({
+        i,
+        f: 0,
+        x: Math.round(part * wide),
+        wide: wide / 2 - 15,
+        lit: true,
+      })
+    }
+  for (let f = b.shop ? 1 : 0; f < b.floors; f++)
     for (let i = 0; i < n; i++) {
       const x = Math.round(((i + 0.5) * w) / n),
         wide = f === 0 && r(i + 9) < 0.3 && w / n > 26 ? 18 : 12
@@ -476,8 +481,8 @@ export function house(
   R(g, ov, H - 5, w, 1, '#a5a29c')
   // Doors and windows, floor by floor.
   const doors = doorsOf(b)
-  if (b.shop) shopFront(g, ov, H - 1, w, night)
-  for (const { i, f, x: middle, wide, lit } of b.shop ? [] : windowsOf(b, id)) {
+  for (const { i, f, x: middle, wide, lit } of windowsOf(b, id)) {
+    if (b.shop && f === 0) continue
     const x = ov + middle,
       y = H - 24 - f * 23
     pane(g, x - (wide >> 1), y, wide, 13, sn, shutter(i + f * 9))
@@ -499,6 +504,8 @@ export function house(
   if (b.floors > 1 && BRICK[b.wall] && !b.upper)
     for (let f = 1; f < b.floors; f++)
       R(g, ov, H - 5 - f * 23 + 1, w, 1, BRICK[b.wall]![0])
+  if (b.shop)
+    (b.shop === 2 ? bakeryFront : shopFront)(g, ov, H - 1, frontOf(b), night)
   for (const [i, d] of b.shop ? [] : doors.entries()) {
     const x = ov + Math.round(d)
     if (b.back) terraceDoor(g, x, H - 1, sn)
@@ -859,7 +866,7 @@ export function goalFrame(u: number, v: number) {
 }
 /* Things in gardens and streets; the last row is the ground */
 /** Draws a thing into its upper left corner and returns its width and height. */
-export type Draw = (g: Ctx, S: Season, sn: boolean) => number[]
+export type Draw = (g: Ctx, S: Season, sn: boolean, more?: unknown) => number[]
 export const PROPS: Record<string, Draw> = {
   crates: (g) => crates(g, ['apples', 'potatoes']),
   hop_pole: (g, S, sn) => hopPole(g, S.n, sn),
@@ -1309,14 +1316,14 @@ export const PROPS: Record<string, Draw> = {
     for (const x of [0, 15, 29]) R(g, x, 0, 2, 14, '#6a7280')
     return [31, 14]
   },
-  place_sign(g: Ctx, _: Season, sn: boolean) {
+  place_sign(g: Ctx, _: Season, sn: boolean, village?: unknown) {
     R(g, 6, 20, 2, 18, '#9aa0a8')
     R(g, 47, 20, 2, 18, '#9aa0a8')
     R(g, 0, 0, 55, 24, '#1c1a18')
     R(g, 0.5, 0.5, 54, 23, '#ffd21f')
     R(g, 1.5, 1.5, 52, 21, '#1c1a18')
     R(g, 2, 2, 51, 20, '#ffd21f')
-    label(g, 'Mühlhausen', 27.5, 9, 7, '#1c1a18')
+    label(g, village ? String(village) : 'Mühlhausen', 27.5, 9, 7, '#1c1a18')
     label(g, 'Kreisstadt Unna', 27.5, 17.5, 5, '#1c1a18')
     if (sn) R(g, 0, 0, 55, 1.5, '#fff')
     return [55, 38]

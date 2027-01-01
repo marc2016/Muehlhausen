@@ -112,6 +112,8 @@ function onTheWay(map = village()) {
 test('the round passes every street with houses and never leaves the streets', () => {
   const way = round({
       world: real,
+      left: -real.west!,
+      right: real.width - real.west!,
       W: real.width,
       H: real.height,
     } as GameMap),

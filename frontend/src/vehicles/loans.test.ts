@@ -14,6 +14,8 @@ const HERE = { x: 0, y: 0, w: 1000, h: 1000 }
 function start(returning?: Returning) {
   const world = { streets: {}, buildings: [], things: [] } as unknown as World,
     map = {
+      left: 0,
+      right: 200,
       W: 200,
       H: 200,
       world,

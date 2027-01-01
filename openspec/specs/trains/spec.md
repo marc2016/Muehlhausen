@@ -119,11 +119,13 @@ While the train of the loop stands at a station, a player on its platform SHALL 
 - **THEN** the character stands on the platform where they got in
 
 ### Requirement: Trains that leave the village take nobody along
-At a regional train of the main line the game SHALL tell the player that it leaves the village, and when the next train of the loop leaves.
+
+At a regional train that leaves the map without another stop the game SHALL tell the player so, and when the next train that takes people along leaves.
 
 #### Scenario: Wrong train
-- **WHEN** a player wants to get into a train of the main line
-- **THEN** the character stays on the platform and the game names the time until the next train of the loop
+
+- **WHEN** a player wants to get into a regional train at the last station before it leaves the map
+- **THEN** the character stays on the platform and the game names the time until the next train that takes them along
 
 ### Requirement: Riders are seen in the train
 Other players SHALL NOT see the figure of somebody who rides the train, but SHALL see their name move along with it.
@@ -131,3 +133,21 @@ Other players SHALL NOT see the figure of somebody who rides the train, but SHAL
 #### Scenario: A friend goes by
 - **WHEN** a train with another player inside passes
 - **THEN** their name is above the train and no figure stands on its roof
+
+### Requirement: Regional trains connect Mühlhausen and Uelzen
+
+The regional trains of the main line SHALL stop at the stations Mühlhausen and Uelzen and SHALL take players along from one to the other. At the last station before such a train leaves the map, players SHALL get off by themselves.
+
+#### Scenario: Ride to Uelzen
+
+- **WHEN** a player gets into a train to Uelzen at the station Mühlhausen
+- **THEN** the character stands on the platform in Uelzen once the train has stopped there
+
+### Requirement: Trains run on the line to Hamm
+
+Passenger and freight trains SHALL run in both directions on the line that passes Uelzen in the west. Where streets cross it there SHALL be gates, which close before a train comes.
+
+#### Scenario: Wait at the crossing
+
+- **WHEN** a train is about to cross a street on this line
+- **THEN** both gates are down before it is there
