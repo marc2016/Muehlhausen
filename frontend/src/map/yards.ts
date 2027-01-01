@@ -6,6 +6,7 @@ import { label } from './houses'
 import { PLAY } from './playground'
 import { POEM_BOARD } from './poemBoard'
 import { POWER } from './power'
+import { REST_THINGS } from './restareas'
 import { type Big, edged } from './works'
 
 // What stands in the yards of the industrial estate: lorries and trailers, containers,
@@ -358,6 +359,7 @@ export const YARD: Record<string, YardThing> = {
   ...FIRE_THINGS,
   ...KITA_THINGS,
   ...PARISH_THINGS,
+  ...REST_THINGS,
   ...POEM_BOARD,
   ...Object.fromEntries(tinted),
   /** Two containers high and three deep */
