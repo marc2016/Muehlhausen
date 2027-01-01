@@ -1264,14 +1264,6 @@ export const PROPS: Record<string, Draw> = {
       }
     return [38, 34]
   },
-  trampoline(g: Ctx) {
-    for (const x of [3, 18, 33]) R(g, x, 14, 2, 14, '#5a6270')
-    disc(g, 18, 17, 17, 7, '#2f63a8')
-    disc(g, 18, 17, 14, 5, '#23262e')
-    for (const x of [2, 11, 25, 34]) R(g, x, 0, 1, 17, '#6a7280')
-    R(g, 2, 1, 33, 1, '#2f63a8')
-    return [38, 28]
-  },
   laundry(g: Ctx, _: Season, sn: boolean) {
     for (const x of [0, 40]) R(g, x, 0, 2, 26, '#8a8f98')
     R(g, 0, 2, 42, 1, '#e8e4da')
@@ -1472,44 +1464,6 @@ export const PROPS: Record<string, Draw> = {
     text(g, 'Kreisstadt Unna', 27.5, 15.5, '#1c1a18')
     if (sn) R(g, 0, 0, 55, 1.5, '#fff')
     return [55, 38]
-  },
-  pool(g: Ctx, _: Season, sn: boolean) {
-    disc(g, 22, 15, 21, 13, '#8a8f98')
-    disc(g, 22, 13, 21, 12, '#dfe6ea')
-    disc(g, 22, 13, 19, 10, sn ? '#cddcec' : '#4fb8de')
-    if (!sn)
-      for (let i = 0; i < 26; i++)
-        R(
-          g,
-          7 + hash(i, 4) * 28,
-          6 + hash(4, i) * 14,
-          2 + hash(i, 6) * 2,
-          0.5,
-          i % 3 ? '#a5e2f4' : '#2f94c0',
-        )
-    R(g, 35, 1, 1, 14, '#c4c8d0')
-    R(g, 39, 1, 1, 14, '#c4c8d0')
-    for (const y of [3, 6, 9]) R(g, 35, y, 5, 0.5, '#8a8f98')
-    return [45, 30]
-  },
-  pool_square(g: Ctx, _: Season, sn: boolean) {
-    R(g, 0, 0, 34, 56, '#d8d2c4')
-    for (let i = 0; i < 56; i += 4) R(g, 0, i, 34, 0.5, '#b9b3a5')
-    for (let i = 0; i < 34; i += 4) R(g, i, 0, 0.5, 56, '#b9b3a5')
-    R(g, 4, 4, 26, 48, '#f4f2ea')
-    R(g, 5, 5, 24, 46, sn ? '#cddcec' : '#4fb8de')
-    R(g, 5, 5, 24, 3, '#2f94c0')
-    if (!sn)
-      for (let i = 0; i < 44; i++)
-        R(
-          g,
-          6 + hash(i, 4) * 19,
-          9 + hash(4, i) * 40,
-          3,
-          0.5,
-          i % 3 ? '#a5e2f4' : '#2f94c0',
-        )
-    return [34, 56]
   },
   // Street furniture as it stands in Germany.
   letterbox(g: Ctx, _: Season, sn: boolean) {

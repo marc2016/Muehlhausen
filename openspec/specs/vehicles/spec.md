@@ -113,7 +113,7 @@ The player SHALL be able to hitch a trailer that stands behind the tractor and t
 - **THEN** it stays there and can be hitched again
 
 ### Requirement: Player rides bicycles and skateboards
-The game SHALL have bicycles, skateboards and inline skates that the player gets on and off like a vehicle, and the player SHALL stay visible on them. On streets all SHALL be faster than sprinting and slower than a car.
+The game SHALL have bicycles, skateboards and inline skates that the player gets on and off like a vehicle, and the player SHALL stay visible on them. On streets all SHALL be faster than sprinting and slower than a car. A bicycle SHALL stand ready at every station.
 
 #### Scenario: Ride a bicycle
 - **WHEN** the player gets on a bicycle and rides
@@ -126,6 +126,10 @@ The game SHALL have bicycles, skateboards and inline skates that the player gets
 #### Scenario: Turn around
 - **WHEN** the player chooses the opposite direction on a bicycle
 - **THEN** it turns around instead of going backwards
+
+#### Scenario: Ride on from a station
+- **WHEN** the player comes to the bicycle rack of one of the three stations when the game starts
+- **THEN** a bicycle stands beside it that the player can get on and ride away
 
 ### Requirement: Skateboard can jump
 The player SHALL be able to jump with a skateboard by key and by button, and SHALL NOT get off in the air.
@@ -543,3 +547,32 @@ The time for pictures of vehicles in a frame SHALL grow with the time that the f
 #### Scenario: A phone that shows thirty frames in a second
 - **WHEN** the game runs at half the usual rate
 - **THEN** each frame has about twice the time for pictures of vehicles
+
+### Requirement: A driving aid helps to stay on the street
+The game SHALL offer a driving aid that is on unless the player switches it off in the options, and SHALL keep the choice in the browser. With it, a motor vehicle on a street whose driver steers roughly along the street SHALL follow the direction of the street and be turned a little towards its middle; steering across the street SHALL stay free. Light vehicles, what is pushed on foot, boats, sleds and what flies SHALL not be led.
+
+#### Scenario: One key along a slanted street
+- **WHEN** the player holds one arrow key in a car on a street that runs twenty degrees off that direction
+- **THEN** the car follows the street
+
+#### Scenario: Turning off at a junction
+- **WHEN** the player steers across the street
+- **THEN** the car turns there as without the aid
+
+### Requirement: The driving aid calms the vehicle
+With the driving aid, small corrections SHALL turn a vehicle more slowly than large ones, motor vehicles SHALL go slower in the streets of the village than on main roads, where they reach their top speed, and the view SHALL look ahead of a fast vehicle in the direction it goes.
+
+#### Scenario: Through the village and onto the main road
+- **WHEN** the player drives a car at full gas through a street of the village and then onto the main road
+- **THEN** it goes at about two thirds of its top speed in the village and at its top speed on the main road
+
+#### Scenario: Seeing the way
+- **WHEN** a car goes fast
+- **THEN** more of the map is seen in front of it than behind it
+
+### Requirement: The joystick can steer like a wheel
+On touch screens the options SHALL offer that the joystick steers motor vehicles to the left and right of the driver, whatever the view shows, while R2 and R1 stay gas and brake. It SHALL be off at first.
+
+#### Scenario: Wheel on a tablet
+- **WHEN** the player has chosen it, holds R2 and pushes the joystick to the right
+- **THEN** the car turns to the right of its driver
