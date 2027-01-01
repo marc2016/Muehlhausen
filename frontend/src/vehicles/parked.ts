@@ -27,6 +27,9 @@ export interface Vehicle extends Motion {
   blue?: boolean
   /** Is it down and at work? */
   down?: boolean
+  /** How far the body of a tipper is up, and how much soil it has; it starts full. */
+  raised?: number
+  soil?: number
   /** The trailer it pulls. */
   tows?: Vehicle
   /** What flies has a place of its own, and is so high above the ground ... */
@@ -80,6 +83,21 @@ const SERVICES: [KindName, number, number, number][] = [
   ['doctor', 930, 741, 0],
   ['policeHelicopter', 262, 700, -0.4],
   ['rescueHelicopter', 917, 823, 0.6],
+]
+
+/**
+ * Lorries, in metres, in the yards of the industrial estate; one is a few streets
+ * from the start. The tippers stand close to heaps of soil.
+ */
+const LORRIES: [KindName, number, number, number, number][] = [
+  ['lorry', 953.5, 700, DOWN, 0],
+  ['lorry', 322, 1700, 0, 1],
+  ['dumper', 491, 1569, 0, 0],
+  ['dumper', 26, 1671, 0, 1],
+  ['unit', 339.8, 1746, DOWN, 1],
+  ['container', 339.8, 1800, DOWN, 0],
+  ['tank', 339.8, 1830, DOWN, 0],
+  ['timber', 339.8, 1860, DOWN, 0],
 ]
 
 /** Wheelbarrows near the start and on the two farms, with their colours. */
@@ -332,11 +350,11 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     const v = add(kind, x * M, y * M, angle, 0)
     if (v && (KINDS[kind] as Kind).flies) v.home = { x: v.x, y: v.y, angle }
   }
-  // A tow truck stands near the start, another between the cars of the car park
-  // on the Hellweg. Go-karts wait near the start and at the sports ground, where
+  // A tow truck stands near the start, another in a yard of the industrial
+  // estate. Go-karts wait near the start and at the sports ground, where
   // the large car park is empty.
   add('tow', 861.2 * M, 803.6 * M, DOWN - 0.29, 0)
-  add('tow', 338.8 * M, 1513.5 * M, -DOWN, 0)
+  add('tow', 486 * M, 1606 * M, -DOWN, 0)
   add('kart', 835 * M, 780.4 * M, 0, 0)
   add('kart', 830 * M, 780 * M, 0, 2)
   for (const [i, colour] of [0, 1, 2].entries())
@@ -361,6 +379,17 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   add('liner', 942.5 * M, 700.5 * M, DOWN, 0)
   // Most camper vans stand far out; one is near the start.
   add('camper', 874.5 * M, 782 * M, 0, 1)
+  for (const [kind, x, y, angle, colour] of LORRIES)
+    add(kind, x * M, y * M, angle, colour)
+  // One tractor unit already has its trailer, which overlaps it.
+  const unit = add('unit', 339.8 * M, 1776 * M, DOWN, 0)
+  if (unit) {
+    all.pop()
+    const behind = unit.size.hitch! - KINDS.curtain.size.eye!,
+      trailer = add('curtain', ...place(unit, behind, 0), DOWN, 0)
+    all.push(unit)
+    unit.tows = trailer
+  }
   for (const [x, y, angle, colour] of BARROWS)
     add('barrow', x * M, y * M, angle, colour)
   // Some people leave theirs beside the house.

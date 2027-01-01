@@ -28,6 +28,13 @@ import {
   litPlanter,
 } from './festive'
 import { FARM, type FarmLook, farmBuilding } from './farm'
+import {
+  estateBuilding,
+  type Hall,
+  hallLights,
+  type HallLook,
+  ofEstate,
+} from './halls'
 import { species } from './foliage'
 import { reduce } from './reduce'
 import {
@@ -97,6 +104,7 @@ import {
 } from './station'
 import { posterPlaces, postersIn, withPoster } from './posters'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
+import { YARD } from './yards'
 // Draws the map from land.png, edges.png and world.json with the art of the drafts.
 // One metre is eight units of two pixels. The ground is drawn in chunks when they come into view.
 /** Units per metre. */
@@ -131,7 +139,15 @@ export function lightOf(number: number) {
 }
 
 /** Ground without grass, on which no banks are drawn. */
-const BARE = new Set(['yard', 'concrete', 'gravel', 'sand', 'pitch', 'soil'])
+const BARE = new Set([
+  'yard',
+  'concrete',
+  'gravel',
+  'sand',
+  'pitch',
+  'soil',
+  'paving',
+])
 
 /** An x and a y in metres. */
 export type Point = [number, number]
@@ -181,8 +197,10 @@ export interface Building {
    * works this out itself; it is not in world.json.
    */
   rear?: boolean
-  /** What it is on the farm, if it does not look like others of its form. */
-  look?: FarmLook | 'station'
+  /** What it is on the farm or the estate, if it does not look like others of its form. */
+  look?: FarmLook | HallLook | 'station'
+  /** The front and the roof of a hall on the industrial estate. */
+  hall?: Hall
 }
 
 /** Concrete with streaks and the seams of its boards, `m` below its upper edge. */
@@ -293,6 +311,8 @@ export interface World {
   /** Half of the width in metres and the line in the direction of the water. */
   streams: [number, Point[]][]
   pitches: [string, number, number, number, number, number, number][]
+  /** Lines between parking bays, from the northern to the southern end in metres. */
+  bays?: [x: number, y0: number, x: number, y1: number][]
 }
 
 /** The pixels of the map's pictures: one byte each for `land` and `walks`, else four. */
@@ -349,7 +369,8 @@ function extent(o: Placed): [number, number] {
   if ('goal' in o) return [o.goal[0] * M - 60, o.goal[0] * M + 60]
   if ('span' in o) return [o.span.x, o.span.x + o.span.w]
   if ('b' in o) return [o.b.x * M - 10, (o.b.x + o.b.w) * M + 10]
-  const far = REACH[o.t[0]]?.[0] ?? (o.t[0] in LARGE ? 64 : 48)
+  const far =
+    (YARD[o.t[0]]?.reach ?? REACH[o.t[0]])?.[0] ?? (o.t[0] in LARGE ? 64 : 48)
   return [o.t[1] * M - far, o.t[1] * M + far]
 }
 /** No thing reaches higher than this. */
@@ -360,7 +381,9 @@ function topOf(o: Placed) {
   if ('goal' in o) return o.goal[1] * M - 80
   if ('span' in o) return o.span.y
   if ('b' in o) return o.b.y * M - 60
-  return o.base - (('t' in o && REACH[o.t[0]]?.[1]) || 110)
+  return (
+    o.base - (('t' in o && (YARD[o.t[0]]?.reach ?? REACH[o.t[0]])?.[1]) || 110)
+  )
 }
 
 /** Does a frame touch the one from (x0, y0) to (x1, y1)? */
@@ -446,6 +469,8 @@ export class GameMap {
   /** The same things by squares, see `covers`. */
   private readonly cells = new Map<number, Placed[]>()
   private readonly changing: Placed[] = []
+  /** So far below the view a building may stand and still reach into it, in units. */
+  private deepest = 400
   /** Square metres that cannot be entered. */
   private readonly solids = new Set<number>()
   /** Frames around the lakes, in units. */
@@ -523,10 +548,14 @@ export class GameMap {
       const r = Math.floor(y / 32)
       ;(this.rows.get(r) ?? this.rows.set(r, []).get(r)!).push(o)
       const [x0, x1] = extent(o)
-      for (let c = Math.floor(x0 / CELL); c <= Math.floor(x1 / CELL); c++) {
-        const cell = Math.floor(o.base / CELL) * 1000 + c
-        ;(this.cells.get(cell) ?? this.cells.set(cell, []).get(cell)!).push(o)
-      }
+      // A hall is so deep that it is looked for in each row that its roof covers.
+      const last = Math.floor(o.base / CELL),
+        first = 'b' in o ? Math.floor(topOf(o) / CELL) : last
+      for (let row = first; row <= last; row++)
+        for (let c = Math.floor(x0 / CELL); c <= Math.floor(x1 / CELL); c++) {
+          const cell = row * 1000 + c
+          ;(this.cells.get(cell) ?? this.cells.set(cell, []).get(cell)!).push(o)
+        }
       if (
         't' in o &&
         (['traffic_light', 'christmas_tree', 'spruce'].includes(o.t[0]) ||
@@ -549,6 +578,7 @@ export class GameMap {
       )
     world.buildings.forEach((b, i) => {
       block(b.x, b.y, b.w, b.h)
+      this.deepest = Math.max(this.deepest, b.h * M + 60)
       if (b.form === 'haus')
         for (let v = (b.y - 12) >> 2; v <= (b.y + b.h + 12) >> 2; v++)
           for (let u = (b.x - 10) >> 2; u <= (b.x + b.w + 10) >> 2; u++)
@@ -561,76 +591,77 @@ export class GameMap {
         world.tree[1],
       )
     for (const t of [...world.things, ...(world.works ?? [])]) {
-      const [a, b] = {
-        car: [1.9, 3.6],
-        table: [1.6, 1.2],
-        trampoline: [2, 1.6],
-        garden_shed: [2, 2],
-        woodpile: [1.8, 1],
-        laundry: [2.4, 0.5],
-        swing: [2.2, 0.8],
-        place_sign: [2.8, 0.5],
-        pool: [2.7, 2.6],
-        pool_square: [2.1, 6],
-        cabinet: [1.1, 0.6],
-        pillar: [1.6, 1.4],
-        solar_panel: [3, 1.6],
-        communication_tower: [1.4, 1.2],
-        bins: [2, 0.6],
-        bin_shed: [2, 0.8],
-        bins_three: [1.5, 0.6],
-        bins_two: [1, 0.6],
-        pond: [2.2, 1.8],
-        garden_bench: [1.4, 0.6],
-        canopy_swing: [2, 1.2],
-        fire_bowl: [0.9, 0.7],
-        bench: [1.8, 0.6],
-        wooden_shelter: [2.8, 1],
-        village_board: [2.6, 0.5],
-        crates: [2, 1.2],
-        barrels: [2.6, 1],
-        barrel_table: [0.8, 0.7],
-        beer_table: [2.1, 1.6],
-        shop_board: [0.8, 0.6],
-        pizza_table: [2, 1],
-        feed_silo: [1.4, 1.4],
-        calf_hutch: [1, 1.2],
-        wrapped_bales: [2.4, 1.4],
-        straw_bales: [2, 1.2],
-        water_tank: [1.2, 1],
-        milk_cans: [1, 0.6],
-        pallets: [1.4, 1],
-        kennel: [1.2, 1],
-        trough: [1.8, 0.8],
-        hay_rack: [1.8, 1],
-        beacon: [0.6, 0.6],
-        pipes: [2, 1.2],
-        police_barrier: [2.2, 0.8],
-        digger: [2.6, 3],
-        loader: [3.6, 3],
-        police_along: [2.7, 2],
-        police_across: [1.2, 5],
-        sand_heap: [3.4, 1.6],
-        earth_heap: [2.7, 1.2],
-        site_office: [3.9, 1.6],
-        site_unna: [6, 0.6],
-        site_board: [7, 0.6],
-        shell_house: [7.8, 8],
-        scaffold_house: [8.6, 9],
-        foundation: [6.8, 7],
-        crane: [2.2, 1.8],
-        loo: [1.1, 1.2],
-        mixer: [1.4, 1],
-        bricks: [1.6, 1],
-        boat_hut: [4.4, 3],
-        lake_board: [3.2, 0.5],
-        slip_sign: [2.8, 0.5],
-        beach_chair: [1.2, 1],
-        station_sign: [3.2, 0.4],
-        luggage_cart: [1.6, 0.8],
-        fallen_tree: [5, 1.6],
-        fallen_tree_down: [0.9, 9],
-      }[t[0]] || [0.3, 0.6]
+      const [a, b] = (YARD[t[0]]?.solid ??
+        {
+          car: [1.9, 3.6],
+          table: [1.6, 1.2],
+          trampoline: [2, 1.6],
+          garden_shed: [2, 2],
+          woodpile: [1.8, 1],
+          laundry: [2.4, 0.5],
+          swing: [2.2, 0.8],
+          place_sign: [2.8, 0.5],
+          pool: [2.7, 2.6],
+          pool_square: [2.1, 6],
+          cabinet: [1.1, 0.6],
+          pillar: [1.6, 1.4],
+          solar_panel: [3, 1.6],
+          communication_tower: [1.4, 1.2],
+          bins: [2, 0.6],
+          bin_shed: [2, 0.8],
+          bins_three: [1.5, 0.6],
+          bins_two: [1, 0.6],
+          pond: [2.2, 1.8],
+          garden_bench: [1.4, 0.6],
+          canopy_swing: [2, 1.2],
+          fire_bowl: [0.9, 0.7],
+          bench: [1.8, 0.6],
+          wooden_shelter: [2.8, 1],
+          village_board: [2.6, 0.5],
+          crates: [2, 1.2],
+          barrels: [2.6, 1],
+          barrel_table: [0.8, 0.7],
+          beer_table: [2.1, 1.6],
+          shop_board: [0.8, 0.6],
+          feed_silo: [1.4, 1.4],
+          calf_hutch: [1, 1.2],
+          wrapped_bales: [2.4, 1.4],
+          straw_bales: [2, 1.2],
+          water_tank: [1.2, 1],
+          milk_cans: [1, 0.6],
+          pallets: [1.4, 1],
+          kennel: [1.2, 1],
+          trough: [1.8, 0.8],
+          hay_rack: [1.8, 1],
+          beacon: [0.6, 0.6],
+          pipes: [2, 1.2],
+          police_barrier: [2.2, 0.8],
+          digger: [2.6, 3],
+          loader: [3.6, 3],
+          police_along: [2.7, 2],
+          police_across: [1.2, 5],
+          sand_heap: [3.4, 1.6],
+          earth_heap: [2.7, 1.2],
+          site_office: [3.9, 1.6],
+          site_unna: [6, 0.6],
+          site_board: [7, 0.6],
+          shell_house: [7.8, 8],
+          scaffold_house: [8.6, 9],
+          foundation: [6.8, 7],
+          crane: [2.2, 1.8],
+          loo: [1.1, 1.2],
+          mixer: [1.4, 1],
+          bricks: [1.6, 1],
+          boat_hut: [4.4, 3],
+          lake_board: [3.2, 0.5],
+          slip_sign: [2.8, 0.5],
+          beach_chair: [1.2, 1],
+          station_sign: [3.2, 0.4],
+          luggage_cart: [1.6, 0.8],
+          fallen_tree: [5, 1.6],
+          fallen_tree_down: [0.9, 9],
+          pizza_table: [2, 1],
+        }[t[0]]) || [0.3, 0.6]
       if (
         ![
           'reeds',
@@ -1264,9 +1295,18 @@ export class GameMap {
     let ca = 0,
       cb = 0
     const cover = (x: number, y: number) => {
+      const hard =
+        this.world.land[
+          this.images.land[
+            Math.min(H2 - 1, (y / 4) | 0) * W2 + Math.min(W2 - 1, (x / 4) | 0)
+          ]
+        ]
+      // What people have paved has a straight edge.
+      if (hard === 'paving') return hard
       const i = Math.max(0, Math.min(W2 - 1, (x / 4 + ca) | 0)),
         j = Math.max(0, Math.min(H2 - 1, (y / 4 + cb) | 0))
-      return this.world.land[this.images.land[j * W2 + i]]
+      const v = this.world.land[this.images.land[j * W2 + i]]
+      return v === 'paving' ? hard : v
     }
     const gutter = list(win ? ['#a7b3c5', '#8f9cb0'] : ['#8f8b86', '#75716d']),
       stem =
@@ -1603,6 +1643,19 @@ export class GameMap {
                     : dirt
                       ? co[4]
                       : co[0]
+          } else if (v === 'paving') {
+            // Small stones, laid in the pattern of bricks
+            const row = Math.floor(Y / 5),
+              u = X + (row & 1) * 5,
+              m = hash((u / 10) | 0, row, 47)
+            k =
+              Y % 5 === 0 || u % 10 === 0
+                ? co[2]
+                : m < 0.2
+                  ? co[4]
+                  : m > 0.75
+                    ? co[1]
+                    : co[0]
           } else if (v === 'gravel') {
             const m = hash(X >> 1, Y >> 1, 32)
             k = m < 0.12 ? ba[2] : h < 0.22 ? ba[1] : ba[0]
@@ -1789,6 +1842,16 @@ export class GameMap {
               (D[o] + D[o + 4] + D[o + n * 4] + D[o + n * 4 + 4]) / 4
           }
       g.putImageData(half, 0, 0)
+    }
+    // White lines between the parking bays, worn in places; snow hides them.
+    for (const [x, y0, , y1] of this.world.bays ?? []) {
+      const a = Math.round(x * M - ox)
+      if (win || a < 0 || a >= span || y1 * M < oy || y0 * M > oy + span)
+        continue
+      const from = Math.max(0, y0 * M - oy),
+        to = Math.min(span, y1 * M - oy)
+      for (let b = Math.round(from); b < to; b++)
+        if (hash(a + ox, (b + oy) >> 1, 63) > 0.08) R(g, a, b, 1, 1, '#dedbd2')
     }
     for (const [a, b, wide, long] of jetties)
       posts(g, a - ox, b - oy, wide, long, win)
@@ -2074,6 +2137,7 @@ export class GameMap {
         sand: winter ? green[0] : '#ecd69a',
         gravel: '#a39a8e',
         concrete: winter ? green[0] : '#b0aba0',
+        paving: winter ? green[0] : '#b0aba0',
       },
       colours = this.world.land.map((name) =>
         rgb(plain[name] ?? (winter ? undefined : CROPS[name]?.[0]) ?? green[0]),
@@ -2379,6 +2443,9 @@ export class GameMap {
         } else if (kind === 'station_lamp') {
           out.push({ x: at, y: o.base - 40, size: 24 })
           out.push({ x: at, y: o.base - 4, size: 100, strength: 0.85 })
+        } else if (kind === 'yard_lamp') {
+          out.push({ x: at, y: o.base - 62, size: 30 })
+          out.push({ x: at, y: o.base - 4, size: 130, strength: 0.8 })
         } else if (kind === 'station_canopy') {
           // Lamps below the roof, and bulbs along it at Christmas
           for (const aside of [-66, 0, 66])
@@ -2467,6 +2534,7 @@ export class GameMap {
     const base = (b.y + b.h) * M
     if (!all) {
       if (b.look === 'station') return STATION_WINDOWS
+      if (ofEstate(b)) return hallLights(b)
       all = isHouse(b)
         ? windowsOf(b, id)
             .filter(({ lit }) => lit)
@@ -2569,6 +2637,8 @@ export class GameMap {
     return this.sprite(key, () => {
       if (b.look === 'station')
         return stationHouse(b, this.season === 'winter', this.litHouses)
+      if (ofEstate(b))
+        return estateBuilding(b, this.season === 'winter', this.litHouses)
       if (b.look) return farmBuilding(b, this.season === 'winter')
       const w = b.w * M,
         h = b.h * M,
@@ -2737,6 +2807,7 @@ export class GameMap {
       return this.sprite(kind + more, () => directionSign(more as string[]))
     if (kind === 'street_sign')
       return this.sprite(kind + more, () => streetSign(more as string[]))
+    if (YARD[kind]) return this.sprite(kind, () => YARD[kind].draw(this.season))
     const placed = SITE[kind] ?? SHORE[kind]
     if (placed) return this.sprite(kind, () => placed(this.season))
     if (LARGE[kind]) {
@@ -2850,7 +2921,7 @@ export class GameMap {
   }
   private stands(cx: number, cy: number, w: number, h: number): Item[] {
     const list: Item[] = []
-    for (const o of this.between(cy - 10, cy + h + 400)) {
+    for (const o of this.between(cy - 10, cy + h + this.deepest)) {
       const [x0, x1] = extent(o)
       if (x1 < cx || x0 > cx + w || topOf(o) > cy + h) continue
       list.push(this.item(o))

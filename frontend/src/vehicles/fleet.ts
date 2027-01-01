@@ -72,6 +72,14 @@ import { slidingSpot } from './boattrailer'
 import { riderTones, type Stowed, stowedSpot } from './opentrailer'
 import { type Berthed, harbour, type Shore } from './harbour'
 import { type Body, shove } from './shove'
+import {
+  COUPLED,
+  HEAP,
+  NECK,
+  RAISED_SPEED,
+  SOIL_STEPS,
+  TIP_STEPS,
+} from './lorry'
 import { laden, loadTones, STEPS, towTruck, WINCH } from './towtruck'
 
 /** From this far away the player can get in, in units. */
@@ -97,16 +105,31 @@ function lower(v: Vehicle, down: boolean) {
   v.down = down
   v.size = down && wide ? wide : size
 }
-/** Whoever has horses behind them drives more calmly. */
-const gentle = ({ size, tows }: Vehicle): Drive =>
-  tows?.horses?.length
-    ? {
-        ...size,
-        speed: size.speed * 0.8,
-        offroad: size.offroad * 0.8,
-        power: size.power * 0.7,
-      }
-    : size
+const tipsOf = (v: Vehicle) => (KINDS[v.kind] as Kind).tips
+/** So many seconds a body takes up or down, its soil out of it and new soil into it. */
+const TIPPING = 3,
+  POURING = 2,
+  FILLING = 4
+/** From so far up the soil slides, and so close to a heap a tipper is filled. */
+const STEEP = 0.6
+const AT_HEAP = 34
+/** A heap of soil that was tipped out is gone after so many seconds; so many lie there. */
+const HEAP_STAYS = 300
+const HEAPS = 12
+/** Whoever has horses behind them drives more calmly, as does a lorry with a trailer. */
+const gentle = ({ size, tows, raised }: Vehicle): Drive =>
+  raised
+    ? { ...size, speed: RAISED_SPEED, offroad: RAISED_SPEED }
+    : tows?.size.plate
+      ? { ...size, ...COUPLED }
+      : tows?.horses?.length
+        ? {
+            ...size,
+            speed: size.speed * 0.8,
+            offroad: size.offroad * 0.8,
+            power: size.power * 0.7,
+          }
+        : size
 const craftOf = (v: Vehicle) => (KINDS[v.kind] as Kind).flies
 const flies = (v: Vehicle) => !!craftOf(v)
 const isDrawn = (v: Vehicle) => !!(KINDS[v.kind] as Kind).drawn
@@ -131,7 +154,8 @@ const headingOf = ({ angle }: Motion) =>
   HEADINGS
 
 /** What can be done with a machine: some hang, some unfold, some only run. */
-export type Lever = 'lower' | 'raise' | 'unfold' | 'fold' | 'on' | 'off'
+export type Lever =
+  'tip' | 'settle' | 'lower' | 'raise' | 'unfold' | 'fold' | 'on' | 'off'
 
 /** What the flight button does now; without room below, nothing. */
 export type FlightStep = 'start' | 'land' | 'full'
@@ -231,8 +255,10 @@ export class Fleet implements Ground {
   readonly stowed = new Map<Vehicle, Stowed>()
   /** Tow trucks and trailers in all their shapes. */
   private readonly shapes = new Map<string, Model>()
-  /** The last pictures of the vehicles in the view, and of shadows on their own. */
+  /** The last pictures of the vehicles in the view, of shadows on their own, and of
+   * what lies under a semi-trailer. */
   private readonly last = [
+    new WeakMap<Vehicle, Picture>(),
     new WeakMap<Vehicle, Picture>(),
     new WeakMap<Vehicle, Picture>(),
   ]
@@ -308,6 +334,12 @@ export class Fleet implements Ground {
   >()
   /** Where helicopters stand. */
   private readonly pads: { x: number; y: number }[]
+  /** Where soil can be loaded, and what tippers have left in this game. */
+  private readonly earth: { x: number; y: number }[]
+  private heaps: { x: number; y: number; left: number }[] = []
+  /** The tractor units and the tippers. */
+  private readonly units: Vehicle[]
+  private readonly tippers: Vehicle[]
   /** The direction was let go since the helicopter stands on the ground. */
   private still = false
   private readonly scene: Scene
@@ -326,6 +358,12 @@ export class Fleet implements Ground {
     this.vehicles.push(...this.berths.keys())
     this.buses = lineBuses()
     this.vehicles.push(...this.spare, ...this.buses, ...this.regulars.values())
+    this.earth = [...(world.things ?? []), ...(world.works ?? [])].flatMap(
+      ([kind, x, y]) =>
+        /^(earth|sand)_heap$/.test(kind) ? [{ x: x * M, y: y * M }] : [],
+    )
+    this.units = this.vehicles.filter((v) => (KINDS[v.kind] as Kind).split)
+    this.tippers = this.vehicles.filter(tipsOf)
     this.pads = this.vehicles.flatMap(({ home }) => (home ? [{ ...home }] : []))
   }
 
@@ -397,8 +435,32 @@ export class Fleet implements Ground {
         v !== this.driven &&
         v !== this.driven?.tows &&
         !this.lent.has(v) &&
-        !this.carried(v),
+        !this.carried(v) &&
+        !this.beneath(v, x, y),
     )
+  }
+
+  /** Is this place under the front of a semi-trailer that the player backs up to? */
+  private beneath(v: Vehicle, x: number, y: number) {
+    const { driven } = this
+    if (!v.size.plate || !v.size.eye || !driven?.size.plate || driven.tows)
+      return false
+    return (
+      !folded(driven, v) &&
+      (x - v.x) * Math.cos(v.angle) + (y - v.y) * Math.sin(v.angle) >
+        v.size.length / 2 - NECK
+    )
+  }
+
+  /** The semi-trailer on a tractor unit, or the one under which it stands. */
+  private semiOn(unit: Vehicle): Vehicle | undefined {
+    if (unit.tows) return unit.tows
+    const [x, y] = place(unit, unit.size.hitch!, 0)
+    return this.vehicles.find((t) => {
+      if (!t.size.plate || !t.size.eye) return false
+      const [a, b] = place(t, t.size.eye, 0)
+      return Math.hypot(a - x, b - y) < NECK && !folded(unit, t)
+    })
   }
 
   /** Is it on another vehicle, or on its way there? */
@@ -728,6 +790,7 @@ export class Fleet implements Ground {
       this.hired.delete(v)
       this.lent.set(v, { way, clothes: wears, pace, driver: id })
       if (workOf(v)) lower(v, !!ride!.work)
+      else if (tipsOf(v)) v.down = !!ride!.work
       seated.add(id)
       this.lendLoad(v, ride!.load, free)
       const trailer =
@@ -1052,14 +1115,18 @@ export class Fleet implements Ground {
   /** The machine that the player can work with: what they pull or drive. */
   private get tool(): Vehicle | undefined {
     const v = this.driven
-    return [v?.tows, v].find((one) => one && workOf(one)) ?? undefined
+    return (
+      [v?.tows, v].find((one) => one && (workOf(one) || tipsOf(one))) ??
+      undefined
+    )
   }
 
   /** What the lever for the machine does now. */
   get lever(): Lever | null {
     const { tool } = this
     if (!tool) return null
-    const { wide, up }: Kind = KINDS[tool.kind]
+    const { wide, up, tips }: Kind = KINDS[tool.kind]
+    if (tips) return tool.down ? 'settle' : 'tip'
     if (wide) return tool.down ? 'fold' : 'unfold'
     if (!up) return tool.down ? 'off' : 'on'
     return tool.down ? 'raise' : 'lower'
@@ -1069,6 +1136,10 @@ export class Fleet implements Ground {
   pullLever(): boolean {
     const { tool } = this
     if (!tool) return false
+    if (tipsOf(tool)) {
+      tool.down = !tool.down
+      return true
+    }
     lower(tool, !tool.down)
     if (!tool.down || hasRoom(this, tool, tool.size)) return true
     lower(tool, false)
@@ -1087,6 +1158,7 @@ export class Fleet implements Ground {
   /** A machine that nobody uses takes no more room than it needs. */
   private rest(v?: Vehicle) {
     if (v && workOf(v)) lower(v, false)
+    else if (v && tipsOf(v)) v.down = false
     if (!v || !flies(v)) return
     // Nobody is left in it: from the air it goes back to its place.
     if (v.aloft) Object.assign(v, v.home)
@@ -1103,7 +1175,7 @@ export class Fleet implements Ground {
     this.driven = null
     this.leaving = false
     this.pack()
-    if (flies(v)) this.rest(v)
+    if (flies(v) || tipsOf(v)) this.rest(v)
     // Nobody could get to it out there.
     if (boatOf(v) && !this.beside(v)) this.berth(v)
   }
@@ -1195,6 +1267,8 @@ export class Fleet implements Ground {
     for (const [v, left] of this.pushed)
       if (left > seconds) this.pushed.set(v, left - seconds)
       else this.pushed.delete(v)
+    for (const v of this.tippers) this.tip(v, seconds)
+    for (const heap of this.heaps) heap.left -= seconds
     for (const v of this.lent.keys())
       if (flies(v)) climb(v, seconds, craftOf(v))
     const { sleigh } = this
@@ -1205,6 +1279,30 @@ export class Fleet implements Ground {
       if (this.lent.has(truck) || (load.up && load.part === 1)) continue
       if (haul(truck, load, seconds)) this.unload(car)
     }
+  }
+
+  /**
+   * Raises or lowers the body of a tipper, whose soil slides out of it. It is
+   * filled again where it stands at a heap. All follows from where it is and
+   * whether it is up, so that the others see it too without being told.
+   */
+  private tip(v: Vehicle, seconds: number) {
+    const { raised = 0, soil = 1 } = v,
+      way = seconds / TIPPING
+    v.raised = Math.max(0, Math.min(1, raised + (v.down ? way : -way)))
+    if (soil && v.raised > STEEP) {
+      v.soil = Math.max(0, soil - seconds / POURING)
+      if (v.soil) return
+      const [x, y] = place(v, -v.size.length / 2 - 6, 0)
+      this.heaps.push({ x, y, left: HEAP_STAYS })
+      if (this.heaps.length > HEAPS) this.heaps[0].left = 0
+    } else if (
+      soil < 1 &&
+      !v.raised &&
+      (this.lent.get(v)?.pace ?? Math.abs(v.speed)) < 5 &&
+      this.earth.some(({ x, y }) => distance(v, v.size, x, y) < AT_HEAP)
+    )
+      v.soil = Math.min(1, soil + seconds / FILLING)
   }
 
   private get phase() {
@@ -1317,6 +1415,8 @@ export class Fleet implements Ground {
       hanging = new Set([
         ...this.vehicles.flatMap(({ tows, load }) => [tows, load?.car]),
         ...this.stowed.keys(),
+        // The trailer under which a tractor unit stands does not roll away.
+        driven.size.plate ? this.semiOn(driven) : undefined,
       ]),
       near = this.vehicles.filter(
         (v) =>
@@ -1509,6 +1609,7 @@ export class Fleet implements Ground {
     return this.vehicles.find((t) => {
       const { eye } = t.size
       if (!eye || this.lent.has(t) || folded(v, t)) return false
+      if (v.size.plate !== t.size.plate) return false
       // A car is not strong enough for farm machinery.
       const { light }: Kind = KINDS[t.kind]
       if (weak && light !== 'every' && !(light && strong)) return false
@@ -1712,6 +1813,21 @@ export class Fleet implements Ground {
           : [],
         coarse,
       )
+    for (const heap of this.heaps)
+      this.show(
+        heap,
+        heap.left > 0 && seen(heap.x, heap.y, 40)
+          ? [
+              {
+                picture: this.keep('soil', () => paint(HEAP, 0, {})),
+                ...heap,
+                depth: heap.y,
+              },
+            ]
+          : [],
+        coarse,
+      )
+    this.heaps = this.heaps.filter(({ left }) => left > 0)
     for (const v of this.packed.splice(0)) this.show(v, [], coarse)
     this.until = performance.now() + (loading ? LOADING : BUDGET)
     this.complete = true
@@ -1776,7 +1892,10 @@ export class Fleet implements Ground {
 
   /** Those pictures of a vehicle that are ready. */
   private parts(v: Vehicle): Part[] {
-    return this.pieces(v).filter((part): part is Part => !!part.picture)
+    const pieces = this.pieces(v),
+      ready = pieces.filter((part): part is Part => !!part.picture)
+    // Nobody sees a tractor unit without its cabin.
+    return v.size.plate && ready.length < pieces.length ? [] : ready
   }
 
   /** Most vehicles are one picture; what flies is apart from its shadow. */
@@ -1800,6 +1919,7 @@ export class Fleet implements Ground {
       return [{ picture: this.picture(v), x: v.x, y, depth }]
     }
     if (pushedOf(v)) return this.pushing(v)
+    if (v.size.plate) return this.coupled(v)
     if (!flies(v))
       return [{ picture: this.picture(v), x: v.x, y: v.y, depth: v.y }]
     if (isDrawn(v)) return this.drawn(v)
@@ -1838,6 +1958,34 @@ export class Fleet implements Ground {
         depth: depth - 0.01,
       })
     return parts
+  }
+
+  /**
+   * A semi-trailer lies above the frame of its tractor unit, whose cabin hides it or
+   * is hidden by it. So both are drawn in layers, and their shadows below all.
+   */
+  private coupled(v: Vehicle): Piece[] {
+    const pulled = !!v.size.eye,
+      unit = pulled ? this.units.find((one) => this.semiOn(one) === v) : v,
+      semi = pulled ? v : this.semiOn(v)
+    if (!unit || !semi)
+      return [{ picture: this.picture(v), x: v.x, y: v.y, depth: v.y }]
+    const low = Math.min(unit.y, semi.y),
+      { x, y } = v,
+      shadow = { picture: this.picture(v, 'shadow'), x, y, depth: low - 0.06 }
+    if (pulled)
+      return [shadow, { picture: this.picture(v, 'body'), x, y, depth: y }]
+    const front = Math.sin((headingOf(v) / HEADINGS) * Math.PI * 2) > -0.01
+    return [
+      shadow,
+      { picture: this.picture(v, 'body', 'frame'), x, y, depth: low - 0.02 },
+      {
+        picture: this.picture(v, 'body', 'cab'),
+        x,
+        y,
+        depth: front ? Math.max(y, semi.y) + 0.02 : low - 0.04,
+      },
+    ]
   }
 
   /** Somebody on foot is behind it, or in front for the viewer, with the arms above all. */
@@ -1969,11 +2117,18 @@ export class Fleet implements Ground {
   }
 
   /** The shape of a vehicle as it is now. */
-  private look(v: Vehicle) {
-    const [name, posed] = this.pose(v, KINDS[v.kind]),
-      companion = this.companions.get(v)
+  private look(v: Vehicle, part?: 'cab' | 'frame') {
+    const { split }: Kind = KINDS[v.kind],
+      [pose, whole] = this.pose(v, KINDS[v.kind]),
+      posed =
+        part === 'frame'
+          ? split!.frame
+          : part === 'cab'
+            ? split!.cab(pose !== 'empty')
+            : whole,
+      companion = part === 'frame' ? undefined : this.companions.get(v)
     return {
-      name,
+      name: part ? `${pose},${part}` : pose,
       companion,
       model: companion
         ? (pushedOf(v)?.passenger(v.colour === WOODEN) ?? withCompanion(posed))
@@ -1982,10 +2137,14 @@ export class Fleet implements Ground {
   }
 
   /** The picture of a vehicle, or the one before while there is no time for a new one. */
-  private picture(v: Vehicle, only?: 'body' | 'shadow'): Picture | undefined {
+  private picture(
+    v: Vehicle,
+    only?: 'body' | 'shadow',
+    part?: 'cab' | 'frame',
+  ): Picture | undefined {
     const heading = headingOf(v),
       kind: Kind = KINDS[v.kind],
-      { name, companion, model } = this.look(v),
+      { name, companion, model } = this.look(v, part),
       // Of a wheelbarrow only who sits in it is in the picture.
       worn = kind.pushed
         ? companion
@@ -1994,7 +2153,7 @@ export class Fleet implements Ground {
       light = kind.blue && (v.blue ? this.phase : kind.blue.length - 1),
       snow = only === 'shadow' ? 0 : (this.snowOn?.(v) ?? 0),
       key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''},${light},${only},${v.load?.car.colour ?? ''},${v.load?.car.blue ? this.phase : ''},${companion?.key ?? ''},${snow}`,
-      last = this.last[only === 'shadow' ? 1 : 0]
+      last = this.last[part === 'frame' ? 2 : only === 'shadow' ? 1 : 0]
     const begin = () =>
       painting(
         model,
@@ -2049,6 +2208,7 @@ export class Fleet implements Ground {
       own = v === this.driven || v === this.driven?.tows
     if (kind.boat && this.frozen && !this.stowed.has(v))
       return ['stored', kind.boat.stored]
+    if (kind.tips) return this.tipped(v, kind.tips, own || !!lent || hired)
     if (kind.bed) return this.truck(v, own || !!lent || hired)
     if (kind.pushed)
       return this.piled(v, (piles) =>
@@ -2139,6 +2299,21 @@ export class Fleet implements Ground {
       key = `${kind},${name}`
     let model = this.shapes.get(key)
     if (!model) this.shapes.set(key, (model = build(coats, open)))
+    return [name, model]
+  }
+
+  /** A tipper with its body and its soil as they are now. */
+  private tipped(
+    { kind, raised = 0, soil = 1 }: Vehicle,
+    build: NonNullable<Kind['tips']>,
+    driven: boolean,
+  ): [string, Model] {
+    const up = Math.ceil(raised * TIP_STEPS) / TIP_STEPS,
+      left = Math.ceil(soil * SOIL_STEPS) / SOIL_STEPS,
+      name = `${driven ? 'driven' : 'empty'},${up},${left}`,
+      key = `${kind},${name}`
+    let model = this.shapes.get(key)
+    if (!model) this.shapes.set(key, (model = build(driven, up, left)))
     return [name, model]
   }
 

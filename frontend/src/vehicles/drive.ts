@@ -29,6 +29,10 @@ export interface Drive {
   hitch?: number
   /** For a trailer: how far its drawbar reaches in front of the axle. */
   eye?: number
+  /** Where a trailer has its axle, along the middle; without it, in the middle. */
+  axle?: number
+  /** A tractor unit and its semi-trailers, which fit only each other. */
+  plate?: true
 }
 
 /** What the driver does, seen from the vehicle; each from -1 to 1. */
@@ -131,7 +135,8 @@ export const hasRoom = (ground: Ground, at: Motion, size: Drive) =>
 /** Where the trailer is once the vehicle is at `ahead`: its axle is pulled along. */
 export function follow(ahead: Motion, size: Drive, { at, size: own }: Towed) {
   const [x, y] = place(ahead, size.hitch!, 0),
-    angle = Math.atan2(y - at.y, x - at.x),
+    [a, b] = own.axle ? place(at, own.axle, 0) : [at.x, at.y],
+    angle = Math.atan2(y - b, x - a),
     eye = own.eye!
   return {
     ...at,
