@@ -31,6 +31,7 @@ const ICONS: Record<string, string> = {
   Anheben: 'up',
   Anhängen: 'link',
   Anleinen: 'lead',
+  Ansehen: 'eye',
   Anziehen: 'shirt',
   'Anziehen!': 'fish',
   Anzünden: 'fire',

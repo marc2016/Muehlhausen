@@ -151,6 +151,8 @@ import { Courier, Post } from './map/post'
 import { Pastime } from './map/pastime'
 import { bookAt, resting, snoring } from './map/pastimeArt'
 import { pose } from './map/poses'
+import { ROUND } from './map/posters'
+import { showPoster } from './map/posterview'
 import { depthAt, SLOW, sunkOf, swimmer } from './map/swim'
 import {
   drawStrike,
@@ -266,6 +268,8 @@ const BESIDE = 14
 const NEXT_TO = 40 * M
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
+/** A lamp that is this far out of view shows nothing of its poster. */
+const SEEN = MARGIN + 48
 /** So far around the view the pictures of large buildings are made ready, in units. */
 const HALLS_AHEAD = 480
 /** So far the player reaches to pick a flower. */
@@ -522,6 +526,7 @@ export class MapScene extends Scene {
   /** The trees that can be felled, by their place in units. */
   private fellable = new Map<string, World['things'][number]>()
   private closePlants?: () => void
+  private closePoster?: () => void
   /** The ducks and paper boats in the streams, and which ones the player takes. */
   private toys!: Toys
   private toysView!: ToysView
@@ -930,6 +935,10 @@ export class MapScene extends Scene {
     this.map.setNight(this.moment.night > 0.5)
     this.life = new Life(this.map, this.fleet, Math.random, this.play.doors)
     this.life.day = this.today()
+    this.map.turnPosters(
+      Math.floor(this.clock.real() / ROUND),
+      (x, y) => outside(this.view, { x, y }) < SEEN,
+    )
     this.football = this.playFootball()
     this.snowballs = this.playSnowballs()
     this.snowNear.next = 0
@@ -3203,6 +3212,17 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.tend(1),
       })
+    const poster = this.legible
+    if (!poster) this.closePoster?.()
+    if (poster && free() !== 'B')
+      list.push({
+        label: 'Ansehen',
+        button: free(),
+        run: () => {
+          this.closePoster?.()
+          this.closePoster = showPoster(poster.name)
+        },
+      })
     if (free() !== 'B' && this.flower)
       list.push({
         label: 'Pflücken',
@@ -4114,6 +4134,14 @@ export class MapScene extends Scene {
     return this.before(this.map.cocoaHut, 2.6)
   }
 
+  /** The poster that the player can have a look at. */
+  private get legible() {
+    const { fleet, man } = this
+    return fleet.ridden || this.sitting || this.swimming
+      ? undefined
+      : this.map.posterNear(man.x, man.y)
+  }
+
   /** Does the player stand at the stall of the farm? */
   private get atStall() {
     return this.before(this.map.stall, 4.5)
@@ -4555,6 +4583,7 @@ export class MapScene extends Scene {
     this.camping.close()
     this.brewing.close()
     this.closePlants?.()
+    this.closePoster?.()
     this.closeToys?.()
     this.afloat.clear()
     this.skyward.clear()
@@ -5628,6 +5657,7 @@ export class MapScene extends Scene {
     this.felled = 0
     this.trees = { version: -1, next: 0 }
     this.closePlants?.()
+    this.closePoster?.()
     this.closeToys?.()
     this.afloat.clear()
     this.skyward.clear()
