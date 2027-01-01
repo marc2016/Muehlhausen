@@ -84,6 +84,17 @@ A stream SHALL NOT begin or end on open ground: it SHALL begin at a spring, or l
 - **WHEN** a player follows a stream up to its first point
 - **THEN** there is a spring, a pipe, other water or the edge of the map
 
+### Requirement: Springs are recognisable
+A spring SHALL show clear water that visibly wells up and moves, rock with more water running out of it, stones and plants that follow the season, and a board that names it. No stones SHALL lie where its brook leaves.
+
+#### Scenario: Visit a spring in summer
+- **WHEN** a player stands at a spring in summer
+- **THEN** rings move over its blue water, water runs from the rock, flowers grow beside it and the board says "Quelle"
+
+#### Scenario: Visit a spring in winter
+- **WHEN** a player stands at a spring while snow lies
+- **THEN** there is snow on the stones, and steam rises from the open water
+
 ### Requirement: Season follows the date
 
 The village SHALL show the season of the date in the village, which is the current date in Germany unless an admin set another, or the season that an admin chose.

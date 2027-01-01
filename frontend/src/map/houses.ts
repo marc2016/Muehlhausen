@@ -1215,28 +1215,6 @@ export const PROPS: Record<string, Draw> = {
     disc(g, 12, 31, 7, 1.5, '#5a2f1c')
     return [27, 34]
   },
-  spring(g, _, sn) {
-    // Stones around the pool, which is part of the ground
-    for (let i = 0; i < 22; i++) {
-      const a = (i / 22) * Math.PI * 2,
-        r = 1 + hash(i, 5) * 0.14,
-        w = 3 + hash(i, 6) * 2,
-        x = 24 + Math.cos(a) * 19 * r,
-        y = 22 + Math.sin(a) * 18 * r
-      if (hash(i, 9) < 0.15) continue
-      disc(g, x, y, w, w * 0.75, '#6f7078')
-      disc(g, x, y - 1, w - 0.5, w * 0.6, i % 3 ? '#9a9ba2' : '#8b8478')
-      R(g, x - w / 2, y - w * 0.6 - 0.5, w * 0.8, 1, sn ? '#fff' : '#c6c7cc')
-    }
-    // The water wells up in rings.
-    for (const [x, y, w] of [
-      [19, 19, 8],
-      [21, 22, 5],
-      [27, 25, 7],
-    ])
-      R(g, x, y, w, 0.5, '#d9f1fa')
-    return [49, 43]
-  },
   vegetables(g: Ctx, _: Season, sn: boolean) {
     R(g, 0, 0, 36, 22, '#7b5133')
     for (let r = 0; r < 4; r++) {

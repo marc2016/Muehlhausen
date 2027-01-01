@@ -29,6 +29,9 @@ export type Area = [x0: number, y0: number, x1: number, y1: number]
 /** The yard and the sand with the climbing frames, in metres. */
 const YARD: Area = [139, 700, 173, 721],
   SAND: Area = [161, 732, 189, 748]
+/** Does this place, in metres, lie on the playground of the school? */
+export const atSchool = (x: number, y: number) =>
+  x > SAND[0] && x < SAND[2] && y > SAND[1] && y < SAND[3]
 /** The corner that leads from one to the other. */
 const CORNER: Point = [158.5, 727]
 /** The gate to the street. */

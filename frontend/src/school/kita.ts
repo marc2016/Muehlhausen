@@ -30,6 +30,12 @@ export function inTheGarden(clock: Date, rain: boolean) {
   )
 }
 
+/** The garden within the fence of crayons, in metres. */
+const GARDEN: Area = [136, 753, 206.5, 791.5]
+/** Does this place, in metres, lie in the garden of the kindergarten? */
+export const atKita = (x: number, y: number) =>
+  x > GARDEN[0] && x < GARDEN[2] && y > GARDEN[1] && y < GARDEN[3]
+
 /** Where they play, in metres: around the ship, on the lawn and beside the track. */
 export const AREAS: readonly Area[] = [
   [138, 771.5, 150.5, 784.5],

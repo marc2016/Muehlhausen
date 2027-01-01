@@ -144,7 +144,13 @@ import { heapItem, MarksView } from './marks/view'
 import { Creature } from './map/creatures'
 import { cable, HOLDS } from './map/power'
 import { CHILDREN } from './map/children'
-import { childrenAt, Playground, PLAYS, type PlaySeat } from './map/playing'
+import {
+  childrenAt,
+  groundsOf,
+  Playground,
+  PLAYS,
+  type PlaySeat,
+} from './map/playing'
 import { Passer } from './map/passers'
 import { recall, remember } from './storage'
 import { Crafts, type Worker } from './crafts/crews'
@@ -205,8 +211,8 @@ import { Play } from './play/play'
 import { rocketsOf, useRocket } from './play/rockets'
 import { Ears, footOf, HORNS, type Runner } from './sound/ears'
 import type { Effect } from './sound/effects'
-import { KitaGarden } from './school/kita'
-import { SchoolYard } from './school/yard'
+import { atKita, KitaGarden } from './school/kita'
+import { atSchool, SchoolYard } from './school/yard'
 import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
 import { Harvest } from './farm/harvest'
@@ -577,7 +583,10 @@ export class MapScene extends Scene {
   private lines!: GameObjects.Graphics
   private playground!: Playground
   private readonly playShown = new Map<object, Shown>()
-  /** The children on the playground, by the seat, and how they are shown. */
+  /** The playgrounds of the village, each with its seats, and the one that is nearest. */
+  private grounds: PlaySeat[][] = []
+  private ground?: PlaySeat[]
+  /** The children on the nearest playground, by the seat, and how they are shown. */
   private playmates: Map<PlaySeat, number> | null = null
   private readonly mates = new Map<PlaySeat, Shown>()
   private cables: {
@@ -1148,6 +1157,16 @@ export class MapScene extends Scene {
     this.lines = this.add.graphics().setDepth(1.55e6)
     this.hangCables()
     this.playground = new Playground(this.map.playing)
+    this.grounds = groundsOf(
+      // The playgrounds of the school and the kindergarten belong to their children.
+      this.map.playing.filter(
+        ({ piece }) =>
+          !atSchool(piece.x / M, piece.y / M) &&
+          !atKita(piece.x / M, piece.y / M),
+      ),
+      M,
+    )
+    this.ground = undefined
     this.playmates = null
     this.mates.clear()
     this.playShown.clear()
@@ -4335,10 +4354,18 @@ export class MapScene extends Scene {
   private playOn(seconds: number) {
     const { playground, man, view, map } = this,
       now = performance.now(),
-      // The playground of the school in the east belongs to its pupils.
-      seats = playground.seats.filter(({ x }) => x < 0),
-      { piece } = seats[0] ?? {}
-    if (!piece) return
+      away = ([{ piece }]: PlaySeat[]) =>
+        Math.hypot(
+          piece.x - view.x - view.w / 2,
+          piece.y - view.y - view.h / 2,
+        ),
+      [seats] = this.grounds.toSorted((a, b) => away(a) - away(b))
+    if (!seats) return
+    const [{ piece }] = seats
+    if (seats !== this.ground) {
+      this.ground = seats
+      this.playmates = null
+    }
     const seen =
       Math.abs(piece.x - view.x - view.w / 2) < view.w / 2 + 500 &&
       Math.abs(piece.y - view.y - view.h / 2) < view.h / 2 + 400

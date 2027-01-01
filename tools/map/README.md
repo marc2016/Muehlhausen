@@ -58,6 +58,9 @@ all, so that every other building keeps its number in `world.json`.
 `source/school.json` holds the Osterfeldschule: the look of its buildings, which it names by their number, its yards,
 the playground and what stands there. `school.py` puts it in place after the halls and moves nothing else.
 
+`source/playground.json` holds the playgrounds at the Mühlpfad and at the Dreishofstraße in Uelzen. `playground.py` clears
+their plots, lays lawn and sand and puts everything up, after all else.
+
 `source/ways.json` adds ways that OpenStreetMap lacks (`ways`) and leaves others out (`left_out`). Where a path crosses a stream, it gets a bridge with handrails by itself.
 
 ## Closed ways
@@ -119,3 +122,8 @@ out for the fire engine; feasts use the east.
 
 `kindergarten.py` gives both their look and lays their gardens from `source/kindergarten.json`: what is paved, the sand, the
 track for trikes, the fence of crayons, the parking bays and what stands there.
+
+## The hen house
+
+`henhouse.py` makes the small building beside the farmhouse of the dairy farm a hen house and lays its run from
+`source/hens.json`, after the aerial image.

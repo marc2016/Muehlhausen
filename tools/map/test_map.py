@@ -14,7 +14,9 @@ import build_map
 import estate
 import firehouse
 import kindergarten
+import henhouse
 import machine_shed
+import playground
 import school
 from area import HEIGHT, VILLAGE, WIDTH
 from area_west import GROWN
@@ -198,6 +200,22 @@ class MapTest(unittest.TestCase):
         self.assertEqual([], [t for t in world["things"] if way.distance(Point(t[1:3])) < 0.9])
         self.assertEqual([], [kind for kind, line in world["barriers"] if kind != "pencils" and garden.buffer(-0.5).intersects(LineString(line))])
 
+    def test_playgrounds_can_be_entered(self):
+        world, land = self.map["whole"]["world"], self.map["whole"]["land"]
+        ways = [LineString([(771.4, 735.5), (766, 733.6), (757, 732.2)]), LineString([(-134, 691), (-132, 695.4), (-128.4, 701)])]
+        for ground, way in zip(playground.read(), ways, strict=True):
+            plot, sand = shapely.Polygon(ground["plot"]), unary_union([shapely.Polygon(ring) for ring in ground["sand"]])
+            here = [t for t in world["things"] if plot.contains(Point(t[1:3]))]
+            self.assertCountEqual(ground["things"], here)
+            self.assertIn(ground["place"], world["places"])
+            # From the street onto the lawn nothing is in the way.
+            self.assertEqual([], [line for _, line in world["barriers"] if way.distance(LineString(line)) < 0.8])
+            self.assertEqual([], [t for t in world["things"] if way.distance(Point(t[1:3])) < 1])
+            spot = sand.representative_point()
+            self.assertEqual(build_map.LAND.index("sand"), land[int(spot.y * 2), int((GROWN + spot.x) * 2)])
+            x, y = way.coords[-1]
+            self.assertEqual(build_map.LAND.index("grass"), land[int(y * 2), int((GROWN + x) * 2)])
+
     def test_machine_shed_is_free_in_front(self):
         whole = self.map["whole"]
         world = whole["world"]
@@ -369,6 +387,24 @@ class MapTest(unittest.TestCase):
             for door in b["door"]:
                 x, y = b["x"] + door, b["y"] + b["h"]
                 self.assertEqual([], [t for t in world["things"] if abs(t[1] - x) < 2.5 and 0 <= t[2] - y < 4], b)
+
+    def test_hen_house_has_a_run_to_walk_into(self):
+        world, plan = self.map["whole"]["world"], henhouse.read()
+        b = world["buildings"][plan["number"]]
+        self.assertEqual(("hens", 826, 626), (b["look"], b["x"], b["y"]))
+        # The small hen house in the garden is gone, the one in Uelzen stays.
+        self.assertEqual([-98], [t[1] for t in world["things"] if t[0] == "hen_house"])
+        run = shapely.Polygon(plan["run"])
+        self.assertTrue(run.contains(Point(plan["grain"])))
+        own = {tuple(t) for t in map(tuple, plan["things"])}
+        self.assertEqual([], [t for t in world["things"] if run.contains(Point(t[1:3])) and tuple(t) not in own])
+        # The fence has one gap, at the gate.
+        fence = unary_union([LineString(line) for line in plan["fence"]] + [shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"])])
+        open_ = run.exterior.difference(fence.buffer(0.15))
+        gap, *more = [g for g in getattr(open_, "geoms", [open_])]
+        self.assertEqual([], more)
+        self.assertTrue(1.4 < gap.length < 2.2)
+        self.assertLess(gap.distance(Point([t[1:3] for t in plan["things"] if t[0] == "hen_gate"][0])), 0.3)
 
     def test_vending_machines_do_not_hide_each_other(self):
         machines = [t for t in self.map["world"]["things"] if t[0] == "vending_machine"]
