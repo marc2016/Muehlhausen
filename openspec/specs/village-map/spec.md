@@ -786,3 +786,12 @@ A spring SHALL show clear water that visibly wells up and moves, rock with more 
 #### Scenario: Visit a spring in winter
 - **WHEN** a player stands at a spring while snow lies
 - **THEN** there is snow on the stones, and steam rises from the open water
+
+### Requirement: Houses leave the pavement free
+
+No house, garage or hall SHALL reach over the edge of a pavement, also not with a corner where the street runs at a slant.
+
+#### Scenario: Along the Heerener Straße
+
+- **WHEN** a player walks along the pavement of the Heerener Straße past a house
+- **THEN** the whole width of the pavement is free
