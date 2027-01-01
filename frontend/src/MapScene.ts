@@ -318,6 +318,8 @@ const minutes = (seconds: number) => {
 
 /** What the button for a machine says. */
 const LEVER = {
+  tip: 'Kippen',
+  settle: 'Absenken',
   lower: 'Senken',
   raise: 'Anheben',
   unfold: 'Ausklappen',
@@ -3908,6 +3910,8 @@ export class MapScene extends Scene {
         ? {
             giant: ' Geräte: rückwärts heranfahren',
             tow: ' Autos aufladen: rückwärts heranfahren und halten',
+            unit: ' Auflieger: rückwärts darunterfahren',
+            dumper: ' Erde laden: neben einem Erdhaufen halten',
             bus: ' An einer Haltestelle halten: Leute steigen ein und aus',
             sweeper: ' Langsam über verstopfte Gullys fahren',
           }
@@ -3931,6 +3935,10 @@ export class MapScene extends Scene {
             ambulance: SIREN,
             doctor: SIREN,
             tow: '. F: Auto auf- und abladen, rückwärts heranfahren und halten. H: hupen',
+            lorry: '. H: hupen',
+            unit: '. F: Auflieger an- und abkuppeln, rückwärts darunterfahren. H: hupen',
+            dumper:
+              '. G: Mulde kippen und absenken. Neue Erde: neben einem Erdhaufen halten. H: hupen',
             kart: '. H: hupen',
             scooter: '. H: hupen',
             sweeper: '. Langsam über verstopfte Gullys fahren. H: hupen',
