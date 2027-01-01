@@ -29,3 +29,8 @@ follow a grid of the world, so they fit together.
 
 OpenStreetMap has the lanes in the car parks. A bay that touches a lane is left out, so that
 traffic gets through.
+
+## Signs without a font
+
+Large pictures are painted in a worker, which has no fonts. The letters on the halls are
+therefore dots in a table.
