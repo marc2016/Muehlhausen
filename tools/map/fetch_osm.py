@@ -5,6 +5,7 @@ as GeoParquet. Only features whose geometry comes from OpenStreetMap are kept: n
 machine-detected buildings, and no business listings.
 
     python3 tools/map/fetch_osm.py [release]
+    python3 tools/map/fetch_osm.py west [release]   # the part with Uelzen, into source/west/
 """
 
 import json
@@ -18,7 +19,10 @@ import pyarrow.dataset as ds
 import pyarrow.fs as fs
 import shapely
 
-from area import WEST, SOUTH, EAST, NORTH
+if "west" in sys.argv[1:2]:
+    from area_west import EAST, NORTH, SOURCE, SOUTH, WEST
+else:
+    from area import EAST, NORTH, SOURCE, SOUTH, WEST
 
 RELEASE = "2026-12-16.0"
 THEMES = {
@@ -51,8 +55,8 @@ def filesystem():
 
 
 def main():
-    release = sys.argv[1] if len(sys.argv) > 1 else RELEASE
-    target = Path(__file__).parent / "source"
+    release = next((a for a in sys.argv[1:] if a != "west"), RELEASE)
+    target = Path(__file__).parent / SOURCE
     target.mkdir(exist_ok=True)
     s3 = filesystem()
     box = shapely.box(WEST, SOUTH, EAST, NORTH)

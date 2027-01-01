@@ -25,6 +25,17 @@ uses the same code and adds a car, an overview and the seasons.
 
 To show another part of the village, change `area.py`, download the data and build again.
 
+## The west with Uelzen
+
+The map has two parts. `area.py` describes Mühlhausen and `area_west.py` the 960 metres west of it, with
+Uelzen. `build_map.py` builds each part on its own, both at the same time, and `join.py` sews them together at
+the old rim. So a change in one part moves nothing in the other. The origin of the map is the top left corner of
+Mühlhausen; places in the west have a negative `x`, also in the files in `source/` that are written by hand, unless
+their note says otherwise. The data of the west lie in `source/west/`, and these scripts fetch them when they get
+`west` as an argument: `fetch_osm.py`, `fetch_height.py` and `read_aerial.py`.
+
+`source/west/fronts.json` holds the looks of houses in Uelzen and the wall against the noise of the railway.
+
 ## Licence of the data
 
 The files in `tools/map/source/` and `frontend/public/map/` are derived from OpenStreetMap,
@@ -78,4 +89,4 @@ build as `signs on a street`.
 `loop.py` lays the loop around the village from `source/loop.json`: corners with the radius of their
 bends. It comes after everything else and takes out what stands in its way, so that nothing else moves.
 It also sets the gates. The stations are drawn by hand in `source/station.json` and
-`source/station_north.json`. None of this exists in reality.
+`source/station_north.json`, and the one in Uelzen in `source/station_uelzen.json`. None of this exists in reality.

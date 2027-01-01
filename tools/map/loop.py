@@ -82,10 +82,11 @@ def uncover(gates, things):
                  not any(abs(t[1] - x) < 4 and -1 < t[2] - y < 8 for x, y, *_ in gates)]
 
 
-def gates_of(new, streets):
+def gates_of(new, streets, beside=0):
     """Gates where the new track crosses the streets, given with their width, as the renderer wants them.
 
     Each is the post, the way of its arm (1 east, -1 west, 2 south), the length and the middle of the crossing.
+    With two tracks, `new` is the middle between them and `beside` is how far they are from it.
     """
     line, out = LineString(new), []
     for street, width in streets:
@@ -101,7 +102,7 @@ def gates_of(new, streets):
                 c, d = line.interpolate(near - 3), line.interpolate(near + 3)
                 s, t = (d.x - c.x) / 6, (d.y - c.y) / 6
                 # So far along the street its post is clear of the trains.
-                far = 4.2 / abs(u * t - v * s)
+                far = (4.2 + beside) / abs(u * t - v * s)
                 half = width / 2 + 1
                 if abs(v) > abs(u):  # Half gates, each on the right-hand side of the street
                     u, v = (u, v) if v > 0 else (-u, -v)

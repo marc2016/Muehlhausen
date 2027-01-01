@@ -63,15 +63,18 @@ const nearest = (cars: Car[], { x, y }: Creature) => {
   return best
 }
 
-/** Where one steps in at the shop. */
-export function shopDoor(map: GameMap): Spot | undefined {
-  const shop = map.world.buildings.find((b) => b.shop)
-  if (!shop) return
-  const x = shop.x * M + doorsOf(shop)[0],
-    y = (shop.y + shop.h) * M
-  // What stands there leaves no room right at the wall.
-  for (let off = 6; off < 2 * M; off += 2)
-    if (fits(map, x, y + off)) return { x, y: y + off }
+/** Where one steps in at the shops. */
+export function shopDoors(map: GameMap): Spot[] {
+  return map.world.buildings
+    .filter((b) => b.shop)
+    .flatMap((shop) => {
+      const x = shop.x * M + doorsOf(shop)[0],
+        y = (shop.y + shop.h) * M
+      // What stands there leaves no room right at the wall.
+      for (let off = 6; off < 2 * M; off += 2)
+        if (fits(map, x, y + off)) return [{ x, y: y + off }]
+      return []
+    })
 }
 
 /** How far in front words are drawn: before everything else. */
@@ -107,9 +110,9 @@ export class Life {
   /** The time of year and the weather; the game keeps them up to date. */
   readonly air: Air = { ...FAIR }
   private now: Day = AFTERNOON
-  /** The front doors of the houses, and that of the shop. */
+  /** The front doors of the houses, and those of the shops. */
   private readonly doors: readonly Spot[]
-  private readonly shop: Spot | undefined
+  private readonly shops: Spot[]
   private readonly ways: Ways
   private readonly pictures = new Map<string, Canvas>()
   /** The identity of each bubble, as long as its speaker lives. */
@@ -135,7 +138,7 @@ export class Life {
     doors: readonly Spot[] = [],
   ) {
     this.doors = doors
-    this.shop = doors.length ? shopDoor(map) : undefined
+    this.shops = doors.length ? shopDoors(map) : []
     this.all = obstacles
     // The homes ask for thousands of places.
     this.obstacles = obstacles.sorted?.() ?? obstacles
@@ -579,7 +582,7 @@ export class Life {
     const { why } = this.day,
       // The dog has to go out in any weather.
       weights = ACTIVITIES.map((a) =>
-        a === 'shop' && !this.shop
+        a === 'shop' && !this.shops.length
           ? 0
           : a === 'walk'
             ? why[a] * (1 - 0.8 * this.air.rain)
@@ -605,7 +608,13 @@ export class Life {
       inside = (place: Place | null, stay: number) => place && [{ place, stay }]
     switch (why) {
       case 'shop':
-        return inside(this.placeOf(this.shop!), 30 + 40 * this.random())
+        // The one that is nearest to their home.
+        return inside(
+          this.placeOf(
+            this.shops.reduce((a, b) => (far(b, home) < far(a, home) ? b : a)),
+          ),
+          30 + 40 * this.random(),
+        )
       case 'visit': {
         const others = this.doors.filter(
           (d) => far(d, home) > 25 * M && far(d, home) < 200 * M,

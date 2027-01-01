@@ -76,9 +76,14 @@ jobs:
         run: npm run build
 
   browser:
-    name: Browser
+    name: Browser (${{ matrix.part }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The tests run one after the other, so each half gets a machine of its own.
+        part: [1, 2]
     defaults:
       run:
         working-directory: frontend
@@ -99,12 +104,12 @@ jobs:
       - name: Start the game in the browser
         env:
           SPEED_WARN_ONLY: ${{ github.event_name == 'push' }}
-        run: npm run test:browser
+        run: npm run test:browser -- --shard=${{ matrix.part }}/2
       - name: Keep the pictures of a failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-test
+          name: browser-test-${{ matrix.part }}
           path: frontend/test-results
           if-no-files-found: ignore
 

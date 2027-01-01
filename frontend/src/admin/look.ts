@@ -17,11 +17,21 @@ interface Size {
   h: number
 }
 
+/** The whole map, which may begin left of its origin. */
+interface Whole {
+  left: number
+  right: number
+  h: number
+}
+
 /** The place nearest to this one from which nothing beyond the map is in view. */
-export function inside(x: number, y: number, view: Size, map: Size) {
-  const at = (middle: number, seen: number, all: number) =>
-    Math.max(seen / 2, Math.min(all - seen / 2, middle))
-  return { x: at(x, view.w, map.w), y: at(y - RISE, view.h, map.h) + RISE }
+export function inside(x: number, y: number, view: Size, map: Whole) {
+  const at = (middle: number, seen: number, least: number, most: number) =>
+    Math.max(least + seen / 2, Math.min(most - seen / 2, middle))
+  return {
+    x: at(x, view.w, map.left, map.right),
+    y: at(y - RISE, view.h, 0, map.h) + RISE,
+  }
 }
 
 /** Lets an admin move the view over the map while the character stays. */
@@ -62,7 +72,7 @@ export class LookAround {
     seconds: number,
     scale: number,
     view: Size,
-    map: Size,
+    map: Whole,
   ) {
     const fingers = [input.mousePointer, input.pointer1, input.pointer2].filter(
         (p) => p?.isDown && p.downElement === input.manager.canvas,

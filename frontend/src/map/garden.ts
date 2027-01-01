@@ -79,7 +79,11 @@ export class Gardens {
     const step = 56,
       { map } = this
     for (let v = 0; v * step < map.H * M; v++)
-      for (let u = 0; u * step < map.W * M; u++) {
+      for (
+        let u = Math.floor((map.left * M) / step);
+        u * step < map.right * M;
+        u++
+      ) {
         if (hash(u, v, 132) > 0.5) continue
         const x = (u + 0.2 + hash(u, v, 133) * 0.6) * step,
           y = (v + 0.2 + hash(u, v, 134) * 0.6) * step,
