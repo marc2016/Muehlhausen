@@ -39,6 +39,7 @@ from avenues import line_up
 from markings import marks, tarred, unlined
 from roadside import put_up
 from closures import close
+from halls import aprons, raise_halls
 from join import join
 from loop import clear, gates_of, lay, uncover
 from signs import off_the_street
@@ -2230,7 +2231,7 @@ def build_part():
     animals, bays = [], []
     if HOME:
         start, tree, more, animals = furnish_home(ground, taken, buildings, barriers, places, things, car)
-        slabs = np.minimum(slabs, edge_field(more))
+        slabs = np.minimum(slabs, edge_field(more + aprons()))
         bays = lay_estate(ground, taken, edges, slabs, pavement, roads, buildings, places, things, barriers)
 
     frame = shapely.box(-20, -20, WIDTH + 20, HEIGHT + 20)
@@ -2325,6 +2326,7 @@ def build():
         beyond = later.result()
     whole = join(beyond, home, west.GROWN)
     world = whole["world"]
+    raise_halls(world["buildings"], world["things"], world["barriers"])
     world["branch"] = [i for i in branch(world["rails"]) if min(x for x, _ in world["rails"][i]) < -west.GROWN]
     # Firms are no places that somebody looks for; the middle of the village is.
     world["places"] = [p for p in world["places"] if p["x"] >= 0 or p["name"].startswith("Bahnhof")] + [{"name": "Ortsmitte Uelzen", "x": -177, "y": 904}]

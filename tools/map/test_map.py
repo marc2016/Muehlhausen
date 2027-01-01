@@ -82,6 +82,18 @@ class MapTest(unittest.TestCase):
             ends = [line.coords[0], line.coords[-1]]
             self.assertEqual([True, True], [x < -GROWN or y < 0 for x, y in ends])
 
+    def test_halls_from_the_aerial_images_stand(self):
+        whole, home = self.map["whole"]["world"], self.map["world"]
+        halls = whole["buildings"][-8:]
+        # They come last, because saved games name a house by its number.
+        self.assertGreater(len(whole["buildings"]) - 8, len(home["buildings"]))
+        for x, y in ((506, 622), (995, 579), (1117, 1329)):
+            self.assertTrue([b for b in halls if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"]])
+        # What was here is gone in reality.
+        self.assertFalse([b for b in whole["buildings"] if b["x"] <= 748 < b["x"] + b["w"] and b["y"] <= 646 < b["y"] + b["h"]])
+        for b in halls:
+            self.assertFalse([t for t in whole["things"] if b["x"] <= t[1] <= b["x"] + b["w"] and b["y"] <= t[2] <= b["y"] + b["h"] + 1])
+
     def test_committed_map_is_up_to_date(self):
         self.assertEqual(self.committed, digest())
 
