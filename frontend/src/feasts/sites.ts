@@ -53,15 +53,15 @@ const LAYOUTS: Record<FeastName, readonly Row[]> = {
   knut: [...FIRE_STATION, ['fire', 142, 664.5]],
   easterFire: [...FIRE_STATION, ['fire', 142, 664.5]],
   may: [...FAIRGROUND, ['maypole', 343, 666]],
-  barbecue: [...FIRE_STATION, ['castle', 142.6, 665]],
+  barbecue: [...FIRE_STATION, ['castle', 142, 665]],
   summer: [...FAIRGROUND, ['castle', 344.5, 667]],
   christmas: [
-    ['drinks', 845, 818.6],
+    ['drinks', 845.4, 818.6],
     ['sweets', 853.5, 818],
     ['grill', 861, 817],
-    ['band', 836.3, 820.6],
-    ['table', 820.3, 821.5],
-    ['table', 827.3, 821.5],
+    ['band', 837.7, 820.6],
+    ['table', 820.2, 822],
+    ['table', 828.5, 822],
     ['fir', 849.4, 816.6],
     ['fir', 829.6, 818.6],
     ['lights', 823.8, 818.7, 13],
@@ -138,6 +138,8 @@ export type Doing = 'sit' | 'queue' | 'watch' | 'dance' | 'chat' | 'hop'
 export interface Post extends Seat {
   doing: Doing
   to: Seat
+  /** Where the row of a seat ends. */
+  aisle?: number
   /** Only children use it. */
   kids?: true
 }
@@ -157,6 +159,7 @@ export function postsOf(piece: Piece): Post[] {
         ...seatsOf(piece).map((seat): Post => ({
           ...seat,
           doing: 'sit',
+          aisle: x + 34,
           to: { x: seat.x, y: y + 10 },
         })),
         at('chat', 36, -8, 0, -8),

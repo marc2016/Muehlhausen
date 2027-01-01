@@ -2829,6 +2829,10 @@ body:has(.play-ask:not([hidden])) .notice {
   line-height: 1.35;
 }
 
+.poster h2.long {
+  font-size: calc(var(--wide) * 0.057);
+}
+
 .poster canvas {
   width: 100%;
   image-rendering: pixelated;
@@ -2842,9 +2846,17 @@ body:has(.play-ask:not([hidden])) .notice {
 
 .poster strong {
   font-weight: normal;
+  white-space: pre-line;
+}
+
+.poster-acts {
+  display: flex;
+  gap: 12px;
 }
 
 .poster-over button {
+  flex: 1 1 0;
+  white-space: nowrap;
   min-height: 44px;
   padding: 8px 14px;
   font: inherit;

@@ -55,8 +55,7 @@ export const FEASTS: readonly Feast[] = [
     place: 'an der Feuerwehr',
     site: 'fireStation',
     word: 'KNUT',
-    invites:
-      'Die Feuerwehr verbrennt die alten Weihnachtsbäume. Dazu gibt es Bratwurst und Kinderpunsch.',
+    invites: 'Die alten Weihnachtsbäume brennen! Mit Bratwurst und Punsch.',
     day: (year) => saturday(year, 1, 2),
     days: 1,
     open: 16,
@@ -88,11 +87,11 @@ export const FEASTS: readonly Feast[] = [
   },
   {
     name: 'barbecue',
-    title: 'Grillfest der Feuerwehr',
+    title: 'Grillfest',
     place: 'an der Feuerwehr',
     site: 'fireStation',
-    word: 'GRILLEN',
-    invites: 'Bratwurst, Pommes, kühle Getränke und eine Hüpfburg.',
+    word: 'GRILL',
+    invites: 'Bratwurst, kühle Getränke und eine Hüpfburg.',
     day: (year) => saturday(year, 6, 3),
     days: 1,
     open: 14,
@@ -103,7 +102,7 @@ export const FEASTS: readonly Feast[] = [
     title: 'Sommerfest',
     place: 'auf dem Platz Zum Osterfeld',
     site: 'fairground',
-    word: 'SOMMER',
+    word: 'FEST',
     invites: 'Zwei Tage Musik, Hüpfburg, Gegrilltes und Süßes.',
     day: (year) => saturday(year, 8, 2),
     days: 2,
@@ -113,11 +112,10 @@ export const FEASTS: readonly Feast[] = [
   {
     name: 'christmas',
     title: 'Weihnachtsfeier',
-    place: 'am Mühlbach, beim Weihnachtsbaum',
+    place: 'am Mühlbach',
     site: 'stream',
     word: 'ADVENT',
-    invites:
-      'Buden mit Lichtern, Lebkuchen, Kinderpunsch und Weihnachtslieder.',
+    invites: 'Buden mit Lichtern, Kinderpunsch und Weihnachtslieder.',
     // On the third weekend of Advent.
     day: (year) => fourthAdvent(year) - 8 * DAY,
     days: 2,
@@ -180,22 +178,21 @@ export function shortDate(from: number): string {
   return `${day.getUTCDate()}.${day.getUTCMonth() + 1}`
 }
 
-/** The days and hours in words, such as `Samstag, 9. Januar, 16 bis 21 Uhr`. */
+/** When it is in words: the days, such as `Samstag, 9. Januar`, and the hours. */
 export function dateOf({
-  feast,
+  feast: { days, open, close },
   from,
-}: Pick<Occasion, 'feast' | 'from'>): string {
-  const on = (at: number) =>
-      new Date(at).toLocaleDateString('de-DE', {
-        timeZone: 'UTC',
-        day: 'numeric',
-        month: 'long',
-      }),
-    named = (at: number) => WEEKDAYS[new Date(at).getUTCDay()],
-    last = from + (feast.days - 1) * DAY,
-    days =
-      feast.days > 1
-        ? `${named(from)} und ${named(last)}, ${on(from)} und ${on(last)}`
-        : `${named(from)}, ${on(from)}`
-  return `${days}, ${feast.open} bis ${feast.close} Uhr`
+}: Pick<Occasion, 'feast' | 'from'>): [days: string, hours: string] {
+  const first = new Date(from),
+    day = first.getUTCDate(),
+    month = first.toLocaleDateString('de-DE', {
+      timeZone: 'UTC',
+      month: 'long',
+    })
+  return [
+    days > 1
+      ? `${day}. und ${day + 1}. ${month}`
+      : `${WEEKDAYS[first.getUTCDay()]}, ${day}. ${month}`,
+    `${open} bis ${close} Uhr`,
+  ]
 }

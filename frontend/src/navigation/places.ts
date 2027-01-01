@@ -20,6 +20,7 @@ export type PlaceKind =
   | 'beer'
   | 'station'
   | 'sled'
+  | 'feast'
 
 /** A place worth going to, in units. */
 export interface Place {
@@ -127,6 +128,19 @@ const SIGNS: Record<
   PlaceKind | Exclude<RideKind, 'car' | 'bike'>,
   [colour: string, rows: string[]]
 > = {
+  feast: [
+    '#d23c6a',
+    [
+      '#.......',
+      '###.....',
+      '#####...',
+      '#######.',
+      '#####...',
+      '###.....',
+      '#.......',
+      '#.......',
+    ],
+  ],
   shop: [
     '#b8372a',
     [

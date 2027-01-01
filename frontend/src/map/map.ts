@@ -105,7 +105,13 @@ import {
   stationHouse,
   stationSign,
 } from './station'
-import { posterPlaces, postersIn, readable, withPoster } from './posters'
+import {
+  type Notice,
+  posterPlaces,
+  postersIn,
+  readable,
+  withPoster,
+} from './posters'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 import { YARD } from './yards'
 import { isMovable } from '../vehicles/wares'
@@ -512,6 +518,10 @@ export class GameMap {
   /** What is to hang there as soon as nobody looks. */
   private postersDue?: Map<string, string>
   private posterRound = 0
+  /** The dates of the feasts on their posters. */
+  private readonly dates = new Map<string, string>()
+  /** The feast that is announced now. */
+  private notice?: Notice
   private posterPlaces?: readonly Point[]
   /** Does something stand here that forklifts move? */
   cargo?: (x: number, y: number) => boolean
@@ -2452,8 +2462,12 @@ export class GameMap {
   }
   /** The poster on the street lamp at this place, if it carries one. */
   posterAt(x: number, y: number): string | undefined {
-    this.posters ??= postersIn(this.season, this.postered, this.posterRound)
+    this.posters ??= this.hung()
     return this.posters.get(`${x},${y}`)
+  }
+  private hung() {
+    const { season, postered, posterRound, notice } = this
+    return postersIn(season, postered, posterRound, notice?.name)
   }
   /** The places of the lamps with a poster, in metres. */
   private get postered() {
@@ -2465,12 +2479,18 @@ export class GameMap {
       name = at && this.posterAt(...at)
     return at && name ? { name, x: at[0], y: at[1] } : undefined
   }
-  /** Hangs up the posters of a round, each of them only once nobody sees its lamp. */
-  turnPosters(round: number, seen: (x: number, y: number) => boolean) {
-    if (round !== this.posterRound) {
+  /** Hangs up the posters of a round and of a feast, each of them only once nobody sees its lamp. */
+  turnPosters(
+    round: number,
+    seen: (x: number, y: number) => boolean,
+    notice?: Notice,
+  ) {
+    if (round !== this.posterRound || notice?.name !== this.notice?.name) {
       this.posterRound = round
-      if (this.posters)
-        this.postersDue = postersIn(this.season, this.postered, round)
+      // The date of the last one is still needed where its poster hangs.
+      this.dates.set(notice?.name ?? '', notice?.date ?? '')
+      this.notice = notice
+      if (this.posters) this.postersDue = this.hung()
     }
     const due = this.postersDue
     if (!due || !this.posters) return
@@ -2986,6 +3006,7 @@ export class GameMap {
             poster,
             sn,
             this.advent ? festiveLamp : undefined,
+            this.dates.get(poster),
           )
         return this.advent ? festiveLamp(c) : { c, dx: 6 }
       })

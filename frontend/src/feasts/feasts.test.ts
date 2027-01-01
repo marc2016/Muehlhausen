@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 
+import { footway } from '../map/footway'
 import { GameMap, M, type World } from '../map/map'
 import { png } from '../map/png'
 import { fits } from '../map/player'
@@ -12,18 +13,16 @@ import { FEAST_TUNES } from './tunes'
 
 const DAY = 864e5,
   world = JSON.parse(readFileSync('public/map/world.json', 'utf8')) as World,
-  village = () =>
-    new GameMap(
-      world,
-      {
-        land: new Uint8ClampedArray(0),
-        edges: png('public/map/edges.png'),
-        walks: png('public/map/walks.png').filter((_, i) => i % 4 === 0),
-        heights: new Uint8ClampedArray(0),
-      },
-      'sommer',
-    ),
-  map = village(),
+  map = new GameMap(
+    world,
+    {
+      land: new Uint8ClampedArray(0),
+      edges: png('public/map/edges.png'),
+      walks: png('public/map/walks.png').filter((_, i) => i % 4 === 0),
+      heights: new Uint8ClampedArray(0),
+    },
+    'sommer',
+  ),
   on = (time: string) => feastAt(new Date(`${time}Z`)),
   day = (name: FeastName, year: number) =>
     new Date(FEASTS.find((f) => f.name === name)!.day(year))
@@ -75,12 +74,14 @@ test('announces a feast, puts it up, opens it and takes it down', () => {
 })
 
 test('says the date in words', () => {
-  expect(dateOf(on('2027-01-05T12:00')!)).toBe(
-    'Samstag, 9. Januar, 16 bis 21 Uhr',
-  )
-  expect(dateOf(on('2027-08-10T12:00')!)).toBe(
-    'Samstag und Sonntag, 14. August und 15. August, 14 bis 22 Uhr',
-  )
+  expect(dateOf(on('2027-01-05T12:00')!)).toEqual([
+    'Samstag, 9. Januar',
+    '16 bis 21 Uhr',
+  ])
+  expect(dateOf(on('2027-08-10T12:00')!)).toEqual([
+    '14. und 15. August',
+    '14 bis 22 Uhr',
+  ])
 })
 
 test.each(FEASTS.map(({ name }) => name))(
@@ -95,17 +96,24 @@ test.each(FEASTS.map(({ name }) => name))(
               map.blocked(x, y),
               `${piece.kind} at ${x / M}, ${y / M}`,
             ).toBe(false)
-    const full = village()
-    full.setStands(pieces.flatMap(solidsOf), pieces.flatMap(seatsOf))
+    map.setStands(pieces.flatMap(solidsOf), pieces.flatMap(seatsOf))
     for (const post of pieces.flatMap(postsOf)) {
       const at = post.doing === 'sit' ? behind(post) : post
       expect(
-        fits(full, at.x, at.y),
+        fits(map, at.x, at.y),
         `${post.doing} at ${at.x / M}, ${at.y / M}`,
       ).toBe(true)
       // A seat lies where nobody can walk; see `bench.ts`.
-      if (post.doing === 'sit') expect(fits(full, post.x, post.y)).toBe(false)
+      if (post.doing === 'sit') expect(fits(map, post.x, post.y)).toBe(false)
     }
+    // Everybody gets everywhere on foot.
+    const gates = pieces.flatMap(postsOf).map((post) => Party.steps(post)[0])
+    for (const gate of gates)
+      expect(
+        footway(map, gates[0], [gate], 40_000),
+        `${gate.x / M}, ${gate.y / M}`,
+      ).not.toBeNull()
+    map.setStands([], [])
   },
 )
 
@@ -113,7 +121,8 @@ const all = { x: 0, y: 0, w: 1e5, h: 1e5 },
   far = { x: 0, y: 0 },
   free = () => false
 function party(time: string) {
-  const ground = village()
+  const ground = map
+  ground.setStands([], [])
   let seed = 7
   const it = new Party(
     ground,
@@ -182,4 +191,12 @@ test('the tunes keep their beats', () => {
     }
   for (const tune of Object.values(FEAST_TUNES))
     expect(notesOf(tune).long).toBeGreaterThan(10)
+})
+
+test('two days of a feast are in the same month', () => {
+  for (const { day, days } of FEASTS)
+    for (let year = 2026; year < 2060; year++)
+      expect(new Date(day(year)).getUTCDate() + days - 1).toBeLessThanOrEqual(
+        31,
+      )
 })

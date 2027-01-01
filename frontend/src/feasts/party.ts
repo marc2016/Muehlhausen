@@ -424,11 +424,18 @@ export class Party {
     this.map.setStands(pieces.flatMap(solidsOf), pieces.flatMap(seatsOf))
   }
 
-  /** Where one gets to on foot for a place. */
-  private static gate(post: Post): Spot {
-    if (post.doing === 'sit') return behind(post)
+  /** The last steps to a place, from where one gets to on foot. */
+  static steps(post: Post): Spot[] {
+    // Between the rows of benches, whose ends are in reach.
+    if (post.doing === 'sit')
+      return [{ ...behind(post), x: post.aisle! }, behind(post)]
     // The castle is entered from the front.
-    return post.doing === 'hop' ? { x: post.x, y: post.to.y - 10 } : post
+    return [post.doing === 'hop' ? { x: post.x, y: post.to.y - 10 } : post]
+  }
+  /** From one place to another. */
+  private way(from: Spot[], to: Spot[], tries: number): Spot[] | null {
+    const way = footway(this.map, from[0], [to[0]], tries)
+    return way && [...from.toReversed(), ...way, ...to]
   }
 
   private free(man: Spot, kid: boolean): Post[] {
@@ -463,7 +470,7 @@ export class Party {
           hold,
         )
       guest.food = this.bite(child)
-      const way = door && footway(map, door, [Party.gate(post)], SEARCH * 3)
+      const way = door && this.way([door], Party.steps(post), SEARCH * 3)
       if (way) {
         ;[guest.x, guest.y] = [way[0].x, way[0].y]
         guest.go(post, way, i * LATER)
@@ -495,25 +502,27 @@ export class Party {
     const door = this.nearestDoor()
     this.guests.forEach((guest, i) => {
       if (guest.leaves) return
-      const from = guest.post ? Party.gate(guest.post) : guest,
-        way = door && footway(this.map, from, [door], SEARCH * 3)
-      if (way) guest.go(null, [from, ...way], i * LATER * 0.5)
+      const from = guest.post ? Party.steps(guest.post) : [guest],
+        way = door && this.way(from, [door], SEARCH * 3)
+      if (way) guest.go(null, way, i * LATER * 0.5)
       else guest.gone = true
     })
   }
 
   /** Guests change their places and talk. */
   private entertain(seconds: number, man: Spot, feast: FeastName) {
-    const { guests, sellers, random, map } = this,
+    const { guests, sellers, random } = this,
       // One way in each picture is enough.
       bored = guests.find((guest) => guest.bored)
     if (bored) {
       const free = this.free(man, bored.child),
         post = free.length ? pick(free, random) : null,
-        from = bored.post && Party.gate(bored.post),
-        way = post && from && footway(map, from, [Party.gate(post)], SEARCH)
+        way =
+          post &&
+          bored.post &&
+          this.way(Party.steps(bored.post), Party.steps(post), SEARCH)
       if (post && way) {
-        bored.go(post, [from, ...way])
+        bored.go(post, way)
         if (random() < 0.5) bored.food = this.bite(bored.child)
       } else bored.remain()
     }

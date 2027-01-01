@@ -132,7 +132,7 @@ import { Tools } from './marks/tools'
 import { pile } from './marks/look'
 import { Resident, Residents } from './map/residents'
 import { Reveller, Revellers } from './map/revellers'
-import { feastAt, type Occasion } from './feasts/feasts'
+import { feastAt, type Occasion, shortDate } from './feasts/feasts'
 import { Guest as FeastGuest, Party } from './feasts/party'
 import { announce, feastTasks, visit } from './feasts/telling'
 import { type Heap, lying, ROLLED, type Stroke, strokesOf } from './map/slabs'
@@ -152,7 +152,7 @@ import { Pastime } from './map/pastime'
 import { bookAt, resting, snoring } from './map/pastimeArt'
 import { pose } from './map/poses'
 import { ROUND } from './map/posters'
-import { showPoster } from './map/posterview'
+import { showFeast, showPoster } from './map/posterview'
 import { depthAt, SLOW, sunkOf, swimmer } from './map/swim'
 import {
   drawStrike,
@@ -938,6 +938,12 @@ export class MapScene extends Scene {
     this.map.turnPosters(
       Math.floor(this.clock.real() / ROUND),
       (x, y) => outside(this.view, { x, y }) < SEEN,
+      this.occasion
+        ? {
+            name: this.occasion.feast.name,
+            date: shortDate(this.occasion.from),
+          }
+        : undefined,
     )
     this.football = this.playFootball()
     this.snowballs = this.playSnowballs()
@@ -2373,9 +2379,7 @@ export class MapScene extends Scene {
     this.moment = this.clock.moment()
     this.life.day = this.today()
     this.occasion = feastAt(this.clock.now())
-    announce(this.occasion, (at) =>
-      this.navigation.start(at.feast.title, Party.at(at)),
-    )
+    announce(this.occasion, (at) => this.leadTo(at))
     const { season, advent, thaw, greeting, time } = this.moment
     this.meant = this.forecast()
     this.hud!.day(SEASONS[season].n, time, greeting)
@@ -3220,7 +3224,11 @@ export class MapScene extends Scene {
         button: free(),
         run: () => {
           this.closePoster?.()
-          this.closePoster = showPoster(poster.name)
+          const { occasion } = this
+          this.closePoster =
+            poster.name === occasion?.feast.name
+              ? showFeast(occasion, () => this.leadTo(occasion))
+              : showPoster(poster.name)
         },
       })
     if (free() !== 'B' && this.flower)
@@ -4134,6 +4142,11 @@ export class MapScene extends Scene {
     return this.before(this.map.cocoaHut, 2.6)
   }
 
+  /** Shows the way to a feast. */
+  private leadTo(occasion: Occasion) {
+    this.navigation.start(occasion.feast.title, Party.at(occasion))
+  }
+
   /** The poster that the player can have a look at. */
   private get legible() {
     const { fleet, man } = this
@@ -5008,12 +5021,22 @@ export class MapScene extends Scene {
     }
   }
 
-  /** The points of interest; the Christmas tree is one in its season. */
+  /** The points of interest; the Christmas tree is one in its season, and so is a feast. */
   private allPlaces() {
-    const { advent } = this.map
+    const { advent } = this.map,
+      { occasion } = this
     if (this.places?.advent !== advent)
       this.places = { advent, list: placesOf(this.map) }
-    return this.places.list
+    return occasion?.built
+      ? [
+          {
+            name: occasion.feast.title,
+            kind: 'feast' as const,
+            ...Party.at(occasion),
+          },
+          ...this.places.list,
+        ]
+      : this.places.list
   }
 
   /** All vehicles in the village but the player's own. */
