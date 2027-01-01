@@ -1,3 +1,4 @@
+import { FARMS } from '../farm/harvest'
 import { doorsOf } from '../map/houses'
 import { type GameMap, M } from '../map/map'
 import { hasRace, RACE_AT } from '../toys/toys'
@@ -90,6 +91,10 @@ export function placesOf(map: GameMap): Place[] {
       add('bus', `Haltestelle ${more}`, x, y + 1)
     else if (THINGS[kind]) add(...THINGS[kind], x, y + 1)
   }
+  // The first one has its sign on the map; the village in the tests has no farms.
+  for (const [name, x, y] of FARMS.slice(1))
+    if (world.things.some(([kind]) => kind === 'farm_sign'))
+      add('farm', name, x, y)
   for (const [sport, x, y] of world.pitches ?? [])
     if (PITCHES[sport]) add('sport', PITCHES[sport], x, y)
   // The race is only where the Mühlbach is.

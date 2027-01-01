@@ -430,11 +430,11 @@ export class Play {
   }
 
   /** Counts a job that was done with a vehicle and returns what it pays. */
-  worked(trade: string): number {
-    const coins = PAY.jobs[trade] ?? 0
+  worked(trade: string, times = 1): number {
+    const coins = (PAY.jobs[trade] ?? 0) * times
     if (coins) {
       const jobs = (this.game.jobs ??= {})
-      jobs[trade] = (jobs[trade] ?? 0) + 1
+      jobs[trade] = (jobs[trade] ?? 0) + times
       this.keep()
       sound.effect('thanks')
       this.panel.refresh()

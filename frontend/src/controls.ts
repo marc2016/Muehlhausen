@@ -8,7 +8,14 @@ export type Keys = Types.Input.Keyboard.CursorKeys &
   Record<string, { isDown: boolean }>
 
 /** What is held on the controller of touch screens. */
-export const held = { x: 0, y: 0, gas: false, brake: false, a: false }
+export const held = {
+  x: 0,
+  y: 0,
+  gas: false,
+  brake: false,
+  use: false,
+  a: false,
+}
 
 /** Less than this is no walking, as in `walk`. */
 export const moves = (x: number, y: number) => Math.hypot(x, y) >= 0.15
@@ -45,6 +52,10 @@ export function wheelOf(keys: Keys): Wheel | undefined {
   // Adding 0 turns -0 into 0.
   return turn || back ? { turn, gas: 0 - back } : undefined
 }
+
+/** On touch screens the pedals drive motor vehicles; only keys do without them. */
+export const needsPedals = (keys: Keys) =>
+  matchMedia('(pointer: coarse)').matches && !pressed(keys).some(Boolean)
 
 /** The direction from the keys, the joystick or the finger; at most 1 long. */
 export function direction(

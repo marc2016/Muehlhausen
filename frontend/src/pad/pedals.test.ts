@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { BICYCLE } from '../vehicles/bicycle'
 import { CAR } from '../vehicles/car'
 import { drive, type Ground, type Motion } from '../vehicles/drive'
-import { pedals } from './pedals'
+import { pedals, roll } from './pedals'
 
 const open: Ground = { blocked: () => false, road: () => true }
 
@@ -73,4 +73,37 @@ test('the brake stops a bicycle without turning it around', () => {
   go(bicycle, BICYCLE, [-1, 0], 'brake', 2)
   expect(bicycle.speed).toBe(0)
   expect(bicycle.angle).toBeCloseTo(0)
+})
+
+function rolls(at: Motion, stick: [number, number], seconds: number) {
+  for (let i = 0; i < seconds * 60; i++)
+    drive(open, at, CAR, 0, 0, 1 / 60, undefined, roll(at, ...stick))
+}
+
+test('the joystick alone does not start a car, wherever it points', () => {
+  for (const stick of [
+    [1, 0],
+    [-1, 0],
+    [0, 1],
+  ] as [number, number][]) {
+    const car = start()
+    rolls(car, stick, 2)
+    expect(car).toEqual(start())
+  }
+})
+
+test('a rolling car still steers to where the joystick points', () => {
+  const car = { ...start(0), speed: CAR.speed }
+  rolls(car, [0, 1], 1)
+  expect(car.angle).toBeGreaterThan(0.5)
+  expect(car.angle).toBeLessThan(Math.PI / 2 + 0.1)
+  rolls(car, [-1, 0], 9)
+  expect(car.speed).toBe(0)
+})
+
+test('rolling backwards the rear turns to where the joystick points', () => {
+  const car = { ...start(0), speed: -60 }
+  rolls(car, [0, 1], 0.5)
+  expect(car.y).toBeGreaterThan(0)
+  expect(car.angle).toBeLessThan(0)
 })

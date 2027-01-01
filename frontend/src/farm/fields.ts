@@ -1,3 +1,4 @@
+import type { SeasonName } from '../map/art'
 import type { GameMap } from '../map/map'
 import { type Motion, place, wrap } from '../vehicles/drive'
 
@@ -25,8 +26,22 @@ export const SOILS = [
   'sown',
   'stubble',
   'mown',
+  'green',
+  'tall',
+  'ripe',
+  'corn',
+  'beets',
 ] as const
 export type Soil = (typeof SOILS)[number]
+/** What grows out of the seed; the others are bare. */
+export const isCrop = (soil: Soil) =>
+  soil === 'sown' || isGrowing(soil) || isRipe(soil)
+const isGrowing = (soil: Soil) => soil === 'green' || soil === 'tall'
+const isRipe = (soil: Soil) =>
+  soil === 'ripe' || soil === 'corn' || soil === 'beets'
+/** What can be brought to a farm; all games number it in the same way. */
+export const CROPS = ['grain', 'maize', 'beets', 'grass', 'straw'] as const
+export type Crop = (typeof CROPS)[number]
 /** What lies on it. */
 export const COVERS = [
   'none',
@@ -58,6 +73,24 @@ const LEAP = 60
 
 const FARMLAND = ['wheat', 'maize', 'beet', 'furrow'],
   GRASS = ['grass', 'meadow']
+export const isFarmland = (land: string) => FARMLAND.includes(land)
+
+/** What grows by itself on the map, and when it is ripe. */
+const WILD: Partial<Record<string, readonly SeasonName[]>> = {
+  wheat: ['fruehling', 'sommer'],
+  maize: ['fruehling', 'sommer'],
+  beet: ['fruehling', 'sommer', 'herbst'],
+}
+export const ripens = (land: string, season: SeasonName) =>
+  !!WILD[land]?.includes(season)
+/** What the seed becomes on this land. */
+export const fruitOf = (land: string): Crop =>
+  land === 'maize' ? 'maize' : land === 'beet' ? 'beets' : 'grain'
+const RIPE: Partial<Record<Soil, Crop>> = {
+  ripe: 'grain',
+  corn: 'maize',
+  beets: 'beets',
+}
 
 /**
  * What the ground is after a machine went over it, or null if it does nothing
@@ -72,15 +105,17 @@ export function worked(
   const farm = FARMLAND.includes(land),
     grass = GRASS.includes(land),
     b = Math.abs(across),
-    standing = soil === 'none'
+    standing = soil === 'none',
+    // Crops that still grow are left alone.
+    growing = soil === 'sown' || isGrowing(soil)
   switch (job) {
     case 'plough':
-      return farm ? { soil: 'ploughed', cover: 'none' } : null
+      return farm && !growing ? { soil: 'ploughed', cover: 'none' } : null
     case 'harrow':
-      return farm ? { soil: 'fine', cover: 'none' } : null
+      return farm && !growing ? { soil: 'fine', cover: 'none' } : null
     case 'sow':
       // Not into crops that still stand.
-      return farm && (!standing || land === 'furrow')
+      return farm && !isCrop(soil) && (!standing || land === 'furrow')
         ? { soil: 'sown', cover: 'none' }
         : null
     case 'slurry':
@@ -99,15 +134,17 @@ export function worked(
         ? { soil, cover: 'none' }
         : null
     case 'reap':
-      return land === 'wheat' && standing
+      return soil === 'ripe' || (land === 'wheat' && standing)
         ? { soil: 'stubble', cover: b < 6 ? 'straw' : 'none' }
         : null
     case 'chop':
-      return (land === 'maize' || land === 'wheat') && standing
+      return soil === 'ripe' ||
+        soil === 'corn' ||
+        ((land === 'maize' || land === 'wheat') && standing)
         ? { soil: 'stubble', cover: 'none' }
         : null
     case 'lift':
-      return land === 'beet' && standing
+      return soil === 'beets' || (land === 'beet' && standing)
         ? { soil: 'fine', cover: 'none' }
         : null
     case 'spray':
@@ -132,6 +169,8 @@ export interface Bale {
   x: number
   y: number
   angle: number
+  /** Is it straw or hay? */
+  crop: 'straw' | 'grass'
 }
 
 /** A machine at work. */
@@ -140,12 +179,35 @@ export interface Working {
   job: Job
   along: number
   wide: number
+  /** Does this player work with it, not another one? */
+  own?: boolean
 }
 
-/** What the machines leave behind on the fields, until the game ends. */
+/** What a machine has just done. */
+export interface Done {
+  at: Motion
+  job: Job
+  /** So many squares it has changed. */
+  count: number
+  /** So many of them gave something, and what that was. */
+  picked: number
+  crop?: Crop
+}
+
+/** Knows squares of ground that were worked before, see `Plots`. */
+export interface Earlier {
+  /** Called before the ground at this place is looked at. */
+  fill(x: number, y: number): void
+  /** The own player has changed the soil here. */
+  worked(x: number, y: number, soil: Soil, row: number): void
+}
+
+/** What the machines leave behind on the fields. */
 export class Fields {
   readonly tiles = new Map<string, Tile>()
   readonly bales: Bale[] = []
+  earlier?: Earlier
+  season: SeasonName = 'sommer'
   private readonly map: Pick<GameMap, 'cover' | 'edge'>
   private before = new Map<Motion, [number, number, number]>()
   private readonly picked = new WeakMap<Motion, number>()
@@ -154,12 +216,13 @@ export class Fields {
     this.map = map
   }
 
-  /** Call it for every picture with all machines that are down. */
-  update(machines: Working[]) {
-    const before = this.before
+  /** Call it for every picture with all machines that are down. Returns what each has done. */
+  update(machines: Working[]): Done[] {
+    const before = this.before,
+      all: Done[] = []
     this.before = new Map()
     for (const machine of machines) {
-      const { at, along, wide, job } = machine,
+      const { at, along, wide, job, own } = machine,
         [x, y] = place(at, along, 0),
         last = before.get(at)
       this.before.set(at, [x, y, at.angle])
@@ -173,7 +236,7 @@ export class Fields {
         if (way < CELL / 2) this.before.set(at, last)
         continue
       }
-      let count = 0
+      const done: Done = { at, job, count: 0, picked: 0 }
       // In a curve the outer end goes further than the middle.
       const half = wide / 2,
         turn = wrap(at.angle - last[2]),
@@ -184,24 +247,25 @@ export class Fields {
           c = Math.cos(angle),
           s = Math.sin(angle)
         for (let b = -half; b <= half; b += CELL * 0.6) {
-          if (
-            this.touch(
-              job,
-              last[0] + dx * part - s * b,
-              last[1] + dy * part + c * b,
-              b,
-              angle,
-            )
+          this.touch(
+            done,
+            last[0] + dx * part - s * b,
+            last[1] + dy * part + c * b,
+            b,
+            angle,
+            own,
           )
-            count++
         }
       }
-      if (job === 'bale') this.press(at, count)
+      if (job === 'bale') this.press(at, done.count, done.crop === 'grass')
+      if (done.count) all.push(done)
     }
+    return all
   }
 
   /** The state of the ground at a place, in units. */
   at(x: number, y: number): Spot {
+    this.earlier?.fill(x, y)
     const tile = this.tiles.get(key(x, y)),
       i = index(x, y)
     return tile
@@ -230,16 +294,67 @@ export class Fields {
     }
   }
 
-  private touch(job: Job, x: number, y: number, b: number, angle: number) {
-    const spot = this.at(x, y),
-      next = worked(job, spot, this.map.cover(x, y), b)
-    if (!next || (next.soil === spot.soil && next.cover === spot.cover))
-      return false
-    // Roads, paths and water stay as they are.
+  /** Is this the open ground of a field? Roads, paths and water stay as they are. */
+  open(x: number, y: number) {
     for (const k of [0, 1, 2, 3]) if (this.map.edge(k, x, y) < 2) return false
-    const name = key(x, y),
-      i = index(x, y),
-      row = Math.round((angle / Math.PI) * ROWS + ROWS * 4) % ROWS
+    return true
+  }
+
+  /** Changes the ground at a place without a machine. */
+  set(x: number, y: number, soil: Soil, row?: number) {
+    const tile = this.tile(x, y),
+      i = index(x, y)
+    tile.soil[i] = SOILS.indexOf(soil)
+    if (row !== undefined) tile.soilRows[i] = row
+    tile.cover[i] = 0
+    spoil(tile, i)
+  }
+
+  private touch(
+    done: Done,
+    x: number,
+    y: number,
+    b: number,
+    angle: number,
+    own?: boolean,
+  ) {
+    const spot = this.at(x, y),
+      land = this.map.cover(x, y),
+      next = worked(done.job, spot, land, b)
+    if (!next || (next.soil === spot.soil && next.cover === spot.cover)) return
+    if (!this.open(x, y)) return
+    const i = index(x, y),
+      row = Math.round((angle / Math.PI) * ROWS + ROWS * 4) % ROWS,
+      tile = this.tile(x, y)
+    if (next.soil !== spot.soil) {
+      tile.soil[i] = SOILS.indexOf(next.soil)
+      tile.soilRows[i] = row
+      if (own) this.earlier?.worked(x, y, next.soil, row)
+    }
+    if (next.cover !== spot.cover) {
+      tile.cover[i] = COVERS.indexOf(next.cover)
+      tile.coverRows[i] = row
+    }
+    spoil(tile, i)
+    done.count++
+    const crop = this.yields(done.job, spot, land)
+    if (!crop) return
+    done.picked++
+    done.crop = crop
+  }
+
+  /** What a machine gets from the ground. */
+  private yields(job: Job, { soil, cover }: Spot, land: string) {
+    if (job === 'gather' || job === 'bale')
+      return cover === 'straw' ? 'straw' : 'grass'
+    if (job !== 'reap' && job !== 'chop' && job !== 'lift') return undefined
+    return soil === 'none' && ripens(land, this.season)
+      ? fruitOf(land)
+      : RIPE[soil]
+  }
+
+  private tile(x: number, y: number): Tile {
+    const name = key(x, y)
     let tile = this.tiles.get(name)
     if (!tile)
       this.tiles.set(
@@ -254,39 +369,35 @@ export class Fields {
           dirty: null,
         }),
       )
-    if (next.soil !== spot.soil) {
-      tile.soil[i] = SOILS.indexOf(next.soil)
-      tile.soilRows[i] = row
-    }
-    if (next.cover !== spot.cover) {
-      tile.cover[i] = COVERS.indexOf(next.cover)
-      tile.coverRows[i] = row
-    }
-    const u = i % N,
-      v = (i / N) | 0,
-      d = tile.dirty
-    tile.dirty = d
-      ? [
-          Math.min(d[0], u),
-          Math.min(d[1], v),
-          Math.max(d[2], u + 1),
-          Math.max(d[3], v + 1),
-        ]
-      : [u, v, u + 1, v + 1]
-    return true
+    return tile
   }
 
-  private press(at: Motion, count: number) {
+  private press(at: Motion, count: number, hay: boolean) {
     const sum = (this.picked.get(at) ?? 0) + count
     this.picked.set(at, sum % BALE)
     if (sum < BALE) return
     const [x, y] = place(at, -30, 0)
-    this.bales.push({ x, y, angle: at.angle })
+    this.bales.push({ x, y, angle: at.angle, crop: hay ? 'grass' : 'straw' })
     if (this.bales.length > MOST_BALES) this.bales.shift()
   }
 }
 
-const key = (x: number, y: number) =>
+/** This square of the tile has to be drawn again. */
+function spoil(tile: Tile, i: number) {
+  const u = i % N,
+    v = (i / N) | 0,
+    d = tile.dirty
+  tile.dirty = d
+    ? [
+        Math.min(d[0], u),
+        Math.min(d[1], v),
+        Math.max(d[2], u + 1),
+        Math.max(d[3], v + 1),
+      ]
+    : [u, v, u + 1, v + 1]
+}
+
+export const key = (x: number, y: number) =>
   `${Math.floor(x / TILE)},${Math.floor(y / TILE)}`
 const index = (x: number, y: number) =>
   (Math.floor(y / CELL) & (N - 1)) * N + (Math.floor(x / CELL) & (N - 1))
