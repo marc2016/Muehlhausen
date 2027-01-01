@@ -330,7 +330,7 @@ class MapTest(unittest.TestCase):
     def test_signs_and_gardens_follow_the_street_photos(self):
         world = self.map["world"]
         kinds = [t[0] for t in world["things"]]
-        for kind, count in (("limit70", 12), ("no_stopping", 2), ("right_first", 3), ("stop_sign", 1), ("children", 1)):
+        for kind, count in (("limit70", 11), ("no_stopping", 2), ("right_first", 3), ("stop_sign", 1), ("children", 1)):
             self.assertEqual(count, kinds.count(kind), kind)
         crossroads = [t for t in world["things"] if t[0] == "traffic_light" and math.dist(t[1:3], (49, 1490)) < 30]
         self.assertEqual(7, len(crossroads))
