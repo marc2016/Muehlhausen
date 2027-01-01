@@ -30,6 +30,7 @@ import { FARM, type FarmLook, farmBuilding } from './farm'
 import { species } from './foliage'
 import { reduce } from './reduce'
 import {
+  wintry,
   mk,
   raw,
   put,
@@ -271,6 +272,12 @@ export interface MapImages {
   walks: Uint8ClampedArray
   heights: Uint8ClampedArray
 }
+/** What a field looks like in winter without snow: young grain, or bare earth. */
+export const fallow = (crop: string) =>
+  crop === 'wheat'
+    ? ['#7f9a4a', '#93ad58', '#6a5a3c']
+    : ['#84684a', '#957858', '#6b5238']
+
 export const CROPS: Record<string, string[]> = {
   wheat: ['#dcb045', '#efcb62', '#b88a30'],
   maize: ['#4f8f36', '#78b548', '#39702c'],
@@ -397,6 +404,8 @@ export class GameMap {
   season: SeasonName = 'sommer'
   /** Christmas lights on houses and firs, and a tree in the village. */
   advent = false
+  /** The snow melts, and only some of it still lies on the grass. */
+  thaw = false
   /** Light in the windows. */
   private night = false
   private litHouses = false
@@ -441,6 +450,7 @@ export class GameMap {
     images: MapImages,
     season: SeasonName = 'sommer',
     advent = false,
+    thaw = false,
   ) {
     this.world = world
     this.through = world.rails.slice(0, 2)
@@ -681,11 +691,12 @@ export class GameMap {
         const base = Math.max(piece.from[1], piece.to[1])
         add({ wall: piece, base }, base / M)
       }
-    this.setSeason(season, advent)
+    this.setSeason(season, advent, thaw)
   }
-  setSeason(s: SeasonName, advent = this.advent) {
+  setSeason(s: SeasonName, advent = this.advent, thaw = false) {
     this.season = s
     this.advent = advent
+    this.thaw = thaw
     this.posters = undefined
     this.sprites = new Map()
     this.small = new Map()
@@ -1007,11 +1018,13 @@ export class GameMap {
       id = g.createImageData(n, n),
       D = id.data,
       S = SEASONS[this.season],
-      win = this.season === 'winter'
+      win = this.season === 'winter',
+      bare = this.season === 'kahl'
     c.w = c.h = span
     g.scale(2 / coarse, 2 / coarse)
     const list = (a: string[]) => a.map(rgb),
       G = list(S.g),
+      patch = list(SEASONS.winter.g),
       P = list(S.path)
     const wa = list(
         win
@@ -1033,9 +1046,11 @@ export class GameMap {
       damp = list(
         win
           ? ['#cddcec', '#b9cbe0', '#e6eef7']
-          : this.season === 'herbst'
-            ? ['#7f8a3a', '#626d2e', '#a5a84c']
-            : ['#3f8f3c', '#2d6d35', '#6cb84a'],
+          : bare
+            ? ['#8d8660', '#777050', '#a8a079']
+            : this.season === 'herbst'
+              ? ['#7f8a3a', '#626d2e', '#a5a84c']
+              : ['#3f8f3c', '#2d6d35', '#6cb84a'],
       ),
       bank = list(
         win
@@ -1066,6 +1081,7 @@ export class GameMap {
             sommer: ['#3f7f34', '#498a39', '#5b9d43', '#2f652b'],
             herbst: ['#8a7434', '#98803a', '#b5953f', '#6a5828'],
             winter: [],
+            kahl: ['#7d6a45', '#8a764f', '#9c8860', '#5f5036'],
           }[this.season],
         )
     const crops: Record<string, Rgb[]> = {}
@@ -1073,9 +1089,11 @@ export class GameMap {
       crops[k] = list(
         win
           ? ['#dfeaf6', '#fbfdff', '#c3d2e4']
-          : this.season === 'herbst' && k !== 'beet'
-            ? ['#b08a4e', '#c6a05f', '#916f3d']
-            : CROPS[k],
+          : bare
+            ? fallow(k)
+            : this.season === 'herbst' && k !== 'beet'
+              ? ['#b08a4e', '#c6a05f', '#916f3d']
+              : CROPS[k],
       )
     const rails = this.near(this.world.rails, ox, oy, span, span, 30),
       main = this.near(this.world.mainRoads, ox, oy, span, span, 60),
@@ -1187,7 +1205,8 @@ export class GameMap {
           Math.max(y0, y1) * M + 60 > oy,
       ),
       frozen =
-        win && this.lakes.some((l) => meets(l, ox, oy, ox + span, oy + span))
+        (win || bare) &&
+        this.lakes.some((l) => meets(l, ox, oy, ox + span, oy + span))
     const W2 = this.W * 2,
       H2 = this.H * 2
     let ca = 0,
@@ -1246,7 +1265,7 @@ export class GameMap {
               x < a + wide &&
               y >= b &&
               y < b + long &&
-              !(win && w < -6)
+              !((win || bare) && w < -6)
             )
               k = rampAt(X - a * 2, Y - b * 2, wide * 2, -w, win)
         for (const deck of platforms) k = platformAt(deck, x, y, win) ?? k
@@ -1453,7 +1472,7 @@ export class GameMap {
                 u = (X + ((Y / 22) | 0) * 9) % 20,
                 d = Math.hypot(u - 7, m - 10)
               k =
-                !win && d < 6.5 + hash(u, m, 9) * 1.5
+                !win && !bare && d < 6.5 + hash(u, m, 9) * 1.5
                   ? u === 7 || Math.abs(Math.abs(u - 7) - Math.abs(m - 10)) < 1
                     ? c[1]
                     : m < 9 && h > 0.35
@@ -1469,7 +1488,7 @@ export class GameMap {
                 u = X % 9,
                 n = hash((X / 9) | 0, (Y / 7) | 0, 43),
                 m = (Y + ((n * 7) | 0)) % 7
-              if (v === 'maize' && !win) {
+              if (v === 'maize' && !win && !bare) {
                 const a = Math.abs(u - 4)
                 k =
                   a === 0
@@ -1559,7 +1578,7 @@ export class GameMap {
                       : c[0]
             // Beds of dark earth with crumbs, cut out of the lawn with a clean edge
             const t = v === 'grass' && !edge ? at(Ft) : 9
-            if (t < 0 && coarse > 1 && !win) {
+            if (t < 0 && coarse > 1 && !win && !bare) {
               // The flowers themselves are not shown from further away.
               const dot = hash((X / gap) | 0, (Y / gap) | 0, 139)
               k =
@@ -1612,7 +1631,8 @@ export class GameMap {
           }
           // The heights are dry and pale, the low ground is lush.
           if (!win && !crops[v] && !BARE.has(v))
-            high = at(Fz) * RISE - this.world.lowest - 20
+            // Faded grass would look like sand if it got much paler.
+            high = (at(Fz) * RISE - this.world.lowest - 20) * (bare ? 0.2 : 1)
           // Banks step down the slopes, in steep fields as strips between the rows. The ground
           // is bright at the upper edge of a bank and dark at its foot.
           const steep = at(Fg),
@@ -1628,11 +1648,11 @@ export class GameMap {
               room = sure * clear * at(Fv)
             if (below < room) {
               const t = below / room,
-                bare =
+                worn =
                   room > 11 && at(Fo) > 0.4 + hash(X >> 2, Y >> 2, 78) * 0.06,
                 lip = 0.12 + hash(X >> 1, 5, 79) * 0.12
               if (t < 0.08) k = green[2]
-              else if (bare && t > lip && t < 0.92) {
+              else if (worn && t > lip && t < 0.92) {
                 // Blocks of pale stone, with grass in some of the joints
                 const row = Math.floor((Y + noise(x, y, 20, 83) * 9) / 7),
                   u = X + row * 5 + ((hash(row, 1, 80) * 9) | 0),
@@ -1673,8 +1693,28 @@ export class GameMap {
             }
           }
         } else if (w >= 0 || light === 1) light = 1 + at(Fl) * 0.6
+        // In a thaw the last snow lies in patches, not on what people walk and drive on.
+        let white = win
+        if (
+          this.thaw &&
+          w >= 1 &&
+          r >= 2.4 &&
+          Math.min(e, s) >= 0 &&
+          rd >= 19 &&
+          at(Ft) > 1
+        ) {
+          const lies =
+            noise(x, y, 46, 200) * 0.72 +
+            noise(x, y, 11, 201) * 0.28 +
+            (h - 0.5) * 0.04
+          if (lies > 0.52) {
+            k = lies < 0.535 ? patch[3] : patch[h < 0.14 ? 1 : 2]
+            high = 0
+            white = true
+          }
+        }
         // Snow is nearly white already.
-        if (win && light > 1) light = 1 + (light - 1) * 0.25
+        if (white && light > 1) light = 1 + (light - 1) * 0.25
         const o = ((j / gap) * n + i / gap) * 4,
           pale = Math.max(0, Math.min(1, high / 45))
         // Shade is a little blue.
@@ -1766,7 +1806,7 @@ export class GameMap {
           continue
         const cover = this.cover(x, y),
           q =
-            cover === 'forest' && !win
+            cover === 'forest' && S.leaf
               ? ['', '', ...['#6fb04c', '#2f652b']]
               : S.g
         if (
@@ -2569,7 +2609,9 @@ export class GameMap {
     if (draw)
       return this.sprite(kind, () => {
         const [c, g] = mk(60, 72),
-          [w, h] = draw(g, SEASONS[this.season], sn),
+          // Pools stay covered all winter.
+          closed = sn || (wintry(this.season) && kind.startsWith('pool')),
+          [w, h] = draw(g, SEASONS[this.season], closed),
           [d, q] = mk(w, h)
         if (kind === 'planter' && this.advent) litPlanter(g)
         put(q, c, 0, 0)
@@ -2867,7 +2909,7 @@ export class GameMap {
 
   /** The middle of the counter where hot cocoa is sold, as long as the lake is frozen. */
   get cocoaHut(): { x: number; y: number } | null {
-    if (this.season !== 'winter' || !this.lakes.length) return null
+    if (!wintry(this.season) || !this.lakes.length) return null
     const hut = this.world.things.find(([kind]) => kind === 'boat_hut')
     return hut ? { x: hut[1] * M, y: hut[2] * M } : null
   }
@@ -2876,7 +2918,7 @@ export class GameMap {
     const b = this.world.buildings.find((one) => one.pizzeria)
     return b ? { x: b.x * M + doorsOf(b)[0], y: (b.y + b.h) * M } : null
   }
-  /** The top of the best slope for sledges, beside the board on the hill, in winter. */
+  /** The top of the best slope for sledges, beside the board on the hill, while snow lies. */
   get sledSlope(): { x: number; y: number } | null {
     if (this.season !== 'winter') return null
     const top = this.world.things.find(([kind]) => kind === 'summit')
@@ -2884,11 +2926,11 @@ export class GameMap {
   }
   /** Is there the ice of a lake that one can walk on? */
   ice(x: number, y: number) {
-    return this.season === 'winter' && this.lakes.length > 0 && this.lake(x, y)
+    return wintry(this.season) && this.lakes.length > 0 && this.lake(x, y)
   }
   /** Is there the open water of a lake, in which one can swim? */
   swimmable(x: number, y: number) {
-    return this.season !== 'winter' && this.lakes.length > 0 && this.lake(x, y)
+    return !wintry(this.season) && this.lakes.length > 0 && this.lake(x, y)
   }
   /** The same map for somebody who swims: the lake is not in the way. */
   readonly forSwimmers: GameMap = Object.create(this, {
@@ -2927,7 +2969,7 @@ export class GameMap {
   }
   /** The nearest place on land for someone below whom the ice has melted, or null. */
   ashore(x: number, y: number): { x: number; y: number } | null {
-    if (this.season === 'winter' || !this.lake(x, y)) return null
+    if (wintry(this.season) || !this.lake(x, y)) return null
     for (let far = M; far < 400 * M; far += 2 * M)
       for (let i = 0; i < 32; i++) {
         const a = x + Math.cos((i / 16) * Math.PI) * far,

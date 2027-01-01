@@ -1,6 +1,8 @@
 import { BlendModes, type GameObjects, type Scene, Textures } from 'phaser'
 
 import {
+  wintry,
+  ofYear,
   type Canvas,
   christmasTree,
   giebel,
@@ -9,7 +11,7 @@ import {
   raw,
   rgb,
   mix,
-  type SeasonName,
+  type YearSeason,
   streetLamp,
   tree,
   win,
@@ -45,7 +47,7 @@ const YARD = 14,
   ROAD = 64
 /** The mill wheel has as many pictures until it looks the same again. */
 const TURNS = 6
-const MEADOW: Record<SeasonName, PlantName[]> = {
+const MEADOW: Record<YearSeason, PlantName[]> = {
   fruehling: ['daisy', 'dandelion', 'grass', 'buttercup', 'grass'],
   sommer: ['clover', 'yarrow', 'buttercup', 'tallgrass', 'daisy', 'grass'],
   herbst: ['grass', 'yarrow', 'tallgrass', 'mushrooms'],
@@ -481,11 +483,10 @@ export class TitleVillage {
     const { season } = this.moment,
       top = this.base + YARD + ROAD,
       count = Math.round(
-        (this.width * (this.height - top)) /
-          (season === 'winter' ? 7000 : 2600),
+        (this.width * (this.height - top)) / (wintry(season) ? 7000 : 2600),
       )
     for (let i = 0; i < count; i++) {
-      const name = MEADOW[season][i % MEADOW[season].length],
+      const name = MEADOW[ofYear(season)][i % MEADOW[ofYear(season)].length],
         v = i % 4,
         x = hash(i, 21) * this.width,
         y = top + 12 + hash(i, 22) * (this.height - top - 12),
@@ -500,7 +501,7 @@ export class TitleVillage {
     }
     // Flowers in the front gardens
     for (let x = 30, i = 0; x < this.width; x += 74, i++) {
-      const name = i % 2 ? MEADOW[season][0] : 'bush'
+      const name = i % 2 ? MEADOW[ofYear(season)][0] : 'bush'
       this.stand(
         this.picture(`${name}${i % 4}`, () => plant(season, name, i % 4)),
         x + hash(i, 9) * 30,
@@ -565,7 +566,7 @@ export class TitleVillage {
     }
     for (let i = 0; i < birds; i++) {
       const name: BirdName =
-          this.season === 'winter' || i % 3 === 0 ? 'crow' : 'blackbird',
+          wintry(this.season) || i % 3 === 0 ? 'crow' : 'blackbird',
         image = this.put(this.wings(name, 'up'), 0, 0, D.hills + 0.5),
         b = { name, image, x: 0, y: 0, speed: 0, time: Math.random() * 9 }
       this.start(b, Math.random() * this.width)

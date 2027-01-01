@@ -1,4 +1,4 @@
-import type { Look, SeasonName } from './art'
+import { ofYear, type Look, type SeasonName, type YearSeason } from './art'
 
 type Clothes = Partial<Look>
 /** Takes away what somebody wears otherwise. */
@@ -8,7 +8,7 @@ const BARE: Clothes = { hat: undefined, scarf: undefined, apron: undefined }
  * What the passers-by wear, in the order of `PEOPLE`. Skin and hair stay, so that
  * everybody can be recognised all year.
  */
-const CLOTHES: Record<SeasonName, Clothes[]> = {
+const CLOTHES: Record<YearSeason, Clothes[]> = {
   fruehling: [
     { top: 'check', shirt: '#6f9a5a', hat: '#7a6a50' },
     { top: 'jacket', shirt: '#4f86c4', pants: '#4a5f8a' },
@@ -175,7 +175,7 @@ export function dressed(
   const key = `${season}${raincoat}`
   let look = looks.get(key)
   if (look) return look
-  look = { ...body, ...BARE, ...CLOTHES[season][who] }
+  look = { ...body, ...BARE, ...CLOTHES[ofYear(season)][who] }
   if (raincoat) {
     const [shirt, boots] = RAINCOATS[who]
     Object.assign(look, BARE, {

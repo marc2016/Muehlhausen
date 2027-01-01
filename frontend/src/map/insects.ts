@@ -1,4 +1,4 @@
-import type { SeasonName } from './art'
+import { ofYear, type SeasonName, type YearSeason } from './art'
 import { M } from './map'
 import type { View } from './life'
 
@@ -37,7 +37,7 @@ const WINGS = {
 } as const
 /** Which of them fly in a season; fireflies at night, the others by day. */
 const FLYING: Record<
-  SeasonName,
+  YearSeason,
   { wings: (keyof typeof WINGS)[]; share: Record<InsectName, number> }
 > = {
   fruehling: {
@@ -59,7 +59,7 @@ const FLYING: Record<
 }
 /** Dandelion seeds in spring and summer, leaves in autumn; snow falls elsewhere. */
 const DRIFT: Record<
-  SeasonName,
+  YearSeason,
   { count: number; colours: string[]; fall: number }
 > = {
   fruehling: { count: 10, colours: ['#ffffff', '#ffe0ea', '#f6b6cb'], fall: 5 },
@@ -101,7 +101,7 @@ export class Insects {
     man: Point,
     dark = false,
   ) {
-    const { share } = FLYING[season],
+    const { share } = FLYING[ofYear(season)],
       { insects } = this,
       flies = (name: InsectName) =>
         (name === 'firefly') === dark ? share[name] : 0
@@ -155,7 +155,7 @@ export class Insects {
       name,
       colours:
         name === 'butterfly'
-          ? WINGS[this.pick(FLYING[season].wings)]
+          ? WINGS[this.pick(FLYING[ofYear(season)].wings)]
           : name === 'bee'
             ? ['#f0b428', '#3a2a1c']
             : name === 'firefly'
@@ -208,7 +208,7 @@ export class Insects {
   }
 
   private drift(seconds: number, season: SeasonName, view: View) {
-    const { count, colours, fall } = DRIFT[season],
+    const { count, colours, fall } = DRIFT[ofYear(season)],
       { random } = this,
       // As many for the same area, whatever the size of the view
       wanted = Math.min(60, Math.round((count * view.w * view.h) / 80_000))

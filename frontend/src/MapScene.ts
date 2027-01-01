@@ -73,6 +73,7 @@ import type { Village } from './jobs/places'
 import { parcels } from './jobs/parcels'
 import { police } from './jobs/police'
 import {
+  wintry,
   type Canvas,
   type Look,
   SEASONS,
@@ -375,10 +376,10 @@ export class MapScene extends Scene {
   private layers: Set<MapLayer> = layers()
   /** The points of interest, and whether the Christmas tree is one of them. */
   private places: { advent: boolean; list: Place[] } | null = null
-  /** Who clears the streets, and the snow on them; only in winter. */
+  /** Who clears the streets, and the snow on them; only while snow lies. */
   private service?: Service
   private streets?: StreetSnow
-  /** What wheels and feet leave in the snow; only in winter. */
+  /** What wheels and feet leave in the snow; only while it lies. */
   private prints?: Prints
   private printsView?: PrintsView
   /** What is cleared of snow on foot, and who does it in front of their houses. */
@@ -605,6 +606,7 @@ export class MapScene extends Scene {
       images,
       this.moment.season,
       this.moment.advent,
+      this.moment.thaw,
     )
     this.painter = new Painter(
       this.map,
@@ -643,7 +645,8 @@ export class MapScene extends Scene {
         this.stamina.rest(SNACK)
       },
       insect: (x, y, reach) => this.undergrowth.catch(x, y, reach),
-      winter: () => this.moment.season === 'winter',
+      winter: () => wintry(this.moment.season),
+      snowy: () => this.moment.season === 'winter',
       keep: (what) => this.play.caught(what),
       photograph: () => this.photograph(),
       halt: () => this.halt(this.man),
@@ -725,7 +728,7 @@ export class MapScene extends Scene {
       say: (text, picture) => this.play.tell(text, picture),
       sound: (effect, volume) => sound.effect(effect, volume),
       soft: (x, y) => this.campable(x, y),
-      winter: () => this.moment.season === 'winter',
+      snowy: () => this.moment.season === 'winter',
       doors: () => this.play.doors,
       thank: (door, words) => this.residents.thank(door, words),
       worked: (trade) => this.play.worked(trade),
@@ -1791,7 +1794,7 @@ export class MapScene extends Scene {
     life.traffic = [...post.out, ...this.traffic.pushing, ...fleet.sliding]
   }
 
-  /** The winter service is there in winter only. */
+  /** The winter service is there only while snow lies. */
   private serve() {
     const winter = this.moment.season === 'winter'
     if (winter === !!this.service) return
@@ -2006,13 +2009,18 @@ export class MapScene extends Scene {
     const before = this.moment
     this.moment = this.clock.moment()
     this.life.day = this.today()
-    const { season, advent, greeting, time } = this.moment
+    const { season, advent, thaw, greeting, time } = this.moment
     this.meant = this.forecast()
     this.hud!.day(SEASONS[season].n, time, greeting)
     this.hud!.weather(outlook(this.clock))
-    if (season === before.season && advent === before.advent) return
-    this.map.setSeason(season, advent)
-    if (before.season === 'winter') this.thaw()
+    if (
+      season === before.season &&
+      advent === before.advent &&
+      thaw === before.thaw
+    )
+      return
+    this.map.setSeason(season, advent, thaw)
+    if (wintry(before.season)) this.melt()
     this.serve()
     this.undergrowth.clear()
     this.hide(this.overview)
@@ -2371,7 +2379,8 @@ export class MapScene extends Scene {
     )
     const lit = this.gloom > 0.5
     this.map.setNight(night > 0.5, lit)
-    this.painter.wear({ season: moment.season, advent: moment.advent, lit })
+    const { season, advent, thaw } = moment
+    this.painter.wear({ season, advent, thaw, lit })
     glow.clear()
     // By day the sparks would vanish in the bright snow if they only added light.
     glow.setBlendMode(night > 0.5 ? BlendModes.ADD : BlendModes.NORMAL)
@@ -2429,7 +2438,7 @@ export class MapScene extends Scene {
   /** A loaded game or an admin may have put the player elsewhere, also inside a vehicle. */
   private settle() {
     const { fleet, man } = this
-    fleet.freeze(this.moment.season === 'winter')
+    fleet.freeze(wintry(this.moment.season))
     const { ridden } = fleet
     if (ridden && (man.x !== ridden.x || man.y !== ridden.y)) {
       fleet.abandon()
@@ -3085,7 +3094,7 @@ export class MapScene extends Scene {
   private get snowHere() {
     const { streets, snowNear, man, map } = this,
       now = performance.now()
-    // There are streets with snow in winter only.
+    // There are streets with snow only while it lies in the village.
     if (!streets) return false
     if (now < snowNear.next) return snowNear.is
     snowNear.next = now + 150
@@ -3241,9 +3250,8 @@ export class MapScene extends Scene {
     return !seatAt(this.map.seats, x, y)
   }
 
-  /** Puts what is in the bag under the player's feet. */
   /** Whoever stood on the ice when it melted stands on the shore now. */
-  private thaw() {
+  private melt() {
     const { fleet, man, map } = this
     // There is nothing left to slide on.
     if (fleet.driven?.kind === 'sled') fleet.abandon()
@@ -3259,12 +3267,15 @@ export class MapScene extends Scene {
     Object.assign(man, shore, { step: 0 })
   }
 
+  /** Puts what is in the bag under the player's feet. */
   private rideOff(what: Pocket) {
     if (this.trip) return
     const { fleet, man, map } = this,
       ice = map.ice(man.x, man.y)
     if (what === 'sled' && this.moment.season !== 'winter') {
-      this.play.say('Zum Rodeln braucht es Schnee. Der liegt hier im Winter.')
+      this.play.say(
+        'Zum Rodeln braucht es Schnee. Warte, bis es wieder schneit.',
+      )
       return
     }
     if (what !== 'sled' && ice !== (what === 'iceskates')) {

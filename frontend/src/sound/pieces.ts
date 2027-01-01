@@ -1,4 +1,4 @@
-import type { SeasonName } from '../map/art'
+import type { YearSeason } from '../map/art'
 import type { TimeOfDay, Tune } from './tunes'
 
 // The background music. It was composed for this game: for each season one piece
@@ -6,7 +6,7 @@ import type { TimeOfDay, Tune } from './tunes'
 
 const bars = (text: string) => text.split('|').map((bar) => bar.trim())
 
-export const TUNES: Record<SeasonName, Record<TimeOfDay, Tune>> = {
+export const TUNES: Record<YearSeason, Record<TimeOfDay, Tune>> = {
   fruehling: {
     morgen: {
       tempo: 104,

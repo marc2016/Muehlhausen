@@ -1,5 +1,5 @@
 import { temperatureOf } from '../forecast/temperature'
-import type { SeasonName } from './art'
+import { ofYear, type SeasonName, type YearSeason } from './art'
 import { sinceEaster } from './calendar'
 import { free } from './routine'
 import { lightOf, sunHeight } from './sun'
@@ -123,7 +123,7 @@ const inMorning = ({ hour }: Facts) => partOf(hour) === 'morning'
 const early = ({ hour, dark }: Facts) => dark && hour >= 15 && hour < 20
 const light = (f: Facts) => inEvening(f) && f.hour >= 19 && !f.dark
 
-const SEASONAL: Record<SeasonName, Line[]> = {
+const SEASONAL: Record<YearSeason, Line[]> = {
   fruehling: [
     ['Endlich Frühling!', (f) => inDay(f) && f.warm >= 8],
     ['Allet blüht schon!', (f) => inDay(f) && !f.snows],
@@ -150,7 +150,7 @@ const SEASONAL: Record<SeasonName, Line[]> = {
     ['Noch ganz dunkel draußen!', (f) => f.dark && inMorning(f)],
   ],
 }
-const CHILD_SEASONAL: Record<SeasonName, Line[]> = {
+const CHILD_SEASONAL: Record<YearSeason, Line[]> = {
   fruehling: [
     ['Ich hab ’n Marienkäfer!', (f) => inDay(f) && f.warm >= 10],
     ['Draußen blüht allet!', (f) => inDay(f) && !f.snows],
@@ -291,7 +291,7 @@ export function choices(
 ): [chance: number, words: string[]][] {
   const facts = factsOf(air),
     { storm, rain } = air,
-    season = (child ? CHILD_SEASONAL : SEASONAL)[air.season],
+    season = (child ? CHILD_SEASONAL : SEASONAL)[ofYear(air.season)],
     snowing = child ? CHILD_SNOWING : SNOWING,
     wet = inside ? INSIDE_WET : child ? CHILD_WET : fitting(WET, facts),
     lists: [number, string[]][] = [

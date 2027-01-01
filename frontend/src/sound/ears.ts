@@ -1,3 +1,4 @@
+import { ofYear } from '../map/art'
 import { Cat, Cow, Dog, Frog, Horse, Mouse } from '../map/animals'
 import { Bird, type BirdName } from '../map/birds'
 import type { Moment } from '../map/calendar'
@@ -212,7 +213,9 @@ export class Ears {
     }
     this.bird -= seconds
     if (this.bird < 0) {
-      const pause = { fruehling: 3, sommer: 5, herbst: 9, winter: 22 }[season]
+      const pause = { fruehling: 3, sommer: 5, herbst: 9, winter: 22 }[
+        ofYear(season)
+      ]
       this.bird = pause * (0.5 + this.random())
       // In the rain birds are silent.
       if (night < 0.5 && wet.rain < 0.2)
