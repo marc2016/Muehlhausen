@@ -53,3 +53,22 @@ When the game gets new choices, figures that were built before SHALL look as the
 #### Scenario: Figure from before
 - **WHEN** a player with an older avatar opens the game
 - **THEN** the figure has none of the new things until the player chooses them
+
+### Requirement: The figure can be a child
+
+The builder SHALL let the player choose whether the figure is a grown-up or a child. A child SHALL be smaller, SHALL have all the other choices except a beard, and SHALL be seen as a child by all players, on foot, on wheels and in the water. Figures from before SHALL be grown-ups.
+
+#### Scenario: Build a child
+
+- **WHEN** a player chooses "Kind"
+- **THEN** the figure gets smaller at once, and the choices for the beard are hidden
+
+#### Scenario: Grown-up again
+
+- **WHEN** a player with a beard chooses "Kind" and then "Erwachsen"
+- **THEN** the figure has the beard again
+
+#### Scenario: Beer
+
+- **WHEN** a player whose figure is a child wants to drink a beer
+- **THEN** the game says that beer is only for grown-ups, and the beer stays

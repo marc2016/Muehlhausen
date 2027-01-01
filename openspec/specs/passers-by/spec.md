@@ -76,6 +76,20 @@ However many passers-by there are, at most one of them SHALL look for a way in e
 - **WHEN** several passers-by need a new way at the same time
 - **THEN** they look for it one after the other, in different frames
 
+### Requirement: Children are out by day
+
+While it is light, some of the passers-by SHALL be children, who are smaller, a little quicker and greet in their own words. They SHALL dress for the season and the weather. They SHALL NOT drive, ride buses alone or be called to help.
+
+#### Scenario: Meet a child
+
+- **WHEN** the player walks along the streets by day for a while
+- **THEN** children come past, and one who is close greets
+
+#### Scenario: Evening
+
+- **WHEN** it gets dark
+- **THEN** no new children come, and those out of view have gone home
+
 ### Requirement: Passers-by have a daily routine
 Passers-by SHALL be outside for a reason that fits the time of day: going to work or coming home from it, walking a dog, taking a walk, shopping in the village shop, or visiting somebody. How many are outside SHALL depend on the hour and on whether it is a weekday, a Saturday, or a Sunday or holiday.
 

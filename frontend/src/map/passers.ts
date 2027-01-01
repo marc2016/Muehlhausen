@@ -1,5 +1,6 @@
 import type { Look, SeasonName } from './art'
 import { withBag } from './bag'
+import { childDressed } from './children'
 import { type Car, Creature } from './creatures'
 import { open } from './closures'
 import { footway, sides, type Spot } from './footway'
@@ -87,6 +88,16 @@ const STRUCK = [
   'Gleich gibbet wat!',
   'Volltreffer!',
 ]
+const CHILD_STRUCK = ['Hihi!', 'Das gibt Rache!', 'Schneeballschlacht!']
+const CHILD_GREETINGS = [
+  'Hallo!',
+  'Hallihallo!',
+  'Spielst du mit?',
+  'Fang mich doch!',
+  'Guck mal, was ich kann!',
+  'Ich darf bis es dunkel wird!',
+]
+const CHILD_WET = ['Juhu, Pfützen!', 'Platsch!', 'Ich werd gar nicht nass!']
 const GREETINGS = [
   'Moin!',
   'Tach!',
@@ -113,6 +124,8 @@ const DOINGS: Record<Activity, string[]> = {
   shop: ['Muss noch einkaufen.', 'Brauchse wat aussem Laden?'],
   visit: ['Bin zum Kaffee eingeladen!', 'Geh ma eben rüber.'],
 }
+const TO_SCHOOL = ['Ab in die Schule!', 'Hab Mathe inner Ersten!']
+const SCHOOL_OUT = ['Endlich schulfrei!']
 const HOMEWARD = ['Ab nach Hause!', 'So, Feierabend!']
 const SHOPPED = ['Alles bekommen!', 'Die Tasche is schwer!']
 
@@ -182,10 +195,17 @@ const AHEAD = 20 * M
 /** Whoever has something to do looks harder for the way there. */
 const SEARCH = 14000
 
+/** The number of a child in `CHILDREN`. */
+export interface Kid {
+  kid: number
+}
+
 /** Someone who walks along the streets and greets the player. */
 export class Passer extends Creature {
   override girth = 9
   readonly person: number
+  /** Which child this is, or null for a grown-up. */
+  readonly kid: number | null
   /** What this one wears at work, whatever the weather. */
   private readonly uniform: Look | null
   /** Where to go before anything else, and how that is going. */
@@ -238,7 +258,7 @@ export class Passer extends Creature {
     random: () => number,
     from: Corner,
     to: Corner,
-    person: number | Look,
+    person: number | Look | Kid,
     air: Air = FAIR,
     looks = { left: Infinity },
   ) {
@@ -246,7 +266,8 @@ export class Passer extends Creature {
     this.from = from
     this.to = to
     this.person = typeof person === 'number' ? person : 0
-    this.uniform = typeof person === 'number' ? null : person
+    this.kid = typeof person === 'object' && 'kid' in person ? person.kid : null
+    this.uniform = typeof person === 'number' || 'kid' in person ? null : person
     this.sky = air
     this.looks = looks
     // Dark clouds are a warning too.
@@ -429,9 +450,10 @@ export class Passer extends Creature {
     return !!this.errand
   }
 
-  /** Is this one free to do something for others? */
+  /** Is this one free to do something for others? Children are not asked. */
   get idle() {
-    return !this.errand && !this.gone && !this.uniform && !this.dog
+    const { errand, gone, uniform, dog, kid } = this
+    return !errand && !gone && !uniform && !dog && kid === null
   }
 
   /** Goes to a place, with a word about it. False if there is no way. */
@@ -470,14 +492,17 @@ export class Passer extends Creature {
 
   look() {
     const { person, side, frame, clothes, raincoat, shelter, umbrella } = this,
-      { uniform, bag } = this
-    return `person${uniform ? uniform.shirt + uniform.pants : person}${side}${frame}${clothes}${raincoat}${shelter && shelter + umbrella}${bag ? 'bag' : ''}`
+      { uniform, kid, bag } = this,
+      who = kid === null ? person : `child${kid}`
+    return `person${uniform ? uniform.shirt + uniform.pants : who}${side}${frame}${clothes}${raincoat}${shelter && shelter + umbrella}${bag ? 'bag' : ''}`
   }
   draw() {
-    const { shelter, side, frame } = this,
+    const { shelter, side, frame, person, kid, clothes, raincoat } = this,
       look =
         this.uniform ??
-        dressed(PEOPLE[this.person], this.person, this.clothes, this.raincoat),
+        (kid === null
+          ? dressed(PEOPLE[person], person, clothes, raincoat)
+          : childDressed(kid, clothes, raincoat)),
       figure = shelter
         ? sheltered(look, side, frame, this.umbrella!, shelter === 'blown')
         : pose(look, side, frame)
@@ -486,36 +511,47 @@ export class Passer extends Creature {
 
   private greeting() {
     const { rain, storm, hour } = this.sky,
-      { outing } = this,
-      own = !outing
-        ? null
-        : outing.why === 'dog'
-          ? DOINGS.dog
-          : outing.stops.length > 1 || outing.why === 'work'
-            ? hour < 12 || outing.why !== 'work'
-              ? DOINGS[outing.why]
-              : HOMEWARD
-            : this.bag
-              ? SHOPPED
-              : HOMEWARD,
+      { outing, kid } = this,
+      child = kid !== null,
+      own =
+        !outing || (child && outing.why !== 'work')
+          ? null
+          : outing.why === 'dog'
+            ? DOINGS.dog
+            : outing.stops.length > 1 || outing.why === 'work'
+              ? hour < 12 || outing.why !== 'work'
+                ? child
+                  ? TO_SCHOOL
+                  : DOINGS[outing.why]
+                : child
+                  ? SCHOOL_OUT
+                  : HOMEWARD
+              : this.bag
+                ? SHOPPED
+                : HOMEWARD,
       list =
         storm > 0.5
           ? STORMY_GREETINGS
           : rain > 0.4
-            ? WET_GREETINGS
+            ? child
+              ? CHILD_WET
+              : WET_GREETINGS
             : own && this.random() < 0.5
               ? own
-              : hour >= 4 && hour < 10
-                ? MORNING_GREETINGS
-                : hour >= 18 || hour < 4
-                  ? EVENING_GREETINGS
-                  : GREETINGS
+              : child
+                ? CHILD_GREETINGS
+                : hour >= 4 && hour < 10
+                  ? MORNING_GREETINGS
+                  : hour >= 18 || hour < 4
+                    ? EVENING_GREETINGS
+                    : GREETINGS
     return list[Math.floor(this.random() * list.length)]
   }
 
   /** A snowball has hit this one, who stops and looks around for the player. */
   struck() {
-    this.say(STRUCK[Math.floor(this.random() * STRUCK.length)], 2)
+    const list = this.kid === null ? STRUCK : CHILD_STRUCK
+    this.say(list[Math.floor(this.random() * list.length)], 2)
     if (!this.errand) this.pause = 2.4
     this.shy = 25
   }
@@ -558,7 +594,11 @@ export class Passer extends Creature {
       u = dx / left,
       v = dy / left,
       // Less than half as fast as the player, with steps to match. In a storm they run.
-      pace = 1 + 0.9 * this.sky.storm + 0.25 * this.sky.rain
+      // Children are quicker.
+      pace =
+        (this.kid === null ? 1 : 1.35) +
+        0.9 * this.sky.storm +
+        0.25 * this.sky.rain
     // Not past the point, however long the picture took.
     walk(this.map, this, u, v, Math.min(seconds, left / SPEED), 0.42 * pace)
     this.step = step + seconds * 5 * pace

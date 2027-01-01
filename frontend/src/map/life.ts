@@ -3,12 +3,21 @@ import type { Spot } from './footway'
 import type { Canvas, Look } from './art'
 import { fewer } from './crowd'
 import { beneath } from './beneath'
+import { CHILDREN } from './children'
 import { bubble, type Car, Creature, seenFrom } from './creatures'
 import { doorsOf } from './houses'
 import { LeashedDog } from './leash'
 import { type GameMap, type Item, M } from './map'
 import { type Outing, type Place, type Stop, Ways } from './outings'
-import { type Air, type Corner, corners, FAIR, Passer, PEOPLE } from './passers'
+import {
+  type Air,
+  type Corner,
+  corners,
+  FAIR,
+  type Kid,
+  Passer,
+  PEOPLE,
+} from './passers'
 import { fits, type Obstacles, type Walker } from './player'
 import { ACTIVITIES, type Activity, AFTERNOON, type Day } from './routine'
 import { wildlife } from './wildlife'
@@ -27,6 +36,8 @@ const PASSERS = 10
 const NEAR = 5 * M
 /** When fewer than this share are out, those who still are go home. */
 const LATE = 0.4
+/** The part of the passers-by who are children while it is light. */
+const YOUNG = 0.3
 /** Homes are sorted into squares of this size. */
 const SQUARE = 512
 const FAR = 50 * M
@@ -247,9 +258,12 @@ export class Life {
             ),
         )
     }
-    this.passers = this.passers.filter(
-      (p) => !p.home && outside(view, p) < FAR * 1.5,
-    )
+    this.passers = this.passers.filter((p) => {
+      const far = outside(view, p)
+      if (p.home) return false
+      // When it gets dark children go home, where nobody sees them vanish.
+      return p.kid !== null && this.map.dark ? far < NEAR : far < FAR * 1.5
+    })
     // Whoever was sent somewhere since the last picture has looked already.
     this.looks.left = Math.max(0, Math.min(1, this.looks.left + 1))
     this.invite(view)
@@ -429,7 +443,7 @@ export class Life {
       )
       if (home >= 0) this.passers.splice(home, 1)
       else if (share < LATE) this.sendOneHome()
-    }
+    } else if (this.map.dark) this.sendOneHome(true)
     while (this.passers.length < wanted) {
       if (this.opened && this.looks.left <= 0) break
       const passer = this.doors.length ? this.outing(view, start) : null
@@ -440,8 +454,7 @@ export class Life {
       if (this.doors.length && this.opened) break
       const from = this.pick(start),
         to = this.pick(from.next.filter((c) => c.lively)),
-        person = Math.floor(this.random() * PEOPLE.length),
-        other = this.passer(from, to, person)
+        other = this.passer(from, to, this.somebody(true))
       // Off the corner the start may be in view or blocked; the next picture tries again.
       if (
         !fits(this.map, other.x, other.y) ||
@@ -455,9 +468,11 @@ export class Life {
     this.opened = true
   }
 
-  /** It is late: the next one who is still out goes to their house. */
-  private sendOneHome() {
-    const who = this.passers.find((p) => !p.late && !p.busy && !p.gone)
+  /** It is late: the next one who is still out goes to their house, or the next child. */
+  private sendOneHome(young = false) {
+    const who = this.passers.find(
+      (p) => !p.late && !p.busy && !p.gone && (!young || p.kid !== null),
+    )
     if (!who || !this.doors.length) return
     const door = this.doors.reduce((a, b) =>
         far(b, who) < far(a, who) ? b : a,
@@ -495,7 +510,7 @@ export class Life {
     const passer = this.passer(
       place.from,
       place.to,
-      Math.floor(this.random() * PEOPLE.length),
+      this.somebody(why !== 'dog' && why !== 'shop'),
     )
     if (
       !place.door &&
@@ -586,7 +601,14 @@ export class Life {
       }
     }
   }
-  private passer(from: Corner, to: Corner, person: number | Look) {
+
+  /** Who it is; where a child would go too, it may be one, but not in the dark. */
+  private somebody(young: boolean): number | Kid {
+    return young && this.random() < YOUNG && !this.map.dark
+      ? { kid: Math.floor(this.random() * CHILDREN.length) }
+      : Math.floor(this.random() * PEOPLE.length)
+  }
+  private passer(from: Corner, to: Corner, person: number | Look | Kid) {
     const { map, random, air, looks } = this
     return new Passer(map, random, from, to, person, air, looks)
   }
