@@ -1,5 +1,7 @@
 import type { Drive } from './drive'
+import { type Fork, load, tall, THICK } from './forklift'
 import { cab, model, wheel } from './parts'
+import { measure } from './wares'
 
 const { abs, hypot, max } = Math
 
@@ -173,33 +175,90 @@ export const BEET: Drive = {
   radius: 48,
 }
 
-/** A telescopic loader with a bucket. */
-export const telehandler = (driven: boolean) =>
-  model(66, 26, 34, (x, y, z) => {
-    const b = abs(y)
-    for (const at of [11, -12]) {
-      const w = wheel(x, b, z, at, 6.6, 6.5, 11)
-      if (w) return w
-    }
-    if (b < 7 && x > -21 && x < 18 && z > 5 && z < 11) return 'black'
-    if (y > 3.5 && y < 10.5 && x > -5 && x < 4.5 && z > 5 && z < 14)
-      return ((z * 2) | 0) % 3 ? 'paint' : 'seam'
-    if (b < 9.5 && x > -22 && x < -5 && z > 11 && z < 16.5)
-      return x < -21.2 && b > 6 && z < 14 ? 'rear' : 'paint'
-    const c = cab(driven, x, y, z, -8, 6, 5, 9, 29, -4.5)
-    if (c) return c
-    // The arm lies on the right and reaches over the front with a bucket.
-    const mid = 20 - (x + 18) * 0.21
-    if (y > 2 && y < 6 && x > -20 && x < 24 && abs(z - mid) < 2.1)
-      return x > 12 ? 'chrome' : abs(x - 11) < 1 ? 'seam' : 'paint'
-    if (y > 2 && y < 6 && x > 22 && x < 26 && z > 4 && z < 13) return 'black'
-    if (b < 11 && x > 24 && x < 33 && z > 1.5 && z < 10) {
-      const lip = z < 3 || x < 25.4 || b > 10
-      if (lip && x < 33 - (z - 1.5) * 0.7) return 'seam'
-      if (x < 32 - (z - 1.5) * 0.9 && z < 8.5) return 'grain'
-    }
-    return undefined
-  })
+/** Where the arm of a telescopic loader turns, and where the carriage of its fork is. */
+const PIVOT = [-18, 20] as const
+const CARRIAGE = 28
+/** The first part of the arm is this long; the others come out of it. */
+const FIRST = 32
+
+/** What is at a place of the arm while its fork is `up` above the ground. */
+function arm(x: number, y: number, z: number, up: number) {
+  if (y <= 1.8 || y >= 6.2) return undefined
+  const u = CARRIAGE - PIVOT[0],
+    v = up + 7 - PIVOT[1],
+    long = hypot(u, v),
+    dx = x - PIVOT[0],
+    dz = z - PIVOT[1],
+    along = (dx * u + dz * v) / long,
+    off = abs(dz * u - dx * v) / long
+  if (along > -2 && along < FIRST && off < 2.2)
+    return along > FIRST - 1.4 ? 'black' : 'paint'
+  const second = FIRST + (long - FIRST) * 0.55,
+    inner = abs(y - 4)
+  if (along >= FIRST && along < second && off < 1.7 && inner < 1.8)
+    return along > second - 1 ? 'black' : 'chrome'
+  if (along >= second && along < long && off < 1.3 && inner < 1.4)
+    return 'steel'
+  // The ram that lifts it, from the frame to the end of the first part
+  const ax = 2,
+    az = 11,
+    rx = PIVOT[0] + (u * 28) / long - ax,
+    rz = PIVOT[1] + (v * 28) / long - az,
+    far = hypot(rx, rz),
+    at = ((x - ax) * rx + (z - az) * rz) / far
+  return at > 0 &&
+    at < far &&
+    inner < 1 &&
+    abs((z - az) * rx - (x - ax) * rz) / far < 0.9
+    ? 'chrome'
+    : undefined
+}
+
+/** A telescopic loader with a fork for pallets and bales. */
+export const TELE_FORK: Fork = {
+  at: 37,
+  rise: measure(0).high / 3,
+  bales: true,
+  levels: 3,
+  top: 12,
+  model: (driven, up, ware) =>
+    model(92, 26, tall(34, 0, up, ware), (x, y, z) => {
+      const b = abs(y),
+        on = load(ware, TELE_FORK.at, x, y, z, up + THICK)
+      if (on) return on
+      for (const at of [11, -12]) {
+        const w = wheel(x, b, z, at, 6.6, 6.5, 11)
+        if (w) return w
+      }
+      if (b < 7 && x > -21 && x < 18 && z > 5 && z < 11) return 'black'
+      if (y > 3.5 && y < 10.5 && x > -5 && x < 4.5 && z > 5 && z < 14)
+        return ((z * 2) | 0) % 3 ? 'paint' : 'seam'
+      if (b < 9.5 && x > -22 && x < -5 && z > 11 && z < 16.5)
+        return x < -21.2 && b > 6 && z < 14 ? 'rear' : 'paint'
+      const c = cab(driven, x, y, z, -8, 6, 5, 9, 29, -4.5)
+      if (c) return c
+      const part = arm(x, y, z, up)
+      if (part) return part
+      // The carriage with its grille, and the two tines
+      if (
+        x > CARRIAGE - 0.5 &&
+        x < CARRIAGE + 1.5 &&
+        b < 8 &&
+        z > up + 1 &&
+        z < up + 12 &&
+        (b % 3.6 < 0.9 || z < up + 3 || z > up + 10.8)
+      )
+        return 'black'
+      return x > CARRIAGE &&
+        x < 45 &&
+        b > 2.6 &&
+        b < 4.4 &&
+        z > up + 0.4 &&
+        z < up + THICK
+        ? 'steel'
+        : undefined
+    }),
+}
 export const TELEHANDLER: Drive = {
   length: 56,
   width: 22,

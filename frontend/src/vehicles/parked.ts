@@ -45,6 +45,8 @@ export interface Vehicle extends Motion {
   open?: boolean
   /** What is seen of the things in a trailer; see `PILES`. */
   piles?: readonly number[]
+  /** The pallets and bales that the player has put on it, by their places in `WARES`. */
+  pallets?: readonly number[]
   /** How much of the harvest is seen in it. */
   harvest?: { step: number; crop: Crop }
   /** The car on its bed, for a tow truck. */
@@ -489,6 +491,10 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     )
   for (const [kind, x, y, angle, colour = 0] of FORKLIFTS)
     add(kind, x * M, y * M, angle, colour)
+  // A telescopic loader stands on the dairy farm in front of its bales, and a trailer
+  // for bales on the field beside the other one.
+  add('telehandler', 903 * M, 592.5 * M, -DOWN, 0)
+  add('bales', 1187 * M, 788 * M, -DOWN, 0)
   // Machines stand in the open barn with their front to the yard; the last bay is free.
   const shed = world.buildings.find((b) => b.look === 'shed')
   if (shed)

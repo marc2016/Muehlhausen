@@ -48,6 +48,8 @@ class Marks {
     /** Cargo stands on other cargo, up to three high; its sort tells how many are below it. */
     private static final int PER_LEVEL = 80;
     private static final int LEVELS = 3;
+    /** The wares are numbered in tens; there may be so many tens of them. */
+    private static final int TENS = 2;
 
     private record Mark(long id, long account, String kind, int sort, double x, double y, long made) {
 
@@ -87,7 +89,7 @@ class Marks {
             && sort < switch (kind) {
                 // That of a heap also tells how many pieces lie in it.
                 case "heap" -> 2000;
-                case "cargo" -> PER_LEVEL * LEVELS;
+                case "cargo" -> PER_LEVEL * LEVELS * TENS;
                 case "lifted" -> LEVELS;
                 default -> 100;
             };
@@ -96,7 +98,7 @@ class Marks {
     /** Two marks of a kind in one place are the same unless one is above the other. */
     private static int level(String kind, int sort) {
         return switch (kind) {
-            case "cargo" -> sort / PER_LEVEL;
+            case "cargo" -> sort % (PER_LEVEL * LEVELS) / PER_LEVEL;
             case "lifted", "taken" -> sort;
             default -> 0;
         };

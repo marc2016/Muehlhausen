@@ -782,8 +782,6 @@ export class GameMap {
           shop_board: [0.8, 0.6],
           feed_silo: [1.4, 1.4],
           calf_hutch: [1, 1.2],
-          wrapped_bales: [2.4, 1.4],
-          straw_bales: [2, 1.2],
           water_tank: [1.2, 1],
           milk_cans: [1, 0.6],
           pallets: [1.4, 1],
