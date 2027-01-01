@@ -9,6 +9,8 @@ import {
   person,
   put,
   R,
+  reduced,
+  TALL,
 } from './art'
 
 // Pixel art of Father Christmas, his sleigh and the reindeer. All of it looks to
@@ -57,7 +59,7 @@ export function santa(d: number, f: number, sack: boolean): Canvas {
     R(g, d === 2 ? x + 3 : x + 12, y + 10 + b, 3, 2, '#7a4a2a')
   }
   if (sack && d !== 3) bag()
-  put(g, person(LOOK, d, f), x, y)
+  put(g, person(LOOK, d, f, false, true), x, y)
   const X = x + 2,
     Y = y + 1 + b
   // Belt and the fur along the hem of the coat
@@ -88,7 +90,8 @@ export function santa(d: number, f: number, sack: boolean): Canvas {
   R(g, bx + (d === 0 ? -2 : 1), Y - 4, 4, 3, RED)
   disc(g, bx + 1, Y - 1, 1.5, 1.5, FUR)
   if (sack && d === 3) bag()
-  return c
+  // The outline around the figure is one unit wide.
+  return reduced(c, d === 2, y + 1, b, x + 1)
 }
 
 /** A present, wrapped in one of three colours. */
@@ -178,10 +181,10 @@ type Rider = boolean | Look
 
 /** Somebody else, as large and in the same place as Father Christmas. */
 function guest(look: Look): Canvas {
-  const [c, g] = mk(28, 40),
+  const [c, g] = mk(25, 34),
     man = person(look, 2, 0)
   // A tall hat makes the picture higher.
-  put(g, man, 4, 6 + 31 - man.h)
+  put(g, man, 4, 6 + TALL - man.h)
   return c
 }
 
@@ -202,7 +205,7 @@ function sleigh(g: Ctx, x: number, y: number, rider: Rider) {
   if (rider) {
     // Only the upper half looks out of the sleigh.
     const s = rider === true ? santa(2, 0, false) : guest(rider)
-    q.drawImage(s, 0, 0, s.width, 54, 14, -1, s.w, 27)
+    q.drawImage(s, 0, 0, s.width, 46, 15, 3, s.w, 23)
   }
   // The body: high at the back, low at the seat and curled up in front
   for (let i = 0; i < 82; i++) {

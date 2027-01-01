@@ -43,6 +43,7 @@ import {
   spread,
 } from './haul'
 import { canLand, climb, fly, pad, ROTOR, rotor } from './helicopter'
+import { pusher, type Pusher, WOODEN } from './barrow'
 import { slide, type Slopes } from './sled'
 import { sleighPicture, sleighPose, sleighShadow } from './sleigh'
 import { HORSES } from '../map/creatures'
@@ -110,6 +111,9 @@ const flies = (v: Vehicle) => !!craftOf(v)
 const isDrawn = (v: Vehicle) => !!(KINDS[v.kind] as Kind).drawn
 const hasBlue = (v: Vehicle) => !!(KINDS[v.kind] as Kind).blue
 
+/** What is pushed on foot; see `Kind`. */
+const pushedOf = (v: Vehicle) => (KINDS[v.kind] as Kind).pushed
+
 const boatOf = (v: Vehicle) => (KINDS[v.kind] as Kind).boat
 /** From this far away one can get into a boat, and out of it onto land. */
 const ASHORE = 34
@@ -119,6 +123,11 @@ export const onTheWay = (v: Vehicle, stowed: Stowed) => {
   const boat = boatOf(v)
   return boat ? slidingSpot(stowed, boat.draft) : stowedSpot(stowed, v.size)
 }
+
+/** One of the directions in which vehicles are drawn. */
+const headingOf = ({ angle }: Motion) =>
+  ((Math.round((angle / Math.PI / 2) * HEADINGS) % HEADINGS) + HEADINGS) %
+  HEADINGS
 
 /** What can be done with a machine: some hang, some unfold, some only run. */
 export type Lever = 'lower' | 'raise' | 'unfold' | 'fold' | 'on' | 'off'
@@ -282,6 +291,8 @@ export class Fleet implements Ground {
   /** Time for the blue lights, in seconds. */
   private time = 0
   private readonly pictures = new Album()
+  /** Figures behind wheelbarrows, by what they wear, their direction and step. */
+  private readonly pushers = new WeakMap<Look, Map<number, Pusher>>()
   private readonly shown = new Map<
     object,
     { image: GameObjects.Image; canvas: Canvas }[]
@@ -463,6 +474,8 @@ export class Fleet implements Ground {
       lent?.driver !== undefined &&
       !open &&
       !single &&
+      // Nobody sits down on a load.
+      !(pushedOf(v) && v.piles?.length) &&
       !this.companions.has(v) &&
       lent.pace < SLOW &&
       !v.high
@@ -587,7 +600,8 @@ export class Fleet implements Ground {
       !v.tows &&
       !v.load &&
       !flies(v) &&
-      !boatOf(v)
+      !boatOf(v) &&
+      !pushedOf(v)
     )
   }
 
@@ -1208,7 +1222,7 @@ export class Fleet implements Ground {
     for (const v of this.all) {
       // A trailer has none.
       // The nose of Rudolf shines all the time.
-      if (v.size.eye || !(this.moved(v) || isDrawn(v))) continue
+      if (v.size.eye || pushedOf(v) || !(this.moved(v) || isDrawn(v))) continue
       if (isDrawn(v)) {
         const y = v.y - 20 - (v.high ?? 0)
         for (const x of [-40, 0, 40])
@@ -1271,6 +1285,15 @@ export class Fleet implements Ground {
 
   /** The wind takes a sailing boat along, and horses make a car slower. */
   private paced(v: Vehicle): Drive {
+    if (pushedOf(v)) {
+      const heavy = this.companions.has(v) ? 4 : (v.piles?.length ?? 0),
+        slower = 1 - 0.07 * Math.min(4, heavy)
+      return {
+        ...v.size,
+        speed: v.size.speed * slower,
+        offroad: v.size.offroad * slower,
+      }
+    }
     if (v.kind !== 'sailboat') return gentle(v)
     const speed = v.size.speed * (0.6 + 0.4 * this.wind)
     return { ...v.size, speed, offroad: speed }
@@ -1624,6 +1647,8 @@ export class Fleet implements Ground {
     const side = (v.size.width / 2 + 8) * (right ? -1 : 1),
       end = v.size.length / 2 + 8
     for (const [along, across] of [
+      // Whoever pushed it stands behind it already.
+      ...(pushedOf(v) ? [[-end, 0]] : []),
       [2, -side],
       [2, side],
       [-12, -side],
@@ -1765,6 +1790,7 @@ export class Fleet implements Ground {
         y = v.y - onTheWay(v, stowed).high
       return [{ picture: this.picture(v), x: v.x, y, depth }]
     }
+    if (pushedOf(v)) return this.pushing(v)
     if (!flies(v))
       return [{ picture: this.picture(v), x: v.x, y: v.y, depth: v.y }]
     if (isDrawn(v)) return this.drawn(v)
@@ -1803,6 +1829,34 @@ export class Fleet implements Ground {
         depth: depth - 0.01,
       })
     return parts
+  }
+
+  /** Somebody on foot is behind it, or in front for the viewer, with the arms above all. */
+  private pushing(v: Vehicle): Piece[] {
+    const own = { picture: this.picture(v), x: v.x, y: v.y, depth: v.y },
+      lent = this.lent.get(v),
+      look =
+        lent?.clothes.look ?? (v === this.driven ? this.worn?.look : undefined)
+    if (!look) return [own]
+    const heading = headingOf(v),
+      goes = Math.abs(lent?.pace ?? v.speed) > 4,
+      step = goes ? Math.floor((lent?.way ?? this.way) / (STEP * 1.4)) % 4 : 0
+    let drawn = this.pushers.get(look)
+    if (!drawn) this.pushers.set(look, (drawn = new Map()))
+    const key = heading * 4 + step
+    let man = drawn.get(key)
+    if (!man) drawn.set(key, (man = pusher(look, heading, step)))
+    const depth = v.y + (Math.abs(man.y) < 8 ? -0.1 : man.y)
+    return [
+      { picture: man.figure, x: v.x + man.x, y: v.y + man.y, depth },
+      own,
+      {
+        picture: man.arms,
+        x: v.x + man.x,
+        y: v.y + man.y,
+        depth: Math.max(depth, v.y) + 0.05,
+      },
+    ]
   }
 
   /** The sleigh is seen from the side, whatever way it goes. */
@@ -1912,21 +1966,22 @@ export class Fleet implements Ground {
     return {
       name,
       companion,
-      model: companion ? withCompanion(posed) : posed,
+      model: companion
+        ? (pushedOf(v)?.passenger(v.colour === WOODEN) ?? withCompanion(posed))
+        : posed,
     }
   }
 
   /** The picture of a vehicle, or the one before while there is no time for a new one. */
   private picture(v: Vehicle, only?: 'body' | 'shadow'): Picture | undefined {
-    const heading =
-        ((Math.round((v.angle / Math.PI / 2) * HEADINGS) % HEADINGS) +
-          HEADINGS) %
-        HEADINGS,
+    const heading = headingOf(v),
       kind: Kind = KINDS[v.kind],
       { name, companion, model } = this.look(v),
-      worn =
-        this.lent.get(v)?.clothes ??
-        (v === this.driven ? this.worn : this.hired.get(v)),
+      // Of a wheelbarrow only who sits in it is in the picture.
+      worn = kind.pushed
+        ? companion
+        : (this.lent.get(v)?.clothes ??
+          (v === this.driven ? this.worn : this.hired.get(v))),
       light = kind.blue && (v.blue ? this.phase : kind.blue.length - 1),
       snow = only === 'shadow' ? 0 : (this.snowOn?.(v) ?? 0),
       key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''},${light},${only},${v.load?.car.colour ?? ''},${v.load?.car.blue ? this.phase : ''},${companion?.key ?? ''},${snow}`,
@@ -1973,6 +2028,10 @@ export class Fleet implements Ground {
     if (kind.boat && this.frozen && !this.stowed.has(v))
       return ['stored', kind.boat.stored]
     if (kind.bed) return this.truck(v, own || !!lent || hired)
+    if (kind.pushed)
+      return this.piled(v, (piles) =>
+        kind.pushed!.model(piles, v.colour === WOODEN),
+      )
     if (kind.horses) return this.stable(v, kind.horses.model)
     if (kind.piles) return this.piled(v, kind.piles.model)
     if (kind.deck) return this.decked(v, kind.deck)
@@ -1990,11 +2049,11 @@ export class Fleet implements Ground {
 
   /** A trailer with what is seen of the things in it. */
   private piled(
-    { kind, piles = [] }: Vehicle,
+    { kind, colour, piles = [] }: Vehicle,
     build: NonNullable<Kind['piles']>['model'],
   ): [string, Model] {
     const name = piles.join(),
-      key = `${kind},${name}`
+      key = `${kind},${kind === 'barrow' && colour === WOODEN},${name}`
     let model = this.shapes.get(key)
     if (!model) this.shapes.set(key, (model = build(piles)))
     return [name, model]

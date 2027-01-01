@@ -89,6 +89,10 @@ interface Village {
     words: string,
   ): void
   say(text: string): void
+  /** What was called is there; `far` if it is not beside the player. */
+  arrived(text: string, name: string, vehicle: Vehicle, far: boolean): void
+  /** It is no longer the player's. */
+  over(): void
   /** Seconds that also go on while the player is in a house. */
   now(): number
   random(): number
@@ -209,6 +213,7 @@ export class Calls {
   }
 
   private end() {
+    if (this.call?.phase === 'there') this.village.over()
     this.call = null
     this.village.traffic.reserved = null
   }
@@ -462,14 +467,17 @@ export class Calls {
   }
 
   private ready(call: Call) {
-    const { traffic, say, now } = this.village,
+    const { traffic, arrived, now } = this.village,
       v = call.vehicle!,
       far = this.far(v)
     call.phase = 'there'
     call.due = now()
     traffic.reserved = v
-    say(
+    arrived(
       `Dein ${call.name} ist da${far > HERE ? `, ${Math.round(far / M / 10) * 10} m von dir` : ''}.`,
+      call.name,
+      v,
+      far > HERE,
     )
   }
 

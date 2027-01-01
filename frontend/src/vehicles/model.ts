@@ -9,6 +9,7 @@ import {
   put,
   raw,
   rgb,
+  SCALE,
 } from '../map/art'
 
 /** A material has three tones: what faces up, the sides, and sides in shade. */
@@ -210,7 +211,14 @@ export function features(c: number, s: number) {
       w: number,
       h: number,
       colour: number[],
-    ) => list.push([Math.round(ahead * c - side * s - w / 2), z, w, h, colour])
+    ) =>
+      list.push([
+        Math.round((ahead * c - side * s) * SCALE - w / 2),
+        Math.round(z * SCALE),
+        w,
+        Math.ceil(h * SCALE),
+        colour,
+      ])
   // From behind there is none, and from the side only what is on that side.
   if (s < -0.3) return list
   const front = s > 0.5
@@ -240,13 +248,16 @@ function adorn(
     .getContext('2d')!
     .getImageData(0, 0, from.width, from.height)
   // The middle of the face is 19 pixels from the left; it narrows as it turns.
-  for (let x = -19; x < 19; x++) {
-    const across = front ? (x + 0.5 - Math.round(6 * c)) / s : (x + 0.5) / c,
+  for (let at = -16; at < 16; at++) {
+    const x = (at + 0.5) / SCALE - 0.5,
+      across = front ? (x + 0.5 - Math.round(6 * c)) / s : (x + 0.5) / c,
       i = Math.floor(across + 19)
     if (i < 0 || i >= width) continue
-    for (let j = 0; j < height; j++) {
-      const o = (j * width + i) * 4
-      if (data[o + 3]) set(x, 42 - j, data.subarray(o, o + 3))
+    for (let row = 0; row < height * SCALE; row++) {
+      const j = Math.floor((row + 0.5) / SCALE),
+        o = (j * width + i) * 4
+      if (data[o + 3])
+        set(at, Math.round(42 * SCALE) - row, data.subarray(o, o + 3))
     }
   }
 }
@@ -514,7 +525,8 @@ export function paint(
   if (face && man && figure) {
     const less = look?.child ? figure.less : 0
     // The front of the head is nearer to the viewer than its middle.
-    const foot = Math.round(reach + nz + manY + 10 * DEPTH) - figure.z + less
+    const foot =
+      Math.round(reach + nz + manY + 10 * SCALE * DEPTH) - figure.z + less
     for (const [x, z, wide, high, colour] of features(c, s))
       for (let b = 0; b < high; b++)
         for (let a = 0; a < wide; a++) {

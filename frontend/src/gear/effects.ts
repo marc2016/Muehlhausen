@@ -49,6 +49,27 @@ export function frameOf({ x, y, side }: Walker, view: View): View {
   }
 }
 
+/**
+ * The light of a torch: a little all around, more in front. It begins at the lens,
+ * or at the chest if the torch is not to be seen. `up` is how high somebody jumps.
+ */
+export function torchLight(
+  { x, y, side }: Walker,
+  inHand: boolean,
+  child = false,
+  up = 0,
+): Lamp[] {
+  const [dx, dy] = tipOf(inHand ? 'torch' : 'chest', side, child),
+    [u, v] = AHEAD[side],
+    from = { x: x + dx, y: y + dy - up }
+  return [
+    { x, y: y - 8 - up, size: 44, strength: 0.5 },
+    { ...from, size: 120, strength: 0.9, angle: Math.atan2(v, u) },
+    // The lens itself is the brightest spot.
+    ...(inHand ? [{ ...from, size: 9, strength: 0.9 }] : []),
+  ]
+}
+
 /** The light of what somebody holds. */
 export function sparklerLight(
   { x, y, side }: Walker,
@@ -60,8 +81,8 @@ export function sparklerLight(
   if (on && what === 'pumpkins')
     return [
       {
-        x: x + (side === 1 ? -10 : 10),
-        y: y - 12,
+        x: x + (side === 1 ? -8 : 8),
+        y: y - 10,
         size: 62 + hash(Math.floor(time * 6), 2) * 5,
         strength: 0.9,
       },

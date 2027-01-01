@@ -160,15 +160,15 @@ export class Courier extends Creature {
         c.w / 2 -
         load.w / 2 +
         [
+          trade.load === 'letter' ? 4 : 0,
+          -5,
+          5,
           trade.load === 'letter' ? 5 : 0,
-          -6,
-          6,
-          trade.load === 'letter' ? 6 : 0,
         ][side]
     // Whoever turns the back hides most of it.
-    if (side === 3) put(g, load, x, 15)
+    if (side === 3) put(g, load, x, 12)
     put(g, body, 6, 0)
-    if (side !== 3) put(g, load, x, 16)
+    if (side !== 3) put(g, load, x, 13)
     return c
   }
 

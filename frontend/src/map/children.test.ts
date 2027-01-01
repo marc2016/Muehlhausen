@@ -9,7 +9,7 @@ import {
 } from '../avatar/avatar'
 import { tipOf } from '../gear/look'
 import { clothes } from '../vehicles/rider'
-import { type Look, P, person, SHORTER } from './art'
+import { type Look, P, person, SHORTER, TALL } from './art'
 import { CHILDREN, childDressed } from './children'
 
 const child: Look = { ...P.du, child: true }
@@ -23,6 +23,15 @@ test('a child is smaller than a grown-up, whatever it wears', () => {
         expect(large.h - small.h).toBe(SHORTER)
         expect(small.w).toBe(large.w)
       }
+})
+
+test('every figure has the same height in every step, also when it sits', () => {
+  // The outline adds a unit on every side.
+  for (const side of [0, 1, 2, 3])
+    for (const step of [0, 1, 2, 3])
+      expect(person(P.du, side, step).h).toBe(TALL + 2)
+  expect(person(P.du, 0, 0, true).h).toBe(TALL + 2)
+  expect(person(P.du, 0, 0, false, true).h).toBeGreaterThan(TALL + 2)
 })
 
 test('the avatar can be a child, which has no beard', () => {
