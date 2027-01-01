@@ -71,6 +71,8 @@ import {
 } from './parked'
 import { made, nameOf, type Pocket, unpacked } from './pocket'
 import { slidingSpot } from './boattrailer'
+import { CARRIAGE_TONES, GAITS, STRIDE, type Team, teamHorse } from './carriage'
+import { COATS } from './horsetrailer'
 import { riderTones, type Stowed, stowedSpot } from './opentrailer'
 import { type Berthed, harbour, type Shore } from './harbour'
 import { type Body, shove } from './shove'
@@ -145,6 +147,9 @@ export const isWalked = (v: Vehicle) => {
   return !!pushed || walked !== undefined
 }
 const forkOf = (v: Vehicle) => (KINDS[v.kind] as Kind).fork
+
+/** The horses in front of it; see `Kind`. */
+const teamOf = (v: Vehicle) => (KINDS[v.kind] as Kind).team
 
 const boatOf = (v: Vehicle) => (KINDS[v.kind] as Kind).boat
 /** From this far away one can get into a boat, and out of it onto land. */
@@ -272,6 +277,11 @@ export class Fleet implements Ground {
     new WeakMap<Vehicle, Picture>(),
     new WeakMap<Vehicle, Picture>(),
   ]
+  /** The last pictures of carriages with their horses, all in one direction. */
+  private readonly teams = new WeakMap<
+    Vehicle,
+    { heading: number; pictures: Picture[] }
+  >()
   /** New pictures are only begun before this time. */
   private until = Infinity
   /** Does every vehicle in the view look as it should? */
@@ -1862,6 +1872,7 @@ export class Fleet implements Ground {
       else {
         this.show(v, [], coarse)
         for (const last of this.last) last.delete(v)
+        this.teams.delete(v)
         if (seen(v.x, v.y, AHEAD)) ahead.push(v)
       }
     }
@@ -1939,6 +1950,7 @@ export class Fleet implements Ground {
     }
     if (isWalked(v)) return this.pushing(v)
     if (v.size.plate) return this.coupled(v)
+    if (teamOf(v)) return this.harnessed(v, teamOf(v)!)
     if (!flies(v))
       return [{ picture: this.picture(v), x: v.x, y: v.y, depth: v.y }]
     if (isDrawn(v)) return this.drawn(v)
@@ -2005,6 +2017,53 @@ export class Fleet implements Ground {
         depth: front ? Math.max(y, semi.y) + 0.02 : low - 0.04,
       },
     ]
+  }
+
+  /**
+   * A carriage, its pole and each of its horses are pictures of their own, so few
+   * are needed while the horses trot. They are drawn in layers from far to near.
+   */
+  private harnessed(v: Vehicle, { horses, body, pole, coats }: Team): Piece[] {
+    const heading = headingOf(v),
+      lent = this.lent.get(v),
+      goes =
+        (v === this.driven || lent || this.hired.has(v)) &&
+        Math.abs(lent?.pace ?? v.speed) > 4,
+      way = lent?.way ?? this.way,
+      extra = (key: string, model: Model) =>
+        this.ready(`${key},${heading}`, model, () =>
+          painting(model, heading, { ...CARRIAGE_TONES, ...COATS }),
+        ),
+      now = [
+        this.picture(v, undefined, undefined, true),
+        extra(`pole,${v.kind}`, pole.model),
+        ...horses.map((_, i) => {
+          const coat = coats[v.colour][i],
+            // The two do not trot in step.
+            stride = goes ? 1 + ((Math.floor(way / STRIDE) + i * 2) % GAITS) : 0
+          return extra(`horse,${coat},${stride}`, teamHorse(coat, stride))
+        }),
+      ]
+    // All turn at once, or the horses would leave their carriage behind.
+    if (now.every((one): one is Picture => !!one))
+      this.teams.set(v, { heading, pictures: now })
+    const shown = this.teams.get(v)
+    if (!shown) return []
+    const at = { ...v, angle: (shown.heading / HEADINGS) * Math.PI * 2 },
+      [wagon, bar, ...animals] = [[body, 0], [pole.at, 0], ...horses].map(
+        ([along, across], i): Piece => {
+          const [x, y] = place(at, along, across)
+          return { picture: shown.pictures[i], x, y, depth: y }
+        },
+      )
+    animals.sort((a, b) => a.y - b.y)
+    const team =
+        animals.length > 1 ? [animals[0], bar, animals[1]] : [...animals, bar],
+      layers = Math.sin(at.angle) < -0.01 ? [...team, wagon] : [wagon, ...team]
+    let depth = -Infinity
+    for (const layer of layers)
+      layer.depth = depth = Math.max(layer.depth, depth + 0.01)
+    return layers
   }
 
   /** Somebody on foot is behind it, or in front for the viewer, with the arms above all. */
@@ -2161,6 +2220,8 @@ export class Fleet implements Ground {
     v: Vehicle,
     only?: 'body' | 'shadow',
     part?: 'cab' | 'frame',
+    /** Not the one before. */
+    strict = false,
   ): Picture | undefined {
     const heading = headingOf(v),
       kind: Kind = KINDS[v.kind],
@@ -2196,7 +2257,25 @@ export class Fleet implements Ground {
         only,
         worn?.look,
         snow,
+        companion?.look,
       )
+    const picture = this.ready(
+      key,
+      model,
+      begin,
+      strict ? undefined : last.get(v),
+    )
+    if (picture) last.set(v, picture)
+    return picture
+  }
+
+  /** A picture, or `before` while there is no time to draw it. */
+  private ready(
+    key: string,
+    model: Model,
+    begin: () => (until: number) => Picture | undefined,
+    before?: Picture,
+  ): Picture | undefined {
     let done: Picture | undefined
     if (!this.pictures.has(key)) {
       // A large vehicle is drawn over several frames.
@@ -2214,12 +2293,10 @@ export class Fleet implements Ground {
             this.jobs.delete(this.jobs.keys().next().value!)
         }
         this.complete = false
-        return last.get(v)
+        return before
       }
     }
-    const picture = this.keep(key, () => done ?? begin()(Infinity)!)
-    last.set(v, picture)
-    return picture
+    return this.keep(key, () => done ?? begin()(Infinity)!)
   }
 
   private pose(v: Vehicle, kind: Kind): [string, Model] {
@@ -2240,7 +2317,10 @@ export class Fleet implements Ground {
     if (kind.piles) return this.piled(v, kind.piles.model)
     if (kind.deck) return this.decked(v, kind.deck)
     if (kind.harvest) return this.heaped(v, kind.harvest.model)
-    if (!own && !lent && !hired) return ['empty', empty]
+    const sled = this.snowy && kind.team?.sled,
+      used = own || !!lent || hired
+    if (sled) return used ? ['sledding', sled.driven] : ['sled', sled.empty]
+    if (!used) return ['empty', empty]
     if (snow && this.snowy) return ['snow', snow.model]
     if (up && !v.down) return ['up', up]
     if (rest && own && Math.abs(this.driven!.speed) < 5) return ['rest', rest]
