@@ -18,6 +18,8 @@ import {
 } from './walls'
 import { FIRE_LIGHTS, fireHouse, forecourt, GATE, inBay } from './firehouse'
 import { painted, schoolHouse, schoolLights } from '../school/front'
+import { kitaHouse, kitaLights, track } from './kindergarten'
+import { PARISH_LIGHTS, parishHouse } from './parish'
 import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
 import type { Lamp } from './darkness'
@@ -238,7 +240,7 @@ export interface Building {
    */
   rear?: boolean
   /** What it is on the farm or the estate, if it does not look like others of its form. */
-  look?: FarmLook | HallLook | 'station' | 'school' | 'fire'
+  look?: FarmLook | HallLook | 'station' | 'school' | 'fire' | 'kita' | 'parish'
   /** The front and the roof of a hall on the industrial estate. */
   hall?: Hall
 }
@@ -270,6 +272,7 @@ const canEnter = ({ form, look, wing, pizzeria, door }: Building) =>
   look === 'cows' ||
   look === 'station' ||
   look === 'fire' ||
+  look === 'parish' ||
   (look === 'school' && !!door) ||
   (form === 'scheune' && !look && !wing)
 
@@ -852,7 +855,7 @@ export class GameMap {
             )
           // A square metre on both sides would close a narrow bridge.
           if (
-            ['handrail', 'parapet', 'culvert'].includes(kind) ||
+            ['handrail', 'parapet', 'culvert', 'pencils'].includes(kind) ||
             kind in FENCES
           )
             this.addRail([x, y, x + dx, y + dy])
@@ -2501,6 +2504,8 @@ export class GameMap {
             : [166, 88, 72]
       }
       if (sport === 'hopscotch') return painted(x - cx * M, y - cy * M, win, G)
+      if (sport === 'trikes')
+        return track(x - cx * M, y - cy * M, long * M, wide * M, win, G)
       if (sport === 'table_tennis') return win ? G[1] : [152, 148, 140]
       const ring = Math.hypot(p, q),
         box = Math.min(132, a * 0.32),
@@ -2890,6 +2895,8 @@ export class GameMap {
       if (b.look === 'station') return STATION_WINDOWS
       if (b.look === 'school') return schoolLights(b)
       if (b.look === 'fire') return FIRE_LIGHTS
+      if (b.look === 'kita') return kitaLights(b)
+      if (b.look === 'parish') return PARISH_LIGHTS
       if (ofEstate(b)) return hallLights(b)
       all = isHouse(b)
         ? windowsOf(b, id)
@@ -2994,6 +3001,10 @@ export class GameMap {
         return schoolHouse(b, this.season === 'winter', this.litHouses)
       if (b.look === 'fire')
         return fireHouse(b, this.season === 'winter', this.litHouses)
+      if (b.look === 'kita')
+        return kitaHouse(b, this.season === 'winter', this.litHouses)
+      if (b.look === 'parish')
+        return parishHouse(b, this.season === 'winter', this.litHouses)
       if (ofEstate(b))
         return estateBuilding(b, this.season === 'winter', this.litHouses)
       if (b.look) return farmBuilding(b, this.season === 'winter')
@@ -3392,8 +3403,10 @@ export class GameMap {
     })
     if ('f' in o) {
       const [k, x, y, dx, dy] = o.f,
-        s = this.sprite(k + dx + ',' + dy, () =>
-          barrier(k, dx, dy, this.season),
+        // The colours of the crayons go on from piece to piece.
+        first = k === 'pencils' ? Math.abs(Math.floor((x + y) / 4)) % 6 : 0,
+        s = this.sprite(k + dx + ',' + dy + (first || ''), () =>
+          barrier(k, dx, dy, this.season, first),
         )
       return at(s, x - s.x, y - s.y)
     }

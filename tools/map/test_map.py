@@ -13,6 +13,7 @@ from shapely.geometry import LineString, Point
 import build_map
 import estate
 import firehouse
+import kindergarten
 import school
 from area import HEIGHT, VILLAGE, WIDTH
 from area_west import GROWN
@@ -177,6 +178,24 @@ class MapTest(unittest.TestCase):
         self.assertTrue((asphalt[650:666, 145:158] > 128).all())
         self.assertLess(asphalt[673, 141], 128)
         self.assertEqual(build_map.LAND.index("forecourt"), whole["land"][671 * 2, (GROWN + 141) * 2])
+
+    def test_kindergarten_is_fenced_in_and_has_a_free_gate(self):
+        world = self.map["whole"]["world"]
+        plan = kindergarten.read()
+        looks = [world["buildings"][int(i)].get("look") for i in plan["buildings"]]
+        self.assertEqual(["kita", "kita", "kita", "parish"], looks)
+        for name in (plan["place"]["name"], "Philipp-Nicolai-Haus"):
+            [place] = [p for p in world["places"] if p["name"] == name]
+            self.assertTrue([b for b in world["buildings"] if b.get("look") in ("kita", "parish") and b["x"] <= place["x"] <= b["x"] + b["w"] and abs(place["y"] - b["y"] - b["h"]) <= 1])
+        [fence] = [LineString(line) for kind, line in world["barriers"] if kind == "pencils"]
+        start, end = fence.boundary.geoms
+        self.assertAlmostEqual(3.6, start.distance(end), 1)
+        garden = shapely.Polygon(fence.coords)
+        self.assertTrue(all(garden.contains(shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"])) for b in world["buildings"] if b.get("look") == "kita"))
+        # Nothing stands in the gate or on the way to the door, and no other fence in the garden.
+        way = LineString([(132, 769), (147.5, 769), (147.5, 766.5)])
+        self.assertEqual([], [t for t in world["things"] if way.distance(Point(t[1:3])) < 0.9])
+        self.assertEqual([], [kind for kind, line in world["barriers"] if kind != "pencils" and garden.buffer(-0.5).intersects(LineString(line))])
 
     def test_committed_map_is_up_to_date(self):
         self.assertEqual(self.committed, digest())

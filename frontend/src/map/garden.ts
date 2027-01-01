@@ -25,7 +25,14 @@ const CELL = 32
 const FAR = 99
 /** Beds beside a barrier or a wall consist of pieces of this length. */
 const PIECE = 8
-const BORDERED = new Set(['hedge', 'fence', 'mesh', 'white', 'low_wall'])
+const BORDERED = new Set([
+  'hedge',
+  'fence',
+  'mesh',
+  'white',
+  'low_wall',
+  'pencils',
+])
 /** Between these, beds may lie. */
 const WILD = new Set(['tree', 'spruce', 'bush', 'blossom', 'hydrangea', 'box'])
 

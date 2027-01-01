@@ -203,6 +203,7 @@ import { Play } from './play/play'
 import { rocketsOf, useRocket } from './play/rockets'
 import { Ears, footOf, HORNS, type Runner } from './sound/ears'
 import type { Effect } from './sound/effects'
+import { KitaGarden } from './school/kita'
 import { SchoolYard } from './school/yard'
 import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
@@ -514,6 +515,7 @@ export class MapScene extends Scene {
   private brewing!: Brewing
   private gathering!: Gathering
   private schoolYard?: SchoolYard
+  private kita?: KitaGarden
   /** The player in the brewery or the pub; meanwhile their place on the map is at its door. */
   private inside: Walker | null = null
   /** The building with the brewery. */
@@ -2197,16 +2199,15 @@ export class MapScene extends Scene {
     )
   }
 
-  /** The children of the school while they are outside. */
+  /** The children of the school and of the kindergarten while they are outside. */
   private pupils(seconds: number) {
     this.schoolYard ??= new SchoolYard(this.map)
-    this.schoolYard.update(
-      seconds,
-      this.play.clock(),
-      this.weather.rain > 0.1,
-      this.view,
-    )
-    return this.schoolYard.out
+    this.kita ??= new KitaGarden(this.map)
+    const yards = [this.schoolYard, this.kita],
+      clock = this.play.clock()
+    for (const yard of yards)
+      yard.update(seconds, clock, this.weather.rain > 0.1, this.view)
+    return yards.flatMap(({ out }) => out)
   }
 
   /** Who stands together and lights rockets now. */

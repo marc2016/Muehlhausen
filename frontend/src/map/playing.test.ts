@@ -31,8 +31,8 @@ function ride(on: PlaySeat, seconds: number) {
 it('has a seat of its own for everybody', () => {
   const places = new Set(all.map(({ x, y }) => `${x},${y}`))
   expect(seats).toHaveLength(13)
-  expect(all).toHaveLength(25)
-  expect(places.size).toBe(25)
+  expect(all).toHaveLength(31)
+  expect(places.size).toBe(31)
   for (const { x, y } of all)
     expect([Number.isInteger(x), Number.isInteger(y)]).toEqual([true, true])
 })

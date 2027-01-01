@@ -109,3 +109,8 @@ The stations are drawn by hand in `source/station.json` and
 `firehouse.py` gives the fire station its look and lays its paved yard from `source/firehouse.json`. The yard is a ground
 of its own, `forecourt`, which also lies in the garage, as that is seen through the gate. The west of the yard is the way
 out for the fire engine; feasts use the east.
+
+## The kindergarten and the parish hall
+
+`kindergarten.py` gives both their look and lays their gardens from `source/kindergarten.json`: what is paved, the sand, the
+track for trikes, the fence of crayons, the parking bays and what stands there.
