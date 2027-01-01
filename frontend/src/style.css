@@ -145,6 +145,24 @@ canvas {
   display: inline;
 }
 
+.hud-place .hud-weather {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-weather canvas {
+  flex: none;
+  width: 22px;
+  height: 18px;
+  image-rendering: pixelated;
+}
+
+.hud-weather b {
+  font-size: 10px;
+  font-weight: normal;
+}
+
 .hud-place em {
   margin-top: 4px;
   font-size: 8px;
@@ -559,6 +577,87 @@ body:has(.play-ask:not([hidden])) .notice {
 .calls-list .calls-now div > * {
   font-size: 8px;
   color: #4a2410;
+}
+
+/* The weather and what it will be. */
+.forecast canvas {
+  flex: none;
+  width: 44px;
+  image-rendering: pixelated;
+}
+
+.forecast-now {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 8px 0;
+}
+
+.forecast-now canvas {
+  width: 88px;
+}
+
+.forecast-now b {
+  display: block;
+  font-size: 24px;
+  font-weight: normal;
+}
+
+.forecast ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.forecast-hours {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.forecast-hours li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 0;
+  background: #fff6dc;
+  border: 2px solid #8a4b20;
+}
+
+.forecast-hours li > * {
+  white-space: nowrap;
+}
+
+.forecast small {
+  min-height: 1.6em;
+  font-size: 7px;
+  color: #8a3a1c;
+}
+
+.forecast-days li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  border-bottom: 2px solid #e0bc78;
+}
+
+.forecast-days div {
+  flex: 1;
+  min-width: 0;
+}
+
+.forecast-days div > * {
+  display: block;
+}
+
+.forecast-days b {
+  font-weight: normal;
+}
+
+.forecast-days li > span {
+  text-align: right;
+  white-space: nowrap;
 }
 
 /* A shelf of the village shop. */
@@ -1487,6 +1586,7 @@ body:has(.play-ask:not([hidden])) .notice {
   .hud-zoom,
   .hud-place .hud-online,
   .hud-place .hud-height > span,
+  .hud-place .hud-weather > span,
   .hud-credit span,
   .phone-open span,
   .play-open span,
@@ -1522,13 +1622,37 @@ body:has(.play-ask:not([hidden])) .notice {
   }
 
   .hud-place {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0 10px;
     max-width: calc(var(--wide) - 88px);
-    padding: 4px 10px;
+    padding: 4px 9px;
     font-size: 10px;
+  }
+
+  /* Always two rows, so that the mini map below does not move from street to street. */
+  .hud-place > div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 14px;
+    min-width: 0;
+  }
+
+  /* The longest street just fits on a phone 360 pixels wide. */
+  .hud-place > div:first-child {
+    gap: 6px;
+  }
+
+  .hud {
+    gap: 8px;
+  }
+
+  .hud-place em {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hud-weather b {
+    font-size: 8px;
   }
 
   .hud-place strong {
@@ -1770,10 +1894,20 @@ body:has(.play-ask:not([hidden])) .notice {
     transform: none;
   }
 
+  /* One row is enough here. When it gets too long, the greeting is cut first. */
   .hud-place {
-    flex-wrap: nowrap;
+    display: flex;
+    gap: 10px;
     max-width: calc(var(--wide) - 146px);
     white-space: nowrap;
+  }
+
+  .hud-place > div {
+    height: 16px;
+  }
+
+  .hud-place > div + div {
+    flex-shrink: 100;
   }
 
   /* The bag stands beside the phone, and the quick buttons below both. */
