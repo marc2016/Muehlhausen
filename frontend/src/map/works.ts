@@ -18,6 +18,7 @@ import {
 } from './art'
 import { type TreeKind, species } from './foliage'
 import { label } from './houses'
+import { text } from './signs'
 
 // What closes a street: beacons, fences and signs, machines and heaps of a
 // building site, a police car and a fallen tree.
@@ -73,29 +74,11 @@ export const WORKS: Record<string, Draw> = {
     R(g, 0, 11, 9, 2, '#c0501a')
     return [9, 13]
   },
-  /** Roadworks ahead */
-  works_sign(g) {
-    pole(g, 8, 14, 21)
-    warning(g, 0, 17)
-    disc(g, 8, 6, 1, 1, INK)
-    line(g, 8, 7, 7, 10.5, 1.5, INK)
-    line(g, 7, 10, 5.5, 12.5, 1, INK)
-    line(g, 8, 8, 11, 11.5, 0.5, INK)
-    R(g, 10, 11.5, 3, 1, INK)
-    return [17, 35]
-  },
-  /** No vehicles of any kind */
-  closed_sign(g) {
-    pole(g, 8, 16, 19)
-    disc(g, 8, 8, 8, 8, RED)
-    disc(g, 8, 8, 5.5, 5.5, WHITE)
-    return [17, 35]
-  },
   detour_sign(g) {
     pole(g, 15, 13, 20)
     R(g, 0, 0, 32, 13, INK)
     R(g, 0.5, 0.5, 31, 12, '#ffcf1f')
-    label(g, 'Umleitung', 16, 6.8, 6, INK)
+    text(g, 'Umleitung', 16, 3.5, INK)
     return [32, 33]
   },
   pipes(g, sn) {
