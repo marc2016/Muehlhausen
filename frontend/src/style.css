@@ -529,6 +529,14 @@ body:has(.play-ask:not([hidden])) .notice {
   list-style: none;
 }
 
+.calls-head {
+  margin: 0;
+  padding: 10px 12px 6px;
+  font-size: 8px;
+  font-weight: normal;
+  color: #8a3a1c;
+}
+
 .calls-list li {
   display: flex;
   align-items: center;

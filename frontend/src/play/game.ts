@@ -51,6 +51,8 @@ export interface Game {
   /** What the player has in open trailers. */
   freight?: Partial<Record<Carrier, Load>>
   gullies?: GulliesSaved
+  /** The blocked gullies that the player has reported and others have freed. */
+  reports?: GulliesSaved
   /** How many jobs were done with each kind of vehicle. */
   jobs?: Partial<Record<string, number>>
   /** The flowers that were picked and are not in the bouquet. */
@@ -99,6 +101,19 @@ export const newGame = (): Game => ({
 
 const isCount = (value: unknown): value is number =>
   Number.isInteger(value) && (value as number) >= 0
+
+const readGullies = (
+  name: 'gullies' | 'reports',
+  saved?: Partial<GulliesSaved>,
+): Partial<Game> =>
+  saved && isCount(saved.freed) && Array.isArray(saved.last)
+    ? {
+        [name]: {
+          freed: saved.freed,
+          last: saved.last.filter(isCount).slice(-LATEST_GULLIES),
+        },
+      }
+    : {}
 
 /**
  * Reads a saved game. Returns null if it is none. Parts from a newer version of the game
@@ -218,14 +233,8 @@ export function readGame(value: unknown): Game | null {
     ...(isCount(game.gifts) && { gifts: game.gifts }),
     ...(Array.isArray(game.brews) && { brews: game.brews.filter(isBrew) }),
     ...(isCount(game.sober) && { sober: game.sober }),
-    ...(game.gullies &&
-      isCount(game.gullies.freed) &&
-      Array.isArray(game.gullies.last) && {
-        gullies: {
-          freed: game.gullies.freed,
-          last: game.gullies.last.filter(isCount).slice(-LATEST_GULLIES),
-        },
-      }),
+    ...readGullies('gullies', game.gullies),
+    ...readGullies('reports', game.reports),
     ...(game.jobs && {
       jobs: Object.fromEntries(
         Object.entries(game.jobs).filter(([, count]) => isCount(count)),

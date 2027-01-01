@@ -182,6 +182,7 @@ import { FieldsView } from './farm/view'
 import { FONT } from './TitleScene'
 import { Calls } from './calls/calls'
 import { createCallPanel } from './calls/panel'
+import { SweeperCall } from './calls/sweeper'
 import { outlook } from './forecast/forecast'
 import { createForecastPanel } from './forecast/panel'
 import { createTodoPanel, type TodoPanel } from './todo/panel'
@@ -342,6 +343,7 @@ export class MapScene extends Scene {
   private post!: Post
   private loans!: Loans
   private calls!: Calls
+  private sweeperCall!: SweeperCall
   private removeCalls?: () => void
   private removeForecast?: () => void
   /** What players clear themselves. */
@@ -882,6 +884,7 @@ export class MapScene extends Scene {
     let warned = -Infinity
     this.gullies = new Gullies(this.map, this.sweepers, this.fleet.vehicles, {
       freed: () => this.play.game.gullies?.last ?? [],
+      reported: () => this.play.game.reports?.last ?? [],
       free: ({ id, x, y }) => {
         this.play.freed(id)
         this.splashes.burst(x, y, 1)
@@ -1381,6 +1384,7 @@ export class MapScene extends Scene {
       [...this.post.out, ...this.crews.flatMap(({ out }) => out)],
     )
     this.calls.update(seconds, man, this.view)
+    this.sweeperCall.update(man, this.view)
     const car = traffic.handed()
     this.lendRegulars(seconds)
     // Whoever has walked away meanwhile finds the car where it stands.
@@ -1469,8 +1473,22 @@ export class MapScene extends Scene {
       now: () => performance.now() / 1000,
       random: Math.random,
     })
+    this.sweeperCall = new SweeperCall({
+      fleet,
+      traffic,
+      gullies: {
+        nearest: (at) => this.gullies.nearest(at),
+        isBlocked: (id) => this.gullies.isBlocked(id),
+        clear: (id) => this.gullies.clear(id),
+      },
+      freed: (id) => !!play.game.gullies?.last.includes(id),
+      thank: (id) => play.reported(id),
+      say: (text) => play.say(text),
+      now: () => performance.now() / 1000,
+      random: Math.random,
+    })
     this.removeCalls?.()
-    this.removeCalls = createCallPanel(this.calls, {
+    this.removeCalls = createCallPanel(this.calls, this.sweeperCall, {
       far: ({ x, y }) => Math.hypot(x - man.x, y - man.y) / M,
       bus: () => buses.next(man),
       lead: (name, at) => navigation.start(name, at),
@@ -1504,12 +1522,15 @@ export class MapScene extends Scene {
 
   /** Gullies get blocked, and brushes free them. */
   private runGullies() {
-    const { fleet, gullies } = this,
-      { driven } = fleet
+    const { fleet, gullies, sweeperCall } = this,
+      { driven } = fleet,
+      called = sweeperCall.vehicle
     gullies.update(
       this.clock.real() / 1000,
       driven?.kind === 'sweeper' ? driven : null,
-      fleet.sweepersOfOthers,
+      called && fleet.hired.has(called)
+        ? [...fleet.sweepersOfOthers, called]
+        : fleet.sweepersOfOthers,
     )
     // Wheels splash, too.
     if (driven && Math.abs(driven.speed) > 60 && Math.random() < 0.3)

@@ -34,7 +34,7 @@ import {
   takeBottle,
 } from './goods'
 import { type Carrier, listed, move } from './freight'
-import { LATEST_GULLIES } from './game'
+import { type GulliesSaved, LATEST_GULLIES } from './game'
 import { type HoldPanel, openHold } from './hold'
 import { type Contents, createPanel, type Panel } from './panel'
 import {
@@ -387,13 +387,26 @@ export class Play {
 
   /** The player has freed a blocked gully. */
   freed(id: number) {
-    const gullies = (this.game.gullies ??= { freed: 0, last: [] })
+    this.count((this.game.gullies ??= { freed: 0, last: [] }), id, FREED)
+  }
+
+  /** A sweeper has freed a gully that the player has reported. */
+  reported(id: number) {
+    this.count(
+      (this.game.reports ??= { freed: 0, last: [] }),
+      id,
+      `Der Gully ist frei. Danke fürs Melden! +${PAY.report} Taler`,
+    )
+  }
+
+  /** Each gully pays once. */
+  private count(gullies: GulliesSaved, id: number, thanks: string) {
     if (gullies.last.includes(id)) return
     gullies.freed++
     gullies.last = [...gullies.last, id].slice(-LATEST_GULLIES)
     this.keep()
     sound.effect('thanks')
-    this.panel.say(FREED, COIN)
+    this.panel.say(thanks, COIN)
     this.panel.refresh()
   }
 
