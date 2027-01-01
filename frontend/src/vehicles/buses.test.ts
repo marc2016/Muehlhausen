@@ -246,3 +246,27 @@ test('it tells when the next bus comes to the nearest stop', () => {
   run(0.1)
   expect(buses.next(at)!.seconds).toBeNull()
 })
+
+test('the timetable tells when a bus is at each stop, and where the buses are', () => {
+  const { buses, run } = village(),
+    lines = buses.lines()
+  expect(lines).toHaveLength(2)
+  let stood = 0
+  run(60, () => {
+    for (const line of lines) {
+      const { seconds, here, on } = line.now()
+      expect(seconds).toHaveLength(line.stops.length)
+      expect(on.length).toBeGreaterThan(0)
+      for (const { part } of on) {
+        expect(part).toBeGreaterThanOrEqual(0)
+        expect(part).toBeLessThanOrEqual(1)
+      }
+      here.forEach((stands, i) => {
+        if (!stands) return
+        stood++
+        expect(seconds[i]).toBeLessThan(3)
+      })
+    }
+  })
+  expect(stood).toBeGreaterThan(0)
+})
