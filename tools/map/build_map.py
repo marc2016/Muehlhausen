@@ -28,6 +28,7 @@ from shapely import affinity
 from shapely.geometry import LineString, Point, shape
 from shapely.ops import substring, unary_union
 
+import estate
 from area import HEIGHT, OLD_EAST, VILLAGE, WIDTH, to_tiles
 from closures import close
 from loop import clear, gates_of, lay, uncover
@@ -39,7 +40,7 @@ OUT = HERE.parent.parent / "frontend" / "public" / "map"
 GROUND = ["grass", "lawn", "meadow", "forest", "wheat", "maize", "beet", "furrow", "soil", "yard", "pitch", "sand",
           "gravel", "water", "path", "track", "sidewalk", "planks", "paving", "asphalt", "main_road", "concrete"]
 G = {name: i for i, name in enumerate(GROUND)}
-LAND = ["grass", "meadow", "forest", "wheat", "maize", "beet", "furrow", "yard", "pitch", "sand", "gravel", "concrete", "soil"]
+LAND = ["grass", "meadow", "forest", "wheat", "maize", "beet", "furrow", "yard", "pitch", "sand", "gravel", "concrete", "soil", "paving"]
 CROPS = ["", "wheat", "maize", "beet", "furrow"]  # numbers in source/fields.png
 GREEN = {G[n] for n in ("grass", "lawn", "meadow", "forest")}
 ROAD = {G[n] for n in ("track", "paving", "asphalt", "main_road")}
@@ -581,7 +582,7 @@ def edge_field(shapes):
     return np.clip(np.round(field * 20) + 128, 0, 255).astype(np.uint8)
 
 
-def land_cover(rails):
+def land_cover(rails, buildings):
     """What grows or lies on the ground, two pixels per metre."""
     def fine(geometry):
         img = Image.new("1", (WIDTH * 2, HEIGHT * 2))
@@ -602,6 +603,13 @@ def land_cover(rails):
         land[fine(g.buffer(3.2))] = LAND.index("grass")
     land[fine(shapely.Polygon(farm()["concrete"]))] = LAND.index("concrete")
     land[fine(shapely.Polygon(farm()["garden"]))] = LAND.index("grass")
+    x0, y0, x1, y1 = (2 * v for v in estate.plan()["frame"])
+    part = land[y0:y1, x0:x1]
+    part[part == LAND.index("concrete")] = LAND.index("grass")
+    # Around the halls lies a strip of slabs.
+    land[fine(unary_union([shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]).buffer(0.9) for b in estate.halls(buildings)]))] = LAND.index("paving")
+    for kind in ("gravel", "paving", "concrete"):
+        land[fine(estate.paved(kind))] = LAND.index(kind)
     return land
 
 
@@ -2073,6 +2081,18 @@ def pillars():
     return out
 
 
+def lay_estate(ground, taken, edges, slabs, pavement, roads, buildings, places, things, barriers):
+    """Puts the halls and yards of the industrial estate in place; returns the lines of its bays."""
+    estate.rebuild(buildings, places, taken)
+    here = estate.frame()
+    slabs[here] = pavement[here]  # Halls have no slab path to their middle.
+    edges[..., 1] = np.minimum(edges[..., 1], edge_field([(estate.paved("asphalt"), 0)]))
+    yard = raster(estate.paved("asphalt", "paving", "concrete"))
+    ground[yard & ~np.isin(ground, list(ROAD | {G["sidewalk"], G["path"], G["water"]}))] = G["concrete"]
+    lanes = unary_union([g.buffer(ROADS[p["class"]][1] / 2) for g, p in roads if p["class"] in ROADS])
+    return estate.furnish(buildings, things, barriers, lanes, ground == G["sidewalk"], ground == G["water"])
+
+
 def build():
     ground, village, streets, roads, rails = build_ground()
     placed, taken, dropped = place_buildings(ground)
@@ -2125,6 +2145,7 @@ def build():
     animals += furnish_valley(buildings, things)
     furnish_east(barriers, places, things)
     buildings.sort(key=lambda b: b["x"] >= OLD_EAST)
+    bays = lay_estate(ground, taken, edges, slabs, pavement, roads, buildings, places, things, barriers)
 
     frame = shapely.box(-20, -20, WIDTH + 20, HEIGHT + 20)
     names, main, through = {}, [], []
@@ -2160,13 +2181,13 @@ def build():
         "start": {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "loop": loop, "railBridges": bridges, "platforms": decks, "gates": gates,
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
-        "mainRoads": main, "throughRoads": through, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]],
+        "mainRoads": main, "throughRoads": through, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "bays": bays, "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]],
         "jetties": east()["jetties"], "slipways": [east()["slipway"]], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things, "animals": animals,
         "closures": closures, "works": works, "guards": guards,
     }
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()
-    Image.fromarray(land_cover(rails)).save(OUT / "land.png", optimize=True)
+    Image.fromarray(land_cover(rails, buildings)).save(OUT / "land.png", optimize=True)
     Image.fromarray(edges).save(OUT / "edges.png", optimize=True)
     Image.fromarray(slabs).save(OUT / "walks.png", optimize=True)
     rows = [f"{json.dumps(k)}:" + ("[\n" + ",\n".join(json.dumps(e, ensure_ascii=False, separators=(",", ":")) for e in v) + "\n]"

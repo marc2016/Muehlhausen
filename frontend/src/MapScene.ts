@@ -85,7 +85,7 @@ import {
   shorter,
   TALL,
 } from './map/art'
-import { freeSeat, seatAt, standUp } from './map/bench'
+import { freeSeat, type Seat as BenchSeat, seatAt, standUp } from './map/bench'
 import { type Moment, VillageClock } from './map/calendar'
 import { bubble } from './map/creatures'
 import { Darkness, type Lamp } from './map/darkness'
@@ -138,6 +138,8 @@ import { recall, remember } from './storage'
 import { Crafts, type Worker } from './crafts/crews'
 import { dayOf, free as holiday } from './map/routine'
 import { Courier, Post } from './map/post'
+import { Pastime } from './map/pastime'
+import { bookAt, resting, snoring } from './map/pastimeArt'
 import { pose } from './map/poses'
 import { depthAt, SLOW, sunkOf, swimmer } from './map/swim'
 import {
@@ -247,6 +249,8 @@ const BESIDE = 14
 const NEXT_TO = 40 * M
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
+/** So far around the view the pictures of large buildings are made ready, in units. */
+const HALLS_AHEAD = 480
 /** So far the player reaches to pick a flower. */
 const REACH = 16
 /** So close together two players drink to each other. */
@@ -452,6 +456,15 @@ export class MapScene extends Scene {
   private figure!: Shown
   private readonly shadow = shadow()
   private camping!: Camping
+  /** What the player does on a bench. */
+  private readonly pastime = new Pastime()
+  /** Since when somebody does it on a seat, in milliseconds. */
+  private readonly rests = new WeakMap<
+    BenchSeat,
+    { pose: number; since: number }
+  >()
+  /** The letters that rise from those who sleep on a bench. */
+  private readonly snores = new Map<object, Shown>()
   private brewing!: Brewing
   private gathering!: Gathering
   /** The player in the brewery or the pub; meanwhile their place on the map is at its door. */
@@ -641,6 +654,7 @@ export class MapScene extends Scene {
       images,
       Math.max(this.moment.night, 0.6 * this.weather.storm) > 0.5,
     )
+    this.map.far = (i, coarse) => this.painter.building(i, coarse)
     const { start } = this.map.world
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
     this.shoals = new Shoals(this.map)
@@ -1162,6 +1176,7 @@ export class MapScene extends Scene {
     this.settle()
     this.camping.update(Math.min(0.1, delta / 1000))
     this.brewing.update(Math.min(0.1, delta / 1000))
+    this.pastime.update(Math.min(0.1, delta / 1000), this.sitting)
     this.gear.update(Math.min(0.1, delta / 1000), this.man, this.handsFree)
     this.tools.update(Math.min(0.1, delta / 1000))
     if (this.gear.looking) {
@@ -1315,6 +1330,7 @@ export class MapScene extends Scene {
         : [],
       this.patchShown,
     )
+    this.drawMoving(this.sleepers(), this.snores)
     this.drawMarks()
     this.drawToys(time / 1000)
     this.drawLanterns(time / 1000)
@@ -2886,13 +2902,21 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.play.browse(this.play.browsing ? null : 'pizza'),
       })
-    if (this.sitting)
+    if (this.sitting) {
+      const { pastime } = this
       list.push({
         label: 'Aufstehen',
         button: free(),
         run: () => this.getUp(),
       })
-    else if (this.seat && free() !== 'B')
+      if (free() !== 'B')
+        list.push({
+          label: pastime.reading ? 'Weglegen' : 'Lesen',
+          button: free(),
+          run: () => pastime.toggle(),
+        })
+    }
+    if (!this.sitting && this.seat && free() !== 'B')
       list.push({ label: 'Hinsetzen', button: free(), run: () => this.sit() })
     if (
       !fleet.ridden &&
@@ -3706,7 +3730,7 @@ export class MapScene extends Scene {
         ride: this.fleet.ride,
         gear: this.gearSeen,
         camp: this.camping.own,
-        pose: this.doing,
+        pose: this.doing ?? this.pastime.pose,
         jump: jumping(this.man) || undefined,
         aboard: this.fleet.aboard,
         horses: this.horses.news,
@@ -4362,7 +4386,7 @@ export class MapScene extends Scene {
     this.cameras.main.setScroll(view.x * PX, view.y * PX)
   }
 
-  private picture(look: Look, man: Walker, gear?: GearSeen): Canvas {
+  private picture(look: Look, man: Guest, gear?: GearSeen): Canvas {
     const deep = depthAt(this.map, man.x, man.y)
     // Pictures of others go by twice as fast, because they count whole steps.
     if (deep)
@@ -4372,8 +4396,12 @@ export class MapScene extends Scene {
         man.step / (man === this.man ? 1 : 2),
         deep,
       )
-    const sitting = !!seatAt(this.map.seats, man.x, man.y),
-      f = jumping(man) ? 1 : Math.floor(man.step) % 4,
+    const seat = seatAt(this.map.seats, man.x, man.y),
+      sitting = !!seat,
+      rest = seat && this.restOf(seat, man),
+      rested = rest && resting(look, rest.pose, rest.t, bookAt(seat))
+    if (rested) return rested
+    const f = jumping(man) ? 1 : Math.floor(man.step) % 4,
       plain = pose(look, man.side, f, sitting),
       device = sitting ? undefined : heldOf(gear?.held)
     if (!device) return plain
@@ -4401,7 +4429,39 @@ export class MapScene extends Scene {
     return c
   }
 
-  private drawFigure(figure: Shown, look: Look, man: Walker, gear?: GearSeen) {
+  /** What somebody does on this seat, and for how many seconds. */
+  private restOf(seat: BenchSeat, man: Guest) {
+    const pose = man === this.man ? this.pastime.pose : man.pose,
+      now = performance.now()
+    if (!pose) {
+      this.rests.delete(seat)
+      return undefined
+    }
+    let rest = this.rests.get(seat)
+    if (rest?.pose !== pose) this.rests.set(seat, (rest = { pose, since: now }))
+    return { pose, t: (now - rest.since) / 1000 }
+  }
+
+  /** The letters above all who sleep on a bench. */
+  private sleepers(): Item[] {
+    const { map, man, others, walkers, view } = this,
+      all: [Guest, Look][] = [[man, own.look]]
+    for (const [id, guest] of walkers)
+      if (!this.seated.has(id) && !guest.inside)
+        all.push([guest, others.look(id)])
+    return all.flatMap(([one, look]) => {
+      const { x, y } = one
+      if (x < view.x || x > view.x + view.w) return []
+      if (y < view.y || y > view.y + view.h + TALL) return []
+      const seat = seatAt(map.seats, x, y),
+        rest = seat && this.restOf(seat, one)
+      return rest && (rest.pose === POSES.doze || rest.pose === POSES.nod)
+        ? snoring(seat, TALL - shorter(look), rest.t)
+        : []
+    })
+  }
+
+  private drawFigure(figure: Shown, look: Look, man: Guest, gear?: GearSeen) {
     const c = this.picture(look, man, gear)
     this.put(figure, {
       c,
@@ -4884,6 +4944,14 @@ export class MapScene extends Scene {
       view.h + margin * 2,
     ] as const
     const until = Math.max(this.until, performance.now() + 2)
+    // Halls take long to draw; they are asked for before they come into view.
+    map.prepare(
+      view.x - HALLS_AHEAD,
+      view.y - HALLS_AHEAD,
+      view.w + HALLS_AHEAD * 2,
+      view.h + HALLS_AHEAD * 2,
+      coarse,
+    )
     const items = this.play
       .items(...part)
       .map((item) => ({ ...item, c: reduce(item.c, coarse) }))
@@ -5051,6 +5119,7 @@ export class MapScene extends Scene {
     this.brewing.close()
     this.campShown.clear()
     this.patchShown.clear()
+    this.snores.clear()
     this.jobShown.clear()
     this.jobButton?.remove()
     this.jobButton = undefined

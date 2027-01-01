@@ -2,6 +2,7 @@ import { expect, test } from 'vitest'
 
 import { mk, outline, put, R, raw } from './art'
 import { PixelCanvas } from './pixels'
+import { LARGE } from './works'
 
 // Without a document, as here and in the worker, the art is drawn on a PixelCanvas.
 const at = (
@@ -61,4 +62,13 @@ test('an outline surrounds a picture', () => {
   expect(at(framed, 1, 3)).toEqual([16, 32, 48, 255])
   expect(at(framed, 2, 2)).toEqual([255, 255, 255, 255])
   expect(at(framed, 0, 3)).toEqual([0, 0, 0, 0])
+})
+
+test.each(Object.keys(LARGE))('a helper can draw %s', (kind) => {
+  // A command that the PixelCanvas lacks stops the helper, and the ground is
+  // drawn by the game itself from then on.
+  for (const season of ['sommer', 'winter'] as const) {
+    const { c } = LARGE[kind](season, 0)
+    expect(c.width).toBeGreaterThan(0)
+  }
 })

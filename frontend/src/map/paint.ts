@@ -56,10 +56,21 @@ export type Order =
   | { stages: Stages }
   | { dress: Dress }
   | { id: number; piece: Piece }
+  | { id: number; building: number; coarse: number }
 
 /** What the worker answers. */
 export interface Painted {
   id: number
   width: number
   pixels: ArrayBuffer
+}
+
+/** The picture of one building, as `GameMap.building` makes it, reduced for a wide view. */
+export interface PaintedBuilding extends Painted {
+  building: number
+  height: number
+  /** Its size in units, and how far it reaches over its ground to the left. */
+  w: number
+  h: number
+  ov: number
 }

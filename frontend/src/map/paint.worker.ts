@@ -1,5 +1,12 @@
 import { GameMap } from './map'
-import { type Dress, type Order, paint, type Painted } from './paint'
+import {
+  type Dress,
+  type Order,
+  paint,
+  type Painted,
+  type PaintedBuilding,
+} from './paint'
+import { reduce } from './reduce'
 
 // Draws pieces of the village beside the game, which goes on meanwhile. It has a map of its own.
 
@@ -19,6 +26,28 @@ addEventListener('message', ({ data }: MessageEvent<Order>) => {
   if ('stages' in data) map.setStages(data.stages)
   if ('walls' in data) map.repainted(data.walls)
   if ('dress' in data) return wear(data.dress)
+  if ('building' in data) {
+    const { id, building, coarse } = data,
+      { c: whole, ov } = map.building(map.world.buildings[building], building),
+      c = coarse > 1 ? reduce(whole, coarse) : whole,
+      { width, height } = c,
+      { buffer: pixels } = c
+        .getContext('2d')!
+        .getImageData(0, 0, width, height).data,
+      answer: PaintedBuilding = {
+        id,
+        building,
+        width,
+        height,
+        pixels,
+        w: c.w,
+        h: c.h,
+        ov,
+      }
+    // A hall is large; it is not kept here as well.
+    map.forget(building)
+    return postMessage(answer, { transfer: [pixels] })
+  }
   if (!('piece' in data)) return
   const c = paint(map, data.piece),
     { width, height } = c,

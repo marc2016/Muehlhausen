@@ -54,6 +54,7 @@ import {
   HEADINGS,
   type Model,
   paint,
+  painting,
   type Picture,
   prepare,
   SHADOW,
@@ -198,6 +199,9 @@ const TOLD = 2
 const MOST = 8
 
 /** All vehicles on the map, and the one that the player drives. */
+/** So many pictures of vehicles are drawn at the same time; more are begun again. */
+const JOBS = 12
+
 export class Fleet implements Ground {
   readonly vehicles: Vehicle[]
   driven: Vehicle | null = null
@@ -293,6 +297,11 @@ export class Fleet implements Ground {
   private readonly pictures = new Album()
   /** Figures behind wheelbarrows, by what they wear, their direction and step. */
   private readonly pushers = new WeakMap<Look, Map<number, Pusher>>()
+  /** The pictures that are being drawn, the one asked for last at the end. */
+  private readonly jobs = new Map<
+    string,
+    (until: number) => Picture | undefined
+  >()
   private readonly shown = new Map<
     object,
     { image: GameObjects.Image; canvas: Canvas }[]
@@ -1986,15 +1995,8 @@ export class Fleet implements Ground {
       snow = only === 'shadow' ? 0 : (this.snowOn?.(v) ?? 0),
       key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''},${light},${only},${v.load?.car.colour ?? ''},${v.load?.car.blue ? this.phase : ''},${companion?.key ?? ''},${snow}`,
       last = this.last[only === 'shadow' ? 1 : 0]
-    if (
-      !this.pictures.has(key) &&
-      (performance.now() > this.until || !prepare(model, this.until))
-    ) {
-      this.complete = false
-      return last.get(v)
-    }
-    const picture = this.keep(key, () =>
-      paint(
+    const begin = () =>
+      painting(
         model,
         heading,
         {
@@ -2014,8 +2016,28 @@ export class Fleet implements Ground {
         only,
         worn?.look,
         snow,
-      ),
-    )
+      )
+    let done: Picture | undefined
+    if (!this.pictures.has(key)) {
+      // A large vehicle is drawn over several frames.
+      const job =
+        performance.now() > this.until
+          ? undefined
+          : (this.jobs.get(key) ??
+            (prepare(model, this.until) ? begin() : undefined))
+      done = job?.(this.until)
+      this.jobs.delete(key)
+      if (!done) {
+        if (job) {
+          this.jobs.set(key, job)
+          if (this.jobs.size > JOBS)
+            this.jobs.delete(this.jobs.keys().next().value!)
+        }
+        this.complete = false
+        return last.get(v)
+      }
+    }
+    const picture = this.keep(key, () => done ?? begin()(Infinity)!)
     last.set(v, picture)
     return picture
   }
