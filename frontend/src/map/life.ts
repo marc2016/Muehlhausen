@@ -2,9 +2,18 @@ import { Animal, type Home, Horse, homes } from './animals'
 import type { Canvas, Look } from './art'
 import { fewer } from './crowd'
 import { beneath } from './beneath'
+import { CHILDREN } from './children'
 import { bubble, type Car, Creature, seenFrom } from './creatures'
 import { type GameMap, type Item, M } from './map'
-import { type Air, type Corner, corners, FAIR, Passer, PEOPLE } from './passers'
+import {
+  type Air,
+  type Corner,
+  corners,
+  FAIR,
+  type Kid,
+  Passer,
+  PEOPLE,
+} from './passers'
 import { fits, type Obstacles, type Walker } from './player'
 import { wildlife } from './wildlife'
 
@@ -20,6 +29,8 @@ const AWAKE = 20 * M
 /** How many passers-by there are, and how far outside the view they start and end. */
 const PASSERS = 10
 const NEAR = 5 * M
+/** The part of the passers-by who are children while it is light. */
+const YOUNG = 0.3
 /** Homes are sorted into squares of this size. */
 const SQUARE = 512
 const FAR = 50 * M
@@ -194,7 +205,11 @@ export class Life {
             ),
         )
     }
-    this.passers = this.passers.filter((p) => outside(view, p) < FAR * 1.5)
+    this.passers = this.passers.filter((p) => {
+      const far = outside(view, p)
+      // When it gets dark children go home, where nobody sees them vanish.
+      return p.kid !== null && this.map.dark ? far < NEAR : far < FAR * 1.5
+    })
     // Whoever was sent somewhere since the last picture has looked already.
     this.looks.left = Math.max(0, Math.min(1, this.looks.left + 1))
     this.invite(view)
@@ -372,7 +387,11 @@ export class Life {
     while (this.passers.length < wanted) {
       const from = this.pick(start),
         to = this.pick(from.next.filter((c) => c.lively)),
-        person = Math.floor(this.random() * PEOPLE.length),
+        young = this.random() < YOUNG && !this.map.dark,
+        n = this.random(),
+        person = young
+          ? { kid: Math.floor(n * CHILDREN.length) }
+          : Math.floor(n * PEOPLE.length),
         passer = this.passer(from, to, person)
       // Off the corner the start may be in view or blocked; the next picture tries again.
       if (
@@ -386,7 +405,7 @@ export class Life {
     }
     this.opened = true
   }
-  private passer(from: Corner, to: Corner, person: number | Look) {
+  private passer(from: Corner, to: Corner, person: number | Look | Kid) {
     const { map, random, air, looks } = this
     return new Passer(map, random, from, to, person, air, looks)
   }

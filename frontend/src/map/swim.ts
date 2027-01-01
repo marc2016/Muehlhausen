@@ -1,4 +1,13 @@
-import { type Canvas, type Look, mk, outline, person, put, R } from './art'
+import {
+  type Canvas,
+  type Look,
+  mk,
+  outline,
+  person,
+  put,
+  R,
+  shorter,
+} from './art'
 import type { GameMap } from './map'
 
 /** Swimming is so much slower than walking. */
@@ -8,7 +17,11 @@ export const SLOW = 0.55
 export type Depth = 0 | 1 | 2 | 3
 
 /** How much of a figure is below the water, in units, for each depth. */
-export const SUNK = [0, 7, 11, 15] as const
+const SUNK = [0, 7, 11, 15] as const
+
+/** The same for this figure: where grown-ups still wade, children are in deeper. */
+export const sunkOf = (look: Look, deep: Depth) =>
+  look.child ? Math.round(SUNK[deep] * 0.6) : SUNK[deep]
 
 /** How far from the shore each depth begins, in units. */
 const WADE = 8
@@ -62,7 +75,7 @@ function upright(look: Look, side: number, frame: number, sunk: number) {
 
 /** Towards the viewer or away: one arm after the other comes over the water. */
 function crawling(look: Look, side: number, frame: number) {
-  const c = upright(look, side, 0, SUNK[3]),
+  const c = upright(look, side, 0, sunkOf(look, 3)),
     [arm, a] = mk(4, 9),
     g = c.getContext('2d')!,
     left = frame < 2,
@@ -95,7 +108,7 @@ function across(look: Look, frame: number) {
   }
   put(g, outline(flat), 0, 0)
   // Only the head of the figure, down to the chin.
-  const chin = head.h - 31 + 13
+  const chin = head.h - 31 + shorter(look) + 13
   g.drawImage(head, 0, 0, head.width, chin * 2, 16, 18 - chin, head.w, chin)
   g.clearRect(0, 17.5, 40, 3)
   R(g, 4, 16.5, 30, 1.5, SHADE)
@@ -130,7 +143,7 @@ export function swimmer(look: Look, side: number, step: number, deep: Depth) {
   let c = all.get(key)
   if (!c) {
     const bather = bathing(look)
-    if (deep < 3 || !moves) c = upright(bather, side, frame, SUNK[deep])
+    if (deep < 3 || !moves) c = upright(bather, side, frame, sunkOf(look, deep))
     else if (side === 0 || side === 3) c = crawling(bather, side, frame)
     else {
       c = across(bather, frame)
