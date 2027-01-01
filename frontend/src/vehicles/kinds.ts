@@ -123,6 +123,21 @@ import {
   smallGritter,
 } from './service'
 import { alcove, liner, type Living, LIVING, sleek } from './motorhomes'
+import {
+  boxLorry,
+  container,
+  curtain,
+  DUMPER,
+  dumper,
+  LORRY,
+  SEMI,
+  tank,
+  timber,
+  UNIT,
+  unit,
+  unitCab,
+  unitFrame,
+} from './lorry'
 import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
 import { SLED, sled, sledding } from './sled'
 import { ICESKATES, iceskates, leaping, sliding } from './iceskates'
@@ -175,6 +190,10 @@ export interface Kind {
   rest?: Model
   /** It has a bed that takes a car. */
   bed?: true
+  /** Its body tips soil out; what it looks like that far up with so much left. */
+  tips?: (driven: boolean, up: number, soil: number) => Model
+  /** Its cabin and the rest, which lies under a semi-trailer. */
+  split?: { cab: (driven: boolean) => Model; frame: Model }
   /** It takes so many horses; what it looks like with some, and with its ramp down. */
   horses?: {
     room: number
@@ -281,6 +300,24 @@ const harvest = (
   const empty = model(0)
   return { empty, driven: [empty], harvest: { steps, model } }
 }
+
+/** Lorries have rims of steel. */
+const lorry = (r: string, m: string, d: string) =>
+  farm(r, m, d, ['#eef0f4', '#c4c8d0', '#9a9fa9'])
+const LORRIES = {
+  red: lorry('#ee6a4a', '#d2342c', '#9c221f'),
+  blue: lorry('#66a8e0', '#3f7fc0', '#2a5690'),
+  green: lorry('#7ec46a', '#4f9a44', '#356f30'),
+  orange: lorry('#ffb64a', '#f0921e', '#b0640f'),
+  yellow: lorry('#ffe07a', '#f2c233', '#b88a1c'),
+  white: lorry('#ffffff', '#ecece4', '#bfc3c4'),
+}
+const semi = (model: Model, colours: Record<string, Tones>[]) => ({
+  size: SEMI,
+  empty: model,
+  driven: [model],
+  colours,
+})
 
 type Stable = NonNullable<Kind['horses']>
 const stable = (room: number, model: Stable['model']) => {
@@ -674,6 +711,30 @@ export const KINDS = {
     bed: true,
     colours: [farm('#ffc24a', '#f09a1c', '#b46c10', RED)],
   },
+  lorry: {
+    size: LORRY,
+    empty: boxLorry(false),
+    driven: [boxLorry(true)],
+    colours: [LORRIES.blue, LORRIES.red, LORRIES.green],
+  },
+  dumper: {
+    size: DUMPER,
+    empty: dumper(false),
+    driven: [dumper(true)],
+    tips: dumper,
+    colours: [LORRIES.orange, LORRIES.yellow],
+  },
+  unit: {
+    size: UNIT,
+    empty: unit(false),
+    driven: [unit(true)],
+    split: { cab: unitCab, frame: unitFrame },
+    colours: [LORRIES.blue, LORRIES.red, LORRIES.green, LORRIES.white],
+  },
+  curtain: semi(curtain, [LORRIES.blue, LORRIES.orange]),
+  container: semi(container, [LORRIES.red, LORRIES.blue]),
+  tank: semi(tank, [LORRIES.green]),
+  timber: semi(timber, [LORRIES.green]),
   kart: {
     size: KART,
     stows: true,

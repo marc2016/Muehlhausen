@@ -30,7 +30,8 @@ EU-DEM, SRTM.</sub>
 - **Go sledging.** When snow lies, take the sled out of your bag and slide down the hills.
   The best slope starts on the Mühlhauser Berg.
 - **Drive nearly everything.** Cars, buses, bicycles, skateboards, go-karts, fire engines,
-  police cars, ambulances, a tow truck that takes other cars away, and helicopters.
+  police cars, ambulances, a tow truck that takes other cars away, lorries
+  with semi-trailers, and helicopters.
 - **Work in the fields.** Tractors pull trailers, ploughs, seed drills, balers and more,
   and leave their traces on the ground. What you sow grows in real time. Reap it together,
   fill a trailer beside the combine harvester and bring the harvest to a farm.
