@@ -6,9 +6,7 @@ import {
   hash,
   line,
   type Look,
-  mix,
   mk,
-  noise,
   outline,
   person,
   pixels,
@@ -18,7 +16,28 @@ import {
   TALL,
   win,
 } from './art'
-import { DOOR, type Interior, PARTITION, type Piece, WALL } from './interior'
+import { blanket, MORE } from './furnitureArt'
+import {
+  DOOR,
+  type Interior,
+  PARTITION,
+  type Piece,
+  WALL,
+  WINDOWED,
+} from './interior'
+import { box, doors, FABRIC, legs, pick, STONE, WHITE, WOOD } from './joinery'
+import {
+  cellarWindow,
+  flight,
+  floor,
+  hang as hangDetail,
+  lie,
+  paper,
+  roofWindow,
+  rug,
+  slopes,
+} from './roomArt'
+import { type PieceKind, type RoomKind, ROOMS } from './rooms'
 
 /** Draws the rooms of a house in the look of the map. */
 
@@ -28,58 +47,10 @@ export const EDGE = 6
 const STEP = 12
 const TOP = '#4b3a3c'
 const TOP_LIGHT = '#6a5454'
-const WOOD = [
-  ['#8a5a34', '#a87442', '#c08a52'],
-  ['#5f3c28', '#7a4e33', '#936243'],
-  ['#b08a5c', '#caa574', '#dcbb8c'],
-]
-const FABRIC = [
-  ['#8c3a3a', '#b04a46', '#c9655c'],
-  ['#35557f', '#466c9c', '#5f87b8'],
-  ['#3f6b4b', '#54875f', '#6fa37a'],
-  ['#8a6a2c', '#b18a3c', '#cda652'],
-  ['#5d4a78', '#776096', '#927bb0'],
-]
-const PAPER = ['#e9dcc0', '#cfdcd2', '#d9cfe0', '#e6cdb8', '#c9d6e2', '#e8e2d4']
-const pick = <T>(list: T[], seed: number, n: number) =>
-  list[Math.floor(hash(seed, n, 141) * list.length)]
-
 type Draw = (g: Ctx, w: number, h: number, p: Piece) => void
 
-/** A cupboard with a top `d` deep and a front below it. */
-function box(g: Ctx, w: number, h: number, d: number, c: string[]) {
-  R(g, 0, 0, w, h, c[1])
-  R(g, 0, 0, w, d, c[2])
-  R(g, 0, d, w, 1, c[0])
-  R(g, 0, h - 2, w, 2, c[0])
-  for (let i = 0; i < w; i += 5)
-    R(g, i, 1 + hash(i, w) * (d - 2), 3, 0.5, mix(c[2], c[1], 0.6))
-}
-/** Doors side by side, with knobs. */
-function doors(
-  g: Ctx,
-  y: number,
-  w: number,
-  h: number,
-  n: number,
-  c: string[],
-) {
-  for (let i = 0; i < n; i++) {
-    const x = (i * w) / n
-    R(g, x + 1.5, y + 1.5, w / n - 3, h - 3, c[0])
-    R(g, x + 2, y + 2, w / n - 4, h - 4, c[1])
-    R(g, x + 2, y + 2, w / n - 4, 0.5, c[2])
-    R(g, i % 2 ? x + 3 : x + w / n - 4, y + h / 2 - 1, 1, 2, '#e8cf86')
-  }
-}
-const legs = (g: Ctx, y: number, w: number, h: number, c: string) => {
-  R(g, 1, y, 2.5, h, c)
-  R(g, w - 3.5, y, 2.5, h, c)
-}
-const WHITE = ['#b9bcc0', '#e4e6e6', '#f7f7f2'],
-  STONE = ['#77777d', '#97979c', '#b6b6b8']
-
-const PIECES: Record<string, Draw> = {
+const PIECES: Partial<Record<PieceKind, Draw>> = {
+  ...MORE,
   sink(g, w, h, p) {
     const c = pick([...WOOD, WHITE], p.seed, 1)
     box(g, w, h, 11, c)
@@ -157,18 +128,60 @@ const PIECES: Record<string, Draw> = {
     }
   },
   plant(g, w, h, p) {
-    const m = w / 2
-    for (let i = 0; i < 13; i++) {
-      const a = (i / 12) * Math.PI,
-        t = 7 + hash(i, p.seed) * 4,
-        x = m + Math.cos(a) * t * 0.55,
-        y = 14 - Math.sin(a) * t
-      line(g, m - 0.5, 18, x - 0.5, y, 1, '#3f7a35')
-      disc(g, x - 0.5, y, 1.5, 1, i % 2 ? '#5da544' : '#7cc24c')
+    const m = w / 2,
+      kind = Math.floor(hash(p.seed, 26) * 4)
+    if (kind === 0)
+      for (let i = 0; i < 13; i++) {
+        const a = (i / 12) * Math.PI,
+          t = 7 + hash(i, p.seed) * 4,
+          x = m + Math.cos(a) * t * 0.55,
+          y = 14 - Math.sin(a) * t
+        line(g, m - 0.5, 18, x - 0.5, y, 1, '#3f7a35')
+        disc(g, x - 0.5, y, 1.5, 1, i % 2 ? '#5da544' : '#7cc24c')
+      }
+    else if (kind === 1) {
+      // A rubber tree
+      R(g, m - 0.5, 4, 1, 15, '#6b4a2a')
+      for (let i = 0; i < 9; i++) {
+        const side = i % 2 ? 1 : -1
+        disc(
+          g,
+          m - 0.5 + side * 3,
+          2 + i * 1.7,
+          2.5,
+          1,
+          i % 3 ? '#2f6a3a' : '#4a8f48',
+        )
+      }
+    } else if (kind === 2) {
+      // A tall cactus
+      R(g, m - 2, 3, 4, 16, '#4f8f4a')
+      R(g, m - 2, 3, 1, 16, '#7cba62')
+      R(g, m - 5, 7, 2, 6, '#4f8f4a')
+      R(g, m - 5, 11, 4, 2, '#4f8f4a')
+      R(g, m + 3, 5, 2, 6, '#4f8f4a')
+      R(g, m + 1, 9, 4, 2, '#4f8f4a')
+      R(g, m - 1, 1, 2, 2, '#e98bb0')
+    } else {
+      // A lily
+      for (const d of [-5, -2.5, 0, 2.5, 5]) {
+        line(g, m - 0.5, 18, m - 0.5 + d, 7 + Math.abs(d), 1, '#4f8f3e')
+        R(g, m - 1.5 + d, 4 + Math.abs(d), 2.5, 4, '#fff')
+        R(g, m - 0.5 + d, 5 + Math.abs(d), 0.5, 2, '#ffd24a')
+      }
     }
-    R(g, 2, h - 10, w - 4, 10, '#a5532f')
-    R(g, 1.5, h - 10, w - 3, 2.5, '#c97248')
-    R(g, 3, h - 7, 1, 6, '#c97248')
+    const pot = pick(
+      [
+        ['#a5532f', '#c97248'],
+        ['#35557f', '#5f87b8'],
+        ['#b9bcc0', '#f7f7f2'],
+      ],
+      p.seed,
+      27,
+    )
+    R(g, 2, h - 10, w - 4, 10, pot[0])
+    R(g, 1.5, h - 10, w - 3, 2.5, pot[1])
+    R(g, 3, h - 7, 1, 6, pot[1])
   },
   fireplace(g, w, h) {
     R(g, 0, 0, w, h, '#8a4634')
@@ -194,43 +207,64 @@ const PIECES: Record<string, Draw> = {
     R(g, 2, h - 2, w - 4, 2, STONE[1])
   },
   bed(g, w, h, p) {
-    const c = pick(WOOD, p.seed, 1),
-      f = pick(FABRIC, p.seed, 2)
-    R(g, 0, 0, w, 14, c[1])
-    R(g, 0, 0, w, 1.5, c[2])
-    R(g, 2, 4, w - 4, 8, c[0])
+    const c = pick([...WOOD, WHITE], p.seed, 1),
+      f = pick(FABRIC, p.seed, 2),
+      head = Math.floor(hash(p.seed, 21) * 4)
+    // The head of the bed: panels, upholstery, bars or a shelf
+    R(g, 0, 0, w, 14, head === 1 ? f[1] : c[1])
+    R(g, 0, 0, w, 1.5, head === 1 ? f[2] : c[2])
+    if (head === 0) {
+      R(g, 2, 4, w / 2 - 3, 7, c[0])
+      R(g, w / 2 + 1, 4, w / 2 - 3, 7, c[0])
+    } else if (head === 1)
+      for (let i = 0; i < 9; i++)
+        R(g, 3 + (i % 5) * 5 + (i > 4 ? 2.5 : 0), i > 4 ? 7 : 4, 1, 1, f[0])
+    else if (head === 2) {
+      R(g, 1.5, 3, w - 3, 8, '#3a3034')
+      for (let x = 3; x < w - 2; x += 3) R(g, x, 3, 1, 8, c[2])
+    } else {
+      R(g, 2, 3, w - 4, 7, c[0])
+      for (let i = 0; i < 6; i++)
+        R(g, 3 + i * 2, 5 - (i % 2), 1.5, 5 + (i % 2), pick(FABRIC, i, 22)[2])
+      R(g, w - 8, 6, 3, 4, '#f2d98a')
+    }
     R(g, 0, 11, w, h - 11, c[1])
     R(g, 1.5, 11, w - 3, h - 17, '#f4f2ea')
     for (const x of [3, w / 2 + 1]) {
       R(g, x, 13, w / 2 - 4, 7, '#ffffff')
       R(g, x, 19, w / 2 - 4, 1, '#cfd0cf')
     }
-    R(g, 1, 23, w - 2, h - 29, f[1])
+    blanket(
+      g,
+      1,
+      23,
+      w - 2,
+      h - 29,
+      pick(
+        [
+          'plain',
+          'stripes',
+          'checks',
+          'patchwork',
+          'hearts',
+          'waves',
+          'flowers',
+        ],
+        p.seed,
+        23,
+      ),
+      f,
+    )
     R(g, 1, 23, w - 2, 3, f[2])
     R(g, 1, 26, w - 2, 0.5, f[0])
-    for (let y = 30; y < h - 8; y += 6)
-      for (let x = 4; x < w - 3; x += 6)
-        R(g, x + ((y / 6) & 1) * 3 - 1, y, 1.5, 1.5, f[2])
+    if (hash(p.seed, 24) < 0.4) {
+      // Another blanket at the foot
+      const q = pick(FABRIC, p.seed, 25)
+      R(g, 0.5, h - 16, w - 1, 6, q[1])
+      for (let x = 2; x < w - 2; x += 3) R(g, x, h - 16, 1, 6, q[2])
+    }
     R(g, 0, h - 7, w, 7, c[1])
     R(g, 0, h - 7, w, 1, c[2])
-    R(g, 0, h - 1.5, w, 1.5, c[0])
-  },
-  cot(g, w, h, p) {
-    const c = pick(WOOD, p.seed + p.x, 1),
-      f = pick(FABRIC, p.seed + p.x, 3)
-    R(g, 0, 0, w, 10, c[1])
-    R(g, 0, 0, w, 1.5, c[2])
-    R(g, 0, 8, w, h - 8, c[1])
-    R(g, 1.5, 8, w - 3, h - 13, '#f4f2ea')
-    R(g, 3, 9, w - 6, 7, '#ffffff')
-    R(g, 3, 15, w - 6, 1, '#cfd0cf')
-    R(g, 1, 18, w - 2, h - 23, f[1])
-    R(g, 1, 18, w - 2, 2, f[2])
-    for (let y = 22; y < h - 7; y += 4)
-      for (let x = 3; x < w - 3; x += 5)
-        R(g, x + (y % 8 ? 2 : 0), y, 2, 1.5, '#ffd24a')
-    R(g, 0, h - 6, w, 6, c[1])
-    R(g, 0, h - 6, w, 1, c[2])
     R(g, 0, h - 1.5, w, 1.5, c[0])
   },
   wardrobe(g, w, h, p) {
@@ -318,9 +352,17 @@ const PIECES: Record<string, Draw> = {
     R(g, 0, 15, w, 2, c[0])
     for (let i = 0; i < 9; i++)
       R(g, hash(i, 3) * (w - 9), 2 + i * 1.4, 8, 0.5, c[1])
-    R(g, w / 2 - 7, 1, 14, 14, f[1])
-    R(g, w / 2 - 7, 1, 1, 14, f[2])
-    R(g, w / 2 + 6, 1, 1, 14, f[2])
+    const cover = hash(p.seed, 31)
+    if (cover < 0.5) {
+      R(g, w / 2 - 7, 1, 14, 14, f[1])
+      R(g, w / 2 - 7, 1, 1, 14, f[2])
+      R(g, w / 2 + 6, 1, 1, 14, f[2])
+    } else if (cover < 0.8) {
+      // A chequered cloth
+      R(g, 2, 1, w - 4, 16, '#f7f7f2')
+      for (let x = 2; x < w - 3; x += 4) R(g, x, 1, 2, 16, f[2])
+      for (let y = 2; y < 16; y += 4) R(g, 2, y, w - 4, 1.5, f[1])
+    }
     for (const x of [6, w - 6]) {
       disc(g, x - 0.5, 8, 3, 2, '#f7f7f2')
       disc(g, x - 0.5, 8, 2, 1, '#d5d6d2')
@@ -346,6 +388,14 @@ const PIECES: Record<string, Draw> = {
     R(g, 5, 0, w - 10, 7, f[2])
     R(g, w / 2 - 0.5, 0, 1, 7, f[0])
     R(g, 7, 1, 7, 5, pick(FABRIC, p.seed, 7)[2])
+    if (hash(p.seed, 28) < 0.35)
+      for (let x = 7; x < w - 6; x += 5) R(g, x, 1, 2, 6, f[1])
+    if (hash(p.seed, 29) < 0.4) {
+      // A woollen blanket over the back
+      const q = pick(FABRIC, p.seed, 30)
+      R(g, w - 17, 0, 9, 14, q[2])
+      for (let y = 1; y < 14; y += 3) R(g, w - 17, y, 9, 1, q[1])
+    }
     R(g, 0, 2, 5, h - 4, f[2])
     R(g, w - 5, 2, 5, h - 4, f[2])
     R(g, 5, 7, w - 10, 2.5, f[2])
@@ -379,13 +429,13 @@ const SHADOW = 'rgba(30,18,30,.22)'
 
 export function furniture(p: Piece): Canvas {
   const [c, g] = mk(p.w, p.h)
-  PIECES[p.kind](g, p.w, p.h, p)
+  PIECES[p.kind]!(g, p.w, p.h, p)
   return outline(c, '#2f2220')
 }
 
 /** How many can lie in a bed. */
 export const places = ({ kind }: Piece) =>
-  kind === 'bed' ? 2 : kind === 'cot' ? 1 : 0
+  kind === 'bed' ? 2 : kind === 'cot' || kind === 'guest_bed' ? 1 : 0
 
 /** A bed in which somebody sleeps, with the blanket up to the chin. */
 export function slept(p: Piece, who: readonly Look[]): Canvas {
@@ -430,17 +480,40 @@ export function partition(house: Interior): Canvas {
     [c, g] = mk(PARTITION, h)
   R(g, 0, 0, PARTITION, h, TOP)
   R(g, 0, 0, 1, h, TOP_LIGHT)
-  R(g, 0, h - WALL, PARTITION, WALL, '#d8ccb6')
-  R(g, PARTITION - 1.5, h - WALL, 1.5, WALL, '#b9ab93')
-  R(g, 0, h - WALL, PARTITION, 1, '#f4ecdc')
-  R(g, 0, h - 4, PARTITION, 4, '#f4f2ea')
-  R(g, 0, h - 4, PARTITION, 0.5, '#a89d8a')
+  const wooden = house.style === 'barn' || house.style === 'attic',
+    [front, side, light, foot] = wooden
+      ? ['#8a6044', '#5a3a28', '#a87c58', '#5a3a28']
+      : house.style === 'cellar'
+        ? ['#c4bfb2', '#9a948a', '#dcd8cc', '#8f8a80']
+        : ['#d8ccb6', '#b9ab93', '#f4ecdc', '#f4f2ea']
+  R(g, 0, h - WALL, PARTITION, WALL, front)
+  R(g, PARTITION - 1.5, h - WALL, 1.5, WALL, side)
+  R(g, 0, h - WALL, PARTITION, 1, light)
+  R(g, 0, h - 4, PARTITION, 4, foot)
+  R(g, 0, h - 4, PARTITION, 0.5, wooden ? light : '#a89d8a')
   return c
 }
 
+/** Where the rugs lie: the middle, from that of the room, and the size. */
+const RUGS: Partial<
+  Record<RoomKind, [x: number, y: number, w: number, h: number]>
+> = {
+  hall: [0, 62, 44, 18],
+  living: [0, 56, 64, 38],
+  dining: [0, 62, 86, 36],
+  bedroom: [-4, 64, 36, 20],
+  kids: [0, 66, 60, 38],
+  bath: [0, 35, 24, 14],
+  toilet: [0, 36, 24, 14],
+  library: [0, 62, 84, 32],
+  assembly: [0, 66, 24, 80],
+  youth: [20, 62, 70, 40],
+}
+
 /**
- * The empty rooms: walls, floors, windows and rugs. The floor begins EDGE to the
- * right of the left edge of the picture and EDGE + WALL below its top.
+ * The empty rooms: walls, floors, windows, rugs, stairs and the small things. The
+ * floor begins EDGE to the right of the left edge of the picture and EDGE + WALL
+ * below its top.
  */
 export function shell(house: Interior, night: boolean): Canvas {
   const { w, h, door } = house,
@@ -449,23 +522,36 @@ export function shell(house: Interior, night: boolean): Canvas {
   R(g, 0, 0, w + EDGE * 2, 1, TOP_LIGHT)
   R(g, 0, 0, 1, EDGE + WALL + h + EDGE, TOP_LIGHT)
   g.translate(EDGE, EDGE + WALL)
+  for (const room of house.rooms) paper(g, house, room)
+  if (house.roof) slopes(g, house)
   house.rooms.forEach((room, i) => {
-    const wet = room.kind === 'kitchen' || room.kind === 'bath',
-      last = i === house.rooms.length - 1
-    paper(g, room.x, room.w, room.seed, room.kind === 'bath')
+    const last = i === house.rooms.length - 1,
+      own = house.pieces.filter((p) => p.x >= room.x && p.x < room.x + room.w)
     // The floor goes on under the opening to the next room.
-    floor(g, room.x, room.w + (last ? 0 : PARTITION), h, room.seed, wet)
-    const own = house.pieces.filter(
-      (p) => p.x >= room.x && p.x < room.x + room.w,
-    )
-    for (const p of own) hang(g, p, night)
-    const m = Math.round(room.x + room.w / 2)
-    if (room.kind === 'living') rug(g, m - 32, 36, 64, 38, room.seed)
-    if (room.kind === 'bedroom') rug(g, m - 24, 54, 34, 20, room.seed)
-    if (room.kind === 'bath') rug(g, m - 12, 28, 24, 14, room.seed)
+    floor(g, house, room, room.w + (last ? 0 : PARTITION))
+    for (const p of own) hang(g, p, night, house)
+    for (const d of house.hung)
+      if (d.x >= room.x && d.x < room.x + room.w) hangDetail(g, d, room)
+    const { rugs } = ROOMS[room.kind]
+    if (rugs) {
+      const kind = pick(rugs, room.seed, 42),
+        [x, y, wide, high] = RUGS[room.kind] ?? [0, 54, 60, 34]
+      rug(
+        g,
+        kind,
+        Math.round(room.x + room.w / 2) + x,
+        y,
+        room.seed,
+        wide,
+        high,
+      )
+    }
     for (const p of own) R(g, p.x - 1, p.y - 2, p.w + 3, 4, SHADOW)
   })
   R(g, 0, 0, w, 3, SHADOW)
+  for (const one of house.flights) flight(g, one, house.level)
+  for (const d of house.litter) lie(g, d)
+  if (door === null) return c
   // The open door with daylight, and a mat in front of it.
   R(g, door - DOOR - 2, h, DOOR * 2 + 4, STEP, '#7a4e33')
   R(g, door - DOOR, h, DOOR * 2, STEP, '#e9dcb4')
@@ -485,92 +571,17 @@ export function shell(house: Interior, night: boolean): Canvas {
   return c
 }
 
-/** The back wall of a room. */
-function paper(g: Ctx, x: number, w: number, seed: number, tiled: boolean) {
-  const c = tiled ? '#dfe8ea' : pick(PAPER, seed, 11),
-    dark = mix(c, '#7a6a60', 0.16),
-    kind = Math.floor(hash(seed, 12) * 3)
-  pixels(g, x, -WALL, w, WALL, (X, Y) =>
-    tiled
-      ? X % 12 === 0 || Y % 12 === 0
-        ? '#b8c6cb'
-        : ((Y / 12) | 0) === 4
-          ? '#8fb9cf'
-          : c
-      : kind === 0
-        ? X % 16 < 5
-          ? dark
-          : c
-        : kind === 1
-          ? (X + (((Y / 10) | 0) & 1) * 8) % 16 < 3 && Y % 10 < 3
-            ? dark
-            : c
-          : hash(X, Y, seed) < 0.05
-            ? dark
-            : c,
-  )
-  R(g, x, -WALL, w, 2, mix(c, '#4b3a3c', 0.45))
-  R(g, x, -4, w, 4, '#f4f2ea')
-  R(g, x, -4, w, 0.5, '#a89d8a')
-}
-
-function floor(
-  g: Ctx,
-  x: number,
-  w: number,
-  h: number,
-  seed: number,
-  tiled: boolean,
-) {
-  const c = pick(WOOD, seed, 13),
-    t = pick(
-      [
-        ['#d9d2c2', '#c6bca8', '#a99f8c'],
-        ['#cdd6d8', '#b3c0c4', '#93a1a6'],
-        ['#d8b092', '#c99b7c', '#a87c60'],
-      ],
-      seed,
-      14,
-    )
-  pixels(g, x, 0, w, h, (X, Y) => {
-    if (tiled) {
-      const u = (X / 20) | 0,
-        v = (Y / 20) | 0
-      return X % 20 === 0 || Y % 20 === 0
-        ? t[2]
-        : hash(X, Y, seed) < 0.03
-          ? t[2]
-          : (u + v) % 2
-            ? t[1]
-            : t[0]
-    }
-    // Planks across the room, each with its own tone and grain.
-    const v = (Y / 11) | 0,
-      u = Math.floor((X + hash(v, seed) * 70) / 70),
-      tone = hash(u, v, seed)
-    if (Y % 11 === 10 || Math.floor(X + hash(v, seed) * 70) % 70 === 0)
-      return c[0]
-    const base = tone < 0.5 ? c[1] : mix(c[1], c[2], tone * 0.6)
-    return noise(X, Y * 9, 18, seed) > 0.68 ? mix(base, c[0], 0.3) : base
-  })
-}
-
-function rug(g: Ctx, x: number, y: number, w: number, h: number, seed: number) {
-  const f = pick(FABRIC, seed, 15)
-  R(g, x, y, w, h, f[0])
-  R(g, x + 1, y + 1, w - 2, h - 2, f[1])
-  R(g, x + 3, y + 3, w - 6, h - 6, '#e9dcc0')
-  R(g, x + 4, y + 4, w - 8, h - 8, f[1])
-  for (let v = 7; v < h - 6; v += 5)
-    for (let u = 7 + (v % 2) * 3; u < w - 6; u += 6)
-      R(g, x + u, y + v, 2, 1, f[2])
-}
-
 /** What hangs on the wall above a piece of furniture. */
-function hang(g: Ctx, p: Piece, night: boolean) {
+function hang(g: Ctx, p: Piece, night: boolean, { style, roof }: Interior) {
   const m = Math.round(p.x + p.w / 2)
-  if (p.y > 45 || p.kind === 'plant') return
-  if (['sink', 'desk', 'tub', 'bed'].includes(p.kind)) {
+  if (p.y !== p.d || !WINDOWED.has(p.kind) || p.kind === 'plant') return
+  if (['stove', 'basin', 'nightstand'].includes(p.kind)) {
+    above(g, p, m)
+    return
+  }
+  if (style === 'cellar') return cellarWindow(g, m, night)
+  if (roof) roofWindow(g, m, night)
+  else {
     win(g, m - 8, -36, false, null, false, 16, 14)
     if (night) R(g, m - 8, -36, 16, 14, 'rgba(11,19,56,.72)')
     if (p.kind !== 'tub')
@@ -581,16 +592,21 @@ function hang(g: Ctx, p: Piece, night: boolean) {
         R(g, x + 3, -39, 0.5, 19, f[0])
       }
     if (p.kind === 'sink') flowers(g, m - 6, -23, 12, ['#e0563f', '#ffd24a'])
-    if (night) return
-    // Daylight on the floor.
-    g.fillStyle = 'rgba(255,244,200,.13)'
-    g.beginPath()
-    g.moveTo(m - 9, p.y)
-    g.lineTo(m + 9, p.y)
-    g.lineTo(m + 23, p.y + 34)
-    g.lineTo(m + 1, p.y + 34)
-    g.fill()
-  } else if (p.kind === 'stove') {
+  }
+  if (night) return
+  // Daylight on the floor.
+  g.fillStyle = 'rgba(255,244,200,.13)'
+  g.beginPath()
+  g.moveTo(m - 9, p.y)
+  g.lineTo(m + 9, p.y)
+  g.lineTo(m + 23, p.y + 34)
+  g.lineTo(m + 1, p.y + 34)
+  g.fill()
+}
+
+/** What belongs over a stove, a basin and a bedside table. */
+function above(g: Ctx, p: Piece, m: number) {
+  if (p.kind === 'stove') {
     R(g, m - 7, -30, 14, 4, '#8f949c')
     R(g, m - 4, -44, 8, 14, '#b6bac0')
     R(g, m + 3, -44, 1, 14, '#8f949c')

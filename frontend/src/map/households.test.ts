@@ -6,7 +6,7 @@ import { expect, test } from 'vitest'
 import { homes } from '../play/spots'
 import { doorOf, householdOf, isAway, sleeps } from './households'
 import { doorsOf } from './houses'
-import { Interior } from './interior'
+import { storeysOf } from './interior'
 import { Life } from './life'
 import { GameMap, M, type World } from './map'
 import { Occupants } from './occupants'
@@ -119,17 +119,18 @@ const airAt = (hour: number) => ({
 })
 
 test('at home they sit, walk around and do not get stuck in the furniture', () => {
+  const levels = new Set<number>()
   for (const { b, id, door } of interiors) {
     const { villagers, dog } = householdOf(id),
       children = villagers.filter(({ child }) => child).length,
-      house = new Interior(b, id, door, children),
+      storeys = storeysOf(b, id, door, { children }),
       people = villagers.map(({ child }) => ({
         look: {} as never,
         child,
         asleep: false,
       })),
       family = new Occupants(
-        house,
+        storeys,
         { people, children, dog, air: airAt(19) },
         numbers(id + 1),
       )
@@ -137,9 +138,11 @@ test('at home they sit, walk around and do not get stuck in the furniture', () =
     const man = { ...nobody },
       places = family.awake.map(() => new Set<unknown>())
     for (let i = 0; i < 90 * 15; i++) {
-      family.update(1 / 15, man)
+      family.update(1 / 15, man, 0)
       family.awake.forEach((who, n) => {
         places[n].add(who.spot)
+        levels.add(who.level)
+        const house = storeys.find(({ level }) => level === who.level)!
         if (!who.sitting) expect(fits(house, who.x, who.y)).toBe(true)
       })
       expect(new Set(family.awake.map(({ spot }) => spot)).size).toBe(
@@ -148,6 +151,8 @@ test('at home they sit, walk around and do not get stuck in the furniture', () =
     }
     for (const seen of places) expect(seen.size).toBeGreaterThan(1)
   }
+  // They use the stairs.
+  expect(levels.size).toBeGreaterThan(1)
 }, 30_000)
 
 test('at night everybody lies in a bed', () => {
@@ -155,7 +160,7 @@ test('at night everybody lies in a bed', () => {
     const { villagers } = householdOf(id),
       children = villagers.filter(({ child }) => child).length,
       family = new Occupants(
-        new Interior(b, id, door, children),
+        storeysOf(b, id, door, { children }),
         {
           people: villagers.map(({ child }) => ({
             look: { child } as never,

@@ -1,4 +1,5 @@
 import { breweryFront } from './breweryArt'
+import type { Use } from './interior'
 import { below, deck, pillar, type Span, spans } from './viaduct'
 import { type Seat, seatsOf } from './bench'
 import { covers, type Place, seatsAt } from '../camp/camp'
@@ -59,6 +60,7 @@ import {
 import {
   TILES,
   doorsOf,
+  hasGate,
   festiveGlow,
   type Glow,
   glowsOf,
@@ -173,9 +175,18 @@ export interface Building {
   look?: FarmLook | 'station'
 }
 
-/** Homes, the shop, the stable of the cows, the brewery and the stations have a room. */
-const canEnter = ({ form, look, brewery }: Building) =>
-  form === 'haus' || look === 'cows' || look === 'station' || !!brewery
+/** Homes, the shop, the stable of the cows, the stations and the barns have rooms. */
+const canEnter = ({ form, look, wing }: Building) =>
+  form === 'haus' ||
+  look === 'cows' ||
+  look === 'station' ||
+  (form === 'scheune' && !look && !wing)
+
+/** The named buildings that are open, and what they are for. */
+const OPEN: [RegExp, Use][] = [
+  [/^Löschgruppe/, 'fire'],
+  [/^Philipp-Nicolai-Haus/, 'parish'],
+]
 
 /** What build_map.py writes to world.json. All positions are in metres. */
 export interface World {
@@ -373,11 +384,8 @@ let NOTHING: Canvas | undefined
 const LATE = { x: 0, y: 0, dx: 0, ov: 0 }
 
 /** Does it have the windows of a house? Sheds and most barns do not. */
-const isHouse = ({ form, w, wing, look }: Building) =>
-  !look &&
-  form !== 'garage' &&
-  form !== 'halle' &&
-  !(form === 'scheune' && w * M >= 92 && w * M < 190 && !wing)
+const isHouse = (b: Building) =>
+  !b.look && b.form !== 'garage' && b.form !== 'halle' && !hasGate(b)
 
 export class GameMap {
   readonly world: World
@@ -2969,12 +2977,18 @@ export class GameMap {
       if (!('b' in o) || !canEnter(o.b)) continue
       const { b, i } = o,
         door = doorsOf(b).findIndex((d) => Math.abs(b.x * M + d - x) < 7),
-        named = this.world.places.some(
+        named = this.world.places.find(
           (p) =>
             p.x >= b.x && p.x <= b.x + b.w && Math.abs(p.y - b.y - b.h) <= 1,
         )
-      if (door >= 0 && (!named || b.look === 'station'))
-        return { building: b, id: i, door }
+      if (door < 0) continue
+      const use: Use | undefined = named
+        ? OPEN.find(([name]) => name.test(named.name))?.[1]
+        : b.form === 'scheune' && !b.brewery
+          ? 'barn'
+          : undefined
+      if (!named || use || b.look === 'station')
+        return { building: b, id: i, door, ...(use && { use }) }
     }
     return null
   }

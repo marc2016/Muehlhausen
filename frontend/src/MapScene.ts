@@ -238,6 +238,13 @@ const REACH = 16
 const CHEERS = 40
 /** What the help adds in every motorhome. */
 const LIVED_IN = '. F: nach hinten ins Wohnmobil gehen. H: hupen'
+/** What the help says in a building where nobody lives. */
+const INSIDE = {
+  fire: 'In der Feuerwache: unten das Löschfahrzeug und die Spinde, oben der Schulungsraum. An der Stange geht es schnell wieder hinunter.',
+  parish:
+    'Im Philipp-Nicolai-Haus: unten der Saal, oben die Jugendräume. Treppen: einfach hineinlaufen.',
+  barn: 'In der Scheune: Die Leiter in der Rückwand führt auf den Heuboden, einfach hineinlaufen.',
+}
 /** From so many units away the saw of somebody else is heard. */
 const FAR_SAW = 400
 /** What somebody in a group on New Year's Day has in hand. */
@@ -3773,6 +3780,7 @@ export class MapScene extends Scene {
       this.hud!.help(
         'Im Bahnhof: Die Tafel zeigt die nächsten Züge, am Schalter gibt es Auskunft. Hinaus geht es auf den Bahnsteig.',
       )
+    if (door.use) this.hud!.help(INSIDE[door.use])
     if (door.building.shop)
       this.hud!.help(
         `Im Dorfladen: Geh zu einem Regal und drück ${matchMedia('(pointer: coarse)').matches ? 'A' : 'E'}. Gerade gibt es: ${this.play.season}.`,
@@ -3863,6 +3871,7 @@ export class MapScene extends Scene {
       cellar: this.cellar(),
       station: this.timetable(),
       company: this.company(place),
+      tell: (text) => this.hud!.help(text),
     }
     this.names?.show([])
     this.scene.launch('house', visit)
@@ -3872,8 +3881,8 @@ export class MapScene extends Scene {
   /** Who is at home behind a door; only in houses where people live. */
   private company(place: House | { home: Home }) {
     if (place.home) return null
-    const { building, id, door } = place
-    if (building.brewery || building.shop || building.look) return null
+    const { building, id, door, use } = place
+    if (use || building.brewery || building.shop || building.look) return null
     return this.life.company(this.man, id * 2 + door)
   }
 
