@@ -41,6 +41,20 @@ export interface Wheel {
   turn: number
 }
 
+/** Help for the player: vehicles that the game drives do without. */
+export interface Feel {
+  /** Is full speed allowed here? Elsewhere streets are for `CALM` of it. */
+  fast(x: number, y: number): boolean
+}
+/** So much of the top speed is driven in the streets of the village. */
+const CALM = 0.68
+/** Steering gets softer near the wanted direction: so much of what is left, per second. */
+const EASE = 7
+/** At full speed the wheel turns only this much of what it turns when slow. */
+const STEADY = 0.55
+/** And the vehicle turns at most so fast, in radians per second. */
+const CALM_SPIN = 2.6
+
 /** A trailer has no speed of its own. */
 export interface Towed {
   at: Motion
@@ -168,9 +182,11 @@ export function drive(
   seconds: number,
   towed?: Towed,
   wheel?: Wheel,
+  feel?: Feel,
 ) {
   const push = Math.min(1, Math.hypot(dx, dy)),
-    top = ground.road(at.x, at.y) ? size.speed : size.offroad
+    calm = feel && !size.light && !feel.fast(at.x, at.y) ? CALM : 1,
+    top = ground.road(at.x, at.y) ? size.speed * calm : size.offroad
   let goal = 0,
     off = 0
   if (wheel) {
@@ -210,11 +226,20 @@ export function drive(
     off =
       back && towed
         ? wrap(towed.at.angle + wheel.turn * 0.5 - at.angle)
-        : wheel.turn * WHEEL * seconds * (back ? -1 : 1)
-  }
+        : wheel.turn *
+          WHEEL *
+          (feel
+            ? 1 - (1 - STEADY) * Math.min(1, Math.abs(at.speed) / size.speed)
+            : 1) *
+          seconds *
+          (back ? -1 : 1)
+  } else if (feel) off *= Math.min(1, EASE * seconds)
   const slow = size.light && Math.abs(at.speed) < 50,
     most =
-      (slow ? 7 : Math.min(SPIN, Math.abs(at.speed) / size.radius)) * seconds,
+      (slow
+        ? 7
+        : Math.min(feel ? CALM_SPIN : SPIN, Math.abs(at.speed) / size.radius)) *
+      seconds,
     angle = wrap(at.angle + Math.max(-most, Math.min(most, off))),
     way = at.speed * seconds,
     ahead: Motion = {
