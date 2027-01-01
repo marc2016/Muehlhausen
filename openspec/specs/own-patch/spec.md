@@ -24,9 +24,11 @@ A row SHALL grow overnight after each day on which it was watered, by the player
 - **WHEN** nobody watered a row for a week
 - **THEN** it is as far as before and can be watered
 
-### Requirement: A stall buys what the farm gives
-A stall at the dairy farm SHALL buy vegetables, eggs and milk, piece by piece or all at once. It SHALL never pay more than the village shop asks.
+### Requirement: The farm shop buys what the farm gives
+
+The counter of the farm shop at the dairy farm SHALL buy vegetables, eggs and milk, piece by piece or all at once. It SHALL never pay more than the village shop asks.
 
 #### Scenario: Sell everything
-- **WHEN** the player chooses "Alles verkaufen" at the stall
+
+- **WHEN** the player chooses "Alles verkaufen" at the counter
 - **THEN** all of it is gone from the bag and the Taler are added

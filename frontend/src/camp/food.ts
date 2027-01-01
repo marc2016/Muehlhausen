@@ -606,6 +606,28 @@ const FOOD: Record<Food, Draw> = {
     R(g, 5, 8, 2.5, 2.5, '#b88458')
     R(g, 8, 10, 2, 2, '#b88458')
   },
+  appleJuice: (g) => {
+    R(g, 5.5, 0, 4, 2, RED)
+    R(g, 6, 2, 3, 2, '#f0cc50')
+    for (let y = 4; y < 15; y += 0.5) {
+      const half = Math.min(4, 1.5 + (y - 4) * 0.8)
+      R(g, 7.5 - half, y, half * 2, 0.5, '#e8b030')
+      R(g, 7.5 - half, y, 1, 0.5, '#ffe48a')
+    }
+    R(g, 3.5, 8, 8, 5, WHITE)
+    disc(g, 7.5, 10.5, 1.8, 1.8, RED)
+    R(g, 7.5, 8.2, 1.5, 1, GREEN)
+  },
+  iceCream: (g) => {
+    for (let y = 7; y < 15; y += 0.5) {
+      const half = 3.7 - (y - 7) * 0.45
+      R(g, 7.5 - half, y, half * 2, 0.5, y % 2 ? '#c98f58' : '#e8b878')
+    }
+    disc(g, 5, 5.5, 3, 2.5, '#f2a0b4')
+    disc(g, 10, 5.5, 3, 2.5, '#8a5230')
+    disc(g, 7.5, 3, 3, 2.7, WHITE)
+    R(g, 6, 1.5, 1.5, 0.5, '#fff')
+  },
 }
 /** A pizza from above, a little flat, with something on it. */
 function pizza(g: Ctx, on: [x: number, y: number, colour: string][]) {
