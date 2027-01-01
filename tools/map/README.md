@@ -60,6 +60,11 @@ another material above the ground floor (`upper`) or in the gable (`gable`). Eac
 It was read by eye from street photos on Mapillary, most of them from 2017 and 2018. Where a photo and the newer
 aerial images differ, the aerial image counts. Nothing in this file adds, moves or removes a house.
 
+## Roadside
+
+`source/roadside.json` lists guard rails, railings, wooden poles and yellow direction signs, read by eye from the
+same photos. `roadside.py` puts them beside the street and leaves out every spot that something else already takes.
+
 ## Signs
 
 After everything else, `signs.py` moves the signs that stand on a street or hang over one to the

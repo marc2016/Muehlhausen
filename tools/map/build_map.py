@@ -30,6 +30,7 @@ from shapely.ops import substring, unary_union
 
 from area import HEIGHT, OLD_EAST, VILLAGE, WIDTH, to_tiles
 from avenues import line_up
+from roadside import put_up
 from closures import close
 from loop import clear, gates_of, lay, uncover
 from signs import off_the_street
@@ -2174,7 +2175,11 @@ def build():
             return False
         return (edges[int(y), int(x)] > 128 + 10).all() and slabs[int(y), int(x)] > 128 + 6 and not len(solid.query(Point(x, y), "intersects"))
 
-    edged = line_up(roads, lambda name: max(ROADS[p["class"]][1] for _, p in roads if p.get("name") == name and p["class"] == "tertiary"), free, things)
+    def width_of(name):
+        return max(ROADS[p["class"]][1] for _, p in roads if p.get("name") == name and p["class"] in ("residential", "tertiary", "secondary", "primary"))
+
+    edged = line_up(roads, width_of, free, things)
+    put_up(roads, width_of, free, things, barriers)
     closures, works, guards = close(edges, slabs, roads, things, barriers, gullies, covers)
     closures.append(east()["closure"])
     works = sorted(works + east()["works"], key=lambda t: (t[2], t[1]))

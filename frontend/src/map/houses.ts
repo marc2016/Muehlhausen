@@ -709,6 +709,7 @@ const BARRIERS: Record<string, number> = {
   mesh: 13,
   pasture: 12,
   handrail: 10,
+  pipe_rail: 10,
   guard_rail: 9,
 }
 export function barrier(
@@ -778,6 +779,16 @@ export function barrier(
         R(g, x, y - 10, 1.5, 11, '#565b4c')
         R(g, x, y - 10, 0.5, 11, '#9aa08c')
       }
+    } else if (kind === 'pipe_rail') {
+      // Two bars of galvanised pipe, as they stand along pavements
+      const t = flat ? 1 : 1.5
+      R(g, x, y - 10, t, 1.5, sn ? '#fff' : '#c9ced3')
+      R(g, x, y - 9, t, 0.5, '#868d95')
+      R(g, x, y - 5.5, t, 1, '#a9b0b7')
+      if (i % 12 === 0 || i === n) {
+        R(g, x, y - 10, 1.5, 11, '#868d95')
+        R(g, x, y - 10, 0.5, 11, '#c9ced3')
+      }
     } else if (kind === 'guard_rail') {
       if (i % 16 === 0) R(g, x, y - 6, 1.5, 7, '#6f757c')
       R(g, x, y - 8, 1, 3, sn ? '#eef3f9' : '#c3c8cd')
@@ -788,7 +799,14 @@ export function barrier(
   return {
     c: outline(
       c,
-      ['mesh', 'pasture', 'handrail', 'guard_rail', 'site_fence'].includes(kind)
+      [
+        'mesh',
+        'pasture',
+        'handrail',
+        'pipe_rail',
+        'guard_rail',
+        'site_fence',
+      ].includes(kind)
         ? 'rgba(40,40,30,.25)'
         : '#2f2a20',
     ),
@@ -869,6 +887,16 @@ export const PROPS: Record<string, Draw> = {
     R(g, 5, 1, 18, 1, p[2])
     R(g, 0, 13, 28, 1, '#4a3222')
     return [28, 38]
+  },
+  /** A pole of the telephone line, with a stay. */
+  wooden_pole(g: Ctx, _S: Season, sn: boolean) {
+    line(g, 10, 20, 2, 68, 1.5, '#5f4a36')
+    R(g, 10, 2, 2.5, 68, '#6f5740')
+    R(g, 10, 2, 1, 68, '#937558')
+    R(g, 6, 6, 11, 1.5, '#5f4a36')
+    for (const x of [6, 15]) R(g, x, 3.5, 1.5, 2.5, '#d9dbde')
+    if (sn) R(g, 10, 1.5, 2.5, 1, '#fff')
+    return [18, 70]
   },
   /** The boards for notices beside it, on three posts. */
   village_board(g: Ctx, _S: Season, sn: boolean) {
@@ -1562,6 +1590,9 @@ export const SIGNS: Record<string, Draw> = {
   },
   crossing(g: Ctx) {
     pole(g, 8, 16, 19)
+    // A blue and white sleeve, so that drivers see the crossing early.
+    for (let y = 22; y < 34; y += 3)
+      R(g, 7.5, y, 2.5, 3, (y - 22) % 6 ? '#f4f2ea' : '#1f5fb4')
     R(g, 0, 0, 17, 17, '#1f5fb4')
     R(g, 0, 0, 17, 0.5, '#fff')
     R(g, 0, 16.5, 17, 0.5, '#fff')
@@ -1644,9 +1675,42 @@ export function streetSign(names: string[]) {
   })
   return { c: outline(c, '#1c2230'), dx: w / 2 + 1 }
 }
-export function trafficLight(phase: number, sn: boolean) {
+/** Yellow signs to other places; `<` or `>` at the end of a name says where it points. */
+export function directionSign(names: string[]) {
+  const texts = names.map((n) => n.replace(/[<>]/g, '')),
+    w =
+      Math.max(...texts.map((n) => letters(null, n, 0, 0, 5, '#1c1c28'))) + 13,
+    [c, g] = mk(w, 24 + names.length * 9)
+  pole(g, w / 2 - 0.5, 2, 22 + names.length * 9)
+  names.forEach((n, i) => {
+    const left = n.startsWith('<')
+    for (let y = 0; y < 8.5; y += 0.5) {
+      const tip = Math.abs(y - 4),
+        edge = y === 0 || y === 8
+      R(g, left ? tip : 0, i * 9 + y, w - tip, 0.5, '#1c1c28')
+      if (!edge)
+        R(g, left ? tip + 0.5 : 0.5, i * 9 + y, w - tip - 1, 0.5, '#f5c400')
+    }
+    label(g, texts[i], w / 2 + (left ? 2 : -2), i * 9 + 4.6, 5, '#1c1c28')
+  })
+  return { c: outline(c, '#1c2230'), dx: w / 2 + 1 }
+}
+export function trafficLight(phase: number, sn: boolean, first = false) {
   // 0 red, 1 red and amber, 2 green, 3 amber
-  const [c, g] = mk(11, 46)
+  const high = first ? 13 : 0,
+    [c, g] = mk(11, 46 + high)
+  if (first) {
+    // The sign for priority over oncoming cars: a red arrow down, a white one up
+    R(g, 0, 0, 11, 11, '#f4f2ea')
+    R(g, 0.5, 0.5, 10, 10, '#1d4f9c')
+    R(g, 5, 11, 1, 2, '#8a8f98')
+    R(g, 3, 3, 1, 5, '#e0483a')
+    R(g, 2, 6.5, 3, 1, '#e0483a')
+    R(g, 7, 3, 1.5, 6, '#ffffff')
+    R(g, 6, 3.5, 3.5, 1, '#ffffff')
+    R(g, 7, 2, 1.5, 1, '#ffffff')
+    g.translate(0, high)
+  }
   R(g, 4, 22, 3, 24, '#8a8f98')
   R(g, 4, 22, 1, 24, '#c4c8d0')
   R(g, 0, 0, 11, 24, '#23262e')

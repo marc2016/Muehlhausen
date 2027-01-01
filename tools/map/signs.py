@@ -9,7 +9,7 @@ from shapely.geometry import LineString, Point
 # Width and height of the pictures in pixels, of which the renderer draws eight for a metre, how
 # many metres a sign may move, and whether it has to stay on its side of the street.
 SIGNS = {
-    "place_sign": (57, 40, 24, False), "street_sign": (0, 0, 20, False), "parking_sign": (19, 37, 14, False),
+    "place_sign": (57, 40, 24, False), "street_sign": (0, 0, 20, False), "direction_sign": (0, 0, 20, False), "parking_sign": (19, 37, 14, False),
     "zone30": (21, 39, 16, True), "living_street": (28, 37, 10, True), "give_way": (19, 37, 8, True),
     "priority": (19, 37, 12, True), "crossing": (19, 37, 4, True), "hydrant_sign": (11, 24, 8, True),
     "bus_stop": (17, 42, 2, True), "traffic_light": (13, 48, 5, True), "information": (28, 28, 8, False),
@@ -22,7 +22,7 @@ FREE = 0.25  # metres between a sign and the street
 
 def size_of(t):
     """Width and height of a sign in metres."""
-    if t[0] == "street_sign":  # A letter is up to 3.2 pixels wide.
+    if t[0] in ("street_sign", "direction_sign"):  # A letter is up to 3.2 pixels wide.
         return (max(map(len, t[3])) * 3.2 + 9) / 8, (32 + len(t[3]) * 9) / 8
     return SIGNS[t[0]][0] / 8, SIGNS[t[0]][1] / 8
 
