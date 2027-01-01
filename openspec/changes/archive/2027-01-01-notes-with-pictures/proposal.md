@@ -26,6 +26,7 @@ Marc wrote five notes about different things, and all of them carry the same pla
 ### Modified Capabilities
 
 - `admin-notes`: picture and meant spot of a note, passing them on.
+- `look-around`: the key of the notes works there.
 
 ## Impact
 
