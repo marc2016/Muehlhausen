@@ -280,6 +280,19 @@ class MapTest(unittest.TestCase):
         rails = [LineString(r) for r in self.map["world"]["rails"]]
         self.assertEqual([], [t for t in self.map["world"]["things"] if min(r.distance(Point(t[1], t[2])) for r in rails) < 3])
 
+    def test_photographed_houses_have_their_real_look(self):
+        buildings = self.map["world"]["buildings"]
+        for front in build_map.json.loads((build_map.HERE / "source" / "fronts.json").read_text())["fronts"]:
+            x, y = front.pop("at")
+            [house] = [b for b in buildings if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"]]
+            self.assertEqual(front, {k: house.get(k) for k in front})
+            self.assertTrue(house["floors"] > 1 or "upper" not in house, house)
+            self.assertTrue(house["ridge"] == "front" or "gable" not in house, house)
+
+    def test_shelter_stands_on_the_pavement(self):
+        [(_, x, y)] = [t for t in self.map["world"]["things"] if t[0] == "wooden_shelter"]
+        self.assertEqual({build_map.G["sidewalk"]}, {int(self.map["ground"][int(y - 0.1), int(x + d)]) for d in (-1.2, 0, 1.2)})
+
     def test_avenues_line_the_country_roads(self):
         world = self.map["world"]
         trees = shapely.STRtree([Point(t[1:3]) for t in world["things"] if t[0] == "tree"])

@@ -740,6 +740,21 @@ def describe_buildings(placed, ground):
     return out, sorted(places, key=lambda p: p["name"])
 
 
+def dress(buildings, things):
+    """Give the houses of source/fronts.json their real look, and add what stands beside them.
+
+    Runs after everything else is placed, so that no house, tree or path moves.
+    """
+    seen = json.loads((HERE / "source" / "fronts.json").read_text())
+    things += seen["things"]
+    for front in seen["fronts"]:
+        x, y = front["at"]
+        house = [b for b in buildings if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"]]
+        if len(house) != 1:
+            raise ValueError(f"{len(house)} houses at {x}, {y}")
+        house[0].update({k: v for k, v in front.items() if k != "at"})
+
+
 def doors_of(b):
     """Where the doors are, in metres from the left."""
     if "door" in b:
@@ -2168,6 +2183,7 @@ def build():
     doors = [(b["x"] + d, b["y"] + b["h"]) for b in buildings for d in doors_of(b)]
     lost = off_the_street(edges, np.isin(ground, list(ROAD)), taken, tracks, buildings, barriers, things, works, doors)
     works.sort(key=lambda t: (t[2], t[1]))
+    dress(buildings, things)
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
         "start": {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "loop": loop, "railBridges": bridges, "platforms": decks, "gates": gates,

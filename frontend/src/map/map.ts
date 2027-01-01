@@ -153,6 +153,10 @@ export interface Building {
   h: number
   form: string
   wall: string
+  /** What the front is made of above the ground floor, if it is not `wall`. */
+  upper?: string
+  /** What the gable above the eaves is made of, if it is not the wall below. */
+  gable?: string
   roof: string
   shape: string
   ridge: string
@@ -565,6 +569,8 @@ export class GameMap {
         canopy_swing: [2, 1.2],
         fire_bowl: [0.9, 0.7],
         bench: [1.8, 0.6],
+        wooden_shelter: [2.8, 1],
+        village_board: [2.6, 0.5],
         crates: [2, 1.2],
         barrels: [2.6, 1],
         barrel_table: [0.8, 0.7],

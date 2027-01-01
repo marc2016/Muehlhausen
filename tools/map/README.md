@@ -53,6 +53,13 @@ a distance along its road, read by eye from the aerial images. Street photos on
 [Mapillary](https://www.mapillary.com) (CC BY-SA 4.0) helped to read them; no photo is part of the game.
 The stretches under `edged` get a white line along each edge instead of one in the middle, and no lamps.
 
+## Fronts
+
+`source/fronts.json` gives houses along the photographed streets their real look: walls, roof, storeys, and
+another material above the ground floor (`upper`) or in the gable (`gable`). Each entry names a place in its house.
+It was read by eye from street photos on Mapillary, most of them from 2017 and 2018. Where a photo and the newer
+aerial images differ, the aerial image counts. Nothing in this file adds, moves or removes a house.
+
 ## Signs
 
 After everything else, `signs.py` moves the signs that stand on a street or hang over one to the
