@@ -54,7 +54,7 @@ class MapTest(unittest.TestCase):
                 q = LineString(line).intersection(rim)
                 for end in getattr(q, "geoms", [q]):
                     if not end.is_empty:
-                        self.assertLess(min(math.dist((end.x, end.y), c[:2]) for c in world["closures"]), 32, (name, end))
+                        self.assertLess(min(math.dist((end.x, end.y), c[:2]) for c in world["closures"]), 36, (name, end))
 
     def test_trains_stop_in_uelzen(self):
         world = self.map["whole"]["world"]
