@@ -13,6 +13,7 @@ from shapely.geometry import LineString, Point
 import build_map
 import estate
 import firehouse
+import restareas
 import school
 from area import HEIGHT, VILLAGE, WIDTH
 from area_west import GROWN
@@ -161,6 +162,27 @@ class MapTest(unittest.TestCase):
         self.assertTrue(unary_union([g for g, _ in school.yards()]).contains(door))
         way = LineString([(132, 704.5), (140, 704.5), door])
         self.assertEqual([], [t for t in world["things"] if t[0] not in ("car", "bush") and way.distance(Point(t[1:3])) < 0.8])
+
+    def test_rest_areas_lie_on_both_sides_of_the_motorway(self):
+        whole = self.map["whole"]
+        world, asphalt = whole["world"], whole["edges"][:, GROWN:, 1]
+        north, south = map(LineString, world["highway"]["ways"])
+        # Each is driven on the right: to the west in the north, to the east in the south.
+        self.assertGreater(north.coords[0][0], north.coords[-1][0])
+        self.assertLess(south.coords[0][0], south.coords[-1][0])
+        toilets = [b for b in world["buildings"] if b.get("look") == "toilets"]
+        self.assertEqual(2, len(toilets))
+        self.assertEqual([a["building"]["number"] for a in restareas.read()["areas"]], [world["buildings"].index(b) for b in toilets])
+        solid = [t for t in world["things"] if t[0] in ("tree", "spruce", "boulder", "bench", "rest_table", "rest_map", "rest_sign")]
+        for rest in world["highway"]["rests"]:
+            for into, out in rest["stops"]:
+                self.assertEqual(into[-1], out[0])
+                way = LineString(into + out[1:])
+                self.assertEqual([], [t for t in solid if way.distance(Point(t[1:3])) < 1.5])
+                self.assertEqual([], [b for b in toilets if way.distance(box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"])) < 1.5])
+                self.assertEqual([], [line for _, line in world["barriers"] if way.distance(LineString(line)) < 1])
+                for x, y in into[:-8] + out[8:]:
+                    self.assertLess(asphalt[int(y), int(x)], 128, (x, y))
 
     def test_fire_station_has_a_clear_yard_to_the_street(self):
         whole = self.map["whole"]

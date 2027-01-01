@@ -109,3 +109,11 @@ The stations are drawn by hand in `source/station.json` and
 `firehouse.py` gives the fire station its look and lays its paved yard from `source/firehouse.json`. The yard is a ground
 of its own, `forecourt`, which also lies in the garage, as that is seen through the gate. The west of the yard is the way
 out for the fire engine; feasts use the east.
+
+## The motorway and its rest areas
+
+`restareas.py` joins the carriageways of the A 44 and lays its two rest areas from `source/restareas.json`, last of all and
+without drawing lots, so that nothing else moves. Lanes, bays, toilets and the noise wall are read by eye from the aerial
+images; signs, tables and who parks there are invented. It writes `highway` into `world.json`: both carriageways in the
+direction in which they are driven, the ways from the motorway to a parking place and back, and the vehicles that stand there.
+`frontend/src/vehicles/highway.ts` lets the traffic drive on them.
