@@ -12,7 +12,7 @@ An app SHALL show how many tasks are open or messages were missed. The button of
 
 ### Requirement: The phone tells what is new
 
-The game SHALL tell the player of new messages in the chat, of friends who come into the village, of a called vehicle that is there, of Taler from admins and of new tasks. A notification SHALL slide out of the button of the phone for some seconds, one at a time, with up to two buttons to act on it at once. At a computer the keys U and Y SHALL press them. It SHALL NOT cover the player or the controller, and SHALL wait while something covers it. Tapping its text SHALL open the app it belongs to.
+The game SHALL tell the player of new messages in the chat, of friends who come into the village, of a called vehicle that is there, of Taler from admins and of new tasks. A notification SHALL slide out of the button of the phone for some seconds, one at a time, with up to two buttons to act on it at once. At a computer the keys 4 and 5 SHALL press them. It SHALL NOT cover the player or the controller, and SHALL wait while something covers it. Tapping its text SHALL open the app it belongs to.
 
 #### Scenario: A called car is there
 - **WHEN** a called car has parked 60 metres away

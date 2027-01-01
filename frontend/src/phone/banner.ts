@@ -8,7 +8,7 @@ import { type Entry, news, type Topic, TOPICS } from './news'
 const READ = 8000
 const STEP = 250
 /** These do what its buttons do. */
-const KEYS = ['U', 'Y']
+const KEYS = ['4', '5']
 
 /** For a topic whose app is gone, because the connection is lost. */
 const BELL = 'M5 0h2v1h2v1h1v5h1v1h1v1H0V8h1V7h1V2h1V1h2zM4 10h4v1H4z'

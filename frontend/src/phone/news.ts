@@ -5,6 +5,7 @@ export const TOPICS = {
   friends: { label: 'Freunde', app: 'friends', usual: 'show' },
   chat: { label: 'Chat', app: 'chat', usual: 'show' },
   calls: { label: 'Rufen', app: 'calls', usual: 'show' },
+  weather: { label: 'Wetter', app: 'weather', usual: 'show' },
   todo: { label: 'Aufgaben', app: 'todo', usual: 'count' },
   // Only players with an account get any, and only they have contacts.
   coins: {
