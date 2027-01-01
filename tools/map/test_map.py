@@ -292,6 +292,20 @@ class MapTest(unittest.TestCase):
         rails = [LineString(r) for r in self.map["world"]["rails"]]
         self.assertEqual([], [t for t in self.map["world"]["things"] if min(r.distance(Point(t[1], t[2])) for r in rails) < 3])
 
+    def test_avenues_line_the_country_roads(self):
+        world = self.map["world"]
+        trees = shapely.STRtree([Point(t[1:3]) for t in world["things"] if t[0] == "tree"])
+        roads = {name: shapely.MultiLineString([LineString(line) for line in lines]) for name, lines in world["streets"].items()}
+        # The Mühlhauser Berg has its trees in the south, the Uelzener Dorfstraße too.
+        for name, x0, x1, count in (("Mühlhauser Berg", 1040, 1790, 30), ("Uelzener Dorfstraße", 110, 290, 14)):
+            part = shapely.clip_by_rect(roads[name], x0, 0, x1, HEIGHT)
+            self.assertGreater(len(trees.query(part, "dwithin", 9)), count, name)
+        part = shapely.clip_by_rect(roads["Nordlünerner Straße"], 1800, 360, 2000, 1340)
+        self.assertGreater(len(trees.query(part, "dwithin", 9)), 45)
+        for line in map(LineString, world["edged"]):
+            self.assertLess(min(r.distance(line.interpolate(0.5, normalized=True)) for r in roads.values()), 1)
+            self.assertEqual([], [t for t in world["things"] if t[0] == "street_lamp" and line.distance(Point(t[1:3])) < 9])
+
     def test_heights(self):
         image = np.array(Image.open(build_map.OUT / "height.png")).astype(float)
         height = build_map.LOW + image[..., 0] + image[..., 1] / 256

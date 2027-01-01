@@ -533,3 +533,10 @@ A building SHALL be shown as long as any part of it is in view, however large it
 #### Scenario: Stand at the northern end of a hall
 - **WHEN** the southern end of a long hall is out of view
 - **THEN** its roof is still shown
+
+### Requirement: Avenues line the country roads
+The Heerener Straße outside the village, the Mühlhauser Berg, the Nordlünerner Straße and the Uelzener Dorfstraße SHALL have rows of trees where the aerial images show them. Except for the Uelzener Dorfstraße, these roads SHALL have a white line along each edge, none in the middle and no street lamps between the fields.
+
+#### Scenario: Drive over the Mühlhauser Berg
+- **WHEN** a player drives from the village towards Lünern
+- **THEN** a row of trees stands on the southern side of the road, and a white line runs along each edge
