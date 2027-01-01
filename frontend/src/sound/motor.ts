@@ -299,6 +299,36 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     roll: 0.14,
     rollAt: 3200,
   },
+  // It runs on a battery, and hums.
+  forklift: {
+    beeps: true,
+    idle: 40,
+    full: 120,
+    beat: 0.1,
+    volume: 0.05,
+    dull: 500,
+    roll: 0.05,
+    rollAt: 700,
+  },
+  heavyForklift: {
+    beeps: true,
+    idle: 20,
+    full: 44,
+    beat: 0.7,
+    volume: 0.16,
+    dull: 680,
+    roll: 0.05,
+    rollAt: 480,
+  },
+  palletJack: {
+    idle: 1,
+    full: 1,
+    beat: 0,
+    volume: 0,
+    dull: 100,
+    roll: 0.2,
+    rollAt: 1100,
+  },
   // One small wheel
   barrow: {
     idle: 1,

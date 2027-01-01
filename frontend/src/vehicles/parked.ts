@@ -214,6 +214,24 @@ export const regulars = (): Map<string, Vehicle> =>
     ]),
   )
 
+/** Forklifts wait in the industrial estate beside what they can lift. */
+const FORKLIFTS: [KindName, number, number, number, number?][] = [
+  ['forklift', 134, 1646, 0],
+  ['forklift', 155, 1714.5, 0, 1],
+  ['forklift', 274, 1726, 0, 1],
+  ['forklift', 340, 1810, 0],
+  ['forklift', 354, 1855.5, 0, 1],
+  ['forklift', 121, 1931, 0],
+  ['forklift', 470, 1664, 0],
+  ['heavyForklift', 329.5, 1826, DOWN],
+  ['heavyForklift', 160, 1644, DOWN],
+  ['heavyForklift', 271, 1744, -DOWN],
+  ['heavyForklift', 482, 1563.5, -DOWN],
+  ['palletJack', 363, 1801, -DOWN],
+  ['palletJack', 212, 1715, 0],
+  ['palletJack', 450, 1595, -DOWN],
+]
+
 /** Where the vehicles stand when the game starts, the same in every game. */
 export function parked(ground: Ground, world: World): Vehicle[] {
   const all: Vehicle[] = [],
@@ -414,5 +432,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       0.75,
       0,
     )
+  for (const [kind, x, y, angle, colour = 0] of FORKLIFTS)
+    add(kind, x * M, y * M, angle, colour)
   return all
 }

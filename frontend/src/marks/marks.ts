@@ -24,10 +24,22 @@ const RULES = {
   /** What was tipped out of a wheelbarrow, and a heap of leaves that is gone. */
   heap: { life: 24 * HOUR, most: 20 },
   raked: { life: 24 * HOUR, most: 60 },
+  /** What a forklift has set down, and what it has taken from its first place. */
+  cargo: { life: 24 * HOUR, most: 40 },
+  lifted: { life: 24 * HOUR, most: 60 },
 } as const
 export type MarkKind = keyof typeof RULES
 /** They leave the place where they start. */
 const DRIFTING: MarkKind[] = ['toy', 'lantern']
+
+/** Cargo stands on other cargo, so two of them in one place differ by their level. */
+const PER_LEVEL = 80
+const levelOf = (kind: MarkKind, sort: number) =>
+  kind === 'cargo'
+    ? Math.floor(sort / PER_LEVEL)
+    : kind === 'lifted' || kind === 'taken'
+      ? sort
+      : 0
 
 export const SAME = 4
 export const HOLE = 16
@@ -36,7 +48,7 @@ export const HOLE = 16
 export interface Mark {
   id: number
   kind: MarkKind
-  /** Which flower or tree was planted, which beer, toy or lantern it is, or what lies in a heap. */
+  /** Which flower or tree was planted, which beer, toy or lantern it is, what lies in a heap, or what cargo it is. */
   sort: number
   x: number
   y: number
@@ -155,7 +167,12 @@ export class Marks {
     if (planted) marks.delete(planted.id)
     else if (
       !DRIFTING.includes(kind) &&
-      here.some((m) => m.kind === kind && near(m, x, y, SAME))
+      here.some(
+        (m) =>
+          m.kind === kind &&
+          near(m, x, y, SAME) &&
+          levelOf(kind, m.sort) === levelOf(kind, sort),
+      )
     )
       return
     if (kind === 'flower' || kind === 'tree')
@@ -166,7 +183,13 @@ export class Marks {
         if (m.kind === 'trunk' && near(m, x, y, SAME)) marks.delete(m.id)
     if (kind === 'taken')
       for (const m of here)
-        if (['beer', 'heap'].includes(m.kind) && near(m, x, y, SAME))
+        if (
+          // From 1 on it tells the level of the cargo that was taken.
+          (sort
+            ? m.kind === 'cargo' && levelOf('cargo', m.sort) === sort - 1
+            : ['beer', 'heap'].includes(m.kind)) &&
+          near(m, x, y, SAME)
+        )
           marks.delete(m.id)
     const own = here.filter((m) => m.kind === kind)
     if (own.length >= RULES[kind].most) marks.delete(own[0].id)

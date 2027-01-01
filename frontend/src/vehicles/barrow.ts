@@ -231,22 +231,30 @@ export function sideOf(heading: number): number {
 
 const ARMS = { w: 64, h: 64 }
 
-export function pusher(look: Look, heading: number, step: number): Pusher {
+/** `closer` is for what has its grips nearer to its middle than a wheelbarrow. */
+export function pusher(
+  look: Look,
+  heading: number,
+  step: number,
+  closer = 0,
+): Pusher {
   const angle = (heading / HEADINGS) * Math.PI * 2,
     c = Math.cos(angle),
     s = Math.sin(angle),
     side = sideOf(heading),
     along = side === 1 || side === 2,
     figure = pose(look, side, step),
-    x = c * BEHIND,
-    y = s * BEHIND + (along ? 3 : 2),
+    grip = GRIP.along + closer,
+    behind = BEHIND + closer,
+    x = c * behind,
+    y = s * behind + (along ? 3 : 2),
     short = look.child ? 5 : 0,
     [arms, g] = mk(ARMS.w, ARMS.h),
     // The grips from the feet of the figure
     grips = [-1, 1]
       .map((k) => [
-        c * GRIP.along - s * GRIP.across * k - x,
-        s * GRIP.along + c * GRIP.across * k - GRIP.high - y,
+        c * grip - s * GRIP.across * k - x,
+        s * grip + c * GRIP.across * k - GRIP.high - y,
       ])
       .sort((a, b) => (along ? b[1] - a[1] : a[0] - b[0])),
     X = ARMS.w / 2,

@@ -43,6 +43,8 @@ EU-DEM, SRTM.</sub>
 - **Load a trailer.** Cars pull open trailers for firewood, pumpkins, a go-kart or bicycles.
 - **Push a wheelbarrow.** Load it with firewood or pumpkins and tip it out somewhere else, take
   leaves, snow or dung away, or give a friend a ride.
+- **Drive a forklift.** In the industrial estate you lift pallets and containers, carry them around
+  and stack them up to three high.
 - **Go out in a boat.** Tow a motorboat or a dinghy to the water, launch it and take a friend
   along. In winter the boats stand on land under a cover.
 - **Play together.** Players see each other, their vehicles and their work in the fields.
