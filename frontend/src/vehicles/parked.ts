@@ -2,6 +2,7 @@ import { Track } from '../map/trains'
 import { hash } from '../map/art'
 import type { Crop } from '../farm/fields'
 import { GATE } from '../map/firehouse'
+import { BAYS } from '../map/machineshed'
 import { M, type World } from '../map/map'
 import {
   distance,
@@ -322,7 +323,17 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       hash(x, y, 91) * 6,
       (hash(x, y, 92) * 3) | 0,
     )
-  for (const { form, x, y, w, h, back, brewery, pub } of world.buildings) {
+  for (const {
+    form,
+    x,
+    y,
+    w,
+    h,
+    back,
+    brewery,
+    pub,
+    look,
+  } of world.buildings) {
     const luck = hash(x, y, 90),
       front = (y + h) * M
     if (form === 'garage' && luck < 0.6)
@@ -338,7 +349,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     // Some people leave their bicycle in front of the house, not in the garden.
     if (form === 'haus' && !back && luck < 0.2)
       add('bicycle', (x + w) * M - 16, front + 8, 0, (luck * 15) | 0)
-    if (form === 'scheune' && w >= 13 && !brewery && !pub) {
+    if (form === 'scheune' && w >= 13 && !brewery && !pub && look !== 'shed') {
       const kind = luck < 0.5 ? 'tipper' : 'bales',
         colour = luck < 0.25 ? 1 : 0,
         left = (x + w * 0.3) * M
@@ -467,5 +478,16 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     )
   for (const [kind, x, y, angle, colour = 0] of FORKLIFTS)
     add(kind, x * M, y * M, angle, colour)
+  // Machines stand in the open barn with their front to the yard; the last bay is free.
+  const shed = world.buildings.find((b) => b.look === 'shed')
+  if (shed)
+    for (const [i, kind] of (['baler', 'tractor', 'giant'] as const).entries())
+      add(
+        kind,
+        shed.x * M + BAYS[i],
+        (shed.y + shed.h) * M - 34,
+        DOWN,
+        i === 1 ? 1 : 0,
+      )
   return all
 }
