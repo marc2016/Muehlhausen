@@ -560,6 +560,39 @@ test('a fawn comes to someone who stands still, and petting it calms all', () =>
   deer.forEach((one, i) => expect(one.distance(before[i])).toBeLessThan(4 * M))
 })
 
+test('deer come to feed in the hand, eat it and can be petted', () => {
+  const { deer, all } = family(),
+    man = { ...at(20, 52), lures: true }
+  // Also to somebody who walks up to them
+  pass(all, 30, man, () => (man.x = Math.min(30 * M, man.x + 1)))
+  for (const one of deer) expect(one.canBePetted(man)).toBe(true)
+  for (const one of deer)
+    for (const other of deer)
+      if (one !== other) expect(one.distance(other)).toBeGreaterThan(8)
+
+  const [doe] = deer
+  expect(doe.isHungry(man)).toBe(true)
+  doe.feed(man)
+  expect(doe.words).toBe(HEART)
+  expect(doe.isHungry(man)).toBe(false)
+  expect(deer[2].isHungry(man)).toBe(true)
+  pass(all, 62, man)
+  expect(doe.isHungry(man)).toBe(true)
+})
+
+test('deer follow feed away from their meadow and go home without it', () => {
+  const { deer, all } = family(),
+    [doe] = deer,
+    man = { ...at(45, 60), lures: true }
+  pass(all, 20, man)
+  pass(all, 20, man, () => (man.x = Math.min(88 * M, man.x + 2)))
+  expect(doe.distance(at(45, 52))).toBeGreaterThan(33 * M)
+
+  man.lures = false
+  pass(all, 240, nobody)
+  expect(doe.distance(at(45, 52))).toBeLessThan(33 * M)
+})
+
 test('deer get out of the way of a car', () => {
   const { deer } = family()
 

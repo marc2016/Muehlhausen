@@ -303,14 +303,14 @@ test('a train closes the crossing before it comes', () => {
       streets: {},
     } as unknown as World,
   } as GameMap)
-  // The first train runs to the east on the lower track at 30 metres per second.
+  // A train starts to the east on the lower track after 88 seconds, at 21 metres per second.
   const at = (seconds: number) => {
-    trains.update(240 * 100 + seconds, null)
+    trains.update(240 * 100 + 88 + seconds, null)
     return trains.closed(500 * M, 100 * M)
   }
   expect(at(5)).toBe(false)
-  expect(at(13)).toBe(true)
-  expect(at(17)).toBe(true)
-  expect(at(40)).toBe(false)
-  expect(at(13) && trains.closed(500 * M, 90 * M)).toBe(false)
+  expect(at(21)).toBe(true)
+  expect(at(25)).toBe(true)
+  expect(at(50)).toBe(false)
+  expect(at(21) && trains.closed(500 * M, 90 * M)).toBe(false)
 })

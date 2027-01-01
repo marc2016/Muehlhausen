@@ -42,7 +42,7 @@ from closures import close
 from halls import aprons, raise_halls
 from join import join
 from kerbside import off_the_pavement
-from loop import clear, gates_of, lay, uncover
+from loop import between, clear, gates_of, lay, lay_west, uncover, ways
 from signs import off_the_street
 
 HERE = Path(__file__).parent
@@ -2180,7 +2180,7 @@ def platforms(plan, tracks):
     for p in plan["platforms"]:
         line = LineString(tracks[p["track"]])
         ends = [line.intersection(LineString([(x, 0), (x, HEIGHT)])) for x in (p["from"], p["to"])]
-        out.append([*[round(v, 2) for q in ends for v in (q.x, q.y)], 1 if p["track"] == 1 else -1, p["depth"]])
+        out.append([*[round(v, 2) for q in ends for v in (q.x, q.y)], p.get("side", 1 if p["track"] == 1 else -1), p["depth"]])
     return out
 
 
@@ -2290,7 +2290,7 @@ def furnish_home(ground, taken, buildings, barriers, places, things, car):
 
 def branch(tracks):
     """Which tracks belong to the line from Unna to Hamm, which passes Uelzen: the two that run from south-west to north-east."""
-    return [i for i, t in enumerate(tracks) if abs(t[0][0] - t[-1][0]) > 700 and min(t[0][1], t[-1][1]) < 0]
+    return [i for i, t in enumerate(tracks) if abs(t[0][0] - t[-1][0]) > 600 and min(t[0][1], t[-1][1]) < 0]
 
 
 def build_part():
@@ -2350,23 +2350,28 @@ def build_part():
                 through.append(points(line))
     tracks = [points(line) for g, _ in rails for line in getattr(g.intersection(frame), "geoms", [g.intersection(frame)])]
     tracks = sorted(tracks, key=lambda t: abs(t[0][0] - t[-1][0]) < WIDTH)  # through tracks first
-    new = loop = None
     if HOME:
-        new, loop = lay(tracks[0])
-        clear(new, things, barriers)
-        tracks.insert(2, new)
+        single, *double = new = lay(*tracks[:2])
+        tracks[2:2] = new
+    else:
+        line = sorted(branch(tracks), key=lambda i: min(tracks[i], key=lambda q: q[1])[0])
+        *double, one, other = lay_west(*tracks[:2], *(tracks[i] for i in line), west.GROWN)
+        for i, track in zip(line, double):
+            tracks[i] = track
+        new = [*double, one, other]
+        tracks += one, other
+    for line in new:
+        clear(line, things, barriers)
     decks = [d for name in STATIONS for d in open_station(station(name), tracks, edges, slabs, buildings, barriers, places, things)]
     gullies, covers = drains(roads), manholes(roads, zebras, rails)
     gates = [g for name in STATIONS for g in station(name)["gates"]]
+    for line in new:
+        clear(line, [], [], gullies, covers)
+    asphalt = [(g, ROADS[p["class"]][1]) for g, p in roads if surface_of(p) == "asphalt"]
     if HOME:
-        clear(new, [], [], gullies, covers)
-        gates += gates_of(new, [(g, ROADS[p["class"]][1]) for g, p in roads if surface_of(p) == "asphalt"])
-        rails.append((LineString(new), {"subtype": "rail"}))
-    else:
-        one, other = (LineString(tracks[i]) for i in branch(tracks))
-        spots = [one.interpolate(d) for d in range(0, int(one.length), 5)]
-        middle = [((q.x + o.x) / 2, (q.y + o.y) / 2) for q in spots for o in [other.interpolate(other.project(q))]]
-        gates += gates_of(middle, [(g, ROADS[p["class"]][1]) for g, p in roads if surface_of(p) == "asphalt"], 2.1)
+        gates += gates_of(single, asphalt)
+    gates += gates_of(between(*double), asphalt, 2.1)
+    rails += [(LineString(line), {"subtype": "rail"}) for line in new]
     uncover([p for x, y, way, long, *middle in gates for p in ((x, y), (x, y + long if way == 2 else y), middle)] + middles_of_walls(rails_of_bridges), things)
     solid = shapely.STRtree([shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]).buffer(1) for b in buildings]
                             + [LineString(line).buffer(0.8) for _, line in barriers] + [LineString(t).buffer(7) for t in tracks]
@@ -2405,7 +2410,7 @@ def build_part():
         slabs = np.minimum(slabs, edge_field(open_taverna(ground, buildings, things)))
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
-        "start": start and {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "loop": loop, "railBridges": bridges, "platforms": decks, "gates": gates,
+        "start": start and {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "railBridges": bridges, "platforms": decks, "gates": gates,
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
         "mainRoads": main, "throughRoads": unlined(through) if HOME else through, "fieldWays": field_ways, "tarred": tarred(roads, ROADS, WALK), "marks": marks(roads, ROADS, width_of, by_eye=HOME), "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "bays": bays, "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]] if HOME else [],
@@ -2438,7 +2443,9 @@ def build():
     # The cables of the power lines, in the metres of the first part.
     world["power"] = json.loads((HERE / west.SOURCE / "village.json").read_text())["power"]
     raise_halls(world["buildings"], world["things"], world["barriers"])
-    world["branch"] = [i for i in branch(world["rails"]) if min(x for x, _ in world["rails"][i]) < -west.GROWN]
+    rails = world["rails"]
+    line = sorted((rails[i] for i in branch(rails)), key=lambda track: min(track, key=lambda q: q[1])[0])
+    world["loops"], world["through"] = ways(rails, *rails[2:5], *line)
     # Firms are no places that somebody looks for; the middle of the village is.
     world["places"] = [p for p in world["places"] if p["x"] >= 0 or p["name"].startswith("Bahnhof")] + [{"name": "Ortsmitte Uelzen", "x": -177, "y": 904}]
     OUT.mkdir(parents=True, exist_ok=True)

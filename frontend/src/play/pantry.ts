@@ -43,6 +43,7 @@ export const FOODS = {
   mushroomPizza: 'Pizza Funghi',
   carrots: 'Möhren',
   lettuce: 'Salat',
+  feed: 'Wildfutter',
   gyros: 'Gyros im Fladenbrot',
   souvlaki: 'Souvlaki',
   greekSalad: 'Bauernsalat',
@@ -91,6 +92,9 @@ export const SNACKS: Partial<Record<Food, string>> = {
   baklava: 'Baklava',
   frappe: 'Frappé',
 }
+/** What is taken in hand, though not to eat it: deer come to it. */
+export const FEED = 'feed' satisfies Food
+
 export const DRINKS: readonly Food[] = [
   'milk',
   'lemonade',

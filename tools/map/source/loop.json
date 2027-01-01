@@ -1,7 +1,11 @@
 {
-  "note": "The railway loop around the village, drawn by hand in metres on the map. It does not exist in reality. It leaves the northern track in the west and comes back to it in the east. Each corner is x, y and the radius of the bend; at the ends, `on` is a place on the straight piece of the track that the loop runs into.",
+  "note": "The railway loops around the villages, drawn by hand in metres on the map. They do not exist in reality. Each corner is x, y and the radius of the bend. `link` leaves the line to Hamm north of Uelzen, where x is `leaves`, and goes on with `corners` to the station in the north and down in the east to the main line; this is the outer track, and the inner one lies so far `apart` from it. `around` is the single track in the west of Mühlhausen. At the ends, `on` is a place on the straight piece of the main line that a track runs into. `turn` leads the line to Hamm to the main line in the west: a bend between the straight pieces `at` and `on`.",
+  "apart": 4.1,
+  "leaves": -180,
+  "link": [[-150, 60, 150], [60, 60, 250], [330, 136, 400]],
+  "corners": [[1000, 136, 700], [1170, 114, 500], [1375, 150, 150], [1410, 560, 900]],
+  "east": {"on": 1250, "x": 1385, "radius": 150},
   "west": {"on": 500, "x": 284, "radius": 180},
-  "corners": [[284, 850, 260], [378, 680, 110], [362, 545, 200], [355, 498, 150], [285, 320, 180],
-              [285, 136, 145], [1000, 136, 700], [1170, 114, 500], [1375, 150, 150], [1410, 560, 900]],
-  "east": {"on": 1250, "x": 1385, "radius": 150}
+  "around": [[284, 850, 260], [378, 680, 110], [362, 545, 200], [355, 498, 150], [285, 320, 180], [285, 136, 145]],
+  "turn": {"at": -888, "on": -817, "radius": 131, "apart": 4.3}
 }

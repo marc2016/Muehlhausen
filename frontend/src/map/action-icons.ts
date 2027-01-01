@@ -89,6 +89,7 @@ const ICONS: Record<string, string> = {
   Kochen: 'pot',
   Landen: 'down',
   Lesen: 'book',
+  Locken: 'food',
   'Gedicht lesen': 'book',
   'Futter aufladen': 'load',
   'Futter in die Raufe': 'down',

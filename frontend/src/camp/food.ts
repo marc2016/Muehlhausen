@@ -191,6 +191,20 @@ const FOOD: Record<Food, Draw> = {
       line(g, x + 0.5, y + 1, x + 3, y - 1.5, 1, '#3c7a34')
     }
   },
+  feed: (g) => {
+    // A sack that is open at the top, with grain in it
+    disc(g, 7.5, 9.5, 6, 5.5, '#d8b47a')
+    R(g, 11.5, 6, 2, 7, '#b58d52')
+    R(g, 3, 2.5, 9, 4, '#d8b47a')
+    R(g, 3.5, 2, 8, 2, '#8a5230')
+    for (const x of [4, 6, 8, 10]) R(g, x, 1.5, 1, 1, YELLOW)
+    R(g, 3.5, 5.5, 8, 1, RED)
+    // The head of a stag
+    R(g, 6.5, 10, 2, 3.5, '#6a3a1d')
+    R(g, 5.5, 10, 4, 1, '#6a3a1d')
+    line(g, 6, 9.5, 4.5, 7.5, 0.5, '#6a3a1d')
+    line(g, 8.5, 9.5, 10, 7.5, 0.5, '#6a3a1d')
+  },
   lettuce: (g) => {
     disc(g, 7.5, 9, 6.5, 5, '#4f9a38')
     disc(g, 7.5, 8, 5.5, 4.5, '#86c84e')
