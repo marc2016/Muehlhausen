@@ -51,6 +51,7 @@ const THINGS: Record<string, [PlaceKind, string]> = {
   patch_sign: ['farm', 'Dein Beet'],
   stork_nest: ['nest', 'Storchennest'],
   post_box: ['post', 'Briefkasten'],
+  poem_board: ['work', 'Poesieweg'],
 }
 const PITCHES: Record<string, string> = {
   soccer: 'Fußballplatz',

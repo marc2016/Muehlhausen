@@ -15,6 +15,8 @@ export interface YardSaved {
   eggs: number[]
   /** Were the hens fed? */
   hens?: true
+  /** Which of the jobs at the farm in Uelzen were done, see farmhand.ts. */
+  work?: number[]
 }
 
 /** So many eggs lie in the nest every day, and so many more once the hens were fed. */
@@ -131,14 +133,15 @@ export class Yard {
   }
 
   /** What was done today; yesterday does not count. */
-  private get saved(): YardSaved {
+  get saved(): YardSaved {
     const { yard } = this.around.game()
     return yard?.day === this.around.today()
       ? yard
       : { day: this.around.today(), fed: [], milked: [], eggs: [] }
   }
 
-  private change(): YardSaved {
+  /** The same, to note down something more. */
+  change(): YardSaved {
     return (this.around.game().yard = this.saved)
   }
 }

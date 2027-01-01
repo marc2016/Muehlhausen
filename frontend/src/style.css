@@ -4182,3 +4182,25 @@ body:has(.phone) .play .news {
     padding: 4px 2px;
   }
 }
+
+.poem {
+  padding: 18px 8px 10px;
+  text-align: center;
+}
+
+.poem h3 {
+  margin: 0 0 14px;
+  color: #b8372a;
+  font-size: 20px;
+}
+
+.poem p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.9;
+  white-space: pre-line;
+}
+
+.poem + .notes-state {
+  text-align: center;
+}

@@ -62,6 +62,8 @@ export interface Game {
   bouquet?: FlowerName[]
   /** The casks in which beer ferments. */
   brews?: Brew[]
+  /** Which poems along the railway were read. */
+  poems?: number[]
   /** What was done today for the cows and the hens. */
   yard?: YardSaved
   /** The rows of the own patch; null where nothing was sown yet. */
@@ -133,6 +135,7 @@ const readYard = (saved?: Partial<YardSaved>): Partial<Game> =>
           milked: numbers(saved.milked),
           eggs: numbers(saved.eggs),
           ...(saved.hens === true && { hens: true as const }),
+          ...(saved.work && { work: numbers(saved.work) }),
         },
       }
     : {}
@@ -267,6 +270,7 @@ export function readGame(value: unknown): Game | null {
     ...readGullies('gullies', game.gullies),
     ...readGullies('reports', game.reports),
     ...readYard(game.yard),
+    ...(game.poems && { poems: [...new Set(numbers(game.poems))] }),
     ...(Array.isArray(game.patch) && {
       patch: ROWS.map((_, n) => readRow(game.patch![n])),
     }),
