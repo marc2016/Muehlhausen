@@ -2,6 +2,9 @@ import { BEER_NAMES } from '../brew/beer'
 import { glass } from '../map/breweryArt'
 import { type Canvas, hash, type SeasonName } from '../map/art'
 import type { Item } from '../map/map'
+import { heapPicture } from '../vehicles/barrow'
+import { heapOf, heapPile } from '../vehicles/barrows'
+import type { Pile } from '../vehicles/opentrailer'
 import {
   cleared,
   flower,
@@ -21,6 +24,25 @@ const FLAT = -0.45
 /** Milliseconds that a tree needs to fall and then lies there. */
 const FALLS = 900
 const LIES = 700
+
+/** A heap on the ground. */
+export function heapItem(
+  id: object,
+  x: number,
+  y: number,
+  pile: Pile,
+  count: number,
+): Item {
+  const c = heapPicture(pile, count)
+  return {
+    id,
+    c,
+    x: Math.floor(x - c.w / 2),
+    // The ground of the model is this far above the lower edge.
+    y: Math.floor(y - c.h + c.w / 2),
+    base: y,
+  }
+}
 
 /** Shows everything of the marks but the felled trees of the map, which the map shows. */
 export class MarksView {
@@ -84,7 +106,11 @@ export class MarksView {
         if (season === 'winter' && !sort) lie(mark, cleared(seed), mark, 17)
       } else if (kind === 'flower')
         stand(mark, flower(sort, stageAt(age)), mark)
-      else if (kind === 'beer' && BEER_NAMES[sort])
+      else if (kind === 'heap') {
+        const lies = heapOf(sort)
+        if (lies && (lies.what !== 'snow' || season === 'winter'))
+          items.push(heapItem(mark, x, y, heapPile(lies.what), lies.count))
+      } else if (kind === 'beer' && BEER_NAMES[sort])
         stand(mark, glass(BEER_NAMES[sort]), mark)
       else if (kind === 'tree')
         stand(mark, plantedTree(sort, stageAt(age), season, seed), mark)

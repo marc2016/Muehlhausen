@@ -49,19 +49,21 @@ export function openHold(
   game: () => Game,
   move: (what: Freight, count: number, into: boolean) => number,
 ): HoldPanel {
-  const { panel, find, close } = dialog(
-      'Anhänger beladen',
+  const barrow = carrier === 'barrow',
+    name = barrow ? 'Schubkarre' : 'Anhänger',
+    { panel, find, close } = dialog(
+      `${name} beladen`,
       `<div class="hold">
          <div role="group" aria-label="Tasche"><strong>Tasche</strong><div class="hold-bag"></div>
            <button type="button" class="hold-in" data-icon="right">Alles einladen</button></div>
-         <div role="group" aria-label="Anhänger"><strong>Anhänger <span class="hold-room"></span></strong><div class="hold-load"></div>
+         <div role="group" aria-label="${name}"><strong>${name} <span class="hold-room"></span></strong><div class="hold-load"></div>
            <button type="button" class="hold-out" data-icon="left">Alles ausladen</button></div>
        </div><p role="status" class="hold-state"></p>`,
     ),
     say = (text: string) => (find('.hold-state').textContent = text),
     full = (what: Freight, into: boolean) =>
       into
-        ? 'Der Anhänger ist voll.'
+        ? `${barrow ? 'Die' : 'Der'} ${name} ist voll.`
         : what === 'wood'
           ? `Mehr als ${MOST_WOOD} Stück Feuerholz passen nicht in die Tasche.`
           : ''

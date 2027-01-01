@@ -17,6 +17,7 @@ import {
   TINY,
   VAN,
 } from './cars'
+import { BARROW, BARROW_COLOURS, barrow, passenger } from './barrow'
 import {
   BOAT_TONES,
   BOATS,
@@ -181,6 +182,11 @@ export interface Kind {
   }
   /** It takes things out of the bag, seen as piles; so many have a place. */
   piles?: { places: number; model: (piles: readonly number[]) => Model }
+  /** It is pushed on foot; what it looks like with things or with somebody in it. */
+  pushed?: {
+    model: (piles: readonly number[], wooden: boolean) => Model
+    passenger: (wooden: boolean) => Model
+  }
   /** Small vehicles stand on it; what it looks like with some, and with its ramp down. */
   deck?: (riders: readonly Rider[], open: boolean) => Model
   /** It is small enough for such a deck. */
@@ -807,6 +813,13 @@ export const KINDS = {
     driven: sledding,
     open: true,
     colours: [POPPY],
+  },
+  barrow: {
+    size: BARROW,
+    empty: barrow([], false),
+    driven: [barrow([], false)],
+    pushed: { model: barrow, passenger },
+    colours: BARROW_COLOURS,
   },
   sleigh: {
     size: SLEIGH,

@@ -269,6 +269,16 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     roll: 0.14,
     rollAt: 3200,
   },
+  // One small wheel
+  barrow: {
+    idle: 1,
+    full: 1,
+    beat: 0,
+    volume: 0,
+    dull: 100,
+    roll: 0.16,
+    rollAt: 800,
+  },
   // Snow under the runners is soft and dull.
   sled: {
     idle: 1,
