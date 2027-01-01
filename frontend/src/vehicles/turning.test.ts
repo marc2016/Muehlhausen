@@ -1,0 +1,127 @@
+import type { Scene } from 'phaser'
+import { afterEach, expect, test, vi } from 'vitest'
+
+import type { GameMap, World } from '../map/map'
+import type { TextureStore } from '../map/textures'
+import { Fleet } from './fleet'
+import type { Vehicle } from './parked'
+
+/** Each look at the clock takes a while, so a frame has time for little. */
+function slowClock() {
+  let now = 0
+  vi.spyOn(performance, 'now').mockImplementation(() => (now += 0.25))
+}
+
+afterEach(() => vi.restoreAllMocks())
+
+/** A fleet on an open meadow, and the pictures that it has shown of each vehicle. */
+function meadow() {
+  const map = {
+      W: 1000,
+      H: 1000,
+      left: 0,
+      right: 1000,
+      blocked: () => false,
+      edge: () => Infinity,
+      openWater: () => false,
+      height: () => 0,
+      ice: () => false,
+    } as unknown as GameMap,
+    world = {
+      car: { x: 12.5, y: 12.5 },
+      things: [],
+      buildings: [],
+    } as unknown as World,
+    seen = new Map<object, Set<unknown>>(),
+    image = () => {
+      const one: Record<string, unknown> = {}
+      for (const name of [
+        'setOrigin',
+        'setTexture',
+        'setScale',
+        'setPosition',
+        'setDepth',
+        'destroy',
+      ])
+        one[name] = () => one
+      return one
+    },
+    scene = { add: { image } } as unknown as Scene,
+    store = { share: (canvas: unknown) => [canvas], release: () => {} },
+    fleet = new Fleet(scene, store as unknown as TextureStore, map, world)
+  const view = { x: 0, y: 0, w: 2000, h: 2000 },
+    frame = () => {
+      fleet.draw(view, 1)
+      for (const v of fleet.vehicles) {
+        const shown = (
+          fleet as unknown as {
+            shown: Map<object, { canvas: unknown }[]>
+          }
+        ).shown.get(v)
+        if (!shown?.length) continue
+        if (!seen.has(v)) seen.set(v, new Set())
+        for (const { canvas } of shown) seen.get(v)!.add(canvas)
+      }
+    }
+  return { fleet, frame, seen }
+}
+
+const find = (fleet: Fleet, kind: string) =>
+  fleet.vehicles.find((v) => v.kind === kind)!
+
+/** Leaves only these on the meadow, far from each other. */
+function only(fleet: Fleet, ...vehicles: Vehicle[]) {
+  fleet.vehicles.splice(0, Infinity, ...vehicles)
+  vehicles.forEach((v, i) => Object.assign(v, { x: 300 + i * 400, y: 500 }))
+}
+
+test('a vehicle that turns all the time is shown in new directions', () => {
+  const { fleet, frame, seen } = meadow(),
+    bus = find(fleet, 'bus')
+  only(fleet, bus)
+  fleet.driven = bus
+  slowClock()
+  for (let i = 0; i < 1500; i++) {
+    // A new direction in each frame: none of them is drawn that fast.
+    bus.angle += (Math.PI * 2) / 32
+    frame()
+  }
+  expect(seen.get(bus)!.size).toBeGreaterThan(8)
+})
+
+test('a carriage and its horses turn while they trot', () => {
+  const { fleet, frame } = meadow(),
+    landau = find(fleet, 'landau'),
+    teams = (
+      fleet as unknown as {
+        teams: WeakMap<Vehicle, { heading: number }>
+      }
+    ).teams
+  only(fleet, landau)
+  fleet.driven = landau
+  landau.speed = 30
+  slowClock()
+  const headings = new Set<number>()
+  for (let i = 0; i < 3000; i++) {
+    landau.angle += (Math.PI * 2) / 32 / 4
+    ;(fleet as unknown as { way: number }).way += 3
+    frame()
+    const shown = teams.get(landau)
+    if (shown) headings.add(shown.heading)
+  }
+  expect(headings.size).toBeGreaterThan(4)
+})
+
+test('others come into view while the driven vehicle turns', () => {
+  const { fleet, frame, seen } = meadow(),
+    bus = find(fleet, 'bus'),
+    tractor = find(fleet, 'tractor')
+  only(fleet, bus, tractor)
+  fleet.driven = bus
+  slowClock()
+  for (let i = 0; i < 1500; i++) {
+    bus.angle += (Math.PI * 2) / 32
+    frame()
+  }
+  expect(seen.has(tractor)).toBe(true)
+})

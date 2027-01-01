@@ -907,6 +907,7 @@ export class MapScene extends Scene {
       (x, y) => this.gaps.has(x, y) || this.fields.at(x, y).soil !== 'none',
     )
     this.fleet = new Fleet(this, this.store, this.map, world)
+    this.fleet.warm(this.man.x, this.man.y)
     this.fleet.cleared = (x, y) =>
       !!this.streets?.bareAt(x, y, this.coarse)?.(0, 0)
     this.fields = new Fields(this.map)
@@ -5748,6 +5749,7 @@ export class MapScene extends Scene {
     this.input.keyboard?.off('keydown-T', this.grip, this)
     this.input.keyboard?.off('keyup-T', this.letGo, this)
     removeEventListener('blur', this.letGo)
+    this.fleet.cool()
     this.camping.close()
     this.brewing.close()
     this.campShown.clear()
