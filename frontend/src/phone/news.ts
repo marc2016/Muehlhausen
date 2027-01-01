@@ -7,6 +7,13 @@ export const TOPICS = {
   calls: { label: 'Rufen', app: 'calls', usual: 'show' },
   weather: { label: 'Wetter', app: 'weather', usual: 'show' },
   todo: { label: 'Aufgaben', app: 'todo', usual: 'count' },
+  feasts: {
+    label: 'Feste',
+    app: 'map',
+    usual: 'show',
+    icon: 'M1 1h10v2H10v3H8V3H7v4H5V3H4v3H2V3H1zM5 9h2v2H5z',
+    colour: '#c8322c',
+  },
   // Only players with an account get any, and only they have contacts.
   coins: {
     label: 'Taler',

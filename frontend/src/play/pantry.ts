@@ -44,6 +44,8 @@ export const FOODS = {
   carrots: 'Möhren',
   lettuce: 'Salat',
   feed: 'Wildfutter',
+  bratwurst: 'Bratwurst im Brötchen',
+  punch: 'Kinderpunsch',
 } as const
 export type Food = keyof typeof FOODS
 export type Pantry = Partial<Record<Food, number>>
@@ -79,6 +81,8 @@ export const SNACKS: Partial<Record<Food, string>> = {
   margherita: 'Pizza Margherita',
   salamiPizza: 'Pizza Salami',
   mushroomPizza: 'Pizza Funghi',
+  bratwurst: 'Bratwurst',
+  punch: 'Kinderpunsch',
 }
 /** What is taken in hand, though not to eat it: deer come to it. */
 export const FEED = 'feed' satisfies Food
@@ -91,6 +95,7 @@ export const DRINKS: readonly Food[] = [
   'darkBeer',
   'maltBeer',
   'hotCocoa',
+  'punch',
 ]
 
 export function addFood(game: Game, food: Food, count = 1) {

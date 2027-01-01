@@ -1,3 +1,4 @@
+import type { FeastTune } from '../feasts/tunes'
 import type { Moment } from '../map/calendar'
 import type { KindName } from '../vehicles/kinds'
 import { type Effect, EFFECTS } from './effects'
@@ -74,6 +75,8 @@ export class Sound {
     kind: null,
     pace: 0,
   }
+  /** What is played at the feast where the player is, instead of the other music. */
+  feast: FeastTune | null = null
   private water = 0
   private drops = 0
   private rails = 0
@@ -246,7 +249,7 @@ export class Sound {
     if (!heard) return
     if (this.mode !== 'all' || !moment) return heard.music.stop()
     const { season, time } = moment()
-    heard.music.update(season, timeOfDay(time))
+    heard.music.update(season, timeOfDay(time), this.feast)
   }
 
   private start(): Running {
