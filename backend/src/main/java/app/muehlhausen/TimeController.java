@@ -15,8 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 class TimeController {
 
-    /** The season or null, what the clocks shall show now or null for the real time, and the length of a day. */
-    record Wish(String season, Long start, Integer dayMinutes) {
+    /** The season or null, what the clocks shall show now or null for the real time, the length of a day, and the snow or null. */
+    record Wish(String season, Long start, Integer dayMinutes, String snow) {
     }
 
     /** The weather or null if it shall change by itself, and for how long or null for good. */
@@ -46,13 +46,14 @@ class TimeController {
     ResponseEntity<VillageTime.News> set(
         @CookieValue(name = AccountController.COOKIE, defaultValue = "") String token, @RequestBody Wish wish) {
         Account self = accounts.require(token, Role.ADMIN);
-        if (wish.dayMinutes() == null || !VillageTime.valid(wish.season(), wish.start(), wish.dayMinutes())) {
+        if (wish.dayMinutes() == null || !VillageTime.valid(wish.season(), wish.start(), wish.dayMinutes(), wish.snow())) {
             throw new Refusal(HttpStatus.BAD_REQUEST, "time");
         }
-        time.set(wish.season(), wish.start(), wish.dayMinutes());
+        time.set(wish.season(), wish.start(), wish.dayMinutes(), wish.snow());
         village.sendTime();
-        log.add(self, "time", null, "%s %s %d".formatted(wish.season() == null ? "-" : wish.season(),
-            wish.start() == null ? "-" : wish.start(), wish.dayMinutes()));
+        log.add(self, "time", null, "%s %s %d%s".formatted(wish.season() == null ? "-" : wish.season(),
+            wish.start() == null ? "-" : wish.start(), wish.dayMinutes(),
+            wish.snow() == null ? "" : " " + wish.snow()));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(time.news());
     }
 

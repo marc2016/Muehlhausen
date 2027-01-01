@@ -79,10 +79,10 @@ While the lake is frozen, the list of places SHALL name the hut that sells hot c
 - **THEN** they can be led there
 
 ### Requirement: The sledging slope is a place in winter
-In winter the list of places and the maps SHALL show the start of the sledging slope on the Mühlhauser Berg.
+While snow lies in winter the list of places and the maps SHALL show the start of the sledging slope on the Mühlhauser Berg.
 
 #### Scenario: Find the slope
-- **WHEN** the player opens the large map in winter and chooses "Rodelhang am Mühlhauser Berg"
+- **WHEN** the player opens the large map while snow lies and chooses "Rodelhang am Mühlhauser Berg"
 - **THEN** they are led to the top of the slope
 
 #### Scenario: Summer

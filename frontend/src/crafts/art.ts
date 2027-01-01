@@ -174,6 +174,7 @@ const CUT: Record<SeasonName, string[]> = {
   sommer: ['#57a85a', '#7cbc52', '#2f7040'],
   herbst: ['#f0a03a', '#e0662c', '#f4cc4a', '#c04f20'],
   winter: ['#8a6a48', '#6a4f34', '#a8825a'],
+  kahl: ['#5a4028', '#7a5a38', '#98744a'],
 }
 /** What was cut off or raked together; it grows in six steps. */
 export const heap = (season: SeasonName, done: number) => {

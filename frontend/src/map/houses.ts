@@ -194,11 +194,16 @@ function wreath(g: Ctx, x: number, y: number) {
   }
   R(g, x - 1, y + 2, 2.5, 1.5, '#d2322a')
 }
+/** Is it a barn with a large gate? The smallest and the largest ones have a front door. */
+export const hasGate = ({ form, w, wing }: Building) =>
+  form === 'scheune' && w * 8 >= 92 && w * 8 < 190 && !wing
 /** The middle of each front door, in units from the left edge of the house. */
 export function doorsOf(b: Building): number[] {
   const w = b.w * 8
   if (b.door) return b.door.map((d) => d * 8)
   if (b.wing) return []
+  // The gate of a barn is in the middle.
+  if (hasGate(b)) return [w / 2]
   if (b.ridge === 'front' && b.shape !== 'flat') return [w / 2]
   return b.doors === 2 ? [w / 2 - 13, w / 2 + 13] : [w * 0.32]
 }
@@ -453,8 +458,8 @@ export function house(
     if (advent && r(i + f * 9 + 90) < 0.45)
       candleArch(g, x - (wide > 12 ? 5 : 0.5), y + 12.5)
     if (on?.windows) windowLights(g, x - (wide >> 1), y, wide, 13)
-    if (f === 0 && !sn && r(i + 60) < 0.16)
-      flowers(g, x - 7, y + 14, 14, SEASONS[season].fl!)
+    const { fl } = SEASONS[season]
+    if (f === 0 && fl && r(i + 60) < 0.16) flowers(g, x - 7, y + 14, 14, fl)
   }
   if (b.floors > 1 && BRICK[b.wall])
     for (let f = 1; f < b.floors; f++)
@@ -802,7 +807,7 @@ export function goalFrame(u: number, v: number) {
 export type Draw = (g: Ctx, S: Season, sn: boolean) => number[]
 export const PROPS: Record<string, Draw> = {
   crates: (g) => crates(g, ['apples', 'potatoes']),
-  hop_pole: (g, S) => hopPole(g, S.n),
+  hop_pole: (g, S, sn) => hopPole(g, S.n, sn),
   barrels: (g, _, sn) => barrels(g, sn),
   shop_board: pavementBoard,
   /** A wheel with twigs on a pole, as people put it up for storks. */

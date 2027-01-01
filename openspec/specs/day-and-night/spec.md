@@ -69,7 +69,7 @@ Unless an admin has set something, the time in the village SHALL be the real tim
 
 ### Requirement: Admins set the time
 
-The game SHALL offer admins a menu to set the season, the day, the time and how long a day lasts, and to go back to the real time. A change SHALL reach everybody in the village at once and SHALL survive a restart of the server.
+The game SHALL offer admins a menu to set the season, whether snow lies in winter, the day, the time and how long a day lasts, and to go back to the real time. A change SHALL reach everybody in the village at once and SHALL survive a restart of the server.
 
 #### Scenario: Make it night
 
@@ -86,10 +86,15 @@ The game SHALL offer admins a menu to set the season, the day, the time and how 
 - **WHEN** an admin sets the season to summer and nothing else
 - **THEN** the village looks like summer and still has the real time
 
+#### Scenario: Let snow lie
+
+- **WHEN** an admin chooses "liegt" for the snow on a winter day without snow
+- **THEN** the village is white for all players, until an admin chooses otherwise
+
 #### Scenario: Back to the real time
 
 - **WHEN** an admin presses "Echte Zeit"
-- **THEN** season, day and time are those of Germany again
+- **THEN** season, day and time are those of Germany again, and snow comes and goes by itself
 
 ### Requirement: Only admins set the time
 

@@ -1,5 +1,5 @@
 import { type Catch, FISH, POND_FISH } from '../gear/catches'
-import { hash } from './art'
+import { wintry, hash } from './art'
 import type { Dot } from './insects'
 import type { View } from './life'
 import { GameMap, M } from './map'
@@ -108,7 +108,7 @@ export class Fish {
 
   /** Returns whether it breaks the surface in this moment. */
   update(seconds: number, float: Point | null, biting: boolean): boolean {
-    const cold = this.map.season === 'winter' ? 0.6 : 1
+    const cold = wintry(this.map.season) ? 0.6 : 1
     this.time += seconds
     this.seen = Math.min(1, this.seen + seconds * 0.8)
     this.hurry -= seconds

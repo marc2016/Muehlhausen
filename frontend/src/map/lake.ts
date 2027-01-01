@@ -1,4 +1,5 @@
 import {
+  wintry,
   type Ctx,
   disc,
   hash,
@@ -140,7 +141,7 @@ function cocoaBar(g: Ctx) {
   }
 }
 
-const hut = (sn: boolean) =>
+const hut = (sn: boolean, cocoa: boolean) =>
   edged(76, 64, (g) => {
     for (let i = 0; i < 68; i++)
       R(
@@ -153,7 +154,7 @@ const hut = (sn: boolean) =>
       )
     R(g, 12, 32, 52, 16, '#4a2b28')
     R(g, 12, 32, 52, 1, '#2b1a24')
-    if (sn) cocoaBar(g)
+    if (cocoa) cocoaBar(g)
     else
       for (const [x, colour] of [
         [18, '#ffd24a'],
@@ -172,7 +173,7 @@ const hut = (sn: boolean) =>
     R(g, 0, 8, 76, 14, sn ? SNOW : '#7a4a34')
     if (!sn) for (let y = 8; y < 22; y += 3.5) R(g, 0, y, 76, 0.5, '#5a3424')
     R(g, 14, 0, 48, 13, '#fff3dc')
-    label(g, sn ? 'Heißer Kakao' : 'Bootsverleih', 38, 6.5, 7, INK)
+    label(g, cocoa ? 'Heißer Kakao' : 'Bootsverleih', 38, 6.5, 7, INK)
   })
 
 const ring = () =>
@@ -221,7 +222,7 @@ const chair = (sn: boolean) =>
 
 /** What stands at the lake; like `LARGE` of the building sites. */
 export const SHORE: Record<string, (season: SeasonName) => Big> = {
-  boat_hut: (s) => hut(s === 'winter'),
+  boat_hut: (s) => hut(s === 'winter', wintry(s)),
   lifebuoy: ring,
   slip_sign: () =>
     board(
@@ -234,7 +235,7 @@ export const SHORE: Record<string, (season: SeasonName) => Big> = {
       '#ffffff',
     ),
   lake_board: (s) =>
-    s === 'winter'
+    wintry(s)
       ? board(
           58,
           [

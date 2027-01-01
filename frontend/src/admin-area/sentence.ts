@@ -2,6 +2,7 @@ import { type Role, ROLES } from '../account/account'
 import { type WeatherName, WEATHERS } from '../map/weather'
 import { SEASONS, type SeasonName } from '../map/art'
 import { REAL_DAY } from '../map/calendar'
+import { type Lying, LYING } from '../map/snow'
 import type { Entry } from './api'
 
 const count = (n: number, one: string, many: string) =>
@@ -19,7 +20,7 @@ const minutes = (n: number) => {
 
 /** The season, what the clocks showed and the length of a day; - for what follows the real time. */
 function timeText(detail: string) {
-  const [season, start, day] = detail.split(' '),
+  const [season, start, day, snow] = detail.split(' '),
     texts = [
       season === '-'
         ? 'Jahreszeit nach dem Datum'
@@ -32,6 +33,7 @@ function timeText(detail: string) {
             timeStyle: 'short',
           }) + ' Uhr',
     ]
+  if (snow) texts.push(`Schnee: ${LYING[snow as Lying] ?? snow}`)
   if (+day !== REAL_DAY) texts.push(`ein Tag dauert ${minutes(+day)}`)
   return texts.join(', ')
 }

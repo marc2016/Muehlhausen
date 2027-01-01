@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import type { SeasonName } from './art'
+import type { YearSeason } from './art'
 import { momentOf } from './calendar'
 import { type Air, choices, FAIR, greeting, type Speaker } from './greetings'
 
@@ -46,18 +46,24 @@ test('people wish a good weekend only when it comes', () => {
 })
 
 test('people talk about the season the village shows', () => {
-  const only: Record<SeasonName, string> = {
+  const only: Record<YearSeason, string> = {
     fruehling: 'Allet blüht schon!',
     sommer: 'Schöner Sommertag, ne?',
     herbst: 'Überall dat Laub!',
     winter: 'Kalt heute, ne?',
   }
-  for (const season of Object.keys(only) as SeasonName[]) {
+  for (const season of Object.keys(only) as YearSeason[]) {
     // Also when an admin chose it in July.
     const said = words(at('2026-07-08T15:00', { season }))
     for (const [other, line] of Object.entries(only))
       expect(said.includes(line)).toBe(other === season)
   }
+})
+
+test('people talk about the winter without snow, too', () => {
+  const said = words(at('2027-01-12T17:30', { season: 'kahl' }))
+  expect(said).toContain('Schon wieder dunkel!')
+  expect(said).not.toContain('Kuck ma, et schneit!')
 })
 
 test('the words fit the light and the weather', () => {

@@ -151,7 +151,8 @@ npm run lint && npm run format:check && npm run typecheck && npm test && npm run
 The village follows the date and time in Germany unless an admin set something else under
 _Admin_. To see another day in your own game only, add it to the address, such as
 `?datum=2027-04-10` or `?datum=2026-12-31T23:59`. In winter it snows now and then, for example
-at `?datum=2027-01-15T13:05`. In the other seasons there are showers and thunderstorms; try
+at `?datum=2027-01-15T13:05`. Snow comes and goes in winter; `?schnee=liegt`, `taut` or `keiner`
+says what lies on the ground. In the other seasons there are showers and thunderstorms; try
 `?wetter=regen`, or `niesel`, `gewitter`, `schnee`, `wolken` and `sonne`.
 
 `npm run test:browser` in `frontend/` builds the game and starts it in a browser with the

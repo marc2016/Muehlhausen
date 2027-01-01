@@ -1,6 +1,7 @@
 import { ask, session } from '../account/account'
 import { SEASONS, type SeasonName } from '../map/art'
 import { REAL_DAY, type TimeNews, type VillageClock } from '../map/calendar'
+import { type Lying, LYING } from '../map/snow'
 import type { Part } from './menu'
 
 const LENGTHS: [minutes: number, text: string][] = [
@@ -22,6 +23,9 @@ const FORM = `
   <form>
     <label>Jahreszeit
       <select name="season"><option value="">nach dem Datum</option></select>
+    </label>
+    <label>Schnee im Winter
+      <select name="snow"><option value="">kommt und geht</option></select>
     </label>
     <label>Tag
       <input name="day" type="date" min="2000-01-01" max="2099-12-31" required>
@@ -48,13 +52,17 @@ export const timePart =
     const find = <T extends HTMLElement>(selector: string) =>
         part.querySelector<T>(selector)!,
       season = find<HTMLSelectElement>('[name=season]'),
+      snow = find<HTMLSelectElement>('[name=snow]'),
       length = find<HTMLSelectElement>('[name=length]'),
       day = find<HTMLInputElement>('[name=day]'),
       time = find<HTMLInputElement>('[name=time]'),
       state = find('.admin-state'),
       buttons = part.querySelectorAll('button')
     for (const [name, { n }] of Object.entries(SEASONS))
-      season.add(new Option(n, name))
+      // Winter without snow is set below.
+      if (name !== 'kahl') season.add(new Option(n, name))
+    for (const [name, text] of Object.entries(LYING))
+      snow.add(new Option(text, name))
     for (const [minutes, text] of LENGTHS)
       length.add(new Option(text, `${minutes}`))
 
@@ -79,6 +87,7 @@ export const timePart =
       if (![...length.options].some(({ value }) => value === minutes))
         length.add(new Option(`${minutes} Minuten`, minutes))
       season.value = setting.season ?? ''
+      snow.value = setting.snow ?? ''
       length.value = minutes
       showNow()
     }
@@ -96,6 +105,7 @@ export const timePart =
       look: SeasonName | null,
       start: number | null,
       dayMinutes: number,
+      lies: Lying | null,
     ) => {
       for (const b of buttons) b.disabled = true
       try {
@@ -105,9 +115,10 @@ export const timePart =
               season: look,
               start,
               dayMinutes,
+              snow: lies,
             }),
           )
-        else clock.set(look, start, dayMinutes)
+        else clock.set(look, start, dayMinutes, lies)
         changed()
         fill()
         state.textContent = session.account
@@ -129,9 +140,10 @@ export const timePart =
         (season.value || null) as SeasonName | null,
         real ? null : same ? +now : Date.parse(`${wanted}Z`),
         minutes,
+        (snow.value || null) as Lying | null,
       )
     }
     find<HTMLButtonElement>('.admin-real').onclick = () =>
-      set(null, null, REAL_DAY)
+      set(null, null, REAL_DAY, null)
     return part
   }

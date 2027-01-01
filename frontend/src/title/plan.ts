@@ -1,4 +1,10 @@
-import { mix, type SeasonName } from '../map/art'
+import {
+  wintry,
+  ofYear,
+  mix,
+  type SeasonName,
+  type YearSeason,
+} from '../map/art'
 import type { Moment } from '../map/calendar'
 
 // What the title shows, by the size of the screen, the season and the time.
@@ -22,7 +28,7 @@ export interface Sky {
   top: string
   horizon: string
 }
-const DAY: Record<SeasonName, Sky> = {
+const DAY: Record<YearSeason, Sky> = {
   fruehling: { top: '#5fb6e6', horizon: '#d3f0f5' },
   sommer: { top: '#48a6e2', horizon: '#c4ebf5' },
   herbst: { top: '#74abcf', horizon: '#f1e4cb' },
@@ -35,7 +41,7 @@ const NIGHT: Sky = { top: '#0f1740', horizon: '#33437c' }
 export function skyAt(sun: number, season: SeasonName): Sky {
   const [a, b, part] =
       sun >= 0
-        ? [DUSK, DAY[season], Math.min(1, sun / 8)]
+        ? [DUSK, DAY[ofYear(season)], Math.min(1, sun / 8)]
         : [DUSK, NIGHT, Math.min(1, -sun / 8)],
     blend = (key: keyof Sky) => mix(a[key], b[key], part)
   return { top: blend('top'), horizon: blend('horizon') }
@@ -57,7 +63,7 @@ export type AnimalName =
 export function animalsOf(season: SeasonName, night: number): AnimalName[] {
   if (night > 0.5) return ['cat', 'hare', 'doe', 'stag', 'fawn', 'mouse']
   const all: AnimalName[] = ['dog', 'cow', 'cat', 'horse', 'hare', 'dog', 'doe']
-  return season === 'winter' ? all : [...all, 'squirrel', 'mouse', 'fawn']
+  return wintry(season) ? all : [...all, 'squirrel', 'mouse', 'fawn']
 }
 
 /** How many of each are on the way on a screen of this width in pixels of the art. */

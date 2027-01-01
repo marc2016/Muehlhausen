@@ -16,7 +16,7 @@ test('hot cocoa is sold at the frozen lake and drunk there', async ({
       device: null,
     },
   )
-  await start(page, '/?datum=2027-01-10T14:00&wetter=sonne')
+  await start(page, '/?datum=2027-01-10T14:00&wetter=sonne&schnee=keiner')
   await page.getByRole('button', { name: 'Kakao kaufen' }).click()
   const phone = page.locator('.phone')
   await expect(phone.locator('.shop-coins')).toHaveText('10')

@@ -91,7 +91,7 @@ The village SHALL show the season of the date in the village, which is the curre
 #### Scenario: Play in January
 
 - **WHEN** a player opens the game in January
-- **THEN** snow lies on the village and the place sign says "Winter"
+- **THEN** the village looks wintry, with or without snow, and the place sign says "Winter"
 
 #### Scenario: The season changes during the game
 
@@ -105,11 +105,11 @@ The village SHALL show the season of the date in the village, which is the curre
 
 ### Requirement: Snow falls in winter
 
-In winter it SHALL snow in the village now and then, with pauses in between, and in the other seasons it SHALL NOT, unless an admin chooses snow. All players SHALL see the same snowfall at the same time. The flakes SHALL be visible on snowy ground at every zoom.
+While snow lies in winter it SHALL snow in the village now and then, with pauses in between, and at other times it SHALL NOT, unless an admin chooses snow. All players SHALL see the same snowfall at the same time. The flakes SHALL be visible on snowy ground at every zoom.
 
 #### Scenario: Play for a while in January
 
-- **WHEN** a player plays for two hours in January
+- **WHEN** a player plays for two hours in January while snow lies
 - **THEN** it begins to snow and stops again
 
 #### Scenario: Two players meet in the snow
@@ -473,6 +473,30 @@ Place name signs, street name signs, traffic signs, bus stops and traffic lights
 - **WHEN** a player stands at a junction with a street name sign
 - **THEN** the post stands beside both streets
 
+### Requirement: Snow comes and goes in winter
+
+In winter snow SHALL lie in the village for some days, melt for one day, and then stay away for some days. From 23 December to 2 January it SHALL always lie. All players SHALL see the same at the same time. While there is no snow, grass SHALL be pale, trees SHALL be bare, and no snow SHALL lie on roofs, hedges, walls and plants. The lake SHALL stay frozen all winter.
+
+#### Scenario: Two weeks in January
+
+- **WHEN** a player looks into the village every day for two weeks in January
+- **THEN** there are days with snow and days without
+
+#### Scenario: Thaw
+
+- **WHEN** the snow melts
+- **THEN** patches of snow lie on the grass, while roofs, paths and streets are free
+
+#### Scenario: Christmas
+
+- **WHEN** a player opens the game on Christmas Eve
+- **THEN** snow lies on the village
+
+#### Scenario: Skate without snow
+
+- **WHEN** no snow lies in winter
+- **THEN** people skate on the frozen lake, and the hut sells hot cocoa
+
 ### Requirement: Some street lamps carry posters
 Single street lamps SHALL carry a small advertising poster, the same lamps for all players. The posters SHALL advertise what there is in the game, SHALL suit the season and SHALL NOT show real brands. They SHALL NOT hang over a street, and the same poster SHALL NOT hang twice close together.
 
@@ -482,7 +506,7 @@ Single street lamps SHALL carry a small advertising poster, the same lamps for a
 
 #### Scenario: Winter
 - **WHEN** it is winter in the village
-- **THEN** posters advertise sledging and cocoa, and none advertises boats or bathing
+- **THEN** posters advertise cocoa, and sledging while snow lies, and none advertises boats or bathing
 
 #### Scenario: Christmas
 - **WHEN** the street lamps wear their Christmas stars

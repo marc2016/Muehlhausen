@@ -1,6 +1,16 @@
 // Hedges grow as one plant: the leaves of a whole hedge are laid out along its line first, and the
 // pieces that stand on the map are cut out of it. So no piece shows where it ends.
-import { hash, mix, mk, noise, pixels, type SeasonName, tufts } from './art'
+import {
+  ofYear,
+  hash,
+  mix,
+  mk,
+  noise,
+  pixels,
+  type SeasonName,
+  type YearSeason,
+  tufts,
+} from './art'
 
 type Point = [number, number]
 interface Kind {
@@ -10,9 +20,9 @@ interface Kind {
   /** Half of its thickness. */
   wide: number
   /** Dark, middle, light and brightest leaves in each season; snow comes on top. */
-  leaves: Record<SeasonName, string[]>
+  leaves: Record<YearSeason, string[]>
   /** Flowers, for the seasons that have them. */
-  flowers?: Partial<Record<SeasonName, string[]>>
+  flowers?: Partial<Record<YearSeason, string[]>>
 }
 const EVERGREEN = ['#1f5a30', '#2f7a3a', '#469647', '#79bd58']
 /** Hedges as they grow in German gardens; all but the last are cut. */
@@ -205,8 +215,8 @@ export function hedge({ plant, own, from }: Piece, season: SeasonName) {
         c.y < y0 + h + reach,
     ),
     kind = HEDGES[plant.kind],
-    p = kind.leaves[season],
-    flowers = kind.flowers?.[season],
+    p = kind.leaves[ofYear(season)],
+    flowers = kind.flowers?.[ofYear(season)],
     winter = season === 'winter',
     shades = [
       mix(p[0], '#102018', 0.35),

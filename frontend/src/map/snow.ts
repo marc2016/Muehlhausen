@@ -15,6 +15,41 @@ export function chance(seed: number, which: number): number {
   return ((h ^ (h >>> 15)) >>> 0) / 2 ** 32
 }
 
+/** Whether snow lies in winter: it does, it melts, or there is none. */
+export const LYING = {
+  liegt: 'liegt',
+  taut: 'taut',
+  keiner: 'liegt keiner',
+} as const
+export type Lying = keyof typeof LYING
+
+const DAY = 24 * 60 * MINUTE
+/** Snow comes and goes at this hour, when hardly anybody sees it. */
+const TURN = 4 * 60 * MINUTE
+/** In each of these stretches snow lies first, then it melts, then there is none. */
+const SPELL = 10
+
+/** Does snow lie on this day, counted since 1970? */
+function liesOn(day: number): boolean {
+  const date = new Date(day * DAY),
+    month = date.getUTCMonth() + 1,
+    of = date.getUTCDate()
+  // Christmas and New Year are always white.
+  if ((month === 12 && of >= 23) || (month === 1 && of <= 2)) return true
+  const spell = Math.floor(day / SPELL)
+  return day - spell * SPELL < 3 + Math.floor(4 * chance(spell, 5))
+}
+
+/**
+ * Whether snow lies at this time if it is winter. This only depends on the time, as
+ * `snowfall` does, so it can be told for the days to come, too.
+ */
+export function snowAt(clock: Date): Lying {
+  const day = Math.floor((clock.getTime() - TURN) / DAY)
+  if (liesOn(day)) return 'liegt'
+  return liesOn(day - 1) ? 'taut' : 'keiner'
+}
+
 /**
  * How hard it snows, from 0 to 1. This only depends on the time, so that
  * everybody in the game sees the same weather without the server.

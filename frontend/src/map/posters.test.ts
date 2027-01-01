@@ -40,15 +40,29 @@ test('hangs none over a street', () => {
 test('advertises what there is in the season', () => {
   expect(inSeason('winter')).toContain('sledging')
   expect(inSeason('winter')).not.toContain('boats')
+  expect(inSeason('kahl')).toContain('cocoa')
+  expect(inSeason('kahl')).not.toContain('sledging')
   expect(inSeason('sommer')).toContain('swimming')
   expect(inSeason('sommer')).not.toContain('cocoa')
-  for (const season of ['fruehling', 'sommer', 'herbst', 'winter'] as const)
+  for (const season of [
+    'fruehling',
+    'sommer',
+    'herbst',
+    'winter',
+    'kahl',
+  ] as const)
     expect(inSeason(season).length).toBeGreaterThan(5)
 })
 
 test('hangs the same poster only far apart', () => {
   const places = on(() => 50)
-  for (const season of ['fruehling', 'sommer', 'herbst', 'winter'] as const) {
+  for (const season of [
+    'fruehling',
+    'sommer',
+    'herbst',
+    'winter',
+    'kahl',
+  ] as const) {
     const names = [...postersIn(season, places).values()]
     expect(names).toHaveLength(places.length)
     places.forEach(([x, y], i) =>

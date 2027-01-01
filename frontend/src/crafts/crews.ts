@@ -2,8 +2,7 @@ import { clothes } from '../vehicles/rider'
 import { build } from '../vehicles/body'
 import { VAN } from '../vehicles/cars'
 import { KINDS } from '../vehicles/kinds'
-import { hash } from '../map/art'
-import type { Canvas } from '../map/art'
+import { type Canvas, hash, type SeasonName, wintry } from '../map/art'
 import type { Car } from '../map/creatures'
 import { type Doing, type Lane, stopsOn } from '../map/deliveries'
 import { type Air, FAIR } from '../map/greetings'
@@ -115,6 +114,9 @@ const trade = (name: string, who: Craft): Trade => ({
   hand: LASTS,
   laps: LAPS,
 })
+
+/** When nothing grows there are leaves and twigs to rake. */
+const rakes = (season: SeasonName) => season === 'herbst' || wintry(season)
 
 const TOOLS: Record<Kind, Tool> = {
   roof: 'hammer',
@@ -281,9 +283,7 @@ export class Crew extends Delivery {
     worker.faces = at.side
     worker.busy = at.busy
     worker.tool =
-      kind === 'lawn' && ['herbst', 'winter'].includes(this.map.season)
-        ? 'rake'
-        : TOOLS[kind]
+      kind === 'lawn' && rakes(this.map.season) ? 'rake' : TOOLS[kind]
   }
 
   /** Whether the van is out, and with whom; also when nobody is at a door. */
@@ -443,11 +443,7 @@ export class Crew extends Delivery {
       }
       if (site.kind === 'bush' && done > 0)
         add('cuts', heap(map.season, done), site.at.x, site.at.y + 9)
-      if (
-        site.kind === 'lawn' &&
-        done > 0 &&
-        ['herbst', 'winter'].includes(map.season)
-      )
+      if (site.kind === 'lawn' && done > 0 && rakes(map.season))
         add('cuts', heap(map.season, done), site.at.x + 32, site.at.y + 18)
       if (site.kind === 'lamp') {
         for (const way of [-1, 1])

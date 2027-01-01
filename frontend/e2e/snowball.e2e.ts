@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import { listen, start } from './game'
 
-const WINTER = '/?datum=2027-01-15T14:00&wetter=sonne'
+const WINTER = '/?datum=2027-01-15T14:00&wetter=sonne&schnee=liegt'
 
 test('a snowball is formed with the torch still in hand, and thrown', async ({
   page,

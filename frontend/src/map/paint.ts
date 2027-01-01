@@ -32,6 +32,7 @@ export function paint(map: GameMap, { layer, u, v, coarse }: Piece): Canvas {
 export interface Dress {
   season: SeasonName
   advent: boolean
+  thaw: boolean
   /** Are the windows of the houses lit? */
   lit: boolean
 }
