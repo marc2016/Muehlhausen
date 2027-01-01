@@ -10,6 +10,7 @@ import {
 } from './minimap'
 import { onPhone } from '../phone/case'
 import { type MapLayer, LAYERS } from '../navigation/filter'
+import type { Place } from '../navigation/places'
 import { fits, type Obstacles } from './player'
 
 /** Nobody lands further than this many units from the place they chose. */
@@ -68,7 +69,29 @@ export interface Ask {
   text: string
   button: string
   done(name: string, spot: Spot): void
+  /** Nothing but these places can be chosen, and nothing else is on the map. */
+  only?: {
+    /** What the list of them is called. */
+    search: string
+    places: readonly Place[]
+    way: readonly Spot[]
+    /** The name of the one that was chosen before. */
+    chosen: string | null
+  }
+  /** What the player can do without choosing a place. */
+  otherwise?: { label: string; icon: string; run(): void }
 }
+
+/** The one of these places that is nearest to a spot. */
+export const closest = <T extends Spot>(places: readonly T[], at: Spot) =>
+  places.reduce<T | null>(
+    (a, b) =>
+      a &&
+      Math.hypot(a.x - at.x, a.y - at.y) <= Math.hypot(b.x - at.x, b.y - at.y)
+        ? a
+        : b,
+    null,
+  )
 
 /** Such screens show more of the map than fits on the phone of the player. */
 const LARGE = '(min-width: 900px) and (min-height: 600px)'
@@ -119,9 +142,15 @@ export class VillageMap {
     addEventListener('resize', this.resize)
   }
 
-  /** Lets the player choose a place for something else than to be led there. */
+  /**
+   * Lets the player choose a place for something else than to be led there. Returns a
+   * function that closes the map if it still asks this.
+   */
   pick(asks: Ask) {
     this.unfold(asks)
+    return () => {
+      if (this.asks === asks) this.close()
+    }
   }
 
   private unfold(asks?: Ask) {
@@ -149,7 +178,14 @@ export class VillageMap {
 
   /** Call it often: other players move on while the map is open. */
   refresh() {
-    if (this.show && trace(this.shows()) !== this.shown) this.show()
+    if (this.show && this.now() !== this.shown) this.show()
+  }
+
+  /** Changes with everything on the map, also when the player is driven on. */
+  private now() {
+    const { x, y } = this.here(),
+      pixel = M * SCALE
+    return `${trace(this.shows())};${Math.floor(x / pixel)},${Math.floor(y / pixel)}`
   }
 
   private readonly resize = () => this.show?.()
@@ -158,16 +194,17 @@ export class VillageMap {
     // The phone calls this again once it is away.
     if (this.leave) return this.leave()
     this.sheet?.remove()
-    this.sheet = this.show = undefined
+    this.sheet = this.show = this.asks = undefined
   }
 
   private open(map: GameMap, here: () => Spot) {
     const { asks, guide } = this,
+      { only, otherwise } = asks ?? {},
       go = asks ? undefined : this.go,
       own = this.shows().signs.flatMap(({ kind, x, y }): Chosen[] =>
         kind === 'goal' || kind === 'camp' ? [{ name: OWN[kind], x, y }] : [],
       ),
-      named: Chosen[] = [...own, ...guide.places()]
+      named: readonly Chosen[] = only?.places ?? [...own, ...guide.places()]
     const sheet = document.createElement('section')
     sheet.className = 'village'
     sheet.setAttribute('role', 'dialog')
@@ -202,9 +239,20 @@ export class VillageMap {
       size = get('.village-size')
     frame.prepend(ground)
     list.append(...named.map(({ name }, i) => new Option(name, String(i))))
-    let spot: Chosen | null = null
+    let spot: Chosen | null =
+      named.find(({ name }) => name === only?.chosen) ?? null
+    if (only) {
+      list.setAttribute('aria-label', only.search)
+      list.options[0].text = only.search
+      if (spot) list.value = String(named.indexOf(spot))
+    }
+    if (otherwise) {
+      jump.textContent = otherwise.label
+      jump.dataset.icon = otherwise.icon
+    }
     const filter = get('.village-filter'),
       choices = get('.village-layers')
+    filter.hidden = !!only
     filter.onclick = () => {
       choices.hidden = !choices.hidden
       filter.setAttribute('aria-expanded', String(!choices.hidden))
@@ -228,11 +276,12 @@ export class VillageMap {
       }),
     )
     const show = () => {
-      const shows = this.shows(),
+      const all = this.shows(),
+        shows: Shows = only ? { signs: [], rides: [], ...only } : all,
         w = ground.clientWidth,
         h = ground.clientHeight,
         scale = w / ground.width
-      this.shown = trace(shows)
+      this.shown = this.now()
       // The mark stays with a vehicle that drives on, or a friend.
       const moved = [...friends(shows), ...shows.rides].find(
         ({ id }) => spot && id === spot.id,
@@ -268,7 +317,7 @@ export class VillageMap {
       lead.dataset.icon = spot ? 'pin' : 'cross'
       lead.textContent = spot ? (asks?.button ?? 'Hinführen') : 'Beenden'
       lead.hidden = !spot && (!!asks || !guide.to())
-      jump.hidden = !go || !spot
+      jump.hidden = !otherwise && (!go || !spot)
     }
     const aim = (event: MouseEvent) => {
       const box = canvas.getBoundingClientRect(),
@@ -277,6 +326,7 @@ export class VillageMap {
       spot = null
       if (u >= 0 && v >= 0 && u < 1 && v < 1) {
         const at = { x: (map.left + u * map.W) * M, y: v * map.H * M },
+          name = map.street(at.x, at.y) || 'Punkt auf der Karte',
           far = (p: Spot) =>
             (Math.hypot(p.x - at.x, p.y - at.y) / (map.W * M)) * box.width,
           shows = this.shows(),
@@ -293,10 +343,7 @@ export class VillageMap {
             (a, b) => (far(b) < (a ? far(a) : TOUCH) ? b : a),
             null,
           )
-        spot = near ?? {
-          ...at,
-          name: map.street(at.x, at.y) || 'Punkt auf der Karte',
-        }
+        spot = only ? closest(only.places, at) : (near ?? { ...at, name })
       }
       list.value = spot ? String(named.indexOf(spot)) : ''
       if (list.selectedIndex < 0) list.value = ''
@@ -346,6 +393,10 @@ export class VillageMap {
       if (asks && chosen) asks.done(chosen.name, chosen)
     }
     jump.onclick = () => {
+      if (otherwise) {
+        this.close()
+        return otherwise.run()
+      }
       const free = spot && landing(map, spot)
       if (!free) return
       this.close()

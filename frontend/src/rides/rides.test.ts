@@ -7,12 +7,14 @@ import { Life } from '../map/life'
 import { GameMap, M, type World } from '../map/map'
 import { corners } from '../map/passers'
 import { png } from '../map/png'
+import { closest } from '../map/village'
 import type { TextureStore } from '../map/textures'
 import { Buses } from '../vehicles/buses'
 import { Fleet } from '../vehicles/fleet'
 import type { Vehicle } from '../vehicles/parked'
 import { Traffic } from '../vehicles/traffic'
 import { country } from './coach'
+import { busMap } from './choose'
 import { fare, Rides } from './rides'
 import { cruise, journey } from './way'
 
@@ -271,7 +273,33 @@ test('a bus takes the player to a stop and goes on', () => {
   const { stops } = rides
   expect(stops.length).toBeGreaterThan(4)
   expect(stops).not.toContain(at)
-  rides.rideTo(stops[2])
+  // Each stop is on the map, and the line passes it.
+  const { stops: spots, way } = buses.course(bus)!
+  expect(spots.map(({ name }) => name).filter((n) => n !== at)).toEqual(stops)
+  expect(way[0]).toEqual(way.at(-1))
+  for (const { name, x, y } of spots)
+    expect(
+      Math.min(
+        ...way.slice(1).map((b, i) => {
+          const a = way[i],
+            dx = b.x - a.x,
+            dy = b.y - a.y,
+            part = ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1),
+            on = Math.max(0, Math.min(1, part))
+          return Math.hypot(a.x + dx * on - x, a.y + dy * on - y) / M
+        }),
+      ),
+      name,
+    ).toBeLessThan(15)
+  // A tap near the stop is enough.
+  const ask = busMap(buses.title(bus), spots, way, null, (stop) =>
+      rides.rideTo(stop),
+    ),
+    goal = spots.find(({ name }) => name === stops[2])!
+  expect(ask.text).toMatch(/^Linie \d .*: Wohin\?$/)
+  const near = closest(ask.only!.places, { x: goal.x + 5 * M, y: goal.y })!
+  ask.done(near.name, near)
+  expect(rides.stop).toBe(stops[2])
   run(600, () => !fleet.ridden)
   expect(fleet.ridden).toBeNull()
   expect(say).toHaveBeenCalledWith(`Du bist da: Haltestelle ${stops[2]}.`)

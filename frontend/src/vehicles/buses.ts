@@ -373,6 +373,19 @@ export class Buses {
     ]
   }
 
+  /** The stops ahead, as above, and the whole way of the line there and back. */
+  course(car: Vehicle): { stops: BusStop[]; way: Spot[] } | null {
+    const bus = this.all.find((one) => one.car === car),
+      names = this.ahead(car)
+    if (!bus?.service || !names.length) return null
+    const { calls: list, way } = bus.service,
+      next = list.map((_, k) => list[(bus.call + k) % list.length].stop)
+    return {
+      stops: names.map((name) => next.find((stop) => stop.name === name)!),
+      way: [...way, way[0]],
+    }
+  }
+
   /** The name of the stop where its doors are open. */
   open(car: Vehicle): string | null {
     const bus = this.all.find((one) => one.car === car)

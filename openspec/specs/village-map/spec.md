@@ -785,7 +785,7 @@ The map SHALL tell which streets are one-way and in which direction, and SHALL N
 - **THEN** neither of the two arms beside it has a broken line in the middle
 
 ### Requirement: Village is decorated through the winter
-From 1 December to the end of February the village SHALL be decorated for the winter, whether snow lies or not: with fires and seats, lanterns, tubs with green and firewood beside houses, sledges and skis at their walls, feeders for birds and lights wound around trees. After Epiphany a snowflake SHALL shine on every street lamp, and wreaths without Christmas colours SHALL hang on many doors. While snow lies there SHALL also be snowmen, igloos, icicles and lights of ice. Everything SHALL stand in the same places for all players, in Mühlhausen and in Uelzen, and SHALL leave doors, streets, feasts and the places of vehicles free.
+From 1 December to the end of February the village SHALL be decorated for the winter, whether snow lies or not: with fires and seats, lanterns, tubs with green and firewood beside houses, sledges and skis at their walls, feeders for birds and lights wound around trees. After Epiphany a snowflake SHALL shine on every street lamp, and wreaths without Christmas colours SHALL hang on many doors. While snow lies there SHALL also be snowmen, igloos, icicles and lights of ice; the snowmen SHALL be of different sizes, from as small as a child to a little larger than an adult. Everything SHALL stand in the same places for all players, in Mühlhausen and in Uelzen, and SHALL leave doors, streets, feasts and the places of vehicles free.
 
 #### Scenario: Walk through the village in February
 - **WHEN** a player walks through the village in the evening of 10 February and no snow lies
@@ -862,3 +862,27 @@ The pond at the Dreishofstraße that holds water for the fire brigade SHALL have
 
 - **WHEN** a player walks towards the pond from any side
 - **THEN** the fence stops them before the water
+
+### Requirement: Outdoor furniture is put away in winter
+
+All winter, with snow and without, movable outdoor furniture of gardens, inns and the beach SHALL be stacked, folded up, pushed together or covered, and parasols SHALL be closed. Snow SHALL lie on it only while there is snow. Where it takes less room than in summer, players SHALL be able to walk there. Public benches SHALL stay usable.
+
+#### Scenario: Look into a garden in winter
+
+- **WHEN** a player looks at the table of a garden in January
+- **THEN** its chairs are stacked or below a sheet, and no parasol is open
+
+#### Scenario: Beach in winter
+
+- **WHEN** a player comes to the beach of the lake in winter
+- **THEN** the beach chairs stand together, covered, and the places where they stand in summer are free
+
+#### Scenario: Spring comes
+
+- **WHEN** winter is over
+- **THEN** the furniture stands as before
+
+#### Scenario: Sit on a bench
+
+- **WHEN** a player sits down on a public bench in winter
+- **THEN** that works as in summer

@@ -1,3 +1,4 @@
+import type { Grips } from './barrow'
 import type { Drive } from './drive'
 import type { Model } from './model'
 import { cab, model, wheel } from './parts'
@@ -272,12 +273,12 @@ export const JACK_FORK: Fork = {
       if (hypot(x - 7.5, z - 1.8) < 1.8 && b < 2.2) return 'tyre'
       // The handle with its grips
       const along = (7 - x) / 17
-      if (along > 0 && along < 1 && b < 0.8 && abs(z - 5 - along * 6) < 0.9)
+      if (along > 0 && along < 1 && b < 0.8 && abs(z - 5 - along * 3) < 0.9)
         return 'black'
-      if (abs(x + 10) < 0.9 && b < 5.6 && abs(z - 11) < 0.9)
-        return b > 3.4 ? 'rear' : 'black'
+      if (abs(x + 10) < 0.9 && b < 4 && abs(z - 8) < 0.9)
+        return b > 2 ? 'rear' : 'black'
       return undefined
     }),
 }
-/** Whoever pushes a pallet jack stands so much closer than behind a wheelbarrow. */
-export const CLOSER = 9
+/** Where a pallet jack is held. */
+export const JACK_GRIPS: Grips = { along: -10, across: 2.8, high: 8 }

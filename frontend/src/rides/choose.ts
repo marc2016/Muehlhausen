@@ -1,11 +1,13 @@
 import type { Sign } from '../vehicles/buses'
 import { dialog } from '../camp/panel'
+import type { Ask } from '../map/village'
+import type { Spot } from '../vehicles/roads'
 
 /** Adds a button for each answer, which closes the dialog first. */
 function ask(
   title: string,
   question: string,
-  answers: { label: string; icon: string; run(): void; chosen?: boolean }[],
+  answers: { label: string; icon: string; run(): void }[],
 ): () => void {
   const { find, close } = dialog(
     title,
@@ -13,12 +15,11 @@ function ask(
   )
   find('.ride-ask').textContent = question
   find('.ride-answers').append(
-    ...answers.map(({ label, icon, run, chosen }) => {
+    ...answers.map(({ label, icon, run }) => {
       const b = document.createElement('button')
       b.type = 'button'
       b.dataset.icon = icon
       b.textContent = label
-      if (chosen) b.setAttribute('aria-pressed', 'true')
       b.onclick = () => {
         close()
         run()
@@ -41,22 +42,21 @@ export const askTaxi = (
   ])
 
 /** Where does the player want to get out of the bus? */
-export const askBus = (
+export const busMap = (
   sign: Sign | null,
-  stops: readonly string[],
+  stops: readonly (Spot & { name: string })[],
+  way: readonly Spot[],
   now: string | null,
   ride: (stop: string | null) => void,
-) =>
-  ask(
-    sign?.line ?? 'Bus',
-    `${sign?.goal ? `Der Bus fährt ${sign.goal}. ` : ''}Wo möchtest du aussteigen?`,
-    [
-      { label: 'Einfach mitfahren', icon: 'bus', run: () => ride(null) },
-      ...stops.map((stop) => ({
-        label: stop,
-        icon: 'pin',
-        chosen: stop === now,
-        run: () => ride(stop),
-      })),
-    ],
-  )
+): Ask => ({
+  text: `${[sign?.line ?? 'Bus', sign?.goal].filter(Boolean).join(' ')}: Wohin?`,
+  button: 'Hinfahren',
+  done: (name) => ride(name),
+  only: {
+    search: 'Haltestelle',
+    places: stops.map(({ name, x, y }) => ({ kind: 'bus', name, x, y })),
+    way,
+    chosen: now,
+  },
+  otherwise: { label: 'Ohne Ziel', icon: 'bus', run: () => ride(null) },
+})

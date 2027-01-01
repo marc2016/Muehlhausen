@@ -35,7 +35,7 @@ const world = JSON.parse(
       ?.thing
 
 test('each kind is found in Mühlhausen and in Uelzen, and the same each time', () => {
-  const once = ['christmas_pyramid', 'crib', 'crib_sheep']
+  const once = ['christmas_pyramid', 'crib', 'crib_sheep', 'beach_chairs']
   for (const kind of Object.keys(DECORATIONS)) {
     const places = all.filter(([name]) => name === kind)
     expect(places.length, kind).toBeGreaterThan(0)
@@ -154,4 +154,11 @@ test('after Christmas a snowflake shines on the street lamps until spring', () =
   expect(christmas.some(({ white }) => white)).toBe(false)
   expect(winter.some(({ white }) => white)).toBe(true)
   expect(winter).toHaveLength(summer + 1)
+})
+
+test('snowmen of three sizes stand in the gardens', () => {
+  const sizes = all
+    .filter(([kind]) => kind === 'garden_snowman')
+    .map(([, , , sort]) => Math.floor((sort as number) / 3))
+  expect(new Set(sizes)).toEqual(new Set([0, 1, 2]))
 })
