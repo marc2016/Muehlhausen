@@ -9,7 +9,7 @@ import { atTheFeet, BELOW } from './residents'
 import { pose } from './poses'
 import { dressed } from './wardrobe'
 
-// The groups of villagers who light the rockets on New Year's Day.
+// The villagers who light rockets: one now and then on New Year's Eve, and groups after it.
 
 /** Two groups are at least so far apart, in units. */
 const APART = 32 * M
@@ -51,6 +51,17 @@ const FUSE = 1.1
 const HOLES = 4
 /** More rockets a second are never lit in view, however wide it is. */
 const IN_VIEW = 4
+/** Below this rate a group still waits for midnight. */
+const EAGER = 0.05
+/** So many at most are out alone near the player. */
+const LONERS = 3
+/** Seconds until another one is looked for if nobody could come. */
+const AGAIN = 3
+/** How often somebody alone brings a fountain instead of a rocket. */
+const FOUNTAINS = 0.35
+/** Seconds that a fountain burns, and to look up before going in. */
+const SPRAYS = 6
+const LOOKS = 2.5
 /** How far away the player hears what they say, in units. */
 const EARSHOT = 150
 
@@ -69,6 +80,14 @@ const CHEERS = [
   'Oooh!',
   'Alles Gute, woll?',
 ]
+const ALONE = [
+  'Eine geht schon ma!',
+  'Nur ma testen!',
+  'Ich kann nich warten!',
+  'Guten Rutsch!',
+  'Vorsicht, heiß!',
+]
+const PLEASED = ['Schön, ne?', 'Hach!', 'Dat war ma wat!', 'Guten Rutsch!']
 const LIGHTING = ['Achtung, geht los!', 'Alle zurück!', 'Die Nächste!']
 
 /** Where a group stands: the crate in the middle and the people around it. */
@@ -176,6 +195,7 @@ export class Reveller extends Creature {
   /** Has a rocket to bring to the crate, or puts it in for so many seconds. */
   private brings: (() => void) | null = null
   private placing = 0
+  private rocket = true
   private hop = 0
   /** Is it dark enough for sparklers? */
   dark = false
@@ -221,9 +241,10 @@ export class Reveller extends Creature {
     return this.distance(this.slot) < 2
   }
 
-  /** Carries a rocket to the crate; `lit` is called when its fuse burns. */
-  bring(lit: () => void) {
+  /** Carries a rocket, or something small, to the crate; then `lit` is called. */
+  bring(lit: () => void, rocket = true) {
     this.brings = lit
+    this.rocket = rocket
     this.placing = PLACE
   }
 
@@ -239,7 +260,7 @@ export class Reveller extends Creature {
 
   /** What is in hand. */
   get held(): 'rocket' | 'sparkler' | null {
-    if (this.brings) return 'rocket'
+    if (this.brings) return this.rocket ? 'rocket' : null
     return this.likesSparklers && this.dark && this.idle ? 'sparkler' : null
   }
 
@@ -319,9 +340,9 @@ class Group {
   /** Seconds until each rocket in the crate flies; null: no rocket. */
   readonly fuses: (number | null)[] = Array.from({ length: HOLES }, () => null)
   private due = 0
-  private quiet = 1
+  protected quiet = 1
   leaves = false
-  private readonly random: () => number
+  protected readonly random: () => number
 
   constructor(place: Place, people: Reveller[], random: () => number) {
     this.place = place
@@ -339,22 +360,54 @@ class Group {
     const { fuses, place, people, random } = this
     for (const who of people) {
       who.tick(seconds)
-      who.dark = dark
+      // Whoever is alone has something else to light.
+      who.dark = dark && people.length > 1
     }
     fuses.forEach((left, i) => {
       if (left === null) return
       fuses[i] = left - seconds
       if (left > seconds) return
       fuses[i] = null
-      fire(place.x + holeOf(i), place.y - 18)
+      this.burnt(i, fire)
       for (const who of people) if (random() < 0.3) who.cheer()
     })
     if (this.leaves) return
     this.quiet -= seconds
+    this.act(seconds, rate, far(place, man.x, man.y) < EARSHOT)
+  }
+
+  /** Where the rocket in a hole of the crate stands. */
+  standsAt(i: number): Spot {
+    return { x: this.place.x + holeOf(i), y: this.place.y - 17 }
+  }
+
+  /** Does anything stand on the ground here? */
+  get shown() {
+    return this.people.some(({ gone }) => !gone)
+  }
+
+  /** What stands on the ground here. */
+  picture(): Canvas {
+    return crate(
+      this.fuses.reduce<number>(
+        (n, f, i) => (f === null ? n : n | (1 << i)),
+        0,
+      ),
+    )
+  }
+
+  /** A fuse has burned down. */
+  protected burnt(i: number, fire: (x: number, y: number) => void) {
+    const { x, y } = this.standsAt(i)
+    fire(x, y)
+  }
+
+  /** Decides what to do next; `near` if the player hears what they say. */
+  protected act(seconds: number, rate: number, near: boolean) {
+    const { random } = this
     this.due = Math.min(2, this.due + seconds * rate * 2 * random())
     if (this.due >= 1) this.light()
-    const near = Math.hypot(place.x - man.x, place.y - man.y) < EARSHOT
-    if (near && this.quiet <= 0) this.talk(rate ? CHEERS : WAITING)
+    if (near && this.quiet <= 0) this.talk(rate > EAGER ? CHEERS : WAITING)
   }
 
   private light() {
@@ -369,7 +422,7 @@ class Group {
     if (this.quiet < 0 && random() < 0.3) this.talk(LIGHTING, who)
   }
 
-  private talk(words: string[], who?: Reveller) {
+  protected talk(words: string[], who?: Reveller) {
     const { people, random } = this,
       out = people.filter(({ gone }) => !gone)
     who ??= out[Math.floor(random() * out.length)]
@@ -377,6 +430,106 @@ class Group {
     who.say(words[Math.floor(random() * words.length)], 2.5)
     this.quiet = 5 + random() * 5
   }
+}
+
+/** Somebody who comes out alone, lights a few things and goes in again. */
+class Loner extends Group {
+  /** What is still to be lit: rockets, or fountains. */
+  private readonly todo: boolean[]
+  /** Is it a fountain that is lit now? */
+  private fountain = false
+  /** Seconds that a fountain still burns. */
+  sprays = 0
+  private looks = 1
+  /** Is there nothing left to do? */
+  done = false
+  /** The bottle comes with the first rocket, and goes when its owner does. */
+  private put = false
+
+  override get shown() {
+    return this.put && !this.leaves
+  }
+
+  constructor(place: Place, who: Reveller, random: () => number, most: number) {
+    super(place, [who], random)
+    this.todo = Array.from(
+      { length: 1 + Math.floor(random() * most) },
+      () => random() < FOUNTAINS,
+    )
+  }
+
+  override standsAt(): Spot {
+    const { x, y } = this.place
+    return { x, y: y - (this.fountain ? 8 : 10) }
+  }
+  override picture() {
+    const lit = this.fuses[0] !== null
+    return alone(
+      this.fountain && (lit || this.sprays > 0)
+        ? 'fountain'
+        : lit
+          ? 'rocket'
+          : 'bottle',
+    )
+  }
+  protected override burnt(_: number, fire: (x: number, y: number) => void) {
+    if (this.fountain) this.sprays = SPRAYS
+    else fire(this.place.x, this.place.y - 14)
+    this.looks = LOOKS
+  }
+  protected override act(seconds: number, _: number, near: boolean) {
+    const {
+      people: [who],
+      fuses,
+      todo,
+    } = this
+    if (this.sprays > 0) {
+      this.sprays -= seconds
+      return
+    }
+    if (!who.idle || fuses[0] !== null) return
+    this.looks -= seconds
+    if (this.looks > 0) return
+    const next = todo.pop()
+    if (next === undefined) {
+      if (near) this.talk(PLEASED)
+      this.done = true
+      return
+    }
+    this.fountain = next
+    who.bring(() => {
+      fuses[0] = FUSE
+      this.put = true
+    }, !next)
+    if (near && this.quiet <= 0) this.talk(ALONE)
+  }
+}
+
+const bottles = new Map<string, Canvas>()
+
+/** What somebody alone puts on the ground: a bottle for the rocket, or a fountain. */
+function alone(what: 'bottle' | 'rocket' | 'fountain'): Canvas {
+  let c = bottles.get(what)
+  if (c) return c
+  const [d, g] = mk(8, 26)
+  if (what === 'fountain') {
+    for (let i = 0; i < 8; i++)
+      R(g, 3.5 - i * 0.4, 18 + i, 1 + i * 0.8, 1, i % 3 ? '#8a5aa8' : '#ffd24a')
+  } else {
+    if (what === 'rocket') {
+      R(g, 3.5, 8, 1, 10, '#e8d3a0')
+      R(g, 3.5, 0, 1, 1, '#d8432f')
+      R(g, 3, 1, 2, 1, '#d8432f')
+      R(g, 2.5, 2, 3, 6, '#d8432f')
+      R(g, 2.5, 4, 3, 1, '#ffd24a')
+    }
+    R(g, 3, 16, 2, 4, '#3f7a4a')
+    R(g, 2, 19, 4, 7, '#3f7a4a')
+    R(g, 2.5, 20, 1, 4, '#7fb888')
+    R(g, 2, 22, 4, 2, '#f0e4c8')
+  }
+  bottles.set(what, (c = outline(d)))
+  return c
 }
 
 /** How far from the middle of the crate a rocket stands. */
@@ -430,6 +583,8 @@ export class Revellers {
   private readonly missed = new Set<Place>()
   /** How many of the groups were outside in the last picture. */
   private share: number | null = null
+  /** Seconds until somebody alone comes out. */
+  private next: number | null = null
 
   /** `parked` tells where vehicles stand at first. */
   constructor(
@@ -450,11 +605,17 @@ export class Revellers {
 
   /**
    * `share` of the groups are outside, and each lights `rate` rockets a second.
+   * In view `alone` villagers a second come out by themselves.
    * `taken` tells where vehicles stand, and `fire` is told where a rocket rises.
    */
   update(
     seconds: number,
-    { share, rate, dark }: { share: number; rate: number; dark: boolean },
+    {
+      share,
+      rate,
+      dark,
+      alone = 0,
+    }: { share: number; rate: number; dark: boolean; alone?: number },
     view: Around,
     man: Spot,
     taken: Taken,
@@ -463,7 +624,7 @@ export class Revellers {
     const { groups, missed } = this,
       before = this.share
     this.share = share
-    if (!share && !groups.size) return
+    if (!share && !alone && !groups.size) return
     this.places ??= placesOf(this.map, this.net, this.parked)
     // Where the game starts there is always somebody.
     const { x, y } = this.map.world.start
@@ -498,20 +659,78 @@ export class Revellers {
       if (outside(place) > NEAR) continue
       const group = groups.get(place)
       if (wanted(place)) {
-        if (group) continue
         // It is time to come out while the player watches.
         if (before !== null && before < share && outside(place) < 3 * M)
           missed.add(place)
+        // Somebody alone goes in first.
+        if (group) {
+          if (
+            group instanceof Loner &&
+            group.done &&
+            !group.leaves &&
+            looks-- > 0
+          )
+            this.part(group, seen)
+          continue
+        }
         const late = missed.has(place)
         if (late && looks-- <= 0) continue
         missed.delete(place)
         this.gather(place, taken, late ? seen : null)
-      } else if (group && !group.leaves && looks-- > 0) this.part(group, seen)
+      } else if (
+        group &&
+        !group.leaves &&
+        (!(group instanceof Loner) || group.done) &&
+        looks-- > 0
+      )
+        this.part(group, seen)
     }
+    if (looks > 0) this.invite(seconds, alone, outside, taken, seen)
     const inView = [...groups.keys()].filter((p) => outside(p) < 0).length,
       most = Math.min(rate, IN_VIEW / Math.max(1, inView))
     for (const group of groups.values())
       group.update(seconds, most, dark, man, fire)
+  }
+
+  /** Now and then somebody comes out alone, at a place in view. */
+  private invite(
+    seconds: number,
+    alone: number,
+    outside: (p: Spot) => number,
+    taken: Taken,
+    seen: (p: Spot) => boolean,
+  ) {
+    if (!alone) {
+      this.next = null
+      return
+    }
+    const { groups, random } = this,
+      // Sometimes sooner and sometimes later, but not long after the start.
+      pause = () => (0.4 + 1.2 * random()) / alone
+    this.next = Math.min(this.next ?? pause() / 3, 1.6 / alone) - seconds
+    if (this.next > 0) return
+    this.next = AGAIN
+    const near = this.places!.filter(
+        (p) => outside(p) < 3 * M && !groups.has(p) && !taken(p.x, p.y),
+      ),
+      inside = near.filter((p) => outside(p) < -3 * M),
+      free = inside.length ? inside : near
+    if (!free.length || groups.size >= LONERS) return
+    const place = free[Math.floor(random() * free.length)],
+      slots = place.slots.flatMap(({ x, y }, i) => (taken(x, y) ? [] : [i])),
+      way = slots.length ? this.wayTo(place, seen) : null
+    if (!way) return
+    const who = new Reveller(
+      this.map,
+      random,
+      place,
+      slots[Math.floor(random() * slots.length)],
+      this.hold,
+    )
+    who.come(way, 0)
+    // By day one is enough; the later it gets, the more they bring along.
+    groups.set(place, new Loner(place, who, random, alone < 0.03 ? 1 : 3))
+    this.next = pause()
   }
 
   /** Those who are outside now. */
@@ -521,34 +740,47 @@ export class Revellers {
     )
   }
 
-  /** The crates, which stay until everybody has gone in. */
+  /** The crates and bottles, which stay until everybody has gone in. */
   items(): Item[] {
-    return [...this.groups.values()].flatMap(({ place, fuses, people }) => {
-      if (people.every(({ gone }) => gone)) return []
-      const c = crate(
-        fuses.reduce<number>((n, f, i) => (f === null ? n : n | (1 << i)), 0),
-      )
-      return [
-        { id: place, c, x: place.x - 12, y: place.y + 1 - c.h, base: place.y },
-      ]
+    return this.present.map((group) => {
+      const { place } = group,
+        c = group.picture(),
+        // Beside the crate there is a lantern.
+        x = place.x - (group instanceof Loner ? c.w / 2 : 12)
+      return { id: place, c, x, y: place.y + 1 - c.h, base: place.y }
     })
   }
 
+  private get present(): Group[] {
+    return [...this.groups.values()].filter(({ shown }) => shown)
+  }
+
   lamps(): Lamp[] {
-    return this.items().map(({ x, base }) => ({
-      x: x + 26,
-      y: base - 6,
-      size: 80,
-      strength: 0.75,
-    }))
+    return this.present.flatMap((group) => {
+      const { x, y } = group.place
+      if (!(group instanceof Loner))
+        return [{ x: x + 14, y: y - 6, size: 80, strength: 0.75 }]
+      return group.sprays > 0
+        ? [{ x, y: y - 14, size: 110, strength: 0.9 }]
+        : []
+    })
   }
 
   /** Where fuses burn at the moment. */
   burning(): Spot[] {
-    return [...this.groups.values()].flatMap(({ place, fuses }) =>
-      fuses.flatMap((left, i) =>
-        left === null ? [] : [{ x: place.x + holeOf(i), y: place.y - 17 }],
+    return [...this.groups.values()].flatMap((group) =>
+      group.fuses.flatMap((left, i) =>
+        left === null ? [] : [group.standsAt(i)],
       ),
+    )
+  }
+
+  /** Where fountains burn, and how strongly from 0 to 1. */
+  fountains(): (Spot & { strength: number })[] {
+    return [...this.groups.values()].flatMap((group) =>
+      group instanceof Loner && group.sprays > 0
+        ? [{ ...group.standsAt(), strength: Math.min(1, group.sprays / 1.5) }]
+        : [],
     )
   }
 
