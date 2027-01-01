@@ -79,6 +79,15 @@ const SERVICES: [KindName, number, number, number][] = [
   ['rescueHelicopter', 917, 823, 0.6],
 ]
 
+/** Wheelbarrows near the start and on the two farms, with their colours. */
+const BARROWS: [number, number, number, number][] = [
+  [872, 787, 0, 1],
+  [847.5, 790, 0, 2],
+  [862, 587.5, Math.PI, 0],
+  [901.5, 631.5, 0, 0],
+  [1148, 2042, 0, 2],
+]
+
 /** A position in units and a direction. */
 type Place = [x: number, y: number, angle: number]
 
@@ -349,5 +358,19 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   add('liner', 942.5 * M, 700.5 * M, DOWN, 0)
   // Most camper vans stand far out; one is near the start.
   add('camper', 874.5 * M, 782 * M, 0, 1)
+  for (const [x, y, angle, colour] of BARROWS)
+    add('barrow', x * M, y * M, angle, colour)
+  // Some people leave theirs beside the house.
+  for (const { form, x, y, h, back } of world.buildings) {
+    const luck = hash(x, y, 96)
+    if (form === 'haus' && !back && luck < 0.12)
+      add(
+        'barrow',
+        x * M - 14,
+        (y + h) * M - 12,
+        DOWN,
+        Math.floor(luck * 997) % 3,
+      )
+  }
   return all
 }

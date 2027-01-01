@@ -1,9 +1,12 @@
 import { addApp } from '../phone/apps'
 import { onPhone } from '../phone/case'
+import { M } from '../map/map'
 import type { Vehicle } from '../vehicles/parked'
 import type { Spot } from '../vehicles/roads'
 import type { Calls } from './calls'
+import { PAY } from '../play/goods'
 import { portrait } from './picture'
+import type { SweeperCall } from './sweeper'
 
 interface Guide {
   /** How many metres it is to a place. */
@@ -36,21 +39,115 @@ const copy = (from: HTMLCanvasElement) => {
   return to
 }
 
-/** The app that calls vehicles. Returns a function that takes it away. */
-export function createCallPanel(calls: Calls, guide: Guide): () => void {
+/** A list with its heading. */
+const section = (name: string) => {
+  const head = document.createElement('h3'),
+    list = document.createElement('ul')
+  head.textContent = name
+  head.className = 'calls-head'
+  list.className = 'calls-list'
+  list.setAttribute('aria-label', name)
+  return { head, list }
+}
+
+/** The app that calls vehicles and services. Returns a function that takes it away. */
+export function createCallPanel(
+  calls: Calls,
+  sweeper: SweeperCall,
+  guide: Guide,
+): () => void {
   const panel = document.createElement('div'),
-    list = document.createElement('ul'),
+    services = section('Dienste'),
+    vehicles = section('Fahrzeuge'),
     shown = new Map<string, { row: HTMLElement; is: string }>()
   let leave = () => {},
     timer = 0
   panel.className = 'calls phone-page'
-  list.className = 'calls-list'
-  panel.append(list)
+  for (const { head, list } of [services, vehicles]) panel.append(head, list)
 
   const lead = (name: string, at: Spot) => {
     guide.lead(name, at)
     leave()
   }
+  /** What others do for the village when the player calls. */
+  const help = (): Row[] => {
+    const { current } = sweeper,
+      { gully, near, sweeper: free, here } = sweeper.offer(),
+      picture = { kind: 'sweeper', colour: 0 } as const
+    if (current) {
+      const { phase, far, open } = current
+      return [
+        {
+          id: 'gully-now',
+          now: true,
+          picture,
+          title:
+            phase === 'works'
+              ? 'Die Kehrmaschine ist da.'
+              : 'Die Kehrmaschine kommt.',
+          text:
+            phase === 'works'
+              ? 'Sie macht den Gully frei.'
+              : far === null
+                ? 'Sie fährt gleich los.'
+                : `Noch ${metres(far / M)}`,
+          button: open
+            ? {
+                icon: 'cross',
+                label: 'Stopp',
+                name: 'Kehrmaschine abbestellen',
+                run: () => {
+                  sweeper.cancel()
+                  fill()
+                },
+              }
+            : undefined,
+        },
+      ]
+    }
+    const row = { id: 'gully', picture, title: 'Gully verstopft' }
+    if (!gully) return [{ ...row, text: 'Gerade sind alle frei.' }]
+    const to = (name: string, label: string, at: Spot) => ({
+      icon: 'pin',
+      label: 'Hin',
+      name: label,
+      run: () => lead(name, at),
+    })
+    if (!near)
+      return [
+        {
+          ...row,
+          text: `${metres(guide.far(gully))} von dir. Geh hin, um ihn zu melden.`,
+          button: to('Verstopfter Gully', 'Zum verstopften Gully', gully),
+        },
+      ]
+    if (free)
+      return [
+        {
+          ...row,
+          text: `${metres(guide.far(gully))} von dir, +${PAY.report} Taler`,
+          button: {
+            icon: 'phone',
+            label: 'Melden',
+            name: 'Verstopften Gully melden',
+            run: () => {
+              sweeper.report()
+              fill()
+            },
+          },
+        },
+      ]
+    return [
+      here
+        ? {
+            ...row,
+            text: `Kehrmaschine steht ${metres(guide.far(here))} von dir`,
+            button: to('Kehrmaschine', 'Zur Kehrmaschine', here),
+          }
+        : { ...row, text: 'Gerade ist keine Kehrmaschine frei.' },
+    ]
+  }
+
   const rows = (): Row[] => {
     const { current } = calls,
       all: Row[] = []
@@ -178,34 +275,39 @@ export function createCallPanel(calls: Calls, guide: Guide): () => void {
 
   /** Changes only what is different, so that no button goes away under a finger. */
   const fill = () => {
-    const all = rows()
+    const lists = [
+      [services.list, help()],
+      [vehicles.list, rows()],
+    ] as const
+    const all = lists.flatMap(([, some]) => some)
     for (const [id, { row }] of shown)
       if (!all.some((one) => one.id === id)) {
         row.remove()
         shown.delete(id)
       }
-    all.forEach((one, n) => {
-      const { picture, title, now, button } = one,
-        is = JSON.stringify([
-          picture.kind,
-          picture.colour,
-          title,
-          now,
-          button?.name,
-        ])
-      let old = shown.get(one.id)
-      if (old?.is !== is) {
-        const next = { row: build(one), is }
-        old?.row.replaceWith(next.row)
-        shown.set(one.id, (old = next))
-      }
-      const { row } = old,
-        text = row.querySelector('div > span')!,
-        b = row.querySelector('button')
-      if (text.textContent !== one.text) text.textContent = one.text
-      if (b) b.onclick = button!.run
-      if (list.children[n] !== row) list.insertBefore(row, list.children[n])
-    })
+    for (const [list, some] of lists)
+      some.forEach((one, n) => {
+        const { picture, title, now, button } = one,
+          is = JSON.stringify([
+            picture.kind,
+            picture.colour,
+            title,
+            now,
+            button?.name,
+          ])
+        let old = shown.get(one.id)
+        if (old?.is !== is) {
+          const next = { row: build(one), is }
+          old?.row.replaceWith(next.row)
+          shown.set(one.id, (old = next))
+        }
+        const { row } = old,
+          text = row.querySelector('div > span')!,
+          b = row.querySelector('button')
+        if (text.textContent !== one.text) text.textContent = one.text
+        if (b) b.onclick = button!.run
+        if (list.children[n] !== row) list.insertBefore(row, list.children[n])
+      })
   }
 
   const removeApp = addApp({

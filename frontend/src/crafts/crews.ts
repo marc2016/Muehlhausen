@@ -6,6 +6,7 @@ import { hash } from '../map/art'
 import type { Canvas } from '../map/art'
 import type { Car } from '../map/creatures'
 import { type Doing, type Lane, stopsOn } from '../map/deliveries'
+import { type Air, FAIR } from '../map/greetings'
 import type { View } from '../map/life'
 import type { GameMap, Item } from '../map/map'
 import type { Side, Walker } from '../map/player'
@@ -197,15 +198,17 @@ export class Crew extends Delivery {
     lane: Lane,
     sites: Site[],
     random: () => number,
+    air: Air,
   ) {
     const what = trade(firm.name, WORKER[firm.kinds[0]]),
-      worker = new Worker(map, random, what)
+      worker = new Worker(map, random, what, air)
     super(
       map,
       what,
       lane,
       sites.map(({ stop }) => stop),
       random,
+      air,
       worker,
     )
     this.firm = firm
@@ -585,6 +588,7 @@ export class Crafts {
     map: GameMap,
     lane: Lane | undefined,
     random: () => number = Math.random,
+    air: Air = FAIR,
   ) {
     this.map = map
     if (!lane) return
@@ -598,7 +602,8 @@ export class Crafts {
     FIRMS.forEach((firm, i) => {
       const sites = all.filter(({ kind }) => firm.kinds.includes(kind)),
         list = plan(sites, lane.long, i)
-      if (list.length) this.crews.push(new Crew(map, firm, lane, list, random))
+      if (list.length)
+        this.crews.push(new Crew(map, firm, lane, list, random, air))
     })
   }
 

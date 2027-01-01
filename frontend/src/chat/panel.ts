@@ -1,6 +1,7 @@
 import { session, users } from '../account/account'
 import { addApp } from '../phone/apps'
 import { onPhone } from '../phone/case'
+import { news } from '../phone/news'
 import { sheet } from '../sheet'
 import {
   Chat,
@@ -12,10 +13,6 @@ import {
   readers,
 } from './chat'
 
-/** How long a new message stays over the map, in milliseconds. */
-const READ = 8000
-/** So many new messages stand there at once. */
-const AT_ONCE = 2
 /** How often an open chat asks who of the friends reads along, in milliseconds. */
 const ASK = 10_000
 const BUBBLE = 'M1 1h10v8H6v1H5v1H3V9H1zM3 3v1h6V3zM3 5v1h4V5z'
@@ -48,10 +45,14 @@ export interface Circles {
   friends(): { here: string[]; waiting: string[] }
   /** Asks the server for the list again. */
   load(): Promise<void>
+  /** What leads to somebody, if they are a friend and in the village. */
+  lead(account: number): (() => void) | undefined
 }
 
 /** The chat of the players, as far as it can be seen. */
 export interface ChatView {
+  /** Opens the tab of the friends to write to them. */
+  write(): void
   /** Is there a connection to the others? */
   online(connected: boolean): void
   hear(news: ChatNews): void
@@ -85,7 +86,6 @@ export function createChat(
   circles: Circles,
 ): ChatView {
   const chat = new Chat(),
-    fresh = document.createElement('div'),
     mayMute = session.account?.role !== 'player'
   let connected = false,
     sheetOpen: ReturnType<typeof sheet> | undefined,
@@ -96,9 +96,9 @@ export function createChat(
     sent: { circle: Circle; text: string } = { circle: 'all', text: '' },
     /** The tab that is open or was open last. */
     circle: Circle = 'all',
-    timer: ReturnType<typeof setInterval> | undefined
-  fresh.className = 'chat-new'
-  fresh.setAttribute('role', 'status')
+    timer: ReturnType<typeof setInterval> | undefined,
+    /** So many messages were told of. */
+    told = 0
 
   const field = () => sheetOpen!.find<HTMLInputElement>('input')
 
@@ -128,6 +128,7 @@ export function createChat(
     const { find, say: tell } = sheetOpen!
     circle = next
     chat.unread[circle] = 0
+    news.see(`chat:${circle}:`)
     find('.chat-choice').replaceChildren()
     tell(connected ? '' : OFFLINE)
     field().value = chat.draft[circle]
@@ -138,6 +139,12 @@ export function createChat(
     fill()
     const view = find('.chat-view')
     view.scrollTop = view.scrollHeight
+  }
+
+  /** Nothing of what somebody wrote is told any longer. */
+  const forget = (account: number) => {
+    for (const it of Object.keys(CIRCLES))
+      news.withdraw(`chat:${it}:${account}:`)
   }
 
   /** What the player can do about the writer of a message. */
@@ -156,6 +163,7 @@ export function createChat(
         'Für mich ausblenden',
         () => {
           chat.hide(account, name)
+          forget(account)
           done()
           fill()
           tell(
@@ -260,7 +268,6 @@ export function createChat(
     if (!connected) return
     if (!sheetOpen) {
       freeze()
-      fresh.replaceChildren()
       sheetOpen = sheet(
         'Chat',
         `<div class="chat-tabs" role="group" aria-label="Wer soll mitlesen?"></div>
@@ -296,20 +303,21 @@ export function createChat(
     if (typing) field().focus()
   }
 
-  /** Shows a new message over the map for a while. */
+  /** Tells the player of a new message. */
   const announce = (to: Circle, { account, name, text }: Message) => {
-    const b = button('', () => open(undefined, to), CIRCLES[to].icon)
-    b.dataset.account = String(account)
-    const lines = document.createElement('div')
-    lines.append(
-      span('chat-name', to === 'friends' ? `${name} (Freunde)` : name),
-      ' ',
+    const lead = circles.lead(account),
+      answer = () => open(true, to)
+    news.add({
+      id: `chat:${to}:${account}:${++told}:`,
+      topic: to === 'friends' ? 'friends' : 'chat',
+      title: to === 'friends' ? `${name} (Freunde)` : name,
       text,
-    )
-    b.append(lines)
-    fresh.append(b)
-    while (fresh.childElementCount > AT_ONCE) fresh.firstChild!.remove()
-    setTimeout(() => b.remove(), READ)
+      acts: [
+        ...(lead ? [{ icon: 'pin', label: 'Hinführen', run: lead }] : []),
+        { icon: 'send', label: 'Antworten', run: answer },
+      ],
+      open: () => open(undefined, to),
+    })
   }
 
   const onKey = (event: KeyboardEvent) => {
@@ -326,9 +334,9 @@ export function createChat(
     open(true)
   }
   addEventListener('keydown', onKey)
-  document.body.append(fresh)
 
   return {
+    write: () => open(true, 'friends'),
     online(now) {
       if (now === connected) return
       connected = now
@@ -346,41 +354,38 @@ export function createChat(
       } else removeApp?.()
       sheetOpen?.say(now ? '' : OFFLINE)
     },
-    hear(news) {
-      if (news.type === 'hush') {
-        chat.hush(news.account)
-        fresh
-          .querySelectorAll(`[data-account="${news.account}"]`)
-          .forEach((b) => b.remove())
+    hear(message) {
+      if (message.type === 'hush') {
+        chat.hush(message.account)
+        forget(message.account)
         fill()
-      } else if (news.type === 'unsaid') {
+      } else if (message.type === 'unsaid') {
         sheetOpen?.say(
-          news.reason === 'muted'
-            ? `Du bist stummgeschaltet, ${left(news.minutes)}.`
-            : news.reason === 'alone'
+          message.reason === 'muted'
+            ? `Du bist stummgeschaltet, ${left(message.minutes)}.`
+            : message.reason === 'alone'
               ? 'Das liest gerade niemand, weil keiner deiner Freunde im Dorf ist.'
               : 'Nicht so schnell. Warte ein paar Sekunden.',
         )
         // The player need not type it again.
         if (sheetOpen && circle === sent.circle) field().value ||= sent.text
         else chat.draft[sent.circle] ||= sent.text
-        if (news.reason === 'alone') askReaders()
+        if (message.reason === 'alone') askReaders()
       } else {
-        const to = news.type === 'told' ? 'friends' : 'all'
-        if (!chat.add(to, news)) return
+        const to = message.type === 'told' ? 'friends' : 'all'
+        if (!chat.add(to, message)) return
         if (sheetOpen && to === circle) return fill()
-        if (news.account === session.account?.id) return
+        if (message.account === session.account?.id) return
         chat.unread[to]++
         // Whoever is in the chat sees the number at the other tab.
         if (sheetOpen) fill()
-        else announce(to, news)
+        else announce(to, message)
       }
     },
     remove() {
       leave()
       removeEventListener('keydown', onKey)
       removeApp?.()
-      fresh.remove()
     },
   }
 }

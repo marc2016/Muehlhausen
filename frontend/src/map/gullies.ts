@@ -67,6 +67,8 @@ interface Blockage extends Gully {
 interface Memory {
   /** The latest ones that the player has freed. */
   freed(): readonly number[]
+  /** The latest ones that a sweeper has freed because the player called. */
+  reported?(): readonly number[]
   free(gully: Gully): void
   /** The player drives over one too fast. */
   hurry(): void
@@ -115,7 +117,7 @@ export class Gullies {
     return this.open.map(({ id, x, y }) => ({
       id: `gully-${id}`,
       title: TITLE,
-      text: this.text(x, y),
+      text: `${this.text(x, y)} Oder melde ihn mit dem Handy bei „Rufen“.`,
       at: { x, y },
     }))
   }
@@ -125,14 +127,30 @@ export class Gullies {
     return `${street ? `${street}. ` : ''}Fahr mit der Kehrmaschine langsam darüber.`
   }
 
-  /** The nearest one as something to do. */
-  next({ x, y }: Place): GullyJob | null {
+  /** The nearest one that is blocked. */
+  nearest({ x, y }: Place): Gully | null {
     let best: Blockage | null = null,
       least = Infinity
     for (const gully of this.open) {
       const far = Math.hypot(gully.x - x, gully.y - y)
       if (far < least) [best, least] = [gully, far]
     }
+    return best
+  }
+
+  isBlocked(id: number): boolean {
+    return this.open.some((gully) => gully.id === id)
+  }
+
+  /** Somebody who was called has freed it. */
+  clear(id: number) {
+    this.ended.set(id, this.now)
+    this.open = this.open.filter((gully) => gully.id !== id)
+  }
+
+  /** The nearest one as something to do. */
+  next(from: Place): GullyJob | null {
+    const best = this.nearest(from)
     if (!best) return null
     const { id } = best
     return {
@@ -144,7 +162,7 @@ export class Gullies {
       state: () =>
         this.memory.freed().includes(id)
           ? 'done'
-          : this.open.some((gully) => gully.id === id)
+          : this.isBlocked(id)
             ? 'open'
             : 'gone',
     }
@@ -278,6 +296,7 @@ export class Gullies {
       ended = this.ended.get(id)
     if (ended !== undefined) return this.now - ended
     if (this.memory.freed().includes(id)) return Infinity
+    if (this.memory.reported?.().includes(id)) return Infinity
     const age = this.sweepers.age(at)
     return age <= this.now - since ? age : -1
   }
@@ -307,8 +326,7 @@ export class Gullies {
       const done = (this.work.get(below.id) ?? 0) + seconds
       this.work.set(below.id, done)
       if (done >= WORK) {
-        this.ended.set(below.id, this.now)
-        this.open = this.open.filter((gully) => gully !== below)
+        this.clear(below.id)
         if (own) {
           const { id, x, y, since } = below
           this.memory.free({ id, x, y, since })

@@ -33,7 +33,9 @@ class Marks {
         Map.entry("beer", new Rule(Duration.ofHours(24), 12)),
         Map.entry("taken", new Rule(Duration.ofSeconds(1), 10)),
         Map.entry("toy", new Rule(Duration.ofMinutes(15), 8)),
-        Map.entry("lantern", new Rule(Duration.ofMinutes(4), 20)));
+        Map.entry("lantern", new Rule(Duration.ofMinutes(4), 20)),
+        Map.entry("heap", new Rule(Duration.ofHours(24), 20)),
+        Map.entry("raked", new Rule(Duration.ofHours(24), 60)));
     /** They leave the place where they start, so many may start in one. */
     private static final Set<String> DRIFTING = Set.of("toy", "lantern");
     private static final int MOST = 2000;
@@ -76,7 +78,9 @@ class Marks {
     }
 
     static boolean valid(String kind, Integer sort) {
-        return kind != null && RULES.containsKey(kind) && sort != null && sort >= 0 && sort < 100;
+        return kind != null && RULES.containsKey(kind) && sort != null && sort >= 0
+            // That of a heap also tells how many pieces lie in it.
+            && sort < (kind.equals("heap") ? 2000 : 100);
     }
 
     /** Everything there is, in pieces that fit into the buffer of a connection. */
@@ -116,7 +120,7 @@ class Marks {
             here.stream().filter(mark -> mark.kind().equals("trunk") && mark.near(x, y, SAME)).forEach(gone::add);
         }
         if (kind.equals("taken")) {
-            here.stream().filter(mark -> mark.kind().equals("beer") && mark.near(x, y, SAME)).forEach(gone::add);
+            here.stream().filter(mark -> List.of("beer", "heap").contains(mark.kind()) && mark.near(x, y, SAME)).forEach(gone::add);
         }
         List<Mark> own = here.stream().filter(mark -> mark.account() == account && mark.kind().equals(made)).toList();
         gone.addAll(own.subList(0, Math.max(0, own.size() + 1 - RULES.get(kind).most())));
