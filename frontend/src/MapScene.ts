@@ -929,10 +929,7 @@ export class MapScene extends Scene {
     this.map.setNight(this.moment.night > 0.5)
     this.life = new Life(this.map, this.fleet, Math.random, this.play.doors)
     this.life.day = this.today()
-    this.map.turnPosters(
-      Math.floor(this.clock.real() / ROUND),
-      (x, y) => outside(this.view, { x, y }) < SEEN,
-    )
+    this.turnPosters()
     this.football = this.playFootball()
     this.snowballs = this.playSnowballs()
     this.snowNear.next = 0
@@ -2331,6 +2328,14 @@ export class MapScene extends Scene {
     return this.look ?? this.man
   }
 
+  /** Every few minutes other posters hang on the street lamps. */
+  private turnPosters() {
+    this.map.turnPosters(
+      Math.floor(this.clock.real() / ROUND),
+      (x, y) => outside(this.view, { x, y }) < SEEN,
+    )
+  }
+
   /** The village changes with the date, also while someone plays. */
   private lookAtClock(at: number) {
     if (at < this.nextLook) return
@@ -2338,6 +2343,7 @@ export class MapScene extends Scene {
     const before = this.moment
     this.moment = this.clock.moment()
     this.life.day = this.today()
+    this.turnPosters()
     const { season, advent, thaw, greeting, time } = this.moment
     this.meant = this.forecast()
     this.hud!.day(SEASONS[season].n, time, greeting)
