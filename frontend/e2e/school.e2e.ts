@@ -45,3 +45,31 @@ test('one can sit in on a lesson of the school and put up a hand', async ({
   await expect(button('Springen')).toBeVisible()
   expect(errors).toEqual([])
 })
+
+test('in the evening the school is dark and its door is locked', async ({
+  page,
+}) => {
+  const errors = listen(page)
+  await page.addInitScript(
+    (game) => localStorage.setItem('muehlhausen.game', JSON.stringify(game)),
+    {
+      revision: 0,
+      finds: [],
+      errands: { done: [1, 0, 0], active: null },
+      place: { x: 1341, y: 5592 },
+      device: null,
+    },
+  )
+  await start(page, '/?datum=2027-01-14T19:30&wetter=sonne')
+  await page.waitForTimeout(1500)
+  await page.keyboard.down('ArrowUp')
+  await expect(page.getByText('Die Tür ist zu.')).toBeVisible({
+    timeout: 15_000,
+  })
+  await page.waitForTimeout(1000)
+  await page.keyboard.up('ArrowUp')
+  if (process.env.SHOT)
+    await page.screenshot({ path: `${process.env.SHOT}-abend.png` })
+  await expect(page.getByText('Osterfeldschule.')).toHaveCount(0)
+  expect(errors).toEqual([])
+})

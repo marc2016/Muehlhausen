@@ -141,6 +141,9 @@ export function nowAt(clock: Date): Now {
   return now(lesson === 2 && minute < EATEN ? 'breakfast' : 'break')
 }
 
+/** Is the school locked and dark, because nobody is there? */
+export const shut = (clock: Date) => nowAt(clock).phase === 'closed'
+
 /** Where somebody of the school is. */
 export type Whereabouts =
   'home' | 'class' | 'gym' | 'yard' | 'care' | 'library' | 'staff'
@@ -197,7 +200,7 @@ export function news(now: Now, clock: Date, rain = false): string {
       return holidays(clock)
         ? 'Es sind Schulferien, alle Kinder haben frei.'
         : schoolDay(clock)
-          ? 'Die Schule ist aus. Um 7:45 Uhr gehen die Türen auf, um 8 Uhr beginnt der Unterricht.'
+          ? 'Die Schule ist an Schultagen von 7:45 bis 16:00 Uhr offen.'
           : 'Heute ist keine Schule.'
     case 'open':
       return 'Offener Anfang: Um 8:00 Uhr beginnt der Unterricht.'

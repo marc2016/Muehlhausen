@@ -891,7 +891,8 @@ export class HouseScene extends Scene {
     fall(man, Math.min(0.1, delta / 1000))
     if (up && !jumping(man)) sound.effect('wood', 0.9)
     else if (footOf(man) && footOf(man) !== foot) sound.effect('wood', 0.5)
-    if (man.y > house.h + 6) return this.goOut()
+    // At the end of the day the caretaker sees everybody out.
+    if (man.y > house.h + 6 || this.lessons?.over) return this.goOut()
     if (house instanceof Shop) this.reach(house)
     if (house instanceof StationHall) this.queue(house)
     if (house instanceof Interior) {

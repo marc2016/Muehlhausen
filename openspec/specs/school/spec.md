@@ -25,12 +25,27 @@ Lessons SHALL begin at 8:00, 8:45, 10:00, 10:45, 11:45 and 12:30 and take 45 min
 - **THEN** a gong sounds, the game says until when the break lasts, and the pupils walk outside
 
 #### Scenario: New Year's Day
-- **WHEN** the player enters the school on 1 January
-- **THEN** the rooms are empty, and the game says that there are school holidays
+- **WHEN** the player walks against the door of the school on 1 January
+- **THEN** it is locked, and the game says that there are school holidays
 
 #### Scenario: Afternoon
 - **WHEN** the lessons of a class are over
 - **THEN** some of its pupils go to the care and the others go home
+
+### Requirement: The school is dark and locked when nobody is there
+Outside its opening times the windows of the school SHALL be dark and its door SHALL be locked. The game SHALL say when the school is open. Whoever is inside when it closes SHALL be taken outside.
+
+#### Scenario: In the evening
+- **WHEN** the player walks against the door at 19:30
+- **THEN** they stay outside, the windows are dark, and the game says when the school is open
+
+#### Scenario: Before school in winter
+- **WHEN** it is 7:50 on a school day in January
+- **THEN** the windows are lit, and the player can go in
+
+#### Scenario: The school closes
+- **WHEN** the player is in the school at 16:00
+- **THEN** they stand before its door
 
 ### Requirement: Lessons are taught
 In a lesson each class SHALL sit in its room with its teacher, or have sport in the gym. The teacher SHALL ask questions that suit the subject and the year, pupils SHALL put up their hands, one of them SHALL answer, and the board SHALL show it. Sums SHALL be right.
