@@ -273,6 +273,9 @@ const HENS = [
 ] as const
 const ROOSTER = 3
 
+/** Where grain lies for the hens; they forget their fear of the player there. */
+export const grain: { at: Point | null } = { at: null }
+
 /** Hens scratch in front of the barns and run aside, the rooster crows. */
 export class Hen extends Wild {
   protected readonly wide = 2
@@ -295,6 +298,16 @@ export class Hen extends Wild {
   }
   protected roam(seconds: number, man: Walker) {
     this.time += seconds
+    const { at } = grain
+    if (at && this.distance(at) < 15 * M) {
+      if (!this.goal && this.distance(at) > 14)
+        this.goal = {
+          x: at.x + (this.random() - 0.5) * 24,
+          y: at.y + (this.random() - 0.5) * 12,
+        }
+      if (this.goal) this.wander(45, seconds)
+      return
+    }
     const near = this.distance(man) < 2.5 * M
     if (near) {
       const a = Math.atan2(this.y - man.y, this.x - man.x)
@@ -616,6 +629,25 @@ export function wildlife(map: GameMap): Home[] {
             }),
     })
   })
+  // Some live at a hen house, whatever the barns have.
+  for (const [kind, x, y] of map.world.things)
+    if (kind === 'hen_house') {
+      const home = { x: (x + 1) * M, y: (y + 2.5) * M }
+      others.push({
+        ...home,
+        always: true,
+        make: (random) =>
+          map.dark
+            ? []
+            : [0, 1, 2, 1].map(
+                (coat, n) =>
+                  new Hen(map, random, home, coat, {
+                    x: home.x + (n - 1.5) * 12,
+                    y: home.y + (n % 2) * 8,
+                  }),
+              ),
+      })
+    }
   return [
     ...flocks,
     ...storks,

@@ -192,7 +192,10 @@ import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
 import { Harvest } from './farm/harvest'
 import { Plots } from './farm/plots'
-import { drawFill, drawStreams } from './farm/stream'
+import { Patch } from './farm/patch'
+import { Yard } from './farm/yard'
+import { drawFill, drawGrain, drawStreams } from './farm/stream'
+import { grain } from './map/wildlife'
 import { FieldsView } from './farm/view'
 import { FONT } from './TitleScene'
 import { Calls } from './calls/calls'
@@ -596,8 +599,13 @@ export class MapScene extends Scene {
   private fieldsView!: FieldsView
   private plots!: Plots
   private harvest!: Harvest
+  private yard!: Yard
+  private patch!: Patch
+  private readonly patchShown = new Map<object, Shown>()
   /** What flows from a harvester into a trailer. */
   private flow!: GameObjects.Graphics
+  /** Grain for the hens on the ground. */
+  private seeds!: GameObjects.Graphics
   private steps: Zoom[] = [{ coarse: 1, size: 1 }]
   /** Which of the steps is shown; 0 is the nearest. */
   private step = 0
@@ -860,8 +868,23 @@ export class MapScene extends Scene {
         if (!this.navigation.goal) this.navigation.start(name, to)
       },
     })
+    this.yard = new Yard(this.map, {
+      game: () => this.play.game,
+      keep: () => this.play.keep(),
+      say: (text, picture) => this.play.tell(text, picture),
+      sound: (effect, volume) => sound.effect(effect, volume),
+      today: () => Math.floor(this.clock.real() / 864e5),
+    })
+    this.patch = new Patch(this.map, {
+      game: () => this.play.game,
+      keep: () => this.play.keep(),
+      say: (text, picture) => this.play.tell(text, picture),
+      sound: (effect, volume) => sound.effect(effect, volume),
+      today: () => Math.floor(this.clock.real() / 864e5),
+    })
     // Above the machines, below the night.
     this.flow = this.add.graphics().setDepth(1.5e6)
+    this.seeds = this.add.graphics().setDepth(-0.3)
     this.map.setNight(this.moment.night > 0.5)
     this.life = new Life(this.map, this.fleet, Math.random, this.play.doors)
     this.life.day = this.today()
@@ -1203,7 +1226,8 @@ export class MapScene extends Scene {
       this.play.browsing &&
       !this.play.ordering &&
       !this.atCocoaHut &&
-      !this.atPizzeria
+      !this.atPizzeria &&
+      !this.atStall
     )
       this.play.browse(null)
     choosing(this.man)
@@ -1302,6 +1326,12 @@ export class MapScene extends Scene {
       this.living,
     )
     this.drawCamps(time / 1000)
+    this.drawMoving(
+      this.coarse < TINY
+        ? this.patch.items(this.view, this.moment.season === 'winter')
+        : [],
+      this.patchShown,
+    )
     this.drawMoving(this.sleepers(), this.snores)
     this.drawMarks()
     this.drawToys(time / 1000)
@@ -2157,12 +2187,16 @@ export class MapScene extends Scene {
       (v) => v === fleet.driven || v === fleet.driven?.tows,
     )
     this.plots.update(seconds, this.view)
+    this.yard.update(seconds)
+    this.patch.update(seconds, this.weather.rain > 0.1)
+    grain.at = this.yard.grain
     if (fleet.driven && !fleet.flying) {
       const { size } = fleet.driven
       fields.push(fleet.driven, size.length, size.width)
     }
     this.fieldsView.draw(this.view, this.coarse, season, time)
     drawStreams(this.flow, harvest.streams, time / 1000)
+    drawGrain(this.seeds, this.yard.grain)
     const full = [fleet.driven?.tows, fleet.driven].find(
       (v) => harvest.level(v) !== undefined,
     )
@@ -2674,6 +2708,8 @@ export class MapScene extends Scene {
     return [
       ...this.camping.deeds(),
       ...(this.handsFree ? this.gathering.deeds() : []),
+      ...(this.handsFree ? this.yard.deeds(this.man) : []),
+      ...(this.handsFree ? this.patch.deeds(this.man) : []),
     ]
   }
 
@@ -2855,6 +2891,12 @@ export class MapScene extends Scene {
         label: 'Kakao kaufen',
         button: free(),
         run: () => this.play.browse(this.play.browsing ? null : 'lake'),
+      })
+    if (this.atStall && free() !== 'B')
+      list.push({
+        label: 'Verkaufen',
+        button: free(),
+        run: () => this.play.browse(this.play.browsing ? null : 'stall'),
       })
     if (this.atPizzeria && free() !== 'B')
       list.push({
@@ -3775,14 +3817,23 @@ export class MapScene extends Scene {
 
   /** Does the player stand at the counter of the hut that sells hot cocoa? */
   private get atCocoaHut() {
-    const hut = this.map.cocoaHut,
-      { x, y } = this.man
+    return this.before(this.map.cocoaHut, 2.6)
+  }
+
+  /** Does the player stand at the stall of the farm? */
+  private get atStall() {
+    return this.before(this.map.stall, 4.5)
+  }
+
+  /** Does the player stand in front of a counter that reaches so many metres to each side? */
+  private before(counter: { x: number; y: number } | null, half: number) {
+    const { x, y } = this.man
     return (
-      !!hut &&
+      !!counter &&
       this.handsFree &&
-      Math.abs(x - hut.x) < 2.6 * M &&
-      y >= hut.y &&
-      y < hut.y + 2.2 * M
+      Math.abs(x - counter.x) < half * M &&
+      y >= counter.y &&
+      y < counter.y + 2.2 * M
     )
   }
 
@@ -4097,6 +4148,7 @@ export class MapScene extends Scene {
       press: (event) => void this.hud!.press(event),
       shop: this.play,
       cellar: this.cellar(),
+      yard: this.yard,
       station: this.timetable(),
       company: this.company(place),
       tell: (text) => (text ? this.hud!.help(text) : this.hud!.hideHelp()),
@@ -5074,6 +5126,7 @@ export class MapScene extends Scene {
     this.camping.close()
     this.brewing.close()
     this.campShown.clear()
+    this.patchShown.clear()
     this.snores.clear()
     this.jobShown.clear()
     this.jobButton?.remove()

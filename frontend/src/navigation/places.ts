@@ -47,6 +47,8 @@ const kindOf = (name: string): PlaceKind =>
 const THINGS: Record<string, [PlaceKind, string]> = {
   bus_stop: ['bus', 'Bushaltestelle'],
   farm_sign: ['farm', 'Milchhof'],
+  farm_stall: ['farm', 'Hofstand'],
+  patch_sign: ['farm', 'Dein Beet'],
   stork_nest: ['nest', 'Storchennest'],
   post_box: ['post', 'Briefkasten'],
 }
