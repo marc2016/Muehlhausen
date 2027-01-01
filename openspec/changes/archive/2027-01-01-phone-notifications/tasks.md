@@ -1,0 +1,4 @@
+- [x] 1. Notifications with list, topics and choices
+- [x] 2. The banner beside the button of the phone
+- [x] 3. Chat, friends, called vehicles, tasks and thalers tell of what is new
+- [x] 4. Tests, and a check on all phone sizes and at a computer

@@ -6,7 +6,6 @@ export const DISPLAYS = {
   place: ['clock', 'Ort und Uhrzeit'],
   way: ['pin', 'Wegweiser'],
   help: ['info', 'Hilfetexte'],
-  chat: ['chat', 'Neue Nachrichten'],
 } as const
 export type Display = keyof typeof DISPLAYS
 

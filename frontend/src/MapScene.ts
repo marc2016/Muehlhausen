@@ -57,6 +57,8 @@ import {
 } from './gear/effects'
 import { carrying, FEET, icon, tipOf } from './gear/look'
 import { copy, SHOWN } from './gear/panel'
+import { runApp } from './phone/apps'
+import { news } from './phone/news'
 import { addHandy } from './phone/quick'
 import { type Ball, Football, ME } from './football/football'
 import { ballItems } from './football/look'
@@ -994,29 +996,33 @@ export class MapScene extends Scene {
         {
           friends: () => this.friends?.circle() ?? { here: [], waiting: [] },
           load: async () => this.friends?.load(),
+          lead: (account) => this.friends?.lead(account),
         },
       ))
       this.online.onChat = (news) => chat.hear(news)
     }
     if (session.account) {
       this.names = new Names(document.getElementById('game')!)
-      this.friends = createFriends({
-        present: () => this.others.present(session.account?.id),
-        man: () => this.man,
-        where: (x, y) => this.whereabouts(x, y),
-        kind: (vehicle) =>
-          (this.fleet.vehicles[vehicle] ?? unpacked(vehicle, 0))?.kind,
-        lead: ({ account, name, x, y }) =>
-          this.navigation.start(
-            name,
-            { x, y },
-            () =>
-              this.others
-                .present(session.account?.id)
-                .find((one) => one.account === account) ?? null,
-          ),
-        join: (to) => this.join(to),
-      })
+      this.friends = createFriends(
+        {
+          present: () => this.others.present(session.account?.id),
+          man: () => this.man,
+          where: (x, y) => this.whereabouts(x, y),
+          kind: (vehicle) =>
+            (this.fleet.vehicles[vehicle] ?? unpacked(vehicle, 0))?.kind,
+          lead: ({ account, name, x, y }) =>
+            this.navigation.start(
+              name,
+              { x, y },
+              () =>
+                this.others
+                  .present(session.account?.id)
+                  .find((one) => one.account === account) ?? null,
+            ),
+          join: (to) => this.join(to),
+        },
+        () => this.chat?.write(),
+      )
     }
     if (wantsAdmin()) this.play.account()
     this.removeNotes = createNotes(
@@ -1464,6 +1470,23 @@ export class MapScene extends Scene {
         sound.effect('carDoor', 0.8)
       },
       say: (text) => play.say(text),
+      arrived: (text, name, vehicle, far) =>
+        news.add({
+          id: 'call:',
+          topic: 'calls',
+          text,
+          acts: far
+            ? [
+                {
+                  icon: 'pin',
+                  label: 'Hinführen',
+                  run: () => navigation.start(`Dein ${name}`, vehicle),
+                },
+              ]
+            : [],
+          open: () => runApp('calls'),
+        }),
+      over: () => news.withdraw('call:'),
       now: () => performance.now() / 1000,
       random: Math.random,
     })
