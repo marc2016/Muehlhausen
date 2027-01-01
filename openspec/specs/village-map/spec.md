@@ -467,7 +467,7 @@ Where a stream leads into or comes out of a pipe, a wall SHALL stand across the 
 - **THEN** the character stops in front of it
 
 ### Requirement: Signs stand beside the street
-Place name signs, street name signs, traffic signs, bus stops and traffic lights SHALL stand beside the street with their whole width, and neither in water nor on a way. Where there is room, their boards SHALL NOT hang over the street.
+Place name signs, street name signs, traffic signs, bus stops and traffic lights SHALL stand beside the street, and neither in water nor on a way. Where there is room, they SHALL stand there with their whole width, and their boards SHALL NOT hang over the street. Traffic signs SHALL stand at the edge of their street, behind the pavement if there is one, on the right-hand side for the traffic they are meant for, and SHALL NOT stand behind the fence of a garden.
 
 #### Scenario: Drive into the village
 - **WHEN** a player drives past a place name sign
@@ -476,6 +476,28 @@ Place name signs, street name signs, traffic signs, bus stops and traffic lights
 #### Scenario: Look at a junction
 - **WHEN** a player stands at a junction with a street name sign
 - **THEN** the post stands beside both streets
+
+#### Scenario: A street with gardens
+- **WHEN** a player walks along a street with a traffic sign
+- **THEN** the sign stands between the street and the gardens
+
+### Requirement: Traffic signs look like the real ones
+Traffic signs SHALL have the shape, the colours and the symbols of the German road traffic regulations. Figures and names on signs SHALL be readable and look the same in every browser.
+
+#### Scenario: Read the signs
+- **WHEN** a player looks at a warning sign, a speed limit, a stop sign or the sign of a bus stop
+- **THEN** they recognise the real German sign
+
+#### Scenario: Signs with small figures
+- **WHEN** a player looks at the sign of a home zone, of road works, of a zebra crossing, of children or of walkers
+- **THEN** arms, legs, wheels and stripes can be told apart
+
+### Requirement: Lamps and signs leave the pavement free
+Street lamps SHALL stand behind the pavement and not in its middle wherever there is room. A lamp or a sign SHALL stop a player only at its post.
+
+#### Scenario: Walk past a lamp
+- **WHEN** a player walks along a pavement with street lamps
+- **THEN** they pass each lamp without leaving the pavement
 
 ### Requirement: Snow comes and goes in winter
 
@@ -534,6 +556,17 @@ Whoever stands on foot at a street lamp with a poster SHALL be able to look at t
 #### Scenario: Walk on
 - **WHEN** the player presses a key to walk while a poster is shown
 - **THEN** the poster closes
+
+### Requirement: Posters announce feasts
+From two weeks before a feast until its end, every second street lamp with a poster SHALL announce it with its date. With each change of the posters, the announcement SHALL move to the other lamps. Seen large, it SHALL say when and where the feast is, and SHALL offer the way there.
+
+#### Scenario: Before a feast
+- **WHEN** a player looks at the poster of a feast and chooses "Hinführen"
+- **THEN** the navigation leads to the place of the feast
+
+#### Scenario: Three weeks before
+- **WHEN** the next feast is more than two weeks away
+- **THEN** no poster announces it
 
 ### Requirement: Industrial estate looks like one
 The map SHALL show the industrial estate south of the village with its halls, offices, yards and car parks where the aerial images have them. Halls SHALL show gates, docks or offices on their front, and the yards SHALL hold goods and vehicles of trade.
@@ -692,8 +725,12 @@ Grey cabinets and letterboxes SHALL stand beside the pavement, not on it.
 - **THEN** the whole width of the pavement is free
 
 ### Requirement: The island at the Bruchstraße has a tree and a mine cart
-On the island where the Bruchstraße meets the Heerener Straße there SHALL be a tree and a mine cart as a memorial, and no fence.
+On the island where the Bruchstraße meets the Heerener Straße there SHALL be a tree and, at the wide southern end, a mine cart as a memorial, and no fence. Each of the two SHALL stand in a bed whose plants change with the seasons. Between the beds a passage with its own paving SHALL lead across the island.
 
 #### Scenario: Come to the junction
 - **WHEN** a player reaches the island
-- **THEN** the tree and, south of it, the mine cart are to be seen
+- **THEN** the tree and, south of it, the mine cart are to be seen, each in a bed
+
+#### Scenario: Cross the street
+- **WHEN** a player crosses the island between the tree and the mine cart
+- **THEN** the way leads over red clinker, and no plant stands on it

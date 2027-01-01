@@ -428,6 +428,33 @@ const FOOD: Record<Food, Draw> = {
       R(g, x + 1, 0.5, 1, 1.5, '#cfe0ec')
     }
   },
+  bratwurst: (g) => {
+    R(g, 1, 9, 14, 4.5, '#dca860')
+    R(g, 2, 12.5, 12, 1.5, '#b8803c')
+    sausage(g, 0.5, 6, 15)
+    for (let x = 2; x < 14; x += 0.5)
+      R(g, x, 6.5 + Math.sin(x * 1.6), 0.5, 1, YELLOW)
+    R(g, 1, 9, 14, 1, '#f0cf98')
+  },
+  punch: (g) => {
+    R(g, 10.5, 7, 4, 1.5, '#2a4a7a')
+    R(g, 13, 7, 1.5, 5.5, '#2a4a7a')
+    R(g, 10.5, 11, 4, 1.5, '#2a4a7a')
+    R(g, 2, 5.5, 9, 9.5, '#3f6fb0')
+    R(g, 2, 5.5, 1.5, 9.5, '#7aa4dc')
+    for (const [x, y] of [
+      [4.5, 9],
+      [8, 8],
+      [6.5, 11.5],
+    ])
+      R(g, x, y, 1, 1, WHITE)
+    disc(g, 6.5, 5.5, 4.5, 1.8, '#8a2038')
+    disc(g, 8, 5, 1.6, 1, '#f0a030')
+    for (const x of [4.5, 8.5]) {
+      R(g, x, 2, 1, 1.5, '#cfe0ec')
+      R(g, x + 1, 0.5, 1, 1.5, '#cfe0ec')
+    }
+  },
   fries: (g) => {
     for (const [x, y] of [
       [3, 3],
@@ -503,6 +530,82 @@ const FOOD: Record<Food, Draw> = {
       [6, 8, '#c8a888'],
       [7.5, 10, '#f2e6d0'],
     ]),
+  gyros: (g) => {
+    for (let y = 4; y < 15; y += 0.5) {
+      const half = 6 - (y - 4) * 0.35
+      R(g, 7.5 - half, y, half * 2, 0.5, '#e0b070')
+      R(g, 7.5 - half, y, 1, 0.5, '#f4d8a0')
+    }
+    for (let i = 0; i < 7; i++)
+      disc(
+        g,
+        2.5 + i * 1.7,
+        4 + (i % 2),
+        1.3,
+        1.3,
+        i % 2 ? '#8a4a28' : '#b8703c',
+      )
+    R(g, 3, 1.5, 3, 2, GREEN)
+    R(g, 6.5, 1, 3, 2, RED)
+    R(g, 10, 2, 2.5, 2, WHITE)
+    R(g, 5, 10, 5, 5, WHITE)
+  },
+  souvlaki: (g) => {
+    line(g, 1, 14.5, 14.5, 1, 0.5, '#e8c890')
+    for (let i = 0; i < 5; i++) {
+      const x = 3.5 + i * 2.1,
+        y = 12 - i * 2.1
+      disc(g, x, y, 1.9, 1.9, i % 2 ? RED : '#8a4a28')
+      disc(g, x - 0.4, y - 0.5, 1, 1, i % 2 ? '#f08070' : '#b8703c')
+    }
+    R(g, 10, 11, 3.5, 3, '#ffe14a')
+  },
+  greekSalad: (g) => {
+    disc(g, 7.5, 7, 7, 3.5, GREEN)
+    for (const [x, y, c] of [
+      [3, 6, RED],
+      [9.5, 7.5, RED],
+      [6, 8.5, '#4a3a5a'],
+      [11.5, 5.5, '#4a3a5a'],
+      [4, 8, '#9ad070'],
+    ] as const)
+      R(g, x, y, 2, 1.5, c)
+    R(g, 5.5, 3.5, 5, 3, WHITE)
+    R(g, 5.5, 6, 5, 0.5, '#c9d2dc')
+    for (let y = 8.5; y < 14.5; y += 0.5) {
+      const half = 7 - (y - 8.5) * 0.7
+      R(g, 7.5 - half, y, half * 2, 0.5, y < 10 ? '#5a94d4' : '#2f6ab0')
+    }
+  },
+  tzatziki: (g) => {
+    disc(g, 6, 9, 6, 4.5, '#2f6ab0')
+    disc(g, 6, 7.5, 5.5, 3, WHITE)
+    R(g, 3, 7, 1.5, 0.5, GREEN)
+    R(g, 6, 6, 1.5, 0.5, GREEN)
+    R(g, 7, 8.5, 1.5, 0.5, GREEN)
+    disc(g, 12, 11, 3, 3.5, '#b8742e')
+    disc(g, 11.7, 10.5, 2.3, 2.8, '#f0cc88')
+  },
+  baklava: (g) => {
+    for (let y = 3; y < 9; y += 0.5) {
+      const half = 1 + (y - 3) * 1.1
+      R(g, 7.5 - half, y, half * 2, 0.5, '#dc9a38')
+      R(g, 7.5 - half, y, half, 0.5, '#f0b850')
+    }
+    for (let i = 0; i < 4; i++)
+      R(g, 0.9, 9 + i * 1.3, 13.2, 1.3, i % 2 ? '#8a4a28' : '#f0cc88')
+    R(g, 6, 5.5, 3, 1.5, '#7ab050')
+  },
+  frappe: (g) => {
+    line(g, 9, 8, 11.5, 0, 1, RED)
+    for (let y = 3; y < 15; y += 0.5) {
+      const half = 4.5 - (y - 3) * 0.12
+      R(g, 7 - half, y, half * 2, 0.5, y < 6 ? '#f4e6cc' : '#8a5230')
+      R(g, 7 - half, y, 1, 0.5, y < 6 ? WHITE : '#c98f58')
+    }
+    R(g, 5, 8, 2.5, 2.5, '#b88458')
+    R(g, 8, 10, 2, 2, '#b88458')
+  },
 }
 /** A pizza from above, a little flat, with something on it. */
 function pizza(g: Ctx, on: [x: number, y: number, colour: string][]) {

@@ -1,4 +1,5 @@
 import { ofYear, type SeasonName } from '../map/art'
+import { FEAST_TUNES, type FeastTune } from '../feasts/tunes'
 import { TUNES } from './pieces'
 import { type Note, notesOf, type TimeOfDay } from './tunes'
 
@@ -7,6 +8,8 @@ const AHEAD = 0.6
 /** Seconds of silence before the first piece, and between two pieces. */
 const FIRST = 1.5
 const PAUSE = 25
+/** At a feast they hardly stop. */
+const BREATH = 3
 /** When the time of day or the season changes, the piece fades away in so many seconds. */
 const FADE = 4
 /** A piece is heard at least so many seconds, also where a day lasts only minutes. */
@@ -135,22 +138,28 @@ export class Music {
   }
 
   /** Call it several times a second. */
-  update(season: SeasonName, time: TimeOfDay) {
+  update(season: SeasonName, time: TimeOfDay, feast: FeastTune | null = null) {
     const now = this.ctx.currentTime,
-      name = `${ofYear(season)} ${time}`
+      name = feast ?? `${ofYear(season)} ${time}`
     let { piece } = this
     if (!piece || now > piece.until) {
-      const { notes, long } = notesOf(TUNES[ofYear(season)][time]),
+      const { notes, long } = notesOf(
+          feast ? FEAST_TUNES[feast] : TUNES[ofYear(season)][time],
+        ),
         start = now + (piece ? 0 : FIRST) + 0.1,
         out = this.ctx.createGain()
       piece?.out.disconnect()
       out.connect(this.to)
-      const until = start + long + PAUSE
+      const until = start + long + (feast ? BREATH : PAUSE)
       piece = this.piece = { name, notes, start, until, out, fading: false }
       this.next = 0
     }
     const { notes, start, out } = piece
-    if (name !== piece.name && !piece.fading && now > start + LEAST) {
+    if (
+      name !== piece.name &&
+      !piece.fading &&
+      (now > start + LEAST || feast || piece.name in FEAST_TUNES)
+    ) {
       piece.fading = true
       // In the pause after a piece there is nothing left to fade.
       piece.until = Math.min(piece.until, now + FADE + 1)

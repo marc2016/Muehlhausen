@@ -1,10 +1,12 @@
 import { breweryFront } from './breweryArt'
 import { pubFront } from './pubArt'
+import { tavernaFront } from './tavernaArt'
 import type { Use } from './interior'
 import { below, deck, pillar, type Span, spans } from './viaduct'
 import { type Seat, seatsOf } from './bench'
 import { type PlaySeat, playSeats } from './playing'
 import { covers, type Place, seatsAt } from '../camp/camp'
+import type { Rect } from '../feasts/sites'
 import { grow, hedge, type Piece } from './hedges'
 import {
   build,
@@ -20,6 +22,13 @@ import type { Stage } from '../marks/marks'
 import type { Lamp } from './darkness'
 import { isPine, treeAt } from './flora'
 import { Gardens } from './garden'
+import {
+  CLINKER,
+  clinkerAt,
+  type Island,
+  onIsland,
+  SNOWY_CLINKER,
+} from './islands'
 import { DECOR, SMALL } from './decor'
 import {
   type Chain,
@@ -86,7 +95,6 @@ import {
   goalCorners,
   goalFrame,
   PROPS,
-  SIGNS,
   streetSign,
   summit,
   directionSign,
@@ -105,7 +113,15 @@ import {
   stationHouse,
   stationSign,
 } from './station'
-import { posterPlaces, postersIn, readable, withPoster } from './posters'
+import {
+  type Notice,
+  posterPlaces,
+  postersIn,
+  readable,
+  withPoster,
+} from './posters'
+import { fineSign, fineSigns } from './finesigns'
+import { SIGNS } from './signs'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 import { YARD } from './yards'
 import { isMovable } from '../vehicles/wares'
@@ -317,9 +333,13 @@ export interface World {
   edged?: Point[][]
   /** Streets with pavements of asphalt: metres from the middle to their outer edge, and the line. */
   tarred?: [number, Point[]][]
+  /** Traffic islands with beds and a passage between them. */
+  islands?: Island[]
   /** White lines: from, to, half the width, and the length of a dash or 0. */
   marks?: [number, number, number, number, number, number][]
   streets: Record<string, Point[][]>
+  /** Streets that are driven only from their first point to their last. */
+  oneWays?: Point[][]
   /** Buildings with a name, such as the fire station; the point is below their front. */
   places: { name: string; x: number; y: number }[]
   zebras: number[][]
@@ -374,6 +394,23 @@ type Placed =
 type Rail = [ax: number, ay: number, bx: number, by: number]
 /** So far from its line the side of a bridge stops everyone, in units. */
 const THICK = 2
+/** Lamps and signs: one gets past them where a whole square metre would close the pavement. */
+const THIN = new Set([
+  'street_lamp',
+  'street_sign',
+  'direction_sign',
+  'hydrant_sign',
+  'traffic_light',
+  'delineator',
+  'wooden_pole',
+  ...Object.keys(SIGNS),
+  ...fineSigns,
+])
+/**
+ * What a post stops around its foot, in units. Not less, as people on their way look
+ * for obstacles only every seven units or so.
+ */
+const POST = { half: 3.3, up: 5, down: 2.1 }
 /** So much of the water the northern bank hides, in units. */
 const BANK = 3.5
 /** So far beside a footbridge one does not fall into the water yet, in units. */
@@ -502,6 +539,8 @@ export class GameMap {
   /** So far below the view a building may stand and still reach into it, in units. */
   private deepest = 400
   /** Square metres that cannot be entered. */
+  /** Lamps and signs by the square metres they reach into. */
+  private readonly posts = new Map<number, Point[]>()
   private readonly solids = new Set<number>()
   /** Frames around the lakes, in units. */
   private readonly lakes: number[][]
@@ -516,11 +555,17 @@ export class GameMap {
   /** What is to hang there as soon as nobody looks. */
   private postersDue?: Map<string, string>
   private posterRound = 0
+  /** The dates of the feasts on their posters. */
+  private readonly dates = new Map<string, string>()
+  /** The feast that is announced now. */
+  private notice?: Notice
   private posterPlaces?: readonly Point[]
   /** Does something stand here that forklifts move? */
   cargo?: (x: number, y: number) => boolean
   /** Where one can sit; camps bring more seats. */
   seats: readonly Seat[]
+  private stalls: readonly Rect[] = []
+  private feastSeats: readonly Seat[] = []
   private readonly benches: readonly Seat[]
   /** Those on swings and the like */
   readonly playing: readonly PlaySeat[]
@@ -670,6 +715,9 @@ export class GameMap {
           barrels: [2.6, 1],
           barrel_table: [0.8, 0.7],
           beer_table: [2.1, 1.6],
+          taverna_table: [2.1, 1.2],
+          taverna_parasol: [2.1, 1.2],
+          taverna_olive: [0.8, 0.8],
           shop_board: [0.8, 0.6],
           feed_silo: [1.4, 1.4],
           calf_hutch: [1, 1.2],
@@ -712,7 +760,8 @@ export class GameMap {
           fallen_tree_down: [0.9, 9],
           pizza_table: [2, 1],
         }[t[0]]) || [0.3, 0.6]
-      if (
+      if (THIN.has(t[0])) this.addPost(t[1] * M, t[2] * M)
+      else if (
         ![
           'reeds',
           'bush',
@@ -902,6 +951,12 @@ export class GameMap {
       const r = half * M
       return GameMap.along(this.near([line], x, y, 0, 0, r), x, y)[0] < r
     })
+  }
+  /** Does a bed or its passage lie here, on a traffic island? */
+  planted(x: number, y: number) {
+    return (this.world.islands ?? []).some(
+      (island) => onIsland(island, x, y, this.paved(x, y)) !== null,
+    )
   }
   height(x: number, y: number) {
     // Metres above the sea; one value every four metres.
@@ -1213,7 +1268,17 @@ export class GameMap {
       ),
       sl = list(win ? ['#d6e0ec', '#e6eef7', '#b3c0d2'] : SLABS),
       tar = list(TAR),
-      kerb = list(win ? ['#eef4fb', '#9fb0c6'] : ['#d5d1c7', '#8b877f'])
+      kerb = list(win ? ['#eef4fb', '#9fb0c6'] : ['#d5d1c7', '#8b877f']),
+      clinker = list(win ? SNOWY_CLINKER : CLINKER),
+      islands = (this.world.islands ?? []).filter(({ box }) =>
+        meets(
+          [box[0] * M, box[1] * M, box[2] * M, box[3] * M],
+          ox,
+          oy,
+          ox + span,
+          oy + span,
+        ),
+      )
     const co = list(
       win
         ? ['#dbe4ee', '#e9f0f7', '#b9c6d6', '#c9b783', '#ccd7e4']
@@ -1538,6 +1603,21 @@ export class GameMap {
                     ? sl[0]
                     : kerb[0]
         }
+        if (!k)
+          for (const island of islands) {
+            const part = onIsland(island, x, y, r),
+              crumb = hash(X >> 1, Y >> 1, 139)
+            if (part === 'bed')
+              k = win
+                ? crumb < 0.12
+                  ? soil[1]
+                  : G[crumb > 0.6 ? 3 : 1]
+                : r < 3.2 || crumb < 0.16
+                  ? soil[2]
+                  : soil[crumb > 0.86 ? 1 : 0]
+            else if (part === 'edging') k = clinker[X % 8 === 0 ? 0 : 4]
+            else if (part) k = clinker[clinkerAt(X, Y)]
+          }
         if (
           !k &&
           e < 0 &&
@@ -2166,7 +2246,6 @@ export class GameMap {
             'bush',
             'street_lamp',
             'waste_basket',
-            'bus_stop',
             'delineator',
             'hydrant_sign',
             'street_sign',
@@ -2180,6 +2259,7 @@ export class GameMap {
             'fire_bowl',
             ...SMALL,
             ...Object.keys(SIGNS),
+            ...fineSigns,
             ...Object.keys(STATION),
             'station_sign',
           ].includes(o.t[0])
@@ -2455,15 +2535,17 @@ export class GameMap {
   }
   /** The poster on the street lamp at this place, if it carries one. */
   posterAt(x: number, y: number): string | undefined {
-    this.posters ??= this.hang(this.posterRound)
+    this.posters ??= this.hung()
     return this.posters.get(`${x},${y}`)
   }
-  private hang(round: number) {
-    const school = this.world.buildings.find((b) => b.look === 'school')
+  private hung() {
+    const { season, postered, posterRound, notice } = this,
+      school = this.world.buildings.find((b) => b.look === 'school')
     return postersIn(
-      this.season,
-      this.postered,
-      round,
+      season,
+      postered,
+      posterRound,
+      notice?.name,
       school && [school.x, school.y],
     )
   }
@@ -2477,11 +2559,18 @@ export class GameMap {
       name = at && this.posterAt(...at)
     return at && name ? { name, x: at[0], y: at[1] } : undefined
   }
-  /** Hangs up the posters of a round, each of them only once nobody sees its lamp. */
-  turnPosters(round: number, seen: (x: number, y: number) => boolean) {
-    if (round !== this.posterRound) {
+  /** Hangs up the posters of a round and of a feast, each of them only once nobody sees its lamp. */
+  turnPosters(
+    round: number,
+    seen: (x: number, y: number) => boolean,
+    notice?: Notice,
+  ) {
+    if (round !== this.posterRound || notice?.name !== this.notice?.name) {
       this.posterRound = round
-      if (this.posters) this.postersDue = this.hang(round)
+      // The date of the last one is still needed where its poster hangs.
+      this.dates.set(notice?.name ?? '', notice?.date ?? '')
+      this.notice = notice
+      if (this.posters) this.postersDue = this.hung()
     }
     const due = this.postersDue
     if (!due || !this.posters) return
@@ -2500,7 +2589,10 @@ export class GameMap {
   }
   /** Does a house, a fence or another thing of the map stand at this place? */
   built(x: number, y: number) {
-    return this.solids.has(Math.floor(y / M) * this.W + Math.floor(x / M))
+    return (
+      this.solids.has(Math.floor(y / M) * this.W + Math.floor(x / M)) ||
+      this.atPost(x, y)
+    )
   }
   /** Tells for places in a part of the map whether they are on the railway. */
   /** Is this place on the railway? For single places, quicker than `railsNear`. */
@@ -2716,7 +2808,9 @@ export class GameMap {
       if (performance.now() > this.until)
         return { ...LATE, c: (NOTHING ??= raw(0, 0)[0]) } as unknown as T
       const whole = make(),
-        small = { ...whole, c: reduce(whole.c, this.coarse) }
+        // Some pictures have finer pixels than the others.
+        fine = whole.c.width / (whole.c.w * 2) || 1,
+        small = { ...whole, c: reduce(whole.c, this.coarse * fine) }
       this.small.set(name, small)
       if (this.small.size > 3000)
         this.small.delete(this.small.keys().next().value!)
@@ -2818,7 +2912,8 @@ export class GameMap {
       }
       const c = house(b, i, this.season, this.advent, this.litHouses)
       // The wall begins behind the edge of the roof.
-      return b.pub ? pubFront(c, 5 + doorsOf(b)[0]) : c
+      if (!b.pub) return c
+      return (b.pub === 2 ? tavernaFront : pubFront)(c, 5 + doorsOf(b)[0])
     })
   }
   /** What a house would look like with other walls. */
@@ -2975,6 +3070,7 @@ export class GameMap {
         put(q, c, 0, 0)
         return { c: outline(d), dx: w / 2 + 1 }
       })
+    if (fineSigns.includes(kind)) return this.sprite(kind, () => fineSign(kind))
     const draw =
       PROPS[kind] || SIGNS[kind] || FARM[kind] || DECOR[kind] || STATION[kind]
     if (draw)
@@ -3000,6 +3096,7 @@ export class GameMap {
             poster,
             sn,
             this.advent ? festiveLamp : undefined,
+            this.dates.get(poster),
           )
         return this.advent ? festiveLamp(c) : { c, dx: 6 }
       })
@@ -3013,19 +3110,6 @@ export class GameMap {
         R(g, 2, 0, 2, 16, '#4a2a18')
         R(g, 26, 0, 2, 16, '#4a2a18')
         return { c: outline(c), dx: 16 }
-      }
-      if (kind === 'bus_stop') {
-        const [c, g] = mk(15, 40)
-        R(g, 6, 13, 3, 27, '#9aa0a8')
-        disc(g, 7, 7, 7, 7, '#2f7d3c')
-        disc(g, 7, 7, 5, 5, '#ffd21f')
-        R(g, 5, 4, 1, 7, '#2f7d3c')
-        R(g, 9, 4, 1, 7, '#2f7d3c')
-        R(g, 6, 7, 3, 1, '#2f7d3c')
-        R(g, 2, 17, 11, 9, '#fff8e6')
-        R(g, 3, 19, 9, 1, '#8a8f98')
-        R(g, 3, 22, 7, 1, '#8a8f98')
-        return { c: outline(c, '#1c2230'), dx: 8 }
       }
       if (kind === 'information') {
         const [c, g] = mk(26, 26)
@@ -3260,7 +3344,37 @@ export class GameMap {
   /** The tents, tables and logs of these camps stand in the way, and on the logs one can sit. */
   setCamps(camps: readonly (Place & { keg?: true })[]) {
     this.camps = camps
-    this.seats = [...this.benches, ...camps.flatMap(seatsAt)]
+    this.seat()
+  }
+  /** What stands at a feast: where nobody can walk, and where one can sit. */
+  setStands(solid: readonly Rect[], seats: readonly Seat[]) {
+    this.stalls = solid
+    this.feastSeats = seats
+    this.seat()
+  }
+  private seat() {
+    this.seats = [
+      ...this.benches,
+      ...this.camps.flatMap(seatsAt),
+      ...this.feastSeats,
+    ]
+  }
+  private addPost(x: number, y: number) {
+    for (const j of [y - POST.up, y + POST.down])
+      for (const i of [x - POST.half, x + POST.half]) {
+        const key = Math.floor(j / M) * this.W + Math.floor(i / M),
+          there = this.posts.get(key) ?? []
+        if (!there.some(([a, b]) => a === x && b === y))
+          this.posts.set(key, [...there, [x, y]])
+      }
+  }
+  /** Does a post stand here that is thinner than a square metre? */
+  private atPost(x: number, y: number) {
+    const near = this.posts.get(Math.floor(y / M) * this.W + Math.floor(x / M))
+    return !!near?.some(
+      ([a, b]) =>
+        Math.abs(x - a) < POST.half && y > b - POST.up && y < b + POST.down,
+    )
   }
   private addRail(rail: Rail) {
     const [ax, ay, bx, by] = rail,
@@ -3374,7 +3488,12 @@ export class GameMap {
       this.rails
         .get(j * this.W + i)
         ?.some((rail) => distanceTo(rail, x, y) < THICK) ||
+      this.atPost(x, y) ||
       this.camps.some((camp) => covers(camp, x, y)) ||
+      this.stalls.some(
+        ({ left, top, right, bottom }) =>
+          x >= left && x <= right && y >= top && y <= bottom,
+      ) ||
       this.cargo?.(x, y)
     )
       return true

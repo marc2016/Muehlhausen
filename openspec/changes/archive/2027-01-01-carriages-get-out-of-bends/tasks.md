@@ -1,0 +1,3 @@
+- [x] 1. Repeat the fault with fixed numbers and find what the carriage waits for
+- [x] 2. Let it get away
+- [x] 3. Give the test its own numbers for the whole village

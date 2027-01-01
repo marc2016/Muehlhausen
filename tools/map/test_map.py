@@ -15,7 +15,7 @@ import estate
 import school
 from area import HEIGHT, VILLAGE, WIDTH
 from area_west import GROWN
-from signs import SIGNS, size_of
+from signs import GARDEN, LOOSE, SIGNS, size_of
 
 
 def digest():
@@ -88,6 +88,16 @@ class MapTest(unittest.TestCase):
         for animal in plan["animals"]:
             self.assertIn(animal, world["animals"])
         self.assertGreater(sum("solar" in b for b in world["buildings"] if b["x"] < 0), 90)
+
+    def test_tables_of_the_restaurant_leave_the_pavement_free(self):
+        whole = self.map["whole"]
+        things = [t for t in whole["world"]["things"] if t[0].startswith("taverna_")]
+        self.assertGreater(len([t for t in things if t[0] != "taverna_olive"]), 2)
+        street = [build_map.G["sidewalk"], *build_map.ROAD]
+        for kind, x, y in things:
+            # With the chairs, and a step behind them
+            around = self.map["west"]["ground"][int(y - 2):int(y + 1.3), int(x + GROWN - 2.5):int(x + GROWN + 2.5)]
+            self.assertFalse(np.isin(around, street).any(), (kind, x, y))
 
     def test_power_lines_hang_on_their_masts(self):
         world = self.map["whole"]["world"]
@@ -232,19 +242,46 @@ class MapTest(unittest.TestCase):
             for name in names:
                 self.assertLess(min(LineString(l).distance(Point(x, y)) for l in streets[name] if len(l) > 1), 25, name)
 
-    def test_signs_stand_beside_the_street_with_their_whole_width(self):
+    def test_signs_stand_beside_the_street(self):
         world, edges = self.map["world"], self.map["edges"]
         signs = [t for t in world["things"] + world["works"] if t[0] in SIGNS]
         self.assertGreater(len(signs), 150)
-        over = 0
+        over = narrow = 0
         for t in signs:
             w, h = size_of(t)
             row = [int(x) for x in np.arange(t[1] - w / 2, t[1] + w / 2, 0.25)] + [int(t[1] + w / 2)]
-            foot = edges[int(t[2] - 0.1), row]
-            self.assertGreater(foot[:, 1:].min(), 118, t)  # 128 is the edge of the street, 20 are a metre.
-            self.assertGreater(foot[:, 0].min(), 118, t)  # Nor in the water
+            y = int(t[2] - 0.1)
+            self.assertGreater(edges[y, int(t[1]), 1:].min(), 118, t)  # 128 is the edge of the street, 20 are a metre.
+            self.assertGreater(edges[y, row, 0].min(), 118, t)  # Nor in the water
+            narrow += edges[y, row, 1:].min() <= 118
             over += t[0] != "bus_stop" and (edges[int(t[2] - h / 2), row, 1] < 118).any()
+        self.assertLess(narrow, 8)  # Where there is no room for the whole width, the post stands beside the street.
         self.assertLess(over, 12)  # At some junctions there is no room for the board.
+
+    def test_lamps_and_traffic_signs_stand_behind_the_pavement(self):
+        world, edges, slabs = self.map["world"], self.map["edges"], part("walks.png").astype(int)
+        for kinds, allowed in ((("street_lamp",), 6), ([k for k in SIGNS if k not in LOOSE and k not in ("street_sign", "direction_sign")], 6)):
+            posts = [t for t in world["things"] if t[0] in kinds]
+            self.assertGreater(len(posts), 90)
+            inside = [t for t in posts if slabs[int(t[2]), int(t[1])] < 118 and edges[int(t[2]), int(t[1]), 1] > 128]
+            self.assertLessEqual(len(inside), allowed, inside)
+            far = [t for t in posts if edges[int(t[2]), int(t[1]), 1:].min() > 128 + 20 * 4.5]
+            self.assertLessEqual(len(far), allowed, far)
+
+    def test_signs_do_not_stand_in_gardens(self):
+        world = self.map["world"]
+        warns = [t for t in world["things"] if t[0] == "right_first"]
+        self.assertLess(min(math.dist(t[1:3], (692, 561)) for t in warns), 2)  # Heerener Straße, where the owner saw one in a garden
+        streets = [LineString(line) for lines in world["streets"].values() for line in lines if len(line) > 1]
+        gardens = [LineString(line) for kind, line in world["barriers"] if kind in GARDEN]
+        lost = []
+        for t in world["things"]:
+            if t[0] in ("give_way", "priority", "zone30", "right_first", "walkers", "children", "limit30", "limit50", "limit70", "stop_sign"):
+                at = Point(t[1], t[2] - 0.3)
+                line = min(streets, key=at.distance)
+                way = LineString([at, line.interpolate(line.project(at))])
+                lost += [t for g in gardens if g.crosses(way)]
+        self.assertEqual([], lost)
 
     def test_doors_are_free_and_have_a_path(self):
         world, taken = self.map["world"], self.map["taken"]
@@ -420,7 +457,13 @@ class MapTest(unittest.TestCase):
     def test_the_mine_cart_stands_beside_the_tree_on_the_island(self):
         world = self.map["world"]
         (cart,) = [t for t in world["things"] if t[0] == "mine_cart"]
-        self.assertTrue(any(t[0] == "tree" and math.dist(t[1:3], cart[1:3]) < 8 for t in world["things"]))
+        (island,) = world["islands"]
+        (x0, y0, x1, y1), (north, south) = island["box"], island["passage"]
+        on = [t for t in world["things"] if x0 < t[1] < x1 and y0 < t[2] < y1]
+        self.assertEqual([t[0] for t in on], ["tree", "mine_cart"])
+        # The passage leads between them.
+        self.assertLess(on[0][2], north)
+        self.assertGreater(cart[2], south)
         self.assertFalse(any(LineString(line).distance(Point(cart[1:3])) < 3 for _, line in world["barriers"]))
 
     def test_muehlenbach_is_a_stream_with_old_willows(self):

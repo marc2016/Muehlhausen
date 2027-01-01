@@ -1,6 +1,7 @@
 import { type Ctx, disc, hash, line, R, type SeasonName } from './art'
 import { label } from './houses'
 import { PLAY } from './playground'
+import { POEM_BOARD } from './poemBoard'
 import { POWER } from './power'
 import { type Big, edged } from './works'
 
@@ -351,6 +352,7 @@ const tinted = Object.entries(TINTS).flatMap(
 export const YARD: Record<string, YardThing> = {
   ...PLAY,
   ...POWER,
+  ...POEM_BOARD,
   ...Object.fromEntries(tinted),
   /** Two containers high and three deep */
   container_stack: {

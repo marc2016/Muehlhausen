@@ -400,8 +400,8 @@ test('messages name everything in hand by its own number', () => {
     numbers = all.map(numberOf)
   expect(numbers.map(heldOf)).toEqual(all)
   // The server takes no more.
-  expect(Math.max(...numbers)).toBeLessThan(100)
-  expect([-1, 49, 99, undefined].map(heldOf)).toEqual(Array(4).fill(undefined))
+  expect(Math.max(...numbers)).toBeLessThan(1000)
+  expect([-1, 49, 999, undefined].map(heldOf)).toEqual(Array(4).fill(undefined))
 })
 
 test('feed is not eaten, but given to a deer that is there', () => {

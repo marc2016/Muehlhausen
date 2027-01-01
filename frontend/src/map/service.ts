@@ -35,6 +35,9 @@ const STAND = 9
 const HALF = 15
 /** A sweeper drives up to so much further to the right than the round leads. */
 export const KERB = 6
+/** They drive around a hole in the street with so much room, and swing out so early. */
+const BESIDE = 4
+const SWING = 90
 /** So far ahead everyone but the player gets out of the way. */
 const AHEAD = 16
 /** The yellow lights take turns after so many seconds. */
@@ -168,6 +171,8 @@ export class Service {
   readonly vehicles: Vehicle[]
   private time = 0
   private player: Part | null = null
+  /** Open holes in the streets. */
+  holes: readonly Car[] = []
   private readonly pictures = new Map<string, Picture>()
 
   /** Two crews can share a `round`; then they never meet on the same lane. */
@@ -308,15 +313,38 @@ export class Service {
 
   /** Where a vehicle is at this moment. */
   private where(i: number): Spot {
-    const spot = this.round.at(this.phase(i))
-    if (!this.crew.kerb) return spot
-    const right = Math.max(
-      0,
-      Math.min(KERB, -this.map.edge(1, spot.x, spot.y) - HALF),
-    )
+    const spot = this.round.at(this.phase(i)),
+      right = this.around(
+        spot,
+        this.crew.kerb
+          ? Math.max(
+              0,
+              Math.min(KERB, -this.map.edge(1, spot.x, spot.y) - HALF),
+            )
+          : 0,
+      )
+    if (!right) return spot
     spot.x -= Math.sin(spot.angle) * right
     spot.y += Math.cos(spot.angle) * right
     return spot
+  }
+
+  /** How far to the right it drives, if it would be `right` without the holes. */
+  private around({ x, y, angle }: Spot, right: number) {
+    const c = Math.cos(angle),
+      s = Math.sin(angle)
+    let out = right
+    for (const hole of this.holes) {
+      const along = Math.abs((hole.x - x) * c + (hole.y - y) * s),
+        across = (hole.y - y) * c - (hole.x - x) * s,
+        room = HALF + hole.size.length / 2 + BESIDE
+      if (along > SWING + 60 || Math.abs(across - right) > room) continue
+      // Towards the middle of the street, where the hole is not.
+      const t = Math.min(1, Math.max(0, (SWING + 60 - along) / SWING)),
+        part = t * t * (3 - 2 * t)
+      out = Math.min(out, right + (across - room - right) * part)
+    }
+    return out
   }
 
   /** What can be heard of the vehicles. */

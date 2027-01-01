@@ -40,6 +40,14 @@ describe('Pub', () => {
     expect(points.some(([x, y]) => cellar.onStairs(x, y - 3))).toBe(true)
   })
 
+  it('is a restaurant in Uelzen, without stairs', () => {
+    const greek = new Pub(0, true),
+      points = walked(greek, greek.door!, greek.h - 4)
+    expect(points.some(([x, y]) => greek.reach(x, y) === 'bar')).toBe(true)
+    expect(points.some(([x, y]) => greek.onStairs(x, y - 3))).toBe(false)
+    expect(points.some(([x, y]) => x > 100 && x < 190 && y < 40)).toBe(false)
+  })
+
   it('has a way out on the ground floor only', () => {
     expect(ground.blocked(ground.door!, ground.h + 2)).toBe(false)
     expect(cellar.door).toBeNull()
