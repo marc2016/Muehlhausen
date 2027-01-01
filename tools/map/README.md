@@ -112,6 +112,9 @@ The stations are drawn by hand in `source/station.json` and
 of its own, `forecourt`, which also lies in the garage, as that is seen through the gate. The west of the yard is the way
 out for the fire engine; feasts use the east.
 
+`machine_shed.py` turns the barn on the farm at the Mühlhauser Berg into one with open bays, from
+`source/machine_shed.json`. Its floor is a ground of its own, `barn`.
+
 ## The kindergarten and the parish hall
 
 `kindergarten.py` gives both their look and lays their gardens from `source/kindergarten.json`: what is paved, the sand, the

@@ -25,7 +25,7 @@ The map SHALL show where the ground rises and falls, and the player SHALL be abl
 
 #### Scenario: Go up to the Hellweg
 - **WHEN** a player goes from the middle of the village to the south
-- **THEN** banks and light show the slope and the displayed height rises
+- **THEN** light and shade show the slope and the displayed height rises
 
 ### Requirement: Source is credited
 Wherever the map is shown, the game SHALL show "© OpenStreetMap contributors" with a link to the licence.
@@ -215,11 +215,15 @@ A turning circle SHALL be round, with a planted island in the middle that a car 
 - **THEN** the player can drive around an island with bushes
 
 ### Requirement: Hills are recognisable
-Slopes SHALL be shown by banks and by light and shade, on meadows and fields and on the mini map, and SHALL NOT block the way.
+Slopes SHALL be shown by soft light and shade, on meadows and fields and on the mini map, and SHALL NOT block the way. No lines, steps or banks SHALL be drawn across them.
 
 #### Scenario: Walk up the Mühlhauser Berg
 - **WHEN** a player walks up the slope of the Mühlhauser Berg
-- **THEN** the player crosses one bank after another, and a board at the top shows the name and the height of the hill
+- **THEN** the ground is lit by its slope, and a board at the top shows the name and the height of the hill
+
+#### Scenario: Look at a field on a slope
+- **WHEN** a player looks at a field on a slope
+- **THEN** only its plants, its furrows and the tracks of farm machines show on it, and no lines for the height
 
 ### Requirement: Hedges look grown
 A hedge SHALL look like one plant from end to end, without lines between its pieces, and with an uneven top. Hedges in different places SHALL be of different kinds, and each kind SHALL suit the season.

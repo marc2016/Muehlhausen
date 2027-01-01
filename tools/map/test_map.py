@@ -14,6 +14,7 @@ import build_map
 import estate
 import firehouse
 import kindergarten
+import machine_shed
 import school
 from area import HEIGHT, VILLAGE, WIDTH
 from area_west import GROWN
@@ -196,6 +197,20 @@ class MapTest(unittest.TestCase):
         way = LineString([(132, 769), (147.5, 769), (147.5, 766.5)])
         self.assertEqual([], [t for t in world["things"] if way.distance(Point(t[1:3])) < 0.9])
         self.assertEqual([], [kind for kind, line in world["barriers"] if kind != "pencils" and garden.buffer(-0.5).intersects(LineString(line))])
+
+    def test_machine_shed_is_free_in_front(self):
+        whole = self.map["whole"]
+        world = whole["world"]
+        plan = machine_shed.read()
+        [b] = [b for b in world["buildings"] if b.get("look") == "shed"]
+        self.assertEqual(b, world["buildings"][plan["building"]["number"]])
+        self.assertTrue(b["x"] <= 1014 <= b["x"] + b["w"] and b["y"] <= 267 <= b["y"] + b["h"])
+        left, top, right, bottom = plan["floor"]
+        self.assertTrue(b["x"] < left and right <= b["x"] + b["w"] and b["y"] < top and bottom == b["y"] + b["h"])
+        way = shapely.box(left, bottom, right, bottom + 9)
+        self.assertEqual([], [t for t in world["things"] if way.contains(Point(t[1:3]))])
+        self.assertEqual([], [line for _, line in world["barriers"] if LineString(line).intersects(way)])
+        self.assertEqual(build_map.LAND.index("barn"), whole["land"][541, (GROWN + 1020) * 2])
 
     def test_committed_map_is_up_to_date(self):
         self.assertEqual(self.committed, digest())
