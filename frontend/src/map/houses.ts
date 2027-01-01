@@ -5,6 +5,7 @@ import { TERRACE } from './tavernaArt'
 import { bakeryFront, crates, pavementBoard, shopFront } from './shop'
 import type { Building, Goal } from './map'
 import { type Chain, chain, chainOf, garland, windowLights } from './festive'
+import { climber, icicles, skis, sledge, star, winterWreath } from './winterArt'
 import {
   raw,
   mk,
@@ -18,6 +19,8 @@ import {
   rgb,
   line,
   bulb,
+  wintry,
+  type Canvas,
   disc,
   outline,
   SEASONS,
@@ -377,6 +380,11 @@ export function festiveGlow(b: Building, id: number): Glow[] {
   const doors = doorsOf(b)
   if (on.garland)
     for (const at of doors) out.push({ at, up: 14, size: 24, strength: 0.8 })
+  const { climber: climbs, star: shines } = leaning(b, id)
+  if (climbs !== undefined)
+    out.push({ at: climbs, up: 16, size: 24, strength: 0.8 })
+  if (shines !== undefined)
+    out.push({ at: shines, up: 14, size: 30, strength: 1 })
   return out
 }
 /** What this house wears at Christmas. */
@@ -392,6 +400,49 @@ function festiveOn(b: Building, id: number) {
     garland: front && r(84) < 0.4,
     wreath: front && r(81) < 0.8,
   }
+}
+type Leaning = 'sledge' | 'skis' | 'climber' | 'star'
+/** How much wall each of them needs, and on how many of the houses it is wanted. */
+const LEANING: [name: Leaning, wide: number, share: number][] = [
+  ['sledge', 14, 0.16],
+  ['skis', 16, 0.14],
+  ['climber', 14, 0.16],
+  ['star', 15, 0.25],
+]
+/**
+ * What leans or hangs at the wall of the ground floor between doors and windows:
+ * sledges and skis all winter, a doll of Father Christmas and a star at Christmas.
+ * Gives the middle of each, from the left of the wall.
+ */
+export function leaning(
+  b: Building,
+  id: number,
+): Partial<Record<Leaning, number>> {
+  const out: Partial<Record<Leaning, number>> = {}
+  if (b.back || b.shop || b.wing || b.pub || b.pizzeria || b.look) return out
+  const w = b.w * 8,
+    shut = [
+      ...windowsOf(b, id)
+        .filter(({ f }) => f === 0)
+        .map(({ x, wide }) => [x - wide / 2 - 2, x + wide / 2 + 2]),
+      // Beside the door is the letter box.
+      ...doorsOf(b).map((x) => [x - 11, x + 17]),
+      [w - 3, w],
+    ].sort((one, other) => one[0] - other[0])
+  let from = 5
+  const free: [number, number][] = []
+  for (const [left, right] of shut) {
+    if (left > from) free.push([from, left])
+    from = Math.max(from, right)
+  }
+  for (const [i, [name, wide, share]] of LEANING.entries()) {
+    if (hash(id, i, 541) >= share) continue
+    const room = free.find(([left, right]) => right - left >= wide)
+    if (!room) continue
+    out[name] = Math.round(room[0] + wide / 2)
+    room[0] += wide + 1
+  }
+  return out
 }
 /** How high a house reaches in its picture, from the ground to the top of the roof. */
 export const heightOf = (b: Building, id: number) => {
@@ -520,6 +571,20 @@ export function house(
       if (on.garland) garland(g, ov + Math.round(d), H - 1)
       if (on.wreath) wreath(g, ov + Math.round(d), H - 16)
     }
+  }
+  if (wintry(season)) {
+    const at = leaning(b, id),
+      lean = (c: Canvas, x: number | undefined, up: number) => {
+        if (x !== undefined)
+          put(g, c, Math.round(ov + x - c.w / 2), H - up - c.h)
+      }
+    lean(sledge(), at.sledge, 2)
+    lean(skis(), at.skis, 1)
+    if (on) {
+      lean(climber(27), at.climber, 2)
+      lean(star(), at.star, 3)
+    } else if (!b.back && !b.shop && r(81) < 0.5)
+      for (const d of doors) lean(winterWreath(), Math.round(d), 9)
   }
   if (front) {
     if (gh > 24) pane(g, cx - 6, top + D + gh - 12, 12, 12, sn, shutter(3))
@@ -652,6 +717,9 @@ export function house(
   }
   // The sign stands on the edge of the roof.
   if (b.pizzeria) pizzeriaFront(g, ov + Math.round(doors[0]), H - 1)
+  // Icicles hang from every second roof that has no chain of lights like them.
+  if (sn && r(85) < 0.5 && on?.chain !== 'icicles')
+    icicles(g, W - 4, id, (x) => eaveOf(b, id, x) - (front ? 1 : 0))
   if (on?.chain) chain(g, on.chain, 1, W - 1, (x) => eaveOf(b, id, x))
   if (on?.ridge) {
     for (let y = top + 4; y < y0 - 2; y += 4)
