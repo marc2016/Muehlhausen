@@ -1,5 +1,6 @@
 import { type Canvas, raw } from './art'
-import { type GameMap, M, type MapImages, type World } from './map'
+import { type GameMap, M, type World } from './map'
+import type { Surface } from './squares'
 import {
   type Dress,
   type Order,
@@ -42,7 +43,7 @@ interface Helper {
 export class Painter {
   private readonly map: GameMap
   private readonly world: World
-  private readonly images: MapImages
+  private readonly images: Surface
   private helpers: Helper[] = []
   private dress: Dress
   private readonly done = new Map<string, Canvas>()
@@ -63,7 +64,7 @@ export class Painter {
   /** How often the village has changed its looks. */
   private dressed = 0
 
-  constructor(map: GameMap, world: World, images: MapImages, lit: boolean) {
+  constructor(map: GameMap, world: World, images: Surface, lit: boolean) {
     this.map = map
     this.world = world
     this.images = images

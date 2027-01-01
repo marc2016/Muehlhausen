@@ -24,9 +24,10 @@ Distinct squares measured with a script on the files of `main`, each channel on 
 - **Not loaded in parts while the player walks.** Traffic, trains, paths and the large map ask for places far away at any time, and would all have to wait for a part. Keeping everything, but small, needs no change there, and nothing can be missing.
 - **Plain objects, not a class.** They are sent to helpers, and a class would lose its functions on the way.
 - **Packed in the helper that unpacks the files**, so that the game does not stand still. The heights stay as they are: one value for 16 square metres, 2 MB.
-- **Tests hand over whole pictures through one function** that packs them, so that they use the same way as the game.
+- **`GameMap` packs whole pictures itself** if it gets them, as tests and the preview of the map have them. The game only hands over squares.
+- **Only three channels can be asked for.** Two places asked for a fourth one, which was the transparency of the picture and always 255. They no longer do, and the type check now forbids it.
 
 ## Risks / Trade-offs
 
-- [Each lookup takes one step more] → the browser test measures the time for each frame, and the painting of the ground is measured before and after.
+- [Each lookup takes one step more] → the browser test measures the time for each frame, and the painting of the ground is measured before and after: it takes about a tenth longer (5.7 and 6.4 seconds for the same 64 pieces), in the helper beside the game, and the pictures are equal to the last byte.
 - [While unpacking, both forms exist for a moment] → one picture is packed after the other, and the whole one is given back at once.

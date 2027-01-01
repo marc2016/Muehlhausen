@@ -166,7 +166,9 @@ export class Chores {
             [{ x: 0, y: 0 }, ...RING].every(
               (p) =>
                 map.cover(x + p.x, y + p.y) === work.land &&
-                [0, 1, 2, 3].every((e) => map.edge(e, x + p.x, y + p.y) >= 2),
+                ([0, 1, 2] as const).every(
+                  (e) => map.edge(e, x + p.x, y + p.y) >= 2,
+                ),
             )
           )
             return { x, y }

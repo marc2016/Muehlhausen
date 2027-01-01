@@ -1,16 +1,38 @@
-import { fetchPicture } from './unpack'
+import { edgeSquares, type Surface, landSquares, walkSquares } from './squares'
+import { sizeOf, unpack } from './unpack'
 
 /** The pictures of the map that are fetched with it. */
 export const IMAGES = ['land', 'edges', 'walks', 'height'] as const
 
-/** The map as it comes from the server, its pictures as plain numbers. */
+/** The map as it comes from the server, its pictures as numbers in squares. */
 export interface MapFiles {
   world: unknown
-  pixels: Record<(typeof IMAGES)[number], Uint8ClampedArray>
+  ground: Surface
 }
 
-/** What the helper answers: the numbers of each picture, or that it cannot. */
-export type Unpacked = Uint8ClampedArray[] | null
+/** What the helper answers: the pictures, or that it cannot. */
+export type Unpacked = Surface | null
+
+/** Fetches the pictures, whose addresses are in the order of `IMAGES`, and packs them one after the other. */
+export async function fetchGround(addresses: string[]): Promise<Surface> {
+  const [land, edges, walks, height] = await Promise.all(
+      addresses.map(async (address) => {
+        const answer = await fetch(address)
+        if (!answer.ok) throw new Error(`${address}: ${answer.status}`)
+        return answer.arrayBuffer()
+      }),
+    ),
+    packed = async <T>(
+      file: ArrayBuffer,
+      pack: (all: Uint8ClampedArray, w: number, h: number) => T,
+    ) => pack(await unpack(file), ...sizeOf(file))
+  return {
+    land: await packed(land, landSquares),
+    edges: await packed(edges, edgeSquares),
+    walks: await packed(walks, walkSquares),
+    heights: await unpack(height),
+  }
+}
 
 let fetched: MapFiles | null = null,
   underway: Promise<MapFiles> | null = null
@@ -20,7 +42,7 @@ let fetched: MapFiles | null = null,
  * unpacks them, because that takes most of a second, in which the game would
  * stand still.
  */
-function helped(addresses: string[]): Promise<Uint8ClampedArray[]> {
+function helped(addresses: string[]): Promise<Surface> {
   return new Promise((done, failed) => {
     const worker = new Worker(new URL('./files.worker.ts', import.meta.url), {
       type: 'module',
@@ -46,17 +68,12 @@ async function fetchAll(): Promise<MapFiles> {
     ),
     answer = await fetch('map/world.json')
   if (!answer.ok) throw new Error(`map/world.json: ${answer.status}`)
-  const [world, all] = await Promise.all([
+  const [world, ground] = await Promise.all([
     answer.json() as Promise<unknown>,
     // Without the helper the game does the same work itself.
-    helped(addresses).catch(() => Promise.all(addresses.map(fetchPicture))),
+    helped(addresses).catch(() => fetchGround(addresses)),
   ])
-  return {
-    world,
-    pixels: Object.fromEntries(
-      IMAGES.map((name, i) => [name, all[i]]),
-    ) as MapFiles['pixels'],
-  }
+  return { world, ground }
 }
 
 /**

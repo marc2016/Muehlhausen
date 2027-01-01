@@ -13,10 +13,9 @@ declare global {
 
 /** Paints the whole map from afar for the viewer, see `viewer/pictures.mjs`. */
 const files = await fetchMap(),
-  { land, edges, walks, height: heights } = files.pixels,
   all = files.world as World,
   world = { ...all, things: all.things.filter(([kind]) => kind !== 'car') },
-  images = { land, edges, walks, heights },
+  images = files.ground,
   map = new GameMap(world, images, 'sommer'),
   coarse = 16 / FAR.fine,
   span = spanOf(coarse) / M,

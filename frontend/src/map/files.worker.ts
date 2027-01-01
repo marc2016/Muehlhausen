@@ -1,5 +1,5 @@
-import type { Unpacked } from './files'
-import { fetchPicture } from './unpack'
+import { fetchGround, type Unpacked } from './files'
+import { buffersOf } from './squares'
 
 const scope = self as unknown as {
   onmessage: (event: MessageEvent<string[]>) => void
@@ -7,12 +7,8 @@ const scope = self as unknown as {
 }
 
 scope.onmessage = ({ data: addresses }) => {
-  Promise.all(addresses.map(fetchPicture)).then(
-    (all) =>
-      scope.postMessage(
-        all,
-        all.map((one) => one.buffer),
-      ),
+  fetchGround(addresses).then(
+    (ground) => scope.postMessage(ground, buffersOf(ground)),
     // The game tries it itself.
     () => scope.postMessage(null),
   )

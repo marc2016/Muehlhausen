@@ -705,7 +705,6 @@ export class MapScene extends Scene {
       )
       return
     }
-    const { land, edges, walks, height: heights } = files.pixels
     this.moment = this.clock.moment()
     this.meant = this.forecast()
     this.weather = { ...this.meant }
@@ -715,7 +714,7 @@ export class MapScene extends Scene {
         ...world,
         things: world.things.filter(([kind]) => kind !== 'car'),
       },
-      images = { land, edges, walks, heights }
+      images = files.ground
     this.map = new GameMap(
       still,
       images,

@@ -1,6 +1,7 @@
 import type { Stage } from '../marks/marks'
 import type { Canvas, SeasonName } from './art'
-import { CHUNK, type GameMap, type MapImages, type World } from './map'
+import { CHUNK, type GameMap, type World } from './map'
+import type { Surface } from './squares'
 import { standing } from './standing'
 
 /** From this step of the zoom on, what stands on the ground is drawn in large pieces. */
@@ -47,7 +48,7 @@ export type Walls = ReadonlyMap<number, string>
 export type Order =
   | {
       world: World
-      images: MapImages
+      images: Surface
       dress: Dress
       stages: Stages
       walls: Walls

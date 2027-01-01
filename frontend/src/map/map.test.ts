@@ -1,3 +1,4 @@
+import type { Surface } from './squares'
 import { beforeEach, expect, test } from 'vitest'
 
 import { freeSeat, seatAt, standUp } from './bench'
@@ -466,7 +467,7 @@ test('covers what stands behind a house only with the part in front of it', () =
 
 test('without workers the pieces are drawn one by one', () => {
   const map = meadow({ buildings: [house] }),
-    painter = new Painter(map, map.world, {} as MapImages, false),
+    painter = new Painter(map, map.world, {} as Surface, false),
     pieces: Piece[] = [
       { layer: 'ground', u: 0, v: 0, coarse: 1 },
       { layer: 'standing', u: 0, v: 0, coarse: 4 },
@@ -491,7 +492,7 @@ test('without workers the pieces are drawn one by one', () => {
 
 test('a felled tree leaves the pieces that show it, and only those', () => {
   const map = meadow({ things: [['tree', 9, 25] as [string, number, number]] }),
-    painter = new Painter(map, map.world, {} as MapImages, false),
+    painter = new Painter(map, map.world, {} as Surface, false),
     at = (layer: Piece['layer'], u: number): Piece => ({
       layer,
       u,

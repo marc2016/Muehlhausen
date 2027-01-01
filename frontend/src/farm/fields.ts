@@ -296,7 +296,8 @@ export class Fields {
 
   /** Is this the open ground of a field? Roads, paths and water stay as they are. */
   open(x: number, y: number) {
-    for (const k of [0, 1, 2, 3]) if (this.map.edge(k, x, y) < 2) return false
+    for (const k of [0, 1, 2] as const)
+      if (this.map.edge(k, x, y) < 2) return false
     return true
   }
 
