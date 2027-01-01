@@ -31,8 +31,14 @@ export const SHELVES = {
   stall: 'Hofstand',
   /** In the pub. */
   pub: 'Theke',
+  /** In the Greek restaurant of Uelzen. */
+  taverna: 'Speisekarte',
   /** At the door of the pizzeria, or brought by its scooter. */
   pizza: 'Pizzeria',
+  /** The stalls of the feasts. */
+  grill: 'Grillstand',
+  drinks: 'Getränkestand',
+  treats: 'Süßes und Gebäck',
 } as const
 export type Shelf = keyof typeof SHELVES
 
@@ -576,6 +582,98 @@ export const PIXELS: Record<GoodName | Beer | 'coin', string[]> = {
     'ttttGttttT',
     '.TTTTTTTT.',
   ],
+  bratwurst: [
+    '..........',
+    '.rr....rr.',
+    'rrBBBBBBrr',
+    'rBrrBrrBrr',
+    'ttttttttTT',
+    'tttyyytttT',
+    'tttttttttT',
+    '.TTTTTTTT.',
+  ],
+  punch: [
+    '...l..l...',
+    '..l..l....',
+    '...l..l...',
+    '.wwwwwww..',
+    'RRPPPPPRR.',
+    'rRRRRRRrrr',
+    'rrwrrwrR.r',
+    'rrrrrrrR.r',
+    'rrwrrwrRrr',
+    'rrrrrrrR..',
+    '.rrrrrR...',
+  ],
+  gyros: [
+    '...gw.....',
+    '..ggwrg...',
+    '.gbBbwrg..',
+    'tgBbBbgrt.',
+    'ttbBbBbtt.',
+    '.tttttttT.',
+    '.wttttttT.',
+    '..wwtttT..',
+    '..wwwwT...',
+    '...www....',
+  ],
+  souvlaki: [
+    '.........B',
+    '.......rB.',
+    '......bbr.',
+    '.....gBb..',
+    '....ybg...',
+    '...bby....',
+    '..rBb.....',
+    '.bbr......',
+    '.Bb.......',
+    'B.........',
+  ],
+  greekSalad: [
+    '..........',
+    '...wwww...',
+    '.grwwwgrg.',
+    'gGgrgkgGrg',
+    'rgkgGrgrgG',
+    'LLLLLLLLLL',
+    'lLlLlLlLlL',
+    '.LLLLLLLL.',
+    '..LLLLLL..',
+    '...llll...',
+  ],
+  tzatziki: [
+    '..........',
+    '..wwwww...',
+    '.wwgwwww..',
+    'wwwwwgwwtt',
+    'lwgwwwwltT',
+    'llwwwwlltT',
+    '.llllllttT',
+    '..llllttT.',
+    '......TT..',
+  ],
+  baklava: [
+    '....gg....',
+    '...tYYt...',
+    '..tYyyYt..',
+    '.tYyyyyYt.',
+    'bbbbbbbbbb',
+    'tttttttttt',
+    'bbbbbbbbbb',
+    'TTTTTTTTTT',
+  ],
+  frappe: [
+    '.....r....',
+    '....r.....',
+    '.wwwrww...',
+    '.wWwrWw...',
+    '.BBBBBB...',
+    '.BbBBbB...',
+    '.bbbbbb...',
+    '.bBbbBb...',
+    '..bbbb....',
+    '..ssss....',
+  ],
   coin: [
     '..yyyyy..',
     '.yYYYYYy.',
@@ -639,6 +737,14 @@ export const GOODS: Record<GoodName, readonly [price: number, shelf: Shelf]> = {
   margherita: [5, 'pizza'],
   salamiPizza: [6, 'pizza'],
   mushroomPizza: [6, 'pizza'],
+  bratwurst: [3, 'grill'],
+  punch: [2, 'drinks'],
+  gyros: [4, 'taverna'],
+  souvlaki: [4, 'taverna'],
+  greekSalad: [3, 'taverna'],
+  tzatziki: [2, 'taverna'],
+  baklava: [2, 'taverna'],
+  frappe: [2, 'taverna'],
 }
 /** Is this day, a month and a day of it, between two others? The turn of the year may be too. */
 const between = (clock: Date, from: number, to: number) => {
@@ -663,10 +769,29 @@ const SEASONS: Partial<Record<GoodName, (clock: Date) => boolean>> = {
 export const onSale = (name: GoodName, clock: Date) =>
   SEASONS[name]?.(clock) ?? true
 
-export const goodsOn = (shelf: Shelf, clock: Date) =>
+const cold = (clock: Date) => between(clock, 1101, 331)
+/** The stalls of the feasts also sell what there is elsewhere in the village. */
+export const STALLS: Partial<Record<Shelf, (clock: Date) => GoodName[]>> = {
+  grill: () => ['bratwurst', 'fries', 'pretzel'],
+  drinks: (clock) =>
+    cold(clock)
+      ? ['punch', 'hotCocoa', 'lager', 'maltBeer']
+      : ['lemonade', 'lager', 'wheatBeer', 'maltBeer'],
+  treats: (clock) =>
+    cold(clock)
+      ? ['gingerbread', 'pretzel', 'chocolate', 'biscuits']
+      : ['pretzel', 'strawberries', 'chocolate', 'biscuits'],
+}
+
+export const goodsOn = (shelf: Shelf, clock: Date): GoodName[] =>
+  STALLS[shelf]?.(clock) ??
   (Object.keys(GOODS) as GoodName[]).filter(
     (name) => GOODS[name][1] === shelf && onSale(name, clock),
   )
+
+/** Here it is handed over the counter, to be eaten or drunk at once. */
+export const isCounter = (shelf: Shelf) =>
+  shelf === 'lake' || shelf === 'pub' || shelf === 'taverna' || shelf in STALLS
 
 /** What the village pays, in Taler. */
 export const PAY = {
@@ -701,6 +826,9 @@ export const PAY = {
     barrow: 3,
     field: 10,
     harvest: 1,
+    // On foot, at the farm in Uelzen; and once for reading all poems
+    farmhand: 3,
+    poems: 10,
     // Whoever calls the fire brigade, the police or craftspeople
     report: 2,
   } as Partial<Record<string, number>>,

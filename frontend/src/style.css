@@ -3010,6 +3010,10 @@ body:has(.play-ask:not([hidden])) .notice {
   line-height: 1.35;
 }
 
+.poster h2.long {
+  font-size: calc(var(--wide) * 0.057);
+}
+
 .poster canvas {
   width: 100%;
   image-rendering: pixelated;
@@ -3023,9 +3027,17 @@ body:has(.play-ask:not([hidden])) .notice {
 
 .poster strong {
   font-weight: normal;
+  white-space: pre-line;
+}
+
+.poster-acts {
+  display: flex;
+  gap: 12px;
 }
 
 .poster-over button {
+  flex: 1 1 0;
+  white-space: nowrap;
   min-height: 44px;
   padding: 8px 14px;
   font: inherit;
@@ -4536,4 +4548,26 @@ body:has(.phone) .play .news {
   .hud:has(.coordinates) .hud-back {
     bottom: 52px;
   }
+}
+
+.poem {
+  padding: 18px 8px 10px;
+  text-align: center;
+}
+
+.poem h3 {
+  margin: 0 0 14px;
+  color: #b8372a;
+  font-size: 20px;
+}
+
+.poem p {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.9;
+  white-space: pre-line;
+}
+
+.poem + .notes-state {
+  text-align: center;
 }

@@ -1,0 +1,1 @@
+- [x] 1. Give vehicles out of view their own, smaller share of each frame, and measure it with the browser test

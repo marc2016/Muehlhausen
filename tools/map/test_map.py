@@ -88,6 +88,16 @@ class MapTest(unittest.TestCase):
             self.assertIn(animal, world["animals"])
         self.assertGreater(sum("solar" in b for b in world["buildings"] if b["x"] < 0), 90)
 
+    def test_tables_of_the_restaurant_leave_the_pavement_free(self):
+        whole = self.map["whole"]
+        things = [t for t in whole["world"]["things"] if t[0].startswith("taverna_")]
+        self.assertGreater(len([t for t in things if t[0] != "taverna_olive"]), 2)
+        street = [build_map.G["sidewalk"], *build_map.ROAD]
+        for kind, x, y in things:
+            # With the chairs, and a step behind them
+            around = self.map["west"]["ground"][int(y - 2):int(y + 1.3), int(x + GROWN - 2.5):int(x + GROWN + 2.5)]
+            self.assertFalse(np.isin(around, street).any(), (kind, x, y))
+
     def test_power_lines_hang_on_their_masts(self):
         world = self.map["whole"]["world"]
         masts = [t[1:3] for t in world["things"] if t[0] == "power_mast"]
@@ -431,7 +441,13 @@ class MapTest(unittest.TestCase):
     def test_the_mine_cart_stands_beside_the_tree_on_the_island(self):
         world = self.map["world"]
         (cart,) = [t for t in world["things"] if t[0] == "mine_cart"]
-        self.assertTrue(any(t[0] == "tree" and math.dist(t[1:3], cart[1:3]) < 8 for t in world["things"]))
+        (island,) = world["islands"]
+        (x0, y0, x1, y1), (north, south) = island["box"], island["passage"]
+        on = [t for t in world["things"] if x0 < t[1] < x1 and y0 < t[2] < y1]
+        self.assertEqual([t[0] for t in on], ["tree", "mine_cart"])
+        # The passage leads between them.
+        self.assertLess(on[0][2], north)
+        self.assertGreater(cart[2], south)
         self.assertFalse(any(LineString(line).distance(Point(cart[1:3])) < 3 for _, line in world["barriers"]))
 
     def test_muehlenbach_is_a_stream_with_old_willows(self):

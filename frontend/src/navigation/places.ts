@@ -21,6 +21,7 @@ export type PlaceKind =
   | 'station'
   | 'sled'
   | 'deer'
+  | 'feast'
 
 /** A place worth going to, in units. */
 export interface Place {
@@ -52,6 +53,7 @@ const THINGS: Record<string, [PlaceKind, string]> = {
   patch_sign: ['farm', 'Dein Beet'],
   stork_nest: ['nest', 'Storchennest'],
   post_box: ['post', 'Briefkasten'],
+  poem_board: ['work', 'Poesieweg'],
 }
 const PITCHES: Record<string, string> = {
   soccer: 'Fußballplatz',
@@ -85,7 +87,12 @@ export function placesOf(map: GameMap): Place[] {
     if (b.brewery)
       add('beer', 'Brauerei', b.x + (b.door?.[0] ?? b.w / 2), b.y + b.h + 1)
     else if (b.pub)
-      add('beer', 'Kneipe', b.x + (b.door?.[0] ?? b.w / 2), b.y + b.h + 1)
+      add(
+        'beer',
+        b.pub === 2 ? 'Griechisches Restaurant' : 'Kneipe',
+        b.x + (b.door?.[0] ?? b.w / 2),
+        b.y + b.h + 1,
+      )
   for (const { name, x, y } of world.places)
     if (!DULL.test(name)) add(kindOf(name), name, x, y + 1)
   for (const [kind, x, y, more] of world.things) {
@@ -128,6 +135,19 @@ const SIGNS: Record<
   PlaceKind | Exclude<RideKind, 'car' | 'bike'>,
   [colour: string, rows: string[]]
 > = {
+  feast: [
+    '#d23c6a',
+    [
+      '#.......',
+      '###.....',
+      '#####...',
+      '#######.',
+      '#####...',
+      '###.....',
+      '#.......',
+      '#.......',
+    ],
+  ],
   shop: [
     '#b8372a',
     [

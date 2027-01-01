@@ -11,6 +11,7 @@ import {
   type SeasonName,
   type Sprite,
 } from './art'
+import { FEAST_POSTERS } from '../feasts/posters'
 import type { GameMap, Point } from './map'
 import { text, wide } from './shop'
 
@@ -38,7 +39,7 @@ const APART = 45
 export const readable = (places: readonly Point[], x: number, y: number) =>
   places.find(([a, b]) => Math.hypot(a - x, b - y) < READABLE)
 
-interface Poster {
+export interface Poster {
   word: string
   paper: string
   ink: string
@@ -358,6 +359,12 @@ export const POSTERS: Record<string, Poster> = {
   },
 }
 
+/** What hangs before a feast, and what stands below its picture. */
+export interface Notice {
+  name: string
+  date: string
+}
+
 /** What is advertised in a season, always in the same order. */
 export const inSeason = (season: SeasonName) =>
   Object.keys(POSTERS).filter(
@@ -365,12 +372,15 @@ export const inSeason = (season: SeasonName) =>
   )
 
 /** The printed board. */
-function board(name: string, snow: boolean): Canvas {
-  const { word, paper, ink, draw } = POSTERS[name],
+function board(name: string, snow: boolean, date?: string): Canvas {
+  const { word, paper, ink, draw } = [POSTERS, FEAST_POSTERS].find(
+      (all) => name in all,
+    )![name],
     [c, g] = mk(W, H)
   R(g, 0, 0, W, H, paper)
   draw(g)
   text(g, word, (W - wide(word, 0.5)) / 2, 1.5, ink, 0.5)
+  if (date) text(g, date, (W - wide(date, 0.5)) / 2, 12.5, ink, 0.5)
   if (snow) R(g, 0, 0, W, 1, '#ffffff')
   return outline(c, '#2f2a20')
 }
@@ -381,11 +391,12 @@ export function withPoster(
   name: string,
   snow: boolean,
   decorate?: (lamp: Canvas, hang: (g: Ctx, mid: number) => void) => Sprite,
+  date?: string,
 ): Sprite {
   const hang = (g: Ctx, mid: number) =>
     put(
       g,
-      board(name, snow),
+      board(name, snow, date),
       mid - W / 2 - 1,
       (decorate ? BELOW_STAR : TOP) - 1,
     )
@@ -416,17 +427,19 @@ export function posterPlaces(map: Pick<GameMap, 'world' | 'edge'>): Point[] {
 
 /**
  * What hangs at each place in a season, with the same posters far from each other.
- * With each round another one hangs everywhere.
+ * With each round another one hangs everywhere. The posters of a feast take every
+ * second place, the other half with the next round.
  */
 export function postersIn(
   season: SeasonName,
   places: readonly Point[],
   round = 0,
+  feast?: string,
 ): Map<string, string> {
   const names = inSeason(season),
     hung = names.map(() => [] as Point[]),
     out = new Map<string, string>()
-  for (const [x, y] of places) {
+  places.forEach(([x, y], i) => {
     let best = 0,
       far = -1
     hung.forEach((at, n) => {
@@ -434,8 +447,13 @@ export function postersIn(
       if (near > far) [best, far] = [n, near]
     })
     hung[best].push([x, y])
-    out.set(`${x},${y}`, names[(best + round) % names.length])
-  }
+    out.set(
+      `${x},${y}`,
+      feast && (i + round) % 2 === 0
+        ? feast
+        : names[(best + round) % names.length],
+    )
+  })
   return out
 }
 

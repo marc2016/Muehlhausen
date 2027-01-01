@@ -133,6 +133,9 @@ import { Tools } from './marks/tools'
 import { pile } from './marks/look'
 import { Resident, Residents } from './map/residents'
 import { Reveller, Revellers } from './map/revellers'
+import { feastAt, type Occasion, shortDate } from './feasts/feasts'
+import { Guest as FeastGuest, Party } from './feasts/party'
+import { announce, feastTasks, visit } from './feasts/telling'
 import { type Heap, lying, ROLLED, type Stroke, strokesOf } from './map/slabs'
 import { SlabsView } from './map/slabsview'
 import { Treasures } from './marks/treasures'
@@ -150,7 +153,7 @@ import { Pastime } from './map/pastime'
 import { bookAt, resting, snoring } from './map/pastimeArt'
 import { pose } from './map/poses'
 import { ROUND } from './map/posters'
-import { showPoster } from './map/posterview'
+import { showFeast, showPoster } from './map/posterview'
 import { depthAt, SLOW, sunkOf, swimmer } from './map/swim'
 import {
   drawStrike,
@@ -204,7 +207,10 @@ import { Fields } from './farm/fields'
 import { Harvest } from './farm/harvest'
 import { Plots } from './farm/plots'
 import { Patch } from './farm/patch'
+import { Farmhand } from './farm/farmhand'
 import { Yard } from './farm/yard'
+import { showPoem } from './poems/panel'
+import { Poems } from './poems/poems'
 import { drawFill, drawGrain, drawStreams } from './farm/stream'
 import { grain } from './map/wildlife'
 import { FieldsView } from './farm/view'
@@ -440,6 +446,9 @@ export class MapScene extends Scene {
   private residents!: Residents
   /** Those who light rockets on New Year's Eve and New Year's Day. */
   private revellers!: Revellers
+  /** The feast of which posters hang now, and what goes on there. */
+  private occasion: Occasion | null = null
+  private party!: Party
   private strokes: Stroke[] = []
   private heaps: Heap[] = []
   private readonly piles = new Map<object, Shown>()
@@ -645,6 +654,8 @@ export class MapScene extends Scene {
   private plots!: Plots
   private harvest!: Harvest
   private yard!: Yard
+  private farmhand!: Farmhand
+  private poems!: Poems
   private patch!: Patch
   private readonly patchShown = new Map<object, Shown>()
   /** What flows from a harvester into a trailer. */
@@ -922,6 +933,21 @@ export class MapScene extends Scene {
       sound: (effect, volume) => sound.effect(effect, volume),
       today: () => Math.floor(this.clock.real() / 864e5),
     })
+    this.farmhand = new Farmhand(this.map, this.yard, {
+      pay: () => this.play.worked('farmhand'),
+      say: (text) => this.play.say(text),
+      sound: (effect, volume) => sound.effect(effect, volume),
+    })
+    this.poems = new Poems(this.map, {
+      read: () => this.play.game.poems ?? [],
+      add: (n) => {
+        ;(this.play.game.poems ??= []).push(n)
+        this.play.keep()
+      },
+      pay: () => this.play.worked('poems'),
+      say: (text) => this.play.say(text),
+      show: showPoem,
+    })
     this.patch = new Patch(this.map, {
       game: () => this.play.game,
       keep: () => this.play.keep(),
@@ -1058,6 +1084,12 @@ export class MapScene extends Scene {
       this.fleet.parkedAtFirst(),
       (look, side, step, what) =>
         carrying(pose(look, side, step), look, side, step, what, true),
+    )
+    this.party = new Party(
+      this.map,
+      this.play.doors,
+      (look, side, step, what) =>
+        carrying(pose(look, side, step), look, side, step, what, false),
     )
     this.sweepers = new Service(this.map, this.trains.closings(), SWEEPING)
     let warned = -Infinity
@@ -1300,7 +1332,8 @@ export class MapScene extends Scene {
       !this.play.ordering &&
       !this.atCocoaHut &&
       !this.atPizzeria &&
-      !this.atStall
+      !this.atStall &&
+      !this.atFeast
     )
       this.play.browse(null)
     choosing(this.man)
@@ -1413,6 +1446,7 @@ export class MapScene extends Scene {
         ...service,
         ...this.clearing.view(this.fleet.snowy),
         ...this.revellers.items(),
+        ...this.party.items(this.view),
         ...this.post.view(this.view),
         ...this.crafts.view(this.clock.real() / 1000, this.view),
         ...this.loans.view(this.man),
@@ -1635,6 +1669,7 @@ export class MapScene extends Scene {
       ...this.buses.waiting,
       ...this.neighbours(),
       ...this.celebrants(seconds),
+      ...this.feasting(seconds),
     ]
     traffic.update(
       seconds,
@@ -1714,9 +1749,11 @@ export class MapScene extends Scene {
       return job ? [{ ...job, cancel: () => this.jobs.cancel() }] : []
     })
     this.todo.add(() => chores.tasks())
+    this.todo.add(() => this.farmhand.tasks())
     this.todo.add(() =>
       partyTasks(this.moment.party, this.clock.now(), rocketsOf(play.game)),
     )
+    this.todo.add(() => feastTasks(this.occasion))
     this.todo.add(() => bottleTasks(this.clock.real(), play.bottlesLeft))
     // The one that the player has a job for is in the list already.
     this.todo.add(() =>
@@ -2156,6 +2193,20 @@ export class MapScene extends Scene {
     return revellers.out
   }
 
+  /** Who is at the feast now. */
+  private feasting(seconds: number) {
+    const { party, fleet, map, man } = this
+    party.update(
+      seconds,
+      this.occasion,
+      this.view,
+      man,
+      (x, y) => fleet.taken(x, y) || map.blocked(x, y),
+    )
+    sound.feast = party.music(man)
+    return party.people
+  }
+
   /** Who clears the pavement now; the player hears those close by. */
   private neighbours() {
     const { residents, man } = this
@@ -2245,7 +2296,8 @@ export class MapScene extends Scene {
         (who instanceof Passer ||
           who instanceof Courier ||
           who instanceof Resident ||
-          who instanceof Reveller) &&
+          who instanceof Reveller ||
+          who instanceof FeastGuest) &&
         !who.gone &&
         near(who)
       )
@@ -2344,9 +2396,11 @@ export class MapScene extends Scene {
 
   /** Every few minutes other posters hang on the street lamps. */
   private turnPosters() {
+    const on = (this.occasion = feastAt(this.clock.now()))
     this.map.turnPosters(
       Math.floor(this.clock.real() / ROUND),
       (x, y) => outside(this.view, { x, y }) < SEEN,
+      on ? { name: on.feast.name, date: shortDate(on.from) } : undefined,
     )
   }
 
@@ -2358,6 +2412,9 @@ export class MapScene extends Scene {
     this.moment = this.clock.moment()
     this.life.day = this.today()
     this.turnPosters()
+    if (this.occasion && Party.includes(this.occasion, this.man))
+      visit(this.occasion)
+    announce(this.occasion, (at) => this.leadTo(at))
     const { season, advent, thaw, greeting, time } = this.moment
     this.meant = this.forecast()
     this.hud!.day(SEASONS[season].n, time, greeting)
@@ -2400,6 +2457,7 @@ export class MapScene extends Scene {
     )
     this.plots.update(seconds, this.view)
     this.yard.update(seconds)
+    this.farmhand.update(this.man, this.handsFree)
     this.patch.update(seconds, this.weather.rain > 0.1)
     grain.at = this.yard.grain
     if (fleet.driven && !fleet.flying) {
@@ -2574,7 +2632,7 @@ export class MapScene extends Scene {
         )
     }
     lamps.push(...this.fireworks.lamps(), ...this.eve.lamps(view))
-    lamps.push(...this.revellers.lamps())
+    lamps.push(...this.revellers.lamps(), ...this.party.lamps())
     // From far away the lanterns beside them are enough.
     if (this.coarse <= 2)
       for (const who of this.revellers.out)
@@ -2920,7 +2978,11 @@ export class MapScene extends Scene {
     return [
       ...this.camping.deeds(),
       ...(this.handsFree ? this.gathering.deeds() : []),
-      ...(this.handsFree ? this.yard.deeds(this.man) : []),
+      ...(this.handsFree ? this.farmhand.deeds(this.man) : []),
+      ...(this.handsFree && !this.farmhand.carried
+        ? this.yard.deeds(this.man)
+        : []),
+      ...(this.handsFree ? this.poems.deeds(this.man) : []),
       ...(this.handsFree ? this.patch.deeds(this.man) : []),
     ]
   }
@@ -3132,6 +3194,13 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.play.browse(this.play.browsing ? null : 'stall'),
       })
+    const stall = this.atFeast
+    if (stall && free() !== 'B')
+      list.push({
+        label: 'Kaufen',
+        button: free(),
+        run: () => this.play.browse(this.play.browsing ? null : stall),
+      })
     if (this.atPizzeria && free() !== 'B')
       list.push({
         label: 'Pizza kaufen',
@@ -3195,7 +3264,11 @@ export class MapScene extends Scene {
         button: free(),
         run: () => {
           this.closePoster?.()
-          this.closePoster = showPoster(poster.name)
+          const { occasion } = this
+          this.closePoster =
+            poster.name === occasion?.feast.name
+              ? showFeast(occasion, () => this.leadTo(occasion))
+              : showPoster(poster.name)
         },
       })
     if (free() !== 'B' && this.flower)
@@ -3538,7 +3611,8 @@ export class MapScene extends Scene {
         (who instanceof Passer ||
           who instanceof Courier ||
           who instanceof Resident ||
-          who instanceof Reveller)
+          who instanceof Reveller ||
+          who instanceof FeastGuest)
       )
         list.push({
           body: who,
@@ -3605,10 +3679,11 @@ export class MapScene extends Scene {
 
   /** What belongs to them, as far as it is in view. */
   private jobItems(time: number) {
-    const { view, jobsSeen, helpCalls } = this
+    const { view, jobsSeen, helpCalls, man } = this
     return [
       ...jobsSeen.flatMap((job) => job.items?.(time) ?? []),
       ...helpCalls.flatMap((call) => call.items()),
+      ...this.farmhand.items(man),
     ].filter(
       ({ x, y, c }) =>
         x < view.x + view.w + MARGIN &&
@@ -4109,6 +4184,11 @@ export class MapScene extends Scene {
     return this.before(this.map.cocoaHut, 2.6)
   }
 
+  /** Shows the way to a feast. */
+  private leadTo(occasion: Occasion) {
+    this.navigation.start(occasion.feast.title, Party.at(occasion))
+  }
+
   /** The poster that the player can have a look at. */
   private get legible() {
     const { fleet, man } = this
@@ -4120,6 +4200,12 @@ export class MapScene extends Scene {
   /** Does the player stand at the stall of the farm? */
   private get atStall() {
     return this.before(this.map.stall, 4.5)
+  }
+
+  /** The shelf of the stall at a feast in front of which the player stands. */
+  private get atFeast() {
+    const stall = this.handsFree ? this.party.stallAt(this.man) : null
+    return stall === 'sweets' ? 'treats' : stall
   }
 
   /** Does the player stand in front of a counter that reaches so many metres to each side? */
@@ -4153,6 +4239,7 @@ export class MapScene extends Scene {
     return freeSeat(this.map.seats, this.man, [
       ...this.walkers.values(),
       ...(this.playmates?.keys() ?? []),
+      ...this.party.seated.map(({ post }) => post!),
     ])
   }
 
@@ -4501,7 +4588,11 @@ export class MapScene extends Scene {
       this.hud!.help(
         'In der Brauerei: Brau an den Kesseln, dein Bier gärt in den Fässern. Was auf der Theke steht, ist für alle da.',
       )
-    if (door.building.pub)
+    if (door.building.pub === 2)
+      this.hud!.help(
+        'Im Restaurant: An der Theke gibt es griechisches Essen. Was du bestellst, hast du gleich in der Hand.',
+      )
+    else if (door.building.pub)
       this.hud!.help(
         'In der Kneipe: Am Tresen gibt es etwas zu trinken und zu essen. Die Treppe links hinten führt hinunter zur Kegelbahn.',
       )
@@ -4996,9 +5087,10 @@ export class MapScene extends Scene {
     }
   }
 
-  /** The points of interest; the Christmas tree is one in its season. */
+  /** The points of interest; the Christmas tree is one in its season, and so is a feast. */
   private allPlaces() {
-    const { advent } = this.map
+    const { advent } = this.map,
+      { occasion } = this
     if (this.places?.advent !== advent)
       this.places = {
         advent,
@@ -5010,7 +5102,16 @@ export class MapScene extends Scene {
           }),
         ].sort((a, b) => a.name.localeCompare(b.name, 'de')),
       }
-    return this.places.list
+    return occasion?.built
+      ? [
+          {
+            name: occasion.feast.title,
+            kind: 'feast' as const,
+            ...Party.at(occasion),
+          },
+          ...this.places.list,
+        ]
+      : this.places.list
   }
 
   /** All vehicles in the village but the player's own. */
