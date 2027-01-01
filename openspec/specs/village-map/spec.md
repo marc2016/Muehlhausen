@@ -394,7 +394,7 @@ At building sites, police road blocks and fallen trees a worker, a police office
 - **THEN** the officer looks at the player and says that nobody can pass at the moment
 
 ### Requirement: A lake lies south of the Werler Straße
-The map SHALL have a lake about 600 metres across south of the Werler Straße, with an island, a beach, a path all around, a jetty and a slipway. A road SHALL lead to a car park and to the slipway with room to turn a car with a trailer. Places in the village SHALL keep their coordinates.
+The map SHALL have a lake about 600 metres across south of the Werler Straße, with an island, a beach, a path all around, a jetty and a slipway. A road SHALL lead to a car park and to the slipway with room to turn a car with a trailer. Beside it SHALL be a loop with a bus stop on which buses turn. Places in the village SHALL keep their coordinates.
 
 #### Scenario: Drive to the lake
 - **WHEN** the player drives from the village along the Werler Straße and turns off to the lake

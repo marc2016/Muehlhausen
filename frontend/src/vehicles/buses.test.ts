@@ -29,6 +29,13 @@ const LINE: [number, number][] = [
   [50, 100],
 ]
 
+const RINGS = {
+  name: '7',
+  buses: 2,
+  ways: [LINE, [...LINE].reverse()],
+  towards: [{ stop: 'Nord', words: 'nach Norden' }],
+}
+
 /** Always the same numbers, but not all alike. */
 function lots() {
   let seed = 7
@@ -87,7 +94,7 @@ function village() {
       (...who) => life.alight(...who),
       chance,
     ),
-    buses = new Buses(map, fleet, traffic, life, chance, LINE),
+    buses = new Buses(map, fleet, traffic, life, chance, [RINGS]),
     view = { x: 0, y: 0, w: SIZE * M, h: SIZE * M },
     man = { x: 0, y: 0, side: 0 as const, step: 0 },
     run = (seconds: number, each: () => boolean | void = () => {}) => {
@@ -232,8 +239,9 @@ test('it tells when the next bus comes to the nearest stop', () => {
   const { buses, fleet, run } = village(),
     at = { x: 112 * M, y: 40 * M }
   run(0.1)
-  const { stop, seconds } = buses.next(at)!
+  const { stop, seconds, name } = buses.next(at)!
   expect(stop.name).toBe('Nord')
+  expect(name).toBe('Linie 7 nach Norden')
   let took = 0
   const here = () =>
     fleet.buses.some(

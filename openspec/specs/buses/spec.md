@@ -2,20 +2,27 @@
 
 ## Purpose
 
-Defines the line, the stops and the passengers of the buses, and how the player drives one.
+Defines the lines, the stops and the passengers of the buses, and how the player drives one.
 
 ## Requirements
 
 ### Requirement: Buses drive a line
-Buses SHALL drive a line through the village in both directions and SHALL stop at its bus stops, which are where OpenStreetMap has them. On the street they SHALL behave like the other cars: they wait for people, trains, red lights and oncoming cars.
+Buses SHALL drive three lines, each in both directions, and SHALL stop at the bus stops of their line. On the street they SHALL behave like the other cars: they wait for people, trains, red lights and oncoming cars. A bus SHALL come to each stop of a line about as often as to those of the others.
 
 #### Scenario: Wait at a stop
-- **WHEN** the player stays at a stop of the line
+- **WHEN** the player stays at a stop of a line
 - **THEN** a bus comes after some minutes, stands there for a few seconds and drives on
 
 #### Scenario: A train comes
 - **WHEN** a bus comes to the level crossing and a train is near
 - **THEN** it waits in front of the crossing
+
+### Requirement: Each line has places of its own
+Line 1 SHALL go round the village, line 2 SHALL join Uelzen and its station with the Osterfeldschule, the Denkmal and the Dorfstraße, and line 3 SHALL join the station of Mühlhausen with the lake, the Werler Straße, Lünern and the Mühlhauser Berg. Lines SHALL share only a few stops, at which people change.
+
+#### Scenario: From Uelzen to the lake
+- **WHEN** the player gets on line 2 in Uelzen, changes to line 1 at the Denkmal and to line 3 at the station
+- **THEN** they get to the stop "See" near the jetty
 
 ### Requirement: Villagers ride along
 Passers-by SHALL wait at the stops of the line, get on when a bus stands there, and get off at a later stop, from where they walk on. They SHALL NOT appear or vanish in view other than through the door of a bus. Late at night nobody SHALL wait there.
@@ -44,7 +51,7 @@ The player SHALL be able to ask for a bus as for any other car. While the player
 - **THEN** after a while it drives its line again
 
 ### Requirement: Buses stop at the station
-The line SHALL lead past the station in both directions, and buses SHALL stop there without standing on the railway.
+Lines 1 and 3 SHALL lead past the station of Mühlhausen in both directions, and buses SHALL stop there without standing on the railway.
 
 #### Scenario: Wait at the station
 - **WHEN** the player waits at the stop "Bahnhof"
