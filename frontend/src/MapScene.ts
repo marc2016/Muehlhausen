@@ -207,6 +207,7 @@ import { createCallPanel } from './calls/panel'
 import { PizzaCall } from './calls/pizza'
 import { SweeperCall } from './calls/sweeper'
 import { askBus, askTaxi } from './rides/choose'
+import { type Country, country } from './rides/coach'
 import { Rides } from './rides/rides'
 import { outlook } from './forecast/forecast'
 import { createForecastPanel } from './forecast/panel'
@@ -1724,6 +1725,8 @@ export class MapScene extends Scene {
           random: Math.random,
         })
       : undefined
+    // Only needed once somebody gets into a carriage
+    let lanes: Country | undefined
     this.helpCalls = CREWS.map(
       (crew) =>
         new HelpCall(crew, {
@@ -1741,8 +1744,9 @@ export class MapScene extends Scene {
       fleet,
       traffic,
       buses,
-      choose: () => {
-        sound.effect('carDoor', 0.8)
+      country: () => (lanes ??= country(map)),
+      choose: (what) => {
+        sound.effect(what === 'carriage' ? 'mount' : 'carDoor', 0.8)
         man.air = 0
         this.hud!.help(this.help())
         this.askWhere()
@@ -1777,9 +1781,10 @@ export class MapScene extends Scene {
     )
   }
 
-  /** Asks where the taxi or the bus is to take the player. */
+  /** Asks where the taxi, the carriage or the bus is to take the player. */
   private askWhere() {
-    const { chauffeurs } = this
+    const { chauffeurs } = this,
+      coach = chauffeurs.inside === 'carriage'
     this.closeRide?.()
     this.closeRide =
       chauffeurs.inside === 'bus'
@@ -1787,9 +1792,10 @@ export class MapScene extends Scene {
             chauffeurs.rideTo(stop),
           )
         : askTaxi(
+            coach ? 'Kutsche' : 'Taxi',
             () =>
               this.hud!.pick({
-                text: 'Wohin soll das Taxi fahren?',
+                text: `Wohin soll ${coach ? 'die Kutsche' : 'das Taxi'} fahren?`,
                 button: 'Hinfahren',
                 done: (name, at) => {
                   if (chauffeurs.inside) chauffeurs.driveTo(name, at)
@@ -3563,7 +3569,7 @@ export class MapScene extends Scene {
     else this.fleet.stop()
   }
 
-  /** The taxi or the bus right here in which a villager could take the player along. */
+  /** The taxi, the bus or the carriage right here in which a villager could take the player along. */
   private get rideable(): Vehicle | undefined {
     const { fleet, man } = this
     if (fleet.ridden || this.trip || this.sitting || this.regular)
@@ -4135,7 +4141,7 @@ export class MapScene extends Scene {
     if (this.fleet.chauffeured)
       return this.chauffeurs.inside === 'bus'
         ? `Du fährst mit dem Bus. ${touch ? 'B' : 'E'}: aussteigen, ${touch ? 'A' : 'F'}: Haltestelle wählen.`
-        : `Du fährst mit dem Taxi. ${touch ? 'B' : 'E'}: aussteigen, ${touch ? 'A' : 'F'}: Ziel wählen.`
+        : `Du fährst mit ${this.chauffeurs.inside === 'carriage' ? 'der Kutsche' : 'dem Taxi'}. ${touch ? 'B' : 'E'}: aussteigen, ${touch ? 'A' : 'F'}: Ziel wählen.`
     if (aboard !== undefined)
       return `Du fährst mit. ${touch ? 'B' : 'E'}: aussteigen, sobald das Fahrzeug hält.`
     if (driven && (KINDS[driven.kind] as Kind).flies)

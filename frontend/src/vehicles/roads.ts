@@ -134,7 +134,7 @@ export class Way {
   /** The corners that come next; the car is between the first two. */
   private readonly nodes: Corner[]
   private readonly points: Spot[] = []
-  private readonly roads: Roads
+  readonly roads: Roads
   private readonly random: () => number
   /** How far the car has come from the first point. */
   private at: number

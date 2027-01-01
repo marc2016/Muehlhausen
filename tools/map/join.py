@@ -104,6 +104,7 @@ def join(west, home, by):
         "motorway": [[h, line] for h in lanes for line in sew([line for half, line in b["motorway"] if half == h], [shift(line, by) for half, line in a["motorway"] if half == h])],
         "viaducts": viaducts + [pair for pair in b["viaducts"] if min(x for line in pair for x, _ in line) >= 0],
         "mainRoads": sew(b["mainRoads"], lines("mainRoads")), "throughRoads": sew(b["throughRoads"], lines("throughRoads")),
+        "fieldWays": sew(b["fieldWays"], lines("fieldWays")),
         "tarred": [[h, line] for h in tarred for line in sew([line for half, line in b["tarred"] if half == h], [shift(line, by) for half, line in a["tarred"] if half == h])],
         "marks": [m for m in b["marks"] if m[0] >= 0] + [[round(m[0] - by, 2), m[1], round(m[2] - by, 2), *m[3:]] for m in a["marks"] if m[0] < by],
         "barriers": b["barriers"] + [[kind, line] for kind, line in barriers if len(line) > 1],

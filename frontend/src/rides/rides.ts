@@ -6,15 +6,22 @@ import { type Corner, PEOPLE } from '../map/passers'
 import type { Buses } from '../vehicles/buses'
 import { distance } from '../vehicles/drive'
 import type { Fleet } from '../vehicles/fleet'
-import type { KindName } from '../vehicles/kinds'
+import { type Kind, type KindName, KINDS } from '../vehicles/kinds'
 import type { Vehicle } from '../vehicles/parked'
 import { type Spot, Way } from '../vehicles/roads'
-import type { Halts, Traffic } from '../vehicles/traffic'
+import type { Halts, Place, Traffic } from '../vehicles/traffic'
+import type { Country } from './coach'
 import { cruise, journey } from './way'
 
 /** What a ride costs in Taler: at first, and for each part of the way, in metres. */
 export const FARE = { start: 2, each: 400 }
 export const TAXIS: readonly KindName[] = ['taxi', 'taxiVan']
+
+/** How somebody can be driven around. */
+export type RideKind = 'taxi' | 'bus' | 'carriage'
+
+/** With horses, and so with a coachman. */
+const coached = (v: Vehicle) => !!(KINDS[v.kind] as Kind).team
 
 /** What is so far out of view may leave its place. */
 const HIDDEN = 8 * M
@@ -76,8 +83,10 @@ interface Village {
   fleet: Fleet
   traffic: Traffic
   buses: Buses
-  /** The player sits in a taxi or a bus now, and may choose where to go. */
-  choose(what: 'taxi' | 'bus'): void
+  /** Where carriages go. */
+  country(): Country
+  /** The player sits in one of them now, and may choose where to go. */
+  choose(what: RideKind): void
   /** They are out again. */
   out(): void
   /** Pays at most what the player has, and tells how much that is. */
@@ -96,7 +105,7 @@ export const fare = (metres: number) =>
 
 const taler = (n: number) => `${n} Taler`
 
-/** The player calls a taxi, and is driven around in taxis and buses. */
+/** The player calls a taxi, and is driven around in taxis, buses and carriages. */
 export class Rides {
   private readonly village: Village
   private taxi: Taxi | null = null
@@ -161,10 +170,11 @@ export class Rides {
   }
 
   /** Can the player ride along with a villager in it? */
-  takes(v: Vehicle): 'taxi' | 'bus' | null {
+  takes(v: Vehicle): RideKind | null {
     const { fleet, traffic } = this.village
     if (fleet.joinable(v)) return null
     if (TAXIS.includes(v.kind)) return 'taxi'
+    if (coached(v)) return 'carriage'
     return v.kind === 'bus' && traffic.serves(v) ? 'bus' : null
   }
 
@@ -174,9 +184,10 @@ export class Rides {
   }
 
   /** What the player is driven around in. */
-  get inside(): 'taxi' | 'bus' | null {
+  get inside(): RideKind | null {
     const v = this.village.fleet.chauffeured
-    return !v ? null : v.kind === 'bus' ? 'bus' : 'taxi'
+    if (!v) return null
+    return v.kind === 'bus' ? 'bus' : coached(v) ? 'carriage' : 'taxi'
   }
 
   /** Where the taxi takes the player. */
@@ -210,14 +221,19 @@ export class Rides {
     )
   }
 
-  /** The taxi takes the player to this place. */
+  /** The taxi or the carriage takes the player to this place. */
   driveTo(name: string, at: Spot): boolean {
-    const { traffic, say } = this.village,
+    const { say } = this.village,
       v = this.taxi?.vehicle,
-      from = v && traffic.place(v),
-      found = from && journey(traffic.roads, from, at)
+      net = v && this.net(v),
+      from = v && this.place(v),
+      found = net && from && journey(net.roads, from, at, net.ways)
     if (!found) {
-      say('Dahin führt von hier keine Straße.')
+      say(
+        v && coached(v)
+          ? 'Dahin fährt die Kutsche nicht. Sie meidet die Stadt und die B1.'
+          : 'Dahin führt von hier keine Straße.',
+      )
       return false
     }
     this.setOff(found.way.at.bind(found.way), new Plan(found.end))
@@ -226,11 +242,11 @@ export class Rides {
     return true
   }
 
-  /** The taxi drives around without a goal. */
+  /** It drives around without a goal. */
   driveAround(): boolean {
     const way = this.around()
     if (!way) {
-      this.village.say('Von hier kommt das Taxi nicht weg.')
+      this.village.say('Von hier geht es nicht weiter.')
       return false
     }
     this.setOff(way, new Plan())
@@ -296,13 +312,20 @@ export class Rides {
   private take(v: Vehicle): boolean {
     const { traffic, say, now } = this.village
     if (this.taxi?.vehicle !== v) {
-      const from = traffic.place(v),
+      const from = this.place(v),
         person = traffic.driver(v) ?? this.driver(),
         plan = new Plan()
       plan.wait()
-      const way = from && this.around(v)
-      if (!way || !traffic.lead(v, person, way, plan)) {
-        say('Von hier kommt das Taxi mit Fahrer nicht weg. Fahr es selbst.')
+      const way = from && this.around(v, from)
+      if (
+        !way ||
+        !traffic.lead(v, person, way, plan, this.net(v).roads, from.rough)
+      ) {
+        say(
+          coached(v)
+            ? 'Von hier findet der Kutscher keinen Weg. Lenk sie selbst.'
+            : 'Von hier kommt das Taxi mit Fahrer nicht weg. Fahr es selbst.',
+        )
         return false
       }
       // The one that was called is not needed any more.
@@ -342,17 +365,33 @@ export class Rides {
     return Math.floor(this.village.random() * PEOPLE.length)
   }
 
-  private around(v = this.taxi?.vehicle) {
-    const { traffic, random } = this.village,
-      from = v && traffic.place(v)
-    return from ? cruise(traffic.roads, from, random) : null
+  private around(v = this.taxi?.vehicle, from = v && this.place(v)) {
+    if (!v || !from) return null
+    const { roads, around } = this.net(v)
+    return cruise(roads, from, this.village.random, around)
+  }
+
+  /** The streets that it takes. */
+  private net(v: Vehicle): Pick<Country, 'roads'> & Partial<Country> {
+    const { country, traffic } = this.village
+    return coached(v) ? country() : { roads: traffic.roads }
+  }
+
+  /** Where it can set out. A carriage may have been left far from any street. */
+  private place(v: Vehicle): Place | undefined {
+    const { traffic, country } = this.village
+    if (!coached(v)) return traffic.place(v)
+    const { roads, start } = country()
+    return traffic.on(v, roads)
+      ? traffic.place(v, roads)
+      : start(v, traffic.obstacles(v))
   }
 
   private setOff(way: (corner: number) => Corner | undefined, plan: Plan) {
     const { taxi } = this,
       { traffic, fleet, now } = this.village,
       v = taxi!.vehicle!
-    traffic.lead(v, taxi!.person, way, plan)
+    traffic.lead(v, taxi!.person, way, plan, this.net(v).roads)
     Object.assign(taxi!, { plan, phase: 'drives', since: now(), goal: null })
     // Whoever wanted to get out a moment ago has changed their mind.
     fleet.rideWith(v)
@@ -400,7 +439,9 @@ export class Rides {
       if (!plan.there && !(near && stood > STUCK)) return
       plan.wait()
       Object.assign(taxi, { phase: 'stands', since: now() })
-      say(`Wir sind da: ${goal.name}. Das Taxi bleibt hier stehen.`)
+      say(
+        `Wir sind da: ${goal.name}. ${coached(v) ? 'Die Kutsche' : 'Das Taxi'} bleibt hier stehen.`,
+      )
     } else if (
       phase === 'stands' &&
       !inside &&
@@ -453,7 +494,8 @@ export class Rides {
     this.taxi = null
     if (!v || !fleet.hired.has(v)) return
     const way = this.hidden(v) ? null : this.around(v)
-    if (way && traffic.lead(v, person, way, new Plan())) traffic.relieve(v)
+    if (way && traffic.lead(v, person, way, new Plan(), this.net(v).roads))
+      traffic.relieve(v)
     else fleet.dismiss(v)
   }
 
