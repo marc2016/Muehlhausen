@@ -584,6 +584,10 @@ export const TIPS = {
   sparkler: { 0: [15, -34], 1: [-15, -31], 2: [15, -31], 3: [15, -34] },
   /** The lower rim of a sky lantern. */
   lantern: { 0: [12, -25], 1: [-14, -23], 2: [14, -23], 3: [12, -25] },
+  /** The middle of the front of the torch, where its light begins. */
+  torch: { 0: [7.75, -6], 1: [-17, -13.25], 2: [17, -13.25], 3: [7.75, -21] },
+  /** Where a torch shines from that is on while something else is in hand. */
+  chest: { 0: [0, -14], 1: [-4, -14], 2: [4, -14], 3: [0, -14] },
   /** The middle of the blade of the running saw. */
   saw: { 0: [6, 1], 1: [-29, -11], 2: [29, -11], 3: [9, -27] },
 } as const
@@ -617,7 +621,8 @@ function hold(
     },
     aside = side === 2,
     [rx, ry] = TIPS.rod[side],
-    [sx, sy] = TIPS.sparkler[side]
+    [sx, sy] = TIPS.sparkler[side],
+    [tx, ty] = TIPS.torch[side]
   // From the front and from behind, the arm goes up at the side of the body.
   const up = () => (aside ? arm(1, -16, 7, -19) : arm(5, -17, 8, -21))
   if (device !== 'cart' && device !== 'broom' && isFood(device))
@@ -635,14 +640,15 @@ function hold(
       const lens = on ? SHINE : GREY
       if (aside) {
         arm(1, -16, 6, -14)
-        R(g, 9, -14.5, 5, 2.5, RED)
-        R(g, 14, -15.5, 2, 4.5, STEEL)
-        R(g, 16, -15.5, 1, 4.5, lens)
+        R(g, tx - 8, ty - 1.25, 5, 2.5, RED)
+        R(g, tx - 3, ty - 2.25, 2, 4.5, STEEL)
+        R(g, tx - 1, ty - 2.25, 1, 4.5, lens)
       } else {
-        const y = side ? -18 : -13
-        R(g, 6.5, y, 2.5, 5, RED)
-        R(g, 5.5, side ? y - 2 : y + 4, 4.5, 2, STEEL)
-        R(g, 5.5, side ? y - 3 : y + 6, 4.5, 1, lens)
+        // The handle is behind the lens: below it from behind, above it from the front.
+        const x = tx - 2.25
+        R(g, x + 1, side ? ty + 3 : ty - 7, 2.5, 5, RED)
+        R(g, x, side ? ty + 1 : ty - 3, 4.5, 2, STEEL)
+        R(g, x, side ? ty : ty - 1, 4.5, 1, lens)
       }
       break
     }
