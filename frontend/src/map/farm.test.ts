@@ -26,7 +26,10 @@ function reached() {
 
 test('the farm has what its aerial image shows', () => {
   const looks = world.buildings
-    .filter((b) => b.x >= 0 && b.look !== 'station' && !ofEstate(b))
+    .filter(
+      (b) =>
+        b.x >= 0 && b.look !== 'station' && b.look !== 'shed' && !ofEstate(b),
+    )
     .flatMap(({ look }) =>
       look && look !== 'school' && look !== 'fire' ? look : [],
     )

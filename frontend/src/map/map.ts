@@ -17,6 +17,7 @@ import {
   type WallPiece,
 } from './walls'
 import { FIRE_LIGHTS, fireHouse, forecourt, GATE, inBay } from './firehouse'
+import { inShed, machineShed, SHED_LIGHTS, shedFloor } from './machineshed'
 import { painted, schoolHouse, schoolLights } from '../school/front'
 import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
@@ -181,9 +182,10 @@ const BARE = new Set([
   'soil',
   'paving',
   'forecourt',
+  'barn',
 ])
 /** What people have laid with a straight edge. */
-const STRAIGHT = new Set(['paving', 'forecourt'])
+const STRAIGHT = new Set(['paving', 'forecourt', 'barn'])
 
 /** An x and a y in metres. */
 export type Point = [number, number]
@@ -236,7 +238,7 @@ export interface Building {
    */
   rear?: boolean
   /** What it is on the farm or the estate, if it does not look like others of its form. */
-  look?: FarmLook | HallLook | 'station' | 'school' | 'fire'
+  look?: FarmLook | HallLook | 'station' | 'school' | 'fire' | 'shed'
   /** The front and the roof of a hall on the industrial estate. */
   hall?: Hall
 }
@@ -562,6 +564,8 @@ export class GameMap {
   /** The middle of the foot of the gate of the fire station, and whether it is closed. */
   readonly gateway: { x: number; y: number } | null
   gateShut = false
+  /** The left end of the front of the barn whose bays are open. */
+  private readonly shed: { x: number; y: number } | null
   /** Frames around the lakes, in units. */
   private readonly lakes: number[][]
   /** The sides of bridges, by the square metres that they touch. */
@@ -636,6 +640,8 @@ export class GameMap {
     this.gateway = station
       ? { x: station.x * M + GATE.at, y: (station.y + station.h) * M }
       : null
+    const shed = world.buildings.find((b) => b.look === 'shed')
+    this.shed = shed ? { x: shed.x * M, y: (shed.y + shed.h) * M } : null
     this.W = world.width
     this.H = world.height
     this.left = -(world.west ?? 0)
@@ -1888,6 +1894,9 @@ export class GameMap {
                   cover(x, y + 3) !== v)
             k = forecourt(x - a, y - b, rim, win)
             swept = true
+          } else if (v === 'barn') {
+            k = shedFloor(x - this.shed!.x, y - this.shed!.y)
+            swept = true
           } else if (v === 'paving') {
             // Small stones, laid in the pattern of bricks
             const row = Math.floor(Y / 5),
@@ -2333,6 +2342,7 @@ export class GameMap {
         concrete: winter ? green[0] : '#b0aba0',
         paving: winter ? green[0] : '#b0aba0',
         forecourt: '#c3bcb0',
+        barn: '#8b857c',
       },
       colours = this.world.land.map((name) =>
         rgb(plain[name] ?? (winter ? undefined : CROPS[name]?.[0]) ?? green[0]),
@@ -2812,6 +2822,7 @@ export class GameMap {
       if (b.look === 'station') return STATION_WINDOWS
       if (b.look === 'school') return schoolLights(b)
       if (b.look === 'fire') return FIRE_LIGHTS
+      if (b.look === 'shed') return SHED_LIGHTS
       if (ofEstate(b)) return hallLights(b)
       all = isHouse(b)
         ? windowsOf(b, id)
@@ -2916,6 +2927,8 @@ export class GameMap {
         return schoolHouse(b, this.season === 'winter', this.litHouses)
       if (b.look === 'fire')
         return fireHouse(b, this.season === 'winter', this.litHouses)
+      if (b.look === 'shed')
+        return machineShed(b, this.season === 'winter', this.litHouses)
       if (ofEstate(b))
         return estateBuilding(b, this.season === 'winter', this.litHouses)
       if (b.look) return farmBuilding(b, this.season === 'winter')
@@ -3526,17 +3539,25 @@ export class GameMap {
       }
     return null
   }
-  /** Is this place in the garage of the fire brigade, behind its gate if that is `shut`? */
+  /**
+   * Is this place below a roof where vehicles stand: in the barn with the open bays, or
+   * in the garage of the fire brigade, behind its gate if that is `shut`?
+   */
   garaged(x: number, y: number, shut = this.gateShut) {
-    return !!this.gateway && inBay(this.gateway, x, y, shut)
+    return (
+      (!!this.gateway && inBay(this.gateway, x, y, shut)) ||
+      (!!this.shed && inShed(this.shed, x, y))
+    )
   }
   /**
-   * How near something is drawn that reaches so far north: what is still partly in the
-   * garage of the fire brigade stays below its lintel.
+   * How near something is drawn that reaches so far north: what is still partly in a
+   * garage stays below its lintel.
    */
   depthAt(x: number, y: number, north: number) {
-    const at = this.gateway
-    return at && this.garaged(x, north, false) ? Math.min(y, at.y - 1) : y
+    for (const at of [this.gateway, this.shed])
+      if (at && Math.abs(at.y - y) < 80 && this.garaged(x, north, false))
+        return Math.min(y, at.y - 1)
+    return y
   }
   /** Is something in the way here? Whoever `swims` gets through a lake. */
   blocked(x: number, y: number, swims = false) {
