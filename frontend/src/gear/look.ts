@@ -2,6 +2,7 @@ import {
   type Canvas,
   type Ctx,
   disc,
+  half,
   hash,
   line,
   type Look,
@@ -22,7 +23,7 @@ import { sheltered } from '../map/umbrella'
 import { pumpkin } from '../camp/food'
 import { type GoodName, PIXELS } from '../play/goods'
 import { FEED, isFood } from '../play/pantry'
-import { picture } from '../play/things'
+import { plain } from '../play/things'
 import { lantern, lanternIcon } from '../lanterns/look'
 import { inHand, toyIcon } from '../toys/look'
 import { firstOf } from '../toys/toys'
@@ -626,7 +627,7 @@ function hold(
   // From the front and from behind, the arm goes up at the side of the body.
   const up = () => (aside ? arm(1, -16, 7, -19) : arm(5, -17, 8, -21))
   if (device !== 'cart' && device !== 'broom' && isFood(device))
-    return snack(g, device as GoodName, side, on && device !== FEED, arm)
+    return eaten(side, on && device !== FEED, arm)
   switch (device) {
     case 'pumpkins': {
       if (aside) arm(1, -16, 7, -15)
@@ -899,30 +900,40 @@ function hold(
   }
 }
 
-const bites = new Map<GoodName, Canvas>()
-
-/** Food in the hand, or at the mouth while it is eaten. */
-function snack(
-  g: Ctx,
-  name: GoodName,
+/** The arm that holds food, or that brings it to the mouth. */
+function eaten(
   side: 0 | 2 | 3,
   on: boolean,
   arm: (x0: number, y0: number, x1: number, y1: number) => void,
 ) {
+  if (side === 2) arm(1, -16, on ? 5 : 7, on ? -19 : -13)
+  else if (on) arm(5, -16, 2, -18)
+  else arm(5, -17, 8, -13)
+}
+
+/** How large one pixel of a picture of food is in the hand, in units. */
+const BITE = 0.625
+
+const bites = new Map<GoodName, Canvas>()
+
+/**
+ * Food in the hand, or at the mouth while it is eaten; (0, 0) is between the feet. It does
+ * not shrink with the figure, because one could hardly tell then what it is.
+ */
+function snack(g: Ctx, name: GoodName, side: 0 | 2 | 3, on: boolean) {
   let c = bites.get(name)
-  if (!c) bites.set(name, (c = picture({ name, pixels: PIXELS[name] })))
+  if (!c) bites.set(name, (c = plain(PIXELS[name])))
   const aside = side === 2,
     [x, y] = on
       ? aside
-        ? [8.5, -20]
-        : [0, -19]
+        ? [9, -20]
+        : [0, -18]
       : aside
         ? [11, -14]
-        : [10, side ? -17 : -13]
-  if (aside) arm(1, -16, on ? 5 : 7, on ? -19 : -13)
-  else if (on) arm(5, -16, 2, -18)
-  else arm(5, -17, 8, -13)
-  g.drawImage(c, x - c.w / 4, y - c.h / 4, c.w / 2, c.h / 2)
+        : [10, side ? -17 : -13],
+    w = c.w * BITE,
+    h = c.h * BITE
+  g.drawImage(c, half(x * SCALE - w / 2), half(y * SCALE - h / 2), w, h)
 }
 
 /** The figure `body`, which is at step `step`, with a device in hand. */
@@ -942,11 +953,19 @@ export function carrying(
     [c, g] = mk(W, H),
     // It is drawn as large as the figure is at first, and then shrinks towards the feet.
     low = Math.round(shorter(look) / SCALE),
-    edged = (drawing: Canvas) => outline(shrunk(drawing, W / 2 - 1, FEET - 2))
+    small = (drawing: Canvas) => shrunk(drawing, W / 2 - 1, FEET - 2),
+    way = side === 1 ? 2 : side
   t.translate(W / 2 - 1, FEET - 2 + low)
   if (side === 1) t.scale(-1, 1)
-  hold(t, device, side === 1 ? 2 : side, on, look, flowers, toy)
-  const thing = edged(tool),
+  hold(t, device, way, on, look, flowers, toy)
+  const held = small(tool)
+  if (device !== 'cart' && device !== 'broom' && isFood(device)) {
+    const s = held.getContext('2d')!
+    s.translate(W / 2 - 1, FEET - 2 + (look.child ? SHORTER : 0))
+    if (side === 1) s.scale(-1, 1)
+    snack(s, device as GoodName, way, on && device !== FEED)
+  }
+  const thing = outline(held),
     figure = () => put(g, body, (W - body.w) / 2, FEET - body.h),
     /** Whoever turns their back hides what is in front of them. */
     before = side !== 3
@@ -957,8 +976,8 @@ export function carrying(
     const [hat, h] = mk(W - 2, H - 2)
     h.translate(W / 2 - 1, FEET - 2 + low)
     if (side === 1) h.scale(-1, 1)
-    helmet(h, side === 1 ? 2 : side)
-    put(g, edged(hat), 0, 0)
+    helmet(h, way)
+    put(g, outline(small(hat)), 0, 0)
   }
   return c
 }

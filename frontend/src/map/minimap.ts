@@ -2,7 +2,7 @@ import { rgb, SEASONS } from './art'
 import type { Ride } from '../navigation/filter'
 import { badge, BADGE, type Place } from '../navigation/places'
 import { stack } from '../online/names'
-import { CROPS, fallow, type GameMap, M } from './map'
+import { CROPS, fallow, type GameMap, M, slope } from './map'
 
 /** Metres for one pixel of the overview. */
 export const SCALE = 2
@@ -89,8 +89,26 @@ export function overview(map: GameMap) {
     data.set(colour, (y * w + x) * 4)
     data[(y * w + x) * 4 + 3] = 255
   }
-  const lit = (c: readonly number[], u: number, v: number) => {
-    const relief = map.relief(u, v),
+  // The slopes as in `GameMap.relief`, with each height asked for only once: the places it
+  // compares are a whole number of pixels away.
+  const far = 8 / SCALE,
+    row = w + 2 * far,
+    heights = new Float32Array(map.images.heights.length && row * (h + 2 * far))
+  if (heights.length)
+    for (let y = 0, o = 0; y < h + 2 * far; y++)
+      for (let x = 0; x < row; x++, o++)
+        heights[o] = map.height(
+          ((x - far + 0.5) * SCALE + map.left) * M,
+          (y - far + 0.5) * SCALE * M,
+        )
+  const lit = (c: readonly number[], x: number, y: number) => {
+    const o = (y + far) * row + x + far,
+      relief = heights.length
+        ? slope(
+            heights[o + far] - heights[o - far],
+            heights[o + far * row] - heights[o - far * row],
+          )
+        : 1,
       // Snow is nearly white already, so only the shade shows on it.
       light = snow ? Math.min(1, relief) : relief
     return light === 1 ? c : [c[0] * light, c[1] * light, c[2] * light]
@@ -111,7 +129,7 @@ export function overview(map: GameMap) {
               ? map.ice(u, v)
                 ? ice
                 : water
-              : lit(ground[map.land(u, v)], u, v),
+              : lit(ground[map.land(u, v)], x, y),
       )
     }
   for (const [line, colour, wide] of [

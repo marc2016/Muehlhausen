@@ -12,6 +12,7 @@ import type { Vehicle } from './parked'
 const map = {
     blocked: () => false,
     edge: () => 0,
+    tabled: () => false,
     ice: () => false,
     openWater: () => false,
     world: { width: 1000, height: 1000 },

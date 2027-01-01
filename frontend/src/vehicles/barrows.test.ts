@@ -48,6 +48,7 @@ function meadow(season: SeasonName = 'sommer') {
     map = {
       world,
       blocked: () => false,
+      tabled: () => false,
       ice: () => false,
       onRails: () => false,
       water: () => 99,
