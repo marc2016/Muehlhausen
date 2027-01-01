@@ -37,6 +37,14 @@ import {
 } from './boattrailer'
 import { build, type Shape } from './body'
 import { COMBINE, COMBINE_MODELS } from './combine'
+import {
+  CARRIAGE_TONES,
+  CARRIAGES,
+  GIG,
+  LANDAU,
+  PRAIRIE,
+  type Team,
+} from './carriage'
 import type { Drive } from './drive'
 import {
   BEET,
@@ -245,6 +253,8 @@ export interface Kind {
   snow?: { model: Model; blade: number; disc: number }
   /** Where its two yellow lights are: along and above the middle. */
   amber?: [number, number]
+  /** Horses pull it; see `Team`. */
+  team?: Team
   /** It can fly. */
   flies?: Craft
   /** It is drawn from the side, not as a model; see `Fleet`. */
@@ -544,6 +554,25 @@ export const KINDS = {
     size: HORSE_VAN,
     ...stable(4, large),
     colours: [{ ...SEA, ...COATS }],
+  },
+  // Carriages: an open one, a covered wagon, and a small one with one horse.
+  landau: {
+    size: LANDAU,
+    ...CARRIAGES.landau,
+    colours: [
+      { ...FOREST, ...CARRIAGE_TONES },
+      { ...WINE, ...CARRIAGE_TONES },
+    ],
+  },
+  prairie: {
+    size: PRAIRIE,
+    ...CARRIAGES.prairie,
+    colours: [{ ...FOREST, ...CARRIAGE_TONES }],
+  },
+  gig: {
+    size: GIG,
+    ...CARRIAGES.gig,
+    colours: [{ ...SEA, ...CARRIAGE_TONES }],
   },
   // Open trailers for every car: a small one, a large one, and one with a ramp.
   boxTrailer: {

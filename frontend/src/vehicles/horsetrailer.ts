@@ -31,7 +31,7 @@ export const COATS: Record<string, Tones> = Object.fromEntries(
 )
 
 /** A horse as small as the drivers in their cars, with its head to the front. */
-function horse(n: number, x: number, y: number, z: number) {
+export function horse(n: number, x: number, y: number, z: number) {
   const b = abs(y),
     coat = `coat${n}`,
     mane = `mane${n}`,

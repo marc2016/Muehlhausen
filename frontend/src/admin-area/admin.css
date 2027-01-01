@@ -755,26 +755,45 @@ dialog > div:first-child {
   min-width: 0;
 }
 
+/* Looks like the mails of the server, see Mailer.java. */
 .preview {
-  padding: 20px;
   background: #fffaf0;
-  border: 2px solid #8a4b20;
+  border: 3px solid #3a2118;
   overflow-wrap: anywhere;
+}
+
+.preview img {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 118px;
+  padding-bottom: 14px;
+  object-fit: contain;
+  object-position: top;
+  background: linear-gradient(#5b93c0, #d3e6f1);
+  border-bottom: 5px solid #8a4b20;
+  image-rendering: pixelated;
 }
 
 .preview strong {
   display: block;
-  margin-bottom: 12px;
+  padding: 18px 18px 0;
+  color: #8a4b20;
+  font-size: 1.3em;
 }
 
 .preview p {
+  margin: 12px 18px 20px;
   white-space: pre-wrap;
 }
 
 .preview small {
   display: block;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
+  padding: 14px 18px;
+  color: #fff6dc;
+  text-align: center;
+  background: #3a2118;
+  border-top: 5px solid #6fb544;
 }
 
 .person {

@@ -447,6 +447,17 @@ export const EFFECTS = {
       pitch: [520, 860, 800, 480],
       dull: 1900,
     }),
+  hoof: (kit) => {
+    for (const after of [0, 0.09])
+      tone(kit, {
+        after,
+        long: 0.05,
+        rise: 0.002,
+        volume: 0.12,
+        type: 'triangle',
+        pitch: [900 * vary(0.1), 420],
+      })
+  },
   neigh: (kit) => {
     // Falls while it trembles
     const high = vary(0.08),

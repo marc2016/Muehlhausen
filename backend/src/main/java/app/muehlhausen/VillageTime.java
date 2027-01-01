@@ -1,5 +1,8 @@
 package app.muehlhausen;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -59,6 +62,31 @@ class VillageTime {
         Weather chosen = weather;
         boolean over = chosen != null && chosen.until() != null && chosen.until() <= now;
         return new News("time", now, clock, over ? null : chosen);
+    }
+
+    /** The season in the village, by what an admin chose or by the date the clocks show, as `seasonOf` in the games. */
+    String season() {
+        Clock now = clock;
+        if (now.season() != null) {
+            return now.season();
+        }
+        long millis = System.currentTimeMillis();
+        // `start` holds the local time as if it was UTC.
+        return now.start() == null ? season(month(millis, ZoneId.of("Europe/Berlin")))
+            : season(month(now.start() + (millis - now.since()) * REAL_DAY / now.dayMinutes(), ZoneOffset.UTC));
+    }
+
+    private static int month(long millis, ZoneId zone) {
+        return Instant.ofEpochMilli(millis).atZone(zone).getMonthValue();
+    }
+
+    static String season(int month) {
+        return switch (month) {
+            case 3, 4, 5 -> "fruehling";
+            case 6, 7, 8 -> "sommer";
+            case 9, 10, 11 -> "herbst";
+            default -> "winter";
+        };
     }
 
     static boolean valid(String season, Long start, int dayMinutes, String snow) {
