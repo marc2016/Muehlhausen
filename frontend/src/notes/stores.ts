@@ -104,8 +104,15 @@ export function deviceStore(): NoteStore {
   return {
     shared: false,
     list: async () => oldestFirst(read()),
-    save: async (note) =>
-      write([...read().filter(({ id }) => id !== note.id), note]),
+    save: async (note) => {
+      const others = read().filter(({ id }) => id !== note.id)
+      try {
+        write([...others, note])
+      } catch {
+        // There is little room; the words matter more than the picture.
+        write([...others, { ...note, picture: null }])
+      }
+    },
     remove: async (id) => write(read().filter((note) => note.id !== id)),
   }
 }

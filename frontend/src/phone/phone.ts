@@ -365,8 +365,11 @@ export function createPhone(side: Element, village: Village): () => void {
       app =
         key.length === 1 &&
         allApps().find((one) => one.key?.toLowerCase() === key)
-    if (app) press(app)
-    else if (key === 'p') {
+    if (app) {
+      // Or the letter would be written into the field that the app begins with.
+      event.preventDefault()
+      press(app)
+    } else if (key === 'p') {
       if (onScreen()) putAway()
       else open()
     }
