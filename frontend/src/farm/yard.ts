@@ -40,10 +40,15 @@ interface Deed {
   run(): void
 }
 
+/** Where eggs lie, and where grain is strewn for the hens that laid them; in units. */
+interface House extends Spot {
+  grain: Spot
+}
+
 /** Feeding and milking the cows, and fresh eggs; every day anew. */
 export class Yard {
   /** Where hen houses stand, in units. */
-  readonly houses: Spot[]
+  readonly houses: House[]
   /** Where grain was strewn, and for how many seconds it still lies there. */
   grain: (Spot & { left: number }) | null = null
   private readonly around: Surroundings
@@ -52,7 +57,18 @@ export class Yard {
     this.around = around
     this.houses = map.world.things
       .filter(([kind]) => kind === 'hen_house')
-      .map(([, x, y]) => ({ x: x * M, y: y * M }))
+      .map(([, x, y]) => ({
+        x: x * M,
+        y: y * M,
+        grain: { x: x * M - 14, y: y * M + 22 },
+      }))
+    for (const { x, y, w, h, grain } of map.world.buildings ?? [])
+      if (grain)
+        this.houses.push({
+          x: (x + w / 2) * M,
+          y: (y + h) * M,
+          grain: { x: grain[0] * M, y: grain[1] * M },
+        })
   }
 
   /** What can still be done with a cow today. */
@@ -91,16 +107,16 @@ export class Yard {
 
   /** What can be done on foot at the hen house. */
   deeds(man: Spot): Deed[] {
-    const house = this.houses.find(
-        ({ x, y }) => Math.hypot(x - man.x, y - man.y) < REACH,
-      ),
+    const near = ({ x, y }: Spot) => Math.hypot(x - man.x, y - man.y) < REACH,
+      house = this.houses.find((one) => near(one) || near(one.grain)),
       deeds: Deed[] = []
     if (!house) return deeds
-    if (this.eggs) deeds.push({ label: 'Eier nehmen', run: () => this.take() })
+    if (this.eggs && near(house))
+      deeds.push({ label: 'Eier nehmen', run: () => this.take() })
     if (!this.saved.hens)
       deeds.push({
         label: 'Körner streuen',
-        run: () => this.strew({ x: house.x - 14, y: house.y + 22 }),
+        run: () => this.strew(house.grain),
       })
     return deeds
   }

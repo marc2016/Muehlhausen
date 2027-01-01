@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 
 /** Always the same summer day without rain, so that all runs do the same work. */
-const ADDRESS = '/?datum=2026-07-10T14:00&wetter=sonne'
+export const ADDRESS = '/?datum=2026-07-10T14:00&wetter=sonne'
 
 declare global {
   interface Window {
@@ -17,8 +17,15 @@ export function listen(page: Page): string[] {
   return errors
 }
 
-/** Opens the title and taps on it. Ends when the map is there. */
-export async function start(page: Page, address = ADDRESS): Promise<number> {
+/**
+ * Opens the title and taps on it. Ends when the map is there, which shows in more than so
+ * many colours. A plain field has fewer than any other place.
+ */
+export async function start(
+  page: Page,
+  address = ADDRESS,
+  many = 30,
+): Promise<number> {
   await page.addInitScript(() => {
     let tapped = 0
     addEventListener('pointerup', () => (tapped ||= performance.now()), true)
@@ -47,7 +54,9 @@ export async function start(page: Page, address = ADDRESS): Promise<number> {
   // The street and the clock are filled in by the running map, not when it is built.
   await expect(page.locator('.hud-place strong')).not.toBeEmpty()
   // It fades in.
-  await expect.poll(() => colours(page), 'the map is drawn').toBeGreaterThan(30)
+  await expect
+    .poll(() => colours(page), 'the map is drawn')
+    .toBeGreaterThan(many)
   return page.evaluate(() => window.startTook!)
 }
 

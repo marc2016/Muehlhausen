@@ -16,27 +16,42 @@ test('a pallet is lifted, moved and set down', async ({ page }) => {
     (game) => localStorage.setItem('muehlhausen.game', JSON.stringify(game)),
     GAME,
   )
-  const kinds = () =>
-    page.evaluate(() =>
-      (
-        JSON.parse(localStorage.getItem('muehlhausen.marks') ?? '[]') as {
-          kind: string
-        }[]
-      ).map(({ kind }) => kind),
-    )
+  const button = (name: string) => page.getByRole('button', { name }),
+    marks = () =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem('muehlhausen.marks') ?? '[]') as {
+            kind: string
+            x: number
+            y: number
+          }[],
+      ),
+    kinds = async () => (await marks()).map(({ kind }) => kind),
+    /** A little way. How far it is depends on the machine, so this is repeated. */
+    push = async (key: string) => {
+      await page.keyboard.down(key)
+      await page.waitForTimeout(400)
+      await page.keyboard.up(key)
+    }
   await start(page)
-  await page.getByRole('button', { name: 'Schieben' }).click()
-  await page.keyboard.down('ArrowUp')
-  await page.waitForTimeout(1500)
-  await page.keyboard.up('ArrowUp')
-  await page.getByRole('button', { name: 'Anheben' }).click()
+  await button('Schieben').click()
+  await expect(async () => {
+    await push('ArrowUp')
+    await expect(button('Anheben')).toBeVisible({ timeout: 2000 })
+  }).toPass()
+  await button('Anheben').click()
   await expect.poll(kinds).toEqual(['lifted'])
-  await page.keyboard.down('ArrowDown')
-  await page.waitForTimeout(1200)
-  await page.keyboard.up('ArrowDown')
-  await page.getByRole('button', { name: 'Abstellen' }).click()
-  await expect.poll(kinds).toEqual(['lifted', 'cargo'])
-  await page.getByRole('button', { name: 'Loslassen' }).click()
-  await expect(page.getByRole('button', { name: 'Schieben' })).toBeVisible()
+  // Close to the other pallets there is no room for it yet.
+  await expect(async () => {
+    if ((await kinds()).length < 2) {
+      await push('ArrowDown')
+      await button('Abstellen').click({ timeout: 2000 })
+    }
+    expect(await kinds()).toEqual(['lifted', 'cargo'])
+  }).toPass()
+  const [from, to] = await marks()
+  expect(Math.hypot(to.x - from.x, to.y - from.y)).toBeGreaterThan(8)
+  await button('Loslassen').click()
+  await expect(button('Schieben')).toBeVisible()
   expect(errors).toEqual([])
 })
