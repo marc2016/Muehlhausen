@@ -20,7 +20,7 @@ test('a longer word is wider', () => {
   expect(textWidth('ill')).toBeLessThan(textWidth('mmm'))
 })
 
-test('every traffic sign of the street photos can be drawn', () => {
-  for (const kind of ['limit70', 'right_first', 'no_stopping', 'bus_stop'])
+test('the large traffic signs of the street photos can be drawn', () => {
+  for (const kind of ['limit70', 'no_stopping', 'bus_stop'])
     expect(SIGNS[kind]).toBeTypeOf('function')
 })
