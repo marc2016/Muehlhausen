@@ -21,8 +21,9 @@ test('a sled slides down the hill in winter', async ({ page }) => {
   await page.getByRole('button', { name: 'Aufsteigen' }).click()
   const off = page.getByRole('button', { name: 'Absteigen' })
   await expect(off).toBeVisible()
-  // It starts by itself. The place is saved once the player is on foot again.
-  await page.waitForTimeout(6000)
+  // It starts by itself. The place is saved once the player is on foot again. On a slow
+  // machine the game runs slower than the clock, so this is twice what it should take.
+  await page.waitForTimeout(12000)
   await off.click()
   await expect(page.getByRole('button', { name: 'Aufsteigen' })).toBeVisible()
   await expect

@@ -84,6 +84,28 @@ them only for questions, reviews and other work that changes nothing.
 7. **New ideas** that come up along the way become new issues with `status: open`,
    instead of being done on the side.
 
+## Versions
+
+The version counts up from 1.0.0 with every pull request that is merged to `main`. Nobody
+writes the number anywhere, so pull requests do not get in each other's way: CI counts it
+from the history with [`scripts/version.sh`](scripts/version.sh). A pull request only says
+which number it raises, as `Version: <step>` in the line below `Issue: #<n>` of its
+`proposal.md`:
+
+| Step    | Raises             | For                                                         |
+| ------- | ------------------ | ----------------------------------------------------------- |
+| `patch` | 1.4.2 to **1.4.3** | Fixes, and whatever else brings nothing new into the game   |
+| `minor` | 1.4.2 to **1.5.0** | New content, such as taxis or carriages, and new functions  |
+| `major` | 1.4.2 to **2.0.0** | Very large rebuilds, only when the user says that it is one |
+
+If a pull request archives several changes, the largest step counts, once. Without an
+OpenSpec change it is a `patch`. Do not change `scripts/version-base.txt`: that starts the
+count again at the version in it.
+
+The game shows the version on its title screen and the admin area on its overview.
+`scripts/version.sh origin/main` prints the newest one; `edge` may be a little behind, as CI
+builds only the newest of several merges that come in quick succession.
+
 ## Notes from the game
 
 Admins leave notes while they walk through the village (button "Notiz"). When the user
@@ -98,7 +120,8 @@ says that there are notes, fetch them:
 A note is what the user wants done at that place. Make an issue of each, with its text and
 place (several notes on one thing can share one), and delete the note once its issue exists.
 
-The preview is built with `npx vite build --base ./` in `frontend/`. For notes, its artifact
+The preview is built with
+`APP_VERSION="$(../scripts/version.sh origin/main)" npx vite build --base ./` in `frontend/`. For notes, its artifact
 declares `{"user": {}, "db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}}`.
 Keep that declaration when you publish a new version.
 
@@ -108,13 +131,13 @@ Every task is done as an OpenSpec change in [`openspec/`](openspec/), and every 
 belongs to an issue. The issue says who works on what; the change holds the proposal,
 the design and the tasks.
 
-| OpenSpec step                    | What happens to the issue                                                                           |
-| -------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Before `openspec-propose`        | Find or create the issue (steps 1 to 3 above)                                                       |
-| `openspec-propose`               | Set `status: in progress`, assign the user, comment with a link to the change folder and the branch |
-| Proposal                         | Names the issue as `Issue: #<n>` in its first ten lines; CI checks it                               |
-| `openspec-apply-change`          | Commits reference `#<n>`                                                                            |
-| `openspec-archive-change` and PR | The pull request says `Closes #<n>`; the merge closes it                                            |
+| OpenSpec step                    | What happens to the issue                                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Before `openspec-propose`        | Find or create the issue (steps 1 to 3 above)                                                                            |
+| `openspec-propose`               | Set `status: in progress`, assign the user, comment with a link to the change folder and the branch                      |
+| Proposal                         | Names the issue as `Issue: #<n>` and the step of the version as `Version: <step>` in its first ten lines; CI checks both |
+| `openspec-apply-change`          | Commits reference `#<n>`                                                                                                 |
+| `openspec-archive-change` and PR | The pull request says `Closes #<n>`; the merge closes it                                                                 |
 
 One issue is one change. If a proposal turns out to cover several issues, name all of
 them in the proposal and close each in the pull request.
@@ -145,6 +168,8 @@ request and every push to `main`, and again when a pull request description is e
 
 - an active change in `openspec/changes/` names no issue in the first ten lines of its
   proposal, or names a number that is not an issue of the repository,
+- an active or newly archived change does not say `Version: major`, `minor` or `patch`
+  there,
 - a pull request archives a change and its description does not close that change's
   issues.
 
