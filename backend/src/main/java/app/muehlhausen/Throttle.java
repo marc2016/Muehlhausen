@@ -35,6 +35,13 @@ class Throttle {
             ? new Count(1, System.nanoTime()) : new Count(count.times + 1, count.since)).times >= limit;
     }
 
+    /** Counts, and returns whether it was still within the limit. */
+    boolean allows(Object key) {
+        counts.values().removeIf(this::isOver);
+        return counts.compute(key, (k, count) -> count == null
+            ? new Count(1, System.nanoTime()) : new Count(count.times + 1, count.since)).times <= limit;
+    }
+
     void forget(Object key) {
         counts.remove(key);
     }

@@ -301,6 +301,7 @@ class Village extends TextWebSocketHandler {
     private final Friends friends;
     private final Balls balls;
     private final Accounts accounts;
+    private final Pushes pushes;
     private final Map<String, Player> players = new ConcurrentHashMap<>();
     private final AtomicInteger lastId = new AtomicInteger();
     /** The list that was sent last. Only the scheduler's thread uses it. */
@@ -309,7 +310,7 @@ class Village extends TextWebSocketHandler {
     private List<Look> sentLooks = List.of();
 
     Village(JsonMapper json, VillageTime time, Avatars avatars, Marks marks, Chat chat, Friends friends, Balls balls,
-        Accounts accounts,
+        Accounts accounts, Pushes pushes,
         @Value("${muehlhausen.max-players}") int maxPlayers) {
         this.json = json;
         this.time = time;
@@ -319,6 +320,7 @@ class Village extends TextWebSocketHandler {
         this.friends = friends;
         this.balls = balls;
         this.accounts = accounts;
+        this.pushes = pushes;
         this.maxPlayers = maxPlayers;
     }
 
@@ -332,8 +334,10 @@ class Village extends TextWebSocketHandler {
         player.avatar = avatars.of(accountOf(player)).orElse(null);
         CloseStatus refusal = null;
         Player gone = null;
+        boolean isBack;
         synchronized (players) {
             List<Player> own = players.values().stream().filter(other -> accountOf(other) == accountOf(player)).toList();
+            isBack = own.isEmpty();
             if (own.size() >= MAX_PER_ACCOUNT) {
                 long now = System.nanoTime();
                 gone = own.stream().filter(other -> now - other.lastHeard > DOUBT_NANOS)
@@ -356,6 +360,9 @@ class Village extends TextWebSocketHandler {
         if (refusal != null) {
             session.close(refusal);
             return;
+        }
+        if (isBack) {
+            pushes.came(accountOf(player), player.name, present());
         }
         send(player, new TextMessage(json.writeValueAsString(new Welcome("welcome", player.id))));
         send(player, timeMessage());
@@ -491,7 +498,7 @@ class Village extends TextWebSocketHandler {
         }
     }
 
-    /** Only friends both ways get it, and the writer on all devices. */
+    /** Only friends both ways get it, on their phones if they are not there, and the writer on all devices. */
     private void tellFriends(Player player, String text) {
         long account = accountOf(player);
         Chat.Answer answer = chat.say("told", account, text);
@@ -501,7 +508,8 @@ class Village extends TextWebSocketHandler {
         if (answer instanceof Chat.Said) {
             Set<Long> readers = friends.mutual(account);
             List<Player> there = players.values().stream().filter(other -> readers.contains(accountOf(other))).toList();
-            if (!there.isEmpty()) {
+            boolean isPushed = pushes.wrote(account, player.name, ((Chat.Said) answer).text(), present());
+            if (!there.isEmpty() || isPushed) {
                 TextMessage message = new TextMessage(json.writeValueAsString(answer));
                 there.forEach(other -> send(other, message));
                 players.values().stream().filter(other -> accountOf(other) == account)
@@ -541,7 +549,16 @@ class Village extends TextWebSocketHandler {
 
     @Override
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        players.remove(session.getId());
+        Player player = players.remove(session.getId());
+        if (player != null) {
+            noteLeaving(player);
+        }
+    }
+
+    private void noteLeaving(Player player) {
+        if (!present().contains(accountOf(player))) {
+            pushes.left(accountOf(player));
+        }
     }
 
     /** The accounts of all who are in the village. */
@@ -717,7 +734,9 @@ class Village extends TextWebSocketHandler {
     }
 
     private void close(Player player, CloseStatus status) {
-        players.values().remove(player);
+        if (players.values().remove(player)) {
+            noteLeaving(player);
+        }
         try {
             player.session.close(status);
         } catch (IOException | RuntimeException e) {
