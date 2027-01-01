@@ -64,6 +64,8 @@ export interface Game {
   brews?: Brew[]
   /** Which poems along the railway were read. */
   poems?: number[]
+  /** Which finds of the dives are in the log. */
+  dive?: number[]
   /** What was done today for the cows and the hens. */
   yard?: YardSaved
   /** The rows of the own patch; null where nothing was sown yet. */
@@ -270,6 +272,7 @@ export function readGame(value: unknown): Game | null {
     ...readGullies('gullies', game.gullies),
     ...readGullies('reports', game.reports),
     ...readYard(game.yard),
+    ...(game.dive && { dive: [...new Set(numbers(game.dive))] }),
     ...(game.poems && { poems: [...new Set(numbers(game.poems))] }),
     ...(Array.isArray(game.patch) && {
       patch: ROWS.map((_, n) => readRow(game.patch![n])),

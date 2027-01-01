@@ -371,6 +371,10 @@ const RULES: Rules = {
   bouquet: pick,
   brews: mergeBrews,
   yard: mergeYard,
+  dive: ({ mine, theirs }) =>
+    mine || theirs
+      ? [...new Set([...(theirs ?? []), ...(mine ?? [])])]
+      : undefined,
   poems: ({ mine, theirs }) =>
     mine || theirs
       ? [...new Set([...(theirs ?? []), ...(mine ?? [])])]

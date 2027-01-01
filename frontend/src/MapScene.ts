@@ -69,6 +69,8 @@ import { addHandy } from './phone/quick'
 import { type Ball, Football, ME } from './football/football'
 import { ballItems } from './football/look'
 import { Shoals } from './map/fish'
+import type { Dive } from './DiveScene'
+import { Hideout } from './dive/hideout'
 import type { Home, House, HouseScene, Visit } from './HouseScene'
 import { createJobButton } from './jobs/button'
 import { farming } from './jobs/farming'
@@ -680,6 +682,8 @@ export class MapScene extends Scene {
   private yard!: Yard
   private farmhand!: Farmhand
   private poems!: Poems
+  private hideout!: Hideout
+  private readonly hideoutShown = new Map<object, Shown>()
   private patch!: Patch
   private readonly patchShown = new Map<object, Shown>()
   /** What flows from a harvester into a trailer. */
@@ -968,6 +972,7 @@ export class MapScene extends Scene {
       say: (text) => this.play.say(text),
       sound: (effect, volume) => sound.effect(effect, volume),
     })
+    this.hideout = new Hideout(this.map)
     this.poems = new Poems(this.map, {
       read: () => this.play.game.poems ?? [],
       add: (n) => {
@@ -1330,6 +1335,12 @@ export class MapScene extends Scene {
     this.camping.update(Math.min(0.1, delta / 1000))
     this.brewing.update(Math.min(0.1, delta / 1000))
     this.pastime.update(Math.min(0.1, delta / 1000), this.sitting && !this.ride)
+    this.hideout.update(
+      Math.min(0.1, delta / 1000),
+      this.man,
+      !this.fleet.ridden && !this.trip,
+      wintry(this.moment.season),
+    )
     this.gear.update(Math.min(0.1, delta / 1000), this.man, this.handsFree)
     this.tools.update(Math.min(0.1, delta / 1000))
     if (this.gear.looking) {
@@ -1518,6 +1529,12 @@ export class MapScene extends Scene {
       this.patchShown,
     )
     this.drawMoving(this.sleepers(), this.snores)
+    this.drawMoving(
+      this.coarse < TINY
+        ? this.hideout.items(this.view, time / 1000, wintry(this.moment.season))
+        : [],
+      this.hideoutShown,
+    )
     this.drawMarks()
     this.drawToys(time / 1000)
     this.drawLanterns(time / 1000)
@@ -3236,6 +3253,16 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.harvest.deliver(),
       })
+    const { driven } = fleet,
+      boat = !!driven && groupOf(driven.kind) === 'boat'
+    if (!fleet.ridden || boat)
+      for (const deed of this.hideout.deeds(
+        man,
+        boat,
+        () => this.dive(),
+        () => sound.effect('bubble'),
+      ))
+        if (free() !== 'B') list.push({ ...deed, button: free() })
     if (!fleet.ridden && this.trains.boards(man))
       list.push({
         label: 'Einsteigen',
@@ -4816,8 +4843,8 @@ export class MapScene extends Scene {
     )
   }
 
-  /** Shows the inside of a house while the map sleeps. */
-  private visit(place: House | { home: Home }) {
+  /** Closes what belongs to the map before it sleeps. */
+  private beforeSleep() {
     this.gear.stop()
     this.camping.close()
     this.brewing.close()
@@ -4828,6 +4855,49 @@ export class MapScene extends Scene {
     this.skyward.clear()
     this.lens?.remove()
     this.lens = undefined
+    this.ears.leave()
+    this.names?.show([])
+  }
+
+  /** Goes down with the submarine while the map sleeps. */
+  private dive() {
+    const { driven } = this.fleet
+    if (driven) driven.speed = 0
+    this.beforeSleep()
+    this.tellOthers(true)
+    const visit: Dive = {
+      winter: wintry(this.moment.season),
+      night: this.moment.night,
+      offer: (list) => this.hud!.actions(list),
+      press: (event) => void this.hud!.press(event),
+      help: (text) => this.hud!.help(text),
+      hideHelp: () => this.hud!.hideHelp(),
+      say: (text) => this.play.say(text),
+      found: () => this.play.game.dive ?? [],
+      find: (n) => {
+        ;(this.play.game.dive ??= []).push(n)
+        return this.play.worked('dive')
+      },
+      goOn: () => {
+        this.play.sync()
+        // The others do not see the player, who is not in the water any more.
+        if (!driven)
+          this.online?.send({
+            x: this.man.x,
+            y: this.man.y,
+            side: 0,
+            horses: this.horses.news,
+            inside: { x: 0, y: 0 },
+          })
+      },
+    }
+    this.scene.launch('dive', visit)
+    this.scene.sleep()
+  }
+
+  /** Shows the inside of a house while the map sleeps. */
+  private visit(place: House | { home: Home }) {
+    this.beforeSleep()
     const offer = (more: Action[]) =>
       this.hud!.actions([
         ...[
@@ -4840,7 +4910,6 @@ export class MapScene extends Scene {
         ...more,
       ])
     offer([])
-    this.ears.leave()
     sound.effect('door')
     const visit: Visit = {
       ...place,
@@ -4856,7 +4925,6 @@ export class MapScene extends Scene {
       company: this.company(place),
       tell: (text) => (text ? this.hud!.help(text) : this.hud!.hideHelp()),
     }
-    this.names?.show([])
     this.scene.launch('house', visit)
     this.scene.sleep()
   }
@@ -5770,9 +5838,11 @@ export class MapScene extends Scene {
   }
 
   private leaveHouse() {
-    if (!this.scene.isActive('house')) return
-    this.scene.stop('house')
-    this.scene.wake()
+    for (const inside of ['house', 'dive'])
+      if (this.scene.isActive(inside)) {
+        this.scene.stop(inside)
+        this.scene.wake()
+      }
   }
 
   /** Puts the player next to somebody, not onto them. */
@@ -5817,7 +5887,11 @@ export class MapScene extends Scene {
       x: x / M,
       y: y / M,
       street:
-        (this.scene.isSleeping() ? 'Im Haus, ' : '') + this.map.called(x, y),
+        (this.scene.isActive('dive')
+          ? 'Im U-Boot, '
+          : this.scene.isSleeping()
+            ? 'Im Haus, '
+            : '') + this.map.called(x, y),
       facing: '',
     }
   }
