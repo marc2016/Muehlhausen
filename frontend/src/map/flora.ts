@@ -1,6 +1,7 @@
 import { BED } from '../farm/rows'
 import { ofYear, hash, noise, type YearSeason } from './art'
 import type { TreeKind } from './foliage'
+import { islandPlants } from './islands'
 import { CHUNK, CROPS, type GameMap, M } from './map'
 import { type PlantName, VARIANTS, WOODY } from './plants'
 
@@ -454,7 +455,8 @@ export function plantsOn(
         continue
       out.push({ name, v: Math.floor(hash(u, v, 109) * VARIANTS), x, y })
     }
-  return out
+  const planted = islandPlants(map, cx, cy, shrubs)
+  return planted.length ? [...out, ...planted].sort((a, b) => a.y - b.y) : out
 }
 
 const TREES: Record<

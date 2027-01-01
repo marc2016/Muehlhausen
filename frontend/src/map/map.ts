@@ -20,6 +20,13 @@ import type { Stage } from '../marks/marks'
 import type { Lamp } from './darkness'
 import { isPine, treeAt } from './flora'
 import { Gardens } from './garden'
+import {
+  CLINKER,
+  clinkerAt,
+  type Island,
+  onIsland,
+  SNOWY_CLINKER,
+} from './islands'
 import { DECOR, SMALL } from './decor'
 import {
   type Chain,
@@ -317,6 +324,8 @@ export interface World {
   edged?: Point[][]
   /** Streets with pavements of asphalt: metres from the middle to their outer edge, and the line. */
   tarred?: [number, Point[]][]
+  /** Traffic islands with beds and a passage between them. */
+  islands?: Island[]
   /** White lines: from, to, half the width, and the length of a dash or 0. */
   marks?: [number, number, number, number, number, number][]
   streets: Record<string, Point[][]>
@@ -928,6 +937,12 @@ export class GameMap {
       return GameMap.along(this.near([line], x, y, 0, 0, r), x, y)[0] < r
     })
   }
+  /** Does a bed or its passage lie here, on a traffic island? */
+  planted(x: number, y: number) {
+    return (this.world.islands ?? []).some(
+      (island) => onIsland(island, x, y, this.paved(x, y)) !== null,
+    )
+  }
   height(x: number, y: number) {
     // Metres above the sea; one value every four metres.
     const W = this.W / 4 + 1,
@@ -1238,7 +1253,17 @@ export class GameMap {
       ),
       sl = list(win ? ['#d6e0ec', '#e6eef7', '#b3c0d2'] : SLABS),
       tar = list(TAR),
-      kerb = list(win ? ['#eef4fb', '#9fb0c6'] : ['#d5d1c7', '#8b877f'])
+      kerb = list(win ? ['#eef4fb', '#9fb0c6'] : ['#d5d1c7', '#8b877f']),
+      clinker = list(win ? SNOWY_CLINKER : CLINKER),
+      islands = (this.world.islands ?? []).filter(({ box }) =>
+        meets(
+          [box[0] * M, box[1] * M, box[2] * M, box[3] * M],
+          ox,
+          oy,
+          ox + span,
+          oy + span,
+        ),
+      )
     const co = list(
       win
         ? ['#dbe4ee', '#e9f0f7', '#b9c6d6', '#c9b783', '#ccd7e4']
@@ -1563,6 +1588,21 @@ export class GameMap {
                     ? sl[0]
                     : kerb[0]
         }
+        if (!k)
+          for (const island of islands) {
+            const part = onIsland(island, x, y, r),
+              crumb = hash(X >> 1, Y >> 1, 139)
+            if (part === 'bed')
+              k = win
+                ? crumb < 0.12
+                  ? soil[1]
+                  : G[crumb > 0.6 ? 3 : 1]
+                : r < 3.2 || crumb < 0.16
+                  ? soil[2]
+                  : soil[crumb > 0.86 ? 1 : 0]
+            else if (part === 'edging') k = clinker[X % 8 === 0 ? 0 : 4]
+            else if (part) k = clinker[clinkerAt(X, Y)]
+          }
         if (
           !k &&
           e < 0 &&
