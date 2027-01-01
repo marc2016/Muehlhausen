@@ -1346,7 +1346,6 @@ export class MapScene extends Scene {
       !this.play.ordering &&
       !this.atCocoaHut &&
       !this.atPizzeria &&
-      !this.atStall &&
       !this.atFeast
     )
       this.play.browse(null)
@@ -3280,12 +3279,6 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.play.browse(this.play.browsing ? null : 'lake'),
       })
-    if (this.atStall && free() !== 'B')
-      list.push({
-        label: 'Verkaufen',
-        button: free(),
-        run: () => this.play.browse(this.play.browsing ? null : 'stall'),
-      })
     const stall = this.atFeast
     if (stall && free() !== 'B')
       list.push({
@@ -4289,11 +4282,6 @@ export class MapScene extends Scene {
       : this.map.posterNear(man.x, man.y)
   }
 
-  /** Does the player stand at the stall of the farm? */
-  private get atStall() {
-    return this.before(this.map.stall, 4.5)
-  }
-
   /** The shelf of the stall at a feast in front of which the player stands. */
   private get atFeast() {
     const stall = this.handsFree ? this.party.stallAt(this.man) : null
@@ -4695,7 +4683,11 @@ export class MapScene extends Scene {
         'Im Bahnhof: Die Tafel zeigt die nächsten Züge, am Schalter gibt es Auskunft. Hinaus geht es auf den Bahnsteig.',
       )
     if (door.use) this.hud!.help(INSIDE[door.use])
-    if (door.building.shop)
+    if (door.building.shop === 3)
+      this.hud!.help(
+        'Im Hofladen: In den Regalen liegt, was der Hof hergibt. An der Theke kannst du Gemüse, Eier und Milch verkaufen.',
+      )
+    else if (door.building.shop)
       this.hud!.help(
         `${door.building.shop === 2 ? 'In der Bäckerei' : 'Im Dorfladen'}: Geh zu einem Regal und drück ${matchMedia('(pointer: coarse)').matches ? 'A' : 'E'}. Gerade gibt es: ${this.play.season}.`,
       )

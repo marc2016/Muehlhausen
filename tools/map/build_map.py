@@ -123,6 +123,12 @@ def as_seen(g, p):
     return [(LineString([(u, v - seen["north"]) for u, v in coords[:cut]] + [coords[cut]]), there), (LineString(coords[cut:]), p)]
 
 
+@lru_cache
+def ways_by_hand():
+    """Ways that the map adds to OpenStreetMap, and those that it leaves out."""
+    return json.loads((HERE / "source" / "ways.json").read_text())
+
+
 def load(kind):
     data = json.loads((HERE / SOURCE / f"{kind}.geojson").read_text())
     out = [(shapely.transform(shape(f["geometry"]), to_tiles), f["properties"]) for f in data["features"]]
@@ -305,6 +311,47 @@ def streams():
     """Every stream as (line in the direction of its water, half of its width)."""
     return [(rounded(line), half_width(p)) for g, p in waters() if not polygons(g) and p["class"] in STREAM
             for line in getattr(g, "geoms", [g])]
+
+
+def added_ways():
+    """Ways that OpenStreetMap lacks, like the roads."""
+    found = ways_by_hand()["ways"] if HOME else []
+    return [(LineString(w["line"]), {"subtype": "road", "class": w["class"], "osm": w["osm"]}) for w in found]
+
+
+def lay_ways(ground, edges, barriers, things, roads, dirt):
+    """Takes the unwanted ways out of the roads and puts the added ones in, which it returns.
+
+    It comes after everything has been planted, so that nothing moves apart from what stands on the new ways.
+    """
+    gone = [g for g, p in roads if p["osm"] in ways_by_hand()["left_out"]]
+    if gone:
+        roads[:] = [(g, p) for g, p in roads if g not in gone]
+        edges[..., 2] = edge_field([(g, r) for g, r in dirt if g not in gone])
+        bare = (ground == G["track"]) & raster(unary_union(gone).buffer(ROADS["track"][1] / 2))
+        # The land beside the way takes its place, from both sides towards the middle.
+        while bare.any():
+            y, x = np.nonzero(bare)
+            for dy, dx in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+                near = np.clip(y + dy, 0, HEIGHT - 1), np.clip(x + dx, 0, WIDTH - 1)
+                good = ~bare[near] & (ground[near] != G["sidewalk"]) & ~np.isin(ground[near], list(ROAD))
+                ground[y[good], x[good]] = ground[near][good]
+            bare &= ground == G["track"]
+    ways = added_ways()
+    for g, p in ways:
+        name, width, _ = ROADS[p["class"]]
+        cells, water = raster(g.buffer(width / 2)), ground == G["water"]
+        ground[cells & ~water] = G[name]
+        ground[cells & water] = G["planks"]
+        edges[..., 2] = np.minimum(edges[..., 2], edge_field([(g, width / 2)]))
+        free = g.buffer(width / 2 + 1)
+        things[:] = [t for t in things if not free.contains(Point(t[1], t[2]))]
+    rails = bridge_rails(ways, ground)
+    barriers += rails
+    sides = unary_union([LineString(line).buffer(0.8) for _, line in rails])
+    things[:] = [t for t in things if not sides.contains(Point(t[1], t[2]))]
+    uncover([((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for _, (a, b) in rails], things)
+    return ways
 
 
 def turning_circles(roads):
@@ -907,7 +954,7 @@ def rebuild_farm(buildings, things, taken):
     plain = {"form": "halle", "wall": "grau", "floors": 1, "shape": "flat", "ridge": "front"}
     buildings += [plain | b for b in plan["new"]]
     for b in buildings:
-        if b.get("look"):
+        if b.get("look") or b.get("shop") == 3:
             taken[b["y"]:b["y"] + b["h"], b["x"]:b["x"] + b["w"]] = True
     things[:] = [t for t in things if not any(x0 < t[1] < x1 and y0 < t[2] < y1 for x0, y0, x1, y1 in plan["clear"])]
     things += plan["things"]
@@ -2497,6 +2544,7 @@ def build_part():
         pavement[raster(Point(x, y).buffer(r + 1))] = 255
     slabs = np.minimum(pavement, paved_paths(kinds["slabs"], roads, edges[:, :, 2]))
     things = plant(ground, taken, roads, rails, paths, driven, buildings, barriers, lights, zebras, village, np.dstack([edges, slabs]), gardens)
+    roads += lay_ways(ground, edges, barriers, things, roads, kinds["dirt"])
     seen, fits, car = reachable(ground, taken, roads)
     start = tree = None
     animals, bays = [], []

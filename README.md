@@ -38,7 +38,7 @@ EU-DEM, SRTM.</sub>
 - **Look after the farm animals.** Feed and milk the cows in the barn and take fresh eggs out of
   the hen house.
 - **Grow your own vegetables.** Sow, water and harvest a patch of your own, and sell what you
-  have at the stall of the farm.
+  have in the farm shop, which also has bread, cheese, fruit and ice cream.
 - **Take the horses along.** Lead them into a horse trailer and out again on another meadow.
 - **Load a trailer.** Cars pull open trailers for firewood, pumpkins, a go-kart or bicycles.
 - **Push a wheelbarrow.** Load it with firewood or pumpkins and tip it out somewhere else, take
