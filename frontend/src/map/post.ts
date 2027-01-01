@@ -1,3 +1,4 @@
+import { type Air, FAIR, greeting } from './greetings'
 import { distance, type Drive } from '../vehicles/drive'
 import {
   BIKE_TONES,
@@ -102,7 +103,6 @@ const BIKE: Trade = {
   angry: 'Klingeling! Platz da!',
   sound: 'bell',
 }
-const HELLOS = ['Moin!', 'Tach!', 'Schönen Tag noch!', 'Glück auf!']
 
 const outside = (view: View, { x, y }: { x: number; y: number }) =>
   Math.max(view.x - x, x - view.x - view.w, view.y - y, y - view.y - view.h)
@@ -141,10 +141,12 @@ export class Courier extends Creature {
   /** Seconds until this one greets again. */
   private shy = 0
   private readonly trade: Trade
+  private readonly air: Air
 
-  constructor(map: GameMap, random: () => number, trade: Trade) {
+  constructor(map: GameMap, random: () => number, trade: Trade, air: Air) {
     super(map, random, 0, 0)
     this.trade = trade
+    this.air = air
   }
 
   look() {
@@ -185,7 +187,7 @@ export class Courier extends Creature {
     this.shy -= seconds
     if (!this.atDoor && !this.words && this.shy <= 0)
       if (this.distance(man) < 26) {
-        this.tell(HELLOS, 2)
+        this.say(greeting(this.air, this.random), 2)
         this.shy = 25
       }
     const dx = this.goal.x - this.x,
@@ -263,6 +265,7 @@ export class Delivery implements Car, Regular {
     lane: Lane,
     stops: Stop[],
     random: () => number,
+    air: Air,
   ) {
     this.map = map
     this.trade = trade
@@ -274,7 +277,7 @@ export class Delivery implements Car, Regular {
       power: 90,
       walk: trade.walk,
     })
-    this.courier = new Courier(map, random, trade)
+    this.courier = new Courier(map, random, trade, air)
   }
 
   get name() {
@@ -569,7 +572,11 @@ export class Delivery implements Car, Regular {
 export class Post {
   readonly deliveries: Delivery[] = []
 
-  constructor(map: GameMap, random: () => number = Math.random) {
+  constructor(
+    map: GameMap,
+    random: () => number = Math.random,
+    air: Air = FAIR,
+  ) {
     const corners = round(map)
     if (!corners.length) return
     // One goes round the other way, so that they meet instead of following each other.
@@ -586,7 +593,7 @@ export class Post {
     ] as const) {
       const stops = spaced(stopsOn(map, lane), trade.gap)
       if (stops.length)
-        this.deliveries.push(new Delivery(map, trade, lane, stops, random))
+        this.deliveries.push(new Delivery(map, trade, lane, stops, random, air))
     }
   }
 
