@@ -24,6 +24,12 @@ const TWO_WHEELS = (length: number): Tyres => ({
 })
 const HEAVY = { wide: 4, lugs: true as const }
 
+const SEMI_TYRES: Tyres = {
+  wide: 3.4,
+  aside: pair(8.2),
+  axles: [-13.5, -24, -34.5],
+}
+
 /** Those that are not like cars. */
 const OWN: Partial<Record<KindName, Tyres | null>> = {
   tractor: { ...HEAVY, aside: pair(8), axles: [13, -8] },
@@ -39,6 +45,14 @@ const OWN: Partial<Record<KindName, Tyres | null>> = {
   drill: { ...HEAVY, wide: 3, aside: pair(17.2), axles: [7] },
   mower: null,
   rake: { wide: 2, aside: pair(4.2), axles: [-16] },
+  // Lorries, and trailers with three axles at the rear
+  lorry: { wide: 3.4, aside: pair(8.2), axles: [32, -14, -24] },
+  dumper: { wide: 3.4, aside: pair(8.2), axles: [28, 17, -14, -25] },
+  unit: { wide: 3.4, aside: pair(8.2), axles: [16, -11] },
+  curtain: SEMI_TYRES,
+  container: SEMI_TYRES,
+  tank: SEMI_TYRES,
+  timber: SEMI_TYRES,
   kart: { wide: 2.4, aside: pair(6.8), axles: [8, -8] },
   bicycle: TWO_WHEELS(28),
   postBike: TWO_WHEELS(34),
