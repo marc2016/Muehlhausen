@@ -9,6 +9,7 @@ import {
   COIN,
   countOf,
   GOODS,
+  isCounter,
   type GoodName,
   goodsOn,
   nameOf,
@@ -168,7 +169,7 @@ export function createShopPanel({
       ? 'Antippen zum Bestellen. Bezahlt wird beim Boten.'
       : shelf === 'brewing'
         ? 'Antippen zum Kaufen. Bier nehmen wir auch!'
-        : shelf === 'lake' || shelf === 'pub'
+        : isCounter(shelf)
           ? 'Antippen, dann hast du es gleich in der Hand'
           : shelf === 'stall'
             ? boughtAt(shelf).some((name) => countOf(game(), name))

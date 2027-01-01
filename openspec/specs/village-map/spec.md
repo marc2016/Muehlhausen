@@ -557,6 +557,17 @@ Whoever stands on foot at a street lamp with a poster SHALL be able to look at t
 - **WHEN** the player presses a key to walk while a poster is shown
 - **THEN** the poster closes
 
+### Requirement: Posters announce feasts
+From two weeks before a feast until its end, every second street lamp with a poster SHALL announce it with its date. With each change of the posters, the announcement SHALL move to the other lamps. Seen large, it SHALL say when and where the feast is, and SHALL offer the way there.
+
+#### Scenario: Before a feast
+- **WHEN** a player looks at the poster of a feast and chooses "Hinführen"
+- **THEN** the navigation leads to the place of the feast
+
+#### Scenario: Three weeks before
+- **WHEN** the next feast is more than two weeks away
+- **THEN** no poster announces it
+
 ### Requirement: Industrial estate looks like one
 The map SHALL show the industrial estate south of the village with its halls, offices, yards and car parks where the aerial images have them. Halls SHALL show gates, docks or offices on their front, and the yards SHALL hold goods and vehicles of trade.
 
