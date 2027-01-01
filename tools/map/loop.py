@@ -1,4 +1,4 @@
-"""The railway loop around the village, drawn by hand in source/loop.json.
+"""The railway loops around the villages, drawn by hand in source/loop.json.
 
 It is laid after everything else stands on the map, and draws no lots, so that nothing else moves:
 what stands in its way is taken out.
@@ -10,9 +10,11 @@ from pathlib import Path
 
 import numpy as np
 from shapely.geometry import LineString, Point
+from shapely.ops import substring
 
 PLANTS = ("tree", "spruce", "willow", "pollard", "ivy_tree", "blossom", "thuja", "bush")
 STEP = 6  # metres between two points of a bend
+SEAM = 20  # Both parts of the map draw a track so far beyond the seam between them.
 
 
 def bend(a, b, c, radius):
@@ -29,33 +31,134 @@ def bend(a, b, c, radius):
     return [tuple(middle + radius * np.array([math.cos(t), math.sin(t)])) for t in angles]
 
 
-def lay(track):
-    """The new track, clockwise from west to east, and the whole loop with its share of `track`.
+def plan():
+    return json.loads((Path(__file__).parent / "source" / "loop.json").read_text())
 
-    `track` is the northern track of the line, from east to west.
-    """
-    plan = json.loads((Path(__file__).parent / "source" / "loop.json").read_text())
 
-    def corner(end):
-        """Where the loop would meet the straight piece of the track, and that piece."""
-        (ax, ay), (bx, by) = next(p for p in zip(track, track[1:]) if p[1][0] <= end["on"] <= p[0][0])
-        return (end["x"], ay + (by - ay) * (end["x"] - ax) / (bx - ax)), (ax, ay), (bx, by)
+def cross(a, b):
+    """Where two straight lines meet, each given by two of its points."""
+    (ax, ay), (bx, by) = a
+    (cx, cy), (dx, dy) = b
+    part = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / ((bx - ax) * (dy - cy) - (by - ay) * (dx - cx))
+    return ax + part * (bx - ax), ay + part * (by - ay)
 
-    first, before, _ = corner(plan["west"])
-    last, _, after = corner(plan["east"])
-    corners = [(*first, plan["west"]["radius"]), *plan["corners"], (*last, plan["east"]["radius"])]
-    around = [before, *(c[:2] for c in corners), after]
+
+def piece(track, x):
+    """The straight piece of a track at x, in the direction of the track."""
+    return next(p for p in zip(track, track[1:]) if min(p[0][0], p[1][0]) <= x <= max(p[0][0], p[1][0]))
+
+
+def curve(legs, radii):
+    """A track along straight legs, with a bend of its radius from each to the next."""
+    corners = [cross(a, b) for a, b in zip(legs, legs[1:])]
+    around = [legs[0][0], *corners, legs[-1][1]]
     new = []
-    for a, (x, y, r), c in zip(around, corners, around[2:]):
+    for a, (x, y), r, c in zip(around, corners, radii, around[2:]):
         run = bend(a, (x, y), c, r)
         assert not new or math.dist(new[-1], (x, y)) > math.dist(run[0], (x, y)), f"The bend at {x}, {y} leaves no room for the one before."
         new += run
     # A bend is even, so simplify often finds two points equally far off. The last digits, which
     # depend on the processor, must not decide between them.
     new = np.round(new, 6)
-    new = [[round(float(x), 2), round(float(y), 2)] for x, y in LineString(new).simplify(0.03).coords]
-    shared = [p for p in track if new[0][0] < p[0] < new[-1][0]]
-    return new, new + shared
+    return [[round(float(x), 2), round(float(y), 2)] for x, y in LineString(new).simplify(0.03).coords]
+
+
+def beside(points, radii, by):
+    """The legs between the corners and the radii of their bends, for a track so far to the right."""
+    legs, sharp = [], []
+    for (ax, ay), (bx, by_) in zip(points, points[1:]):
+        long = math.dist((ax, ay), (bx, by_))
+        u, v = (bx - ax) / long * by, (by_ - ay) / long * by
+        legs.append(((ax - v, ay + u), (bx - v, by_ + u)))
+    for a, b, c, r in zip(points, points[1:], points[2:], radii):
+        right = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) > 0
+        sharp.append(r - by if right else r + by)
+    return legs, sharp
+
+
+def lay(north, south):
+    """The new tracks around Mühlhausen, all clockwise.
+
+    The first is the single one in the west of the village. The other two come from the line to Hamm
+    and run side by side through the station in the north and down in the east: the inner one to the
+    northern track of the main line, the outer one to the southern one. `north` and `south` are these.
+    """
+    p = plan()
+    link, corners, east = p["link"], p["corners"], p["east"]
+    # The first corner lies on the line to Hamm, in the other part of the map; only its height counts here.
+    points = [[link[0][0], link[0][1]], *link[1:], *corners, [east["x"], 0, east["radius"]]]
+    points[-1][1] = piece(south, east["on"])[0][1]
+    radii = [c[2] for c in points[1:-1]]
+    outer, inner = beside([c[:2] for c in points], radii, 0), beside([c[:2] for c in points], radii, p["apart"])
+    tracks = []
+    for (legs, sharp), line, r in ((inner, north, east["radius"] - p["apart"]), (outer, south, east["radius"])):
+        a, b = sorted(piece(line, east["on"]), reverse=True)
+        # It begins beyond the seam, where the other part has the same straight leg.
+        tracks.append([[-SEAM, round(legs[0][0][1], 2)], *curve([*legs, (a, b)], [*sharp, r])])
+    west = p["west"]
+    around = [[west["x"], 0], *p["around"]]
+    legs = [((ax, ay), (bx, by)) for (ax, ay, *_), (bx, by, *_) in zip(around, around[1:])]
+    a, b = sorted(piece(north, west["on"]), reverse=True)
+    # It ends on the inner track, on the straight leg to the station.
+    station = inner[0][len(link) - 1]
+    single = curve([(a, b), *legs, station], [west["radius"], *(c[2] for c in p["around"])])
+    return single, *tracks
+
+
+def lay_west(north, south, down, up, by):
+    """The line to Hamm, led to the main line in a wide bend, and the beginning of its link to the station in the north.
+
+    `down` is its western track, from Hamm, and `up` the eastern one, to Hamm. Returns both with the
+    bend, and the two tracks of the link, clockwise. `by` is what the origin lies further left.
+    """
+    p = plan()
+    turn = p["turn"]
+    move = [(x + by, y) for x, y, _ in p["link"]]
+    legs, sharp = beside(move, [p["link"][1][2]], 0)
+    near, more = beside(move, [p["link"][1][2]], p["apart"])
+
+    def ends(track, main):
+        return piece(track, turn["at"] + by), piece(main, turn["on"] + by)
+
+    (a, b), (c, d) = ends(up, north)
+    inner = curve([sorted((c, d), reverse=True), sorted((a, b))], [turn["radius"]])
+    (a, b), (c, d) = ends(down, south)
+    # Its bend has the same middle as the inner one, so it is wider by what lies between the tracks.
+    outer = curve([sorted((a, b), reverse=True), sorted((c, d))], [turn["radius"] + turn["apart"]])
+    going_up = inner + [q for q in (up if up[0][0] < up[-1][0] else up[::-1]) if q[0] > inner[-1][0]]
+    going_down = [q for q in (down if down[0][0] > down[-1][0] else down[::-1]) if q[0] > outer[0][0]] + outer
+    first = p["link"][0]
+    links = []
+    for line, (way, _), r in ((going_up, (near, more), first[2] - p["apart"]), (going_down[::-1], (legs, sharp), first[2])):
+        a, b = sorted(piece(line, p["leaves"] + by))
+        new = curve([(a, b), way[0]], [r])
+        links.append([*new, [by + SEAM, round(way[0][1][1], 2)]])
+    return going_down, going_up, *links
+
+
+def part(line, a, b):
+    """The points of a line from one place on it to another, both included, in the direction from a to b."""
+    whole = LineString(line)
+    s, t = (whole.project(Point(q)) for q in (a, b))
+    cut = substring(whole, s, t)
+    return [[round(x, 2), round(y, 2)] for x, y in cut.coords]
+
+
+def ways(rails, single, inner, outer, down, up):
+    """The closed loops, and the ways of trains that turn off between the main line and the line to Hamm.
+
+    The loops are the small one around Mühlhausen, and the large one by way of Uelzen, clockwise and the other way.
+    """
+    north, south = rails[:2]  # to the west, to the east
+
+    def closed(*parts):
+        line = [q for p in parts for q in p]
+        return [q for i, q in enumerate(line) if math.dist(q, line[i - 1]) > 0.02]
+
+    small = closed(single, part(inner, single[-1], inner[-1]), part(north, inner[-1], single[0]))
+    large = closed(part(up, up[0], inner[0]), inner, part(north, inner[-1], up[0]))
+    other = closed(outer[::-1], part(down, outer[0], down[-1]), part(south, down[-1], outer[-1]))
+    return [small, large, other], [closed([down[0]], down, part(south, down[-1], south[-1])), closed([north[0]], part(north, north[0], up[0]), up)]
 
 
 def clear(new, things, barriers, *spots):
@@ -80,6 +183,13 @@ def uncover(gates, things):
     """Fells what would hide a gate from the player: plants right in front of it."""
     things[:] = [t for t in things if t[0] not in PLANTS or
                  not any(abs(t[1] - x) < 4 and -1 < t[2] - y < 8 for x, y, *_ in gates)]
+
+
+def between(one, other):
+    """The middle between two tracks that run side by side."""
+    one, other = LineString(one), LineString(other)
+    spots = [one.interpolate(d) for d in range(0, int(one.length), 5)]
+    return [((q.x + o.x) / 2, (q.y + o.y) / 2) for q in spots for o in [other.interpolate(other.project(q))]]
 
 
 def gates_of(new, streets, beside=0):
