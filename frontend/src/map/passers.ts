@@ -4,6 +4,7 @@ import { childDressed } from './children'
 import { type Car, Creature } from './creatures'
 import { open } from './closures'
 import { footway, sides, type Spot } from './footway'
+import { type Air, FAIR, greeting, hourOf } from './greetings'
 import type { LeashedDog } from './leash'
 import { type GameMap, M } from './map'
 import type { Outing, Place, Ways } from './outings'
@@ -12,7 +13,6 @@ import { pose } from './poses'
 import type { Activity } from './routine'
 import { sheltered, type Umbrella, UMBRELLAS } from './umbrella'
 import { dressed } from './wardrobe'
-import type { Weather } from './weather'
 
 /** Invented people; none of them is a resident of the village. */
 export const PEOPLE: Look[] = [
@@ -89,33 +89,6 @@ const STRUCK = [
   'Volltreffer!',
 ]
 const CHILD_STRUCK = ['Hihi!', 'Das gibt Rache!', 'Schneeballschlacht!']
-const CHILD_GREETINGS = [
-  'Hallo!',
-  'Hallihallo!',
-  'Spielst du mit?',
-  'Fang mich doch!',
-  'Guck mal, was ich kann!',
-  'Ich darf bis es dunkel wird!',
-]
-const CHILD_WET = ['Juhu, Pfützen!', 'Platsch!', 'Ich werd gar nicht nass!']
-const GREETINGS = [
-  'Moin!',
-  'Tach!',
-  'Hallo!',
-  'Guten Tag!',
-  'Glück auf!',
-  'Na, wie isset?',
-  'Schön hier, ne?',
-]
-const WET_GREETINGS = [
-  'So ein Sauwetter!',
-  'Regnet wie aus Eimern!',
-  'Moin, Schirm vergessen?',
-  'Gut für den Garten!',
-]
-const STORMY_GREETINGS = ['Schnell nach Hause!', 'Hömma, dat donnert!']
-const MORNING_GREETINGS = ['Guten Morgen!', 'Morgen!', 'Moin!']
-const EVENING_GREETINGS = ['Guten Abend!', "'n Abend!", 'Schönen Feierabend!']
 /** What people say about what they are doing. */
 const DOINGS: Record<Activity, string[]> = {
   work: ['Muss los, die Arbeit ruft!', 'Moin! Bin spät dran.'],
@@ -126,23 +99,9 @@ const DOINGS: Record<Activity, string[]> = {
 }
 const TO_SCHOOL = ['Ab in die Schule!', 'Hab Mathe inner Ersten!']
 const SCHOOL_OUT = ['Endlich schulfrei!']
-const HOMEWARD = ['Ab nach Hause!', 'So, Feierabend!']
+const KNOCKED_OFF = ['Ab nach Hause!', 'So, Feierabend!']
+const HOMEWARD = ['Ab nach Hause!', 'So, jetzt ab aufs Sofa!']
 const SHOPPED = ['Alles bekommen!', 'Die Tasche is schwer!']
-
-/** What the passers-by notice of the time of year and the weather. */
-export type Air = Pick<Weather, 'rain' | 'snow' | 'storm' | 'grey'> & {
-  season: SeasonName
-  /** The time on the clocks, in hours. */
-  hour: number
-}
-export const FAIR: Air = {
-  season: 'sommer',
-  hour: 12,
-  rain: 0,
-  snow: 0,
-  storm: 0,
-  grey: 0,
-}
 
 /** A point of the net of streets, in units. */
 export interface Corner {
@@ -512,7 +471,7 @@ export class Passer extends Creature {
   }
 
   private greeting() {
-    const { rain, storm, hour } = this.sky,
+    const hour = hourOf(this.sky),
       { outing, kid } = this,
       child = kid !== null,
       own =
@@ -527,27 +486,11 @@ export class Passer extends Creature {
                   : DOINGS[outing.why]
                 : child
                   ? SCHOOL_OUT
-                  : HOMEWARD
+                  : KNOCKED_OFF
               : this.bag
                 ? SHOPPED
-                : HOMEWARD,
-      list =
-        storm > 0.5
-          ? STORMY_GREETINGS
-          : rain > 0.4
-            ? child
-              ? CHILD_WET
-              : WET_GREETINGS
-            : own && this.random() < 0.5
-              ? own
-              : child
-                ? CHILD_GREETINGS
-                : hour >= 4 && hour < 10
-                  ? MORNING_GREETINGS
-                  : hour >= 18 || hour < 4
-                    ? EVENING_GREETINGS
-                    : GREETINGS
-    return list[Math.floor(this.random() * list.length)]
+                : HOMEWARD
+    return greeting(this.sky, this.random, { child, own })
   }
 
   /** A snowball has hit this one, who stops and looks around for the player. */

@@ -1,3 +1,4 @@
+import { type Air, FAIR } from './greetings'
 import { Animal, type Home, Horse, homes } from './animals'
 import type { Spot } from './footway'
 import type { Canvas, Look } from './art'
@@ -19,15 +20,7 @@ import { doorsOf } from './houses'
 import { LeashedDog } from './leash'
 import { type GameMap, type Item, M } from './map'
 import { type Outing, type Place, type Stop, Ways } from './outings'
-import {
-  type Air,
-  type Corner,
-  corners,
-  FAIR,
-  type Kid,
-  Passer,
-  PEOPLE,
-} from './passers'
+import { type Corner, corners, type Kid, Passer, PEOPLE } from './passers'
 import { fits, type Obstacles, type Walker } from './player'
 import { ACTIVITIES, type Activity, AFTERNOON, type Day } from './routine'
 import { wildlife } from './wildlife'
@@ -699,7 +692,7 @@ export class Life {
       )
         ? null
         : dog,
-      hour: day.hour,
+      air: { ...this.air },
     }
   }
 

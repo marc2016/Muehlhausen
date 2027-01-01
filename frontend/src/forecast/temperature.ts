@@ -45,7 +45,7 @@ const mean = (day: number) =>
 export function temperatureOf(
   clock: Date,
   season: SeasonName,
-  { rain, snow, grey }: Weather,
+  { rain, snow, grey }: Pick<Weather, 'rain' | 'snow' | 'grey'>,
   thaw = false,
 ): number {
   const hour = (+clock % DAY) / 36e5,
