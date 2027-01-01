@@ -117,6 +117,11 @@ says that there are notes, fetch them:
 - **As text**, if the user pastes them.
 
 `x` and `y` are metres from the top left of the map, as in `frontend/public/map/world.json`.
+They are the spot that the admin tapped in the picture, which a red ring marks there. Without
+a tap (the note then names a direction, or was written while looking around) they are only
+where the character stood or the view was. `picture` holds what the game showed: in the
+preview as a data address, from a server as an address to fetch with the same code. Look at
+it before you make the issue. Several notes at the very same spot are suspicious: ask.
 A note is what the user wants done at that place. Make an issue of each, with its text and
 place (several notes on one thing can share one), and delete the note once its issue exists.
 

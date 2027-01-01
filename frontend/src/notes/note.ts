@@ -1,9 +1,10 @@
-/** Where the player stands. */
+/** Where something is, and how the player stands there. */
 export interface Place {
   /** Metres from the left and from the top of the map, as in world.json. */
   x: number
   y: number
   street: string
+  /** Empty if the place is not the one where the player stands. */
   facing: string
 }
 
@@ -14,6 +15,8 @@ export interface Note extends Place {
   /** When it was begun, in ISO format. */
   at: string
   version: string
+  /** The address of a picture of the place, which may hold the whole picture. */
+  picture?: string | null
 }
 
 /** What the player looks at, by the side the character shows; north is up. */
@@ -26,7 +29,8 @@ export const newId = () =>
   ).join('')
 
 export function placeText({ street, x, y, facing }: Place): string {
-  return `${street}, x ${Math.round(x)} m, y ${Math.round(y)} m, Blick nach ${facing}`
+  const at = `${street}, x ${Math.round(x)} m, y ${Math.round(y)} m`
+  return facing ? `${at}, Blick nach ${facing}` : at
 }
 
 /** All notes as text to paste into a chat. */

@@ -2,7 +2,16 @@ import { session } from '../account/account'
 import { addApp } from '../phone/apps'
 import { onPhone } from '../phone/case'
 import { sheet } from '../sheet'
-import { newId, type Note, notesText, type Place, placeText } from './note'
+import { newId, type Note, notesText, placeText } from './note'
+import {
+  encoded,
+  filesOf,
+  marked,
+  pass,
+  type Shot,
+  shares,
+  type Spot,
+} from './picture'
 import { type Claude, memory, type NoteStore, openStore } from './stores'
 
 const DRAFT = 'muehlhausen-note-draft'
@@ -11,6 +20,10 @@ const FORM = `
   <form class="notes-write">
     <label for="note-text">Was fehlt hier?</label>
     <textarea id="note-text" rows="4" maxlength="2000" required></textarea>
+    <div class="notes-picture" hidden>
+      <p>Tippe im Bild auf die Stelle, die du meinst.</p>
+      <div></div>
+    </div>
     <p class="notes-place"></p>
     <div class="notes-row">
       <button data-icon="save">Speichern</button>
@@ -20,7 +33,10 @@ const FORM = `
   <h2></h2>
   <ol></ol>
   <p class="notes-hint"></p>
-  <button type="button" class="notes-copy" data-icon="copy">Alle kopieren</button>
+  <div class="notes-row">
+    <button type="button" class="notes-share" data-icon="send" hidden></button>
+    <button type="button" class="notes-copy" data-icon="copy">Alle kopieren</button>
+  </div>
   <textarea class="notes-all" rows="6" readonly aria-label="Alle Notizen" hidden></textarea>`
 
 /**
@@ -28,7 +44,10 @@ const FORM = `
  * for them, and calls `admin` once it is known that an admin plays. Returns a
  * function that takes everything away again.
  */
-export function createNotes(place: () => Place, admin: () => void): () => void {
+export function createNotes(
+  shoot: () => Promise<Shot>,
+  admin: () => void,
+): () => void {
   let removed = false,
     leave = () => {},
     removeApp: (() => void) | undefined
@@ -37,7 +56,7 @@ export function createNotes(place: () => Place, admin: () => void): () => void {
   void openStore(claude, session.account).then((store) => {
     if (!store || removed) return
     const show = () => {
-      const panel = writing(store, place(), () => leave())
+      const panel = writing(store, shoot, () => leave())
       leave = onPhone('Notizen', panel)
       panel.querySelector<HTMLElement>('textarea')!.focus()
     }
@@ -59,19 +78,56 @@ export function createNotes(place: () => Place, admin: () => void): () => void {
   }
 }
 
-function writing(store: NoteStore, place: Place, close: () => void) {
+function writing(
+  store: NoteStore,
+  shoot: () => Promise<Shot>,
+  close: () => void,
+) {
   const { panel, say, find } = sheet('Notizen', FORM, close),
     text = find<HTMLTextAreaElement>('#note-text'),
     save = find<HTMLButtonElement>('.notes-write button'),
     title = find('h2'),
     list = find('ol'),
     copy = find<HTMLButtonElement>('.notes-copy'),
-    all = find<HTMLTextAreaElement>('.notes-all')
+    share = find<HTMLButtonElement>('.notes-share'),
+    all = find<HTMLTextAreaElement>('.notes-all'),
+    frame = find('.notes-picture')
   let notes: Note[] = [],
-    id = newId()
+    files: File[] = [],
+    id = newId(),
+    shot: Promise<Shot>,
+    /** The spot in the picture that was tapped. */
+    meant: Spot | undefined
+
+  /** Every note has its own picture and place, also when several are written in a row. */
+  const look = async () => {
+    meant = undefined
+    shot = shoot()
+    show(await shot)
+  }
+  const show = (taken: Shot) => {
+    const { image, place } = taken
+    find('.notes-place').textContent = placeText(
+      meant ? taken.at(meant) : place,
+    )
+    frame.hidden = !image
+    if (!image) return
+    const canvas = marked(image, meant ?? taken.spot)
+    canvas.setAttribute('role', 'img')
+    canvas.setAttribute('aria-label', 'Bild der Stelle')
+    canvas.onclick = ({ clientX, clientY }) => {
+      const box = canvas.getBoundingClientRect()
+      meant = {
+        u: (clientX - box.left) / box.width,
+        v: (clientY - box.top) / box.height,
+      }
+      show(taken)
+    }
+    frame.lastElementChild!.replaceChildren(canvas)
+  }
   text.value = memory.get(DRAFT) ?? ''
   text.oninput = () => memory.set(DRAFT, text.value)
-  find('.notes-place').textContent = placeText(place)
+  void look()
   find('.notes-hint').textContent = store.shared
     ? 'Claude kann diese Notizen lesen.'
     : 'Diese Notizen liegen nur auf diesem Gerät. Bitte kopieren und Claude in den Chat schicken.'
@@ -88,6 +144,18 @@ function writing(store: NoteStore, place: Place, close: () => void) {
     copy.hidden = !notes.length
     all.hidden = true
     list.replaceChildren(...notes.map(entry))
+    void offerPictures(notes)
+  }
+  /** Made beforehand, because browsers let a page share only right after a press. */
+  const offerPictures = async (listed: Note[]) => {
+    share.hidden = true
+    const made = await filesOf(listed)
+    if (listed !== notes) return
+    files = made
+    share.hidden = !files.length
+    share.textContent = shares(files)
+      ? 'Mit Bildern teilen'
+      : 'Bilder speichern'
   }
   const entry = (note: Note) => {
     const item = document.createElement('li'),
@@ -115,7 +183,14 @@ function writing(store: NoteStore, place: Place, close: () => void) {
         remove.textContent = 'Nicht gelöscht. Nochmal?'
       }
     }
-    item.append(words, where, remove)
+    item.append(words, where)
+    if (note.picture) {
+      const picture = document.createElement('img')
+      picture.src = note.picture
+      picture.alt = 'Bild der Stelle'
+      item.append(picture)
+    }
+    item.append(remove)
     return item
   }
 
@@ -126,17 +201,21 @@ function writing(store: NoteStore, place: Place, close: () => void) {
     save.disabled = true
     say('Wird gespeichert ...')
     try {
+      const taken = await shot,
+        { image } = taken
       await store.save({
-        ...place,
+        ...(meant ? taken.at(meant) : taken.place),
         id,
         text: words,
         at: new Date().toISOString(),
         version: __APP_VERSION__,
+        ...(image && { picture: encoded(image, meant ?? taken.spot) }),
       })
       id = newId()
       text.value = ''
       memory.set(DRAFT, '')
       say('Gespeichert.')
+      void look()
       await refresh()
     } catch {
       say('Nicht gespeichert. Der Text bleibt hier stehen.')
@@ -155,6 +234,10 @@ function writing(store: NoteStore, place: Place, close: () => void) {
       all.focus()
       all.select()
     }
+  }
+  share.onclick = async () => {
+    if ((await pass(files, notesText(notes))) === 'saved')
+      share.textContent = 'Bilder gespeichert'
   }
   copy.hidden = true
   title.textContent = 'Notizen werden geladen ...'

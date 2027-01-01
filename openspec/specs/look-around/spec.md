@@ -41,7 +41,7 @@ The game SHALL show a button that returns the view to the character, and the Esc
 
 ### Requirement: The screen stays free while looking around
 
-The game SHALL hide the controller, the bag, errands and other buttons for the character while an admin looks around, and SHALL ignore their keys.
+The game SHALL hide the controller, the bag, errands and other buttons for the character while an admin looks around, and SHALL ignore their keys. The phone and the key of the notes SHALL still work, so that a note can be written about what is in view.
 
 #### Scenario: Look around on a phone
 
