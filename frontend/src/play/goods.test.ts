@@ -75,7 +75,10 @@ test('every good has its place and a picture with rows of one width', () => {
     expect(goods.length).toBeLessThan(4)
     for (const name of goods) seasonal.add(name)
   }
-  expect([...always, ...seasonal].sort()).toEqual(Object.keys(GOODS).sort())
+  // The stalls of the feasts also sell what there is in the shops.
+  expect([...new Set([...always, ...seasonal])].sort()).toEqual(
+    Object.keys(GOODS).sort(),
+  )
   for (const [name, rows] of Object.entries(PIXELS))
     expect(new Set(rows.map((row) => row.length)).size, name).toBe(1)
 })

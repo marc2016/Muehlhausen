@@ -681,7 +681,7 @@ export const onSale = (name: GoodName, clock: Date) =>
 
 const cold = (clock: Date) => between(clock, 1101, 331)
 /** The stalls of the feasts also sell what there is elsewhere in the village. */
-const STALLS: Partial<Record<Shelf, (clock: Date) => GoodName[]>> = {
+export const STALLS: Partial<Record<Shelf, (clock: Date) => GoodName[]>> = {
   grill: () => ['bratwurst', 'fries', 'pretzel'],
   drinks: (clock) =>
     cold(clock)

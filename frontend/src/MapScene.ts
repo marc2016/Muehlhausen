@@ -935,16 +935,6 @@ export class MapScene extends Scene {
     this.map.setNight(this.moment.night > 0.5)
     this.life = new Life(this.map, this.fleet, Math.random, this.play.doors)
     this.life.day = this.today()
-    this.map.turnPosters(
-      Math.floor(this.clock.real() / ROUND),
-      (x, y) => outside(this.view, { x, y }) < SEEN,
-      this.occasion
-        ? {
-            name: this.occasion.feast.name,
-            date: shortDate(this.occasion.from),
-          }
-        : undefined,
-    )
     this.football = this.playFootball()
     this.snowballs = this.playSnowballs()
     this.snowNear.next = 0
@@ -2377,6 +2367,16 @@ export class MapScene extends Scene {
     this.moment = this.clock.moment()
     this.life.day = this.today()
     this.occasion = feastAt(this.clock.now())
+    this.map.turnPosters(
+      Math.floor(this.clock.real() / ROUND),
+      (x, y) => outside(this.view, { x, y }) < SEEN,
+      this.occasion
+        ? {
+            name: this.occasion.feast.name,
+            date: shortDate(this.occasion.from),
+          }
+        : undefined,
+    )
     if (this.occasion && Party.includes(this.occasion, this.man))
       visit(this.occasion)
     announce(this.occasion, (at) => this.leadTo(at))
