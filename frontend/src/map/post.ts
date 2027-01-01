@@ -13,11 +13,12 @@ import {
 } from '../vehicles/delivery'
 import type { Regular } from '../vehicles/loans'
 import {
-  HEADINGS,
+  headingOf,
   type Model,
   paint,
   type Picture,
   prepare,
+  shownAngle,
   type Tones,
 } from '../vehicles/model'
 import { type Canvas, type Look, mk, outline, person, put, R } from './art'
@@ -535,7 +536,9 @@ export class Delivery implements Car, Regular {
 
   lamps(): Lamp[] {
     if (!this.out || !this.driving) return []
-    const { x, y, angle, size, trade } = this,
+    const { x, y, size, trade } = this,
+      // Its picture does not have every direction.
+      angle = shownAngle(headingOf(this)),
       front = size.length / 2 - 2,
       at = (across: number) => ({
         x: x + Math.cos(angle) * front - Math.sin(angle) * across,
@@ -593,10 +596,7 @@ export class Delivery implements Car, Regular {
   }
 
   private picture() {
-    const heading =
-        ((Math.round((this.angle / Math.PI / 2) * HEADINGS) % HEADINGS) +
-          HEADINGS) %
-        HEADINGS,
+    const heading = headingOf(this),
       { empty, driven, tones } = this.trade,
       pose = this.driving ? Math.floor(this.way / STEP) % driven.length : -1,
       key = `${pose},${heading}`

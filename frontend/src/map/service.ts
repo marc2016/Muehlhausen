@@ -1,4 +1,10 @@
-import { HEADINGS, paint, type Picture, prepare } from '../vehicles/model'
+import {
+  headingOf,
+  paint,
+  type Picture,
+  prepare,
+  shownAngle,
+} from '../vehicles/model'
 import type { KindName } from '../vehicles/kinds'
 import type { Regular } from '../vehicles/loans'
 import type { Model, Tones } from '../vehicles/model'
@@ -482,22 +488,37 @@ export class Service {
     return [spot.x + c * a - s * across, spot.y + s * a + c * across] as const
   }
 
+  /** A place on its picture, which does not have every direction. */
+  private onPicture(v: Vehicle, along: number, across = 0) {
+    const angle = shownAngle(headingOf(v.spot)),
+      c = Math.cos(angle),
+      s = Math.sin(angle),
+      [x, y] = this.place(v, 0)
+    return [x + c * along - s * across, y + s * along + c * across] as const
+  }
+
   /** The yellow lights that shine at this moment, in units. */
   beacons(): [number, number][] {
     const side = Math.floor(this.time / FLASH) % 2 ? 5.5 : -5.5
     return this.working.map((v) => {
       const [along, high] = v.shape.beacon,
-        [x, y] = this.place(v, along, side)
+        [x, y] = this.onPicture(v, along, side)
       return [x, y - high]
     })
   }
 
   lamps(): Lamp[] {
     return this.working.flatMap((v) => {
-      const [x, y] = this.place(v, v.shape.front - 14),
+      const [x, y] = this.onPicture(v, v.shape.front - 14),
         [a, b] = this.place(v, 0)
       return [
-        { x, y: y - 8, size: 220, strength: 0.9, angle: v.spot.angle },
+        {
+          x,
+          y: y - 8,
+          size: 220,
+          strength: 0.9,
+          angle: shownAngle(headingOf(v.spot)),
+        },
         { x: a, y: b - 8, size: 70, strength: 0.5 },
       ]
     })
@@ -521,10 +542,7 @@ export class Service {
       const until = performance.now() + 2
       if (!shape.models.every((model) => prepare(model, until)) || far > 70)
         return
-      const heading = mod(
-          Math.round((spot.angle / Math.PI / 2) * HEADINGS),
-          HEADINGS,
-        ),
+      const heading = headingOf(spot),
         { shapes, tones } = this.crew,
         // The brushes turn while it moves.
         frame =

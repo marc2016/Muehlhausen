@@ -55,6 +55,7 @@ import { wareTones } from './wares'
 import { type Clothes, clothes } from './rider'
 import { secondTones, withCompanion } from './companion'
 import {
+  headingOf,
   HEADINGS,
   type Model,
   paint,
@@ -62,6 +63,7 @@ import {
   type Picture,
   prepare,
   SHADOW,
+  shownAngle,
 } from './model'
 import {
   AWAY,
@@ -163,11 +165,6 @@ export const onTheWay = (v: Vehicle, stowed: Stowed) => {
   return boat ? slidingSpot(stowed, boat.draft) : stowedSpot(stowed, v.size)
 }
 
-/** One of the directions in which vehicles are drawn. */
-const headingOf = ({ angle }: Motion) =>
-  ((Math.round((angle / Math.PI / 2) * HEADINGS) % HEADINGS) + HEADINGS) %
-  HEADINGS
-
 /** What can be done with a machine: some hang, some unfold, some only run. */
 export type Lever =
   'tip' | 'settle' | 'lower' | 'raise' | 'unfold' | 'fold' | 'on' | 'off'
@@ -194,6 +191,7 @@ type Piece = Omit<Part, 'picture'> & { picture?: Picture }
 /** A picture that is to be drawn: its name among the kept ones, and how. */
 interface Plan {
   key: string
+  heading: number
   model: Model
   begin: () => (until: number) => Picture | undefined
 }
@@ -304,6 +302,8 @@ export class Fleet implements Ground {
     new WeakMap<Vehicle, Picture>(),
     new WeakMap<Vehicle, Picture>(),
   ]
+  /** The directions that these pictures show. */
+  private readonly faced = new WeakMap<Vehicle, number>()
   /** The last pictures of carriages with their horses, all in one direction. */
   private readonly teams = new WeakMap<
     Vehicle,
@@ -1445,10 +1445,18 @@ export class Fleet implements Ground {
         const [along, across, height] = (KINDS[v.kind] as Kind).beacons![
             this.phase
           ],
-          [x, y] = place(v, along, across),
+          [x, y] = place(this.seen(v), along, across),
           load = this.cargo.get(v)?.load
         return [x, y - height - (load ? spot(load).high : 0)]
       })
+  }
+
+  /**
+   * The vehicle as it is seen: its picture has only some directions, and follows a
+   * turn later where there is no time to draw it. Lights have to stay on it.
+   */
+  private seen(v: Vehicle): Vehicle {
+    return { ...v, angle: shownAngle(this.faced.get(v) ?? headingOf(v)) }
   }
 
   /** The headlights of all vehicles that somebody drives. */
@@ -1467,15 +1475,16 @@ export class Fleet implements Ground {
       const front = v.size.length / 2 - 2,
         { light } = v.size,
         side = light ? 0 : v.size.width / 2 - 3,
-        high = v.high ?? 0
+        high = v.high ?? 0,
+        seen = this.seen(v)
       for (const across of light ? [0] : [-side, side]) {
-        const [x, y] = place(v, front, across)
+        const [x, y] = place(seen, front, across)
         out.push({
           x,
           y: y - 6 - high,
           size: light ? 130 : 210,
           strength: light ? 0.9 : 0.7,
-          angle: v.angle,
+          angle: seen.angle,
         })
       }
       // A light in the cabin, on whoever sits behind the glass.
@@ -2022,6 +2031,7 @@ export class Fleet implements Ground {
       }
       this.show(v, [], coarse)
       for (const last of this.last) last.delete(v)
+      this.faced.delete(v)
       for (const begun of this.begun) begun.delete(v)
       this.teams.delete(v)
       this.hitching.delete(v)
@@ -2235,7 +2245,7 @@ export class Fleet implements Ground {
       const body = { picture: this.picture(v, 'body'), x, y, depth: y }
       return [shadow(), body]
     }
-    const front = Math.sin((headingOf(v) / HEADINGS) * Math.PI * 2) > -0.01,
+    const front = Math.sin(shownAngle(headingOf(v))) > -0.01,
       frame = {
         picture: this.picture(v, 'body', 'frame'),
         x,
@@ -2275,11 +2285,12 @@ export class Fleet implements Ground {
     // All turn at once, or the horses would leave their carriage behind.
     if (now) {
       this.teams.set(v, { heading: goal.heading, pictures: now })
+      this.faced.set(v, goal.heading)
       this.hitching.delete(v)
     } else this.hitching.set(v, goal)
     const shown = this.teams.get(v)
     if (!shown) return []
-    const at = { ...v, angle: (shown.heading / HEADINGS) * Math.PI * 2 },
+    const at = { ...v, angle: shownAngle(shown.heading) },
       [wagon, bar, ...animals] = [[body, 0], [pole.at, 0], ...horses].map(
         ([along, across], i): Piece => {
           const [x, y] = place(at, along, across)
@@ -2494,8 +2505,10 @@ export class Fleet implements Ground {
           ? old
           : wanted,
       picture = this.ready(plan.key, plan.model, plan.begin, last.get(v))
-    if (this.pictures.has(plan.key)) begun.delete(v)
-    else begun.set(v, plan)
+    if (this.pictures.has(plan.key)) {
+      begun.delete(v)
+      if (!slot) this.faced.set(v, plan.heading)
+    } else begun.set(v, plan)
     if (picture) last.set(v, picture)
     return picture
   }
@@ -2541,7 +2554,7 @@ export class Fleet implements Ground {
         snow,
         companion?.look,
       )
-    return { key, model, begin }
+    return { key, heading, model, begin }
   }
 
   /** A picture, or `before` while there is no time to draw it. */
@@ -2553,12 +2566,14 @@ export class Fleet implements Ground {
   ): Picture | undefined {
     let done: Picture | undefined
     if (!this.pictures.has(key)) {
+      // What was begun stays for the next frame, or it would never be done.
+      if (performance.now() > this.until) {
+        this.complete = false
+        return before
+      }
       // A large vehicle is drawn over several frames.
       const job =
-        performance.now() > this.until
-          ? undefined
-          : (this.jobs.get(key) ??
-            (prepare(model, this.until) ? begin() : undefined))
+        this.jobs.get(key) ?? (prepare(model, this.until) ? begin() : undefined)
       done = job?.(this.until)
       this.jobs.delete(key)
       if (!done) {
