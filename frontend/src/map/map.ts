@@ -23,6 +23,7 @@ import type { Stage } from '../marks/marks'
 import type { Lamp } from './darkness'
 import { isPine, treeAt } from './flora'
 import { Gardens } from './garden'
+import { pool, poolAt, trampoline } from './gardenArt'
 import {
   CLINKER,
   clinkerAt,
@@ -2309,7 +2310,14 @@ export class GameMap {
         g.lineTo(x1, o.base + 3)
         g.fill()
       } else if (
-        ['flowerbed', 'vegetables', 'pond', 'station_canopy'].includes(o.t[0])
+        [
+          'flowerbed',
+          'vegetables',
+          'pond',
+          'pool',
+          'pool_square',
+          'station_canopy',
+        ].includes(o.t[0])
       )
         continue
       else if (Math.abs(o.t[1] * M - ox - span / 2) < span / 2 + 64) {
@@ -3148,6 +3156,18 @@ export class GameMap {
     }
     if (kind === 'pillar')
       return this.sprite(kind, () => ({ c: pillar(sn), dx: 13 }))
+    if (kind === 'pool' || kind === 'pool_square') {
+      const [shape, rim] = kind === 'pool' ? poolAt(x, y) : ['long', 0]
+      return this.sprite(kind + shape + rim, () => {
+        const c = pool(shape, rim, wintry(this.season), sn)
+        return { c, dx: c.w / 2 }
+      })
+    }
+    if (kind === 'trampoline')
+      return this.sprite(kind, () => {
+        const c = trampoline(sn)
+        return { c, dx: c.w / 2 }
+      })
     if (kind === 'station_canopy')
       return this.sprite(kind + (more ?? ''), () =>
         canopy(sn, this.advent, more as string | undefined),
@@ -3194,9 +3214,7 @@ export class GameMap {
     if (draw)
       return this.sprite(kind === 'place_sign' ? kind + more : kind, () => {
         const [c, g] = mk(60, 72),
-          // Pools stay covered all winter.
-          closed = sn || (wintry(this.season) && kind.startsWith('pool')),
-          [w, h] = draw(g, SEASONS[this.season], closed, more),
+          [w, h] = draw(g, SEASONS[this.season], sn, more),
           [d, q] = mk(w, h)
         if (kind === 'planter' && this.advent) litPlanter(g)
         put(q, c, 0, 0)

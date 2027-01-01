@@ -39,7 +39,7 @@ import school
 from area import HEIGHT, HOME, OLD_EAST, SOURCE, VILLAGE, WIDTH, to_tiles
 from avenues import line_up
 from markings import marks, one_ways, tarred, unlined
-from roadside import planted_islands, put_up
+from roadside import MADE_UP, planted_islands, put_up
 from closures import close
 from halls import aprons, raise_halls
 from join import join
@@ -81,6 +81,8 @@ ROADS = {
 }
 EDGE = VILLAGE - 60  # South of this, factories stand on asphalt and lawn instead of gravel.
 WALK = 1.9  # width of the pavement
+EAVES = 0.6  # So far a roof reaches over the walls at both sides, as it is drawn.
+STEP = 3  # So many metres a house steps back at most, to leave the pavement free.
 LOW = 50  # metres above the sea, the zero of source/height.png
 # Hills with a name, and about where they are. The Mühlhauser Berg rises east of the street of that name.
 HILLS = [("Mühlhauser Berg", 1250, 680)] if HOME else []
@@ -590,8 +592,17 @@ def tidy(mask):
     return out[3:-3, 3:-3]
 
 
-def place_buildings(ground):
-    """Turn every group of touching buildings upright and keep the streets free."""
+def pavement_of(roads):
+    """The streets with their pavements, as one shape."""
+    return unary_union([g.buffer(ROADS[p["class"]][1] / 2 + WALK) for g, p in roads if ROADS[p["class"]][2]])
+
+
+def place_buildings(ground, streets, roads):
+    """Turn every group of touching buildings upright and keep the streets and pavements free."""
+    paved = polygons(pavement_of(roads))
+    shapely.prepare(paved)
+    near_paved = shapely.STRtree(paved)
+    beside = raster(unary_union(paved).buffer(2)) & streets
     source = [(polygons(g)[0], p) for g, p in load("building") if polygons(g)]
     source = [(g, p) for g, p in source if g.area >= 6]
     merged = polygons(unary_union([g.buffer(0.4) for g, _ in source]))
@@ -606,6 +617,47 @@ def place_buildings(ground):
     def order(group):
         village = sum(g.area for g, _ in group if g.bounds[0] < OLD_EAST)
         return not village, -(village or sum(g.area for g, _ in group))
+
+    def above(ys, xs):
+        """How much of a pavement these square metres of houses cover, with the eaves beside them."""
+        near = beside[ys, xs]
+        whole = shapely.union_all(shapely.box(xs[near] - EAVES, ys[near], xs[near] + 1 + EAVES, ys[near] + 1))
+        return sum(whole.intersection(paved[k]).area for k in near_paved.query(whole))
+
+    def room(x, y, mask):
+        """What is left of a building there beside streets, water and its neighbours."""
+        free = np.zeros_like(mask)
+        ys, xs = np.nonzero(mask)
+        inside = (xs + x >= 0) & (xs + x < WIDTH) & (ys + y >= 0) & (ys + y < HEIGHT)
+        ys, xs = ys[inside], xs[inside]
+        free[ys, xs] = ~(keep_free[ys + y, xs + x] | taken[ys + y, xs + x])
+        return tidy(free)
+
+    def cut(x, y, mask):
+        """The building without the strips along its sides that are above a pavement, as few as possible."""
+        ys, xs = np.nonzero(mask)
+        if above(ys + y, xs + x) <= 0.02:
+            return mask
+
+        def without(top, right, bottom, left):
+            inner = np.s_[ys.min() + top:ys.max() + 1 - bottom, xs.min() + left:xs.max() + 1 - right]
+            out = np.zeros_like(mask)
+            out[inner] = mask[inner]
+            return out
+
+        strips = sorted((without(*n) for n in np.ndindex(7, 7, 7, 7) if sum(n) < 7), key=lambda m: -m.sum())
+        for strip in strips:
+            if above(*(c + d for c, d in zip(np.nonzero(strip), (y, x)))) <= 0.02 and len(rectangles(tidy(strip))) == len(rectangles(mask)):
+                return strip
+        # The wings of a large hall one by one.
+        out, wings = np.zeros_like(mask), rectangles(mask)
+        if len(wings) < 2:
+            return mask
+        for a, b, w, h in wings:
+            wing = np.zeros_like(mask)
+            wing[b:b + h, a:a + w] = True
+            out |= cut(x, y, wing)
+        return out
 
     for group in sorted(groups, key=order):
         if not group:
@@ -626,14 +678,33 @@ def place_buildings(ground):
             hits = sum((keep_free[c] * 1.0 + taken[c] * 2.0).sum() for c in cells(*shift))
             return hits + 0.3 * math.hypot(*shift)
 
+        def on_pavement(shift):
+            """How much of the houses, with their eaves, is above a pavement, in square metres."""
+            return above(*(np.concatenate(c) for c in zip(*((ys[stays], xs[stays]) for ys, xs in cells(*shift)
+                                                             for stays in [~(keep_free[ys, xs] | taken[ys, xs])]))))
+
+        def wings(shift):
+            return [len(rectangles(room(x + shift[0], y + shift[1], mask))) for (x, y, mask), _ in parts]
+
+        def lost(shift):
+            return round(cost(shift) - 0.3 * math.hypot(*shift))
+
         shift = min(((dx, dy) for dx in range(-6, 7) for dy in range(-6, 7)), key=cost)
+        # The ground only knows whole metres. Where a street runs at a slant, a corner can still reach over the
+        # edge of its pavement; then the houses step back, if they can without losing room. Otherwise `cut` makes them smaller.
+        if on_pavement(shift) > 0.02:
+            steps = [(shift[0] + dx, shift[1] + dy) for dx in range(-STEP, STEP + 1) for dy in range(-STEP, STEP + 1)]
+            # Of steps of the same length, the one that leads away from the street.
+            walls = shapely.union_all([shapely.box(x, y, x + mask.shape[1], y + mask.shape[0]) for (x, y, mask), _ in parts])
+            near = [paved[k] for k in near_paved.query(walls.buffer(20))]
+            steps = sorted((math.dist(s, shift), sum(affinity.translate(walls, *s).buffer(2).intersection(p).area for p in near), lost(s), s) for s in steps)
+            most = lost(shift)
+            # Saved games know a house by its number, so each keeps as many parts as it had.
+            number = wings(shift)
+            shift = next((s for *_, less, s in steps if less <= most and on_pavement(s) <= 0.02 and wings(s) == number), shift)
         for (x, y, mask), p in sorted(parts, key=lambda b: -b[0][2].sum()):
             x, y = x + shift[0], y + shift[1]
-            free = np.zeros_like(mask)
-            for j, i in zip(*np.nonzero(mask)):
-                if 0 <= x + i < WIDTH and 0 <= y + j < HEIGHT:
-                    free[j, i] = not keep_free[y + j, x + i] and not taken[y + j, x + i]
-            free = tidy(free)
+            free = tidy(cut(x, y, room(x, y, mask)))
             if not free.any():
                 dropped += 1
                 continue
@@ -2073,7 +2144,7 @@ def open_bakery(buildings, things):
     """
     x, y = BAKERY[0] + west.GROWN, BAKERY[1]
     house = next(b for b in buildings if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"])
-    house |= {"shop": 2, "door": [5.75]}
+    house |= {"shop": 2, "door": [5.5]}
     left, foot = house["x"], house["y"] + house["h"]
     yard = shapely.box(left - 0.5, foot - 0.5, left + 11.5, foot + 5)
     area = yard.buffer(1.5)
@@ -2294,6 +2365,8 @@ def furnish_home(ground, taken, buildings, barriers, places, things, car):
     """What there is only in Mühlhausen and around it: returns the start, the Christmas tree, slabs and the animals."""
     # On foot the game starts on the pavement beside the place where a car would start.
     free = (ground == G["sidewalk"]) & ~taken
+    # There the first car is parked, see frontend/src/vehicles/parked.ts.
+    free[car[1] - 1:car[1] + 4, car[0] + 2:car[0] + 5] = False
     start = min(((int(x), int(y)) for y, x in zip(*np.nonzero(free[car[1] - 30:car[1] + 30, car[0] - 30:car[0] + 30]))
                  for x, y in [(x + car[0] - 30, y + car[1] - 30)] if all(math.dist((x, y), t[1:3]) > 5 for t in things)),
                 key=lambda c: math.dist(c, car))
@@ -2320,7 +2393,7 @@ def branch(tracks):
 def build_part():
     """One part of the map, complete with everything that stands on it."""
     ground, village, streets, roads, rails = build_ground()
-    placed, taken, dropped = place_buildings(ground)
+    placed, taken, dropped = place_buildings(ground, streets, roads)
     buildings, places = describe_buildings(placed, ground)
     free_doors(taken, buildings)
     walks, drives, driven = door_paths(ground, taken, buildings)
@@ -2398,14 +2471,18 @@ def build_part():
     rails += [(LineString(line), {"subtype": "rail"}) for line in new]
     uncover([p for x, y, way, long, *middle in gates for p in ((x, y), (x, y + long if way == 2 else y), middle)] + middles_of_walls(rails_of_bridges), things)
     solid = shapely.STRtree([shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]).buffer(1) for b in buildings]
-                            + [LineString(line).buffer(0.8) for _, line in barriers] + [LineString(t).buffer(7) for t in tracks]
+                            + [LineString(line).buffer(0.8) for kind, line in barriers if kind not in MADE_UP] + [LineString(t).buffer(7) for t in tracks]
                             + [shapely.box(min(d[0], d[2]), min(d[1], d[3]), max(d[0], d[2]), max(d[1], d[3])).buffer(9) for d in decks]
                             + [Point(x, y).buffer(4) for g in gates for x, y in (g[:2], g[4:6])]
                             # A tree here would hide the gate or the crossing behind it.
                             + [shapely.box(x - w, y, x + w, y + 9) for g in gates for w, (x, y) in ((4, g[:2]), (7, g[4:6]))])
 
-    def free(x, y):
-        """Whether a tree of an avenue may stand here: beside all ways, water, houses and the railway."""
+    fenced = shapely.STRtree([LineString(line).buffer(0.8) for kind, line in barriers if kind in MADE_UP])
+
+    def free(x, y, fences=True):
+        """Whether a tree of an avenue may stand here: beside all ways, water, houses, the railway and the fences."""
+        if fences and len(fenced.query(Point(x, y), "intersects")):
+            return False
         if not (1 <= x < WIDTH - 1 and 1 <= y < HEIGHT - 1) or taken[int(y), int(x)] or ground[int(y - 0.1), int(x)] in ROAD:
             return False
         return (edges[int(y), int(x)] > 128 + 10).all() and slabs[int(y), int(x)] > 128 + 6 and not len(solid.query(Point(x, y), "intersects"))
@@ -2450,7 +2527,7 @@ def build_part():
     report = {"buildings": len(placed), "without room": dropped, "parts": Counter(b["form"] for b in buildings),
               "things": Counter(t[0] for t in things), "barriers": Counter(b[0] for b in barriers), "zebras": len(zebras), "streets": len(names), "start": start, "signs on a street": lost,
               "rail bridges": world["railBridges"], "reachable by car": round(float(seen.sum() / fits.sum()), 4)}
-    return {"ground": ground, "taken": taken, "edges": edges, "slabs": slabs, "land": land_cover(rails, buildings), "world": world, "gardens": gardens, "seen": seen, "report": report}
+    return {"ground": ground, "taken": taken, "pavement": (pavement_of(roads), streets), "edges": edges, "slabs": slabs, "land": land_cover(rails, buildings), "world": world, "gardens": gardens, "seen": seen, "report": report}
 
 
 def build_west():

@@ -350,6 +350,21 @@ A vegetable bed SHALL be recognisable as a bed in every season.
 - **WHEN** it is winter
 - **THEN** a vegetable bed shows rows under snow with earth between them
 
+### Requirement: Pools and trampolines look real
+Pools SHALL be let into the ground and SHALL NOT cast a shadow. They SHALL have different shapes, such as round, oval, kidney-shaped, rectangular and L-shaped, and a pool SHALL have the same shape for all players. In winter a sheet SHALL cover them, with snow on it only while snow lies. Trampolines SHALL stand on legs and have upright poles with a net all around.
+
+#### Scenario: Look at a pool in summer
+- **WHEN** a player stands at a pool in summer
+- **THEN** it lies level with the lawn, without a shadow around it
+
+#### Scenario: Compare pools
+- **WHEN** a player walks past the pools of several gardens
+- **THEN** they have different shapes
+
+#### Scenario: Look at a trampoline
+- **WHEN** a player stands in front of a trampoline
+- **THEN** a net on upright poles surrounds the mat
+
 ### Requirement: Low things do not show above roofs
 A thing of a garden that is lower than a house SHALL NOT stand so close behind a building that only its top shows above the roof.
 
@@ -760,3 +775,12 @@ From 1 December to the end of February the village SHALL be decorated for the wi
 #### Scenario: Spring begins
 - **WHEN** a player starts the game on 1 March
 - **THEN** no decoration is left
+
+### Requirement: Houses leave the pavement free
+
+No house, garage or hall SHALL reach over the edge of a pavement, also not with a corner where the street runs at a slant.
+
+#### Scenario: Along the Heerener Straße
+
+- **WHEN** a player walks along the pavement of the Heerener Straße past a house
+- **THEN** the whole width of the pavement is free
