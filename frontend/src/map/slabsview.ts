@@ -28,7 +28,8 @@ const PAVED = 1
 const ROAD = 2
 const PATH = 3
 
-type Land = Pick<GameMap, 'edge' | 'walk'> & Partial<Pick<GameMap, 'tarred'>>
+type Land = Pick<GameMap, 'edge' | 'walk'> &
+  Partial<Pick<GameMap, 'tarred' | 'planted'>>
 type Pixels = Pick<ImageData, 'data' | 'width' | 'height'>
 
 /** What can be cleared on a square whose corner is (x0, y0): one number for each unit. */
@@ -40,7 +41,7 @@ export function groundOf(map: Land, x0: number, y0: number): Uint8Array {
         y = y0 + j + 0.5,
         road = map.edge(1, x, y)
       if (road < -0.5) kinds[j * CHUNK + i] = ROAD
-      else if (map.walk(x, y) < -0.8 && road > 2.2)
+      else if (map.walk(x, y) < -0.8 && road > 2.2 && !map.planted?.(x, y))
         kinds[j * CHUNK + i] = map.tarred?.(x, y) ? PATH : PAVED
     }
   return kinds

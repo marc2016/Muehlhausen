@@ -82,3 +82,9 @@ def put_up(roads, width_of, free, things, barriers):
     things += new + [["traffic_light", *light] for light in source["lights"]]
     things += [["direction_sign", *sign["at"], sign["names"]] for sign in source["signs"]]
     things.sort(key=lambda t: (t[2], t[1]))
+
+
+def planted_islands():
+    """The traffic islands with beds: a box around each, and from where to where its passage leads."""
+    island = json.loads((Path(__file__).parent / "source" / "roadside.json").read_text())["island"]
+    return [{"box": island["box"], "passage": island["passage"]}]
