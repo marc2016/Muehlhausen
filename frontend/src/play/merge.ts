@@ -325,6 +325,7 @@ const RULES: Rules = {
   rockets: mergeRockets,
   presents: mergePresents,
   gullies: mergeGullies,
+  reports: mergeGullies,
   jobs: counts,
   horses: mergeHorses,
   freight: mergeFreight,

@@ -156,3 +156,16 @@ test('the sweepers never meet those who clear the snow on their lane', () => {
       expect(Math.abs(winter.age(at) - sweepers.age(at))).toBeGreaterThan(400)
   }
 })
+
+test('a gully that somebody was called for is free', () => {
+  const { gullies, freed, at } = village(),
+    [first] = gullies.blocked(),
+    job = gullies.next(first)!
+  expect(gullies.nearest(first)?.id).toBe(first.id)
+  gullies.clear(first.id)
+  at(NOW + 1)
+  expect(gullies.isBlocked(first.id)).toBe(false)
+  // Nothing that the driver of a sweeper would be paid for
+  expect(job.state()).toBe('gone')
+  expect(freed).toEqual([])
+})

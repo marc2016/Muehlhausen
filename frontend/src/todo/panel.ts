@@ -1,5 +1,7 @@
 import { addApp } from '../phone/apps'
 import { onPhone } from '../phone/case'
+import { news } from '../phone/news'
+import { Fresh } from './fresh'
 import type { Task, Todo } from './todo'
 
 interface Guide {
@@ -97,13 +99,49 @@ export function createTodoPanel(guide: Guide): TodoPanel {
       ? 'Das steht im Dorf gerade an. Manches erledigt sich auch von allein.'
       : 'Gerade ist nichts zu tun. Schau später noch einmal nach.'
   }
+  const fresh = new Fresh()
+  /** Tells of tasks that have come up, and no longer of those that are over. */
+  const tell = () => {
+    for (const task of fresh.update(performance.now() / 1000, todo.open))
+      news.add({
+        id: `todo:${task.id}:`,
+        topic: 'todo',
+        title: 'Neue Aufgabe',
+        text: task.title,
+        acts: [
+          ...(task.at
+            ? [
+                {
+                  icon: 'pin',
+                  label: 'Hinführen',
+                  run: () =>
+                    guide.lead(
+                      todo.open.find(({ id }) => id === task.id) ?? task,
+                    ),
+                },
+              ]
+            : []),
+          { icon: 'note', label: 'Ansehen', run: show },
+        ],
+        open: show,
+      })
+    for (const { id } of news.list)
+      if (
+        id.startsWith('todo:') &&
+        !todo.open.some((task) => id === `todo:${task.id}:`)
+      )
+        news.withdraw(id)
+    if (open) news.see('todo:')
+  }
   const refresh = () => {
+    tell()
     if (open) fill()
   }
   const show = () => {
     fill()
     leave = onPhone('Aufgaben', panel, () => (open = false))
     open = true
+    news.see('todo:')
   }
   const removeApp = addApp({
     id: 'todo',

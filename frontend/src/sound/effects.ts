@@ -626,6 +626,11 @@ export const EFFECTS = {
   },
   beep: (kit) =>
     tone(kit, { long: 0.09, rise: 0.005, volume: 0.16, pitch: [1250] }),
+  /** The phone has something new. */
+  ping: (kit) => {
+    chime(kit, 0, 1175, 0.16)
+    chime(kit, 0.1, 1568, 0.3)
+  },
   plop: (kit) => {
     tone(kit, { long: 0.12, volume: 0.35, pitch: [260, 620] })
     hiss(kit, { long: 0.12, volume: 0.15, filter: 'highpass', hertz: [2200] })

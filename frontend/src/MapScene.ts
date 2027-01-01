@@ -59,6 +59,8 @@ import {
 } from './gear/effects'
 import { carrying, FEET, icon, tipOf } from './gear/look'
 import { copy, SHOWN } from './gear/panel'
+import { runApp } from './phone/apps'
+import { news } from './phone/news'
 import { addHandy } from './phone/quick'
 import { type Ball, Football, ME } from './football/football'
 import { ballItems } from './football/look'
@@ -183,6 +185,7 @@ import { FieldsView } from './farm/view'
 import { FONT } from './TitleScene'
 import { Calls } from './calls/calls'
 import { createCallPanel } from './calls/panel'
+import { SweeperCall } from './calls/sweeper'
 import { outlook } from './forecast/forecast'
 import { createForecastPanel } from './forecast/panel'
 import { createTodoPanel, type TodoPanel } from './todo/panel'
@@ -343,6 +346,7 @@ export class MapScene extends Scene {
   private post!: Post
   private loans!: Loans
   private calls!: Calls
+  private sweeperCall!: SweeperCall
   private removeCalls?: () => void
   private removeForecast?: () => void
   /** What players clear themselves. */
@@ -885,6 +889,7 @@ export class MapScene extends Scene {
     let warned = -Infinity
     this.gullies = new Gullies(this.map, this.sweepers, this.fleet.vehicles, {
       freed: () => this.play.game.gullies?.last ?? [],
+      reported: () => this.play.game.reports?.last ?? [],
       free: ({ id, x, y }) => {
         this.play.freed(id)
         this.splashes.burst(x, y, 1)
@@ -999,29 +1004,33 @@ export class MapScene extends Scene {
         {
           friends: () => this.friends?.circle() ?? { here: [], waiting: [] },
           load: async () => this.friends?.load(),
+          lead: (account) => this.friends?.lead(account),
         },
       ))
       this.online.onChat = (news) => chat.hear(news)
     }
     if (session.account) {
       this.names = new Names(document.getElementById('game')!)
-      this.friends = createFriends({
-        present: () => this.others.present(session.account?.id),
-        man: () => this.man,
-        where: (x, y) => this.whereabouts(x, y),
-        kind: (vehicle) =>
-          (this.fleet.vehicles[vehicle] ?? unpacked(vehicle, 0))?.kind,
-        lead: ({ account, name, x, y }) =>
-          this.navigation.start(
-            name,
-            { x, y },
-            () =>
-              this.others
-                .present(session.account?.id)
-                .find((one) => one.account === account) ?? null,
-          ),
-        join: (to) => this.join(to),
-      })
+      this.friends = createFriends(
+        {
+          present: () => this.others.present(session.account?.id),
+          man: () => this.man,
+          where: (x, y) => this.whereabouts(x, y),
+          kind: (vehicle) =>
+            (this.fleet.vehicles[vehicle] ?? unpacked(vehicle, 0))?.kind,
+          lead: ({ account, name, x, y }) =>
+            this.navigation.start(
+              name,
+              { x, y },
+              () =>
+                this.others
+                  .present(session.account?.id)
+                  .find((one) => one.account === account) ?? null,
+            ),
+          join: (to) => this.join(to),
+        },
+        () => this.chat?.write(),
+      )
     }
     if (wantsAdmin()) this.play.account()
     this.removeNotes = createNotes(
@@ -1384,6 +1393,7 @@ export class MapScene extends Scene {
       [...this.post.out, ...this.crews.flatMap(({ out }) => out)],
     )
     this.calls.update(seconds, man, this.view)
+    this.sweeperCall.update(man, this.view)
     const car = traffic.handed()
     this.lendRegulars(seconds)
     // Whoever has walked away meanwhile finds the car where it stands.
@@ -1469,11 +1479,42 @@ export class MapScene extends Scene {
         sound.effect('carDoor', 0.8)
       },
       say: (text) => play.say(text),
+      arrived: (text, name, vehicle, far) =>
+        news.add({
+          id: 'call:',
+          topic: 'calls',
+          text,
+          acts: far
+            ? [
+                {
+                  icon: 'pin',
+                  label: 'Hinführen',
+                  run: () => navigation.start(`Dein ${name}`, vehicle),
+                },
+              ]
+            : [],
+          open: () => runApp('calls'),
+        }),
+      over: () => news.withdraw('call:'),
+      now: () => performance.now() / 1000,
+      random: Math.random,
+    })
+    this.sweeperCall = new SweeperCall({
+      fleet,
+      traffic,
+      gullies: {
+        nearest: (at) => this.gullies.nearest(at),
+        isBlocked: (id) => this.gullies.isBlocked(id),
+        clear: (id) => this.gullies.clear(id),
+      },
+      freed: (id) => !!play.game.gullies?.last.includes(id),
+      thank: (id) => play.reported(id),
+      say: (text) => play.say(text),
       now: () => performance.now() / 1000,
       random: Math.random,
     })
     this.removeCalls?.()
-    this.removeCalls = createCallPanel(this.calls, {
+    this.removeCalls = createCallPanel(this.calls, this.sweeperCall, {
       far: ({ x, y }) => Math.hypot(x - man.x, y - man.y) / M,
       bus: () => buses.next(man),
       lead: (name, at) => navigation.start(name, at),
@@ -1507,12 +1548,15 @@ export class MapScene extends Scene {
 
   /** Gullies get blocked, and brushes free them. */
   private runGullies() {
-    const { fleet, gullies } = this,
-      { driven } = fleet
+    const { fleet, gullies, sweeperCall } = this,
+      { driven } = fleet,
+      called = sweeperCall.vehicle
     gullies.update(
       this.clock.real() / 1000,
       driven?.kind === 'sweeper' ? driven : null,
-      fleet.sweepersOfOthers,
+      called && fleet.hired.has(called)
+        ? [...fleet.sweepersOfOthers, called]
+        : fleet.sweepersOfOthers,
     )
     // Wheels splash, too.
     if (driven && Math.abs(driven.speed) > 60 && Math.random() < 0.3)

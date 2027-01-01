@@ -84,3 +84,18 @@ test('a gift that both devices heard of is there only once', () => {
     mergeGames({ base, mine: newGame(), theirs: { ...base, gifts: 30 } }).gifts,
   ).toBe(30)
 })
+
+test('a gully reported on both devices pays once', () => {
+  const having = (freed: number, ...last: number[]) => ({
+      ...newGame(),
+      reports: { freed, last },
+    }),
+    merged = mergeGames({
+      base: having(1, 7),
+      mine: having(2, 7, 8),
+      theirs: having(3, 7, 8, 9),
+    })
+  expect(merged.reports).toEqual({ freed: 3, last: [7, 8, 9] })
+  expect(balance(merged)).toBe(3 * PAY.report)
+  expect(readGame(having(2, 5, 6))?.reports).toEqual({ freed: 2, last: [5, 6] })
+})
