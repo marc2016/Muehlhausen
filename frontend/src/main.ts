@@ -5,6 +5,7 @@ import './style.css'
 import { AUTO, Game, Scale } from 'phaser'
 
 import { listenForErrors } from './debug/errors'
+import { DiveScene } from './DiveScene'
 import { HouseScene } from './HouseScene'
 import { fetchMap } from './map/files'
 import { MapScene } from './MapScene'
@@ -33,7 +34,7 @@ const game = new Game({
   // Otherwise each of the first 120 frames after the start, and all without the focus,
   // would count as 1/60 of a second at most, and slow devices would play in slow motion.
   fps: { smoothStep: false },
-  scene: [TitleScene, MapScene, HouseScene],
+  scene: [TitleScene, MapScene, HouseScene, DiveScene],
 })
 
 sound.listen()

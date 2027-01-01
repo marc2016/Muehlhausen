@@ -875,6 +875,8 @@ export const PAY = {
     // On foot, at the farm in Uelzen; and once for reading all poems
     farmhand: 3,
     poems: 10,
+    // For each find on a dive
+    dive: 5,
     // Whoever calls the fire brigade, the police or craftspeople
     report: 2,
   } as Partial<Record<string, number>>,
