@@ -1,5 +1,5 @@
 import { type Air, FAIR } from './greetings'
-import { Animal, type Home, Horse, homes } from './animals'
+import { Animal, Deer, type Home, Horse, homes } from './animals'
 import type { Spot } from './footway'
 import type { Canvas, Look } from './art'
 import { fewer } from './crowd'
@@ -245,7 +245,11 @@ export class Life {
     for (const home of this.nearHomes(view)) {
       const far = outside(view, home)
       if (
-        far > AWAKE * 2 ||
+        // Not before the eyes of the player, whom deer may have followed
+        (far > AWAKE * 2 &&
+          !this.awake
+            .get(home)
+            ?.some((c) => !c.gone && outside(view, c) < NEAR)) ||
         // Day and night animals take turns where nobody sees it.
         (this.late.has(home) &&
           far > NEAR &&
@@ -355,6 +359,27 @@ export class Life {
       )
         best = c
     return best
+  }
+
+  /** The nearest deer that would eat out of the player's hand. */
+  hungry(man: Walker): Deer | undefined {
+    return [...this.awake.values()]
+      .flat()
+      .filter((c): c is Deer => c instanceof Deer && c.isHungry(man))
+      .sort((a, b) => a.distance(man) - b.distance(man))[0]
+  }
+
+  /** Is a deer on its way to the player, or there already? */
+  lures(man: Walker) {
+    return this.creatures.some((c) => c instanceof Deer && c.notices(man))
+  }
+
+  /** Where the families of deer live, from west to east. */
+  get meadows(): Spot[] {
+    return this.homes
+      .filter(({ deer }) => deer)
+      .map(({ x, y }) => ({ x, y }))
+      .sort((a, b) => a.x - b.x)
   }
 
   /** Somebody gets out of a car and goes on along the street on foot. */

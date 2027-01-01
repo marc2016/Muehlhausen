@@ -48,6 +48,15 @@ test('food goes into the pantry, and gear is bought only once', () => {
   expect(readGame(JSON.parse(JSON.stringify(game)))).toEqual(game)
 })
 
+test('feed for deer is at the camping shelf and is kept with the food', () => {
+  const game = rich(1)
+  expect(goodsOn('camping', new Date('2026-07-10T12:00:00Z'))).toContain('feed')
+  expect(buy(game, 'feed')).toBe(true)
+  expect(readGame(JSON.parse(JSON.stringify(game)))?.pantry).toEqual({
+    feed: 1,
+  })
+})
+
 test('nobody can spend more than they have', () => {
   const game = newGame()
   expect(buy(game, 'apples')).toBe(false)

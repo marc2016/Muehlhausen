@@ -100,3 +100,10 @@ The house at Uelzener Dorfstraße 36 SHALL be recognisable as a bakery from outs
 #### Scenario: Shop nearby
 - **WHEN** somebody who lives in Uelzen goes shopping
 - **THEN** they go to the bakery and not to the shop in Mühlhausen
+
+### Requirement: Feed for deer
+The camping shelf SHALL sell feed for deer, which the player takes in hand from the bag and cannot eat.
+
+#### Scenario: Buy feed
+- **WHEN** the player buys feed at the camping shelf
+- **THEN** it is in the bag and can be taken in hand

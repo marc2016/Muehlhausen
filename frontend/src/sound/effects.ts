@@ -367,6 +367,44 @@ export const EFFECTS = {
           dull: 2400,
         })
   },
+  /** The whistle of a steam engine: three tones at once, with much steam. */
+  steam: (kit) => {
+    for (const [after, long] of [
+      [0, 0.35],
+      [0.5, 1.3],
+    ]) {
+      for (const [hertz, volume] of [
+        [587, 0.17],
+        [698, 0.14],
+        [880, 0.1],
+      ])
+        tone(kit, {
+          after,
+          long,
+          rise: 0.06,
+          volume,
+          type: 'triangle',
+          pitch: [hertz * 0.94, hertz, hertz * 0.96],
+        })
+      hiss(kit, {
+        after,
+        long,
+        rise: 0.04,
+        volume: 0.16,
+        filter: 'bandpass',
+        hertz: [2400],
+      })
+    }
+  },
+  /** One stroke of a steam engine. */
+  puff: (kit) =>
+    hiss(kit, {
+      long: 0.2,
+      rise: 0.02,
+      volume: 0.5,
+      filter: 'bandpass',
+      hertz: [620 * vary(0.1), 260],
+    }),
   /** A pea whistle: a high tone that trembles. */
   trill: (kit) => {
     for (let i = 0; i < 14; i++)
