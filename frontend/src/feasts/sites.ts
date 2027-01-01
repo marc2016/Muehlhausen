@@ -54,7 +54,7 @@ const LAYOUTS: Record<FeastName, readonly Row[]> = {
   knut: [...FIRE_STATION, ['fire', 165.8, 664.6]],
   easterFire: [...FIRE_STATION, ['fire', 165.8, 664.6]],
   may: [...FAIRGROUND, ['maypole', 343, 666]],
-  barbecue: [...FIRE_STATION, ['castle', 165.2, 664.6]],
+  barbecue: [...FIRE_STATION, ['castle', 166, 666]],
   summer: [...FAIRGROUND, ['castle', 344.5, 667]],
   christmas: [
     ['drinks', 845.4, 818.6],
