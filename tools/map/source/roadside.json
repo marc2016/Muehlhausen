@@ -1,0 +1,16 @@
+{
+ "note": "Read by eye from street photos on Mapillary (CC BY-SA 4.0). `side` is 1 on the right of the street from `start` to `end`; `off` is the distance from the edge of the street in metres. `<` and `>` say where a sign points.",
+ "rails": [
+  {"kind": "guard_rail", "street": "Werler Straße", "side": 1, "off": 1.7, "start": [1088, 1416], "end": [1188, 1409]},
+  {"kind": "guard_rail", "street": "Werler Straße", "side": -1, "off": 1.7, "start": [1128, 1413], "end": [1206, 1408]},
+  {"kind": "pipe_rail", "street": "Heerener Straße", "side": -1, "off": 2.4, "start": [767.5, 1150], "end": [765.3, 1174]}
+ ],
+ "poles": [
+  {"street": "Werler Straße", "side": -1, "start": [1479, 1388], "end": [1905, 1358.4], "every": 44},
+  {"street": "Werler Straße", "side": -1, "start": [1925, 1356.8], "end": [2145, 1341], "every": 44}
+ ],
+ "signs": [
+  {"at": [902, 656], "names": ["<Bundesstraße", "<Lünern"]},
+  {"at": [776.8, 981], "names": ["Bundesstraße>"]}
+ ]
+}

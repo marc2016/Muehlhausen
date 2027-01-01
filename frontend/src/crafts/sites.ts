@@ -147,6 +147,7 @@ export function sitesAt(map: GameMap, stop: Stop): Site[] {
   }
   if (
     PLASTERED.includes(b.wall) &&
+    !b.upper &&
     b.form === 'haus' &&
     b.ridge === 'side' &&
     b.floors < 3 &&
