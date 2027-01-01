@@ -90,6 +90,7 @@ import {
   stationHouse,
   stationSign,
 } from './station'
+import { posterPlaces, postersIn, withPoster } from './posters'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 // Draws the map from land.png, edges.png and world.json with the art of the drafts.
 // One metre is eight units of two pixels. The ground is drawn in chunks when they come into view.
@@ -405,6 +406,8 @@ export class GameMap {
   /** Squares of four metres around the houses, where people mow and plant. */
   private readonly gardens = new Set<number>()
   private laid?: Gardens
+  private posters?: ReadonlyMap<string, string>
+  private posterPlaces?: readonly Point[]
   /** Where one can sit; camps bring more seats. */
   seats: readonly Seat[]
   private readonly benches: readonly Seat[]
@@ -672,6 +675,7 @@ export class GameMap {
   setSeason(s: SeasonName, advent = this.advent) {
     this.season = s
     this.advent = advent
+    this.posters = undefined
     this.sprites = new Map()
     this.small = new Map()
     this.deck = null
@@ -2147,6 +2151,14 @@ export class GameMap {
   homely(x: number, y: number) {
     return this.gardens.has((y >> 2) * this.W + (x >> 2))
   }
+  /** The poster on the street lamp at this place, if it carries one. */
+  posterAt(x: number, y: number): string | undefined {
+    this.posters ??= postersIn(
+      this.season,
+      (this.posterPlaces ??= posterPlaces(this)),
+    )
+    return this.posters.get(`${x},${y}`)
+  }
   /** The beds of the gardens. */
   get beds() {
     return (this.laid ??= new Gardens(this))
@@ -2552,11 +2564,21 @@ export class GameMap {
         put(q, c, 0, 0)
         return { c: outline(d, '#2f2a20'), dx: (w >> 1) + 1 }
       })
-    return this.sprite(kind, () => {
-      if (kind === 'street_lamp') {
+    if (kind === 'street_lamp') {
+      const poster = this.posterAt(x, y)
+      return this.sprite(kind + (poster ?? ''), () => {
         const c = streetLamp(sn)
+        if (poster)
+          return withPoster(
+            c,
+            poster,
+            sn,
+            this.advent ? festiveLamp : undefined,
+          )
         return this.advent ? festiveLamp(c) : { c, dx: 6 }
-      }
+      })
+    }
+    return this.sprite(kind, () => {
       if (kind === 'bench') {
         const [c, g] = mk(30, 16)
         R(g, 0, 0, 30, 4, '#b98550')

@@ -107,8 +107,14 @@ export function litPlanter(g: Ctx) {
     R(g, x, y, 1, 1, '#ffe08a')
 }
 
-/** A street lamp with a garland around its post and a star of lights on one side. */
-export function festiveLamp(lamp: Canvas): Sprite {
+/**
+ * A street lamp with a garland around its post and a star of lights on one side.
+ * What `hang` adds is in front of the garland, but behind the star.
+ */
+export function festiveLamp(
+  lamp: Canvas,
+  hang?: (g: Ctx, mid: number) => void,
+): Sprite {
   const mid = 14,
     [c, g] = mk(mid * 2, lamp.h),
     [d, q] = mk(13, 13)
@@ -134,6 +140,7 @@ export function festiveLamp(lamp: Canvas): Sprite {
     R(g, x, y, 2, 1.5, y % 2 ? '#2f6b3a' : '#24552f')
     if (y % 4 === 1) bulb(g, x, y, true)
   }
+  hang?.(g, mid)
   put(g, outline(d, '#6b4a14'), mid + 0.5, 9)
   return { c, dx: mid }
 }

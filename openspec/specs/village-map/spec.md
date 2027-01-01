@@ -144,7 +144,7 @@ From 1 December to 6 January the village SHALL have a Christmas tree near the st
 
 ### Requirement: Village celebrates New Year
 
-On 31 December and 1 January the village SHALL show fireworks, most of them in the first hour of the new year, and SHALL be dark in that night. On 31 December there SHALL only be a single rocket now and then until 21:00, and from then on more of them with every hour. On 1 January groups of villagers SHALL stand together beside the streets of the village and light the rockets, and every rocket that no player sent up SHALL rise from such a group. The groups SHALL stand at the same places for all players.
+On 31 December and 1 January the village SHALL show fireworks, most of them in the first hour of the new year, and SHALL be dark in that night. On 31 December a single villager SHALL come out now and then, light a rocket or a fountain and go in again: about one a minute in view until 21:00, more of them with every hour from then on, and none before 8:00. On 1 January groups of villagers SHALL stand together beside the streets of the village and light the rockets. Every rocket that no player sent up SHALL rise from such a villager or group. The groups SHALL stand at the same places for all players.
 
 #### Scenario: Midnight
 
@@ -153,13 +153,13 @@ On 31 December and 1 January the village SHALL show fireworks, most of them in t
 
 #### Scenario: Early evening of New Year's Eve
 
-- **WHEN** a player walks through the village at 18:00 on 31 December
-- **THEN** only about one rocket a minute rises in view
+- **WHEN** a player stands in the village at 18:00 on 31 December
+- **THEN** about once a minute somebody comes out, lights a rocket or a fountain and goes in again
 
 #### Scenario: Shortly before midnight
 
 - **WHEN** a player stands at a street with houses at 23:45 on 31 December
-- **THEN** a group of people is gathered nearby and waits
+- **THEN** a group of people is gathered nearby and waits, and only now and then one of them lights a rocket already
 
 #### Scenario: Somebody lights a rocket
 
@@ -472,3 +472,18 @@ Place name signs, street name signs, traffic signs, bus stops and traffic lights
 #### Scenario: Look at a junction
 - **WHEN** a player stands at a junction with a street name sign
 - **THEN** the post stands beside both streets
+
+### Requirement: Some street lamps carry posters
+Single street lamps SHALL carry a small advertising poster, the same lamps for all players. The posters SHALL advertise what there is in the game, SHALL suit the season and SHALL NOT show real brands. They SHALL NOT hang over a street, and the same poster SHALL NOT hang twice close together.
+
+#### Scenario: Walk along a street
+- **WHEN** a player walks through the village
+- **THEN** a poster hangs on a street lamp now and then, while most lamps have none
+
+#### Scenario: Winter
+- **WHEN** it is winter in the village
+- **THEN** posters advertise sledging and cocoa, and none advertises boats or bathing
+
+#### Scenario: Christmas
+- **WHEN** the street lamps wear their Christmas stars
+- **THEN** star and poster can both be seen
