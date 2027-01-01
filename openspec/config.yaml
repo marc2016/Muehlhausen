@@ -15,3 +15,4 @@ context: |
 rules:
   proposal:
     - 'Name the GitHub issue this change belongs to as "Issue: #<n>" within the first ten lines, several as "Issue: #<n>, #<m>". CI checks it. If there is none yet, create it first as AGENTS.md describes.'
+    - 'Say in the next line how far the change raises the version: "Version: minor" for new content, "Version: patch" for fixes and everything else small, "Version: major" only when the owner asked for a very large rebuild. CI checks it.'

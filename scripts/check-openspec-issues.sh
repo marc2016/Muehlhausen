@@ -4,7 +4,8 @@
 #   scripts/check-openspec-issues.sh [--base <ref>] [--body-file <file>] [--offline]
 #
 # - Every active change in openspec/changes/ names its issue as "Issue: #<n>"
-#   (several as "Issue: #<n>, #<m>") in the first ten lines of proposal.md.
+#   (several as "Issue: #<n>, #<m>") in the first ten lines of proposal.md, and
+#   there too how far it raises the version: "Version: major", "minor" or "patch".
 # - With --base, the same holds for every change added to openspec/changes/archive/
 #   since that ref, and with --body-file the pull request description closes each
 #   of their issues ("Closes #<n>", "Fixes #<n>" or "Resolves #<n>").
@@ -20,7 +21,7 @@ while [ $# -gt 0 ]; do
     --base) base="$2"; shift 2 ;;
     --body-file) body_file="$2"; shift 2 ;;
     --offline) online=false; shift ;;
-    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -90,6 +91,9 @@ check_change() {
     return 0
   fi
   local n before=$failures
+  if ! grep -qE '^Version: *(major|minor|patch) *$' <<<"$(head -n 10 "$dir/proposal.md")"; then
+    fail "$change: proposal.md names no step of the version; put \"Version: minor\" (new content), \"patch\" (fix) or \"major\" (very large rebuild) in its first ten lines"
+  fi
   for n in $numbers; do
     check_issue "$change" "$n"
   done
@@ -135,6 +139,6 @@ fi
 
 echo "$checked change(s) checked."
 if [ "$failures" -gt 0 ]; then
-  echo "$failures problem(s). See \"Issues and OpenSpec\" in AGENTS.md."
+  echo "$failures problem(s). See \"Issues and OpenSpec\" and \"Versions\" in AGENTS.md."
   exit 1
 fi
