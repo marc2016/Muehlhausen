@@ -48,6 +48,7 @@ import {
 import { heldOf, numberOf } from './gear/held'
 import {
   frameOf,
+  fountainAt,
   fuseAt,
   GearEffects,
   Fuses,
@@ -369,7 +370,7 @@ export class MapScene extends Scene {
   /** What is cleared of snow on foot, and who does it in front of their houses. */
   private slabsView?: SlabsView
   private residents!: Residents
-  /** The groups that light rockets on New Year's Day. */
+  /** Those who light rockets on New Year's Eve and New Year's Day. */
   private revellers!: Revellers
   private strokes: Stroke[] = []
   private heaps: Heap[] = []
@@ -484,6 +485,7 @@ export class MapScene extends Scene {
   /** The round view through the binoculars. */
   private lens?: HTMLElement
   private sizzled = 0
+  private sprayed = 0
   /** Is the key held that uses the device, and when does the saw sound again? */
   private gripping = false
   private sawed = 0
@@ -1742,7 +1744,12 @@ export class MapScene extends Scene {
     const { revellers, moment, fleet } = this
     revellers.update(
       seconds,
-      { share: moment.groups, rate: moment.lit, dark: moment.night > 0.5 },
+      {
+        share: moment.groups,
+        rate: moment.lit,
+        alone: moment.alone,
+        dark: moment.night > 0.5,
+      },
       this.view,
       this.man,
       (x, y) => fleet.taken(x, y),
@@ -2296,7 +2303,8 @@ export class MapScene extends Scene {
           glow
             .fillStyle(colour, (0.07 + 0.1 * night) * strong)
             .fillCircle(x * PX, y * PX, (26 + 30 * night * strong) * part * PX)
-    this.fireworks.update(Math.min(0.1, delta / 1000), view, moment.rockets)
+    // Here every rocket is lit by somebody.
+    this.fireworks.update(Math.min(0.1, delta / 1000), view, 0)
     const brush: Brush = (x, y, size, colour, alpha) =>
       glow
         .fillStyle(colour, alpha)
@@ -3310,6 +3318,14 @@ export class MapScene extends Scene {
       })
     for (const { x, y } of this.revellers.burning())
       fuseAt(x, y, time, brush(sparks))
+    for (const { x, y, strength } of this.revellers.fountains()) {
+      fountainAt(x, y, strength, time, brush(sparks))
+      if (time > this.sprayed) {
+        const far = Math.hypot(x - man.x, y - man.y)
+        sound.effect('sizzle', Math.max(0, 1 - far / 300))
+        this.sprayed = time + 0.07
+      }
+    }
     this.drawMoving(
       this.gearEffects.draw(
         holders,
