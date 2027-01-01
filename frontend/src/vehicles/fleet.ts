@@ -213,6 +213,8 @@ const PATIENCE = 3
 
 /** Milliseconds of each frame for new pictures of vehicles ... */
 const BUDGET = 6
+/** ... of which so many for those that nobody sees yet ... */
+const UNSEEN = 2
 /** ... and while the map is still dark, so that nobody sees it stop. */
 const LOADING = 40
 /** So far outside the view, in units, vehicles get ready to be drawn. */
@@ -1913,10 +1915,13 @@ export class Fleet implements Ground {
         if (seen(v.x, v.y, AHEAD)) ahead.push(v)
       }
     }
+    const until = loading
+      ? this.until
+      : Math.min(this.until, performance.now() + UNSEEN)
     for (const v of ahead) {
-      if (performance.now() > this.until) break
+      if (performance.now() > until) break
       if (isDrawn(v)) continue
-      prepare(this.look(v).model, this.until)
+      prepare(this.look(v).model, until)
     }
   }
 
