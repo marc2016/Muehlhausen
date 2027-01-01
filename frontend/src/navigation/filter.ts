@@ -55,6 +55,7 @@ const KINDS_OF: Partial<Record<KindName, RideKind>> = {
   bicycle: 'bike',
   skateboard: 'bike',
   kart: 'bike',
+  scooter: 'bike',
   pedalo: 'boat',
   swan: 'boat',
   motorboat: 'boat',

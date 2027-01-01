@@ -42,6 +42,7 @@ const OWN: Partial<Record<KindName, Tyres | null>> = {
   kart: { wide: 2.4, aside: pair(6.8), axles: [8, -8] },
   bicycle: TWO_WHEELS(28),
   postBike: TWO_WHEELS(34),
+  scooter: TWO_WHEELS(28),
   skateboard: { wide: 1, aside: pair(2.4), axles: [6, -6] },
   skates: { wide: 1, aside: pair(2.3), axles: [2, -2] },
   barrow: { wide: 1.4, aside: [0], axles: [16] },

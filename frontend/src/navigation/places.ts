@@ -99,7 +99,8 @@ export function placesOf(map: GameMap): Place[] {
   const slope = map.sledSlope
   if (slope)
     add('sled', 'Rodelhang am Mühlhauser Berg', slope.x / M, slope.y / M)
-  const hut = map.cocoaHut
+  const { pizzeria, cocoaHut: hut } = map
+  if (pizzeria) add('shop', 'Pizzeria', pizzeria.x / M, pizzeria.y / M + 1)
   if (hut) add('shop', 'Kakaohütte am See', hut.x / M, hut.y / M + 1)
   // Two bus stops of the same name are told apart by their street or by where they lie.
   for (const place of list) {

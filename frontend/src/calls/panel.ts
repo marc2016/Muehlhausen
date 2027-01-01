@@ -4,8 +4,9 @@ import { M } from '../map/map'
 import type { Vehicle } from '../vehicles/parked'
 import type { Spot } from '../vehicles/roads'
 import type { Calls } from './calls'
-import { PAY } from '../play/goods'
+import { type GoodName, nameOf, PAY } from '../play/goods'
 import { portrait } from './picture'
+import type { PizzaCall } from './pizza'
 import type { SweeperCall } from './sweeper'
 
 interface Guide {
@@ -15,6 +16,9 @@ interface Guide {
   bus(): { stop: Spot & { name: string }; seconds: number | null } | null
   /** Leads the player to a place. */
   lead(name: string, at: Spot): void
+  /** Shows the pizzas, and tells which one the player wants. */
+  choose(order: (pizza: GoodName) => void): void
+  say(text: string): void
 }
 
 interface Row {
@@ -54,6 +58,7 @@ const section = (name: string) => {
 export function createCallPanel(
   calls: Calls,
   sweeper: SweeperCall,
+  pizza: PizzaCall | undefined,
   guide: Guide,
 ): () => void {
   const panel = document.createElement('div'),
@@ -68,6 +73,85 @@ export function createCallPanel(
   const lead = (name: string, at: Spot) => {
     guide.lead(name, at)
     leave()
+  }
+  /** What the pizzeria brings. */
+  const food = (): Row[] => {
+    if (!pizza) return []
+    const { current } = pizza,
+      { free, seconds, door } = pizza.offer(),
+      picture = { kind: 'scooter', colour: 0 } as const,
+      row = { id: 'pizza', picture, title: 'Pizza bestellen' }
+    if (!current)
+      return [
+        free
+          ? {
+              ...row,
+              text: `ab 5 Taler, etwa ${Math.ceil((seconds + 15) / 10) * 10} s`,
+              button: {
+                icon: 'phone',
+                label: 'Wählen',
+                name: 'Pizza auswählen',
+                run: () =>
+                  guide.choose((name) =>
+                    guide.say(
+                      pizza.take(name)
+                        ? `${nameOf(name)} bestellt. Sie ist schon im Ofen.`
+                        : 'Gerade kann der Pizzabote nicht kommen.',
+                    ),
+                  ),
+              },
+            }
+          : {
+              ...row,
+              text: `Hol sie dir selbst, ${metres(guide.far(door))} von dir`,
+              button: {
+                icon: 'pin',
+                label: 'Hin',
+                name: 'Zur Pizzeria',
+                run: () => lead('Pizzeria', door),
+              },
+            },
+      ]
+    const { phase, vehicle, far, open } = current,
+      left = current.seconds
+    return [
+      {
+        id: 'pizza-now',
+        now: true,
+        picture,
+        title:
+          phase === 'bakes'
+            ? 'Deine Pizza ist im Ofen.'
+            : phase === 'comes'
+              ? 'Deine Pizza kommt.'
+              : 'Deine Pizza ist da.',
+        text:
+          phase === 'bakes'
+            ? left
+              ? `Noch ${left} Sekunden`
+              : 'Der Bote kommt zu dir nach draußen.'
+            : `${phase === 'comes' ? 'Noch ' : ''}${metres(far! / M)}${phase === 'comes' ? '' : ' von dir'}`,
+        button:
+          phase === 'waits'
+            ? {
+                icon: 'pin',
+                label: 'Hin',
+                name: 'Zum Pizzaboten',
+                run: () => lead('Pizzabote', vehicle!),
+              }
+            : open
+              ? {
+                  icon: 'cross',
+                  label: 'Stopp',
+                  name: 'Pizza abbestellen',
+                  run: () => {
+                    pizza.cancel()
+                    fill()
+                  },
+                }
+              : undefined,
+      },
+    ]
   }
   /** What others do for the village when the player calls. */
   const help = (): Row[] => {
@@ -276,7 +360,7 @@ export function createCallPanel(
   /** Changes only what is different, so that no button goes away under a finger. */
   const fill = () => {
     const lists = [
-      [services.list, help()],
+      [services.list, [...help(), ...food()]],
       [vehicles.list, rows()],
     ] as const
     const all = lists.flatMap(([, some]) => some)
