@@ -6,7 +6,7 @@ import { open } from './closures'
 import { footway, sides, type Spot } from './footway'
 import { type Air, FAIR, greeting, hourOf } from './greetings'
 import type { LeashedDog } from './leash'
-import { type GameMap, M } from './map'
+import { type GameMap, M, type Point } from './map'
 import type { Outing, Place, Ways } from './outings'
 import { type Side, SPEED, type Walker, walk } from './player'
 import { pose } from './poses'
@@ -112,8 +112,8 @@ export interface Corner {
   next: Corner[]
 }
 
-/** Joins the centre lines of the streets; lines that meet share a point. */
-export function corners(map: GameMap): Corner[] {
+/** Joins the centre lines of the streets, and of `more`; lines that meet share a point. */
+export function corners(map: GameMap, more: Point[][] = []): Corner[] {
   const net = new Map<string, Corner>(),
     houses = map.world.buildings.filter((b) => b.form === 'haus'),
     corner = ([x, y]: [number, number]) => {
@@ -135,7 +135,7 @@ export function corners(map: GameMap): Corner[] {
       }
       return c
     }
-  for (const lines of Object.values(map.world.streets))
+  for (const lines of [...Object.values(map.world.streets), more])
     for (const line of lines)
       for (let i = 1; i < line.length; i++) {
         const part = open(map.world.closures, line[i - 1], line[i])

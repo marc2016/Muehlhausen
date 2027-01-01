@@ -19,6 +19,8 @@ export interface Streets {
   from(at: Corner): readonly Corner[]
   /** How much worse than others the street between two corners is; 1 if it is not. */
   worse(a: Corner, b: Corner): number
+  /** It stops in narrow streets just as well. */
+  narrow?: boolean
 }
 
 /** All streets on the map, and narrow ones where there is no other. */
@@ -91,7 +93,9 @@ export function journey(
   goal: Spot,
   net = streets(roads),
 ): Journey | null {
-  const ends = sides(roads, goal).filter(({ a, b }) => net.from(a).includes(b)),
+  const ends = sides(roads, goal, net.narrow ? 0 : undefined).filter(
+      ({ a, b }) => net.from(a).includes(b),
+    ),
     found = new Map<Side, Step>()
   for (const step of reach(net, from))
     for (const side of ends) {

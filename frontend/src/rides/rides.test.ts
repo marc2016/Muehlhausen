@@ -12,6 +12,7 @@ import { Buses } from '../vehicles/buses'
 import { Fleet } from '../vehicles/fleet'
 import type { Vehicle } from '../vehicles/parked'
 import { Traffic } from '../vehicles/traffic'
+import { country } from './coach'
 import { fare, Rides } from './rides'
 import { cruise, journey } from './way'
 
@@ -25,7 +26,8 @@ const world = JSON.parse(
     walks: picture('walks'),
     heights: picture('height'),
   }),
-  net = corners(map)
+  net = corners(map),
+  lanes = country(map)
 
 /** Always the same numbers by chance. */
 function chance(seed = 7) {
@@ -52,6 +54,7 @@ function village(x: number, y: number, seed = 7) {
       fleet,
       traffic,
       buses,
+      country: () => lanes,
       choose,
       out,
       pay,
@@ -82,7 +85,7 @@ function village(x: number, y: number, seed = 7) {
       Object.assign(man, { x: at.x, y: at.y })
       rides.ask(v)
       run(10, () => !!rides.inside)
-      expect(rides.inside).toBe(v.kind === 'bus' ? 'bus' : 'taxi')
+      expect(rides.inside).toBe(rides.takes(v))
     }
   run(0.1)
   return {
@@ -303,4 +306,84 @@ test('without a goal one gets out of the bus at the next stop', () => {
 test('the fare grows with the way', () => {
   expect(fare(100)).toBe(2)
   expect(fare(1300)).toBe(5)
+})
+
+/** What lies within so many metres of a place on the B1. */
+const onMainRoad = ({ x, y }: { x: number; y: number }) =>
+  world.mainRoads.some((line) =>
+    line.slice(1).some(([bx, by], i) => {
+      const [ax, ay] = line[i],
+        dx = bx - ax,
+        dy = by - ay,
+        part = ((x / M - ax) * dx + (y / M - ay) * dy) / (dx * dx + dy * dy),
+        at = Math.max(0, Math.min(1, part))
+      return Math.hypot(ax + dx * at - x / M, ay + dy * at - y / M) < 4
+    }),
+  )
+const carriages = (fleet: Fleet) =>
+  fleet.vehicles.filter(({ kind }) =>
+    ['landau', 'prairie', 'gig'].includes(kind),
+  )
+
+test.each([0, 1, 2, 3])(
+  'carriage %i drives around in the country',
+  (number) => {
+    const { rides, run, fleet, getIn, choose, man } = village(
+        780,
+        700,
+        number + 1,
+      ),
+      v = carriages(fleet)[number],
+      halls = world.buildings.filter((b) => b.hall)
+    getIn(v)
+    expect(choose).toHaveBeenCalledExactlyOnceWith('carriage')
+    expect(rides.driveAround()).toBe(true)
+    const start = { x: v.x, y: v.y }
+    let still = 0,
+      main = 0,
+      far = 0
+    for (let i = 0; i < 300; i++) {
+      const { x, y } = v
+      run(1)
+      still = Math.hypot(v.x - x, v.y - y) < 1 ? still + 1 : 0
+      expect(still, 'seconds without getting on').toBeLessThan(60)
+      // It may only cross it.
+      main = onMainRoad(v) ? main + 1 : 0
+      expect(main, 'seconds on the B1').toBeLessThan(15)
+      expect(
+        halls.filter((h) => Math.hypot(h.x - v.x / M, h.y - v.y / M) < 30)
+          .length,
+      ).toBeLessThan(2)
+      far = Math.max(far, Math.hypot(v.x - start.x, v.y - start.y))
+    }
+    expect(far).toBeGreaterThan(300 * M)
+    expect(man).toMatchObject({ x: v.x, y: v.y })
+  },
+)
+
+test('a carriage takes the player along a field track and stays there', () => {
+  const { rides, run, fleet, getIn, pay } = village(780, 700),
+    v = carriages(fleet).find(({ kind }) => kind === 'landau')!,
+    // On the track from the Hellweg to the Mühlhauser Berg, far from any street
+    goal = { x: 1385 * M, y: 740 * M }
+  getIn(v)
+  expect(rides.driveTo('Feldweg', goal)).toBe(true)
+  run(600, () => rides.current?.phase === 'stands')
+  expect(rides.current).toMatchObject({ phase: 'stands', inside: true })
+  expect(Math.hypot(v.x - goal.x, v.y - goal.y)).toBeLessThan(25 * M)
+  rides.getOut()
+  run(3, () => !fleet.ridden)
+  run(0.1)
+  expect(pay).toHaveBeenCalledOnce()
+})
+
+test('from a carriage one can choose another goal on the way', () => {
+  const { rides, run, fleet, getIn } = village(780, 700),
+    v = carriages(fleet)[0]
+  getIn(v)
+  expect(rides.driveAround()).toBe(true)
+  run(40)
+  expect(rides.driveTo('Hellweg', { x: 1100 * M, y: 930 * M })).toBe(true)
+  run(600, () => rides.current?.phase === 'stands')
+  expect(Math.hypot(v.x / M - 1100, v.y / M - 930)).toBeLessThan(40)
 })

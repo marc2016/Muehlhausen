@@ -2356,6 +2356,10 @@ export class Fleet implements Ground {
     if (kind.harvest) return this.heaped(v, kind.harvest.model)
     const sled = this.snowy && kind.team?.sled,
       used = own || !!lent || hired
+    if (hired && kind.team) {
+      const { coached } = sled || kind.team
+      return [sled ? 'sledCoached' : 'coached', coached]
+    }
     if (sled) return used ? ['sledding', sled.driven] : ['sled', sled.empty]
     if (!used) return ['empty', empty]
     if (snow && this.snowy) return ['snow', snow.model]

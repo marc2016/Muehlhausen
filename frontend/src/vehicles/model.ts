@@ -64,6 +64,8 @@ const FLAT: Record<string, [material: string, tone?: number]> = {
   jeans: ['jeans'],
   shoe: ['shoe'],
   belt: ['belt', 1],
+  hatTop: ['black', 0],
+  hatSide: ['black', 2],
   helmTop: ['paint', 0],
   helm: ['paint', 1],
   helmLow: ['paint', 2],
@@ -283,7 +285,8 @@ const COVER: [all: number, glass: number, thick: number][] = [
   [1, 1, 4],
 ]
 /** No snow stays on people and on reins. */
-const PEOPLE = /skin|face|locks|hair|shirt|scarf|jeans|helm|visor|crown|strap/
+const PEOPLE =
+  /skin|hatSide|hatTop|face|locks|hair|shirt|scarf|jeans|helm|visor|crown|strap/
 
 /** Where the highest cell of each column of a shape is; -1: there is none. */
 const tops = new WeakMap<Grid, Int16Array>()

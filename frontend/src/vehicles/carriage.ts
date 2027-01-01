@@ -17,7 +17,9 @@ export interface Team {
   /** The coats of the horses, for each colour of the carriage. */
   coats: number[][]
   /** What it looks like when snow lies, if it has runners then. */
-  sled?: { empty: Model; driven: Model }
+  sled?: { empty: Model; driven: Model; coached: Model }
+  /** With a coachman on the box. */
+  coached: Model
 }
 
 /** So much larger horses are here than in the trailers, beside people on the box. */
@@ -227,6 +229,8 @@ const sits = (x: number, z: number, hands = true): Pose => ({
   ],
   ...(hands && { hands: [x + 7, z + 5] }),
 })
+/** So much higher is somebody with a top hat. */
+const HAT = 5
 /** So far from the middle two people sit who share the box. */
 const BESIDE = 4.7
 
@@ -256,31 +260,34 @@ function looks({ shape, from, to, height, seat, bench }: Plan) {
         ? 'strap'
         : undefined,
     empty: Model = { ...size, at: (a, y, h) => shape(a + middle, y, h) },
-    manned = (across: number): Model => ({
+    manned = (across: number, hat: boolean): Model => ({
       ...size,
+      height: height + (hat ? HAT : 0),
       at: (a, y, h) =>
         empty.at(a, y, h) ??
         limbs(a, y - across, h, pose) ??
         reins(a, y, h, across),
-      figure: bare(pose, across),
+      figure: bare(pose, across, hat),
     }),
-    driven = manned(0),
     guest = bench
       ? sits(bench[0] - middle, bench[1], false)
       : sits(x - middle, z, false),
-    beside = manned(bench ? 0 : -BESIDE),
-    both: Model = {
-      ...beside,
-      at(a, y, h) {
-        const part = beside.at(a, y, h)
-        if (part || bench) return part
-        const limb = limbs(a, y - BESIDE, h, guest, true)
-        return limb && `${limb}2`
-      },
-      guest: bare(guest, bench ? 0 : BESIDE),
+    drawn = (hat: boolean) => {
+      const alone = manned(0, hat),
+        beside = manned(bench ? 0 : -BESIDE, hat)
+      share(alone, {
+        ...beside,
+        at(a, y, h) {
+          const part = beside.at(a, y, h)
+          if (part || bench) return part
+          const limb = limbs(a, y - BESIDE, h, guest, true)
+          return limb && `${limb}2`
+        },
+        guest: bare(guest, bench ? 0 : BESIDE),
+      })
+      return alone
     }
-  share(driven, both)
-  return { empty, driven, middle }
+  return { empty, driven: drawn(false), coached: drawn(true), middle }
 }
 
 /** The pole between two horses, from the carriage on, with the bar for the traces. */
@@ -322,11 +329,8 @@ function carriage(
   coats: number[][],
   sled?: At,
 ) {
-  const { empty, driven, middle } = looks(plan),
-    { empty: bareSled, driven: sledding } = looks({
-      ...plan,
-      shape: sled ?? plan.shape,
-    }),
+  const { empty, driven, coached, middle } = looks(plan),
+    runners = sled && looks({ ...plan, shape: sled }),
     team: Team = {
       horses: pair
         ? [
@@ -337,7 +341,8 @@ function carriage(
       body: middle + by,
       pole: { at: start + front.length / 2 + by, model: front },
       coats,
-      ...(sled && { sled: { empty: bareSled, driven: sledding } }),
+      coached,
+      ...(runners && { sled: runners }),
     }
   return { empty, driven: [driven], team }
 }
