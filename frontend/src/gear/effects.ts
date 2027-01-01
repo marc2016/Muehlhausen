@@ -60,8 +60,8 @@ export function sparklerLight(
   if (on && what === 'pumpkins')
     return [
       {
-        x: x + (side === 1 ? -10 : 10),
-        y: y - 12,
+        x: x + (side === 1 ? -8 : 8),
+        y: y - 10,
         size: 62 + hash(Math.floor(time * 6), 2) * 5,
         strength: 0.9,
       },

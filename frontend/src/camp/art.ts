@@ -515,9 +515,9 @@ export const stickPart = (look: Look, reach: number, state: Roasted) =>
     part(84, 30, 42, 26, (_, edged) =>
       edged((g) => {
         const s = Math.sign(reach)
-        line(g, s * 2, -13, s * 7, -12, 2.5, look.shirt)
-        R(g, s * 7, -12, 3, 2.5, look.skin)
-        line(g, s * 8, -11.5, reach, -20, 1, WOOD)
+        line(g, s * 2, -10.5, s * 6, -9.5, 2, look.shirt)
+        R(g, s * 6, -9.5, 2.5, 2, look.skin)
+        line(g, s * 7, -9, reach, -20, 1, WOOD)
         mallow(g, reach - 2, -22, CRUST[state])
       }),
     ),
@@ -527,13 +527,13 @@ export const guitarPart = (look: Look) =>
   once(`guitar${look.skin}`, () =>
     part(40, 30, 14, 24, (_, edged) =>
       edged((g) => {
-        disc(g, -5, -10, 5, 4.5, '#d08a3e')
-        disc(g, 1, -11, 3.5, 3.5, '#d08a3e')
-        disc(g, -3, -10.5, 1.5, 1.5, '#4a2b20')
-        line(g, 3, -12, 16, -19, 1.5, WOOD)
-        R(g, 15, -21, 4, 3, '#4a2b20')
-        R(g, -3, -12, 3, 2.5, look.skin)
-        R(g, 8, -16, 3, 2.5, look.skin)
+        disc(g, -4, -8, 4, 3.5, '#d08a3e')
+        disc(g, 1, -9, 3, 3, '#d08a3e')
+        disc(g, -2.5, -8.5, 1, 1, '#4a2b20')
+        line(g, 2.5, -9.5, 13, -15, 1, WOOD)
+        R(g, 12, -17, 3, 2.5, '#4a2b20')
+        R(g, -2.5, -9.5, 2.5, 2, look.skin)
+        R(g, 6.5, -13, 2.5, 2, look.skin)
       }),
     ),
   )

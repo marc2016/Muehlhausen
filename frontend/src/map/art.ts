@@ -1349,8 +1349,15 @@ const INK = '#2b1a24',
   /** The body is one unit further in than the canvas. */
   X = 1
 
+/**
+ * Figures, and what they hold, are drawn larger than they are on the map: clothes
+ * and faces have their places in units of the drawing. This is how large they become.
+ */
+export const SCALE = 0.8
+/** From the feet to the top of a grown-up without a hat, in units. */
+export const TALL = 25
 /** How much shorter children are, in units. */
-export const SHORTER = 6
+export const SHORTER = 5
 /** How much shorter somebody is than a grown-up, in units. */
 export const shorter = (look: Look) => (look.child ? SHORTER : 0)
 
@@ -1403,6 +1410,77 @@ function small(
   }
   return d
 }
+
+/**
+ * Which pixels of the drawing are left out to make it smaller. Chosen by hand, so that
+ * nothing of a face is lost and both sides stay the same. Rows of the head and the
+ * trunk count from the top of the head, and those of the legs from where it is when
+ * somebody stands still.
+ */
+const OUT = {
+  rows: [5, 7, 11, 17, 30, 33, 37, 40, 44],
+  legs: [50, 53, 57],
+  child: [5, 7, 11, 17, 31, 33, 38, 41, 43, 46],
+  front: [7, 12, 17, 20, 25, 30],
+  side: [7, 9, 13, 18, 21, 27],
+} as const
+
+/** A new picture of the pixels that `at` finds for each place. */
+function sampled(
+  c: Canvas,
+  w: number,
+  h: number,
+  at: (x: number, y: number) => [x: number, y: number],
+): Canvas {
+  const [d, g] = mk(w, h),
+    { data } = c.getContext('2d')!.getImageData(0, 0, c.width, c.height),
+    image = g.createImageData(d.width, d.height)
+  for (let y = 0; y < d.height; y++)
+    for (let x = 0; x < d.width; x++) {
+      const [u, v] = at(x, y)
+      if (u < 0 || v < 0 || u >= c.width || v >= c.height) continue
+      const from = (v * c.width + u) * 4
+      image.data.set(data.subarray(from, from + 4), (y * d.width + x) * 4)
+    }
+  g.putImageData(image, 0, 0)
+  return d
+}
+
+/**
+ * Makes the drawing of a figure as small as it is on the map. Its head begins `top`
+ * units and its body `left` units from the corner, and `nod` of that is the step.
+ */
+export function reduced(
+  c: Canvas,
+  side: boolean,
+  top: number,
+  nod = 0,
+  left = 0,
+  child = false,
+): Canvas {
+  const gone = new Set<number>(
+      (child ? OUT.child : OUT.rows).map((y) => y + (top + nod) * 2),
+    ),
+    less = child ? OUT.child.length : OUT.rows.length + OUT.legs.length
+  if (!child) for (const y of OUT.legs) gone.add(y + top * 2)
+  // The legs of somebody who sits begin lower, so that two of the rows can be one.
+  for (let y = (top + nod) * 2 + 27; gone.size < less; y += 2) gone.add(y)
+  const columns = new Set(
+      (side ? OUT.side : OUT.front).map((x) => x + left * 2),
+    ),
+    rest = (n: number, out: Set<number>) =>
+      Array.from({ length: n }, (_, i) => i).filter((i) => !out.has(i)),
+    xs = rest(c.width, columns),
+    ys = rest(c.height, gone)
+  return sampled(c, xs.length / 2, ys.length / 2, (x, y) => [xs[x], ys[y]])
+}
+
+/** Makes what a figure holds just as small, around the point (x, y) in units. */
+export const shrunk = (c: Canvas, x: number, y: number): Canvas =>
+  sampled(c, c.w, c.h, (u, v) => [
+    Math.floor((u + 0.5 - x * 2) / SCALE + x * 2),
+    Math.floor((v + 0.5 - y * 2) / SCALE + y * 2),
+  ])
 
 /** What stays on the ground below someone who jumps. */
 export function shadow() {
@@ -2090,8 +2168,17 @@ function mouth(g: Ctx, p: Look, Y: number) {
   if (p.beard) R(g, X + 7, Y + 11, 3, 1, '#a04a3a')
 }
 
-/** Side `d` and step `f` of someone; whoever sits is seen from the front. */
-export function person(p: Look, d: number, f: number, sitting = false) {
+/**
+ * Side `d` and step `f` of someone; whoever sits is seen from the front. With `large`
+ * it is as large as the drawing, for those who get more clothes drawn on top.
+ */
+export function person(
+  p: Look,
+  d: number,
+  f: number,
+  sitting = false,
+  large = false,
+) {
   const high =
       (p.hat
         ? p.headgear
@@ -2203,7 +2290,8 @@ export function person(p: Look, d: number, f: number, sitting = false) {
     mouth(g, p, Y)
   }
   glasses(g, p, d, Y)
-  let o = outline(p.child ? small(c, side, high, Y, sitting) : c)
+  const drawing = p.child ? small(c, side, high, Y, sitting) : c
+  let o = outline(large ? drawing : reduced(drawing, side, high, Y, 0, p.child))
   if (d === 1) {
     const [m, h] = mk(o.w, o.h)
     h.scale(-1, 1)

@@ -76,6 +76,7 @@ import {
   SEASONS,
   shadow,
   shorter,
+  TALL,
 } from './map/art'
 import { freeSeat, seatAt, standUp } from './map/bench'
 import { type Moment, VillageClock } from './map/calendar'
@@ -215,11 +216,11 @@ import { tyresOf } from './vehicles/tyres'
 const overhead = (man: Guest, look: Look) =>
   man.pose === POSES.sleep
     ? 48
-    : 31 -
+    : TALL -
       shorter(look) +
       height(man) +
       // An open umbrella is above the head.
-      (man.gear?.on && heldOf(man.gear.held) === 'umbrella' ? 14 : 0)
+      (man.gear?.on && heldOf(man.gear.held) === 'umbrella' ? 11 : 0)
 
 /** So far from somebody the player appears who teleports to them, in units. */
 const BESIDE = 14
@@ -1315,8 +1316,8 @@ export class MapScene extends Scene {
     this.reins.clear().fillStyle(0x8a2f28)
     for (const [who, horse] of horses.reins(man, this.walkers)) {
       const aside = [0, -1, 1, 0],
-        x = who.x + aside[who.side] * 5,
-        y = who.y - 13,
+        x = who.x + aside[who.side] * 4,
+        y = who.y - 10,
         dx = horse.x + aside[horse.side] * 21 - x,
         dy = horse.y - (horse.side ? 36 : 26) - y
       this.reins.setDepth(Math.max(who.y, horse.y) + 0.1)
@@ -1328,8 +1329,8 @@ export class MapScene extends Scene {
   private drawLeashes() {
     this.leashes.clear().fillStyle(0x3a2a30)
     for (const [who, dog] of this.life.leashes()) {
-      const x = who.x + [5, -3, 3, 5][who.side],
-        y = who.y - 11
+      const x = who.x + [4, -2, 2, 4][who.side],
+        y = who.y - 9
       this.leashes.setDepth(Math.max(who.y, dog.y) + 0.1)
       this.slack(
         this.leashes,
@@ -4036,13 +4037,13 @@ export class MapScene extends Scene {
   /** Above the head, so that it takes no room from the displays on phones. */
   private drawStamina() {
     const { bar, man, coarse, gear } = this,
-      roof = gear.on && gear.held === 'umbrella' ? 14 : 0
+      roof = gear.on && gear.held === 'umbrella' ? 11 : 0
     bar.clear()
     if (this.fleet.ridden || this.trip) return
     this.stamina.bar(
       man.x,
       man.y -
-        32 +
+        (TALL + 1) +
         shorter(own.look) +
         this.sunk(man, own.look) -
         roof -

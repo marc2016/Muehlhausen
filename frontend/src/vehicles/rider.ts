@@ -1,4 +1,4 @@
-import { type Look, rgb } from '../map/art'
+import { type Look, rgb, SCALE } from '../map/art'
 import type { Model, Tones } from './model'
 
 /** How somebody sits or stands on a vehicle. */
@@ -72,20 +72,30 @@ const small = (model: Model): Model => ({
   height: model.height - LESS,
   at: (a, y, h) => model.at(a, y, h < 3 ? h : h + LESS),
 })
-const UPPER = { helmet: upper(false), visor: upper(true) }
+/** As small as the figures on foot are. */
+const scaled = ({ length, width, height, at }: Model): Model => ({
+  length: Math.ceil(length * SCALE),
+  width: Math.ceil(width * SCALE),
+  height: Math.round(height * SCALE),
+  at: (a, y, h) => at(a / SCALE, y / SCALE, h / SCALE),
+})
+const UPPER = { helmet: scaled(upper(false)), visor: scaled(upper(true)) }
 
-const SMALL = { helmet: small(UPPER.helmet), visor: small(UPPER.visor) }
+const SMALL = {
+  helmet: scaled(small(upper(false))),
+  visor: scaled(small(upper(true))),
+}
 
 /** Arms and legs. They reach for the vehicle and are drawn along with it. */
 function limbs(x: number, y: number, z: number, pose: Pose) {
   const b = abs(y),
-    h = z - pose.z,
+    h = (z - pose.z) / SCALE,
     a = x - pose.x
   if (pose.hands) {
     if (
-      b > 4.6 &&
-      b < 7.2 &&
-      near(x, z, pose.x, pose.z + 6.2, ...pose.hands, 1.4)
+      b > 4.6 * SCALE &&
+      b < 7.2 * SCALE &&
+      near(x, z, pose.x, pose.z + 6.2 * SCALE, ...pose.hands, 1.4)
     )
       return x > pose.hands[0] - 1.6 ? 'skin' : 'shirt'
   } else if (
@@ -106,7 +116,7 @@ function limbs(x: number, y: number, z: number, pose: Pose) {
 
 /**
  * Somebody on a vehicle, who looks like the character on foot with a helmet.
- * The model has to be 21 units higher than the hips.
+ * The model has to be 17 units higher than the hips.
  */
 export const ridden = (
   size: Pick<Model, 'length' | 'width' | 'height'>,
@@ -121,7 +131,7 @@ export const ridden = (
     z: Math.round(pose.z * 2),
     model: visor ? UPPER.visor : UPPER.helmet,
     child: visor ? SMALL.visor : SMALL.helmet,
-    less: LESS * 2,
+    less: (UPPER.helmet.height - SMALL.helmet.height) * 2,
     face: !visor,
   },
 })

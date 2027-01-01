@@ -2099,8 +2099,8 @@ body:has(.play-ask:not([hidden])) .notice {
 }
 
 .avatar-stage canvas {
-  width: 80px;
-  height: 144px;
+  width: 68px;
+  height: 120px;
   margin: 4px 0;
   cursor: pointer;
 }
@@ -2210,8 +2210,8 @@ body:has(.play-ask:not([hidden])) .notice {
 
 @media (min-width: 500px) and (min-height: 700px) {
   .avatar-stage canvas {
-    width: 120px;
-    height: 216px;
+    width: 102px;
+    height: 180px;
   }
 }
 
@@ -3863,7 +3863,7 @@ body:has(.play-bag:not([hidden])) .chat-new {
 /* So that some choices are in view below the figure. */
 @container (max-width: 420px) and (max-height: 420px) {
   .phone .avatar-stage canvas {
-    width: 50px;
+    width: 51px;
     height: 90px;
   }
 
