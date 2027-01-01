@@ -297,6 +297,8 @@ export function posterPlaces(map: Pick<GameMap, 'world' | 'edge'>): Point[] {
 export function postersIn(
   season: SeasonName,
   places: readonly Point[],
+  /** Here nobody advertises beer. */
+  school?: Point,
 ): Map<string, string> {
   const hung = inSeason(season).map((name) => ({ name, at: [] as Point[] })),
     out = new Map<string, string>()
@@ -304,6 +306,12 @@ export function postersIn(
     let best = hung[0],
       far = -1
     for (const each of hung) {
+      if (
+        each.name === 'brewery' &&
+        school &&
+        Math.hypot(school[0] - x, school[1] - y) < 120
+      )
+        continue
       const near = Math.min(
         ...each.at.map(([a, b]) => Math.hypot(a - x, b - y)),
       )

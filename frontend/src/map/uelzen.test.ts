@@ -14,7 +14,7 @@ it('can draw the playground and the substation', () => {
       .map(([kind]) => kind)
       .filter((kind) => /^(play_|power_|gantry|transformer)/.test(kind)),
   )
-  expect(kinds.size).toBe(11)
+  expect(kinds.size).toBe(12)
   for (const kind of kinds)
     expect(YARD[kind] || kind in LARGE || isMovable(kind), kind).toBeTruthy()
 })

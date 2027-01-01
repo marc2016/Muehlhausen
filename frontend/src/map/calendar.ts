@@ -333,3 +333,13 @@ export function momentOf(
     moment.greeting = 'Frohe Ostern!'
   return moment
 }
+
+/** Good Friday, Easter, Ascension Day, Whitsun and Corpus Christi. */
+const MOVABLE = [-2, 0, 1, 39, 49, 50, 60]
+const FIXED = ['01-01', '05-01', '10-03', '11-01', '12-25', '12-26']
+
+/** Does nobody work and no shop open? As in North Rhine-Westphalia. */
+export const free = (clock: Date) =>
+  clock.getUTCDay() === 0 ||
+  FIXED.includes(clock.toISOString().slice(5, 10)) ||
+  MOVABLE.includes(sinceEaster(clock))

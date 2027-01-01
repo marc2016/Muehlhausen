@@ -194,6 +194,7 @@ import { Play } from './play/play'
 import { rocketsOf, useRocket } from './play/rockets'
 import { Ears, footOf, HORNS, type Runner } from './sound/ears'
 import type { Effect } from './sound/effects'
+import { SchoolYard } from './school/yard'
 import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
 import { Harvest } from './farm/harvest'
@@ -490,6 +491,7 @@ export class MapScene extends Scene {
   private readonly snores = new Map<object, Shown>()
   private brewing!: Brewing
   private gathering!: Gathering
+  private schoolYard?: SchoolYard
   /** The player in the brewery or the pub; meanwhile their place on the map is at its door. */
   private inside: Walker | null = null
   /** The building with the brewery. */
@@ -1600,6 +1602,7 @@ export class MapScene extends Scene {
       ...this.buses.waiting,
       ...this.neighbours(),
       ...this.celebrants(seconds),
+      ...this.pupils(seconds),
     ]
     traffic.update(
       seconds,
@@ -2101,6 +2104,18 @@ export class MapScene extends Scene {
       this.service,
       this.clearing,
     )
+  }
+
+  /** The children of the school while they are outside. */
+  private pupils(seconds: number) {
+    this.schoolYard ??= new SchoolYard(this.map)
+    this.schoolYard.update(
+      seconds,
+      this.play.clock(),
+      this.weather.rain > 0.1,
+      this.view,
+    )
+    return this.schoolYard.out
   }
 
   /** Who stands together and lights rockets now. */
@@ -4079,7 +4094,9 @@ export class MapScene extends Scene {
   private playOn(seconds: number) {
     const { playground, man, view, map } = this,
       now = performance.now(),
-      { piece } = playground.seats[0] ?? {}
+      // The playground of the school in the east belongs to its pupils.
+      seats = playground.seats.filter(({ x }) => x < 0),
+      { piece } = seats[0] ?? {}
     if (!piece) return
     const seen =
       Math.abs(piece.x - view.x - view.w / 2) < view.w / 2 + 500 &&
@@ -4090,7 +4107,7 @@ export class MapScene extends Scene {
         map.dark || this.weather.rain > 0.2
           ? new Map()
           : childrenAt(
-              playground.seats,
+              seats,
               Math.floor(this.clock.real() / 3.6e6),
               CHILDREN.length,
             )
@@ -4493,6 +4510,7 @@ export class MapScene extends Scene {
       shop: this.play,
       cellar: this.cellar(),
       yard: this.yard,
+      rain: this.weather.rain > 0.1,
       station: this.timetable(),
       company: this.company(place),
       tell: (text) => (text ? this.hud!.help(text) : this.hud!.hideHelp()),

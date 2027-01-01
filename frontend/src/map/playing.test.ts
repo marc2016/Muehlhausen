@@ -11,7 +11,9 @@ import {
 } from './playing'
 
 const world: World = JSON.parse(readFileSync('public/map/world.json', 'utf8')),
-  seats = playSeats(world, M),
+  all = playSeats(world, M),
+  /** Those in Uelzen; the others are at the school. */
+  seats = all.filter(({ x }) => x < 0),
   seat = (ride: Ride) => seats.find((s) => s.ride === ride)!
 
 /** Somebody is on this seat for so many seconds. */
@@ -27,10 +29,11 @@ function ride(on: PlaySeat, seconds: number) {
 }
 
 it('has a seat of its own for everybody', () => {
-  const places = new Set(seats.map(({ x, y }) => `${x},${y}`))
+  const places = new Set(all.map(({ x, y }) => `${x},${y}`))
   expect(seats).toHaveLength(13)
-  expect(places.size).toBe(13)
-  for (const { x, y } of seats)
+  expect(all).toHaveLength(25)
+  expect(places.size).toBe(25)
+  for (const { x, y } of all)
     expect([Number.isInteger(x), Number.isInteger(y)]).toEqual([true, true])
 })
 

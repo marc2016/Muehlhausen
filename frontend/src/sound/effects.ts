@@ -124,6 +124,18 @@ export const EFFECTS = {
     })
     tone(kit, { long: 0.1, volume: 0.15, pitch: [420 * vary(0.2), 760] })
   },
+  /** The gong of the school. */
+  gong: (kit) => {
+    for (const [after, hertz] of [
+      [0, 659],
+      [0.45, 523],
+      [0.9, 587],
+      [1.35, 392],
+    ]) {
+      tone(kit, { after, long: 1.3, volume: 0.2, pitch: [hertz] })
+      tone(kit, { after, long: 0.7, volume: 0.05, pitch: [hertz * 2.01] })
+    }
+  },
   wood: (kit) => {
     tone(kit, { long: 0.09, volume: 0.45, pitch: [240 * vary(0.08), 120] })
     hiss(kit, { long: 0.04, volume: 0.15, filter: 'lowpass', hertz: [900] })

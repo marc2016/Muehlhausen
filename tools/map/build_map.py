@@ -34,6 +34,7 @@ from shapely.ops import substring, unary_union
 
 import area_west as west
 import estate
+import school
 from area import HEIGHT, HOME, OLD_EAST, SOURCE, VILLAGE, WIDTH, to_tiles
 from avenues import line_up
 from markings import marks, tarred, unlined
@@ -2405,6 +2406,10 @@ def build():
     # The cables of the power lines, in the metres of the first part.
     world["power"] = json.loads((HERE / west.SOURCE / "village.json").read_text())["power"]
     raise_halls(world["buildings"], world["things"], world["barriers"])
+    school.build(world["buildings"], world["things"], world["barriers"], world["pitches"])
+    here = whole["slabs"][:, west.GROWN:]
+    here[:] = np.minimum(here, edge_field(school.yards()))
+    school.cover(whole["land"][:, west.GROWN * 2:], LAND)
     world["branch"] = [i for i in branch(world["rails"]) if min(x for x, _ in world["rails"][i]) < -west.GROWN]
     # Firms are no places that somebody looks for; the middle of the village is.
     world["places"] = [p for p in world["places"] if p["x"] >= 0 or p["name"].startswith("Bahnhof")] + [{"name": "Ortsmitte Uelzen", "x": -177, "y": 904}]
