@@ -267,3 +267,9 @@ export function calls(roads: Roads, way: Corner[], stops: BusStop[]): Call[] {
   }
   return out.sort((a, b) => a.edge - b.edge || a.along - b.along)
 }
+
+/** How far a place on a closed way is from its start, in units. */
+export const reached = (way: Corner[], edge: number, along: number) =>
+  way
+    .slice(0, edge)
+    .reduce((sum, c, i) => sum + far(c, way[(i + 1) % way.length]), along)

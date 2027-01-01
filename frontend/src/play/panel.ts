@@ -17,7 +17,7 @@ import { addApp } from '../phone/apps'
 import type { FlowerName } from '../map/plants'
 import { COIN } from './goods'
 import type { Game } from './game'
-import { type Food, FOODS, SNACKS } from './pantry'
+import { FEED, type Food, FOODS, SNACKS } from './pantry'
 import { rocketsOf } from './rockets'
 import { TREASURES, unearthed } from '../marks/treasures'
 import { EACH } from './spots'
@@ -195,14 +195,14 @@ export function createPanel(actions: Actions): Panel {
     )
     get('.play-bind').hidden = !canBind(game)
     const { presents = 0, pumpkins = 0 } = game.supplies ?? {},
-      items = (Object.keys(SNACKS) as Food[])
+      items = ([...Object.keys(SNACKS), FEED] as Food[])
         .filter((food) => game.pantry?.[food])
         .map((food) =>
           holdButton(
             food,
             device,
             foodIcon(food),
-            `${SNACKS[food]} ${game.pantry![food]}`,
+            `${SNACKS[food] ?? FOODS[food]} ${game.pantry![food]}`,
             take,
           ),
         )

@@ -3,6 +3,7 @@ import { expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { M, type World } from './map'
 import { inSeason, POSTERS, posterPlaces, postersIn } from './posters'
+import { LARGE } from './posterscenes'
 import { wide } from './shop'
 
 const world = JSON.parse(
@@ -77,4 +78,17 @@ test('hangs the same poster only far apart', () => {
 test('has room for the word on each poster', () => {
   for (const { word } of Object.values(POSTERS))
     expect(wide(word, 0.5)).toBeLessThanOrEqual(13)
+})
+
+test('shows each poster large, too', () => {
+  expect(Object.keys(LARGE).sort()).toEqual(Object.keys(POSTERS).sort())
+})
+
+test('hangs up another poster everywhere with each round', () => {
+  const places = on(() => 50)
+  for (const season of ['fruehling', 'sommer', 'herbst', 'winter'] as const) {
+    const first = postersIn(season, places, 7),
+      next = postersIn(season, places, 8)
+    for (const [key, name] of first) expect(next.get(key)).not.toBe(name)
+  }
 })

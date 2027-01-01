@@ -32,6 +32,9 @@ function meadow(wall: (x: number, y: number) => boolean = () => false) {
 }
 const walker = (x: number, y: number): Walker => ({ x, y, side: 0, step: 0 })
 
+/** So many seconds after the timetable begins, a train starts on the track to the east. */
+const EASTBOUND = 88
+
 test('the player gets into the car beside them and out again', () => {
   const fleet = meadow(),
     [car] = fleet.vehicles,
@@ -399,7 +402,7 @@ test('a train pushes a car off the track, and it can still be driven', () => {
     trains = new Trains({
       world: { rails: [[], line], railBridges: [], streets: {} },
     } as unknown as GameMap)
-  trains.update(PERIOD * 100 + 1, { x: 0, y: 0 })
+  trains.update(PERIOD * 100 + EASTBOUND + 1, { x: 0, y: 0 })
   fleet.enter(car)
   const { y } = car
   for (let i = 0; i < 30; i++) fleet.makeWay(trains, 1 / 60)
@@ -645,7 +648,7 @@ test('a train pushes a tow truck off the track with the car on it', () => {
     trains = new Trains({
       world: { rails: [[], line], railBridges: [], streets: {} },
     } as unknown as GameMap)
-  trains.update(PERIOD * 100 + 3, null)
+  trains.update(PERIOD * 100 + EASTBOUND + 3, null)
   const { y } = truck
   for (let i = 0; i < 30; i++) fleet.makeWay(trains, 1 / 60)
   expect(Math.abs(truck.y - y)).toBeGreaterThan(20)

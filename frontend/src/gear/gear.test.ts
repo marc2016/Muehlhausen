@@ -67,6 +67,8 @@ const village = (more: Partial<Surroundings> = {}) => ({
   push: vi.fn(),
   snow: () => true,
   toss: vi.fn(),
+  hungry: () => false,
+  feed: vi.fn(),
   lucky: () => false,
   ...more,
 })
@@ -400,6 +402,23 @@ test('messages name everything in hand by its own number', () => {
   // The server takes no more.
   expect(Math.max(...numbers)).toBeLessThan(100)
   expect([-1, 49, 99, undefined].map(heldOf)).toEqual(Array(4).fill(undefined))
+})
+
+test('feed is not eaten, but given to a deer that is there', () => {
+  let near = false
+  const around = { ...village(), hungry: () => near },
+    gear = new Gear(around)
+  gear.take('feed')
+  expect(gear.label(false)).toBe('Locken')
+  near = true
+  expect(gear.label(false)).toBe('Füttern')
+  gear.use(man)
+  gear.use(man)
+  run(gear, 2)
+  expect(around.feed).toHaveBeenCalledTimes(1)
+  expect(around.eat).not.toHaveBeenCalled()
+  expect(gear.on).toBe(false)
+  expect(gear.held).toBe('feed')
 })
 
 test('a rocket flies when its fuse has burned down, but not from a vehicle', () => {

@@ -14,7 +14,7 @@ All buses drive the same round through the village. Uelzen has bus stops without
 - Line 3 joins the station of Mühlhausen with the lake, the Werler Straße, Lünern and the Mühlhauser Berg.
 - Each line has places of its own. People change at the Denkmal and at the station.
 - Every line has two buses in each direction, so nobody waits longer than before.
-- The app "Rufen" and the choice of the stop in a bus say which line it is and where it goes.
+- The app "Fahrplan" shows each line with its directions. The app "Rufen" and the choice of the stop in a bus say which line it is and where it goes.
 - The way to the lake is a street called "Am See" with a loop on which buses turn. New stops stand where there was none.
 
 ## Impact

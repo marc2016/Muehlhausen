@@ -25,6 +25,7 @@ export class TextureStore {
   /** Large pictures that `share` handed out and that nobody shows now. */
   private readonly spare = new Map<Canvas, string>()
   private readonly large = new Set<Canvas>()
+  private readonly finer = new WeakSet<Canvas>()
   private readonly renderer: Renderer.WebGL.WebGLRenderer | null
   private readonly slots: Slots<Canvas>
   private readonly pages = new Map<
@@ -67,6 +68,18 @@ export class TextureStore {
     return entry.key
   }
 
+  /**
+   * A texture of its own for a picture with finer pixels than the others. They are seldom
+   * whole on the screen, so their edges are always smoothed.
+   */
+  fine(canvas: Canvas): string {
+    this.large.add(canvas)
+    this.finer.add(canvas)
+    const key = this.take(canvas)
+    this.filter(key, true)
+    return key
+  }
+
   /** A place on a shared texture for a picture that never changes, if it is small enough. */
   share(canvas: Canvas): Shared {
     const found =
@@ -92,26 +105,28 @@ export class TextureStore {
   smooth(on: boolean) {
     if (on === this.smoothed) return
     this.smoothed = on
-    for (const { key } of this.used.values()) this.filter(key)
-    for (const key of this.spare.values()) this.filter(key)
+    for (const [canvas, { key }] of this.used)
+      if (!this.finer.has(canvas)) this.filter(key)
+    for (const [canvas, key] of this.spare)
+      if (!this.finer.has(canvas)) this.filter(key)
     for (const { key } of this.pages.values()) this.filter(key)
   }
 
-  private filter(key: string) {
+  private filter(key: string, smooth = this.smoothed) {
     const { LINEAR, NEAREST } = Textures.FilterMode,
-      mode = this.smoothed ? LINEAR : NEAREST,
+      mode = smooth ? LINEAR : NEAREST,
       texture = this.textures.get(key),
       [source] = texture.source,
       { renderer } = this
     if (!renderer || !source.glTexture) {
-      texture.setSmoothPixelArt(this.smoothed)
+      texture.setSmoothPixelArt(smooth)
       texture.setFilter(mode)
       return
     }
     // Not by its methods: they send all pixels again, and would empty the pages.
-    texture.smoothPixelArt = this.smoothed
+    texture.smoothPixelArt = smooth
     const { gl, glTextureUnits } = renderer,
-      scaling = this.smoothed ? gl.LINEAR : gl.NEAREST
+      scaling = smooth ? gl.LINEAR : gl.NEAREST
     glTextureUnits.bind(source.glTexture, 0)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, scaling)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, scaling)

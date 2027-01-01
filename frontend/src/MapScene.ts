@@ -62,7 +62,7 @@ import {
 } from './gear/effects'
 import { carrying, FEET, icon, tipOf } from './gear/look'
 import { copy, SHOWN } from './gear/panel'
-import { isFood, SNACKS } from './play/pantry'
+import { FEED, isFood, SNACKS } from './play/pantry'
 import { runApp } from './phone/apps'
 import { news } from './phone/news'
 import { addHandy } from './phone/quick'
@@ -90,6 +90,7 @@ import {
 } from './map/art'
 import { freeSeat, type Seat as BenchSeat, seatAt, standUp } from './map/bench'
 import { type Moment, VillageClock } from './map/calendar'
+import { Deer } from './map/animals'
 import { bubble } from './map/creatures'
 import { Darkness, type Lamp } from './map/darkness'
 import { type Brush, Fireworks } from './map/fireworks'
@@ -148,6 +149,8 @@ import { Courier, Post } from './map/post'
 import { Pastime } from './map/pastime'
 import { bookAt, resting, snoring } from './map/pastimeArt'
 import { pose } from './map/poses'
+import { ROUND } from './map/posters'
+import { showPoster } from './map/posterview'
 import { depthAt, SLOW, sunkOf, swimmer } from './map/swim'
 import {
   drawStrike,
@@ -217,6 +220,7 @@ import { type Country, country } from './rides/coach'
 import { Rides } from './rides/rides'
 import { outlook } from './forecast/forecast'
 import { createForecastPanel } from './forecast/panel'
+import { createTimetable } from './timetable/panel'
 import { createTodoPanel, type TodoPanel } from './todo/panel'
 import { bottleTasks, Chores, partyTasks } from './todo/chores'
 import { Todo } from './todo/todo'
@@ -244,6 +248,7 @@ import {
 } from './navigation/filter'
 import { type Place, placesOf } from './navigation/places'
 import { marks } from './navigation/trail'
+import { distance } from './vehicles/drive'
 import { type Being, HALT, HEARD, Traffic } from './vehicles/traffic'
 import { tyresOf } from './vehicles/tyres'
 
@@ -263,6 +268,8 @@ const BESIDE = 14
 const NEXT_TO = 40 * M
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
+/** A lamp that is this far out of view shows nothing of its poster. */
+const SEEN = MARGIN + 48
 /** So far around the view the pictures of large buildings are made ready, in units. */
 const HALLS_AHEAD = 480
 /** So far the player reaches to pick a flower. */
@@ -406,6 +413,7 @@ export class MapScene extends Scene {
   private outside = 0
   private removeCalls?: () => void
   private removeForecast?: () => void
+  private removeTimetable?: () => void
   /** What players clear themselves. */
   private clearing!: Clearing
   /** Those who clean the streets all year. */
@@ -516,6 +524,7 @@ export class MapScene extends Scene {
   /** The trees that can be felled, by their place in units. */
   private fellable = new Map<string, World['things'][number]>()
   private closePlants?: () => void
+  private closePoster?: () => void
   /** The ducks and paper boats in the streams, and which ones the player takes. */
   private toys!: Toys
   private toysView!: ToysView
@@ -724,6 +733,8 @@ export class MapScene extends Scene {
         if (friend) sound.effect('clink')
         this.stamina.rest(SNACK)
       },
+      hungry: () => !!this.life.hungry(this.man),
+      feed: () => this.feed(),
       insect: (x, y, reach) => this.undergrowth.catch(x, y, reach),
       winter: () => wintry(this.moment.season),
       snowy: () => this.moment.season === 'winter',
@@ -924,6 +935,7 @@ export class MapScene extends Scene {
     this.map.setNight(this.moment.night > 0.5)
     this.life = new Life(this.map, this.fleet, Math.random, this.play.doors)
     this.life.day = this.today()
+    this.turnPosters()
     this.football = this.playFootball()
     this.snowballs = this.playSnowballs()
     this.snowNear.next = 0
@@ -1128,6 +1140,16 @@ export class MapScene extends Scene {
       setLayer: (name, shown) => (this.layers = setLayer(name, shown)),
     })
     this.removeForecast = createForecastPanel(this.clock)
+    this.removeTimetable = createTimetable({
+      trains: () => this.trains.lines(() => this.clock.real() / 1000),
+      buses: () => this.buses.lines(),
+      here: () => this.man,
+      lead: (name, to) =>
+        this.navigation.start(
+          name,
+          this.allPlaces().find((place) => place.name === name) ?? to,
+        ),
+    })
     this.eve = this.celebrate()
     this.listTasks()
     this.offerQuick()
@@ -1297,6 +1319,7 @@ export class MapScene extends Scene {
         y < seen.y + seen.h &&
         x + w > seen.x &&
         y + h > seen.y
+    this.man.lures = this.handsFree && this.gear.held === FEED
     this.life.update(
       Math.min(0.1, delta / 1000),
       this.man,
@@ -1956,19 +1979,13 @@ export class MapScene extends Scene {
       return
     }
     const { x, y } = trains.ride(trip),
-      { name, open, last } = trains.stop(trip),
+      { name, open } = trains.stop(trip),
       next = `${name},${open}`
     Object.assign(man, { x, y })
     Object.assign(trip, { x, y })
     if (next === trip.next) return
     trip.next = next
     sound.effect('carDoor', 0.8)
-    // Behind its last station the train leaves the map.
-    if (open && last) {
-      this.alight()
-      if (!this.trip)
-        return this.play.say(`Bahnhof ${name}. Hier endet deine Fahrt.`)
-    }
     this.play.say(
       open
         ? `Bahnhof ${name}. Hier kannst du aussteigen.`
@@ -1983,10 +2000,6 @@ export class MapScene extends Scene {
     if (!seat) return
     if (this.horses.leading)
       return this.play.say('Das Pferd kann nicht mit in den Zug.')
-    if (!seat.to)
-      return this.play.say(
-        `Dieser Zug fährt aus dem Dorf hinaus. ${this.nextLoop(trains.at(man)!)}`,
-      )
     const { x, y } = trains.ride(seat),
       { name, open } = trains.stop(seat)
     this.gear.stop()
@@ -2023,9 +2036,9 @@ export class MapScene extends Scene {
     this.hud!.help(this.help())
   }
 
-  /** Says when the next train that takes people along leaves a station. */
+  /** Says when the next train leaves a station. */
   private nextLoop(name: string) {
-    const next = this.trains.departures(name).find(({ to }) => to)
+    const next = this.trains.departures(name)[0] as Departure | undefined
     return next
       ? `Der Zug nach ${next.to} fährt in ${minutes(next.seconds)} Minuten ab.`
       : ''
@@ -2054,13 +2067,17 @@ export class MapScene extends Scene {
       holiday(now) ? 'free' : now.getUTCDay() === 6 ? 'saturday' : 'work',
       (walls) => this.painter.repaint(walls),
     )
+    const holes = this.crafts.holes(this.clock.real() / 1000)
+    for (const crew of this.crews) crew.holes = holes
     post.update(
       seconds,
       this.clock.real() / 1000,
       now.getUTCHours(),
       this.view,
       {
-        taken: (x, y) => fleet.taken(x, y),
+        taken: (x, y) =>
+          fleet.taken(x, y) ||
+          holes.some((hole) => distance(hole, hole.size, x, y) <= 0),
         closed: (x, y) => trains.closed(x, y),
         players: [
           ...(fleet.ridden || this.trip ? [] : [man]),
@@ -2325,6 +2342,14 @@ export class MapScene extends Scene {
     return this.look ?? this.man
   }
 
+  /** Every few minutes other posters hang on the street lamps. */
+  private turnPosters() {
+    this.map.turnPosters(
+      Math.floor(this.clock.real() / ROUND),
+      (x, y) => outside(this.view, { x, y }) < SEEN,
+    )
+  }
+
   /** The village changes with the date, also while someone plays. */
   private lookAtClock(at: number) {
     if (at < this.nextLook) return
@@ -2332,6 +2357,7 @@ export class MapScene extends Scene {
     const before = this.moment
     this.moment = this.clock.moment()
     this.life.day = this.today()
+    this.turnPosters()
     const { season, advent, thaw, greeting, time } = this.moment
     this.meant = this.forecast()
     this.hud!.day(SEASONS[season].n, time, greeting)
@@ -3161,6 +3187,17 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.tend(1),
       })
+    const poster = this.legible
+    if (!poster) this.closePoster?.()
+    if (poster && free() !== 'B')
+      list.push({
+        label: 'Ansehen',
+        button: free(),
+        run: () => {
+          this.closePoster?.()
+          this.closePoster = showPoster(poster.name)
+        },
+      })
     if (free() !== 'B' && this.flower)
       list.push({
         label: 'Pflücken',
@@ -3919,6 +3956,7 @@ export class MapScene extends Scene {
       this.aloft,
     )
     for (const job of this.jobsSeen) job.paint?.(brush(lines), time)
+    this.trains.smoke(this.view, brush(lines))
     paintPuffs(this.snowballs, brush(lines))
     this.hearSaws(holders, time)
     if (this.gloom > 0.5) this.toysView.flames(brush(sparks), time)
@@ -4071,6 +4109,14 @@ export class MapScene extends Scene {
     return this.before(this.map.cocoaHut, 2.6)
   }
 
+  /** The poster that the player can have a look at. */
+  private get legible() {
+    const { fleet, man } = this
+    return fleet.ridden || this.sitting || this.swimming
+      ? undefined
+      : this.map.posterNear(man.x, man.y)
+  }
+
   /** Does the player stand at the stall of the farm? */
   private get atStall() {
     return this.before(this.map.stall, 4.5)
@@ -4209,6 +4255,26 @@ export class MapScene extends Scene {
 
   private pet() {
     this.life.pettable(this.man)?.pet(this.man)
+  }
+
+  /** Gives the feed in hand to a deer, or says how to find one. */
+  private feed() {
+    const { life, man, play } = this,
+      deer = life.hungry(man)
+    if (deer) {
+      if (!play.feed()) return
+      deer.feed(man)
+      sound.effect('munch')
+      return
+    }
+    sound.effect('swish')
+    play.say(
+      life.pettable(man) instanceof Deer
+        ? 'Hier ist gerade niemand mehr hungrig. Streicheln geht immer!'
+        : life.lures(man)
+          ? 'Die Rehe haben das Futter bemerkt. Warte, bis sie bei dir sind.'
+          : 'Hier sind keine Rehe. Du findest sie auf der Karte unter „Rehwiese“.',
+    )
   }
 
   /** The flower that the player can pick. */
@@ -4505,6 +4571,7 @@ export class MapScene extends Scene {
     this.camping.close()
     this.brewing.close()
     this.closePlants?.()
+    this.closePoster?.()
     this.closeToys?.()
     this.afloat.clear()
     this.skyward.clear()
@@ -4933,7 +5000,16 @@ export class MapScene extends Scene {
   private allPlaces() {
     const { advent } = this.map
     if (this.places?.advent !== advent)
-      this.places = { advent, list: placesOf(this.map) }
+      this.places = {
+        advent,
+        list: [
+          ...placesOf(this.map),
+          ...this.life.meadows.map(({ x, y }, i): Place => {
+            const name = `Rehwiese ${i ? 'Ost' : 'West'}`
+            return { kind: 'deer', name, x, y }
+          }),
+        ].sort((a, b) => a.name.localeCompare(b.name, 'de')),
+      }
     return this.places.list
   }
 
@@ -5542,12 +5618,20 @@ export class MapScene extends Scene {
 
   /** Large pictures that are seen side by side need a texture of their own, a `key`. */
   private show(canvas: Canvas, x: number, y: number, key?: string): Shown {
-    const coarse = Math.round((canvas.w * PX) / canvas.width),
+    const ratio = (canvas.w * PX) / canvas.width,
+      // Some pictures have finer pixels, but lie on the same grid as the others.
+      fine = ratio < 0.75,
+      coarse = fine ? ratio : Math.round(ratio),
+      grid = Math.max(1, coarse),
       image = this.add
         .image(
-          Math.floor((x * PX) / coarse) * coarse,
-          Math.floor((y * PX) / coarse) * coarse,
-          ...(key ? ([key] satisfies Shared) : this.store.share(canvas)),
+          Math.floor((x * PX) / grid) * grid,
+          Math.floor((y * PX) / grid) * grid,
+          ...(key
+            ? ([key] satisfies Shared)
+            : fine
+              ? ([this.store.fine(canvas)] satisfies Shared)
+              : this.store.share(canvas)),
         )
         .setScale(coarse)
         .setOrigin(0, 0)
@@ -5578,6 +5662,7 @@ export class MapScene extends Scene {
     this.felled = 0
     this.trees = { version: -1, next: 0 }
     this.closePlants?.()
+    this.closePoster?.()
     this.closeToys?.()
     this.afloat.clear()
     this.skyward.clear()
@@ -5593,6 +5678,8 @@ export class MapScene extends Scene {
     this.removeCalls = undefined
     this.removeForecast?.()
     this.removeForecast = undefined
+    this.removeTimetable?.()
+    this.removeTimetable = undefined
     this.play.close()
     this.online?.close()
     this.online = undefined

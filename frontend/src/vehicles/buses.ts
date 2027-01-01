@@ -12,10 +12,12 @@ import {
   type Call,
   calls,
   LINES,
+  reached,
   route,
   stopsOf,
   whole,
 } from './line'
+import type { Line } from '../timetable/lines'
 import type { Vehicle } from './parked'
 import { type Spot, Way } from './roads'
 import type { Halts, Traffic } from './traffic'
@@ -239,26 +241,12 @@ export class Buses {
       name: string | null = null
     for (const bus of this.mine) {
       if (!bus.service || !bus.way || !this.traffic.serves(bus.car)) continue
-      const { way, calls: list } = bus.service,
+      const { calls: list } = bus.service,
         i = list.findIndex(
           (_, k) => list[(bus.call + k) % list.length].stop === stop,
         )
       if (i < 0) continue
-      const call = list[(bus.call + i) % list.length],
-        long = whole(way),
-        place = (edge: number, along: number) =>
-          way
-            .slice(0, edge)
-            .reduce(
-              (sum, c, k) =>
-                sum + Math.hypot(way[k + 1].x - c.x, way[k + 1].y - c.y),
-              along,
-            ),
-        here = place((bus.from + bus.corner) % way.length, bus.way.along),
-        there = place(call.edge, call.along),
-        // Its front wheels may be a little past the sign while it stands there.
-        left = Math.max(0, ((there - here + 8 * M + long) % long) - 8 * M),
-        time = left / PACE + i * HALT
+      const time = this.until(bus, i)
       if (seconds === null || time < seconds) {
         seconds = time
         const { line, goal } = this.sign(
@@ -291,6 +279,86 @@ export class Buses {
       bus.service,
       bus.opening ? bus.call : (bus.call + length - 1) % length,
     )
+  }
+
+  /** In how many seconds a bus is likely to be at the stop after so many others. */
+  private until(bus: Bus, others: number): number {
+    const { way, calls: list } = bus.service!,
+      call = list[(bus.call + others) % list.length],
+      long = whole(way),
+      there = reached(way, call.edge, call.along),
+      // Its front wheels may be a little past the sign while it stands there.
+      left = Math.max(
+        0,
+        ((there - this.place(bus) + 8 * M + long) % long) - 8 * M,
+      )
+    return left / PACE + others * HALT
+  }
+
+  /** How far a bus has come on its line, in units. */
+  private place({ service, from, corner, way }: Bus) {
+    const { length } = service!.way
+    return reached(service!.way, (from + corner) % length, way!.along)
+  }
+
+  /** The line in both directions. */
+  lines(): Line[] {
+    return this.services.map((service) => {
+      const { way, calls: list } = service,
+        long = whole(way),
+        at = list.map(({ edge, along }) => reached(way, edge, along)),
+        /** How far it is from a stop to a place ahead, and from stop to stop. */
+        ahead = (i: number, to: number) => (to - at[i] + long) % long,
+        next = (i: number) => (i + 1) % list.length
+      return {
+        name: service.line.name,
+        stops: list.map(({ stop }) => stop),
+        legs: list.map(({ edge, front }, i) => {
+          const { edge: end, front: to } = list[next(i)],
+            n = (end - edge + way.length) % way.length,
+            between = Array.from(
+              { length: n },
+              (_, k) => way[(edge + 1 + k) % way.length],
+            )
+          return [front, ...between, to].map(({ x, y }) => ({ x, y }))
+        }),
+        now: () => {
+          const out = this.mine.filter(
+            (bus) =>
+              bus.service === service &&
+              bus.way &&
+              this.traffic.serves(bus.car),
+          )
+          return {
+            seconds: list.map((_, i) =>
+              out.length
+                ? Math.min(
+                    ...out.map((bus) =>
+                      this.until(
+                        bus,
+                        (i - bus.call + list.length) % list.length,
+                      ),
+                    ),
+                  )
+                : null,
+            ),
+            here: list.map(({ stop }) =>
+              out.some(({ opening }) => opening?.shelter.stop === stop),
+            ),
+            on: out.map((bus) => {
+              const leg = (bus.call + list.length - 1) % list.length,
+                whole = ahead(leg, at[bus.call]) || long,
+                gone = ahead(leg, this.place(bus))
+              // It may stand a little before or past a stop.
+              return {
+                leg,
+                part: gone > long - 16 * M ? 0 : Math.min(1, gone / whole),
+              }
+            }),
+          }
+        },
+      }
+    })
   }
 
   /** The next stops of a bus with a driver, each once; the first is the one it is at. */

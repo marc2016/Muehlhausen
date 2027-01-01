@@ -1,5 +1,3 @@
-import { M } from '../map/map'
-
 /** What moves over the map asks it only this. Positions are in units. */
 export interface Ground {
   blocked(x: number, y: number): boolean
@@ -113,11 +111,13 @@ export function covers(at: Motion, size: Drive, x: number, y: number) {
   )
 }
 
-/** Points on the edge, at most one square metre apart, so that none is missed. */
+/** Points on the edge are at most so far apart, so that no post slips in between. */
+const GAP = 6.5
+/** Points on the edge, close enough to each other that nothing is missed. */
 export function rim(at: Motion, size: Drive): [number, number][] {
   const { length, width } = size,
-    n = Math.ceil(length / M),
-    m = Math.ceil(width / M),
+    n = Math.ceil(length / GAP),
+    m = Math.ceil(width / GAP),
     points: [number, number][] = []
   for (let i = 0; i <= n; i++)
     for (const side of [-0.5, 0.5])

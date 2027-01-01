@@ -80,6 +80,7 @@ const FONT: Record<string, string> = {
   U: '101101101101111',
   Ü: '101000101101111',
   Z: '111001010100111',
+  X: '101101010101101',
   ' ': '000000000000000',
 }
 const WIDE: Record<string, string> = {
@@ -554,7 +555,12 @@ export class Shop {
       d: 9,
       shelf: 'camping',
       draw: () =>
-        shelf(40, [['tent'], ['stove'], ['tent', 'stove']], DARK, '#5fae45'),
+        shelf(
+          40,
+          [['tent'], ['stove', 'feed'], ['feed', 'feed']],
+          DARK,
+          '#5fae45',
+        ),
     },
     { x: 128, y: 112, w: 15, d: 8, draw: baskets },
     {
