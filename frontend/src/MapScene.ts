@@ -94,6 +94,7 @@ import { type Action, createHud, type Hud } from './map/hud'
 import { Clearing } from './map/clearing'
 import { Horses } from './map/horses'
 import { Barrows, RAKED } from './vehicles/barrows'
+import { Cargo } from './vehicles/cargo'
 import { type Deed as Loading, Freighter } from './vehicles/freight'
 import { Life, SAID } from './map/life'
 import { Gates } from './map/gates'
@@ -205,7 +206,7 @@ import { createTodoPanel, type TodoPanel } from './todo/panel'
 import { bottleTasks, Chores, partyTasks } from './todo/chores'
 import { Todo } from './todo/todo'
 import type { Drive } from './vehicles/drive'
-import { Fleet } from './vehicles/fleet'
+import { Fleet, isWalked } from './vehicles/fleet'
 import { ChristmasEve } from './christmas/eve'
 import { presentSpots, sleighPlace } from './christmas/places'
 import type { Vehicle } from './vehicles/parked'
@@ -356,6 +357,7 @@ export class MapScene extends Scene {
   private horses!: Horses
   private freight!: Freighter
   private barrows!: Barrows
+  private cargo!: Cargo
   private undergrowth!: Undergrowth
   /** Where the player has picked flowers. */
   private readonly gaps = new Gaps()
@@ -900,6 +902,15 @@ export class MapScene extends Scene {
       thank: (door, words) => this.residents.thank(door, words),
       open: (carrier) => this.play.openHold(carrier),
     })
+    this.cargo = new Cargo({
+      map: this.map,
+      fleet: this.fleet,
+      marks: this.marks,
+      say: (text) => this.play.say(text),
+      sound: (effect, volume) => sound.effect(effect, volume),
+      season: () => this.moment.season,
+      net: this.life.net,
+    })
     this.trains = new Trains(this.map)
     this.gates = new Gates(this.map)
     this.traffic = new Traffic(
@@ -1187,6 +1198,7 @@ export class MapScene extends Scene {
     this.leadHorses(Math.min(0.1, delta / 1000))
     this.freight.update(Math.min(0.1, delta / 1000), this.man, this.walkers)
     this.barrows.update(Math.min(0.1, delta / 1000), this.walkers)
+    this.cargo.update(Math.min(0.1, delta / 1000), this.man, this.walkers)
     this.football.update(
       Math.min(0.1, delta / 1000),
       performance.now(),
@@ -2713,6 +2725,8 @@ export class MapScene extends Scene {
           button: deed.key === 'T' ? 'A' : 'L1',
           run: () => deed.run(),
         })
+    for (const deed of this.cargo.deeds())
+      list.push({ ...deed, key: 'F', button: 'L1' })
     if (fleet.walkable)
       list.push({
         label: 'Nach hinten',
@@ -3090,6 +3104,16 @@ export class MapScene extends Scene {
                 y < view.y + view.h + 30,
             )
             .map((heap) => heapItem(heap, heap.x, heap.y, 'leaves', RAKED)),
+        )
+        .concat(
+          this.cargo.items(
+            (x, y) =>
+              x > view.x - 40 &&
+              x < view.x + view.w + 40 &&
+              y > view.y - 30 &&
+              y < view.y + view.h + 90,
+            performance.now() + 4,
+          ),
         ),
       this.marked,
     )
@@ -3350,7 +3374,7 @@ export class MapScene extends Scene {
       vehicle = (driven ??
         (regular ? fleet.regulars.get(regular.name) : fleet.near(man)))!,
       { kind } = vehicle
-    const { pushed } = KINDS[kind] as Kind
+    const pushed = isWalked(vehicle)
     if (!driven && fleet.joinable(vehicle))
       return pushed ? 'Hineinsetzen' : 'Mitfahren'
     if (pushed && (!driven || fleet.driven))
@@ -3700,12 +3724,13 @@ export class MapScene extends Scene {
     )
   }
 
-  /** What the others see of trailers and of the wheelbarrow. */
+  /** What the others see of trailers, forklifts and the wheelbarrow. */
   private get freightNews() {
     const { news } = this.freight,
-      more = this.barrows.news
+      more = [...this.cargo.news, ...this.barrows.news]
     return more.length
-      ? { ...news, loads: [...(news?.loads ?? []), ...more] }
+      ? // The server takes three at most.
+        { ...news, loads: [...more, ...(news?.loads ?? [])].slice(0, 3) }
       : news
   }
 
@@ -3739,10 +3764,10 @@ export class MapScene extends Scene {
         ]
   }
 
-  /** Does the player push a wheelbarrow? */
+  /** Does the player push a wheelbarrow or a pallet jack? */
   private get pushes() {
     const { driven } = this.fleet
-    return !!driven && !!(KINDS[driven.kind] as Kind).pushed
+    return !!driven && isWalked(driven)
   }
 
   private stow(deed: Loading) {
@@ -3878,9 +3903,7 @@ export class MapScene extends Scene {
   private getIn() {
     const near = this.fleet.near(this.man)
     // A wheelbarrow may be pushed after a beer, too.
-    const sober =
-      !!near &&
-      (this.fleet.joinable(near) || !!(KINDS[near.kind] as Kind).pushed)
+    const sober = !!near && (this.fleet.joinable(near) || isWalked(near))
     if (!sober && this.tipsy()) return
     if (this.regular) this.loans.ask(this.regular)
     else this.enter()
@@ -3904,6 +3927,10 @@ export class MapScene extends Scene {
       return touch
         ? 'Der Schlitten rutscht von selbst bergab. Joystick zum Lenken, R1: bremsen, R2: anschieben.'
         : `Der Schlitten rutscht von selbst bergab. ${tankKeys() ? WHEEL_KEYS : 'Lenken: Pfeiltasten oder WASD. Gegenrichtung: bremsen'}. E: absteigen`
+    if (driven?.kind === 'palletJack')
+      return touch
+        ? 'Joystick zum Schieben. Fahr mit der Gabel an eine Palette. L1: anheben und abstellen, B: loslassen.'
+        : `Schieben: ${tankKeys() ? WHEEL_KEYS : 'Pfeiltasten oder WASD'}. F: Palette anheben und abstellen. E: loslassen`
     if (this.pushes)
       return touch
         ? 'Joystick zum Schieben. L1: beladen, A: auskippen, B: loslassen.'
@@ -3935,6 +3962,10 @@ export class MapScene extends Scene {
             dumper: ' Erde laden: neben einem Erdhaufen halten',
             bus: ' An einer Haltestelle halten: Leute steigen ein und aus',
             sweeper: ' Langsam über verstopfte Gullys fahren',
+            forklift:
+              ' Fahr an eine Palette heran und halte. L1: anheben, abstellen und stapeln',
+            heavyForklift:
+              ' Fahr an die lange Seite eines Containers. L1: anheben, abstellen und stapeln',
           }
         : {
             tractor:
@@ -3944,6 +3975,10 @@ export class MapScene extends Scene {
             chopper: '. G: Vorsatz heben und senken. H: hupen',
             beet: '. G: Vorsatz heben und senken. H: hupen',
             telehandler: '. H: hupen',
+            forklift:
+              '. Fahr an eine Palette heran und halte. F: anheben, abstellen und stapeln',
+            heavyForklift:
+              '. Fahr an die lange Seite eines Containers. F: anheben, abstellen und stapeln',
             skateboard: '. Leertaste: springen',
             skates: '. Leertaste: springen',
             iceskates: '. Leertaste: springen',

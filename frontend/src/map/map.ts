@@ -104,6 +104,7 @@ import {
 import { posterPlaces, postersIn, withPoster } from './posters'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 import { YARD } from './yards'
+import { isMovable } from '../vehicles/wares'
 // Draws the map from land.png, edges.png and world.json with the art of the drafts.
 // One metre is eight units of two pixels. The ground is drawn in chunks when they come into view.
 /** Units per metre. */
@@ -464,6 +465,8 @@ export class GameMap {
   private laid?: Gardens
   private posters?: ReadonlyMap<string, string>
   private posterPlaces?: readonly Point[]
+  /** Does something stand here that forklifts move? */
+  cargo?: (x: number, y: number) => boolean
   /** Where one can sit; camps bring more seats. */
   seats: readonly Seat[]
   private readonly benches: readonly Seat[]
@@ -571,6 +574,7 @@ export class GameMap {
         world.tree[1],
       )
     for (const t of [...world.things, ...(world.works ?? [])]) {
+      if (isMovable(t[0])) continue
       const [a, b] = (YARD[t[0]]?.solid ??
         {
           car: [1.9, 3.6],
@@ -3169,7 +3173,8 @@ export class GameMap {
       this.rails
         .get(j * this.W + i)
         ?.some((rail) => distanceTo(rail, x, y) < THICK) ||
-      this.camps.some((camp) => covers(camp, x, y))
+      this.camps.some((camp) => covers(camp, x, y)) ||
+      this.cargo?.(x, y)
     )
       return true
     const { tree } = this.world

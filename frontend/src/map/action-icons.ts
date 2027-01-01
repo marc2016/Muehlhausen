@@ -26,6 +26,8 @@ const ICONS: Record<string, string> = {
   Absenken: 'down',
   Absetzen: 'cross',
   Absteigen: 'logout',
+  Abstellen: 'down',
+  Stapeln: 'load',
   Anheben: 'up',
   Anhängen: 'link',
   Anleinen: 'lead',

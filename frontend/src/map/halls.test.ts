@@ -4,6 +4,7 @@ import { estateBuilding, hallLights, ofEstate } from './halls'
 import { type Building, M, type World } from './map'
 import { PixelCanvas } from './pixels'
 import { LARGE } from './works'
+import { isMovable } from '../vehicles/wares'
 import { YARD } from './yards'
 
 const world: World = JSON.parse(readFileSync('public/map/world.json', 'utf8')),
@@ -20,7 +21,7 @@ it('knows each part of a front', () => {
 it('can draw all that stands in the yards', () => {
   const unknown = plan.things
     .map(([kind]) => kind)
-    .filter((kind) => !YARD[kind] && !(kind in LARGE))
+    .filter((kind) => !YARD[kind] && !(kind in LARGE) && !isMovable(kind))
   expect(unknown).toEqual([])
 })
 
