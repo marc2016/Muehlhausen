@@ -1,0 +1,13 @@
+{
+ "note": "Halls and sheds that OpenStreetMap lacks, measured by eye on the aerial images of North Rhine-Westphalia, in metres on the map. Like all buildings they stand upright. `apron` is the depth of the slabs before the front.",
+ "halls": [
+  {"x": 500, "y": 610, "w": 13, "h": 18, "roof": "grau", "apron": 0},
+  {"x": 989, "y": 567, "w": 11, "h": 21, "roof": "hell", "apron": 0},
+  {"x": 1110, "y": 1319, "w": 12, "h": 21, "solar": 1, "apron": 4},
+  {"x": 1076, "y": 1346, "w": 5, "h": 29, "solar": 1, "apron": 3},
+  {"x": 1118, "y": 1356, "w": 11, "h": 24, "roof": "braun", "apron": 5},
+  {"x": 1153, "y": 1381, "w": 11, "h": 10, "roof": "braun", "apron": 3},
+  {"x": 552, "y": 303, "w": 50, "h": 9, "form": "scheune", "roof": "braun", "wall": "rot", "apron": 3},
+  {"x": 500, "y": 384, "w": 12, "h": 27, "roof": "grau", "apron": 0}
+ ]
+}
