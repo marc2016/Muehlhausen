@@ -320,6 +320,8 @@ export interface World {
   /** White lines: from, to, half the width, and the length of a dash or 0. */
   marks?: [number, number, number, number, number, number][]
   streets: Record<string, Point[][]>
+  /** Streets that are driven only from their first point to their last. */
+  oneWays?: Point[][]
   /** Buildings with a name, such as the fire station; the point is below their front. */
   places: { name: string; x: number; y: number }[]
   zebras: number[][]
