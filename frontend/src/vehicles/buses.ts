@@ -17,7 +17,7 @@ import {
   stopsOf,
   whole,
 } from './line'
-import type { Line } from '../timetable/lines'
+import type { Line, Service as Served } from '../timetable/lines'
 import type { Vehicle } from './parked'
 import { type Spot, Way } from './roads'
 import type { Halts, Traffic } from './traffic'
@@ -48,7 +48,7 @@ const ALONE = 60 * M
 /** What the player reads stays so long. */
 const READ = 3.5
 /** How fast a bus gets on in the long run, in units, and how long each stop takes. */
-const PACE = 62
+const PACE = 75
 const HALT = 7
 
 const THANKS = ['Danke!', 'Tschüss!', 'Bis die Tage!', 'Schönen Tag noch!']
@@ -144,6 +144,8 @@ const outside = (view: View, { x, y }: Spot) =>
 export class Buses {
   readonly services: Service[] = []
   readonly shelters: Shelter[] = []
+  /** All stops of the map, also those at which no line stops. */
+  private readonly stops: BusStop[]
   private readonly all: Bus[]
   private second = 0
   private readonly map: GameMap
@@ -174,6 +176,7 @@ export class Buses {
       .map((car) => new Bus(car))
     const stops = stopsOf(map),
       { roads } = traffic
+    this.stops = stops
     for (const line of stops.length ? lines : [])
       for (const via of line.ways) {
         const way = route(roads, via)
@@ -264,6 +267,8 @@ export class Buses {
     let goal: string | null = null
     for (let k = 1; k <= list.length && !goal; k++) {
       const { name } = list[(call + k) % list.length].stop
+      // It does not say that it goes to where it is, unless it goes nowhere else.
+      if (k < list.length && name === list[call].stop.name) continue
       goal = line.towards.find(({ stop }) => stop === name)?.words ?? null
     }
     return { line: `Linie ${line.name}`, goal }
@@ -358,6 +363,61 @@ export class Buses {
           }
         },
       }
+    })
+  }
+
+  /** The stop whose sign is at most so far from a place, in units. */
+  stopAt(at: Spot, reach: number): BusStop | undefined {
+    const far = ({ x, y }: BusStop) => Math.hypot(x - at.x, y - at.y)
+    return this.stops
+      .filter((stop) => far(stop) <= reach)
+      .sort((a, b) => far(a) - far(b))[0]
+  }
+
+  /** What stops at the sign of a stop: each direction of each line by itself. */
+  servedAt(stop: BusStop): Served[] {
+    const lines = this.lines(),
+      names = [...new Set(lines.map(({ name }) => name))]
+    return this.services.flatMap((service, n) => {
+      const { way, calls: list, line } = service,
+        call = list.findIndex((one) => one.stop === stop)
+      if (call < 0) return []
+      const long = whole(way),
+        at = ({ edge, along }: Call) => reached(way, edge, along),
+        out = this.mine.filter(
+          (bus) =>
+            bus.service === service && bus.way && this.traffic.serves(bus.car),
+        ),
+        after: Served['after'] = []
+      for (let k = 1; k < list.length; k++) {
+        const next = list[(call + k) % list.length]
+        if (next.stop === stop) break
+        after.push({
+          name: next.stop.name,
+          seconds:
+            ((at(next) - at(list[call]) + long) % long) / PACE + k * HALT,
+        })
+      }
+      return [
+        {
+          name: line.name,
+          number: names.indexOf(line.name),
+          goal: this.sign(service, call).goal,
+          seconds: out
+            .map((bus) =>
+              bus.opening?.shelter.stop === stop
+                ? 0
+                : this.until(
+                    bus,
+                    (call - bus.call + list.length) % list.length,
+                  ),
+            )
+            .sort((a, b) => a - b),
+          here: out.some(({ opening }) => opening?.shelter.stop === stop),
+          after,
+          line: lines[n],
+        },
+      ]
     })
   }
 

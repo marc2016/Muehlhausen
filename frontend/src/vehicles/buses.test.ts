@@ -278,3 +278,22 @@ test('the timetable tells when a bus is at each stop, and where the buses are', 
   })
   expect(stood).toBeGreaterThan(0)
 })
+
+test('the plan of a stop tells what comes to its side, as the buses do', () => {
+  const { buses, run } = village(),
+    { stop } = at(buses, 'Nord')
+  expect(buses.stopAt({ x: stop.x + M, y: stop.y }, 2 * M)).toBe(stop)
+  expect(buses.stopAt({ x: stop.x + 3 * M, y: stop.y }, 2 * M)).toBeUndefined()
+  const read = () => buses.servedAt(stop),
+    [only, ...others] = read()
+  // Only one direction drives on the side of the sign.
+  expect(others).toEqual([])
+  expect(only).toMatchObject({ name: '7', number: 0 })
+  expect(only.seconds).toHaveLength(2)
+  expect(only.seconds).toEqual([...only.seconds].sort((a, b) => a - b))
+  expect(only.seconds[0]).toBeCloseTo(buses.next(stop)!.seconds!)
+  expect(only.after.every(({ name }) => name !== 'Nord')).toBe(true)
+  // The time gets shorter until one stands here.
+  expect(run(200, () => read()[0].here)).toBe(true)
+  expect(read()[0].seconds[0]).toBe(0)
+})
