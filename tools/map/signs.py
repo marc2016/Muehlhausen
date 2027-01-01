@@ -31,7 +31,8 @@ TWO_POSTS = ("place_sign", "slip_sign", "information")
 # Where the game parks vehicles at the roadside (`frontend/src/vehicles/parked.ts`), and the room each needs
 PARKED = [(861.2, 803.6, 6.5), (870.8, 734.9, 4), (857, 860.7, 4), (869.7, 824, 7), (903, 734.3, 5), (1084, 1413.6, 7), (846, 780.6, 4),
           (930, 741, 4), (953.5, 700, 5), (1046, 745, 4), (1101.4, 1158, 4), (1089.3, 1161.2, 4)]
-TREE = 4  # metres a tree in front of a traffic sign has to stand aside, so that its crown does not cover the sign
+# How many metres a tree in front of a traffic sign has to stand aside, so that its crown does not cover the sign
+TREE, SMALL_TREE = 5.25, 4.25
 FREE = 0.25  # metres between a sign and the street
 # Metres from a post to the edge in front of it, at least and at most: behind a pavement, and where there is none
 BEHIND, ASIDE = (0.1, 0.9), (0.5, 2.2)
@@ -113,7 +114,7 @@ def to_the_roadside(edges, pavement, slabs, lines, road, taken, tracks, building
 
     def hidden(t, x, y):
         """Does a tree in front of a traffic sign cover it?"""
-        return t[0] in ROAD_SIGNS and any(o[0] in PLANTS and abs(o[1] - x) < TREE and 0 < o[2] - y < 8 for o in everything)
+        return t[0] in ROAD_SIGNS and any(o[0] in PLANTS and abs(o[1] - x) < (SMALL_TREE if o[0] == "blossom" else TREE) and 0 < o[2] - y < 8 for o in everything)
 
     def weight(t):
         """How far a sign goes to stand a metre better. A lamp may as well stand some metres further along the street."""

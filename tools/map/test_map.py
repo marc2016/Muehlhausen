@@ -308,7 +308,7 @@ class MapTest(unittest.TestCase):
     def test_trees_do_not_hide_traffic_signs(self):
         things = self.map["world"]["things"]
         trees = [t for t in things if t[0] in PLANTS]
-        hidden = [t for t in things if t[0] in ROAD_SIGNS for o in trees if abs(o[1] - t[1]) < 2 and 0 < o[2] - t[2] < 6]
+        hidden = [t for t in things if t[0] in ROAD_SIGNS for o in trees if abs(o[1] - t[1]) < 4 and 0 < o[2] - t[2] < 6]
         self.assertEqual([], hidden)
 
     def test_doors_are_free_and_have_a_path(self):
