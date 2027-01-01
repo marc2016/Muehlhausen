@@ -262,6 +262,8 @@ export interface World {
   things: Thing[]
   /** Animals with a place of their own, such as those on the farm. */
   animals?: [string, number, number][]
+  /** The power lines from mast to mast; where the third number is 0 stands none. */
+  power?: [x: number, y: number, mast: number][][]
   barriers: [string, Point[]][]
   /** Where streets are closed near the rim of the map, see `Closure`. */
   closures?: Closure[]
@@ -303,6 +305,8 @@ export interface World {
   viaducts?: [Point[], Point[]][]
   mainRoads: Point[][]
   throughRoads: Point[][]
+  /** The tracks without a name, which lead through the fields. */
+  fieldWays?: Point[][]
   /** Country roads with a white line along each edge and none in the middle. */
   edged?: Point[][]
   /** Streets with pavements of asphalt: metres from the middle to their outer edge, and the line. */

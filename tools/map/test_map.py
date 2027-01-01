@@ -75,12 +75,44 @@ class MapTest(unittest.TestCase):
         for kind, line in seen["barriers"]:
             self.assertIn([kind, line], world["barriers"])
 
+    def test_farms_and_playground_of_uelzen_follow_the_aerial_images(self):
+        world = self.map["whole"]["world"]
+        plan = build_map.json.loads((build_map.HERE / "source" / "west" / "village.json").read_text())
+        for barn in plan["buildings"]:
+            x, y = barn.pop("at")
+            [found] = [b for b in world["buildings"] if (b["x"], b["y"]) == (x, y)]
+            self.assertEqual(barn, {k: found.get(k) for k in barn})
+        for thing in plan["things"]:
+            self.assertIn(thing, world["things"])
+        for animal in plan["animals"]:
+            self.assertIn(animal, world["animals"])
+        self.assertGreater(sum("solar" in b for b in world["buildings"] if b["x"] < 0), 90)
+
+    def test_power_lines_hang_on_their_masts(self):
+        world = self.map["whole"]["world"]
+        masts = [t[1:3] for t in world["things"] if t[0] == "power_mast"]
+        self.assertEqual(sorted(masts), sorted([x, y] for line in world["power"] for x, y, mast in line if mast))
+        for x, y in masts:
+            self.assertEqual([], [b for b in world["buildings"] if b["x"] <= x <= b["x"] + b["w"] and b["y"] <= y <= b["y"] + b["h"]])
+
     def test_the_line_to_hamm_leads_from_rim_to_rim(self):
         world = self.map["whole"]["world"]
         self.assertEqual(2, len(world["branch"]))
         for line in (LineString(world["rails"][n]) for n in world["branch"]):
             ends = [line.coords[0], line.coords[-1]]
             self.assertEqual([True, True], [x < -GROWN or y < 0 for x, y in ends])
+
+    def test_halls_from_the_aerial_images_stand(self):
+        whole, home = self.map["whole"]["world"], self.map["world"]
+        halls = whole["buildings"][-8:]
+        # They come last, because saved games name a house by its number.
+        self.assertGreater(len(whole["buildings"]) - 8, len(home["buildings"]))
+        for x, y in ((506, 622), (995, 579), (1117, 1329)):
+            self.assertTrue([b for b in halls if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"]])
+        # What was here is gone in reality.
+        self.assertFalse([b for b in whole["buildings"] if b["x"] <= 748 < b["x"] + b["w"] and b["y"] <= 646 < b["y"] + b["h"]])
+        for b in halls:
+            self.assertFalse([t for t in whole["things"] if b["x"] <= t[1] <= b["x"] + b["w"] and b["y"] <= t[2] <= b["y"] + b["h"] + 1])
 
     def test_committed_map_is_up_to_date(self):
         self.assertEqual(self.committed, digest())
@@ -190,7 +222,7 @@ class MapTest(unittest.TestCase):
     def test_signs_do_not_stand_in_gardens(self):
         world = self.map["world"]
         warns = [t for t in world["things"] if t[0] == "right_first"]
-        self.assertLess(min(math.dist(t[1:3], (691, 554)) for t in warns), 5)  # Heerener Straße, where the owner saw one in a garden
+        self.assertLess(min(math.dist(t[1:3], (692, 561)) for t in warns), 2)  # Heerener Straße, where the owner saw one in a garden
         streets = [LineString(line) for lines in world["streets"].values() for line in lines if len(line) > 1]
         gardens = [LineString(line) for kind, line in world["barriers"] if kind in GARDEN]
         lost = []

@@ -39,6 +39,7 @@ from avenues import line_up
 from markings import marks, tarred, unlined
 from roadside import put_up
 from closures import close
+from halls import aprons, raise_halls
 from join import join
 from loop import clear, gates_of, lay, uncover
 from signs import PARKED, to_the_roadside
@@ -392,14 +393,75 @@ def sow(ground, names, step):
         ground[farmland & (crops == i)] = names.index(crop)
 
 
+def uelzen():
+    """What is placed by hand in the west, with the origin of that part."""
+    plan = json.loads((HERE / SOURCE / "village.json").read_text())
+    by = west.GROWN
+
+    def move(line):
+        return [[q[0] + by, *q[1:]] for q in line]
+
+    return {
+        **{k: [move(r) for r in plan[k]] for k in ("yards", "meadows", "sand")},
+        "buildings": [b | {"at": [b["at"][0] + by, b["at"][1]]} for b in plan["buildings"]],
+        "clear": [[x0 + by, y0, x1 + by, y1] for x0, y0, x1, y1 in plan["clear"]],
+        "things": [[kind, x + by, *more] for kind, x, *more in plan["things"]],
+        "barriers": [[kind, move(line)] for kind, line in plan["barriers"]],
+        "animals": [[kind, x + by, y] for kind, x, y in plan["animals"]],
+        "power": [move(line) for line in plan["power"]],
+        "substation": {k: move(v) for k, v in plan["substation"].items()},
+    }
+
+
+def furnish_uelzen(ground, buildings, things, barriers, roads):
+    """The farms, the playground and the substation of Uelzen. Runs last, so that nothing else moves."""
+    plan = uelzen()
+    for change in plan["buildings"]:
+        (b,) = [b for b in buildings if [b["x"], b["y"]] == change["at"]]
+        b.pop("solar", None)
+        b.update({k: v for k, v in change.items() if k != "at"})
+        if b["form"] != "haus":
+            b.pop("back", None)
+            b.pop("door", None)
+    station = plan["substation"]
+    fence = shapely.Polygon(station["fence"])
+    wild = ("tree", "spruce", "bush", "willow", "blossom", "pollard", "thuja")
+    masts = [(x, y) for line in plan["power"] for x, y, stands in line if stands]
+    things[:] = [t for t in things if not any(x0 < t[1] < x1 and y0 < t[2] < y1 for x0, y0, x1, y1 in plan["clear"])
+                 and not (t[0] in wild and (fence.contains(Point(t[1], t[2])) or any(abs(t[1] - x) < 6 and -3 < t[2] - y < 5 for x, y in masts)))]
+    barriers[:] = [b for b in barriers if not any(shapely.box(x0, y0, x1, y1).intersects(LineString(b[1])) for x0, y0, x1, y1 in plan["clear"])]
+    barriers += plan["barriers"]
+    ways = unary_union([g.buffer(ROADS[p["class"]][1] / 2 + 1) for g, p in roads if p["class"] in ROADS and g.intersects(fence)]
+                       + [g.buffer(3) for g, p in load("segment") if p["subtype"] == "rail" and g.intersects(fence)])
+    houses = unary_union([shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]) for b in buildings])
+    line = fence.exterior.difference(ways.buffer(1.5)).difference(houses.buffer(1))
+    barriers += [["mesh", points(part)] for part in getattr(line, "geoms", [line]) if part.length > 4]
+    gear = [["transformer", x, y] for x, y in station["transformers"]]
+    full = unary_union([ways, houses.buffer(1)] + [Point(x, y).buffer(7) for _, x, y in gear] + [Point(x, y).buffer(4) for x, y in masts])
+    area = shapely.Polygon(station["area"])
+    x0, y0, x1, y1 = area.bounds
+    for y in range(int(y0) + 6, int(y1), 9):
+        for x in range(int(x0) + 7, int(x1), 14):
+            foot = shapely.box(x - 6.5, y - 1.5, x + 6.5, y + 0.5)
+            if area.contains(foot) and not foot.intersects(full):
+                gear.append(["gantry", x, y])
+    things += plan["things"] + gear + [["power_mast", x, y] for x, y in masts]
+    things.sort(key=lambda t: (t[2], t[1]))
+    return plan["animals"]
+
+
 def paint_land():
+    if not HOME:
+        for kind, rings in (("yard", uelzen()["yards"]), ("meadow", uelzen()["meadows"]), ("sand", uelzen()["sand"])):
+            for ring in rings:
+                yield 0, shapely.Polygon(ring), G[kind]
     for geometry, p in load("land_use"):
         kind = p["class"]
         if kind == "farmland":
             code = G[seeded(p["osm"].split("@")[0]).choice(("wheat", "wheat", "maize", "beet", "furrow"))]
         else:
             code = {"meadow": G["meadow"], "grass": G["lawn"], "residential": G["lawn"], "farmyard": G["yard"],
-                    "pitch": G["pitch"], "playground": G["sand"], "allotments": G["lawn"], "school": G["lawn"],
+                    "pitch": G["pitch"], "playground": G["sand"] if HOME else G["lawn"], "allotments": G["lawn"], "school": G["lawn"],
                     "kindergarten": G["lawn"], "industrial": G["gravel"],
                     "shore": G["grass"], "beach": G["sand"], "site": G["soil"]}.get(kind)
         if kind == "industrial":
@@ -2230,15 +2292,17 @@ def build_part():
     animals, bays = [], []
     if HOME:
         start, tree, more, animals = furnish_home(ground, taken, buildings, barriers, places, things, car)
-        slabs = np.minimum(slabs, edge_field(more))
+        slabs = np.minimum(slabs, edge_field(more + aprons()))
         bays = lay_estate(ground, taken, edges, slabs, pavement, roads, buildings, places, things, barriers)
 
     frame = shapely.box(-20, -20, WIDTH + 20, HEIGHT + 20)
-    names, main, through = {}, [], []
+    names, main, through, field_ways = {}, [], [], []
     for g, p in roads:
         for line in getattr(g, "geoms", [g]):
             if p.get("name"):
                 names.setdefault(p["name"], []).append(points(line))
+            elif p["class"] == "track":
+                field_ways.append(points(line))
             if p["class"] in ("primary", "secondary", "motorway"):
                 main.append(points(line))
             if p["class"] == "tertiary":
@@ -2295,12 +2359,13 @@ def build_part():
     dress(buildings, things, barriers)
     if not HOME:
         slabs = np.minimum(slabs, edge_field(open_bakery(buildings, things)))
+        animals = furnish_uelzen(ground, buildings, things, barriers, roads)
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
         "start": start and {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "loop": loop, "railBridges": bridges, "platforms": decks, "gates": gates,
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
-        "mainRoads": main, "throughRoads": unlined(through) if HOME else through, "tarred": tarred(roads, ROADS, WALK), "marks": marks(roads, ROADS, width_of, by_eye=HOME), "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "bays": bays, "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]] if HOME else [],
+        "mainRoads": main, "throughRoads": unlined(through) if HOME else through, "fieldWays": field_ways, "tarred": tarred(roads, ROADS, WALK), "marks": marks(roads, ROADS, width_of, by_eye=HOME), "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "bays": bays, "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]] if HOME else [],
         "jetties": east()["jetties"] if HOME else [], "slipways": [east()["slipway"]] if HOME else [], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things, "animals": animals,
         "closures": closures, "works": works, "guards": guards,
     }
@@ -2327,6 +2392,9 @@ def build():
         beyond = later.result()
     whole = join(beyond, home, west.GROWN)
     world = whole["world"]
+    # The cables of the power lines, in the metres of the first part.
+    world["power"] = json.loads((HERE / west.SOURCE / "village.json").read_text())["power"]
+    raise_halls(world["buildings"], world["things"], world["barriers"])
     world["branch"] = [i for i in branch(world["rails"]) if min(x for x, _ in world["rails"][i]) < -west.GROWN]
     # Firms are no places that somebody looks for; the middle of the village is.
     world["places"] = [p for p in world["places"] if p["x"] >= 0 or p["name"].startswith("Bahnhof")] + [{"name": "Ortsmitte Uelzen", "x": -177, "y": 904}]

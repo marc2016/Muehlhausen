@@ -38,12 +38,20 @@ const { abs, hypot, max } = Math
 const round = (a: number, b: number, long: number, wide: number, r: number) =>
   hypot(max(0, abs(a) - long + r), max(0, abs(b) - wide + r)) < r
 
+/** The brim, the band and the crown. */
+const topHat = (a: number, y: number, h: number) => {
+  if (h < 17.8) return round(a, y, 7.2, 7.2, 5) ? 'hatSide' : undefined
+  if (h >= 25 || !round(a, y, 4.6, 4.6, 3.4)) return undefined
+  return h < 19.6 ? 'scarf' : h > 23 ? 'hatTop' : 'hatSide'
+}
+
 /** Head and body with the measures of a figure on foot, from the hips up. */
-const upper = (visor: boolean, helmet = true): Model => ({
+const upper = (visor: boolean, helmet = true, hat = false): Model => ({
   length: 13,
   width: 13,
-  height: 21,
+  height: hat ? 26 : 21,
   at(a, y, h) {
+    if (hat && h > 16.4) return topHat(a, y, h)
     const b = abs(y),
       low = visor ? 9 : a < -2 ? 14.5 : 16,
       dome = 6 - max(0, h - 17.5) ** 2 * 0.2
@@ -84,12 +92,14 @@ const UPPER = {
   helmet: scaled(upper(false)),
   visor: scaled(upper(true)),
   bare: scaled(upper(false, false)),
+  hat: scaled(upper(false, false, true)),
 }
 
 const SMALL = {
   helmet: scaled(small(upper(false))),
   visor: scaled(small(upper(true))),
   bare: scaled(small(upper(false, false))),
+  hat: scaled(small(upper(false, false, true))),
 }
 /** So many half units a child is lower. */
 const LOWER = (UPPER.helmet.height - SMALL.helmet.height) * 2
@@ -155,12 +165,12 @@ export const ridden = (
 })
 
 /** Head and body without a helmet, `across` to the right of the middle. */
-export const bare = ({ x, z }: Pose, across: number): Figure => ({
+export const bare = ({ x, z }: Pose, across: number, hat = false): Figure => ({
   x: x * 2,
   y: across * 2,
   z: Math.round(z * 2),
-  model: UPPER.bare,
-  child: SMALL.bare,
+  model: hat ? UPPER.hat : UPPER.bare,
+  child: hat ? SMALL.hat : SMALL.bare,
   less: LOWER,
   face: true,
 })

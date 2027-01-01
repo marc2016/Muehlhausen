@@ -25,9 +25,11 @@ LAMP = (11, 38, 14, False)
 LOOSE = ("place_sign", "information", "slip_sign", "closed_sign", "works_sign")
 PLANTS = ("tree", "spruce", "willow", "pollard", "ivy_tree", "blossom", "thuja")
 GARDEN = ("hedge", "fence", "white", "mesh", "low_wall", "pasture")
+# What is only for a paved road and not for the track or path that may be nearer
+ROAD_SIGNS = ("limit70", "limit50", "limit30", "priority", "right_first", "stop_sign", "give_way", "zone30", "children", "walkers")
 TWO_POSTS = ("place_sign", "slip_sign", "information")
 # Where the game parks vehicles at the roadside (`frontend/src/vehicles/parked.ts`), and the room each needs
-PARKED = [(861.2, 803.6, 5), (870.8, 734.9, 4), (857, 860.7, 4), (869.7, 824, 7), (903, 734.3, 5), (1084, 1413.6, 7), (846, 780.6, 4),
+PARKED = [(861.2, 803.6, 6.5), (870.8, 734.9, 4), (857, 860.7, 4), (869.7, 824, 7), (903, 734.3, 5), (1084, 1413.6, 7), (846, 780.6, 4),
           (930, 741, 4), (953.5, 700, 5), (1046, 745, 4), (1101.4, 1158, 4), (1089.3, 1161.2, 4)]
 FREE = 0.25  # metres between a sign and the street
 # Metres from a post to the edge in front of it, at least and at most: behind a pavement, and where there is none
@@ -56,6 +58,7 @@ def to_the_roadside(edges, pavement, slabs, lines, road, taken, tracks, building
     middles of the streets. Signs keep away from the `gates` of level crossings, which have signs of their own,
     and from the places in `parked`.
     """
+    paved = edges[:, :, 1].astype(np.int16)
     street = np.minimum(edges[:, :, 1], edges[:, :, 2]).astype(np.int16)
     water = edges[:, :, 0].astype(np.int16)
     high, wide = street.shape
@@ -107,7 +110,7 @@ def to_the_roadside(edges, pavement, slabs, lines, road, taken, tracks, building
         if t[0] in LOOSE:
             return 0
         covers = any(abs(g[0] - x) < 2.5 + size_of(t)[0] / 2 and -2 < y - g[1] < 5 for g in gates)
-        return 8 * covers + weight(t) * float(misfit(metres(street, x, y), metres(pavement, x, y))) + 8 * fenced(x, y)
+        return 8 * covers + weight(t) * float(misfit(metres(paved if t[0] in ROAD_SIGNS else street, x, y), metres(pavement, x, y))) + 8 * fenced(x, y)
 
     def around(t, x, y, room):
         """The places near a sign, the most promising ones first: distance and misfit together, x and y."""
@@ -120,9 +123,9 @@ def to_the_roadside(edges, pavement, slabs, lines, road, taken, tracks, building
         if t[0] not in LOOSE:
             u, v = (a - 0.5).astype(int), (b - 0.5).astype(int)
             p, q = a - 0.5 - u, b - 0.5 - v
-            at, beyond = ((((f[v, u] * (1 - p) + f[v, u + 1] * p) * (1 - q) + (f[v + 1, u] * (1 - p) + f[v + 1, u + 1] * p) * q) - 128) / 20
-                          for f in (street, pavement))
-            cost = cost + weight(t) * misfit(at, beyond)
+            at, near, beyond = ((((f[v, u] * (1 - p) + f[v, u + 1] * p) * (1 - q) + (f[v + 1, u] * (1 - p) + f[v + 1, u + 1] * p) * q) - 128) / 20
+                          for f in (street, paved if t[0] in ROAD_SIGNS else street, pavement))
+            cost = cost + weight(t) * misfit(near, beyond)
             good = at > FREE - 0.01
             a, b, cost = a[good], b[good], cost[good]
         order = np.argsort(cost, kind="stable")

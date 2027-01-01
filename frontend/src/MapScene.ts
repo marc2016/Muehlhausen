@@ -135,6 +135,7 @@ import { SlabsView } from './map/slabsview'
 import { Treasures } from './marks/treasures'
 import { heapItem, MarksView } from './marks/view'
 import { Creature } from './map/creatures'
+import { cable, HOLDS } from './map/power'
 import { Passer } from './map/passers'
 import { recall, remember } from './storage'
 import { Crafts, type Worker } from './crafts/crews'
@@ -207,6 +208,7 @@ import { createCallPanel } from './calls/panel'
 import { PizzaCall } from './calls/pizza'
 import { SweeperCall } from './calls/sweeper'
 import { askBus, askTaxi } from './rides/choose'
+import { type Country, country } from './rides/coach'
 import { Rides } from './rides/rides'
 import { outlook } from './forecast/forecast'
 import { createForecastPanel } from './forecast/panel'
@@ -541,6 +543,13 @@ export class MapScene extends Scene {
   /** Pictures of kites and floats, and what is painted under and above the night. */
   private readonly aloft = new Map<object, Shown>()
   private lines!: GameObjects.Graphics
+  private cables: {
+    g: GameObjects.Graphics
+    x: number
+    y: number
+    w: number
+    h: number
+  }[] = []
   /** The reins of the horses that somebody leads. */
   private reins!: GameObjects.Graphics
   /** The leashes of the dogs that villagers take for a walk. */
@@ -1065,6 +1074,7 @@ export class MapScene extends Scene {
     this.reins = this.add.graphics()
     this.leashes = this.add.graphics()
     this.lines = this.add.graphics().setDepth(1.55e6)
+    this.hangCables()
     this.sparks = this.add.graphics().setDepth(2e6 + 2)
     this.glow = this.add
       .graphics()
@@ -1265,6 +1275,13 @@ export class MapScene extends Scene {
       storm,
       grey,
     })
+    const seen = this.view
+    for (const { g, x, y, w, h } of this.cables)
+      g.visible =
+        x < seen.x + seen.w &&
+        y < seen.y + seen.h &&
+        x + w > seen.x &&
+        y + h > seen.y
     this.life.update(
       Math.min(0.1, delta / 1000),
       this.man,
@@ -1724,6 +1741,8 @@ export class MapScene extends Scene {
           random: Math.random,
         })
       : undefined
+    // Only needed once somebody gets into a carriage
+    let lanes: Country | undefined
     this.helpCalls = CREWS.map(
       (crew) =>
         new HelpCall(crew, {
@@ -1741,8 +1760,9 @@ export class MapScene extends Scene {
       fleet,
       traffic,
       buses,
-      choose: () => {
-        sound.effect('carDoor', 0.8)
+      country: () => (lanes ??= country(map)),
+      choose: (what) => {
+        sound.effect(what === 'carriage' ? 'mount' : 'carDoor', 0.8)
         man.air = 0
         this.hud!.help(this.help())
         this.askWhere()
@@ -1777,9 +1797,10 @@ export class MapScene extends Scene {
     )
   }
 
-  /** Asks where the taxi or the bus is to take the player. */
+  /** Asks where the taxi, the carriage or the bus is to take the player. */
   private askWhere() {
-    const { chauffeurs } = this
+    const { chauffeurs } = this,
+      coach = chauffeurs.inside === 'carriage'
     this.closeRide?.()
     this.closeRide =
       chauffeurs.inside === 'bus'
@@ -1787,9 +1808,10 @@ export class MapScene extends Scene {
             chauffeurs.rideTo(stop),
           )
         : askTaxi(
+            coach ? 'Kutsche' : 'Taxi',
             () =>
               this.hud!.pick({
-                text: 'Wohin soll das Taxi fahren?',
+                text: `Wohin soll ${coach ? 'die Kutsche' : 'das Taxi'} fahren?`,
                 button: 'Hinfahren',
                 done: (name, at) => {
                   if (chauffeurs.inside) chauffeurs.driveTo(name, at)
@@ -3563,7 +3585,7 @@ export class MapScene extends Scene {
     else this.fleet.stop()
   }
 
-  /** The taxi or the bus right here in which a villager could take the player along. */
+  /** The taxi, the bus or the carriage right here in which a villager could take the player along. */
   private get rideable(): Vehicle | undefined {
     const { fleet, man } = this
     if (fleet.ridden || this.trip || this.sitting || this.regular)
@@ -4115,6 +4137,35 @@ export class MapScene extends Scene {
     this.hud!.help(this.help())
   }
 
+  /** The cables of the power lines, above everything that stands on the ground. */
+  private hangCables() {
+    this.cables = []
+    for (const masts of this.map.world.power ?? [])
+      for (let i = 1; i < masts.length; i++) {
+        const [a, b] = [masts[i - 1], masts[i]].map(([x, y]) => [x * M, y * M]),
+          g = this.add.graphics().setScale(PX).setDepth(1.45e6)
+        g.lineStyle(0.7, 0x2f333b, 0.8)
+        for (const [side, up] of HOLDS) {
+          const [from, ...on] = cable(
+            [a[0] + side, a[1] - up],
+            [b[0] + side, b[1] - up],
+          )
+          g.beginPath().moveTo(...from)
+          for (const at of on) g.lineTo(...at)
+          g.strokePath()
+        }
+        const x = Math.min(a[0], b[0]) - 40,
+          y = Math.min(a[1], b[1]) - 210
+        this.cables.push({
+          g,
+          x,
+          y,
+          w: Math.abs(a[0] - b[0]) + 80,
+          h: Math.abs(a[1] - b[1]) + 320,
+        })
+      }
+  }
+
   private help() {
     const touch = matchMedia('(pointer: coarse)').matches
     const { driven, aboard } = this.fleet
@@ -4135,7 +4186,7 @@ export class MapScene extends Scene {
     if (this.fleet.chauffeured)
       return this.chauffeurs.inside === 'bus'
         ? `Du fährst mit dem Bus. ${touch ? 'B' : 'E'}: aussteigen, ${touch ? 'A' : 'F'}: Haltestelle wählen.`
-        : `Du fährst mit dem Taxi. ${touch ? 'B' : 'E'}: aussteigen, ${touch ? 'A' : 'F'}: Ziel wählen.`
+        : `Du fährst mit ${this.chauffeurs.inside === 'carriage' ? 'der Kutsche' : 'dem Taxi'}. ${touch ? 'B' : 'E'}: aussteigen, ${touch ? 'A' : 'F'}: Ziel wählen.`
     if (aboard !== undefined)
       return `Du fährst mit. ${touch ? 'B' : 'E'}: aussteigen, sobald das Fahrzeug hält.`
     if (driven && (KINDS[driven.kind] as Kind).flies)
