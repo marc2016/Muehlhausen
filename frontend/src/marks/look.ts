@@ -123,22 +123,49 @@ export const pile = (sort: number) =>
     return c
   })
 
-/** A snowman with a scarf in one of three colours, a little smaller than an adult. */
+/** The balls of a snowman from below, each with how far up it is and its radius: middling, small and large. */
+const SNOWMEN = [
+  [
+    [4.5, 5],
+    [11, 3.5],
+    [16, 3],
+  ],
+  [
+    [3.5, 4],
+    [8.5, 3],
+    [12.5, 2.5],
+  ],
+  [
+    [6, 7],
+    [15, 5],
+    [22, 4],
+  ],
+] as const
+
+/**
+ * A snowman with a scarf in one of three colours. Three sorts at a time are of one size:
+ * a little smaller than an adult, as small as a child, and a little larger than an adult.
+ */
 export const snowman = (sort: number) =>
   once('snowman' + sort, () => {
-    const [c, g] = mk(22, 26),
-      scarf = ['#d9483a', '#3f82d0', '#4a9a4a'][sort % 3]
-    disc(g, 12, 24, 7, 1.5, 'rgba(48,66,108,.26)')
+    const balls = SNOWMEN[Math.floor(sort / 3) % 3],
+      [[, foot], [chest, belly], [face, head]] = balls,
+      half = (v: number) => Math.round(v * 2) / 2,
+      brim = face + half(head * 0.85),
+      hat = half(head * 1.3),
+      arm = foot + 3,
+      // The twigs reach out on both sides, and an outline goes around it all.
+      w = Math.ceil(arm + 2) * 2,
+      h = Math.ceil(brim + hat + 2),
+      scarf = ['#d9483a', '#3f82d0', '#4a9a4a'][sort % 3],
+      [c, g] = mk(w + 2, h + 2)
+    disc(g, w / 2 + 2, h, foot + 2, foot * 0.3, 'rgba(48,66,108,.26)')
     put(
       g,
-      edged(20, 24, (g) => {
-        const x = 9.5,
-          y = 23
-        for (const [up, r] of [
-          [4.5, 5],
-          [11, 3.5],
-          [16, 3],
-        ])
+      edged(w, h, (g) => {
+        const x = w / 2 - 0.5,
+          y = h - 1
+        for (const [up, r] of balls)
           for (let v = -r; v < r; v += 0.5) {
             const q = Math.sqrt(r * r - v * v)
             for (let u = -Math.floor(q * 2) / 2; u < q; u += 0.5) {
@@ -154,17 +181,22 @@ export const snowman = (sort: number) =>
               )
             }
           }
-        R(g, x - 3.5, y - 18.5, 7.5, 1, COAL)
-        R(g, x - 2, y - 22.5, 4.5, 4, COAL)
-        R(g, x - 2, y - 19.5, 4.5, 1, scarf)
-        for (const u of [-1.5, 1]) R(g, x + u, y - 17, 1, 1, COAL)
-        R(g, x, y - 15.5, 3.5, 1, '#f08a2a')
-        R(g, x - 3, y - 14, 6.5, 1.5, scarf)
-        R(g, x + 1, y - 13.5, 1.5, 4, scarf)
-        R(g, x + 1, y - 10, 1.5, 0.5, '#ffd24a')
-        for (const v of [11, 8.5, 5.5]) R(g, x - 0.5, y - v, 1, 1, COAL)
-        line(g, x - 3, y - 11.5, x - 8, y - 15, 0.5, TWIG)
-        line(g, x + 3, y - 11.5, x + 8, y - 14, 0.5, TWIG)
+        const top = half(head * 0.7)
+        R(g, x - head - 0.5, y - brim, head * 2 + 1.5, 1, COAL)
+        R(g, x - top, y - brim - hat, top * 2 + 0.5, hat, COAL)
+        R(g, x - top, y - brim - 1, top * 2 + 0.5, 1, scarf)
+        for (const u of [-half(head / 2), half(head / 3)])
+          R(g, x + u, y - face - 1, 1, 1, COAL)
+        R(g, x, y - face + 0.5, head + 0.5, 1, '#f08a2a')
+        const neck = face - half(head * 0.7)
+        R(g, x - head, y - neck, head * 2 + 0.5, 1.5, scarf)
+        R(g, x + 1, y - neck + 0.5, 1.5, belly + 0.5, scarf)
+        R(g, x + 1, y - neck + belly + 0.5, 1.5, 0.5, '#ffd24a')
+        for (const v of [chest, chest - 2.5, half(foot * 1.1)])
+          R(g, x - 0.5, y - v, 1, 1, COAL)
+        const at = chest + 0.5
+        line(g, x - belly + 0.5, y - at, x - arm, y - at - belly, 0.5, TWIG)
+        line(g, x + belly - 0.5, y - at, x + arm, y - at - belly + 1, 0.5, TWIG)
       }),
       0,
       0,
