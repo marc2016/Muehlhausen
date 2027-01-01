@@ -216,6 +216,7 @@ import { Ears, footOf, HORNS, type Runner } from './sound/ears'
 import type { Effect } from './sound/effects'
 import { atKita, KitaGarden } from './school/kita'
 import { atSchool, SchoolYard } from './school/yard'
+import { news as schoolNews, nowAt, shut } from './school/times'
 import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
 import { Harvest } from './farm/harvest'
@@ -532,6 +533,8 @@ export class MapScene extends Scene {
   private brewing!: Brewing
   private gathering!: Gathering
   private schoolYard?: SchoolYard
+  /** When the player last stood before the locked door of the school. */
+  private locked = -Infinity
   private kita?: KitaGarden
   /** The player in the brewery or the pub; meanwhile their place on the map is at its door. */
   private inside: Walker | null = null
@@ -2913,9 +2916,11 @@ export class MapScene extends Scene {
       this.lamps(),
     )
     const lit = this.gloom > 0.5
-    this.map.setNight(night > 0.5, lit)
+    // By day it makes no difference, and nothing has to be drawn again.
+    const schoolShut = lit && shut(this.play.clock())
+    this.map.setNight(night > 0.5, lit, schoolShut)
     const { season, advent, thaw } = moment
-    this.painter.wear({ season, advent, thaw, lit })
+    this.painter.wear({ season, advent, thaw, lit, schoolShut })
     glow.clear()
     // By day the sparks would vanish in the bright snow if they only added light.
     glow.setBlendMode(night > 0.5 ? BlendModes.ADD : BlendModes.NORMAL)
@@ -4765,6 +4770,17 @@ export class MapScene extends Scene {
     if (this.fleet.ridden || this.trip || this.play.asking) return false
     const door = this.map.door(this.man.x, this.man.y)
     if (!door) return false
+    if (door.building.look === 'school') {
+      const clock = this.play.clock()
+      if (shut(clock)) {
+        // It is said once, and again only when they come back later.
+        const now = performance.now()
+        if (now - this.locked > 6000)
+          this.play.tell(`Die Tür ist zu. ${schoolNews(nowAt(clock), clock)}`)
+        this.locked = now
+        return false
+      }
+    }
     this.visit(door)
     if (door.building.brewery)
       this.hud!.help(

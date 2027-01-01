@@ -835,6 +835,11 @@ export class SchoolDay {
     this.around.tell('Du meldest dich und kommst dran.')
   }
 
+  /** Has the school closed meanwhile? */
+  get over() {
+    return this.now.phase === 'closed'
+  }
+
   /** What can be done here, if it is not the same as before. */
   news(): Action[] | undefined {
     const { seat } = this,
