@@ -153,7 +153,7 @@ def ways(rails, single, inner, outer, down, up):
 
     def closed(*parts):
         line = [q for p in parts for q in p]
-        return [q for i, q in enumerate(line) if math.dist(q, line[i - 1]) > 0.02]
+        return [q for i, q in enumerate(line) if math.dist(q, line[i - 1]) > 0.5]
 
     small = closed(single, part(inner, single[-1], inner[-1]), part(north, inner[-1], single[0]))
     large = closed(part(up, up[0], inner[0]), inner, part(north, inner[-1], up[0]))
