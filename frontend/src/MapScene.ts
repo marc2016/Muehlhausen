@@ -205,6 +205,8 @@ import { type NameAt, Names } from './online/names'
 import { createFriends, type FriendsPanel } from './friends/panel'
 import { type Guest, Others } from './online/others'
 import { pedals, roll } from './pad/pedals'
+import { Guide } from './vehicles/guide'
+import { drivingAid, touchWheel } from './vehicles/handling'
 import { Play } from './play/play'
 import { rocketsOf, useRocket } from './play/rockets'
 import { Ears, footOf, HORNS, type Runner } from './sound/ears'
@@ -920,6 +922,11 @@ export class MapScene extends Scene {
       (x, y) => this.gaps.has(x, y) || this.fields.at(x, y).soil !== 'none',
     )
     this.fleet = new Fleet(this, this.store, this.map, world)
+    this.guide = new Guide(
+      Object.values(world.streets).flat(),
+      world.mainRoads,
+      M,
+    )
     this.fleet.warm(this.man.x, this.man.y)
     this.fleet.cleared = (x, y) =>
       !!this.streets?.bareAt(x, y, this.coarse)?.(0, 0)
@@ -1321,6 +1328,7 @@ export class MapScene extends Scene {
     // Small steps, so that a slow frame does not carry anyone through a fence.
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
       this.move(x, y, Math.min(left, 1 / 60), Math.min(pace * drag, limit))
+    this.lookAhead(Math.min(0.1, delta / 1000))
     meter.mark('Bewegung')
     this.runTraffic(Math.min(0.1, delta / 1000))
     this.runTrains(Math.min(0.1, delta / 1000))
@@ -2943,6 +2951,30 @@ export class MapScene extends Scene {
       }
   }
 
+  /** Where the streets lead, for whoever drives with help. */
+  private guide!: Guide
+  /** How far the view is ahead of the driven vehicle, in units. */
+  private readonly lead = { x: 0, y: 0 }
+
+  /** With help the view looks to where a fast vehicle goes, so that more of the way is seen. */
+  private lookAhead(seconds: number) {
+    const { driven } = this.fleet,
+      { lead, view } = this
+    let x = 0,
+      y = 0
+    if (driven && drivingAid() && !this.look) {
+      const fast =
+          Math.min(1, Math.abs(driven.speed) / 180) * Math.sign(driven.speed),
+        far = Math.min(view.w, view.h) * 0.3 * fast
+      x = Math.cos(driven.angle) * far
+      y = Math.sin(driven.angle) * far
+    }
+    const part = 1 - Math.exp(-seconds / 0.7)
+    lead.x += (x - lead.x) * part
+    lead.y += (y - lead.y) * part
+    if (Math.hypot(lead.x, lead.y) < 0.5 && !x && !y) lead.x = lead.y = 0
+  }
+
   private move(x: number, y: number, seconds: number, pace: number) {
     const { fleet, man } = this
     fall(man, seconds)
@@ -2964,18 +2996,41 @@ export class MapScene extends Scene {
     if (!fleet.driven) return this.go(x, y, seconds, pace)
     const { driven } = fleet,
       light = !!(driven.size as Drive).light
-    const { steers } = this.eve
+    const { steers } = this.eve,
+      kind: Kind = KINDS[driven.kind],
+      // Only for what has a motor or horses: the rest is slow and turns on the spot.
+      aid =
+        drivingAid() &&
+        !light &&
+        !kind.flies &&
+        !kind.walked &&
+        !kind.pushed &&
+        driven.kind !== 'sled',
+      feel = aid ? this.guide : undefined
+    // The street leads whoever steers roughly along it.
+    if (aid && (x || y) && fleet.road(driven.x, driven.y))
+      [x, y] = this.guide.along(driven.x, driven.y, x, y)
     if (driven.kind === 'sled' && held.brake)
       fleet.drive(0, 0, seconds, { gas: -1, turn: 0 })
     else if (steers) fleet.drive(steers.x, steers.y, seconds)
+    else if (this.pedalled && touchWheel())
+      // As with a wheel: left and right of the driver, whatever the view shows.
+      fleet.drive(
+        0,
+        0,
+        seconds,
+        { gas: held.gas ? 1 : held.brake ? -1 : 0, turn: held.x },
+        feel,
+      )
     else if (this.pedalled && !held.gas && !held.brake)
-      fleet.drive(0, 0, seconds, roll(driven, x, y))
+      fleet.drive(0, 0, seconds, roll(driven, x, y), feel)
     else
       fleet.drive(
         ...pedals(driven, light, x, y, held.gas, held.brake),
         seconds,
         // Without a direction the keys are needed for something else.
         x || y ? wheelOf(this.keys) : undefined,
+        feel,
       )
     if (fleet.leave(man)) this.hud!.help(this.help())
     else ({ x: man.x, y: man.y } = fleet.driven)
@@ -4992,10 +5047,20 @@ export class MapScene extends Scene {
           ? inside(this.snap(middle) / PX - seen / 2)
           : this.snap(inside(middle - seen / 2)) / PX
       }
-    view.x = at(spot.x + gaze.x, view.w, map.left * M, map.right * M)
+    view.x = at(
+      spot.x + gaze.x + this.lead.x,
+      view.w,
+      map.left * M,
+      map.right * M,
+    )
     // The sleigh flies so high that signs at the top of a phone would hide it.
     const high = !this.look && this.eve.flying ? this.fleet.sleigh!.high! : 0
-    view.y = at(spot.y - RISE - high * 0.8 + gaze.y, view.h, 0, map.H * M)
+    view.y = at(
+      spot.y - RISE - high * 0.8 + gaze.y + this.lead.y,
+      view.h,
+      0,
+      map.H * M,
+    )
     this.cameras.main.setScroll(view.x * PX, view.y * PX)
   }
 
