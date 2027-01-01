@@ -23,6 +23,8 @@ export interface Walker {
   step: number
   /** Seconds until the next jump is possible; missing or 0 on the ground. */
   air?: number
+  /** Where they stand on a ladder or a roof: how far beside `x` and above `y`. */
+  lift?: { x: number; y: number }
 }
 
 /** How long a jump takes, in seconds. */
@@ -43,9 +45,9 @@ export function fall(man: Walker, seconds: number) {
 }
 
 /** How high the feet are above the ground, in units. */
-export function height({ air = 0 }: Walker) {
+export function height({ air = 0, lift }: Walker) {
   const part = (air - REST) / JUMP
-  return part > 0 ? 4 * HIGH * part * (1 - part) : 0
+  return (part > 0 ? 4 * HIGH * part * (1 - part) : 0) + (lift?.y ?? 0)
 }
 
 /** Are the feet off the ground, or just about to be? */

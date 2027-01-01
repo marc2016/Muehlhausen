@@ -69,6 +69,8 @@ const GLIDE = 90
 export const BURSTS = 420
 /** The street is dry again so many seconds after the repair. */
 const DRIES = 150
+/** Players are not sent where craftspeople come within so many seconds. */
+const SOON = 1200
 /** A lamp flickers for this part of the time before it is repaired. */
 const BROKEN = 0.5
 /** So far outside the view things are still drawn, in units. */
@@ -346,6 +348,15 @@ export class Crew extends Delivery {
     }
   }
 
+  /** What is worked on around this time. */
+  *soon(time: number): Iterable<Site['at']> {
+    const { at } = this.turn(time)
+    for (const [i, { site }] of this.routines.entries()) {
+      const ago = this.ago(i, at)
+      if (ago > -SOON && ago < LASTS + DRIES) yield site.at
+    }
+  }
+
   /** What is in the way of cars: open holes in the street. */
   holes(time: number): Car[] {
     if (!this.out) return []
@@ -581,6 +592,9 @@ export function plan(sites: Site[], long: number, firm: number): Site[] {
 /** All craftspeople of the village. */
 export class Crafts {
   readonly crews: Crew[] = []
+  /** The place that a player mends: it is broken until then. */
+  own: Site | null = null
+  private readonly sites: Site[] = []
   private readonly map: GameMap
   private next = 0
 
@@ -599,6 +613,7 @@ export class Crafts {
         ...lampSites(map, lane, GRID),
         ...pipeSites(map, lane),
       ]
+    this.sites = all
     FIRMS.forEach((firm, i) => {
       const sites = all.filter(({ kind }) => firm.kinds.includes(kind)),
         list = plan(sites, lane.long, i)
@@ -624,6 +639,8 @@ export class Crafts {
         [...crew.broken(time)].map(({ x, y }) => `${x},${y}`),
       ),
     )
+    if (this.own?.kind === 'lamp')
+      (this.map.broken as Set<string>).add(`${this.own.at.x},${this.own.at.y}`)
   }
 
   get workers(): Worker[] {
@@ -631,7 +648,15 @@ export class Crafts {
   }
 
   holes(time: number): Car[] {
-    return this.crews.flatMap((crew) => crew.holes(time))
+    const list = this.crews.flatMap((crew) => crew.holes(time))
+    if (this.own?.kind === 'pipe') list.push(hole(this.own))
+    return list
+  }
+
+  /** Places with such work where nobody comes soon or has just been. */
+  places(kind: Kind, time = this.next): Site[] {
+    const taken = new Set(this.crews.flatMap((crew) => [...crew.soon(time)]))
+    return this.sites.filter((s) => s.kind === kind && !taken.has(s.at))
   }
 
   view(time: number, view: View): Item[] {
