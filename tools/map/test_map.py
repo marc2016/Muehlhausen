@@ -122,6 +122,22 @@ class MapTest(unittest.TestCase):
                 lonely += walks[y:y + 3, int(x) - 1:int(x) + 2].min() > 128 and self.map["ground"][y, int(x)] == build_map.G["lawn"]
         self.assertLess(lonely, 10)
 
+    def test_gates_of_the_farm_are_free(self):
+        world = self.map["world"]
+        barns = [b for b in world["buildings"] if b.get("look") and b.get("door")]
+        self.assertTrue(barns)
+        for b in barns:
+            for door in b["door"]:
+                x, y = b["x"] + door, b["y"] + b["h"]
+                self.assertEqual([], [t for t in world["things"] if abs(t[1] - x) < 2.5 and 0 <= t[2] - y < 4], b)
+
+    def test_vending_machines_do_not_hide_each_other(self):
+        machines = [t for t in self.map["world"]["things"] if t[0] == "vending_machine"]
+        self.assertEqual(2, len(machines))
+        (_, x0, y0), (_, x1, y1) = machines
+        self.assertGreater(abs(x0 - x1), 2.25)  # as wide as the picture
+        self.assertEqual(y0, y1)
+
     def test_only_places_beside_a_way_are_near_it(self):
         way = LineString([(20, 20), (60, 60)])
         field = build_map.edge_field([(way, 1.0)])

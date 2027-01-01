@@ -269,11 +269,19 @@ The map SHALL have one pole with a stork nest on an open meadow near a stream.
 - **THEN** a pole with a nest stands on the meadow
 
 ### Requirement: The dairy farm looks like one
-The farm in the Heerener Straße SHALL have the buildings that its aerial image shows, among them a round slurry tank, bunker silos and a cow barn, and SHALL have things of a farm in its yard.
+The farm in the Heerener Straße SHALL have the buildings that its aerial image shows, among them a round slurry tank, bunker silos and a cow barn, and SHALL have things of a farm in its yard. Nothing SHALL stand in the entrance of a barn that can be entered, and the vending machines at the farm SHALL stand side by side.
 
 #### Scenario: Walk onto the farm
 - **WHEN** the player walks onto the yard from the Heerener Straße
 - **THEN** barns, slurry tank, silos, dung heap and bales stand around a yard of concrete
+
+#### Scenario: Go into the cowshed
+- **WHEN** the player walks up to the entrance of the cowshed
+- **THEN** no bush or other thing stands in it
+
+#### Scenario: Look at the vending machines
+- **WHEN** the player stands in front of the vending machines in the Heerener Straße
+- **THEN** both can be seen in full
 
 ### Requirement: Bimbergtal belongs to the map
 The map SHALL reach south to beyond the motorway A 44 and show the Bimbergtal with its streams, woods, meadows and paths as OpenStreetMap and the aerial images have them. Places in the village SHALL keep their coordinates.
