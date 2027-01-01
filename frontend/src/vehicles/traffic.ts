@@ -978,7 +978,14 @@ export class Traffic {
           car.size,
         )
     // It does not turn on the spot, so with room ahead it can always leave.
-    if (trip.stood > WEDGED && trip.free < 0 && !trip.meets && free(STEP))
+    // With less than a step left it stands as well, unless another vehicle is in front.
+    if (
+      trip.stood > WEDGED &&
+      trip.free < STEP &&
+      !trip.meets &&
+      free(STEP) &&
+      (trip.free < 0 || !this.obstacle(trip))
+    )
       trip.wedged = PUSH
     const off = trip.wedged <= 0 && free(0) ? 0 : 5,
       /** How many steps along this way there is room; all are `SIGHT`. */
