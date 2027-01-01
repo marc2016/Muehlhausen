@@ -31,6 +31,8 @@ TWO_POSTS = ("place_sign", "slip_sign", "information")
 # Where the game parks vehicles at the roadside (`frontend/src/vehicles/parked.ts`), and the room each needs
 PARKED = [(861.2, 803.6, 6.5), (870.8, 734.9, 4), (857, 860.7, 4), (869.7, 824, 7), (903, 734.3, 5), (1084, 1413.6, 7), (846, 780.6, 4),
           (930, 741, 4), (953.5, 700, 5), (1046, 745, 4), (1101.4, 1158, 4), (1089.3, 1161.2, 4)]
+# How many metres a tree in front of a traffic sign has to stand aside, so that its crown does not cover the sign
+TREE, SMALL_TREE = 5.25, 4.25
 FREE = 0.25  # metres between a sign and the street
 # Metres from a post to the edge in front of it, at least and at most: behind a pavement, and where there is none
 BEHIND, ASIDE = (0.1, 0.9), (0.5, 2.2)
@@ -49,6 +51,15 @@ def misfit(street, pavement):
     behind = (pavement < 1.8) & (street < 4.5)
     over = np.maximum(BEHIND[0] - pavement, pavement - BEHIND[1])
     return np.maximum(0, np.where(behind, over, np.maximum(ASIDE[0] - street, street - ASIDE[1])))
+
+
+# Where the real street has no lamps, as the owner of the village says: x, y and how far around, in metres.
+UNLIT = ((1029, 582, 8), (1034, 549, 8), (1040, 515, 8))  # Mühlhauser Berg
+
+
+def unlit(things):
+    """Takes away the lamps of streets that have none."""
+    things[:] = [t for t in things if t[0] != "street_lamp" or all(math.dist(t[1:3], place[:2]) > place[2] for place in UNLIT)]
 
 
 def to_the_roadside(edges, pavement, slabs, lines, road, taken, tracks, buildings, barriers, things, works, doors, gates, parked):
@@ -101,6 +112,10 @@ def to_the_roadside(edges, pavement, slabs, lines, road, taken, tracks, building
         way = LineString([(x, y - 0.3), line.interpolate(line.project(Point(x, y)))])
         return any(barriers[k][0] in GARDEN and fences[k].crosses(way) for k in near_fence.query(way))
 
+    def hidden(t, x, y):
+        """Does a tree in front of a traffic sign cover it?"""
+        return t[0] in ROAD_SIGNS and any(o[0] in PLANTS and abs(o[1] - x) < (SMALL_TREE if o[0] == "blossom" else TREE) and 0 < o[2] - y < 8 for o in everything)
+
     def weight(t):
         """How far a sign goes to stand a metre better. A lamp may as well stand some metres further along the street."""
         return 15 if t[0] == "street_lamp" else 6
@@ -110,7 +125,7 @@ def to_the_roadside(edges, pavement, slabs, lines, road, taken, tracks, building
         if t[0] in LOOSE:
             return 0
         covers = any(abs(g[0] - x) < 2.5 + size_of(t)[0] / 2 and -2 < y - g[1] < 5 for g in gates)
-        return 8 * covers + weight(t) * float(misfit(metres(paved if t[0] in ROAD_SIGNS else street, x, y), metres(pavement, x, y))) + 8 * fenced(x, y)
+        return 8 * covers + weight(t) * float(misfit(metres(paved if t[0] in ROAD_SIGNS else street, x, y), metres(pavement, x, y))) + 8 * fenced(x, y) + 8 * hidden(t, x, y)
 
     def around(t, x, y, room):
         """The places near a sign, the most promising ones first: distance and misfit together, x and y."""
