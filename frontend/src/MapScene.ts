@@ -20,6 +20,7 @@ import { own } from './avatar/own'
 import {
   direction,
   held,
+  needsPedals,
   moves,
   type Keys,
   tankKeys,
@@ -181,7 +182,7 @@ import { Connection } from './online/connection'
 import { type NameAt, Names } from './online/names'
 import { createFriends, type FriendsPanel } from './friends/panel'
 import { type Guest, Others } from './online/others'
-import { pedals } from './pad/pedals'
+import { pedals, roll } from './pad/pedals'
 import { Play } from './play/play'
 import { rocketsOf, useRocket } from './play/rockets'
 import { Ears, footOf, HORNS, type Runner } from './sound/ears'
@@ -192,6 +193,7 @@ import { FieldsView } from './farm/view'
 import { FONT } from './TitleScene'
 import { Calls } from './calls/calls'
 import { createCallPanel } from './calls/panel'
+import { PizzaCall } from './calls/pizza'
 import { SweeperCall } from './calls/sweeper'
 import { outlook } from './forecast/forecast'
 import { createForecastPanel } from './forecast/panel'
@@ -366,6 +368,9 @@ export class MapScene extends Scene {
   private loans!: Loans
   private calls!: Calls
   private sweeperCall!: SweeperCall
+  private pizzaCall?: PizzaCall
+  /** Seconds that the player has been outside. */
+  private outside = 0
   private removeCalls?: () => void
   private removeForecast?: () => void
   /** What players clear themselves. */
@@ -648,7 +653,7 @@ export class MapScene extends Scene {
         cut: (seconds) => this.tools.saw.cut(seconds),
         release: () => this.tools.saw.release(),
       },
-      holding: () => this.gripping || held.brake,
+      holding: () => this.gripping || held.use,
       lucky: () => this.lucky,
       bait: () => this.tools.bait(),
       lure: (at) => this.shoals.lure(at),
@@ -1110,7 +1115,9 @@ export class MapScene extends Scene {
     this.until = performance.now() + BUDGET
     this.zoomFingers()
     let [x, y] = this.lookAround(delta) ?? direction(this.input, this.keys)
-    if (x || y || (this.fleet.driven && held.gas)) this.hud.hideHelp()
+    const pedal = held.gas || held.brake
+    if (this.pedalled ? pedal : x || y || (this.fleet.driven && held.gas))
+      this.hud.hideHelp()
     this.knowCamps()
     this.knowTrees()
     this.settle()
@@ -1160,7 +1167,13 @@ export class MapScene extends Scene {
     )
     if (!this.freight.reaches(this.man) && !this.barrows.reaches(this.man))
       this.play.closeHold()
-    if (this.play.browsing && !this.atCocoaHut) this.play.browse(null)
+    if (
+      this.play.browsing &&
+      !this.play.ordering &&
+      !this.atCocoaHut &&
+      !this.atPizzeria
+    )
+      this.play.browse(null)
     choosing(this.man)
     const { rain, snow, storm, grey } = this.weather
     Object.assign(this.life.air, {
@@ -1463,7 +1476,9 @@ export class MapScene extends Scene {
       ],
     )
     this.calls.update(seconds, man, this.view)
+    this.outside += seconds
     this.sweeperCall.update(man, this.view)
+    this.pizzaCall?.update(man, this.view)
     const car = traffic.handed()
     this.lendRegulars(seconds)
     // Whoever has walked away meanwhile finds the car where it stands.
@@ -1580,15 +1595,35 @@ export class MapScene extends Scene {
       freed: (id) => !!play.game.gullies?.last.includes(id),
       thank: (id) => play.reported(id),
       say: (text) => play.say(text),
-      now: () => performance.now() / 1000,
+      now: () => this.outside,
       random: Math.random,
     })
+    const door = map.pizzeria
+    this.pizzaCall = door
+      ? new PizzaCall({
+          fleet,
+          traffic,
+          door,
+          pay: (pizza) => play.deliverFood(pizza),
+          say: (text) => play.say(text),
+          now: () => this.outside,
+          clock: () => performance.now() / 1000,
+          random: Math.random,
+        })
+      : undefined
     this.removeCalls?.()
-    this.removeCalls = createCallPanel(this.calls, this.sweeperCall, {
-      far: ({ x, y }) => Math.hypot(x - man.x, y - man.y) / M,
-      bus: () => buses.next(man),
-      lead: (name, at) => navigation.start(name, at),
-    })
+    this.removeCalls = createCallPanel(
+      this.calls,
+      this.sweeperCall,
+      this.pizzaCall,
+      {
+        choose: (order) => play.choose('pizza', order),
+        far: ({ x, y }) => Math.hypot(x - man.x, y - man.y) / M,
+        bus: () => buses.next(man),
+        lead: (name, at) => navigation.start(name, at),
+        say: (text) => play.say(text),
+      },
+    )
   }
 
   /** All that drives by timetable and can be lent. */
@@ -2521,6 +2556,8 @@ export class MapScene extends Scene {
     if (driven.kind === 'sled' && held.brake)
       fleet.drive(0, 0, seconds, { gas: -1, turn: 0 })
     else if (steers) fleet.drive(steers.x, steers.y, seconds)
+    else if (this.pedalled && !held.gas && !held.brake)
+      fleet.drive(0, 0, seconds, roll(driven, x, y))
     else
       fleet.drive(
         ...pedals(driven, light, x, y, held.gas, held.brake),
@@ -2530,6 +2567,13 @@ export class MapScene extends Scene {
       )
     if (fleet.leave(man)) this.hud!.help(this.help())
     else ({ x: man.x, y: man.y } = fleet.driven)
+  }
+
+  /** Does the player need gas and brake now, because the joystick only steers? */
+  private get pedalled() {
+    const { driven } = this.fleet
+    if (!driven || (driven.size as Drive).light) return false
+    return !(KINDS[driven.kind] as Kind).flies && needsPedals(this.keys)
   }
 
   /** Walks, or swims in the lake. */
@@ -2632,7 +2676,7 @@ export class MapScene extends Scene {
       list.push({
         label: HORN_LABELS[horn] ?? 'Hupen',
         key: 'H',
-        button: 'R1',
+        button: 'L2',
         run: () => this.horn(),
       })
     if (fleet.canFlash)
@@ -2748,6 +2792,12 @@ export class MapScene extends Scene {
         label: 'Kakao kaufen',
         button: free(),
         run: () => this.play.browse(this.play.browsing ? null : 'lake'),
+      })
+    if (this.atPizzeria && free() !== 'B')
+      list.push({
+        label: 'Pizza kaufen',
+        button: free(),
+        run: () => this.play.browse(this.play.browsing ? null : 'pizza'),
       })
     if (this.sitting) {
       const { pastime } = this
@@ -3673,6 +3723,19 @@ export class MapScene extends Scene {
     )
   }
 
+  /** Does the player stand at the door of the pizzeria? */
+  private get atPizzeria() {
+    const door = this.map.pizzeria,
+      { x, y } = this.man
+    return (
+      !!door &&
+      this.handsFree &&
+      Math.abs(x - door.x) < 2 * M &&
+      y >= door.y &&
+      y < door.y + 2.5 * M
+    )
+  }
+
   /** The free seat that the player can reach. */
   private get seat() {
     if (this.fleet.ridden || this.trip) return undefined
@@ -3776,7 +3839,7 @@ export class MapScene extends Scene {
     const { driven, aboard } = this.fleet
     if (driven?.kind === 'sled')
       return touch
-        ? 'Der Schlitten rutscht von selbst bergab. Joystick zum Lenken, L2: bremsen, R2: anschieben.'
+        ? 'Der Schlitten rutscht von selbst bergab. Joystick zum Lenken, R1: bremsen, R2: anschieben.'
         : `Der Schlitten rutscht von selbst bergab. ${tankKeys() ? WHEEL_KEYS : 'Lenken: Pfeiltasten oder WASD. Gegenrichtung: bremsen'}. E: absteigen`
     if (this.pushes)
       return touch
@@ -3792,7 +3855,7 @@ export class MapScene extends Scene {
         : `Fliegen: ${tankKeys() ? WHEEL_KEYS : 'Pfeiltasten oder WASD'}. Leertaste: abheben und landen. E: landen und aussteigen`
     if (driven && (KINDS[driven.kind] as Kind).boat)
       return touch
-        ? 'Joystick zum Lenken, R2: Gas, L2: bremsen und zurück. Aussteigen am Ufer oder am Steg. Hinter einem Bootsanhänger kannst du das Boot aufladen.'
+        ? 'Joystick zum Lenken, R2: Gas, R1: bremsen und zurück. Aussteigen am Ufer oder am Steg. Hinter einem Bootsanhänger kannst du das Boot aufladen.'
         : `Boot fahren: ${tankKeys() ? WHEEL_KEYS : 'Pfeiltasten oder WASD. Gegenrichtung: bremsen und zurück'}. E: am Ufer oder am Steg aussteigen. F: hinter einem Bootsanhänger aufladen`
     if (driven) {
       const { light, hitch } = KINDS[driven.kind].size as Drive,
@@ -3829,6 +3892,7 @@ export class MapScene extends Scene {
             doctor: SIREN,
             tow: '. F: Auto auf- und abladen, rückwärts heranfahren und halten. H: hupen',
             kart: '. H: hupen',
+            scooter: '. H: hupen',
             sweeper: '. Langsam über verstopfte Gullys fahren. H: hupen',
             alcove: LIVED_IN,
             sleek: LIVED_IN,
@@ -3837,7 +3901,7 @@ export class MapScene extends Scene {
           }
       return (
         (touch
-          ? `Joystick zum Lenken, R2: Gas, L2: bremsen${light ? '' : ' und zurück'}.`
+          ? `Joystick zum Lenken, R2: Gas, R1: bremsen${light ? '' : ' und zurück'}.`
           : `Fahren: ${tankKeys() ? `${WHEEL_KEYS}.` : `Pfeiltasten oder WASD.${light ? '' : ' Gegenrichtung: bremsen und zurück.'}`} E: ${this.verb().toLowerCase()}`) +
         ((more as Record<string, string>)[driven.kind] ?? pulls)
       )

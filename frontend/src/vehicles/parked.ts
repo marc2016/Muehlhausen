@@ -372,5 +372,15 @@ export function parked(ground: Ground, world: World): Vehicle[] {
         Math.floor(luck * 997) % 3,
       )
   }
+  // The scooter of the pizzeria stands beside the way to its door.
+  const pizzeria = world.buildings.find((b) => b.pizzeria)
+  if (pizzeria)
+    add(
+      'scooter',
+      (pizzeria.x + 8.6) * M,
+      (pizzeria.y + pizzeria.h + 7.6) * M,
+      0.75,
+      0,
+    )
   return all
 }

@@ -13,7 +13,7 @@ test('the phone calls a vehicle, and it can be called off', async ({
     now = calls.locator('.calls-now')
   await expect(
     calls.getByRole('list', { name: 'Dienste' }).locator('li'),
-  ).toContainText(['Gully verstopft'])
+  ).toContainText(['Gully verstopft', 'Pizza bestellen'])
   await expect(
     calls.getByRole('list', { name: 'Fahrzeuge' }).locator('li'),
   ).toContainText([

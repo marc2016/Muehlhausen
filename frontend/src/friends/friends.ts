@@ -35,6 +35,7 @@ const DRIVES: Record<string, string> = {
   fire: 'fährt Feuerwehr',
   tow: 'fährt Abschlepper',
   kart: 'fährt Go-Kart',
+  scooter: 'fährt Roller',
   bicycle: 'fährt Fahrrad',
   postBike: 'fährt Postrad',
   skateboard: 'fährt Skateboard',
