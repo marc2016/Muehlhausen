@@ -253,10 +253,11 @@ export class VillageMap {
           ]
         : shows.signs
       const { x, y } = here(),
-        unit = (M * SCALE) / scale
-      drawSigns(c, { ...shows, signs }, { left: 0, top: 0, w, h, scale })
-      mark(c, Math.floor(x / unit), Math.floor(y / unit))
-      drawFriends(c, signs, { left: 0, top: 0, w, h, scale })
+        unit = (M * SCALE) / scale,
+        left = Math.floor((map.left / SCALE) * scale)
+      drawSigns(c, { ...shows, signs }, { left, top: 0, w, h, scale })
+      mark(c, Math.floor(x / unit) - left, Math.floor(y / unit))
+      drawFriends(c, signs, { left, top: 0, w, h, scale })
       text.textContent = spot
         ? spot.name
         : asks
@@ -275,7 +276,7 @@ export class VillageMap {
         v = (event.clientY - box.top) / box.height
       spot = null
       if (u >= 0 && v >= 0 && u < 1 && v < 1) {
-        const at = { x: u * map.W * M, y: v * map.H * M },
+        const at = { x: (map.left + u * map.W) * M, y: v * map.H * M },
           far = (p: Spot) =>
             (Math.hypot(p.x - at.x, p.y - at.y) / (map.W * M)) * box.width,
           shows = this.shows(),

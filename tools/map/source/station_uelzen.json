@@ -1,0 +1,22 @@
+{
+  "note": "The station of Uelzen at the level crossing of the Twiete, drawn by hand in metres on the map. It does not exist in reality.",
+  "platforms": [{"track": 0, "from": -106, "to": -49, "depth": 3.5}, {"track": 1, "from": -106, "to": -49, "depth": 3.25}],
+  "building": {"x": -92, "y": 1281, "w": 22, "h": 8, "form": "halle", "wall": "rot", "roof": "rot", "floors": 2, "shape": "gabled", "ridge": "front", "look": "station"},
+  "square": [-122, 1280, -47, 1306],
+  "ways": [[[-122, 1306.6], [-104, 1306.2]]],
+  "bus_bays": [],
+  "road": [-123, 1273, -96, 1279.5],
+  "gates": [[-133, 1295, 1, 5.2, -127.4, 1301], [-121.8, 1307, -1, 5.2, -127.4, 1301]],
+  "place": {"name": "Bahnhof Uelzen", "x": -81, "y": 1291},
+  "things": [
+    ["station_canopy", -81, 1290.6, "Uelzen"],
+    ["station_sign", -101, 1292.6, "Uelzen"], ["station_sign", -58, 1292.6, "Uelzen"], ["station_sign", -96, 1308.4, "Uelzen"], ["station_sign", -62, 1308.2, "Uelzen"],
+    ["station_lamp", -105, 1293], ["station_lamp", -94, 1293], ["station_lamp", -66, 1292.8], ["station_lamp", -51, 1292.4],
+    ["station_lamp", -102, 1309.2], ["station_lamp", -79, 1309], ["station_lamp", -53, 1308.6],
+    ["station_clock", -97.5, 1291.4], ["luggage_cart", -64, 1290.6],
+    ["bench", -88.6, 1290.2], ["bench", -73.4, 1290.2], ["planter", -85.4, 1290], ["planter", -76.6, 1290],
+    ["bicycle_parking", -98, 1283.4], ["bench", -104, 1283], ["waste_basket", -106.4, 1283], ["street_lamp", -109, 1283.2], ["parking_sign", -112, 1272.4],
+    ["car", -104, 1278.6], ["car", -99, 1278.6],
+    ["tree", -94.5, 1278], ["tree", -64, 1282], ["bush", -60, 1286], ["bush", -54, 1287]
+  ]
+}

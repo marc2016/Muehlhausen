@@ -129,3 +129,12 @@ The maps SHALL be able to show the boats as a kind of their own in the filter.
 #### Scenario: Show boats
 - **WHEN** the player switches on "Boote" in the filter of the map
 - **THEN** every boat has a sign on the maps
+
+### Requirement: Maps show Uelzen
+
+The mini map and the map of the village SHALL show Uelzen in the same style and with the same marks as Mühlhausen.
+
+#### Scenario: Open the map in Uelzen
+
+- **WHEN** a player in Uelzen opens the map of the village
+- **THEN** it shows Uelzen and the mark of the player at the right place

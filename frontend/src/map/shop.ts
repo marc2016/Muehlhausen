@@ -70,6 +70,7 @@ const FONT: Record<string, string> = {
   M: '101111111101101',
   N: '110101101101101',
   O: '111101101101111',
+  Ä: '101010101111101',
   Ö: '101000111101111',
   P: '110101110100100',
   R: '110101110101101',
@@ -287,11 +288,11 @@ function seasonal(goods: GoodName[]): Canvas {
   return outline(o, LINE)
 }
 
-export function sign(s: string, c: string, k = 1): Canvas {
+export function sign(s: string, c: string, k = 1, ink = '#fff8ea'): Canvas {
   const [o, g] = mk(wide(s, k) + 6, 5 * k + 5)
   R(g, 0, 0, o.w, o.h, c)
   R(g, 0, 0, o.w, 1, 'rgba(255,255,255,.3)')
-  text(g, s, 3, 2.5, '#fff8ea', k)
+  text(g, s, 3, 2.5, ink, k)
   return outline(o, LINE)
 }
 
@@ -401,6 +402,66 @@ export function shopFront(
   R(g, x + 1, y - 29, w - 2, 1, 'rgba(255,255,255,.4)')
   R(g, x + 1, y - 21.5, w - 2, 1.5, 'rgba(40,20,20,.3)')
   put(g, name, m - name.w / 2, y - 42)
+}
+
+/**
+ * The front of the bakery in Uelzen: a dark canopy with a yellow sign on it, tiles and brown
+ * frames. The arguments are those of `shopFront`.
+ */
+export function bakeryFront(
+  g: Ctx,
+  x: number,
+  y: number,
+  w: number,
+  night: boolean,
+) {
+  const m = x + w / 2,
+    name = sign('BÄCKEREI', '#f0b41e', 1, '#3a2620')
+  R(g, x, y - 23, w, 23, '#d3c29c')
+  for (let i = 6; i < w; i += 6) R(g, x + i, y - 23, 0.5, 23, '#b9a67e')
+  R(g, x, y - 3, w, 3, '#8d8478')
+  for (const a of [x + 4, m + 11]) {
+    const b = w / 2 - 15
+    R(g, a - 1, y - 21, b + 2, 17, '#7c4a3a')
+    R(g, a, y - 20, b, 15, '#ffe2a0')
+    row(
+      g,
+      a < m ? ['bread', 'buns'] : ['milk', 'apples', 'buns'],
+      a + 1,
+      y - 6,
+      b - 1,
+    )
+    row(
+      g,
+      a < m ? ['buns', 'biscuits'] : ['bread', 'biscuits', 'cocoa'],
+      a + 1,
+      y - 12,
+      b - 1,
+    )
+    R(g, a, y - 12, b, 0.5, '#a87442')
+    if (night)
+      for (const [mode, colour] of [
+        ['multiply', '#ffb63c'],
+        ['lighter', '#b07a28'],
+      ] as const) {
+        g.globalCompositeOperation = mode
+        R(g, a, y - 20, b, 15, colour)
+        g.globalCompositeOperation = 'source-over'
+      }
+    // The roller shutters are up.
+    R(g, a - 1, y - 21, b + 2, 3, '#94594a')
+    R(g, a - 1, y - 19.5, b + 2, 0.5, '#7c4a3a')
+    line(g, a + 3, y - 7, a + 9, y - 16, 0.5, 'rgba(255,255,255,.8)')
+  }
+  R(g, m - 8, y - 22, 16, 22, '#7c4a3a')
+  R(g, m - 6, y - 20, 12, 17, '#ffe2a0')
+  line(g, m - 3, y - 7, m + 3, y - 17, 0.5, '#fff')
+  R(g, m + 4, y - 11, 1, 4, '#e4e6e6')
+  R(g, m - 9, y - 1, 18, 2, '#c4c0b6')
+  R(g, x - 1, y - 27, w + 2, 4.5, '#4b4a50')
+  R(g, x - 1, y - 27, w + 2, 1, '#77757c')
+  R(g, x - 1, y - 22.5, w + 2, 1.5, 'rgba(40,20,20,.3)')
+  put(g, name, m - name.w / 2, y - 27 - name.h)
 }
 
 /** Something that stands in the shop: its left edge, its foot and how much floor it takes. */

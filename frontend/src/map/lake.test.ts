@@ -100,7 +100,7 @@ test('fish swim in summer, and villagers skate in winter', () => {
 })
 
 test('the fence and the beacons keep cars out of the building site', () => {
-  const [x, y] = world.closures!.at(-1)!
+  const [x, y] = world.closures!.find(([, y]) => y === 479)!
   // Every way across the opening is narrower than a car.
   let room = 0,
     most = 0

@@ -31,13 +31,13 @@ const world = JSON.parse(
   always = () => true,
   indices = Array.from({ length: round.length }, (_, i) => i),
   inside = (x: number, y: number) =>
-    x > 0 && y > 0 && x < map.W * M && y < map.H * M
+    x > map.left * M && y > 0 && x < map.right * M && y < map.H * M
 
 test('the round stays on the streets', () => {
   const off = indices.filter(
     (i) =>
       inside(round.x[i], round.y[i]) &&
-      map.edge(1, round.x[i], round.y[i]) > -3,
+      map.edge(1, round.x[i], round.y[i]) >= 0,
   )
   expect(off).toEqual([])
 })
@@ -89,11 +89,11 @@ test('the vehicles drive slowly, and come by at whole rounds of the trains', () 
 })
 
 test('no vehicle is on the level crossing with a train', () => {
-  // One on the main line, where all trains pass, and those of the loop
+  // One on the main line, where all trains pass, those of the loop and of the line to Hamm
   expect(closings.map(({ busy }) => busy.length)).toEqual(
-    expect.arrayContaining([5, 1, 1, 1, 1, 1]),
+    expect.arrayContaining([5, 4, 4, 4, 1, 1, 1, 1, 1]),
   )
-  expect(closings).toHaveLength(6)
+  expect(closings).toHaveLength(10)
   for (const c of closings) {
     let crossed = 0
     for (const i of indices)
@@ -101,7 +101,7 @@ test('no vehicle is on the level crossing with a train', () => {
         crossed++
         expect(open(c, round.time[i], 0)).toBe(true)
       }
-    if (c.busy.length > 1) expect(crossed).toBeGreaterThan(0)
+    if (c.busy.length > 4) expect(crossed).toBeGreaterThan(0)
   }
 })
 

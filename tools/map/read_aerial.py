@@ -1,6 +1,7 @@
 """Read roof colours, fields and trees from the aerial images of North Rhine-Westphalia.
 
     python3 tools/map/read_aerial.py <folder with nw.jpg, no.jpg, sw.jpg, so.jpg, tal-w.jpg and tal-o.jpg>
+    python3 tools/map/read_aerial.py west <folder with the images of TILES>   # the part with Uelzen
 
 The images are not in the repository, only what is read from them: source/aerial.json and
 source/fields.png. Solar panels and pools were found by eye, see source/aerial_by_eye.json.
@@ -17,13 +18,29 @@ from pyproj import Transformer
 from scipy import ndimage
 from shapely import affinity
 
-from area import HEIGHT, M_LAT, M_LON, NORTH, VILLAGE, WEST, WIDTH
+if WESTERN := "west" in sys.argv[1:2]:
+    import area_west
+
+    sys.modules["area"] = area_west
+    del sys.argv[1]
+
+from area import HEIGHT, M_LAT, M_LON, NORTH, SOURCE, VILLAGE, WEST, WIDTH
 from build_map import CROPS, HERE, load, polygons, raster, seeded
 
 # The images in rows from north to south, with their edges in metres of EPSG:25832.
 LEFT, RIGHT = 411660, 413100
 VILLAGE_ROWS = [(("nw", "no"), 5711750, 5710965), (("sw", "so"), 5710965, 5710180)]
 VALLEY_ROWS = [(("tal-w", "tal-o"), 5710180, 5709130)]
+# The images of the west: their western, southern, eastern and northern edge.
+TILES = {
+    "unna-25": (410060, 5712050, 410860, 5712780), "unna-26": (410860, 5712050, 411660, 5712780),
+    "unna-35": (410060, 5711320, 410860, 5712050), "unna-36": (410860, 5711320, 411660, 5712050),
+    "unna-45": (410060, 5710590, 410860, 5711320), "unna-46": (410860, 5710590, 411660, 5711320),
+    "unna-55": (410060, 5709860, 410860, 5710590), "unna-56": (410860, 5709860, 411660, 5710590),
+    "unna-65": (410060, 5709130, 410860, 5709860), "unna-66": (410860, 5709130, 411660, 5709860),
+    "nw": (411660, 5710965, 412380, 5711750), "sw": (411660, 5710180, 412380, 5710965),
+    "tal-w1": (411660, 5709655, 412380, 5710180), "tal-w2": (411660, 5709130, 412380, 5709655),
+}
 SCALE = 2.5  # pixels per metre after the images are laid on the map
 
 
@@ -43,6 +60,22 @@ def aerial(folder, rows, start, end):
         i = np.clip((east[here] - LEFT) / (RIGHT - LEFT) * w, 0, w - 1).astype(int)
         j = np.clip((top - north[here]) / (top - bottom) * h, 0, h - 1).astype(int)
         out[here] = row[j, i]
+    return out
+
+
+def western(folder):
+    """The images of the west as one picture in the coordinates of its map."""
+    y, x = (np.mgrid[0:int(HEIGHT * SCALE), 0:int(WIDTH * SCALE)] + 0.5) / SCALE
+    east, north = Transformer.from_crs(4326, 25832, always_xy=True).transform(WEST + x / M_LON, NORTH - y / M_LAT)
+    out = np.zeros((*y.shape, 3), np.float32)
+    for name, (left, bottom, right, top) in TILES.items():
+        here = (east >= left) & (east < right) & (north > bottom) & (north <= top)
+        if here.any():
+            tile = np.asarray(Image.open(Path(folder) / f"{name}.jpg").convert("RGB"))
+            h, w = tile.shape[:2]
+            i = np.clip((east[here] - left) / (right - left) * w, 0, w - 1).astype(int)
+            j = np.clip((top - north[here]) / (top - bottom) * h, 0, h - 1).astype(int)
+            out[here] = tile[j, i]
     return out
 
 
@@ -151,12 +184,12 @@ if __name__ == "__main__":
 
     # Each part is read on its own, so that a new part changes nothing in the others.
     data, crops = {"roofs": {}, "trees": []}, []
-    for rows, *part in ((VILLAGE_ROWS, 0, VILLAGE), (VALLEY_ROWS, VILLAGE, HEIGHT)):
-        picture = aerial(sys.argv[1], rows, *part)
+    for rows, *part in ((None, 0, HEIGHT),) if WESTERN else ((VILLAGE_ROWS, 0, VILLAGE), (VALLEY_ROWS, VILLAGE, HEIGHT)):
+        picture = western(sys.argv[1]) if WESTERN else aerial(sys.argv[1], rows, *part)
         data["roofs"] |= roofs(picture, *part)
         data["trees"] += trees(picture, *part)
         crops.append(fields(picture, *part))
     data = {"roofs": dict(sorted(data["roofs"].items())), "trees": sorted(data["trees"])}
-    (HERE / "source" / "aerial.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
-    Image.fromarray(np.vstack(crops)).save(HERE / "source" / "fields.png", optimize=True)
+    (HERE / SOURCE / "aerial.json").write_text(json.dumps(data, separators=(",", ":")) + "\n")
+    Image.fromarray(np.vstack(crops)).save(HERE / SOURCE / "fields.png", optimize=True)
     print("roofs:", dict(Counter(data["roofs"].values())), "trees:", len(data["trees"]))

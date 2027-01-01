@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { inside, RISE } from './look'
 
 const view = { w: 200, h: 100 },
-  map = { w: 1000, h: 800 }
+  map = { left: 0, right: 1000, h: 800 }
 
 test('the view goes everywhere on the map', () => {
   expect(inside(500, 400, view, map)).toEqual({ x: 500, y: 400 })

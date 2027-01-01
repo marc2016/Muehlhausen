@@ -5,16 +5,23 @@ for Germany are made from EU-DEM and SRTM, one value for about 30 metres. The fi
 pixel for 16 metres; the height is its value / 256 + LOW metres, with 16 bits.
 
     python3 tools/map/fetch_height.py
+    python3 tools/map/fetch_height.py west   # the part with Uelzen, into source/west/
 """
 
 import io
 import math
+import sys
 import urllib.request
 
 import numpy as np
 from PIL import Image
 
-from area import HEIGHT, M_LAT, M_LON, NORTH, WEST, WIDTH
+if "west" in sys.argv[1:2]:
+    import area_west
+
+    sys.modules["area"] = area_west
+
+from area import HEIGHT, M_LAT, M_LON, NORTH, SOURCE, WEST, WIDTH
 from build_map import HERE, LOW
 
 ZOOM, STEP = 13, 16
@@ -45,7 +52,7 @@ def main():
     print(f"{height.min():.1f} to {height.max():.1f} metres")
     np.set_printoptions(linewidth=250)
     print(height[::8, ::8].round(1))
-    Image.fromarray(np.clip((height - LOW) * 256, 0, 65535).astype(np.uint16)).save(HERE / "source" / "height.png")
+    Image.fromarray(np.clip((height - LOW) * 256, 0, 65535).astype(np.uint16)).save(HERE / SOURCE / "height.png")
 
 
 if __name__ == "__main__":
