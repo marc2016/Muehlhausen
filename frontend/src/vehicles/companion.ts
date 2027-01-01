@@ -6,7 +6,7 @@ const PERSON = ['skin', 'hair', 'shirt', 'helmet']
 const second = (material: string) => `${material}2`
 
 /** What else is seen of somebody in a boat. */
-const REST = ['locks', 'jeans', 'scarf', 'shoe']
+const REST = ['locks', 'crown', 'jeans', 'scarf', 'shoe']
 
 /** The colours of whoever rides along, from their clothes. */
 export const secondTones = (tones: Record<string, Tones>) =>

@@ -31,7 +31,10 @@ test('everything that has a place of its own finds room on the real map', () => 
     count = (kind: KindName) =>
       vehicles.filter((v) => v.kind === kind && !buses.includes(v)).length,
     // What stands in the way is left out without a word.
-    twice: KindName[] = ['tow', 'bus', 'fire', 'lorry', 'dumper', 'unit'],
+    twice: KindName[] = [
+      ...(['tow', 'bus', 'fire', 'lorry', 'dumper', 'unit'] as const),
+      'landau',
+    ],
     once: KindName[] = [
       ...(['police', 'policeVan', 'ambulance', 'doctor'] as const),
       ...(['policeHelicopter', 'rescueHelicopter'] as const),
@@ -39,6 +42,7 @@ test('everything that has a place of its own finds room on the real map', () => 
       ...(['harrow', 'drill', 'sprayer', 'slurry', 'spreader'] as const),
       ...(['alcove', 'sleek', 'liner'] as const),
       ...(['baler', 'mower', 'rake', 'wagon'] as const),
+      ...(['prairie', 'gig'] as const),
       ...(['horseBox', 'horseCart', 'horseVan'] as const),
       ...(['curtain', 'container', 'tank', 'timber'] as const),
       ...(['boxTrailer', 'flatTrailer', 'rampTrailer'] as const),

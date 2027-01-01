@@ -53,6 +53,17 @@ const WATER: Sort = {
   rollAt: 480,
 }
 
+/** Wheels of wood rattle; the hooves are heard apart, see Ears. */
+const CARRIAGE: Sort = {
+  idle: 1,
+  full: 1,
+  beat: 0,
+  volume: 0,
+  dull: 100,
+  roll: 0.2,
+  rollAt: 620,
+}
+
 /** What runs or rolls. A bicycle only ticks, see Ears. */
 const SORTS: Partial<Record<KindName, Sort>> = {
   car: CAR,
@@ -276,6 +287,9 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     roll: 0.14,
     rollAt: 520,
   },
+  landau: CARRIAGE,
+  prairie: CARRIAGE,
+  gig: CARRIAGE,
   pedalo: WATER,
   swan: WATER,
   rowboat: WATER,
