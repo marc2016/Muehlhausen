@@ -271,6 +271,8 @@ export interface World {
   viaducts?: [Point[], Point[]][]
   mainRoads: Point[][]
   throughRoads: Point[][]
+  /** Country roads with a white line along each edge and none in the middle. */
+  edged?: Point[][]
   streets: Record<string, Point[][]>
   /** Buildings with a name, such as the fire station; the point is below their front. */
   places: { name: string; x: number; y: number }[]
@@ -1155,7 +1157,8 @@ export class GameMap {
       )
     const rails = this.near(this.world.rails, ox, oy, span, span, 30),
       main = this.near(this.world.mainRoads, ox, oy, span, span, 60),
-      through = this.near(this.world.throughRoads, ox, oy, span, span, 60)
+      through = this.near(this.world.throughRoads, ox, oy, span, span, 60),
+      edged = this.near(this.world.edged ?? [], ox, oy, span, span, 60)
     const streams = this.near(
       this.world.streams.map((s) => s[1]),
       ox,
@@ -1347,7 +1350,9 @@ export class GameMap {
         if (!k && r < 0) {
           const [md, mt] = main.length ? GameMap.along(main, x, y) : [99, 0],
             [td, tt] = through.length ? GameMap.along(through, x, y) : [99, 0],
-            big = md < 48
+            big = md < 48,
+            sides =
+              !big && edged.length > 0 && GameMap.along(edged, x, y)[0] < 44
           // Asphalt with its grit, and a gutter of small stones along the kerb.
           k = h < 0.05 ? as[4] : h < 0.12 ? as[1] : h > 0.95 ? as[3] : as[0]
           if (h > 0.992) k = gutter[0]
@@ -1361,9 +1366,9 @@ export class GameMap {
                   ? gutter[1]
                   : gutter[0]
           } else if (r > -1) k = as[3]
-          if (big && r > -6 && r < -4.7 && h > 0.04) k = as[2]
+          if ((big || sides) && r > -6 && r < -4.7 && h > 0.04) k = as[2]
           if (
-            (md < 1 || (td < 0.75 && !big)) &&
+            (md < 1 || (td < 0.75 && !big && !sides)) &&
             (big ? mt : tt) % (big ? 72 : 48) < (big ? 40 : 24) &&
             h > 0.06
           )
