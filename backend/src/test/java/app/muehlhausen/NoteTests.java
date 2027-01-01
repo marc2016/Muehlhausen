@@ -5,11 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import jakarta.servlet.http.Cookie;
+import java.util.Base64;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -87,6 +89,35 @@ class NoteTests {
 
         mvc.perform(delete("/api/notes/" + FIRST).header("Admin-Code", CODE)).andExpect(status().isNoContent());
         mvc.perform(get("/api/notes").header("Admin-Code", CODE)).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    private static String pictured(String picture) {
+        return note(FIRST, "x", "2026-12-31T05:00:00Z").replace("\"version\"",
+            "\"picture\":\"" + picture + "\",\"version\"");
+    }
+
+    @Test
+    void keepsAPictureForAdminsOnly() throws Exception {
+        byte[] jpeg = { (byte) 0xff, (byte) 0xd8, (byte) 0xff, 1, 2, 3 };
+        String picture = "data:image/jpeg;base64," + Base64.getEncoder().encodeToString(jpeg),
+            address = "/api/notes/" + FIRST + "/picture";
+        mvc.perform(save(FIRST, pictured(picture)).header("Admin-Code", CODE)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/notes").header("Admin-Code", CODE))
+            .andExpect(jsonPath("$[0].picture").value(address));
+        mvc.perform(get(address).header("Admin-Code", CODE))
+            .andExpect(status().isOk())
+            .andExpect(content().contentType(MediaType.IMAGE_JPEG))
+            .andExpect(content().bytes(jpeg));
+        mvc.perform(get(address)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/notes/" + SECOND + "/picture").header("Admin-Code", CODE))
+            .andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "", "https://example.org/a.jpg", "data:image/jpeg;base64,?", "data:image/jpeg;base64,AAAA",
+        "data:image/svg+xml;base64,/9j/" })
+    void refusesWhatIsNoPicture(String picture) throws Exception {
+        mvc.perform(save(FIRST, pictured(picture)).header("Admin-Code", CODE)).andExpect(status().isBadRequest());
     }
 
     @ParameterizedTest

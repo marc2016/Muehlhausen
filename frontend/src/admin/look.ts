@@ -9,8 +9,8 @@ import type { Part } from './menu'
 const ACROSS = 1.2
 /** The view is centred so far above the feet of the character, in units. */
 export const RISE = 12
-/** All that is left of the keyboard: moving, zooming and getting around the page. */
-const ALLOWED = /^(Arrow.*|[wasd+=-]|Tab|Enter|Shift)$/i
+/** All that is left of the keyboard: moving, zooming, notes and getting around the page. */
+const ALLOWED = /^(Arrow.*|[wasdb+=-]|Tab|Enter|Shift)$/i
 
 interface Size {
   w: number
