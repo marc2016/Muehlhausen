@@ -9,6 +9,9 @@ import app.muehlhausen.Accounts.Account;
 import app.muehlhausen.Accounts.Role;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,6 +39,9 @@ class AdminTests {
     AdminLog log;
 
     @Autowired
+    Statistics statistics;
+
+    @Autowired
     MockMvc server;
 
     private Cookie chef;
@@ -46,6 +52,7 @@ class AdminTests {
     void people() {
         database.sql("delete from account").update();
         database.sql("delete from admin_log").update();
+        database.sql("truncate stat_day, stat_hour, stat_length, stat_ride").update();
         accounts.setRegistrationOpen(true);
         chef = as(accounts.register("Chef", "geheim und lang"), Role.ADMIN);
         mod = as(accounts.register("Mod", "geheim und lang"), Role.MODERATOR);
@@ -95,7 +102,8 @@ class AdminTests {
         Cookie player = new Cookie(AccountController.COOKIE, accounts.open(anna));
         get("/api/admin/overview", player).andExpect(status().isForbidden());
         for (String path : new String[] { "/api/admin/mail", "/api/admin/letters", "/api/admin/letters/1/troubles",
-            "/api/admin/log" }) {
+            "/api/admin/log",
+            "/api/admin/statistics" }) {
             get(path, chef).andExpect(status().isOk());
             get(path, mod).andExpect(status().isForbidden());
             get(path, new Cookie("other", "x")).andExpect(status().isUnauthorized());
@@ -200,23 +208,81 @@ class AdminTests {
 
     @Test
     void oneEntryForEachVisit() throws Exception {
-        Visits visits = new Visits(null, log);
+        Visits visits = new Visits(null, log, statistics);
         long minute = Duration.ofMinutes(1).toNanos();
+        LocalDateTime time = LocalDateTime.now(Visits.ZONE);
         Set<Long> here = Set.of(anna.id());
-        visits.look(here, 0);
+        visits.look(here, Map.of(), 0, time);
         get("/api/admin/log?area=village", chef).andExpect(jsonPath("$[0].actor").value("Anna"))
             .andExpect(jsonPath("$[0].detail").isEmpty());
-        visits.look(here, 3 * minute);
-        visits.look(Set.of(), 4 * minute);
+        visits.look(here, Map.of(), 3 * minute, time);
+        visits.look(Set.of(), Map.of(), 4 * minute, time);
         // Only the connection was lost.
-        visits.look(here, 7 * minute);
+        visits.look(here, Map.of(), 7 * minute, time);
         get("/api/admin/log?area=village", chef).andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0].detail").value("7"));
-        visits.look(here, 20 * minute);
+        visits.look(here, Map.of(), 20 * minute, time);
         get("/api/admin/log?area=village", chef).andExpect(jsonPath("$.length()").value(2));
         // An account that is gone by now.
-        visits.look(Set.of(-1L), 21 * minute);
+        visits.look(Set.of(-1L), Map.of(), 21 * minute, time);
         get("/api/admin/log?area=village", chef).andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    void statisticsAreSumsOfVisits() throws Exception {
+        Visits visits = new Visits(null, log, statistics);
+        long minute = Duration.ofMinutes(1).toNanos(), id = anna.id();
+        LocalDateTime time = LocalDate.now(Visits.ZONE).atTime(15, 0);
+        int weekday = time.getDayOfWeek().getValue() - 1;
+        visits.look(Set.of(id), Map.of(), 0, time);
+        for (int i = 1; i <= 25; i++) {
+            visits.look(Set.of(id), i <= 10 ? Map.of(id, "tractor") : i == 11 ? Map.of(id, "nonsense") : Map.of(),
+                i * minute, time.plusMinutes(i));
+        }
+        // Somebody else for a moment, at the same time and in the next hour.
+        long other = accounts.register("Ben", "geheim und lang").id();
+        visits.look(Set.of(id, other), Map.of(), 26 * minute, time.plusHours(1));
+
+        String path = "/api/admin/statistics?range=";
+        get(path + "week", chef).andExpect(status().isOk()).andExpect(jsonPath("$.days.length()").value(7))
+            .andExpect(jsonPath("$.since").value(time.toLocalDate().toString()))
+            .andExpect(jsonPath("$.players").value(4)).andExpect(jsonPath("$.peak").value(2))
+            .andExpect(jsonPath("$.days[6].day").value(time.toLocalDate().toString()))
+            .andExpect(jsonPath("$.days[6].players").value(2)).andExpect(jsonPath("$.days[6].seconds").value(26 * 60))
+            .andExpect(jsonPath("$.days[6].accounts").value(4)).andExpect(jsonPath("$.days[5].accounts").value(0))
+            .andExpect(jsonPath("$.week[" + weekday + "][15]").value(25 * 60))
+            .andExpect(jsonPath("$.week[" + weekday + "][16]").value(60))
+            .andExpect(jsonPath("$.lengths[0]").value(1)).andExpect(jsonPath("$.lengths[1]").value(0))
+            .andExpect(jsonPath("$.lengths[2]").value(1))
+            .andExpect(jsonPath("$.rides[0].kind").value("tractor")).andExpect(jsonPath("$.rides[0].seconds").value(600))
+            .andExpect(jsonPath("$.rides[1].kind").value("other")).andExpect(jsonPath("$.rides[1].seconds").value(60));
+        get(path + "month", chef).andExpect(jsonPath("$.days.length()").value(30));
+        get(path + "year", chef).andExpect(jsonPath("$.days[0].day")
+            .value(time.toLocalDate().withDayOfMonth(1).minusMonths(11).toString()));
+        get(path + "ever", chef).andExpect(status().isBadRequest());
+
+        // The sums stay when the account goes, also when the players are counted again.
+        send(HttpMethod.DELETE, "/api/users/" + id, chef, "").andExpect(status().isNoContent());
+        statistics.players(time.toLocalDate());
+        get(path + "week", chef).andExpect(jsonPath("$.days[6].players").value(2))
+            .andExpect(jsonPath("$.days[6].seconds").value(26 * 60));
+
+        database.sql("update stat_day set day = day - 401").update();
+        statistics.forgetOld();
+        get(path + "week", chef).andExpect(jsonPath("$.since").isEmpty());
+    }
+
+    @Test
+    void aVisitOverMidnightCountsOnBothDays() {
+        Visits visits = new Visits(null, log, statistics);
+        long minute = Duration.ofMinutes(1).toNanos();
+        LocalDate today = LocalDate.now(Visits.ZONE);
+        visits.look(Set.of(anna.id()), Map.of(), 0, today.minusDays(1).atTime(23, 58));
+        database.sql("update admin_log set at = ?::timestamp at time zone 'Europe/Berlin'")
+            .param(today.minusDays(1).atTime(23, 58)).update();
+        visits.look(Set.of(anna.id()), Map.of(), 4 * minute, today.atTime(0, 2));
+        assertThat(statistics.report("week", today).days().subList(5, 7)).extracting(Statistics.Day::players)
+            .containsExactly(1, 1);
     }
 
     @Test

@@ -375,6 +375,14 @@ test('tells with whom somebody rides along, and hears it', () => {
   socket.hear({ type: 'welcome', id: 7 })
   connection.send({ ...at(1), aboard: 2 })
   expect(socket.sent).toEqual([{ type: 'move', ...at(1), aboard: 2 }])
+  const ride = { vehicle: 3, angle: 0 }
+  connection.send({ ...at(1), ride, drives: 'boat' }, true)
+  expect(socket.sent[1]).toEqual({
+    type: 'move',
+    ...at(1),
+    ride,
+    drives: 'boat',
+  })
 
   const others = new Others()
   others.receive([{ id: 7, ...at(1), aboard: 2 }], 2, 0)

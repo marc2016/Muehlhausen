@@ -547,28 +547,55 @@ dd {
   color: var(--soft);
 }
 
-.plot {
-  position: relative;
-  height: 160px;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid #b9a78f;
+.tip {
+  font-size: 14px;
+  color: var(--soft);
 }
 
-.plot .top {
-  position: absolute;
-  top: 2px;
-  left: 0;
+.plot {
+  display: flex;
+  gap: 8px;
+  height: 160px;
+}
+
+/* The numbers stand at the middle of their lines. */
+.ticks {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 34px;
+  margin: -10px 0;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ticks small {
+  line-height: 20px;
+}
+
+.marks {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background:
+    linear-gradient(var(--line), var(--line)) 0 0 / 100% 1px no-repeat,
+    linear-gradient(var(--line), var(--line)) 0 50% / 100% 1px no-repeat;
+  border-bottom: 1px solid #b9a78f;
 }
 
 .bars {
   display: flex;
   height: 100%;
+  touch-action: pan-y;
 }
 
 .bars span {
   display: flex;
   flex: 1;
   align-items: flex-end;
+  min-width: 0;
   padding: 0 1px;
 }
 
@@ -581,18 +608,202 @@ dd {
 }
 
 .bars span:hover {
-  background: #f3ece1;
+  background: #2b1a1014;
 }
 
 .axis {
   display: flex;
   justify-content: space-between;
-  margin: 4px 0 8px;
+  margin: 4px 0 8px 42px;
+}
+
+.line {
+  position: relative;
+  height: 100%;
+  margin-right: 6px;
+}
+
+.line svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.line polygon {
+  fill: var(--green);
+  opacity: 0.1;
+}
+
+.line polyline {
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+
+.line .dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: 0 0 -6px -6px;
+  background: var(--green);
+  border: 2px solid var(--card);
+  border-radius: 50%;
+}
+
+.line .over {
+  position: absolute;
+  inset: 0;
 }
 
 summary {
   padding: 8px 0;
   cursor: pointer;
+}
+
+/* --- Statistics --- */
+
+.ranges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 440px;
+}
+
+.ranges button {
+  padding: 8px 4px;
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+
+@media (min-width: 1001px) {
+  .charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .charts .wide {
+    grid-column: 1 / -1;
+  }
+}
+
+.week {
+  display: grid;
+  grid-template-columns: 24px repeat(24, minmax(0, 1fr));
+  align-items: center;
+  margin-bottom: 10px;
+  touch-action: pan-y;
+}
+
+/* The gaps belong to the cells, so that the pointer never falls between them. */
+.week i {
+  height: 26px;
+  border: solid var(--card);
+  border-width: 0 2px 2px 0;
+}
+
+.week i:hover {
+  border-color: var(--ink);
+}
+
+.week .hour {
+  grid-column: span 6;
+}
+
+.shades {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.shades i {
+  width: 20px;
+  height: 12px;
+}
+
+.shades small {
+  margin: 0 6px;
+}
+
+[data-shade='0'] {
+  background: #f1ede6;
+}
+
+[data-shade='1'] {
+  background: #d3e6c9;
+}
+
+[data-shade='2'] {
+  background: #a9cf98;
+}
+
+[data-shade='3'] {
+  background: #7cb267;
+}
+
+[data-shade='4'] {
+  background: #54903f;
+}
+
+[data-shade='5'] {
+  background: #35702a;
+}
+
+[data-shade='6'] {
+  background: #1f4d16;
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 12px;
+  font-size: 14px;
+}
+
+.rows > div {
+  display: contents;
+}
+
+.rows dt {
+  color: inherit;
+}
+
+.rows dd {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+}
+
+/* The longest bar leaves room for its number. */
+.rows i {
+  flex: none;
+  width: calc((100% - 72px) * var(--part));
+  height: 18px;
+  background: var(--green);
+  border-radius: 0 4px 4px 0;
+}
+
+.rows b {
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+/* Beside long names, no room would be left for the bars. */
+@media (max-width: 420px) {
+  .rows {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .rows dd {
+    margin-bottom: 8px;
+  }
 }
 
 /* --- Players --- */
