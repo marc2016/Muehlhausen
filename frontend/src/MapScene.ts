@@ -333,6 +333,7 @@ const LEVER = {
 /** What the button of a helicopter says. */
 const FLIGHT = { start: 'Abheben', land: 'Landen', full: 'Kein Platz' }
 const SIREN = '. L: Blaulicht. H: Martinshorn'
+const NEIGH = '. H: wiehern'
 
 /** What the button for a trailer or for the bed of a tow truck says. */
 const COUPLING = {
@@ -346,6 +347,7 @@ const COUPLING = {
 const HORN_LABELS: Partial<Record<Effect, string>> = {
   bell: 'Klingeln',
   siren: 'Martinshorn',
+  neigh: 'Wiehern',
 }
 
 /** The village: the player walks through the map by keyboard or touch. */
@@ -3357,7 +3359,8 @@ export class MapScene extends Scene {
       return driven ? 'Loslassen' : 'Schieben'
     if (driven && (kind === 'skates' || kind === 'iceskates'))
       return 'Ausziehen'
-    if ((KINDS[kind] as Kind).open) return driven ? 'Absteigen' : 'Aufsteigen'
+    const { open, team } = KINDS[kind] as Kind
+    if (open || team) return driven ? 'Absteigen' : 'Aufsteigen'
     return driven ? 'Aussteigen' : 'Einsteigen'
   }
 
@@ -3960,6 +3963,9 @@ export class MapScene extends Scene {
             unit: '. F: Auflieger an- und abkuppeln, rückwärts darunterfahren. H: hupen',
             dumper:
               '. G: Mulde kippen und absenken. Neue Erde: neben einem Erdhaufen halten. H: hupen',
+            landau: NEIGH,
+            prairie: NEIGH,
+            gig: NEIGH,
             kart: '. H: hupen',
             scooter: '. H: hupen',
             sweeper: '. Langsam über verstopfte Gullys fahren. H: hupen',

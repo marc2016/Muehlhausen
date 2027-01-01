@@ -64,6 +64,8 @@ const STANDS = 3
 const ROLLS = 30
 /** A bicycle ticks once per so many units. */
 const TICK = 9
+/** The hooves of a team come down once per so many units. */
+const HOOF = 17
 
 /** What the ears need of the vehicles. */
 export interface Driven {
@@ -73,6 +75,7 @@ export interface Driven {
   along?: boolean
 }
 
+const hasTeam = (kind: KindName) => !!(KINDS[kind] as Kind).team
 const isBoat = (kind: KindName) => !!(KINDS[kind] as Kind).boat
 /** A vehicle that somebody else drives. */
 export interface Runner {
@@ -133,6 +136,9 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   smallGritter: 'deepHorn',
   sweeper: 'horn',
   motorboat: 'horn',
+  landau: 'neigh',
+  prairie: 'neigh',
+  gig: 'neigh',
 }
 
 /** What the ears need of the weather. */
@@ -379,7 +385,10 @@ export class Ears {
     const { sound } = this
     if (driven !== this.driven) {
       const { size, kind } = (driven ?? this.driven)!
-      sound.effect(size.light || isBoat(kind) ? 'mount' : 'carDoor', 0.8)
+      sound.effect(
+        size.light || isBoat(kind) || hasTeam(kind) ? 'mount' : 'carDoor',
+        0.8,
+      )
       if (!driven) {
         sound.motor(null)
         if (starts(this.driven!.kind) && !along) sound.effect('stop', 0.8)
@@ -421,6 +430,13 @@ export class Ears {
         load: gained > 5 ? 1 : gained < -5 ? 0 : 0.5,
         ...this.wheels(driven.kind),
       })
+    if (hasTeam(driven.kind)) {
+      this.way += pace * seconds
+      if (this.way < HOOF) return
+      this.way %= HOOF
+      sound.effect(this.under === 'hard' ? 'hoof' : this.under, 0.55)
+      return
+    }
     if (driven.kind !== 'bicycle' && driven.kind !== 'postBike') return
     this.way += pace * seconds
     if (this.way < TICK) return

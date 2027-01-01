@@ -62,6 +62,10 @@ const OWN: Partial<Record<KindName, Tyres | null>> = {
   barrow: { wide: 1.4, aside: [0], axles: [16] },
   // The runners of a sled
   sled: { smooth: true, wide: 1, aside: pair(3.8), axles: [2, -6] },
+  // In the snow it has runners.
+  landau: { smooth: true, wide: 1.4, aside: pair(10.2), axles: [-42, -8] },
+  prairie: { wide: 1.6, aside: pair(12.4), axles: [-46, -4] },
+  gig: { wide: 1.6, aside: pair(12.4), axles: [-23] },
   // It stands on skids.
   policeHelicopter: null,
   rescueHelicopter: null,

@@ -100,6 +100,17 @@ const LORRIES: [KindName, number, number, number, number][] = [
   ['timber', 339.8, 1860, DOWN, 0],
 ]
 
+/**
+ * Carriages, in metres: a small one near the start, the covered wagon on the farm
+ * beside the horses, and two along the track that passes their pasture.
+ */
+const CARRIAGES: [KindName, number, number, number, number][] = [
+  ['gig', 828, 766, DOWN, 0],
+  ['prairie', 762, 644, DOWN, 0],
+  ['landau', 780, 690, DOWN * 0.75, 0],
+  ['landau', 766, 766, DOWN * 1.5, 1],
+]
+
 /** Wheelbarrows near the start and on the two farms, with their colours. */
 const BARROWS: [number, number, number, number][] = [
   [872, 787, 0, 1],
@@ -390,6 +401,8 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     all.push(unit)
     unit.tows = trailer
   }
+  for (const [kind, x, y, angle, colour] of CARRIAGES)
+    add(kind, x * M, y * M, angle, colour)
   for (const [x, y, angle, colour] of BARROWS)
     add('barrow', x * M, y * M, angle, colour)
   // Some people leave theirs beside the house.
