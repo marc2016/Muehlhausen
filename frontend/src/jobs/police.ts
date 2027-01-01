@@ -84,7 +84,9 @@ function bring(
         : undefined,
     items: (time) => [
       ...on.items(pictures, phase, phase === 'home' ? door : spot, time),
-      ...(phase === 'found' ? [sign(pictures, door)] : []),
+      ...(phase === 'found' && !village.unmarked?.()
+        ? [sign(pictures, door)]
+        : []),
     ],
   }
 }

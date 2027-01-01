@@ -10,7 +10,7 @@ import { approach, outside } from './route'
 import { Visit } from './visit'
 
 /** Only what the player is this near to can be reported. */
-export const NEAR = 60 * M
+export const NEAR = 20 * M
 /** What is so far out of view may leave its place. */
 const HIDDEN = 8 * M
 /** So many seconds after the call the sweeper sets out. */
