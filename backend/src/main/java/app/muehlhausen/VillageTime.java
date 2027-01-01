@@ -10,9 +10,10 @@ class VillageTime {
 
     /**
      * The season, or null if it follows the date; what the clocks showed at the instant
-     * `since`, or null for the real time in Germany; and how many minutes a day lasts.
+     * `since`, or null for the real time in Germany; how many minutes a day lasts;
+     * and whether snow lies in winter, or null if it comes and goes by itself.
      */
-    record Clock(String season, Long start, Long since, int dayMinutes) {
+    record Clock(String season, Long start, Long since, int dayMinutes, String snow) {
     }
 
     /** The weather that an admin chose, and from when until when; null: until it is changed. */
@@ -29,6 +30,7 @@ class VillageTime {
     private static final Set<String> SEASONS = Set.of("fruehling", "sommer", "herbst", "winter");
     private static final Set<String> WEATHERS =
         Set.of("sonne", "wolken", "niesel", "regen", "gewitter", "schnee");
+    private static final Set<String> SNOW = Set.of("liegt", "taut", "keiner");
     private static final int REAL_DAY = 24 * 60;
     private static final int LONGEST_DAY = 7 * REAL_DAY;
     /** The years 2000 to 2100. */
@@ -41,9 +43,10 @@ class VillageTime {
 
     VillageTime(JdbcClient database) {
         this.database = database;
-        clock = database.sql("select season, clock_start, clock_since, day_minutes from setting")
+        clock = database.sql("select season, clock_start, clock_since, day_minutes, snow from setting")
             .query((row, number) -> new Clock(row.getString("season"), row.getObject("clock_start", Long.class),
-                row.getObject("clock_since", Long.class), row.getInt("day_minutes")))
+                row.getObject("clock_since", Long.class), row.getInt("day_minutes"),
+                row.getString("snow")))
             .single();
         weather = database.sql("select weather, weather_since, weather_until from setting where weather is not null")
             .query((row, number) -> new Weather(row.getString("weather"),
@@ -58,17 +61,20 @@ class VillageTime {
         return new News("time", now, clock, over ? null : chosen);
     }
 
-    static boolean valid(String season, Long start, int dayMinutes) {
+    static boolean valid(String season, Long start, int dayMinutes, String snow) {
         return (season == null || SEASONS.contains(season))
+            && (snow == null || SNOW.contains(snow))
             && (start == null ? dayMinutes == REAL_DAY
                 : start >= FIRST && start < LAST && dayMinutes > 0 && dayMinutes <= LONGEST_DAY);
     }
 
     /** From now on the clocks go on from `start`. */
-    synchronized void set(String season, Long start, int dayMinutes) {
-        Clock next = new Clock(season, start, start == null ? null : System.currentTimeMillis(), dayMinutes);
-        database.sql("update setting set season = ?, clock_start = ?, clock_since = ?, day_minutes = ?")
-            .param(next.season()).param(next.start()).param(next.since()).param(next.dayMinutes()).update();
+    synchronized void set(String season, Long start, int dayMinutes, String snow) {
+        Clock next = new Clock(season, start, start == null ? null : System.currentTimeMillis(), dayMinutes,
+            snow);
+        database.sql("update setting set season = ?, clock_start = ?, clock_since = ?, day_minutes = ?, snow = ?")
+            .param(next.season()).param(next.start()).param(next.since()).param(next.dayMinutes())
+            .param(next.snow()).update();
         clock = next;
     }
 

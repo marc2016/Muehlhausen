@@ -26,7 +26,8 @@ export interface Surroundings {
   sound(effect: Effect, volume?: number): void
   /** Can one dig here? */
   soft(x: number, y: number): boolean
-  winter(): boolean
+  /** Does snow lie in the village? */
+  snowy(): boolean
   /** The front doors of all homes. */
   doors(): readonly Door[]
   /** The neighbour behind this door comes out and says thank you. */
@@ -283,7 +284,7 @@ export class Tools {
             )
           }),
       }
-    if (around.winter() && (map.edge(1, x, y) < 0 || map.walk(x, y) < 0))
+    if (around.snowy() && (map.edge(1, x, y) < 0 || map.walk(x, y) < 0))
       return { label: 'Schippen', run: () => this.clear(x, y) }
     return { label: 'Graben', run: () => this.dig(x, y) }
   }
@@ -370,10 +371,12 @@ export class Tools {
       y = Math.round(man.y + v * 10),
       snow = tool === 'scoop'
     if (first) this.pushed = null
-    if (!around.winter()) {
+    if (!around.snowy()) {
       if (first)
         around.say(
-          snow ? 'Hier liegt kein Schnee.' : 'Streuen musst du nur im Winter.',
+          snow
+            ? 'Hier liegt kein Schnee.'
+            : 'Streuen musst du nur, wenn Schnee liegt.',
         )
       return
     }
@@ -426,7 +429,7 @@ export class Tools {
   get snowman(): Tree | null {
     const { around } = this,
       { man, map, marks } = around
-    if (!around.winter() || around.heaps().length < BALLS) return null
+    if (!around.snowy() || around.heaps().length < BALLS) return null
     // In front of the player, or beside them where that would be on the road.
     for (const [u, v] of [AHEAD[man.side], ...Object.values(AHEAD)])
       for (const far of [1, 1.6]) {

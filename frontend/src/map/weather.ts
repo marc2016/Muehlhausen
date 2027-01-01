@@ -1,4 +1,4 @@
-import type { SeasonName } from './art'
+import { ofYear, type SeasonName } from './art'
 import { chance, snowfall } from './snow'
 import type { Light } from './sun'
 
@@ -57,7 +57,7 @@ const clamp = (n: number) => Math.max(0, Math.min(1, n))
 /** Which shower it is: storms belong to the summer. */
 function kindOf(season: SeasonName, die: number): WeatherName {
   const storms = { fruehling: 0.1, sommer: 0.35, herbst: 0.05, winter: 0 }
-  if (die < storms[season]) return 'gewitter'
+  if (die < storms[ofYear(season)]) return 'gewitter'
   return die < 0.6 ? 'regen' : 'niesel'
 }
 

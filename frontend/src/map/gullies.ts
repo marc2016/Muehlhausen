@@ -371,6 +371,7 @@ const LEAVES: Record<SeasonName, string[]> = {
   sommer: ['#6f8f38', '#8a7a34', '#5a7430', '#7a5a34'],
   herbst: ['#c86a28', '#e09a34', '#8a4a24', '#b8842c'],
   winter: ['#7a5232', '#5e4028', '#8f6a40', '#e8eef6'],
+  kahl: ['#7a5232', '#5e4028', '#8f6a40', '#6b5236'],
 }
 
 /** Where a place is from a gully, along the street and across it. */

@@ -1,4 +1,5 @@
 import type { SeasonName } from './art'
+import { type Lying, LYING, snowAt } from './snow'
 import { type Light, lightOf, sunHeight } from './sun'
 import {
   type Chosen,
@@ -12,6 +13,8 @@ import {
 /** What the date means for the village. */
 export interface Moment {
   season: SeasonName
+  /** The last snow lies in patches; `season` is `kahl` then. */
+  thaw: boolean
   /** Houses and firs wear their Christmas lights. */
   advent: boolean
   /** Father Christmas is on his way, on Christmas Eve only. */
@@ -74,6 +77,8 @@ export interface Setting {
   since: number | null
   /** How long a day in the village lasts, in real minutes. */
   dayMinutes: number
+  /** Whether snow lies in winter; null or missing: it comes and goes by itself. */
+  snow?: Lying | null
 }
 
 /** What the server says about the time and the weather; `now` is its own clock. */
@@ -89,12 +94,13 @@ const REAL: Setting = {
   start: null,
   since: null,
   dayMinutes: REAL_DAY,
+  snow: null,
 }
 
 /**
  * The clock of the village. For trying things out, `?datum=2026-12-31T23:59` in
  * the address starts it at another time, whatever the server says, and
- * `?wetter=gewitter` sets the weather.
+ * `?wetter=gewitter` sets the weather, `?schnee=taut` the snow on the ground.
  */
 export class VillageClock {
   setting: Setting = REAL
@@ -103,6 +109,8 @@ export class VillageClock {
   private ownTime = false
   private weather: Chosen | null = null
   private ownWeather = false
+  /** What the address says about the snow. */
+  private ownSnow: Lying | null = null
 
   constructor(search = '') {
     const kind = new URLSearchParams(search).get('wetter') ?? ''
@@ -110,6 +118,8 @@ export class VillageClock {
       this.choose(kind as WeatherName, null)
       this.ownWeather = true
     }
+    const snow = new URLSearchParams(search).get('schnee') ?? ''
+    if (Object.hasOwn(LYING, snow)) this.ownSnow = snow as Lying
     const wanted = Date.parse(
       (new URLSearchParams(search).get('datum') ?? '').replace(
         /^(\d{4}-\d\d-\d\d)(T\d\d:\d\d)?$/,
@@ -117,7 +127,7 @@ export class VillageClock {
       ),
     )
     if (Number.isNaN(wanted)) return
-    this.set(null, wanted, REAL_DAY)
+    this.setting = { ...REAL, start: wanted, since: Date.now() }
     this.ownTime = true
   }
 
@@ -145,20 +155,35 @@ export class VillageClock {
 
   /** The weather that was meant at a moment, given as in `real`. */
   weatherOf(at: number): Weather {
-    const clock = this.steady(at),
-      season = this.setting.season ?? momentOf(clock).season,
-      { weather } = this
+    const { weather } = this
     return weatherAt(
-      clock,
-      season,
+      this.steady(at),
+      this.seasonAt(at),
       weather && at >= weather.since ? weather : null,
       at,
     )
   }
 
+  /** Whether snow lies at a moment, given as in `real`; null: it is not winter then. */
+  snowOf(at: number): Lying | null {
+    const clock = this.at(at),
+      { weather, setting, ownSnow } = this
+    if ((setting.season ?? seasonOf(clock)) !== 'winter') return null
+    // What an admin lets fall stays on the ground.
+    if (weather?.kind === 'schnee' && at >= weather.since && lasts(weather, at))
+      return 'liegt'
+    return ownSnow ?? setting.snow ?? snowAt(clock)
+  }
+
+  private seasonAt(at: number): SeasonName {
+    const snow = this.snowOf(at)
+    if (snow) return snow === 'liegt' ? 'winter' : 'kahl'
+    return this.setting.season ?? seasonOf(this.at(at))
+  }
+
   /** Changes whenever somebody sets the time or the weather. */
   get version(): string {
-    return JSON.stringify([this.setting, this.weather])
+    return JSON.stringify([this.setting, this.weather, this.ownSnow])
   }
 
   /** The weather that an admin chose, as long as it lasts. */
@@ -182,7 +207,8 @@ export class VillageClock {
   }
 
   moment(): Moment {
-    return momentOf(this.now(), this.setting.season)
+    const real = this.real()
+    return momentOf(this.at(real), this.setting.season, this.snowOf(real))
   }
 
   /** The server told the time and the weather. */
@@ -194,10 +220,16 @@ export class VillageClock {
   }
 
   /** Sets the time in this game only. */
-  set(season: SeasonName | null, start: number | null, dayMinutes: number) {
+  set(
+    season: SeasonName | null,
+    start: number | null,
+    dayMinutes: number,
+    snow: Lying | null = null,
+  ) {
     this.ownTime = false
+    this.ownSnow = null
     const since = start === null ? null : Date.now() + this.behind
-    this.setting = { season, start, since, dayMinutes }
+    this.setting = { season, start, since, dayMinutes, snow }
   }
 }
 
@@ -220,7 +252,8 @@ export const sinceEaster = (clock: Date) =>
   Math.floor((+clock - +easter(clock.getUTCFullYear())) / 864e5)
 
 /** The seasons of the weather service: each begins with a month. */
-function seasonOf(month: number): SeasonName {
+function seasonOf(clock: Date): SeasonName {
+  const month = clock.getUTCMonth() + 1
   if (month >= 3 && month <= 5) return 'fruehling'
   if (month >= 6 && month <= 8) return 'sommer'
   return month >= 9 && month <= 11 ? 'herbst' : 'winter'
@@ -230,15 +263,19 @@ function seasonOf(month: number): SeasonName {
 export function momentOf(
   clock: Date,
   season: SeasonName | null = null,
+  snow: Lying | null = null,
 ): Moment {
   const month = clock.getUTCMonth() + 1,
     day = clock.getUTCDate(),
     hour = clock.getUTCHours() + clock.getUTCMinutes() / 60,
     eve = month === 12 && day === 31,
     newYear = month === 1 && day === 1,
-    sun = sunHeight(clock)
+    sun = sunHeight(clock),
+    look = season ?? seasonOf(clock),
+    lies = look === 'winter' ? (snow ?? snowAt(clock)) : null
   const moment: Moment = {
-    season: season ?? seasonOf(month),
+    season: lies && lies !== 'liegt' ? 'kahl' : look,
+    thaw: lies === 'taut',
     advent: month === 12 || (month === 1 && day <= 6),
     santa: month === 12 && day === 24,
     rockets: 0,

@@ -123,7 +123,7 @@ function village(more: Partial<Surroundings> = {}) {
       say: (text) => said.push(text),
       sound: vi.fn(),
       soft: () => true,
-      winter: () => false,
+      snowy: () => false,
       doors: () => [],
       thank: vi.fn(),
       worked: vi.fn(() => 3),
@@ -188,7 +188,7 @@ test('hard ground cannot be dug', () => {
 test('neighbours say thanks for a cleared yard, once', () => {
   const door: Door = { x: 80, y: -20, street: 'Dorfstraße' },
     { around, man, game } = village({
-      winter: () => true,
+      snowy: () => true,
       doors: () => [door],
     }),
     tools = new Tools(around)
@@ -201,7 +201,13 @@ test('neighbours say thanks for a cleared yard, once', () => {
 })
 
 test('every season has three flowers, and trees can always be planted', () => {
-  for (const season of ['fruehling', 'sommer', 'herbst', 'winter'] as const)
+  for (const season of [
+    'fruehling',
+    'sommer',
+    'herbst',
+    'winter',
+    'kahl',
+  ] as const)
     expect(plantsFor(season).map((p) => p.kind)).toEqual([
       ...Array<string>(3).fill('flower'),
       ...Array<string>(4).fill('tree'),
@@ -267,7 +273,7 @@ test('the saw says so once when there is nothing to saw', () => {
 })
 
 test('the snow shovel clears a lane while the player walks', () => {
-  const { around, marks, man, said } = village({ winter: () => true }),
+  const { around, marks, man, said } = village({ snowy: () => true }),
     tools = new Tools(around)
   Object.assign(man, { x: 0, y: -40, side: 2 })
   tools.push('scoop', true)
@@ -288,7 +294,7 @@ test('the snow shovel clears a lane while the player walks', () => {
 
 test('there is nothing to clear on a meadow or in summer', () => {
   let winter = true
-  const { around, marks, said } = village({ winter: () => winter }),
+  const { around, marks, said } = village({ snowy: () => winter }),
     tools = new Tools(around)
   tools.push('scoop', true)
   winter = false
@@ -298,14 +304,14 @@ test('there is nothing to clear on a meadow or in summer', () => {
   expect(said).toEqual([
     'Hier musst du nicht schippen. Versuch es auf einem Gehweg.',
     'Hier liegt kein Schnee.',
-    'Streuen musst du nur im Winter.',
+    'Streuen musst du nur, wenn Schnee liegt.',
   ])
 })
 
 test('the neighbours pay once for grit in front of their door', () => {
   const door: Door = { x: 40, y: -50, street: 'Dorfstraße' },
     { around, man, said } = village({
-      winter: () => true,
+      snowy: () => true,
       doors: () => [door],
     }),
     tools = new Tools(around)
@@ -322,7 +328,7 @@ test('the neighbours pay once for grit in front of their door', () => {
 test('three heaps make a snowman', () => {
   let heaps = 2
   const { around, marks, man } = village({
-      winter: () => true,
+      snowy: () => true,
       heaps: () => Array(heaps).fill({ x: 0, y: 0 }),
     }),
     tools = new Tools(around)

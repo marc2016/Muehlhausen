@@ -202,7 +202,16 @@ const FONT: Record<string, string> = {
   O: '111101101101111',
   F: '111100110100100',
 }
-export type SeasonName = 'fruehling' | 'sommer' | 'herbst' | 'winter'
+/** The four seasons of the calendar. */
+export type YearSeason = 'fruehling' | 'sommer' | 'herbst' | 'winter'
+/** What the village looks like: `winter` has snow, and `kahl` is winter without it. */
+export type SeasonName = YearSeason | 'kahl'
+
+/** The season of the calendar that a look belongs to. */
+export const ofYear = (season: SeasonName): YearSeason =>
+  season === 'kahl' ? 'winter' : season
+/** Is it winter, with snow or without? */
+export const wintry = (season: SeasonName) => ofYear(season) === 'winter'
 export interface Season {
   /** The name shown to the player. */
   n: string
@@ -250,6 +259,14 @@ export const SEASONS: Record<SeasonName, Season> = {
     leaf: null,
     fl: null,
     path: ['#c9cfdb', '#b6bfd0', '#e2e8f1', '#8d9ab2'],
+  },
+  kahl: {
+    n: 'Winter',
+    // The grass has faded, but one still sees that it is a meadow.
+    g: ['#a29e73', '#ada97e', '#bcb78f', '#85825c'],
+    leaf: null,
+    fl: null,
+    path: ['#a98a62', '#987a54', '#bda079', '#775c40'],
   },
 }
 
@@ -473,6 +490,7 @@ export function branches(
   bark: Bark,
   rise: number,
   seed: number,
+  snow: boolean,
 ) {
   const twig = mix(bark[0], '#9a7a68', 0.35)
   const grow = (x: number, y: number, a: number, l: number, w: number) => {
@@ -480,7 +498,7 @@ export function branches(
       Y = y + Math.sin(a) * l
     line(g, x, y, X, Y, w, w > 1.5 ? bark[0] : twig)
     if (w > 2) line(g, x, y, X, Y, 0.5, bark[1])
-    if (Math.abs(Math.cos(a)) > 0.35)
+    if (snow && Math.abs(Math.cos(a)) > 0.35)
       for (let i = 0; i < l; i += 1.5)
         R(
           g,
@@ -613,7 +631,7 @@ export function tree(season: SeasonName, kind: string, seed: number): Canvas {
         )
       R(g, 29 - w, y, 1, 1, wood[1])
     }
-    const shoots = season === 'winter' ? '#a5793f' : '#7f8a3c'
+    const shoots = wintry(season) ? '#a5793f' : '#7f8a3c'
     for (let i = 0; i < 26; i++) {
       const a = -Math.PI * (0.1 + (0.8 * (i + 0.5)) / 26),
         l = 17 + hash(i, seed, 6) * 12
@@ -681,7 +699,7 @@ export function tree(season: SeasonName, kind: string, seed: number): Canvas {
     }
     return t
   }
-  if (season === 'winter') {
+  if (wintry(season)) {
     const thick = birch ? 4.5 : kind === 'weide' ? 10 : 7,
       top = kind === 'weide' ? 40 : 44
     tr(thick, top, false)
@@ -692,6 +710,7 @@ export function tree(season: SeasonName, kind: string, seed: number): Canvas {
       birch ? ['#8f7f76', '#d9d6cc', '#5d504a'] : bark,
       birch ? 0.75 : 0.3,
       seed,
+      season === 'winter',
     )
     return outline(c, birch ? '#4a3d38' : '#3f2a26')
   }
@@ -938,7 +957,9 @@ export function bush(season: SeasonName, seed: number) {
       24,
       18,
       lobes,
-      winter ? ['#2f4a3c', '#41644a', '#5d8459', '#8aa67c'] : S.leaf![0],
+      wintry(season)
+        ? ['#2f4a3c', '#41644a', '#5d8459', '#8aa67c']
+        : S.leaf![0],
       seed,
     ),
     g = c.getContext('2d')!
@@ -1211,7 +1232,8 @@ export function giebel(o: Gable) {
     : [cx - (w >> 1) + 10, cx + (w >> 1) - 21]
   for (const X of ws) {
     win(g, X, H - 26, false, null, sn)
-    if (!sn) flowers(g, X - 3, H - 9, 17, SEASONS[season].fl!)
+    const { fl } = SEASONS[season]
+    if (fl) flowers(g, X - 3, H - 9, 17, fl)
   }
   win(g, cx - 5, D + (gh >> 1) - (o.tor ? 2 : 4), false, null, sn)
   if (o.tor)

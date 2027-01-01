@@ -42,6 +42,7 @@ const village = (more: Partial<Surroundings> = {}) => ({
   find: () => Infinity,
   insect: () => null as Catch | null,
   winter: () => false,
+  snowy: () => false,
   keep: vi.fn(),
   photograph: vi.fn(),
   halt: vi.fn(),

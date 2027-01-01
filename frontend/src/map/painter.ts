@@ -56,14 +56,20 @@ export class Painter {
     this.map = map
     this.world = world
     this.images = images
-    this.dress = { season: map.season, advent: map.advent, lit }
+    const { season, advent, thaw } = map
+    this.dress = { season, advent, thaw, lit }
     this.hire()
   }
 
   /** The village changes its looks; pieces that show others are not handed out any more. */
   wear(dress: Dress) {
-    const { season, advent, lit } = this.dress
-    if (dress.season === season && dress.advent === advent && dress.lit === lit)
+    const { season, advent, thaw, lit } = this.dress
+    if (
+      dress.season === season &&
+      dress.advent === advent &&
+      dress.thaw === thaw &&
+      dress.lit === lit
+    )
       return
     this.dress = dress
     this.wanted = []
@@ -96,11 +102,12 @@ export class Painter {
   /** What tells a piece as it looks now from all others. */
   name(piece: Piece) {
     const place = placeOf(piece),
-      { season, advent, lit } = this.dress
+      { season, advent, thaw, lit } = this.dress
     return [
       place,
       season,
       advent,
+      piece.layer === 'ground' && thaw,
       piece.layer === 'standing' && lit,
       this.changes.get(place) ?? 0,
     ].join()

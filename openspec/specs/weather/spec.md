@@ -8,7 +8,7 @@ Defines rain, thunderstorms and puddles in the village, and how admins set the w
 
 ### Requirement: Rain and thunderstorms
 
-Outside of winter there SHALL be clouds, drizzle, rain and thunderstorms in the village now and then, with pauses in between, beginning and ending softly. All players SHALL see the same weather at the same time.
+Outside of winter there SHALL be clouds, drizzle, rain and thunderstorms in the village now and then, with pauses in between, beginning and ending softly. In winter there SHALL be the same except for thunderstorms while no snow lies. All players SHALL see the same weather at the same time.
 
 #### Scenario: Play for a while in July
 
@@ -45,7 +45,7 @@ Rain and thunder SHALL be heard outside, unless the player has turned the sound 
 
 ### Requirement: Admins set the weather
 
-The admin menu SHALL let admins choose sun, clouds, drizzle, rain, thunderstorm or snow, for a time or until they change it, and let the weather change by itself again. A choice SHALL reach everybody in the village at once and SHALL survive a restart of the server. Without a server it SHALL hold for the open page only.
+The admin menu SHALL let admins choose sun, clouds, drizzle, rain, thunderstorm or snow, for a time or until they change it, and let the weather change by itself again. A choice SHALL reach everybody in the village at once and SHALL survive a restart of the server. Without a server it SHALL hold for the open page only. Where an admin lets it snow in winter, snow SHALL lie as long as the choice lasts.
 
 #### Scenario: Choose a thunderstorm
 
