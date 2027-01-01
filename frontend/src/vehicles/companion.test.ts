@@ -17,7 +17,9 @@ function count({ length, width, height, at }: Model) {
 }
 
 const roomy = (Object.entries(KINDS) as [string, Kind][]).filter(
-  ([, { open, single, size }]) => !open && !single && !size.eye,
+  // In a wheelbarrow only the companion sits; see barrows.test.ts.
+  ([, { open, single, size, pushed }]) =>
+    !open && !single && !size.eye && !pushed,
 )
 
 test.each(roomy)('two people are seen in: %s', (_, { driven }) => {
