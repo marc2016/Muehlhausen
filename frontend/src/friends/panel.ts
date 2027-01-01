@@ -1,5 +1,5 @@
 import { lookFrom, readAvatar } from '../avatar/avatar'
-import { type Look, person, shorter } from '../map/art'
+import { type Look, person, shorter, TALL } from '../map/art'
 import { M } from '../map/map'
 import { lookOf, type Present } from '../online/others'
 import { addApp } from '../phone/apps'
@@ -38,7 +38,7 @@ export interface FriendsPanel {
 /** How often the open list is brought up to date, in milliseconds. */
 const PAUSE = 1000
 /** The size of a face, in the pixels of the figures. */
-const FACE = 36
+const FACE = 30
 
 /** The head and shoulders of somebody. */
 function face(look: Look): HTMLCanvasElement {
@@ -53,7 +53,7 @@ function face(look: Look): HTMLCanvasElement {
   c.drawImage(
     figure,
     (FACE - figure.width) / 2,
-    64 - figure.height - 2 * shorter(look),
+    2 * TALL + 2 - figure.height - 2 * shorter(look),
   )
   return canvas
 }

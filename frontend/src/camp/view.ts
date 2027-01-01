@@ -160,7 +160,7 @@ export class CampView {
             `${who}note${n}`,
             notePart(),
             man.x + 12 + Math.sin(part * 7 + n) * 5,
-            man.y - 20 - part * 22,
+            man.y - 16 - part * 22,
             ABOVE,
           )
         }

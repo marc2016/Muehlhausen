@@ -474,7 +474,7 @@ export class Shop {
     },
     { x: 47, y: 44, w: 44, d: 14, shelf: 'bakery', draw: () => bakery(42) },
     { x: 91, y: 44, w: 30, d: 14, shelf: 'bakery', draw: () => till(28) },
-    { x: 96, y: 29, w: 20, d: 5, draw: () => person(KEEPER, 0, 0) },
+    { x: 97, y: 24, w: 20, d: 5, draw: () => person(KEEPER, 0, 0) },
     { x: 4, y: 74, w: 49, d: 14, shelf: 'crates', draw: threeCrates },
     { x: 4, y: 104, w: 20, d: 8, draw: table },
     {
