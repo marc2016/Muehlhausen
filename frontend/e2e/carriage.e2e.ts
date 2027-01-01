@@ -3,9 +3,11 @@ import { expect, test } from '@playwright/test'
 import { listen, start } from './game'
 
 /** Next to the carriage beside the track that passes the pasture of the horses, in units */
-const PLACE = { x: 6215, y: 5530 }
+const PLACE = { x: 6254, y: 5512 }
 
-test('the player drives a carriage with horses', async ({ page }) => {
+test('the player drives a carriage with horses, or a coachman does', async ({
+  page,
+}) => {
   const errors = listen(page)
   await page.addInitScript(
     (place) =>
@@ -21,13 +23,20 @@ test('the player drives a carriage with horses', async ({ page }) => {
     PLACE,
   )
   await start(page)
-  await page.getByRole('button', { name: 'Aufsteigen' }).click()
+  const drive = page.getByRole('button', { name: /(^| )Fahren$/ }),
+    off = page.getByRole('button', { name: 'Absteigen' }),
+    choice = page.getByRole('dialog', { name: 'Kutsche' })
+  await page.getByRole('button', { name: 'Mitfahren' }).click()
+  await choice.getByRole('button', { name: 'Einfach herumfahren' }).click()
+  await expect(page.getByRole('button', { name: 'Wohin?' })).toBeVisible()
+  await off.click()
+  await drive.click()
   await page.getByRole('button', { name: 'Wiehern' }).click()
   await page.keyboard.down('ArrowDown')
   await page.waitForTimeout(3000)
   await page.keyboard.up('ArrowDown')
-  await page.getByRole('button', { name: 'Absteigen' }).click()
-  await expect(page.getByRole('button', { name: 'Aufsteigen' })).toBeVisible()
+  await off.click()
+  await expect(drive).toBeVisible()
   await expect
     .poll(() =>
       page.evaluate((from) => {

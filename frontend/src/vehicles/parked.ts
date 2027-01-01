@@ -113,10 +113,10 @@ const TAXIS: [KindName, number, number, number][] = [
  * beside the horses, and two along the track that passes their pasture.
  */
 const CARRIAGES: [KindName, number, number, number, number][] = [
-  ['gig', 828, 766, DOWN, 0],
-  ['prairie', 762, 644, DOWN, 0],
-  ['landau', 780, 690, DOWN * 0.75, 0],
-  ['landau', 766, 766, DOWN * 1.5, 1],
+  ['gig', 828, 766, -DOWN, 0],
+  ['prairie', 764, 644, -DOWN / 2, 0],
+  ['landau', 780, 685, -DOWN / 2, 0],
+  ['landau', 784, 736, 0, 1],
 ]
 
 /** Wheelbarrows near the start and on the two farms, with their colours. */

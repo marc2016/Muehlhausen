@@ -28,9 +28,13 @@ function ask(
   return close
 }
 
-/** Where should the taxi go? Returns a function that closes the question. */
-export const askTaxi = (goal: () => void, around: () => void) =>
-  ask('Taxi', 'Wohin soll es gehen?', [
+/** Where should the taxi or the carriage go? Returns a function that closes the question. */
+export const askTaxi = (
+  title: 'Taxi' | 'Kutsche',
+  goal: () => void,
+  around: () => void,
+) =>
+  ask(title, 'Wohin soll es gehen?', [
     { label: 'Ziel auf der Karte wählen', icon: 'pin', run: goal },
     { label: 'Einfach herumfahren', icon: 'wheel', run: around },
   ])

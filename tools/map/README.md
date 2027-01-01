@@ -52,6 +52,9 @@ such as EU-DEM and SRTM; see their [attribution](https://github.com/tilezen/joer
 Both are named next to the credit for OpenStreetMap. Solar panels, pools and corrected roof colours
 (`roofs`) are in `source/aerial_by_eye.json`, which counts before `source/aerial.json`.
 
+`source/halls.json` lists halls that the aerial images show and OpenStreetMap lacks. `halls.py` puts them up last of
+all, so that every other building keeps its number in `world.json`.
+
 ## Closed ways
 
 The last step, `closures.py`, closes every street, track and path that leaves the map with a

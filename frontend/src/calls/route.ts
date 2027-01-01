@@ -47,8 +47,11 @@ export interface Side {
   off: number
 }
 
-/** The sides of the streets near a place, the best first. */
-export function sides(roads: Roads, man: Spot): Side[] {
+/**
+ * The sides of the streets near a place, the best first. One of a narrow street may be
+ * so much nearer than another.
+ */
+export function sides(roads: Roads, man: Spot, narrow = NARROW): Side[] {
   const ends: Side[] = []
   for (const [a, list] of roads.open)
     for (const b of list) {
@@ -67,7 +70,7 @@ export function sides(roads: Roads, man: Spot): Side[] {
         along,
         off:
           far(man, between(a, b, along)) +
-          (roads.narrow(a, b) ? NARROW : right ? 0 : SIDE),
+          (roads.narrow(a, b) ? narrow : right ? 0 : SIDE),
       })
     }
   return ends.sort((p, q) => p.off - q.off).slice(0, TRIES)

@@ -39,6 +39,7 @@ from avenues import line_up
 from markings import marks, tarred, unlined
 from roadside import put_up
 from closures import close
+from halls import aprons, raise_halls
 from join import join
 from loop import clear, gates_of, lay, uncover
 from signs import off_the_street
@@ -2291,15 +2292,17 @@ def build_part():
     animals, bays = [], []
     if HOME:
         start, tree, more, animals = furnish_home(ground, taken, buildings, barriers, places, things, car)
-        slabs = np.minimum(slabs, edge_field(more))
+        slabs = np.minimum(slabs, edge_field(more + aprons()))
         bays = lay_estate(ground, taken, edges, slabs, pavement, roads, buildings, places, things, barriers)
 
     frame = shapely.box(-20, -20, WIDTH + 20, HEIGHT + 20)
-    names, main, through = {}, [], []
+    names, main, through, field_ways = {}, [], [], []
     for g, p in roads:
         for line in getattr(g, "geoms", [g]):
             if p.get("name"):
                 names.setdefault(p["name"], []).append(points(line))
+            elif p["class"] == "track":
+                field_ways.append(points(line))
             if p["class"] in ("primary", "secondary", "motorway"):
                 main.append(points(line))
             if p["class"] == "tertiary":
@@ -2360,7 +2363,7 @@ def build_part():
         "start": start and {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "loop": loop, "railBridges": bridges, "platforms": decks, "gates": gates,
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
-        "mainRoads": main, "throughRoads": unlined(through) if HOME else through, "tarred": tarred(roads, ROADS, WALK), "marks": marks(roads, ROADS, width_of, by_eye=HOME), "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "bays": bays, "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]] if HOME else [],
+        "mainRoads": main, "throughRoads": unlined(through) if HOME else through, "fieldWays": field_ways, "tarred": tarred(roads, ROADS, WALK), "marks": marks(roads, ROADS, width_of, by_eye=HOME), "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "bays": bays, "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]] if HOME else [],
         "jetties": east()["jetties"] if HOME else [], "slipways": [east()["slipway"]] if HOME else [], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things, "animals": animals,
         "closures": closures, "works": works, "guards": guards,
     }
@@ -2389,6 +2392,7 @@ def build():
     world = whole["world"]
     # The cables of the power lines, in the metres of the first part.
     world["power"] = json.loads((HERE / west.SOURCE / "village.json").read_text())["power"]
+    raise_halls(world["buildings"], world["things"], world["barriers"])
     world["branch"] = [i for i in branch(world["rails"]) if min(x for x, _ in world["rails"][i]) < -west.GROWN]
     # Firms are no places that somebody looks for; the middle of the village is.
     world["places"] = [p for p in world["places"] if p["x"] >= 0 or p["name"].startswith("Bahnhof")] + [{"name": "Ortsmitte Uelzen", "x": -177, "y": 904}]
