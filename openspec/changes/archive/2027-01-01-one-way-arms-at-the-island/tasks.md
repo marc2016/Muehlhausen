@@ -1,0 +1,2 @@
+- [x] 1. Name the one-way streets in the map and leave out their line
+- [x] 2. Test that cars, the post and the sweepers keep to them

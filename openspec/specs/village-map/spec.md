@@ -719,3 +719,10 @@ On the island where the Bruchstraße meets the Heerener Straße there SHALL be a
 #### Scenario: Come to the junction
 - **WHEN** a player reaches the island
 - **THEN** the tree and, south of it, the mine cart are to be seen
+
+### Requirement: One-way streets have no line in the middle
+The map SHALL tell which streets are one-way and in which direction, and SHALL NOT draw a line in the middle of them.
+
+#### Scenario: Arms beside the island
+- **WHEN** a player stands on the island in the Heerener Straße
+- **THEN** neither of the two arms beside it has a broken line in the middle
