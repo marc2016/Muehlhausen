@@ -27,8 +27,12 @@ export const SHELVES = {
   brewing: 'Braubedarf',
   /** Not in the shop, but in the hut at the lake while it is frozen. */
   lake: 'Kakaohütte',
-  /** At the farm, where players sell what they have grown. */
-  stall: 'Hofstand',
+  /** The counter of the farm shop, where players sell what they have grown. */
+  stall: 'Verkaufen',
+  /** The other shelves of the farm shop. */
+  harvest: 'Frisch vom Feld',
+  dairy: 'Milch und Käse',
+  larder: 'Brot und Saft',
   /** In the pub. */
   pub: 'Theke',
   /** In the Greek restaurant of Uelzen. */
@@ -285,6 +289,30 @@ export const PIXELS: Record<GoodName | Beer | 'coin', string[]> = {
     'yyyYYyyYyY',
     'yyyyyyyyyY',
     'YYYYYYYYYY',
+  ],
+  appleJuice: [
+    '...rrr...',
+    '...sss...',
+    '...yyy...',
+    '..ywyyY..',
+    '..ywyyY..',
+    '.ywyyyyY.',
+    '.wwwwwwW.',
+    '.wgrrwwW.',
+    '.wwrrwwW.',
+    '.yyyyyYY.',
+  ],
+  iceCream: [
+    '...www...',
+    '..wwwwW..',
+    '.rrwwwWb.',
+    '.rrrwwbb.',
+    '.rrrbbbn.',
+    '.TtTtTtT.',
+    '..tTtTt..',
+    '..TtTtT..',
+    '...tTt...',
+    '....T....',
   ],
   lemonade: [
     '...rrr...',
@@ -759,6 +787,8 @@ export const GOODS: Record<GoodName, readonly [price: number, shelf: Shelf]> = {
   tzatziki: [2, 'taverna'],
   baklava: [2, 'taverna'],
   frappe: [2, 'taverna'],
+  appleJuice: [1, 'larder'],
+  iceCream: [2, 'dairy'],
   ticket: [3, 'tickets'],
 }
 /** Is this day, a month and a day of it, between two others? The turn of the year may be too. */
@@ -806,8 +836,24 @@ export const STALLS: Partial<Record<Shelf, (clock: Date) => GoodName[]>> = {
   ],
 }
 
+/** The farm shop sells some of what the village shop has, at the same prices. */
+const FARM: Partial<Record<Shelf, (clock: Date) => GoodName[]>> = {
+  harvest: (clock) => [
+    'apples',
+    'potatoes',
+    'carrots',
+    'lettuce',
+    'tomatoes',
+    ...(['strawberries', 'plums', 'pumpkins'] as const).filter((name) =>
+      onSale(name, clock),
+    ),
+  ],
+  dairy: () => ['milk', 'eggs', 'cheese', 'sausages', 'iceCream'],
+  larder: () => ['bread', 'buns', 'flour', 'appleJuice'],
+}
+
 export const goodsOn = (shelf: Shelf, clock: Date): GoodName[] =>
-  STALLS[shelf]?.(clock) ??
+  (STALLS[shelf] ?? FARM[shelf])?.(clock) ??
   (Object.keys(GOODS) as GoodName[]).filter(
     (name) => GOODS[name][1] === shelf && onSale(name, clock),
   )
@@ -827,7 +873,7 @@ export const PAY = {
   report: 2,
   /** What the shop pays for a beer. */
   beer: 2,
-  /** What the stall at the farm pays; never more than the shop asks for it. */
+  /** What the farm shop pays; never more than the shop asks for it. */
   stall: {
     carrots: 1,
     lettuce: 1,
@@ -865,7 +911,7 @@ export interface ShopSaved {
   bottles: number
   /** How many beers the player ever sold. */
   sold?: number
-  /** How many Taler the player ever got at the stall of the farm. */
+  /** How many Taler the player ever got for vegetables, eggs and milk at the farm. */
   market?: number
   /** How many tickets for the sports ground the player has. */
   tickets?: number

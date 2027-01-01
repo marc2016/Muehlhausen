@@ -885,7 +885,7 @@ def rebuild_farm(buildings, things, taken):
     plain = {"form": "halle", "wall": "grau", "floors": 1, "shape": "flat", "ridge": "front"}
     buildings += [plain | b for b in plan["new"]]
     for b in buildings:
-        if b.get("look"):
+        if b.get("look") or b.get("shop") == 3:
             taken[b["y"]:b["y"] + b["h"], b["x"]:b["x"] + b["w"]] = True
     things[:] = [t for t in things if not any(x0 < t[1] < x1 and y0 < t[2] < y1 for x0, y0, x1, y1 in plan["clear"])]
     things += plan["things"]
