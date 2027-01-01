@@ -563,8 +563,8 @@ export const PAY = {
   report: 2,
   /** What the shop pays for a beer. */
   beer: 2,
-  /** For each other job done with a vehicle, or with the bucket of grit. */
-  jobs: { fire: 10, police: 10, parcel: 10, grit: 3 } as Partial<
+  /** For each other job done with a vehicle, with the bucket of grit or a wheelbarrow. */
+  jobs: { fire: 10, police: 10, parcel: 10, grit: 3, barrow: 3 } as Partial<
     Record<string, number>
   >,
 }

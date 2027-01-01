@@ -23,7 +23,7 @@
   ],
   "things": [
     ["wrapped_bales", 976, 1836], ["wrapped_bales", 993, 1832], ["wrapped_bales", 1012, 1847], ["wrapped_bales", 1010, 1864], ["wrapped_bales", 999, 1874],
-    ["hay_rack", 1122, 1945], ["trough", 1166, 1932], ["hay_rack", 1112, 2020], ["trough", 1098, 2064], ["straw_bales", 1149, 2068], ["wheelbarrow", 1148, 2042], ["water_tank", 1172, 1999]
+    ["hay_rack", 1122, 1945], ["trough", 1166, 1932], ["hay_rack", 1112, 2020], ["trough", 1098, 2064], ["straw_bales", 1149, 2068], ["water_tank", 1172, 1999]
   ],
   "animals": [["horse", 1125, 1955], ["horse", 1168, 1934], ["horse", 1096, 2068], ["dog", 1160, 2030]]
 }
