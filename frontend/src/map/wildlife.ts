@@ -14,6 +14,7 @@ import { type GameMap, M } from './map'
 import { sided } from './creatures'
 import { treeAt } from './flora'
 import type { Walker } from './player'
+import { type Corner, inside } from './signs'
 import { EYE, type Point, Wild } from './wild'
 
 // Which wild animals live where, and those that are no birds. Hens are among them,
@@ -279,9 +280,30 @@ export const grain: { at: Point | null } = { at: null }
 /** Hens scratch in front of the barns and run aside, the rooster crows. */
 export class Hen extends Wild {
   protected readonly wide = 2
-  protected readonly range = 8 * M
   private time = 0
+  /** The corners of the run that it does not leave, in metres. */
+  private readonly run: Corner[] | undefined
 
+  constructor(
+    map: GameMap,
+    random: () => number,
+    home: Point,
+    coat: number,
+    at: Point,
+    run?: Corner[],
+  ) {
+    super(map, random, home, coat, at)
+    this.run = run
+  }
+
+  protected get range() {
+    return (this.run ? 16 : 8) * M
+  }
+  override allowed(x: number, y: number) {
+    return (
+      super.allowed(x, y) && (!this.run || inside(this.run, x / M, y / M) > 0.4)
+    )
+  }
   get rooster() {
     return this.coat === ROOSTER
   }
@@ -648,6 +670,35 @@ export function wildlife(map: GameMap): Home[] {
               ),
       })
     }
+  // A hen house with a run has more of them, and they stay in there.
+  for (const { run, grain } of world.buildings) {
+    if (!run || !grain) continue
+    const xs = run.map(([x]) => x),
+      ys = run.map(([, y]) => y),
+      left = Math.min(...xs),
+      right = Math.max(...xs),
+      top = Math.min(...ys),
+      bottom = Math.max(...ys),
+      home = { x: ((left + right) / 2) * M, y: ((top + bottom) / 2) * M }
+    others.push({
+      ...home,
+      always: true,
+      make: (random) =>
+        map.dark
+          ? []
+          : [ROOSTER, 0, 1, 2, 0, 1, 0, 2, 1].flatMap((coat) => {
+              for (let i = 0; i < 20; i++) {
+                const at = {
+                    x: (left + random() * (right - left)) * M,
+                    y: (top + random() * (bottom - top)) * M,
+                  },
+                  one = new Hen(map, random, home, coat, at, run)
+                if (one.allowed(at.x, at.y)) return [one]
+              }
+              return []
+            }),
+    })
+  }
   return [
     ...flocks,
     ...storks,

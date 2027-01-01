@@ -117,3 +117,8 @@ out for the fire engine; feasts use the east.
 
 `machine_shed.py` turns the barn on the farm at the Mühlhauser Berg into one with open bays, from
 `source/machine_shed.json`. Its floor is a ground of its own, `barn`.
+
+## The hen house
+
+`henhouse.py` makes the small building beside the farmhouse of the dairy farm a hen house and lays its run from
+`source/hens.json`, after the aerial image.

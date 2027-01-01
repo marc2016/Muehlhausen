@@ -1,0 +1,15 @@
+{
+  "about": "The hen house at the dairy farm with its run. House and run were read from the aerial image, which shows a strip of scratched ground west and north of the house; front, gate and what stands in the run are invented. Metres of the map; the building by its number in world.json.",
+  "number": 845,
+  "run": [[826, 612.6], [832.7, 613.2], [832.7, 626], [832, 626], [828.4, 633], [828.4, 634.4], [821, 633.4], [825.2, 619.6]],
+  "fence": [[[824.2, 633.8], [828.4, 634.4], [828.4, 633]], [[832.1, 626], [832.7, 626], [832.7, 613.2], [826, 612.6], [825.2, 619.6], [821, 633.4], [822.4, 633.6]]],
+  "grain": [824.6, 630],
+  "sand": [[829.2, 618.9, 2, 1.1]],
+  "clear": [[819.5, 633, 834, 635.6], [832, 622, 836.9, 628.5]],
+  "lamp": [[826.77, 635.23], [833.4, 636.08]],
+  "keep": ["street_lamp", "drain", "crossing"],
+  "things": [
+    ["tree", 830.6, 616.6], ["hen_perch", 829, 622.6], ["hen_feeder", 824.9, 626.2], ["hen_water", 823.4, 628.9], ["hen_gate", 823.3, 633.8],
+    ["table", 836.3, 628]
+  ]
+}

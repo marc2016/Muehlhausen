@@ -13,8 +13,9 @@ from shapely.geometry import LineString, Point
 import build_map
 import estate
 import firehouse
-import playground
+import henhouse
 import machine_shed
+import playground
 import school
 from area import HEIGHT, VILLAGE, WIDTH
 from area_west import GROWN
@@ -367,6 +368,24 @@ class MapTest(unittest.TestCase):
             for door in b["door"]:
                 x, y = b["x"] + door, b["y"] + b["h"]
                 self.assertEqual([], [t for t in world["things"] if abs(t[1] - x) < 2.5 and 0 <= t[2] - y < 4], b)
+
+    def test_hen_house_has_a_run_to_walk_into(self):
+        world, plan = self.map["whole"]["world"], henhouse.read()
+        b = world["buildings"][plan["number"]]
+        self.assertEqual(("hens", 826, 626), (b["look"], b["x"], b["y"]))
+        # The small hen house in the garden is gone, the one in Uelzen stays.
+        self.assertEqual([-98], [t[1] for t in world["things"] if t[0] == "hen_house"])
+        run = shapely.Polygon(plan["run"])
+        self.assertTrue(run.contains(Point(plan["grain"])))
+        own = {tuple(t) for t in map(tuple, plan["things"])}
+        self.assertEqual([], [t for t in world["things"] if run.contains(Point(t[1:3])) and tuple(t) not in own])
+        # The fence has one gap, at the gate.
+        fence = unary_union([LineString(line) for line in plan["fence"]] + [shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"])])
+        open_ = run.exterior.difference(fence.buffer(0.15))
+        gap, *more = [g for g in getattr(open_, "geoms", [open_])]
+        self.assertEqual([], more)
+        self.assertTrue(1.4 < gap.length < 2.2)
+        self.assertLess(gap.distance(Point([t[1:3] for t in plan["things"] if t[0] == "hen_gate"][0])), 0.3)
 
     def test_vending_machines_do_not_hide_each_other(self):
         machines = [t for t in self.map["world"]["things"] if t[0] == "vending_machine"]
