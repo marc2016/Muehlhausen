@@ -1,5 +1,6 @@
 import { notForGame, showKey } from '../map/action-keys'
 import { setTankKeys, tankKeys } from '../controls'
+import { session } from '../account/account'
 import { type App, addApp, allApps } from './apps'
 import { appOf, createBanner, topicFace, wordsOf } from './banner'
 import { icon, onPhone, onScreen, putAway, setUp, tick } from './case'
@@ -14,6 +15,8 @@ import {
   type Topic,
   TOPICS,
 } from './news'
+import { renewPush } from './push'
+import { pushPart } from './push-panel'
 import { type Choice, choices, choose, chosen, MOST } from './quick'
 
 /** What the phone needs to know about the village. */
@@ -299,6 +302,9 @@ export function createPhone(side: Element, village: Village): () => void {
       quicks,
       make('h3', '', 'Mitteilungen'),
       ...topicRows(),
+      ...(session.account
+        ? [make('h3', '', 'Wenn das Spiel zu ist'), pushPart()]
+        : []),
       head,
       shows,
       about,
@@ -378,6 +384,7 @@ export function createPhone(side: Element, village: Village): () => void {
   addEventListener('keydown', onKey)
   setUp(open, village.time)
   keepOldChoice()
+  void renewPush()
   news.clock = village.time
   const removeBanner = createBanner(side, button)
   const removeApp = addApp({
