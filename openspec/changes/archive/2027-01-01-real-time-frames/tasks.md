@@ -1,0 +1,3 @@
+- [x] 1. Switch off the smoothing of frame times in Phaser
+- [x] 2. Let the tests of the forklifts and the farm shop wait for what happens
+- [x] 3. Test the pace with few frames, and see it fail without the fix

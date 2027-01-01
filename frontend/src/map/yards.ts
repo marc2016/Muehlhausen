@@ -1,5 +1,7 @@
 import { type Ctx, disc, hash, line, R, type SeasonName } from './art'
 import { FIRE_THINGS } from './firehouse'
+import { KITA_THINGS } from './kindergarten'
+import { PARISH_THINGS } from './parish'
 import { label } from './houses'
 import { PLAY } from './playground'
 import { POEM_BOARD } from './poemBoard'
@@ -354,6 +356,8 @@ export const YARD: Record<string, YardThing> = {
   ...PLAY,
   ...POWER,
   ...FIRE_THINGS,
+  ...KITA_THINGS,
+  ...PARISH_THINGS,
   ...POEM_BOARD,
   ...Object.fromEntries(tinted),
   /** Two containers high and three deep */

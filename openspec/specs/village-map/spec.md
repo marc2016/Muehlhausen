@@ -25,7 +25,7 @@ The map SHALL show where the ground rises and falls, and the player SHALL be abl
 
 #### Scenario: Go up to the Hellweg
 - **WHEN** a player goes from the middle of the village to the south
-- **THEN** banks and light show the slope and the displayed height rises
+- **THEN** light and shade show the slope and the displayed height rises
 
 ### Requirement: Source is credited
 Wherever the map is shown, the game SHALL show "© OpenStreetMap contributors" with a link to the licence.
@@ -83,6 +83,17 @@ A stream SHALL NOT begin or end on open ground: it SHALL begin at a spring, or l
 #### Scenario: Follow a stream upwards
 - **WHEN** a player follows a stream up to its first point
 - **THEN** there is a spring, a pipe, other water or the edge of the map
+
+### Requirement: Springs are recognisable
+A spring SHALL show clear water that visibly wells up and moves, rock with more water running out of it, stones and plants that follow the season, and a board that names it. No stones SHALL lie where its brook leaves.
+
+#### Scenario: Visit a spring in summer
+- **WHEN** a player stands at a spring in summer
+- **THEN** rings move over its blue water, water runs from the rock, flowers grow beside it and the board says "Quelle"
+
+#### Scenario: Visit a spring in winter
+- **WHEN** a player stands at a spring while snow lies
+- **THEN** there is snow on the stones, and steam rises from the open water
 
 ### Requirement: Season follows the date
 
@@ -215,11 +226,15 @@ A turning circle SHALL be round, with a planted island in the middle that a car 
 - **THEN** the player can drive around an island with bushes
 
 ### Requirement: Hills are recognisable
-Slopes SHALL be shown by banks and by light and shade, on meadows and fields and on the mini map, and SHALL NOT block the way.
+Slopes SHALL be shown by soft light and shade, on meadows and fields and on the mini map, and SHALL NOT block the way. No lines, steps or banks SHALL be drawn across them.
 
 #### Scenario: Walk up the Mühlhauser Berg
 - **WHEN** a player walks up the slope of the Mühlhauser Berg
-- **THEN** the player crosses one bank after another, and a board at the top shows the name and the height of the hill
+- **THEN** the ground is lit by its slope, and a board at the top shows the name and the height of the hill
+
+#### Scenario: Look at a field on a slope
+- **WHEN** a player looks at a field on a slope
+- **THEN** only its plants, its furrows and the tracks of farm machines show on it, and no lines for the height
 
 ### Requirement: Hedges look grown
 A hedge SHALL look like one plant from end to end, without lines between its pieces, and with an uneven top. Hedges in different places SHALL be of different kinds, and each kind SHALL suit the season.
