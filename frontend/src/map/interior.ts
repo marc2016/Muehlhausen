@@ -64,7 +64,7 @@ export interface Flight {
 }
 
 /** What a building is used for, if nobody lives there. */
-export type Use = 'fire' | 'parish' | 'barn'
+export type Use = 'fire' | 'parish' | 'barn' | 'club' | 'changing'
 
 /** What the walls and the floor are like. */
 export type Style = 'home' | 'attic' | 'cellar' | 'fire' | 'parish' | 'barn'
@@ -614,6 +614,36 @@ const PUBLIC: Record<Use, Draw> = {
         style: 'attic',
         roof: true,
         kinds: ['attic', 'attic', null],
+      },
+    ],
+  }),
+  club: () => ({
+    widths: [196, 120],
+    hall: 0,
+    plans: [
+      {
+        level: 0,
+        name: 'Vereinsraum',
+        style: 'parish',
+        kinds: ['clubroom', 'kitchen'],
+      },
+      {
+        level: 1,
+        name: 'Jugendraum und Büro',
+        style: 'parish',
+        kinds: ['youth', 'study'],
+      },
+    ],
+  }),
+  changing: () => ({
+    widths: [136, 100, 136, 112],
+    hall: 1,
+    plans: [
+      {
+        level: 0,
+        name: 'Umkleidekabinen',
+        style: 'home',
+        kinds: ['cabin', 'corridor', 'cabin', 'showers'],
       },
     ],
   }),

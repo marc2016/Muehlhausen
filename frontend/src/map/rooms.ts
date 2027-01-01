@@ -34,6 +34,11 @@ export type RoomKind =
   | 'briefing'
   | 'assembly'
   | 'youth'
+  // At the sports ground
+  | 'clubroom'
+  | 'cabin'
+  | 'corridor'
+  | 'showers'
   // In a barn
   | 'threshing'
   | 'stall'
@@ -131,6 +136,9 @@ export const SIZES = {
   hoses: [26, 9, 34],
   lectern: [13, 7, 25],
   urns: [34, 11, 28],
+  hook_bench: [42, 9, 36],
+  trophies: [28, 9, 40],
+  shower_row: [48, 14, 42],
   straw: [34, 13, 26],
   round_bale: [24, 12, 24],
   old_tractor: [48, 17, 36],
@@ -582,6 +590,42 @@ export const ROOMS: Record<RoomKind, RoomPlan> = {
     wall: ['whiteboard', 'drawings', 'bunting', 'string_lights', 'photos'],
     litter: ['ball', 'crisps', 'crayons', 'magazine'],
     rugs: ['round'],
+  },
+  clubroom: {
+    must: ['trophies', 'television'],
+    maybe: ['jukebox', 'plant', 'trophies'],
+    middle: [
+      [
+        ['stool', -50, 76],
+        ['bar', -56, 64],
+        ['stool', -28, 76],
+        ['chair', 16, 66],
+        ['table', 28, 69],
+        ['chair', 68, 66],
+      ],
+    ],
+    wall: ['pennants', 'jersey', 'photos', 'clock', 'medals'],
+    litter: ['ball', 'bag'],
+  },
+  cabin: {
+    must: ['hook_bench', 'hook_bench'],
+    maybe: ['basin'],
+    middle: [[['hook_bench', -21, 76]]],
+    wall: ['jersey', 'tactics', 'clock'],
+    litter: ['boots', 'ball', 'towel_floor', 'bag'],
+  },
+  corridor: {
+    must: ['basin'],
+    maybe: ['trophies', 'plant'],
+    wall: ['tactics', 'pennants', 'clock'],
+    litter: ['ball', 'boots'],
+  },
+  showers: {
+    must: ['shower_row', 'shower_row'],
+    maybe: ['towels'],
+    middle: [[['stool', 20, 72]]],
+    wall: ['towel'],
+    litter: ['towel_floor', 'puddle'],
   },
   threshing: {
     must: ['straw', 'sacks'],

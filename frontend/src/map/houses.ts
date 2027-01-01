@@ -908,6 +908,7 @@ export function barrier(
         'pipe_rail',
         'guard_rail',
         'site_fence',
+        'sports_fence',
       ].includes(kind)
         ? 'rgba(40,40,30,.25)'
         : '#2f2a20',

@@ -14,6 +14,7 @@ import build_map
 import estate
 import firehouse
 import school
+import sports
 from area import HEIGHT, VILLAGE, WIDTH
 from area_west import GROWN
 from signs import GARDEN, LOOSE, SIGNS, size_of
@@ -418,6 +419,13 @@ class MapTest(unittest.TestCase):
     def test_player_starts_on_a_pavement(self):
         start = self.map["world"]["start"]
         self.assertEqual(build_map.G["sidewalk"], self.map["ground"][start["y"], start["x"]])
+
+    def test_fence_of_the_sports_ground_stands_free(self):
+        world = self.map["whole"]["world"]
+        walls = unary_union([shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]) for b in world["buildings"]])
+        for line in map(LineString, sports.read()["fence"]):
+            self.assertLess(line.intersection(walls).length, 0.1)
+            self.assertEqual([], [t for t in world["things"] if t[0] in ("tree", "spruce", "bush") and line.distance(Point(t[1:3])) < 1])
 
     def test_no_trees_on_sports_grounds(self):
         pitch = self.map["ground"] == build_map.G["pitch"]

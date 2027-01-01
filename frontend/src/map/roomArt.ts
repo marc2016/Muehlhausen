@@ -516,6 +516,53 @@ const HUNG: Record<string, Hung> = {
         R(g, x - 7.5 + i * 4.2, y + 2 + j, 2.5, 1, c[1])
     }
   },
+  pennants(g, x, y) {
+    R(g, x - 12, y + 1, 24, 0.5, WOOD[0][0])
+    for (const [i, c] of ['#2f6b4a', '#d9483a', '#3f6fa8'].entries())
+      for (let j = 0; j < 10; j += 0.5) {
+        const half = 3 - j * 0.28
+        R(
+          g,
+          x - 8 + i * 8 - half,
+          y + 1.5 + j,
+          half * 2,
+          0.5,
+          j > 3 && j < 5 ? '#fff8ea' : c,
+        )
+      }
+  },
+  jersey(g, x, y, s) {
+    const [c, number] = hash(s, 71) < 0.5 ? ['#2f6b4a', 7] : ['#d9483a', 10]
+    R(g, x - 8, y, 16, 17, WOOD[0][0])
+    R(g, x - 7, y + 1, 14, 15, '#f4f2ea')
+    R(g, x - 6, y + 3, 12, 3.5, c as string)
+    R(g, x - 4, y + 3, 8, 11, c as string)
+    R(g, x - 1.5, y + 3, 3, 1, '#f4f2ea')
+    if (number === 7) {
+      R(g, x - 1.5, y + 7, 3, 1, '#fff')
+      R(g, x + 0.5, y + 7, 1, 5, '#fff')
+    } else {
+      R(g, x - 2, y + 7, 1, 5, '#fff')
+      R(g, x, y + 7, 2.5, 5, '#fff')
+      R(g, x + 0.75, y + 8, 1, 3, c as string)
+    }
+  },
+  tactics(g, x, y) {
+    R(g, x - 12, y, 24, 17, '#c9ced6')
+    R(g, x - 11, y + 1, 22, 15, '#4f9a5c')
+    R(g, x - 10, y + 2, 20, 0.5, '#fff')
+    R(g, x - 10, y + 14.5, 20, 0.5, '#fff')
+    R(g, x - 0.25, y + 2, 0.5, 13, '#fff')
+    for (const [a, b] of [
+      [-8, 8],
+      [-5, 5],
+      [-5, 11],
+      [-2, 8],
+    ]) {
+      disc(g, x + a, y + b, 1, 1, '#d9483a')
+      disc(g, x - a, y + b, 1, 1, '#ffd24a')
+    }
+  },
   medals(g, x, y) {
     board(g, x, y + 8, 18)
     for (const d of [-6, 1]) {
@@ -1349,8 +1396,8 @@ export const DRAWN = {
 
 /* Walls and floors */
 
-const WET = new Set(['bath', 'toilet'])
-const TILED = new Set(['kitchen', 'bath', 'toilet', 'utility', 'lockers'])
+const WET = new Set(['bath', 'toilet', 'cabin', 'corridor', 'showers'])
+const TILED = new Set(['kitchen', 'utility', 'lockers', ...WET])
 
 /** The back wall of a room. */
 export function paper(g: Ctx, house: Interior, { x, w, kind, seed }: Room) {

@@ -56,8 +56,8 @@ test('nothing in the shop stands in something else or in a wall', () => {
 
 test('every shelf can be reached, and nobody gets behind the counter', () => {
   expect(new Set(reached.map(([x, y]) => shop.reach(x, y)))).toEqual(
-    // The hut at the lake, the stall of the farm, the pub, the restaurant, the pizzeria and
-    // the stalls of the feasts are not in the shop.
+    // The hut at the lake, the stall of the farm, the pub, the restaurant, the pizzeria,
+    // the stalls of the feasts and those at the sports ground are not in the shop.
     new Set([
       null,
       ...Object.keys(SHELVES).filter(
@@ -68,6 +68,7 @@ test('every shelf can be reached, and nobody gets behind the counter', () => {
             'pub',
             'taverna',
             'pizza',
+            'tickets',
             ...Object.keys(STALLS),
           ].includes(name),
       ),

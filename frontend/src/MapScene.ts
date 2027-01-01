@@ -291,6 +291,9 @@ const INSIDE = {
   fire: 'In der Feuerwache: unten das Löschfahrzeug und die Spinde, oben der Schulungsraum. An der Stange geht es schnell wieder hinunter.',
   parish:
     'Im Philipp-Nicolai-Haus: unten der Saal, oben die Jugendräume. Treppen: einfach hineinlaufen.',
+  club: 'Im Sportheim: unten der Vereinsraum mit den Pokalen, oben Jugendraum und Büro. Bratwurst und Getränke gibt es draußen am Kiosk.',
+  changing:
+    'In den Umkleidekabinen: links und rechts die Kabinen für Heim und Gast, ganz rechts die Duschen.',
   barn: 'In der Scheune: Die Leiter in der Rückwand führt auf den Heuboden, einfach hineinlaufen.',
 }
 /** From so many units away the saw of somebody else is heard. */
@@ -1337,6 +1340,7 @@ export class MapScene extends Scene {
       this.play.browsing &&
       !this.play.ordering &&
       !this.atCocoaHut &&
+      !this.atSports &&
       !this.atPizzeria &&
       !this.atStall &&
       !this.atFeast
@@ -3225,6 +3229,13 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.play.browse(this.play.browsing ? null : 'lake'),
       })
+    const sports = this.atSports
+    if (sports && free() !== 'B')
+      list.push({
+        label: sports === 'tickets' ? 'Karte kaufen' : 'Kaufen',
+        button: free(),
+        run: () => this.play.browse(this.play.browsing ? null : sports),
+      })
     if (this.atStall && free() !== 'B')
       list.push({
         label: 'Verkaufen',
@@ -4219,6 +4230,16 @@ export class MapScene extends Scene {
   /** Does the player stand at the counter of the hut that sells hot cocoa? */
   private get atCocoaHut() {
     return this.before(this.map.cocoaHut, 2.6)
+  }
+
+  /** The shelf at which the player stands on the sports ground. */
+  private get atSports() {
+    const { map } = this
+    return this.before(map.sportsCounter('sports_kiosk'), 2.2)
+      ? 'kiosk'
+      : this.before(map.sportsCounter('sports_booth'), 2)
+        ? 'tickets'
+        : null
   }
 
   /** Shows the way to a feast. */

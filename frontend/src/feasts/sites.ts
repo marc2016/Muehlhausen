@@ -29,12 +29,12 @@ export interface Piece {
 
 type Row = readonly [kind: PieceKind, x: number, y: number, wide?: number]
 
-// The west of the yard stays free, as the fire engine leaves that way.
+// The west of the yard stays free, as the fire engine leaves that way, and the fence
+// of the sports ground bounds it in the east.
 const FIRE_STATION: Row[] = [
   ['grill', 156, 656.5],
   ['drinks', 163.4, 656.5],
   ['table', 156, 661.5],
-  ['table', 156, 665.6],
   ['lights', 156, 659, 8.5],
 ]
 const FAIRGROUND: Row[] = [
@@ -51,10 +51,10 @@ const FAIRGROUND: Row[] = [
   ['banner', 297, 665, 9],
 ]
 const LAYOUTS: Record<FeastName, readonly Row[]> = {
-  knut: [...FIRE_STATION, ['fire', 165.8, 664.6]],
-  easterFire: [...FIRE_STATION, ['fire', 165.8, 664.6]],
+  knut: [...FIRE_STATION, ['table', 156, 665.6], ['fire', 165, 666]],
+  easterFire: [...FIRE_STATION, ['table', 156, 665.6], ['fire', 165, 666]],
   may: [...FAIRGROUND, ['maypole', 343, 666]],
-  barbecue: [...FIRE_STATION, ['castle', 166, 666]],
+  barbecue: [...FIRE_STATION, ['table', 170.3, 668.2], ['castle', 163, 666]],
   summer: [...FAIRGROUND, ['castle', 344.5, 667]],
   christmas: [
     ['drinks', 845.4, 818.6],

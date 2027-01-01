@@ -1,0 +1,23 @@
+{
+  "about": "The sports ground with its fence, changing rooms and clubhouse. The corners of the fence and which building is what come from Marc's points 25 to 31 on the village map; masts, paving and plan were read from the aerial image, fronts, kiosk and booth are invented. Metres of the map; buildings by their number in world.json.",
+  "buildings": {
+    "133": {"at": [205, 649], "door": []},
+    "336": {"at": [174, 645], "look": "club", "door": [4]},
+    "337": {"at": [176, 633], "door": []}
+  },
+  "annexe": {"x": 200, "y": 652, "w": 5, "h": 6, "form": "halle", "roof": "grau", "wall": "rot", "floors": 1, "shape": "flat", "ridge": "side", "look": "changing", "door": [2.5]},
+  "fence": [
+    [[181.8, 664.2], [167.4, 664.7], [185.3, 542.9], [355.1, 547.4], [358.9, 655.1], [262, 657.2], [234, 661.4]],
+    [[205, 662.8], [193.8, 663.4]]
+  ],
+  "paving": [[183, 629], [204, 629], [204, 638], [200.5, 641], [200.5, 651], [205, 651], [205, 661.5], [194.4, 661.5], [194.4, 668], [181.5, 668], [181.5, 660], [183, 660]],
+  "clear": [[181, 624, 205, 668], [200, 646, 206, 668], [172, 660, 183, 667], [230, 556, 266, 559.5]],
+  "keep": ["street_lamp", "street_sign", "drain"],
+  "things": [
+    ["sports_kiosk", 184.9, 643], ["sports_booth", 183.7, 664.6], ["sports_sign", 197.4, 662.4],
+    ["beer_table", 197.4, 645.4], ["beer_table", 197.4, 649.4], ["bin", 183.9, 646.4],
+    ["floodlight", 193.9, 555], ["floodlight", 248, 555], ["floodlight", 303.7, 554.5],
+    ["floodlight", 194.4, 639], ["floodlight", 248.7, 629.9], ["floodlight", 304.7, 629.9],
+    ["dugout", 234, 557.4], ["dugout", 262, 557.3]
+  ]
+}

@@ -109,3 +109,6 @@ The stations are drawn by hand in `source/station.json` and
 `firehouse.py` gives the fire station its look and lays its paved yard from `source/firehouse.json`. The yard is a ground
 of its own, `forecourt`, which also lies in the garage, as that is seen through the gate. The west of the yard is the way
 out for the fire engine; feasts use the east.
+
+`sports.py` fences the sports ground and gives its buildings their use from `source/sports.json`. It comes last and
+appends the porch of the changing rooms, so that every other building keeps its number.
