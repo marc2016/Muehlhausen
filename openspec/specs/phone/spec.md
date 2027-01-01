@@ -126,3 +126,12 @@ At a computer the tasks, the chat, the tents, the sound, the notes, the admin me
 
 - **WHEN** a player presses M
 - **THEN** the button of the phone says for a moment what is chosen now
+
+### Requirement: An app shows the weather
+
+The phone SHALL have an app "Wetter" with the weather and the temperature now, when rain or snow next begins or ends, the next eight hours and the next four days. At a computer the key U SHALL open it.
+
+#### Scenario: Look at the next days
+
+- **WHEN** a player opens "Wetter"
+- **THEN** each of the next four days stands there with its weather, its lowest and its highest temperature
