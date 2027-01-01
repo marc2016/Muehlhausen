@@ -36,11 +36,18 @@ On foot and outside, the key G, a button on the screen and L1 on the controller 
 - **THEN** the light goes out
 
 ### Requirement: Torch
-The torch SHALL light the way in the dark when it is on, also while another device is in hand.
+
+The torch SHALL light the way in the dark when it is on, also while another device is in hand. With the torch in hand its beam SHALL begin at the lens, whichever way the figure looks and however tall it is.
 
 #### Scenario: Fish at night
+
 - **WHEN** the player switches the torch on and takes the fishing rod in hand
 - **THEN** the light stays on
+
+#### Scenario: Look around with the torch
+
+- **WHEN** the player turns to any of the four sides with the shining torch in hand
+- **THEN** the beam comes out of the torch and points to that side
 
 ### Requirement: Binoculars
 With the binoculars the player SHALL look around further away with the keys for walking or the joystick, while the figure stands still.
