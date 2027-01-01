@@ -431,7 +431,13 @@ class MapTest(unittest.TestCase):
     def test_the_mine_cart_stands_beside_the_tree_on_the_island(self):
         world = self.map["world"]
         (cart,) = [t for t in world["things"] if t[0] == "mine_cart"]
-        self.assertTrue(any(t[0] == "tree" and math.dist(t[1:3], cart[1:3]) < 8 for t in world["things"]))
+        (island,) = world["islands"]
+        (x0, y0, x1, y1), (north, south) = island["box"], island["passage"]
+        on = [t for t in world["things"] if x0 < t[1] < x1 and y0 < t[2] < y1]
+        self.assertEqual([t[0] for t in on], ["tree", "mine_cart"])
+        # The passage leads between them.
+        self.assertLess(on[0][2], north)
+        self.assertGreater(cart[2], south)
         self.assertFalse(any(LineString(line).distance(Point(cart[1:3])) < 3 for _, line in world["barriers"]))
 
     def test_muehlenbach_is_a_stream_with_old_willows(self):
