@@ -275,6 +275,23 @@ test('hangs a star on each street lamp at Christmas', () => {
   expect(allLamps(map)).toHaveLength(3)
 })
 
+test('changes a poster only while nobody sees it', () => {
+  const lamps: [string, number, number][] = []
+  for (let x = 1; x < 31; x += 0.5) lamps.push(['street_lamp', x, 27])
+  const map = meadow({ things: lamps }),
+    [, x, y] = lamps.find(([, a, b]) => map.posterAt(a, b))!,
+    before = map.posterAt(x, y)
+  expect(map.posterNear((x + 1) * M, (y + 1) * M)?.name).toBe(before)
+  expect(map.posterNear((x + 5) * M, (y + 1) * M)).toBeUndefined()
+  map.turnPosters(1, () => true)
+  expect(map.posterAt(x, y)).toBe(before)
+  map.turnPosters(1, () => false)
+  const after = map.posterAt(x, y)
+  expect(after).not.toBe(before)
+  map.turnPosters(1, () => false)
+  expect(map.posterAt(x, y)).toBe(after)
+})
+
 test('shows no light of a house that another one hides', () => {
   const alone = meadow({ buildings: [home()] }),
     behind = meadow({
