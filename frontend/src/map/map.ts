@@ -2708,15 +2708,16 @@ export class GameMap {
       .get(Math.floor(y / M) * this.W + Math.floor(x / M))
       ?.some((rail) => distanceTo(rail, x, y) < THICK)
   }
+  /** Is there a table or the like in summer? Its room stays its own while it is put away. */
+  tabled(x: number, y: number) {
+    return this.outdoors.summer.has(
+      Math.floor(y / M) * this.W + Math.floor(x / M),
+    )
+  }
   /** Does a house, a fence or another thing of the map stand at this place? */
   built(x: number, y: number) {
     const key = Math.floor(y / M) * this.W + Math.floor(x / M)
-    return (
-      this.solids.has(key) ||
-      // The room of a table stays its own while it is put away.
-      this.outdoors.summer.has(key) ||
-      this.atPost(x, y)
-    )
+    return this.solids.has(key) || this.tabled(x, y) || this.atPost(x, y)
   }
   /** Tells for places in a part of the map whether they are on the railway. */
   /** Is this place on the railway? For single places, quicker than `railsNear`. */

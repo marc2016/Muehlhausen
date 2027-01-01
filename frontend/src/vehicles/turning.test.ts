@@ -25,6 +25,7 @@ function meadow() {
       edge: () => Infinity,
       openWater: () => false,
       height: () => 0,
+      tabled: () => false,
       ice: () => false,
       depthAt: (_: number, y: number) => y,
     } as unknown as GameMap,
