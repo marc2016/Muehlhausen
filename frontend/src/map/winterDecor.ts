@@ -3,6 +3,7 @@ import { habitat } from './flora'
 import { doorsOf } from './houses'
 import type { Building, GameMap, Thing } from './map'
 import * as art from './winterArt'
+import { beachChairs } from './stowed'
 import { snowman } from '../marks/look'
 
 // What the village puts up at Christmas and through the winter, and where.
@@ -160,6 +161,11 @@ export const DECORATIONS: Record<string, Decoration> = {
   // In front of shops nutcrackers stand there until Epiphany.
   shop_tub: { when: 'after', draw: () => art.tub() },
   tit_feeder: { when: 'winter', draw: () => art.birds(), solid: [3, 3] },
+  beach_chairs: {
+    when: 'winter',
+    draw: (season) => beachChairs(season === 'winter'),
+    solid: [32, 18],
+  },
 }
 
 /** Is it time for this now? Things of the whole year are not asked for. */
@@ -167,6 +173,8 @@ export const inTime = (
   kind: string,
   { season, advent }: { season: SeasonName; advent: boolean },
 ): boolean => {
+  // In winter they stand together as `beach_chairs`.
+  if (kind === 'beach_chair') return !wintry(season)
   const when = DECORATIONS[kind]?.when
   return (
     !when ||
@@ -233,6 +241,8 @@ const BY_HAND: Thing[] = [
   ['log_seat_red', 663.6, 613],
   ['log_torch', 651.5, 611.5],
   ['log_torch', 667, 611.5],
+  // Beside the hut at the lake
+  ['beach_chairs', 1612.5, 1527.4],
 ]
 /** Streets from north to south over which lights hang, each at its middle. */
 const ARCHES: [x: number, y: number][] = [

@@ -35,7 +35,7 @@ const world = JSON.parse(
       ?.thing
 
 test('each kind is found in Mühlhausen and in Uelzen, and the same each time', () => {
-  const once = ['christmas_pyramid', 'crib', 'crib_sheep']
+  const once = ['christmas_pyramid', 'crib', 'crib_sheep', 'beach_chairs']
   for (const kind of Object.keys(DECORATIONS)) {
     const places = all.filter(([name]) => name === kind)
     expect(places.length, kind).toBeGreaterThan(0)
