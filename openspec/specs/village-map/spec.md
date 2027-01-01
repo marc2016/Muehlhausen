@@ -179,11 +179,15 @@ Streams SHALL show shallow and deep water, natural banks and a current that move
 - **THEN** light drifts downstream over a bed with stones, between banks with plants
 
 ### Requirement: Bridges have sides
-Where a path or street crosses a stream with room on both sides, the bridge SHALL have a handrail or a wall on each side and stay passable.
+Where a path or street crosses a stream with room on both sides, the bridge SHALL have a handrail or a wall on each side and stay passable. A wall SHALL stand right beside the street, or beside its pavement, and reach over both banks.
 
 #### Scenario: Cross a footbridge
 - **WHEN** a player walks along a path over the Mühlbach
 - **THEN** the player gets across between two handrails
+
+#### Scenario: Look at the bridge at the Mühlhausener Hellweg
+- **WHEN** a player stands where the stream passes below the way
+- **THEN** a wall closes the way on both sides, and no water shows between wall and way
 
 ### Requirement: Bridges can be crossed
 Every way that crosses a stream SHALL be passable on foot in both directions. Its sides and the water beside it SHALL still stop the character.
@@ -445,11 +449,11 @@ The map SHALL have a railway track that leaves the main line, leads around the v
 - **THEN** the track is drawn as a closed loop around the village
 
 ### Requirement: A second station stands in the north
-Beside the Heerener Straße north of the village the map SHALL have the station Mühlhausen Nord with one platform, a building that bears its name, a square and a car park. It SHALL be a place on the maps to which one can navigate.
+Beside the Heerener Straße north of the village the map SHALL have the station Mühlhausen Nord with a platform at each of its two tracks, a building that bears its name, a square and a car park. Both platforms SHALL be reachable on foot. It SHALL be a place on the maps to which one can navigate.
 
 #### Scenario: Walk to the station
 - **WHEN** the player walks from the Heerener Straße to the station
-- **THEN** they can step onto the platform
+- **THEN** they can step onto either platform
 
 ### Requirement: Pipes stand in their stream
 Where a stream leads into or comes out of a pipe, a wall SHALL stand across the end of the water, with the opening of the pipe towards the water and wings along both banks. The water SHALL NOT show behind the wall, and no footpath SHALL end at the wall or be narrowed by it.
@@ -616,6 +620,29 @@ Beside the level crossing of the Twiete the map SHALL have the station Uelzen wi
 - **WHEN** a player chooses "Bahnhof Uelzen" on the map
 - **THEN** the way leads to its square
 
+### Requirement: Uelzen has its farms and its playground
+
+The two farms in the middle of Uelzen SHALL have barns around a yard where the aerial images show them. The playground north of the Uelzener Hellweg SHALL have play equipment on its patches of sand. Houses in Uelzen SHALL have solar panels where the aerial images show them, and nothing in Mühlhausen SHALL move.
+
+#### Scenario: Visit the farm at the Twiete
+
+- **WHEN** a player walks up the Twiete to the Uelzener Dorfstraße
+- **THEN** brick barns stand around a sandy yard, and cows graze on the pasture beside it
+
+#### Scenario: Visit the playground
+
+- **WHEN** a player comes to the green north of the Uelzener Hellweg
+- **THEN** a climbing tower, a slide, swings, a seesaw and a roundabout stand there on sand
+
+### Requirement: A power line passes Uelzen
+
+West of Uelzen, masts of steel SHALL stand where the aerial images show them, with cables from one to the next. The cables SHALL pass above everything that stands on the ground, and the line SHALL end in the substation in the south.
+
+#### Scenario: Walk below the cables
+
+- **WHEN** a player walks along the railway west of Uelzen
+- **THEN** they pass below cables that hang from mast to mast
+
 ### Requirement: Halls that the map data lack stand in the village
 
 Large halls and barns that the aerial images show and OpenStreetMap lacks SHALL stand at their real place with the colour of their roof. They SHALL be added without moving or renumbering any other building. Buildings that are gone on the aerial images SHALL stay out.
@@ -629,3 +656,25 @@ Large halls and barns that the aerial images show and OpenStreetMap lacks SHALL 
 
 - **WHEN** a player loads a game that was saved before the halls were built
 - **THEN** every house has the look and the number that it had
+
+### Requirement: A large railway loop joins all stations
+
+The line to Hamm SHALL be connected to the main line in the west of Uelzen and to the station Mühlhausen Nord in the north, so that two tracks lead in a closed loop by way of Mühlhausen, Uelzen and Mühlhausen Nord. No building SHALL stand in its way, and it SHALL stay within the map. The main line and the line to Hamm SHALL also lead out of the map.
+
+#### Scenario: Look at the map
+- **WHEN** the player opens the map of the village
+- **THEN** the tracks are drawn as a closed loop around both villages
+
+### Requirement: Cabinets and letterboxes leave the pavement free
+Grey cabinets and letterboxes SHALL stand beside the pavement, not on it.
+
+#### Scenario: Walk along the Heerener Straße
+- **WHEN** a player walks along the pavement past a cabinet
+- **THEN** the whole width of the pavement is free
+
+### Requirement: The island at the Bruchstraße has a tree and a mine cart
+On the island where the Bruchstraße meets the Heerener Straße there SHALL be a tree and a mine cart as a memorial, and no fence.
+
+#### Scenario: Come to the junction
+- **WHEN** a player reaches the island
+- **THEN** the tree and, south of it, the mine cart are to be seen

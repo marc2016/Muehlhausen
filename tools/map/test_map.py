@@ -62,7 +62,7 @@ class MapTest(unittest.TestCase):
         place = next(p for p in world["places"] if p["name"] == "Bahnhof Uelzen")
         for line in map(LineString, world["rails"][:2]):
             self.assertLess(line.distance(Point(place["x"], place["y"])), 30)
-        self.assertEqual(5, len(world["platforms"]))
+        self.assertEqual(6, len(world["platforms"]))
 
     def test_photographed_houses_in_uelzen_have_their_real_look(self):
         world = self.map["whole"]["world"]
@@ -75,12 +75,57 @@ class MapTest(unittest.TestCase):
         for kind, line in seen["barriers"]:
             self.assertIn([kind, line], world["barriers"])
 
-    def test_the_line_to_hamm_leads_from_rim_to_rim(self):
+    def test_farms_and_playground_of_uelzen_follow_the_aerial_images(self):
         world = self.map["whole"]["world"]
-        self.assertEqual(2, len(world["branch"]))
-        for line in (LineString(world["rails"][n]) for n in world["branch"]):
-            ends = [line.coords[0], line.coords[-1]]
-            self.assertEqual([True, True], [x < -GROWN or y < 0 for x, y in ends])
+        plan = build_map.json.loads((build_map.HERE / "source" / "west" / "village.json").read_text())
+        for barn in plan["buildings"]:
+            x, y = barn.pop("at")
+            [found] = [b for b in world["buildings"] if (b["x"], b["y"]) == (x, y)]
+            self.assertEqual(barn, {k: found.get(k) for k in barn})
+        for thing in plan["things"]:
+            self.assertIn(thing, world["things"])
+        for animal in plan["animals"]:
+            self.assertIn(animal, world["animals"])
+        self.assertGreater(sum("solar" in b for b in world["buildings"] if b["x"] < 0), 90)
+
+    def test_power_lines_hang_on_their_masts(self):
+        world = self.map["whole"]["world"]
+        masts = [t[1:3] for t in world["things"] if t[0] == "power_mast"]
+        self.assertEqual(sorted(masts), sorted([x, y] for line in world["power"] for x, y, mast in line if mast))
+        for x, y in masts:
+            self.assertEqual([], [b for b in world["buildings"] if b["x"] <= x <= b["x"] + b["w"] and b["y"] <= y <= b["y"] + b["h"]])
+
+    def test_trains_from_outside_go_from_rim_to_rim(self):
+        world = self.map["whole"]["world"]
+        rails = shapely.union_all([LineString(line) for line in world["rails"]]).buffer(0.1)
+        self.assertEqual(2, len(world["through"]))
+        for way in world["through"]:
+            self.assertEqual({True}, {y < 0 or x > WIDTH for x, y in (way[0], way[-1])})
+            self.assertTrue(rails.contains(LineString(way)))
+
+    def test_loops_are_free_and_lead_back(self):
+        world = self.map["whole"]["world"]
+        rails = shapely.union_all([LineString(line) for line in world["rails"]]).buffer(0.1)
+        houses = [shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]) for b in world["buildings"]]
+        stops = []
+        for loop in world["loops"]:
+            line = LineString(loop + loop[:1])
+            self.assertTrue(line.is_simple)
+            self.assertTrue(rails.contains(line))
+            left, top, right, bottom = line.bounds
+            self.assertTrue(left > -GROWN + 5 and top > 5 and right < WIDTH - 5 and bottom < HEIGHT - 5)
+            self.assertGreater(min(line.distance(h) for h in houses), 3)
+            stops.append([n for n, (x0, y0, x1, y1, *_) in enumerate(world["platforms"]) if line.distance(Point((x0 + x1) / 2, (y0 + y1) / 2)) < 0.3])
+            # Bends are soft enough for long wagons.
+            round_ = loop + loop[:2]
+            for a, b, c in zip(round_, round_[1:], round_[2:]):
+                turn = math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0])
+                self.assertLess(abs((turn + math.pi) % math.tau - math.pi), math.radians(6), b)
+        # The small one stops in Mühlhausen and in the north, the large ones in Uelzen too.
+        self.assertEqual([2, 3, 3], [len(s) for s in stops])
+        self.assertEqual(set(range(6)), {n for s in stops for n in s})
+        new = shapely.union_all([LineString(line) for line in world["loops"][1:]])
+        self.assertEqual([], [t for t in world["things"] if new.distance(Point(t[1:3])) < 3])
 
     def test_halls_from_the_aerial_images_stand(self):
         whole, home = self.map["whole"]["world"], self.map["world"]
@@ -133,6 +178,8 @@ class MapTest(unittest.TestCase):
         for kind, line in self.map["world"]["barriers"]:
             if kind in ("boards", "tape", "site_fence"):
                 continue  # They are there to close a street.
+            if kind == "parapet":
+                continue  # Closer than a square metre can tell; test_bridges_have_two_sides_beside_the_way measures them.
             for a, b in zip(line, line[1:]):
                 for t in np.linspace(0, 1, 9):
                     x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
@@ -327,6 +374,39 @@ class MapTest(unittest.TestCase):
             self.assertFalse(rail.intersects(ways), rail.wkt)
             self.assertTrue(any(line.distance(rail) < 1.5 for line, _ in build_map.streams()), rail.wkt)
 
+    def test_walls_of_bridges_stand_right_beside_the_street(self):
+        edges, walks = self.map["edges"], self.map["slabs"]
+        walls = [LineString(line) for kind, line in self.map["world"]["barriers"] if kind == "parapet"]
+        self.assertGreater(len(walls), 5)
+        for wall in walls:
+            x, y = wall.centroid.coords[0]
+            street = min(edges[int(y), int(x), 1], walks[int(y), int(x)])
+            self.assertLess((int(street) - 128) / 20, 1.5, wall.wkt)
+
+    def test_gates_stand_clear_of_the_rails(self):
+        world = self.map["world"]
+        rails = [LineString(t) for t in world["rails"]]
+        for x, y, way, long, *_ in world["gates"]:
+            picture = LineString([(x, y), (x, y - 5.5)])
+            self.assertGreater(min(r.distance(picture) for r in rails), 1.4, (x, y))
+            if way == 2:
+                arm = LineString([(x, y), (x, y + long - 2)])
+                self.assertGreater(min(r.distance(arm) for r in rails), 2.5, (x, y))
+
+    def test_boxes_leave_the_pavement_free(self):
+        edges, walks = self.map["edges"], self.map["slabs"]
+        boxes = [t for t in self.map["world"]["things"] if t[0] in ("cabinet", "letterbox")]
+        self.assertGreater(len(boxes), 15)
+        for kind, x, y in boxes:
+            ways = min(edges[int(y - 0.3), int(x), 1:].min(), walks[int(y - 0.3), int(x)])
+            self.assertGreaterEqual(ways, 128, (kind, x, y))
+
+    def test_the_mine_cart_stands_beside_the_tree_on_the_island(self):
+        world = self.map["world"]
+        (cart,) = [t for t in world["things"] if t[0] == "mine_cart"]
+        self.assertTrue(any(t[0] == "tree" and math.dist(t[1:3], cart[1:3]) < 8 for t in world["things"]))
+        self.assertFalse(any(LineString(line).distance(Point(cart[1:3])) < 3 for _, line in world["barriers"]))
+
     def test_muehlenbach_is_a_stream_with_old_willows(self):
         brook = unary_union([line for line, half in build_map.streams() if half > 1.5])
         self.assertGreater(brook.length, 1000)
@@ -486,23 +566,13 @@ class MapTest(unittest.TestCase):
                 if t[0] in ("reeds", "willow"):
                     self.assertFalse(x - 8 < t[1] < x + w + 8 and y - 8 < t[2] < y + h + 8, t)
 
-    def test_railway_loop_is_free_and_leads_back(self):
+    def test_new_tracks_are_free(self):
         world = self.map["world"]
-        loop = LineString(world["loop"] + world["loop"][:1])
-        self.assertTrue(loop.is_simple)
-        self.assertLess(loop.distance(Point(world["rails"][0][9])), 0.1)
-        for b in world["buildings"]:
-            self.assertGreater(loop.distance(shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"])), 3, b)
-        new = LineString(world["rails"][2])
-        for t in world["things"]:
-            self.assertGreater(new.distance(Point(t[1:3])), 3.5, t)
-        for kind, line in world["barriers"]:
-            self.assertGreater(new.distance(LineString(line)), 3, kind)
-        # Bends are soft enough for long wagons.
-        points = world["loop"]
-        for a, b, c in zip(points, points[1:], points[2:]):
-            turn = math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0])
-            self.assertLess(abs((turn + math.pi) % math.tau - math.pi), math.radians(6), b)
+        for line in map(LineString, world["rails"][2:5]):
+            for t in world["things"]:
+                self.assertGreater(line.distance(Point(t[1:3])), 3.5, t)
+            for kind, fence in world["barriers"]:
+                self.assertGreater(line.distance(LineString(fence)), 3, kind)
 
     def test_stations_can_be_reached_on_foot_and_by_car(self):
         for name in build_map.STATIONS:

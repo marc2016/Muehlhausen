@@ -43,7 +43,7 @@ const trains = (of = world) => new Trains({ world: of } as GameMap),
   always = () => true
 /** The first train to the east, when its front is so many metres along. */
 const START = PERIOD * 100,
-  east = (metres: number) => START + (metres * M) / 170
+  east = (metres: number) => START + 88 + (metres * M) / 170
 
 /** Small loop, large loop, large loop the other way, as in the timetable. */
 const LOOPS = [0, 1, 2]
@@ -93,7 +93,7 @@ test('a steam train comes now and then, each way', () => {
     puffs += t.puffs.length
     for (const { key, train } of t.running)
       if (train.wagons === STEAM) {
-        seen.add(key)
+        seen.add(key.split(',')[0])
         let clouds = 0
         t.smoke(
           { x: -1e6, y: -1e6, w: 2e6, h: 2e6 } as never,
@@ -443,6 +443,12 @@ test('the board counts down to the trains that leave', () => {
       'Uelzen',
     ])
     expect(to('Uelzen')).toEqual(['Mühlhausen', 'Mühlhausen Nord'])
+    // From one station to the next nobody waits much longer than half a period.
+    const north = t
+        .departures('Mühlhausen')
+        .filter((d) => d.to === 'Mühlhausen Nord'),
+      apart = north[1].seconds - north[0].seconds
+    expect(Math.max(apart, PERIOD - apart)).toBeLessThan(150)
     for (const name of Object.keys(PLATFORMS))
       for (const { seconds } of t.departures(name)) {
         expect(seconds).toBeGreaterThan(0)

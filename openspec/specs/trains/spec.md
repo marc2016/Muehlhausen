@@ -53,7 +53,7 @@ In the dark a train SHALL have headlights in front, and the coaches of the passe
 - **THEN** its headlights light the track ahead
 
 ### Requirement: The regional train stops at the station
-The regional train SHALL stop beside the platform of its track in both directions, wait there for some seconds and go on. Freight trains SHALL pass through without stopping. All players SHALL see a train at the same place also while it stops.
+Regional trains SHALL stop beside the platform of their track at every station on their way, wait there for some seconds and go on. Other trains SHALL pass through without stopping. All players SHALL see a train at the same place also while it stops.
 
 #### Scenario: Wait on the platform
 - **WHEN** a player waits on a platform for four minutes
@@ -75,15 +75,15 @@ The level crossing at the Mühlhausener Hellweg SHALL have a gate on each side, 
 - **THEN** the gates are open until it is about to go on
 
 ### Requirement: A train runs round the village
-A regional train SHALL always be on its way on the loop around the village, SHALL stop at both stations and SHALL be back at the same place after one period of the timetable. On the part that the loop shares with the main line it SHALL keep far away from the other trains.
+A regional train SHALL always be on its way on the small loop around Mühlhausen, and one in each direction on the large loop by way of Uelzen and Mühlhausen Nord. Each SHALL be back at the same place after one period of the timetable and SHALL never leave the map.
 
 #### Scenario: Wait at the station in the north
-- **WHEN** a player waits on the platform of the station Mühlhausen Nord for four minutes
-- **THEN** the train has come from the west, stood beside the platform and gone on to the east
+- **WHEN** a player waits at the station Mühlhausen Nord for four minutes
+- **THEN** trains to Mühlhausen and to Uelzen have stood at the platforms
 
 #### Scenario: Shared track
-- **WHEN** the train of the loop runs on the main line
-- **THEN** no other train on the same track is within 200 metres
+- **WHEN** two trains of the loops use the same track
+- **THEN** more than half a minute lies between them
 
 ### Requirement: Gates close the crossings of the loop
 Where the loop crosses an asphalt street there SHALL be gates, which close before the train comes and open once it has passed.
@@ -104,11 +104,15 @@ Whether a vehicle has to get out of the way of a train, and whether a gate has t
 - **THEN** the gates close in time and the car is moved off the track as before
 
 ### Requirement: Players ride the train of the loop
-While the train of the loop stands at a station, a player on its platform SHALL be able to get in, SHALL then move along with the train, and SHALL be able to get off onto the platform at every stop. While the train moves nobody SHALL be able to get off.
+While a regional train stands at a station, a player on its platform SHALL be able to get in, SHALL then move along with the train, and SHALL be able to get off onto the platform at every stop or stay for as many rounds as they like. While the train moves nobody SHALL be able to get off.
 
 #### Scenario: Ride to the other station
-- **WHEN** a player gets in at the station Mühlhausen and gets off at the next stop
+- **WHEN** a player gets in at the station Mühlhausen and gets off at the next stop of the small loop
 - **THEN** the character stands on the platform of the station Mühlhausen Nord
+
+#### Scenario: Ride in a circle
+- **WHEN** a player gets in at the station Mühlhausen and stays in the train
+- **THEN** the train stops in Uelzen and in Mühlhausen Nord and comes back to Mühlhausen, and never leaves the map
 
 #### Scenario: On the way
 - **WHEN** the train moves
@@ -118,15 +122,6 @@ While the train of the loop stands at a station, a player on its platform SHALL 
 - **WHEN** a player reloads the page during the ride
 - **THEN** the character stands on the platform where they got in
 
-### Requirement: Trains that leave the village take nobody along
-
-At a regional train that leaves the map without another stop the game SHALL tell the player so, and when the next train that takes people along leaves.
-
-#### Scenario: Wrong train
-
-- **WHEN** a player wants to get into a regional train at the last station before it leaves the map
-- **THEN** the character stays on the platform and the game names the time until the next train that takes them along
-
 ### Requirement: Riders are seen in the train
 Other players SHALL NOT see the figure of somebody who rides the train, but SHALL see their name move along with it.
 
@@ -135,19 +130,46 @@ Other players SHALL NOT see the figure of somebody who rides the train, but SHAL
 - **THEN** their name is above the train and no figure stands on its roof
 
 ### Requirement: Regional trains connect Mühlhausen and Uelzen
-
-The regional trains of the main line SHALL stop at the stations Mühlhausen and Uelzen and SHALL take players along from one to the other. At the last station before such a train leaves the map, players SHALL get off by themselves.
+Regional trains of the large loop SHALL take players along between Mühlhausen, Uelzen and Mühlhausen Nord in both directions.
 
 #### Scenario: Ride to Uelzen
-
-- **WHEN** a player gets into a train to Uelzen at the station Mühlhausen
-- **THEN** the character stands on the platform in Uelzen once the train has stopped there
+- **WHEN** a player gets into a train to Uelzen at the station Mühlhausen and gets off at the next stop
+- **THEN** the character stands on the platform in Uelzen
 
 ### Requirement: Trains run on the line to Hamm
-
-Passenger and freight trains SHALL run in both directions on the line that passes Uelzen in the west. Where streets cross it there SHALL be gates, which close before a train comes.
+Regional and freight trains SHALL run in both directions on the line that passes Uelzen in the west. Where streets cross it there SHALL be gates, which close before a train comes.
 
 #### Scenario: Wait at the crossing
-
 - **WHEN** a train is about to cross a street on this line
 - **THEN** both gates are down before it is there
+
+### Requirement: Trains from outside pass through
+
+Freight trains SHALL come in from outside the map, pass through without stopping and leave the map again, in both directions on the main line and on the line to Hamm.
+
+#### Scenario: Wait beside the main line
+- **WHEN** a player waits beside the main line for four minutes
+- **THEN** a train from outside has passed in each direction
+
+### Requirement: A steam train passes now and then
+
+About every eight minutes a steam train SHALL pass on the main line in place of a freight train. Smoke SHALL rise from its chimney, its strokes and its own whistle SHALL be heard, and its coaches SHALL be lit at night.
+
+#### Scenario: Steam train passes
+- **WHEN** the steam train goes by
+- **THEN** its smoke stays behind it, rises and fades
+
+### Requirement: Trains keep their distance
+
+Wherever tracks meet, cross or are shared, at least half a minute SHALL lie between two trains.
+
+#### Scenario: Where the loops join the main line
+- **WHEN** a train has passed the switch
+- **THEN** the next train reaches it more than half a minute later
+
+### Requirement: Gates stand beside the rails
+Every gate of a level crossing SHALL stand clear of the rails, also as it is drawn, and a gate over both lanes SHALL reach from one edge of the street to the other.
+
+#### Scenario: A street crosses at an angle
+- **WHEN** a player looks at a crossing where the street meets the railway at an angle
+- **THEN** both closed gates lie across the street, and neither covers the rails

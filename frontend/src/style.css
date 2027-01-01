@@ -1374,6 +1374,26 @@ body:has(.play-ask:not([hidden])) .notice {
   margin-top: 12px;
 }
 
+.notes-picture canvas,
+.notes li img {
+  display: block;
+  max-width: 100%;
+  border: 2px solid #8a4b20;
+  box-sizing: border-box;
+}
+
+.notes-picture canvas {
+  max-height: 36vh;
+  margin: 0 auto;
+  cursor: crosshair;
+  touch-action: manipulation;
+}
+
+.notes li img {
+  max-height: 200px;
+  margin-top: 8px;
+}
+
 /* The music of the title. */
 .title-music {
   position: fixed;
