@@ -17,7 +17,7 @@ for (const snow of ['taut', 'keiner'])
     const errors = listen(page)
     await page.addInitScript(
       (game) => localStorage.setItem('muehlhausen.game', JSON.stringify(game)),
-      at({ x: 10240, y: 4608 }, 'sled'),
+      at({ x: 8240, y: 4040 }, 'sled'),
     )
     await start(page, `/?datum=2027-01-10T14:00&wetter=sonne&schnee=${snow}`)
     await page.getByRole('button', { name: 'Aufsteigen' }).click()
