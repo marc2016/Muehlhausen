@@ -17,9 +17,11 @@ Players do not see what they could do right now. The owner wants a to-do list be
 ## Capabilities
 
 ### New Capabilities
+
 - `to-do-list`: what there is to do now, and how the player gets there
 
 ### Modified Capabilities
+
 - `small-screens`: a button for the list below the one of the bag
 
 ## Impact

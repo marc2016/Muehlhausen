@@ -21,6 +21,7 @@ The phone holds what is new, but tells of it in different places or not at all: 
 None.
 
 ### Modified Capabilities
+
 - `phone`: notifications, their list and the choice per topic; what the number on the button means
 - `chat`: new messages are notifications
 

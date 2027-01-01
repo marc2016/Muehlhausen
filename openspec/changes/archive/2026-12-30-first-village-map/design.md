@@ -26,7 +26,7 @@ Real distances are kept. A car of the drafts is 50 units long, about six metres,
 
 ### Buildings stand upright
 
-The art shows houses from the front. Each group of touching buildings is therefore turned by its own angle until it is upright, then moved by at most six metres so that it leaves the streets free. Position and size stay close to reality. 
+The art shows houses from the front. Each group of touching buildings is therefore turned by its own angle until it is upright, then moved by at most six metres so that it leaves the streets free. Position and size stay close to reality.
 
 ### What is real and what is invented
 

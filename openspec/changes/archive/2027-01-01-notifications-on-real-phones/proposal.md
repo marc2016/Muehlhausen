@@ -15,9 +15,11 @@ The owner wants the notifications of the phone in the game on the real phone, to
 ## Capabilities
 
 ### New Capabilities
+
 - `push-notifications`: who gets which notification while the game is closed, and how players switch it
 
 ### Modified Capabilities
+
 - `chat`: messages to friends reach their phones
 
 ## Impact

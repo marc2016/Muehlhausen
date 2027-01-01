@@ -17,9 +17,11 @@ The owner wants to call vehicles with the phone of the player. The app is shown 
 ## Capabilities
 
 ### New Capabilities
+
 - `calling-vehicles`: which vehicles can be called and how they come
 
 ### Modified Capabilities
+
 - `phone`: the app among the others
 
 ## Impact

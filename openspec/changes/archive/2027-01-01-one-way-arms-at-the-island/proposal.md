@@ -16,6 +16,7 @@ At the island where the Bruchstraße meets the Heerener Straße, cars drive both
 ## Capabilities
 
 ### Modified Capabilities
+
 - `traffic`: one-way streets
 - `village-map`: one-way streets without a line in the middle
 

@@ -14,6 +14,7 @@ Pictures of vehicles near the view are made ready before they are needed. That t
 ## Capabilities
 
 ### Modified Capabilities
+
 - `vehicles`: how much of a frame goes into pictures ahead of time
 
 ## Impact

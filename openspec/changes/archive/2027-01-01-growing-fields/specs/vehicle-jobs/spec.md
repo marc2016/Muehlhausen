@@ -1,13 +1,16 @@
 ## ADDED Requirements
 
 ### Requirement: Jobs on the fields
+
 Whoever drives a tractor or a harvester SHALL be offered jobs that suit it: ploughing, sowing, mowing and fetching bales with a tractor, reaping with a harvester. Without the right machine the player SHALL first be led to one. The job SHALL tell how much is done.
 
 #### Scenario: Plough a field
+
 - **WHEN** a player takes on the job to plough without a plough
 - **THEN** they are led to a plough, then to a field, and the job is done once enough is ploughed
 
 #### Scenario: Nothing to reap
+
 - **WHEN** no ripe crop stands within reach
 - **THEN** no job to reap is offered
 

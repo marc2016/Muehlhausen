@@ -17,9 +17,11 @@ The owner wants the player to find their friends with the mobile phone. The owne
 ## Capabilities
 
 ### New Capabilities
+
 - `friends`: the list, where friends are and how the player gets there
 
 ### Modified Capabilities
+
 - `phone`: one more app
 
 ## Impact

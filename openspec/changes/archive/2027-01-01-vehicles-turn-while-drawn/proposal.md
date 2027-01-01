@@ -18,6 +18,7 @@ Since pictures of vehicles are drawn over several frames, a vehicle that turns a
 ## Capabilities
 
 ### Modified Capabilities
+
 - `vehicles`: how the pictures of vehicles are scheduled
 
 ## Impact
