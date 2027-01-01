@@ -203,6 +203,8 @@ import { Calls } from './calls/calls'
 import { createCallPanel } from './calls/panel'
 import { PizzaCall } from './calls/pizza'
 import { SweeperCall } from './calls/sweeper'
+import { askBus, askTaxi } from './rides/choose'
+import { Rides } from './rides/rides'
 import { outlook } from './forecast/forecast'
 import { createForecastPanel } from './forecast/panel'
 import { createTodoPanel, type TodoPanel } from './todo/panel'
@@ -384,6 +386,10 @@ export class MapScene extends Scene {
   private calls!: Calls
   private sweeperCall!: SweeperCall
   private pizzaCall?: PizzaCall
+  /** The player is driven around in a taxi or a bus. */
+  private chauffeurs!: Rides
+  /** Closes the question where to go. */
+  private closeRide?: () => void
   /** Seconds that the player has been outside. */
   private outside = 0
   private removeCalls?: () => void
@@ -1284,7 +1290,7 @@ export class MapScene extends Scene {
       {
         driven: this.fleet.ridden,
         jumping: this.fleet.jumping,
-        along: this.fleet.aboard !== undefined,
+        along: !!this.fleet.ridden && !this.fleet.driven,
       },
       this.life.creatures,
       this.moment,
@@ -1565,6 +1571,9 @@ export class MapScene extends Scene {
     this.outside += seconds
     this.sweeperCall.update(man, this.view)
     this.pizzaCall?.update(man, this.view)
+    this.chauffeurs.update(seconds, man, this.view)
+    const { chauffeured } = fleet
+    if (chauffeured) ({ x: man.x, y: man.y } = chauffeured)
     const car = traffic.handed()
     this.lendRegulars(seconds)
     // Whoever has walked away meanwhile finds the car where it stands.
@@ -1697,11 +1706,35 @@ export class MapScene extends Scene {
           random: Math.random,
         })
       : undefined
+    this.chauffeurs = new Rides({
+      fleet,
+      traffic,
+      buses,
+      choose: () => {
+        sound.effect('carDoor', 0.8)
+        man.air = 0
+        this.hud!.help(this.help())
+        this.askWhere()
+      },
+      out: () => {
+        sound.effect('carDoor', 0.8)
+        this.closeRide?.()
+      },
+      pay: (price) => play.fare(price),
+      walk: ({ name, ...at }) => {
+        if (Math.hypot(at.x - man.x, at.y - man.y) > 15 * M)
+          navigation.start(name, at)
+      },
+      say: (text) => play.say(text),
+      now: () => this.outside,
+      random: Math.random,
+    })
     this.removeCalls?.()
     this.removeCalls = createCallPanel(
       this.calls,
       this.sweeperCall,
       this.pizzaCall,
+      this.chauffeurs,
       {
         choose: (order) => play.choose('pizza', order),
         far: ({ x, y }) => Math.hypot(x - man.x, y - man.y) / M,
@@ -1710,6 +1743,28 @@ export class MapScene extends Scene {
         say: (text) => play.say(text),
       },
     )
+  }
+
+  /** Asks where the taxi or the bus is to take the player. */
+  private askWhere() {
+    const { chauffeurs } = this
+    this.closeRide?.()
+    this.closeRide =
+      chauffeurs.inside === 'bus'
+        ? askBus(chauffeurs.stops, chauffeurs.stop, (stop) =>
+            chauffeurs.rideTo(stop),
+          )
+        : askTaxi(
+            () =>
+              this.hud!.pick({
+                text: 'Wohin soll das Taxi fahren?',
+                button: 'Hinfahren',
+                done: (name, at) => {
+                  if (chauffeurs.inside) chauffeurs.driveTo(name, at)
+                },
+              }),
+            () => chauffeurs.driveAround(),
+          )
   }
 
   /** All that drives by timetable and can be lent. */
@@ -2871,7 +2926,20 @@ export class MapScene extends Scene {
             })
       }
     load(true)
-    if (
+    const ride = this.rideable
+    if (ride) {
+      list.push({
+        label: 'Mitfahren',
+        button: free(),
+        run: () => this.rideAlong(ride),
+      })
+      if (free() !== 'B')
+        list.push({
+          label: 'Fahren',
+          button: free(),
+          run: () => this.getIn(),
+        })
+    } else if (
       !this.sitting &&
       !fleet.flying &&
       (fleet.ridden || fleet.near(man) || this.regular)
@@ -2882,6 +2950,13 @@ export class MapScene extends Scene {
         button: fleet.ridden ? 'B' : deed ? 'L1' : free(),
         key: fleet.ridden ? 'E' : undefined,
         run: () => (fleet.ridden ? this.getOut() : this.getIn()),
+      })
+    if (this.chauffeurs.inside)
+      list.push({
+        label: 'Wohin?',
+        key: 'F',
+        button: 'A',
+        run: () => this.askWhere(),
       })
     const ball = this.handsFree ? this.football.near(man) : undefined
     if (ball && free() !== 'B')
@@ -3446,7 +3521,23 @@ export class MapScene extends Scene {
       this.play.say(
         'Hier ist kein Land. Fahr ans Ufer oder an den Steg, um auszusteigen.',
       )
+    else if (this.fleet.chauffeured) this.chauffeurs.getOut()
     else this.fleet.stop()
+  }
+
+  /** The taxi or the bus right here in which a villager could take the player along. */
+  private get rideable(): Vehicle | undefined {
+    const { fleet, man } = this
+    if (fleet.ridden || this.trip || this.sitting || this.regular)
+      return undefined
+    const near = fleet.near(man)
+    return near && this.chauffeurs.takes(near) ? near : undefined
+  }
+
+  private rideAlong(v: Vehicle) {
+    if (this.horses.leading)
+      return this.play.say('Das Pferd kann nicht mitfahren.')
+    this.chauffeurs.ask(v)
   }
 
   /** What can fly takes off or lands instead. */
@@ -4001,6 +4092,10 @@ export class MapScene extends Scene {
         : `Schieben: ${tankKeys() ? WHEEL_KEYS : 'Pfeiltasten oder WASD'}. F: beladen. T: auskippen. E: loslassen`
     if (this.trip)
       return `Du fährst mit dem Zug. ${touch ? 'B' : 'E'}: aussteigen, sobald der Zug am Bahnhof steht.`
+    if (this.fleet.chauffeured)
+      return this.chauffeurs.inside === 'bus'
+        ? `Du fährst mit dem Bus. ${touch ? 'B' : 'E'}: aussteigen, ${touch ? 'A' : 'F'}: Haltestelle wählen.`
+        : `Du fährst mit dem Taxi. ${touch ? 'B' : 'E'}: aussteigen, ${touch ? 'A' : 'F'}: Ziel wählen.`
     if (aboard !== undefined)
       return `Du fährst mit. ${touch ? 'B' : 'E'}: aussteigen, sobald das Fahrzeug hält.`
     if (driven && (KINDS[driven.kind] as Kind).flies)
@@ -4678,6 +4773,9 @@ export class MapScene extends Scene {
       signs.push({ kind: 'goal', x: sleigh.x, y: sleigh.y })
     const called = this.calls.current?.vehicle
     if (called) signs.push({ kind: 'goal', x: called.x, y: called.y })
+    const { current: taxi } = this.chauffeurs,
+      to = taxi && (taxi.inside ? taxi.goal : taxi.vehicle)
+    if (to) signs.push({ kind: 'goal', x: to.x, y: to.y })
     return signs
   }
 

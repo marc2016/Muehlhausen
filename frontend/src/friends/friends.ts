@@ -32,6 +32,8 @@ const DRIVES: Record<string, string> = {
   chopper: 'fährt Feldhäcksler',
   telehandler: 'fährt Teleskoplader',
   bus: 'fährt Bus',
+  taxi: 'fährt Taxi',
+  taxiVan: 'fährt Taxi',
   fire: 'fährt Feuerwehr',
   tow: 'fährt Abschlepper',
   lorry: 'fährt LKW',

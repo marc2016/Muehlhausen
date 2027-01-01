@@ -235,6 +235,24 @@ export class Buses {
     return { stop, seconds }
   }
 
+  /** The next stops of a bus with a driver, each once; the first is the one it is at. */
+  ahead(car: Vehicle): string[] {
+    const bus = this.all.find((one) => one.car === car)
+    if (!bus?.service || !this.traffic.serves(car)) return []
+    const { calls: list } = bus.service
+    return [
+      ...new Set(
+        list.map((_, k) => list[(bus.call + k) % list.length].stop.name),
+      ),
+    ]
+  }
+
+  /** The name of the stop where its doors are open. */
+  open(car: Vehicle): string | null {
+    const bus = this.all.find((one) => one.car === car)
+    return bus?.opening?.shelter.stop.name ?? null
+  }
+
   /** How many passengers are in it? */
   riders(car: Vehicle) {
     return this.all.find((bus) => bus.car === car)?.riders.length ?? 0
@@ -361,20 +379,20 @@ export class Buses {
       this.follow(bus)
       bus.idle = 0
       if (bus.there && !bus.opening)
-        this.open(bus, bus.service!.calls[bus.call].stop, view)
+        this.unlock(bus, bus.service!.calls[bus.call].stop, view)
     } else if (own) {
       const stop = Math.abs(car.speed) < 4 ? this.beside(car) : undefined
       if (!stop) {
         if (bus.opening) this.close(bus)
         if (Math.abs(car.speed) > 20) bus.served = null
       } else if (!bus.opening && bus.served !== stop) {
-        this.open(bus, stop, view)
+        this.unlock(bus, stop, view)
         this.tell(bus, stop.name)
       } else if (!bus.opening) {
         // Someone has come to the stop in the meantime.
         const shelter = this.shelters.find((s) => s.stop === stop)!
         if (shelter.waiting.some((p) => p.arrived) && bus.riders.length < SEATS)
-          this.open(bus, stop, view)
+          this.unlock(bus, stop, view)
       }
     } else {
       if (bus.opening) this.close(bus)
@@ -435,7 +453,7 @@ export class Buses {
     })?.stop
   }
 
-  private open(bus: Bus, stop: BusStop, view: View) {
+  private unlock(bus: Bus, stop: BusStop, view: View) {
     const shelter = this.shelters.find((s) => s.stop === stop)!
     bus.opening = { shelter, time: 0, next: 1 }
     if (bus.served !== stop || !!bus.there)
