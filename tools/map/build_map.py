@@ -84,6 +84,7 @@ SHOP = (658.7, 592.9)  # Bruchstraße 1, where the village shop is
 PIZZERIA = (341, 919)  # the grey house at the Denkmal, where the owner wants the pizzeria
 BREWERY = (721.5, 625.5)  # the timbered barn near the spring at the Mühlbach
 PUB = (737, 948)  # the timbered barn at Mühlhausener Dorfstraße, which faces the street
+BAKERY = (-237, 914)  # Uelzener Dorfstraße 36, counted from the corner of Mühlhausen
 SHOP_PATH = [(663, 607.5), (668.5, 609), (673.5, 606), (673.5, 594.5)]  # around the neighbour's house to the street
 TRAFFIC_SIGNS = ("give_way", "priority", "zone30", "living_street", "crossing", "parking_sign")
 # Turning circles as the aerial images show them: the middle, the radius of the middle of the lane
@@ -1968,6 +1969,22 @@ def open_shop(buildings, things):
     return slabs
 
 
+def open_bakery(buildings, things):
+    """Turn the house of the bakery in Uelzen into a shop, and return the paved yard before its door.
+
+    The street is behind it, and a lower building hides the right part of its front.
+    """
+    x, y = BAKERY[0] + west.GROWN, BAKERY[1]
+    house = next(b for b in buildings if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"])
+    house |= {"shop": 2, "door": [5.75]}
+    left, foot = house["x"], house["y"] + house["h"]
+    yard = shapely.box(left - 0.5, foot - 0.5, left + 11.5, foot + 5)
+    area = yard.buffer(1.5)
+    things[:] = [t for t in things if not area.contains(Point(t[1], t[2]))]
+    things += [["crates", left + 1, foot + 2], ["shop_board", left + 9.8, foot + 1.6]]
+    return [(yard, 0)]
+
+
 def open_brewery(buildings, things):
     """Turn a barn into the brewery, with hop poles and barrels in front of it."""
     x, y = BREWERY
@@ -2274,6 +2291,8 @@ def build_part():
     lost = off_the_street(edges, np.isin(ground, list(ROAD)), taken, tracks, buildings, barriers, things, works, doors)
     works.sort(key=lambda t: (t[2], t[1]))
     dress(buildings, things, barriers)
+    if not HOME:
+        slabs = np.minimum(slabs, edge_field(open_bakery(buildings, things)))
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
         "start": start and {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "loop": loop, "railBridges": bridges, "platforms": decks, "gates": gates,
