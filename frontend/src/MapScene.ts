@@ -2178,8 +2178,6 @@ export class MapScene extends Scene {
       man,
       (x, y) => fleet.taken(x, y) || map.blocked(x, y),
     )
-    const { occasion } = this
-    if (occasion && party.includes(man)) visit(occasion)
     sound.feast = party.music(man)
     return party.people
   }
@@ -2379,6 +2377,8 @@ export class MapScene extends Scene {
     this.moment = this.clock.moment()
     this.life.day = this.today()
     this.occasion = feastAt(this.clock.now())
+    if (this.occasion && Party.includes(this.occasion, this.man))
+      visit(this.occasion)
     announce(this.occasion, (at) => this.leadTo(at))
     const { season, advent, thaw, greeting, time } = this.moment
     this.meant = this.forecast()

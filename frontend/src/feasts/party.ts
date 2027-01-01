@@ -569,8 +569,7 @@ export class Party {
   }
 
   /** Is somebody here at the feast while it goes on? */
-  includes(man: Spot): boolean {
-    const { occasion } = this
+  static includes(occasion: Occasion | null, man: Spot): boolean {
     if (!occasion?.open) return false
     const at = Party.at(occasion)
     return Math.hypot(at.x - man.x, at.y - man.y) < THERE
