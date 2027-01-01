@@ -102,6 +102,25 @@ function book(
   hands(6, y + 4)
 }
 
+/** The book seen from the side, before the chest or on the lap of somebody who looks to the left. */
+function bookAside(
+  g: Ctx,
+  p: Look,
+  asleep: boolean,
+  [cover]: (typeof COVERS)[number],
+) {
+  const [c, h] = mk(6, 7)
+  if (asleep) {
+    R(h, 0, 4, 6, 2, cover)
+    R(h, 0.5, 3.5, 5, 1, PAPER)
+  } else {
+    R(h, 1, 0, 1.5, 6, cover)
+    R(h, 2.5, 0.5, 1, 5, PAPER)
+    R(h, 2.5, 4, 3, 2, p.gloves ?? p.skin)
+  }
+  put(g, outline(c), ASIDE - 1, NECK + (asleep ? 0 : -1))
+}
+
 /** Lets the head sink by `low` units. */
 function bowed(c: Canvas, low: number): Canvas {
   const [d, g] = mk(c.w, c.h),
@@ -133,20 +152,22 @@ export function resting(
   pose: number | undefined,
   t: number,
   which: number,
+  /** Do they look to the left instead of towards the viewer? */
+  left = false,
 ): Canvas | undefined {
   if (pose !== POSES.read && pose !== POSES.doze && pose !== POSES.nod) return
   let pictures = drawn.get(look)
   if (!pictures) drawn.set(look, (pictures = new Map()))
   const frame = frameOf(pose, t),
     cover = which % COVERS.length,
-    key = `${pose}${frame}${cover}`,
+    key = `${pose}${frame}${cover}${left}`,
     known = pictures.get(key)
   if (known) return known
   const asleep = pose !== POSES.read,
     holds = pose !== POSES.doze,
     sunk = { tired: 0, low: 1, deep: 1.5 }[frame as string] ?? 0.5,
     body = bowed(
-      person(look, 0, 0, true, false, {
+      person(look, left ? 1 : 0, 0, true, false, {
         shut: asleep || frame === 'blink',
         bent: holds,
       }),
@@ -154,7 +175,8 @@ export function resting(
     ),
     [c, g] = mk(body.w + ASIDE * 2, body.h)
   put(g, body, ASIDE, 0)
-  if (holds) book(g, look, frame, asleep, c.w / 2, NECK + 1, COVERS[cover])
+  if (holds && left) bookAside(g, look, asleep, COVERS[cover])
+  else if (holds) book(g, look, frame, asleep, c.w / 2, NECK + 1, COVERS[cover])
   pictures.set(key, c)
   return c
 }

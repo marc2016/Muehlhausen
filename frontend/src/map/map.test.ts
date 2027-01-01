@@ -417,6 +417,20 @@ test('two can sit on a bench, and nobody walks onto it', () => {
   expect(seatAt(map.seats, man.x, man.y)).toBeUndefined()
 })
 
+test('on a bench from north to south two look to the left', () => {
+  const map = meadow({ things: [['bench', 10, 20.3, 'west']] })
+  expect(map.seats).toHaveLength(2)
+  for (const seat of map.seats) {
+    expect(seat.left).toBe(true)
+    expect(fits(map, seat.x, seat.y)).toBe(false)
+    // They get up towards the side that they look to.
+    const up = standUp(map, seat)
+    expect(up.x).toBeLessThan(seat.x)
+    expect(up.y).toBe(seat.y)
+    expect(freeSeat(map.seats, up, [])).toEqual(seat)
+  }
+})
+
 test('whoever gets up stands in front of the bench, or where there is room', () => {
   const bench: World['things'] = [['bench', 10, 20.3]],
     open = meadow({ things: bench }),

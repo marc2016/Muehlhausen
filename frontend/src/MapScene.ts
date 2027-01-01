@@ -5055,7 +5055,7 @@ export class MapScene extends Scene {
     const seat = seatAt(this.map.seats, man.x, man.y),
       sitting = !!seat,
       rest = seat && this.restOf(seat, man),
-      rested = rest && resting(look, rest.pose, rest.t, bookAt(seat))
+      rested = rest && resting(look, rest.pose, rest.t, bookAt(seat), seat.left)
     if (rested) return rested
     const playing = seat && this.playground.seatAt(man),
       now = performance.now()
@@ -5063,7 +5063,7 @@ export class MapScene extends Scene {
       return pose(look, 3, Math.floor(now / 150) % 4)
     if (playing?.ride === 'tower') return pose(look, 0, 0)
     const f = jumping(man) ? 1 : Math.floor(man.step) % 4,
-      plain = pose(look, man.side, f, sitting),
+      plain = pose(look, man.side, f, sitting, seat?.left),
       device = sitting ? undefined : heldOf(gear?.held)
     if (!device) return plain
     // The torch in hand is on when its light is.

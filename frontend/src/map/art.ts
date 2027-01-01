@@ -1491,10 +1491,20 @@ export function shadow() {
   return c
 }
 
-/** The legs; whoever sits stretches them towards the viewer. */
+/** The legs; whoever sits and is seen from the front stretches them towards the viewer. */
 function legs(g: Ctx, p: Look, side: boolean, s: number, sitting: boolean) {
   const cloth = p.bottom === 'skirt' ? p.skin : p.pants,
     shorts = p.bottom === 'shorts'
+  if (sitting && side) {
+    // Seen from the side, the knees are bent over the edge of the seat.
+    R(g, X + 5, 23, 10, 4, cloth)
+    if (shorts) R(g, X + 11, 23, 4, 4, p.skin)
+    if (p.bottom === 'skirt') R(g, X + 4, 23, 9, 4, p.pants)
+    R(g, X + 5, 26, 7, 1, DIM)
+    R(g, X + 12, 26, 3, 3, p.bottom === 'shorts' ? p.skin : cloth)
+    R(g, X + 12, 29, 5, 2, p.shoe)
+    return
+  }
   if (sitting) {
     for (const x of [3, 9]) {
       R(g, X + x, 25, 5, 4, cloth)
@@ -2173,7 +2183,7 @@ function mouth(g: Ctx, p: Look, Y: number) {
 }
 
 /**
- * Side `d` and step `f` of someone; whoever sits is seen from the front. With `large`
+ * Side `d` and step `f` of someone; whoever sits is seen from the front or the side. With `large`
  * it is as large as the drawing, for those who get more clothes drawn on top.
  */
 export function person(

@@ -3,7 +3,8 @@ import { pubFront } from './pubArt'
 import { tavernaFront } from './tavernaArt'
 import type { Use } from './interior'
 import { below, deck, pillar, type Span, spans } from './viaduct'
-import { type Seat, seatsOf } from './bench'
+import { isTurned, LENGTH, type Seat, seatsOf } from './bench'
+import { turnedBench } from './benchArt'
 import { type PlaySeat, playSeats } from './playing'
 import { covers, type Place, seatsAt } from '../camp/camp'
 import type { Rect } from '../feasts/sites'
@@ -696,6 +697,7 @@ export class GameMap {
     for (const t of [...world.things, ...(world.works ?? [])]) {
       if (isMovable(t[0])) continue
       const [a, b] = (YARD[t[0]]?.solid ??
+        (isTurned(t) ? [0.6, LENGTH] : undefined) ??
         {
           car: [1.9, 3.6],
           table: [1.6, 1.2],
@@ -794,7 +796,9 @@ export class GameMap {
         ].includes(t[0])
       )
         block(t[1] - a, t[2] - b, a * 2, b)
-      add({ t, base: t[2] * M }, t[2])
+      // Who sits on a turned bench is in front of it.
+      const foot = t[2] - (isTurned(t) ? LENGTH : 0)
+      add({ t, base: foot * M }, foot)
     }
     for (const goal of world.goals) {
       // The posts and the net stop the player, the mouth is open.
@@ -2349,7 +2353,9 @@ export class GameMap {
             ...Object.keys(STATION),
             'station_sign',
           ].includes(o.t[0])
-        if (!['reeds', 'iris', 'butterbur', 'fern'].includes(o.t[0]))
+        if (isTurned(o.t))
+          disc(g, (o.t[1] * M) | 0, (o.base + 15) | 0, 9, 17, '#1a2040')
+        else if (!['reeds', 'iris', 'butterbur', 'fern'].includes(o.t[0]))
           disc(
             g,
             (o.t[1] * M) | 0,
@@ -3239,6 +3245,8 @@ export class GameMap {
         return dress ? dress(c) : { c, dx: 6 }
       })
     }
+    if (kind === 'bench' && more === 'west')
+      return this.sprite('bench_west', () => ({ c: turnedBench(sn), dx: 5 }))
     return this.sprite(kind, () => {
       if (kind === 'bench') {
         const [c, g] = mk(30, 16)
@@ -3457,11 +3465,14 @@ export class GameMap {
             x,
             y,
             // The name of a bus stop is not written on it, that of a station is.
-            typeof names === 'string' && !k.startsWith('station')
+            typeof names === 'string' &&
+              k !== 'bench' &&
+              !k.startsWith('station')
               ? undefined
               : names,
-          )
-    return at(s, half(x * M - s.dx), half(o.base - s.c.h + 1))
+          ),
+      foot = isTurned(o.t) ? y * M : o.base
+    return at(s, half(x * M - s.dx), half(foot - s.c.h + 1))
   }
   /** What has become of a tree of the map that was felled; the place is in metres. */
   stage(x: number, y: number): Stage | undefined {

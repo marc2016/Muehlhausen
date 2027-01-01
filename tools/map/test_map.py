@@ -492,6 +492,34 @@ class MapTest(unittest.TestCase):
         car = shapely.transform(car, lambda c: c + (world["car"]["x"] + 3.1, world["car"]["y"] + 1))
         self.assertGreater(car.distance(Point(world["start"]["x"], world["start"]["y"])), 0.5)
 
+    def test_paths_end_at_the_edge_of_a_track(self):
+        # The sand runs on along the Mühlpfad, where the paths of the houses and of the village end.
+        for x, y in ((771.9, 735.2), (764.3, 752.8), (753.5, 782.4), (782.3, 703.9), (796.3, 673.4)):
+            tracks = [(g, build_map.ROADS[p["class"]][1] / 2) for g, p in build_map.load("segment")
+                      if p["subtype"] == "road" and build_map.surface_of(p) == "dirt" and g.distance(Point(x, y)) < 6]
+            self.assertTrue(tracks)
+            for g, half in tracks:
+                for d in np.arange(0, g.length, 0.5):
+                    q = g.interpolate(d)
+                    if math.dist((q.x, q.y), (x, y)) < 5:
+                        self.assertGreater(int(self.map["whole"]["slabs"][int(q.y), GROWN + int(q.x)]), 128, (q.x, q.y))
+
+    def test_grass_lies_between_the_cycle_path_and_the_twiete(self):
+        for x in range(-85, 15, 5):
+            paved = self.map["whole"]["edges"][1300:1330, GROWN + x, 1] < 128
+            between = np.nonzero(~paved[np.argmax(paved):])[0]
+            strip = next(n for n in range(1, 30) if between[0] + n not in between)
+            self.assertGreaterEqual(strip, 2, x)
+            self.assertLess(strip, 12, x)
+
+    def test_the_fire_pond_is_fenced_all_round(self):
+        plan = build_map.json.loads((build_map.HERE / "source" / "west" / "village.json").read_text())
+        water = shapely.Polygon(plan["pond"]["water"])
+        rings = [shapely.Polygon(line) for kind, line in self.map["whole"]["world"]["barriers"]
+                 if kind == "mesh" and len(line) > 3 and line[0] == line[-1] and shapely.Polygon(line).contains(water)]
+        self.assertEqual(len(rings), 1)
+        self.assertGreater(rings[0].exterior.distance(water), 0.5)
+
     def test_the_mine_cart_stands_beside_the_tree_on_the_island(self):
         world = self.map["world"]
         (cart,) = [t for t in world["things"] if t[0] == "mine_cart"]
