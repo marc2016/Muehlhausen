@@ -133,6 +133,8 @@ jobs:
         run: shellcheck scripts/*.sh deploy/*.sh
       - name: Test the issue status script
         run: scripts/sync-issue-status.test.sh
+      - name: Test the version script
+        run: scripts/version.test.sh
       - name: Test the setup and update scripts
         run: scripts/update-test.sh
       - name: Test the backup and restore scripts
@@ -157,14 +159,18 @@ jobs:
         type=semver,pattern={{major}}.{{minor}}
         type=raw,value=latest,enable=${{ github.ref_type == 'tag' && !contains(github.ref_name, '-') }}
     steps:
+      # With the whole history, from which the version is counted.
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
 
-      # v1.2.3 becomes 1.2.3; every other build is a development build.
+      # v1.2.3 becomes 1.2.3; the version of every other build is counted from the
+      # pull requests merged to main. A pull request gets the one it would have there.
       - name: Derive the version
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; else version="0.0.0-dev"; fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; else version="$(scripts/version.sh)"; fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Derive tags and labels of the backend image

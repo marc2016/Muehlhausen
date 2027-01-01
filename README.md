@@ -186,6 +186,11 @@ same tags, for `amd64` and `arm64`:
 | `1.2.3`, `1.2` and `latest` | the version tag `v1.2.3` |
 | `1.2.3-rc.1`                | the tag `v1.2.3-rc.1`    |
 
+The title screen shows the version, such as 1.4.2. It goes up with every pull request that
+is merged to `main`: the last number with fixes, the middle one with new content, the first
+one with very large rebuilds. CI counts it with [`scripts/version.sh`](scripts/version.sh);
+`edge` always holds the newest one that was built.
+
 Browsers only talk to the frontend container, on port 8080. It forwards the API to the
 address in `MUEHLHAUSEN_BACKEND_URL`, for example `http://backend:8080`.
 
@@ -249,8 +254,9 @@ A new package can start as private. To make it public, open it under
 <https://github.com/marc2016?tab=packages>, then _Package settings_ and _Change
 visibility_.
 
-To release a version, push a tag on `main`:
+To release a version under its own tag, tag a commit of `main` with the version it has:
 
 ```bash
-git tag v1.2.3 && git push origin v1.2.3
+version="v$(scripts/version.sh origin/main)"
+git tag "$version" origin/main && git push origin "$version"
 ```
