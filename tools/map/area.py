@@ -1,6 +1,7 @@
-"""The part of the world that is on the map: 2176 x 2560 metres.
+"""The first part of the map: 2176 x 2560 metres with Mühlhausen, its valley and the lake.
 
-The map grows only at its southern and eastern edge, so that every place keeps its position.
+Every place keeps its position when the map grows. So its origin stays where the first map had its
+top left corner, and what lies west of it, in area_west.py, has an x below zero.
 """
 
 import math
@@ -11,6 +12,7 @@ OLD_EAST = 1408  # The first map ended here in the east. What lies beyond, with 
 VILLAGE = 1536  # The first map ended here. What lies south of it, the Bimbergtal, came later.
 M_LAT = 111_250.0
 M_LON = 111_320.0 * math.cos(math.radians(LAT))
+HOME, SOURCE = True, "source"  # This is the part with the village of Mühlhausen; where its data lie.
 WEST = LON - OLD_EAST / 2 / M_LON
 EAST = WEST + WIDTH / M_LON
 NORTH = LAT + VILLAGE / 2 / M_LAT

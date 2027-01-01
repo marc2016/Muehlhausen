@@ -60,9 +60,9 @@ export class Roads {
   inside({ x, y }: Spot, border = 0) {
     const { map } = this
     return (
-      x > border &&
+      x > map.left * M + border &&
       y > border &&
-      x < map.W * M - border &&
+      x < map.right * M - border &&
       y < map.H * M - border
     )
   }

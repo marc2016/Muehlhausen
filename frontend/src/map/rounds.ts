@@ -52,7 +52,11 @@ function network(map: GameMap) {
     return i
   }
   const paved = (x: number, y: number) =>
-    x < 0 || y < 0 || x > map.W * M || y > map.H * M || map.edge(1, x, y) < -8
+    x < map.left * M ||
+    y < 0 ||
+    x > map.right * M ||
+    y > map.H * M ||
+    map.edge(1, x, y) < -8
   const solid = ([ax, ay]: Pair, [bx, by]: Pair) => {
     const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 16) + 1
     for (let k = 1; k < n; k++)
@@ -72,9 +76,10 @@ function network(map: GameMap) {
     ways.push({ from: a, to: b, back: n + 1, angle })
     ways.push({ from: b, to: a, back: n, angle: angle + Math.PI })
   }
-  const w = map.W * M,
+  const w = map.right * M,
+    left = map.left * M,
     h = map.H * M,
-    out = ([x, y]: Pair) => Math.max(-x, -y, x - w, y - h) - OUTSIDE
+    out = ([x, y]: Pair) => Math.max(left - x, -y, x - w, y - h) - OUTSIDE
   for (const lines of Object.values(map.world.streets))
     for (const line of lines)
       for (let i = 1; i < line.length; i++) {

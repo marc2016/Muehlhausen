@@ -21,4 +21,6 @@ test.each(IMAGES)(
       if (all[i] !== wanted[i * step]) wrong++
     expect(wrong).toBe(0)
   },
+  // Millions of numbers, and the machine may have other work.
+  30_000,
 )

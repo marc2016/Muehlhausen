@@ -39,7 +39,7 @@ export function* onFoot(
 ): Generator<void, Found> {
   // Whoever swims in the lake is led ashore.
   const map = village.forSwimmers,
-    { W, H } = map,
+    { W, H, left } = map,
     wide = W + 1,
     size = wide * (H + 1),
     cost = new Float32Array(size).fill(Infinity),
@@ -49,11 +49,11 @@ export function* onFoot(
     prices = new Float32Array(size),
     open = new Queue(),
     spot = (key: number): Spot => ({
-      x: (key % wide) * M,
+      x: ((key % wide) + left) * M,
       y: Math.floor(key / wide) * M + DOWN,
     }),
     cell = ({ x, y }: Spot) => [
-      Math.max(1, Math.min(W - 1, Math.round(x / M))),
+      Math.max(1, Math.min(W - 1, Math.round(x / M) - left)),
       Math.max(1, Math.min(H - 2, Math.round((y - DOWN) / M))),
     ],
     price = (key: number) => {

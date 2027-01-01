@@ -50,6 +50,8 @@ function off(x: number, y: number) {
 /** Metres that are in `walls` are shut. */
 const village = (walls: (x: number, y: number) => boolean = () => false) =>
   ({
+    left: 0,
+    right: SIZE,
     W: SIZE,
     H: SIZE,
     world: { zebras: [], streets: { Ring: LINES }, buildings: [] },

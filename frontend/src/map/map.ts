@@ -111,6 +111,8 @@ import { isMovable } from '../vehicles/wares'
 // One metre is eight units of two pixels. The ground is drawn in chunks when they come into view.
 /** Units per metre. */
 export const M = 8
+/** All patterns of the ground repeat after so many pixels. */
+const PATTERNS = 95_760
 /** Asphalt and the slabs of pavements without snow. */
 export const ASPHALT = ['#67656d', '#6f6d75', '#eeeae0', '#5a5861', '#7b7982']
 export const SLABS = ['#b7b2a8', '#c5c0b6', '#98938a']
@@ -245,6 +247,8 @@ const OPEN: [RegExp, Use][] = [
 
 /** What build_map.py writes to world.json. All positions are in metres. */
 export interface World {
+  /** So many metres of the map lie left of its origin; the places there have an x below zero. */
+  west?: number
   width: number
   height: number
   lowest: number
@@ -269,6 +273,8 @@ export interface World {
   rails: Point[][]
   /** The whole way round the village, clockwise; its end leads to its start. */
   loop?: Point[]
+  /** Which of `rails` are the two tracks of the line that only passes through Uelzen. */
+  branch?: number[]
   railBridges: Point[]
   /** The middle of its track from end to end, its side of it and its depth. */
   platforms?: [
@@ -464,8 +470,12 @@ const isHouse = (b: Building) =>
 export class GameMap {
   readonly world: World
   /** The size in metres. */
+  /** Its size in metres, */
   readonly W: number
   readonly H: number
+  /** and where it begins in the west and ends in the east. */
+  readonly left: number
+  readonly right: number
   season: SeasonName = 'sommer'
   /** Christmas lights on houses and firs, and a tree in the village. */
   advent = false
@@ -542,6 +552,8 @@ export class GameMap {
     this.images = images
     this.W = world.width
     this.H = world.height
+    this.left = -(world.west ?? 0)
+    this.right = this.left + this.W
     this.lakes = (world.lakes ?? []).map((l) => l.map((v) => v * M))
     this.mouths = world.barriers
       .filter(([kind]) => kind === 'culvert')
@@ -727,7 +739,8 @@ export class GameMap {
           for (let d = -half; d <= half; d += 0.5) {
             const x = Math.floor(ax + ((bx - ax) * t - (by - ay) * d) / long),
               y = Math.floor(ay + ((by - ay) * t + (bx - ax) * d) / long)
-            if (x >= 0 && x < this.W) this.solids.add(y * this.W + x)
+            if (x >= this.left && x < this.right)
+              this.solids.add(y * this.W + x)
           }
       }
     for (const span of (world.viaducts ?? []).flatMap(spans))
@@ -830,7 +843,7 @@ export class GameMap {
   /* Ground */
   edge(ch: number, x: number, y: number) {
     // Distance to an edge in pixels; negative is inside.
-    const u = Math.max(0, Math.min(this.W - 1.001, x / M - 0.5)),
+    const u = Math.max(0, Math.min(this.W - 1.001, x / M - this.left - 0.5)),
       v = Math.max(0, Math.min(this.H - 1.001, y / M - 0.5))
     const a = u | 0,
       b = v | 0,
@@ -849,7 +862,7 @@ export class GameMap {
   }
   walk(x: number, y: number) {
     // The same for pavements.
-    const u = Math.max(0, Math.min(this.W - 1.001, x / M - 0.5)),
+    const u = Math.max(0, Math.min(this.W - 1.001, x / M - this.left - 0.5)),
       v = Math.max(0, Math.min(this.H - 1.001, y / M - 0.5)),
       a = u | 0,
       b = v | 0,
@@ -876,7 +889,7 @@ export class GameMap {
   height(x: number, y: number) {
     // Metres above the sea; one value every four metres.
     const W = this.W / 4 + 1,
-      u = Math.max(0, Math.min(W - 1.001, x / M / 4)),
+      u = Math.max(0, Math.min(W - 1.001, (x / M - this.left) / 4)),
       v = Math.max(0, Math.min(this.H / 4 - 0.001, y / M / 4)),
       a = u | 0,
       b = v | 0,
@@ -1051,7 +1064,10 @@ export class GameMap {
   cover(x: number, y: number) {
     const i = Math.max(
         0,
-        Math.min(this.W * 2 - 1, (x / 4 + (noise(x, y, 13, 21) - 0.5) * 5) | 0),
+        Math.min(
+          this.W * 2 - 1,
+          (x / 4 - this.left * 2 + (noise(x, y, 13, 21) - 0.5) * 5) | 0,
+        ),
       ),
       j = Math.max(
         0,
@@ -1061,7 +1077,10 @@ export class GameMap {
   }
   /** What covers a place, as a number in `world.land`, without the frayed edges of `cover`. */
   land(x: number, y: number) {
-    const i = Math.max(0, Math.min(this.W * 2 - 1, (x / 4) | 0)),
+    const i = Math.max(
+        0,
+        Math.min(this.W * 2 - 1, (x / 4 - this.left * 2) | 0),
+      ),
       j = Math.max(0, Math.min(this.H * 2 - 1, (y / 4) | 0))
     return this.images.land[j * this.W * 2 + i]
   }
@@ -1345,15 +1364,17 @@ export class GameMap {
     let ca = 0,
       cb = 0
     const cover = (x: number, y: number) => {
-      const hard =
-        this.world.land[
-          this.images.land[
-            Math.min(H2 - 1, (y / 4) | 0) * W2 + Math.min(W2 - 1, (x / 4) | 0)
+      const at = (x / 4 - this.left * 2) | 0,
+        hard =
+          this.world.land[
+            this.images.land[
+              Math.min(H2 - 1, (y / 4) | 0) * W2 +
+                Math.max(0, Math.min(W2 - 1, at))
+            ]
           ]
-        ]
       // What people have paved has a straight edge.
       if (hard === 'paving') return hard
-      const i = Math.max(0, Math.min(W2 - 1, (x / 4 + ca) | 0)),
+      const i = Math.max(0, Math.min(W2 - 1, (x / 4 - this.left * 2 + ca) | 0)),
         j = Math.max(0, Math.min(H2 - 1, (y / 4 + cb) | 0))
       const v = this.world.land[this.images.land[j * W2 + i]]
       return v === 'paving' ? hard : v
@@ -1368,9 +1389,10 @@ export class GameMap {
       soil = list(['#604833', '#7a5f44', '#47341f'])
     for (let j = 0; j < N; j += gap)
       for (let i = 0; i < N; i += gap) {
-        const X = ox * 2 + i,
+        const x = ox + i / 2,
+          // Patterns count from here, so it must not be below zero.
+          X = x * 2 + (x < 0 ? PATTERNS : 0),
           Y = oy * 2 + j,
-          x = X / 2,
           y = Y / 2,
           fx = i / 2 / cell,
           fy = (j / 2 + TOP) / cell
@@ -1622,7 +1644,8 @@ export class GameMap {
                 cover(x, y + 3) !== v ||
                 cover(x - 2, y) !== v ||
                 cover(x + 2, y) !== v,
-              track = (x % 190 > 176 && x % 190 < 180) || x % 190 > 186
+              lane = (X / 2) % 190,
+              track = (lane > 176 && lane < 180) || lane > 186
             if (v === 'furrow') {
               const m = (Y + ((Fn[I] * 14) | 0)) % 13
               k =
@@ -2235,15 +2258,15 @@ export class GameMap {
     g.lineWidth = 6
     for (const line of (this.world.viaducts ?? []).flat()) {
       g.beginPath()
-      for (const [x, y] of line) g.lineTo(x / 2, y / 2)
+      for (const [x, y] of line) g.lineTo((x - this.left) / 2, y / 2)
       g.stroke()
     }
     g.strokeStyle = '#c9b8a8'
     g.lineWidth = 2
     for (const [x0, y0, x1, y1, side] of this.world.platforms ?? []) {
       g.beginPath()
-      g.moveTo(x0 / 2, y0 / 2 + side * 2)
-      g.lineTo(x1 / 2, y1 / 2 + side * 2)
+      g.moveTo((x0 - this.left) / 2, y0 / 2 + side * 2)
+      g.lineTo((x1 - this.left) / 2, y1 / 2 + side * 2)
       g.stroke()
     }
     c.w = this.W * M
@@ -2901,11 +2924,11 @@ export class GameMap {
     const draw =
       PROPS[kind] || SIGNS[kind] || FARM[kind] || DECOR[kind] || STATION[kind]
     if (draw)
-      return this.sprite(kind, () => {
+      return this.sprite(kind === 'place_sign' ? kind + more : kind, () => {
         const [c, g] = mk(60, 72),
           // Pools stay covered all winter.
           closed = sn || (wintry(this.season) && kind.startsWith('pool')),
-          [w, h] = draw(g, SEASONS[this.season], closed),
+          [w, h] = draw(g, SEASONS[this.season], closed, more),
           [d, q] = mk(w, h)
         if (kind === 'planter' && this.advent) litPlanter(g)
         put(q, c, 0, 0)
@@ -3265,7 +3288,9 @@ export class GameMap {
     )
       return 'Am See'
     const site = this.world.land[this.land(x, y)] === 'soil'
-    return site ? 'Baustelle Lünern' : 'Mühlhausen'
+    if (site) return 'Baustelle Lünern'
+    if (x >= 0) return 'Mühlhausen'
+    return y < 1330 * M ? 'Uelzen' : 'Gewerbegebiet'
   }
   /** The nearest place on land for someone below whom the ice has melted, or null. */
   ashore(x: number, y: number): { x: number; y: number } | null {
@@ -3287,9 +3312,9 @@ export class GameMap {
     const i = Math.floor(x / M),
       j = Math.floor(y / M)
     if (
-      i < 0 ||
+      i < this.left ||
       j < 0 ||
-      i >= this.W ||
+      i >= this.right ||
       j >= this.H ||
       this.solids.has(j * this.W + i) ||
       this.rails

@@ -884,7 +884,7 @@ export function goalFrame(u: number, v: number) {
 }
 /* Things in gardens and streets; the last row is the ground */
 /** Draws a thing into its upper left corner and returns its width and height. */
-export type Draw = (g: Ctx, S: Season, sn: boolean) => number[]
+export type Draw = (g: Ctx, S: Season, sn: boolean, more?: unknown) => number[]
 export const PROPS: Record<string, Draw> = {
   crates: (g) => crates(g, ['apples', 'potatoes']),
   hop_pole: (g, S, sn) => hopPole(g, S.n, sn),
@@ -1334,14 +1334,14 @@ export const PROPS: Record<string, Draw> = {
     for (const x of [0, 15, 29]) R(g, x, 0, 2, 14, '#6a7280')
     return [31, 14]
   },
-  place_sign(g: Ctx, _: Season, sn: boolean) {
+  place_sign(g: Ctx, _: Season, sn: boolean, village?: unknown) {
     R(g, 6, 20, 2, 18, '#9aa0a8')
     R(g, 47, 20, 2, 18, '#9aa0a8')
     R(g, 0, 0, 55, 24, '#1c1a18')
     R(g, 0.5, 0.5, 54, 23, '#ffd21f')
     R(g, 1.5, 1.5, 52, 21, '#1c1a18')
     R(g, 2, 2, 51, 20, '#ffd21f')
-    label(g, 'Mühlhausen', 27.5, 9, 7, '#1c1a18')
+    label(g, village ? String(village) : 'Mühlhausen', 27.5, 9, 7, '#1c1a18')
     label(g, 'Kreisstadt Unna', 27.5, 17.5, 5, '#1c1a18')
     if (sn) R(g, 0, 0, 55, 1.5, '#fff')
     return [55, 38]

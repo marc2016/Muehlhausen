@@ -1546,9 +1546,9 @@ export class Fleet implements Ground {
     else if (v.high) this.still = false
     else if (Math.hypot(x, y) < 0.15) this.still = true
     else if (this.still) v.aloft = true
-    const { width, height } = this.map.world,
+    const { left, right, H } = this.map,
       inside = (a: number, b: number) =>
-        a > 40 && b > 60 && a < width * M - 40 && b < height * M - 40
+        a > left * M + 40 && b > 60 && a < right * M - 40 && b < H * M - 40
     this.way += Math.abs(v.speed) * seconds
     fly(this, inside, v, x, y, seconds, wheel, craftOf(v))
     // There was no room to land.

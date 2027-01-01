@@ -80,7 +80,7 @@ export class Run {
 
 /** After so many seconds the timetable begins again. */
 export const PERIOD = 240
-/** The loop follows the two through tracks. */
+/** The loop follows the two through tracks, and after it come those of the branch in Uelzen. */
 const LOOP = 2
 /**
  * When which train starts on which track. On the loop a train is always on its
@@ -93,6 +93,10 @@ const TIMETABLE = [
   { train: REGIO, track: 0, at: 120 },
   { train: GOODS, track: 1, at: 180 },
   { train: REGIO, track: LOOP, at: 64 },
+  { train: REGIO, track: LOOP + 1, at: 20 },
+  { train: GOODS, track: LOOP + 2, at: 80 },
+  { train: REGIO, track: LOOP + 2, at: 140 },
+  { train: GOODS, track: LOOP + 1, at: 200 },
 ]
 
 /** Half the width of a wagon, and what stays free beside it. */
@@ -377,9 +381,12 @@ export class Trains {
   constructor(map: GameMap) {
     this.map = map
     // The two through tracks come first; the sidings have no trains.
-    const { rails, loop } = map.world
+    const { rails, loop, branch = [] } = map.world
     this.tracks = rails.slice(0, LOOP).map((line) => new Track(line))
     if (loop) this.tracks[LOOP] = new Track(loop, true)
+    branch.forEach((n, i) => {
+      this.tracks[LOOP + 1 + i] = new Track(rails[n])
+    })
     this.crossings = this.tracks.map((track) => this.crossed(track))
     this.runs = []
     this.halts = []
@@ -434,8 +441,13 @@ export class Trains {
     return all - Math.floor(all / PERIOD) * PERIOD
   }
 
-  private readonly loops = (line: number) =>
-    !!this.tracks[TIMETABLE[line].track]?.round
+  /** The station where a train of the timetable stops after this one, or null if it leaves the map before. */
+  private after(line: number, halt: Halt): string | null {
+    const halts = this.halts[line],
+      next = halts[halts.indexOf(halt) + 1]
+    if (next) return next.name
+    return this.tracks[TIMETABLE[line].track].round ? halts[0].name : null
+  }
 
   /** The station at whose platform somebody stands. */
   at({ x, y }: Part): string | null {
@@ -449,18 +461,15 @@ export class Trains {
   departures(name: string): Departure[] {
     return this.halts
       .flatMap((halts, line) =>
-        halts.flatMap((halt, i): Departure[] => {
+        halts.flatMap((halt): Departure[] => {
           if (halt.name !== name) return []
           const left = halt.at + STAND - this.since(line),
-            loops = this.loops(line),
             { platform } = halt,
             track = this.tracks[TIMETABLE[line].track],
             { u } = track.locate(platform[0] * M, platform[1] * M)
           return [
             {
-              to: loops
-                ? halts[(i + 1) % halts.length].name
-                : (halts[i + 1]?.name ?? null),
+              to: this.after(line, halt),
               west: u < 0,
               seconds: left > 0 ? left : left + PERIOD,
             },
@@ -471,7 +480,7 @@ export class Trains {
   }
 
   /** The seat in the train that stands beside somebody on the platform. */
-  boards(man: Part): (Seat & { loops: boolean }) | null {
+  boards(man: Part): (Seat & { to: string | null }) | null {
     for (const [line, halts] of this.halts.entries())
       for (const halt of halts) {
         if (
@@ -485,7 +494,7 @@ export class Trains {
         let from = 0
         for (const { long } of train.wagons) {
           if (behind <= from + long)
-            return { line, behind: from + long / 2, loops: this.loops(line) }
+            return { line, behind: from + long / 2, to: this.after(line, halt) }
           from += long
         }
       }
@@ -514,13 +523,20 @@ export class Trains {
     }
   }
 
-  /** The station where a train stands with its doors open, or else its next one. */
-  stop({ line }: Seat): { name: string; open: boolean } {
+  /**
+   * The station where a train stands with its doors open, or else its next one,
+   * and whether it is the last one before the train leaves the map.
+   */
+  stop({ line }: Seat): { name: string; open: boolean; last: boolean } {
     const halts = this.halts[line],
       since = this.since(line),
       now = halts.find((halt) => this.stands(line, halt)),
       next = halts.find(({ at }) => at > since) ?? halts[0]
-    return { name: (now ?? next).name, open: !!now }
+    return {
+      name: (now ?? next).name,
+      open: !!now,
+      last: this.after(line, now ?? next) === null,
+    }
   }
 
   /** The place on the platform beside a seat, if the train stands there. */
@@ -549,7 +565,7 @@ export class Trains {
   /** Is somebody at this place in a passenger train? Others would be moved aside. */
   carries(x: number, y: number): boolean {
     return this.running.some(({ track, train, head }) => {
-      if (!track.round || !track.nearby(x, y)) return false
+      if (train !== REGIO || !track.nearby(x, y)) return false
       const { at, far } = track.locate(x, y),
         behind = head - track.seen(at, head - train.long / 2)
       return far < MIDDLE && behind > -LATE / 4 && behind < train.long + LATE

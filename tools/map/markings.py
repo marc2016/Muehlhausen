@@ -78,8 +78,11 @@ def mouths(roads, widths):
     return out
 
 
-def marks(roads, widths, width_of):
+def marks(roads, widths, width_of, by_eye=True):
+    """All lines of a part of the map; what was read by eye lies in Mühlhausen only."""
     source = read()
+    if not by_eye:
+        return [[round(v, 2) for v in line] for line in mouths(roads, widths)]
     out = [m for m in mouths(roads, widths) if all(math.dist(m[:2], c[:2]) > 15 for c in source["circles"])]
 
     def piece(row):

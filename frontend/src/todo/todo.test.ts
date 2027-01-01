@@ -58,6 +58,7 @@ function village(season: SeasonName, land = 'grass') {
     worked = { soil: 'none' as 'none' | 'stubble' },
     it: Village = {
       map: {
+        left: 0,
         W: 400,
         H: 400,
         cover: () => land,

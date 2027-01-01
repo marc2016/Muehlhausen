@@ -45,7 +45,7 @@ const trains = (of = world) => new Trains({ world: of } as GameMap),
 const START = PERIOD * 100,
   east = (metres: number) => START + (metres * M) / 240
 
-test('four trains per round on the line, each on the right-hand track', () => {
+test('four trains per round on each line, all on the right-hand track', () => {
   const t = trains(real),
     trackOf = real.rails.map((line) => new Track(line)),
     seen = new Set<string>()
@@ -55,16 +55,17 @@ test('four trains per round on the line, each on the right-hand track', () => {
       if (track.round) continue
       seen.add(key.split(',')[0])
       // On right-hand traffic the other track is to the left.
-      const other = trackOf
-        .slice(0, 2)
-        .find((o) => Math.abs(o.long - track.long) > 1e-6)!
+      const pair = [[0, 1], real.branch!]
+          .map((line) => line.map((n) => trackOf[n]))
+          .find((line) => line.some((o) => o.long === track.long))!,
+        other = pair.find((o) => o.long !== track.long)!
       expect(track.locate(...other.point(other.long / 2)).across).toBeLessThan(
         0,
       )
       expect([PASSENGER, FREIGHT]).toContain(train.wagons)
     }
   }
-  expect(seen.size).toBe(4)
+  expect(seen.size).toBe(8)
 })
 
 test('all players see a train at the same place', () => {
@@ -168,23 +169,23 @@ test('a stop is reached smoothly, and its inverse tells the times', () => {
   expect(run.time(12000) - 12000 / 240).toBeCloseTo(2 * (STAND + 6))
 })
 
-test('only the regional train stops, with its middle at the platform', () => {
+test('only the regional trains stop, with their middle at a platform', () => {
   const t = trains(real),
     stood = new Map<string, number>()
   for (let s = 0; s < PERIOD; s += 0.5) {
     t.update(START + s, nobody)
     for (const { key, track, head, train, pace } of t.running) {
       if (pace > 0.001 || track.round) continue
-      stood.set(key.split(',')[0], (stood.get(key.split(',')[0]) ?? 0) + 0.5)
       expect(train.wagons).toBe(PASSENGER)
-      const [x0, , x1] = real.platforms![track.point(0)[0] > 0 ? 0 : 1]
-      expect(track.point(head - train.long / 2)[0] / M).toBeCloseTo(
-        (x0 + x1) / 2,
-        1,
-      )
+      const middle = track.point(head - train.long / 2)[0] / M,
+        place = [1100.5, -77.5].find((x) => Math.abs(x - middle) < 1),
+        stop = `${key.split(',')[0]} ${place}`
+      expect(place).toBeDefined()
+      stood.set(stop, (stood.get(stop) ?? 0) + 0.5)
     }
   }
-  expect([...stood.values()]).toHaveLength(2)
+  // Both directions in Mühlhausen and in Uelzen
+  expect([...stood.values()]).toHaveLength(4)
   for (const long of stood.values())
     expect(Math.abs(long - STAND)).toBeLessThan(1.1)
 })
@@ -208,7 +209,7 @@ test('the gates of every crossing are down before a train is there', () => {
             passed: 0,
           },
     )
-  expect(pairs).toHaveLength(5)
+  expect(pairs).toHaveLength(8)
   for (let s = -20; s < PERIOD; s += 0.1) {
     t.update(START + s, nobody)
     gates.update(START + s, (x, y) => t.closed(x, y))
@@ -327,18 +328,22 @@ test('whoever is far from every train is told so without looking at the track', 
 /** The train of the loop as it stops in the timetable that begins at START. */
 const LOOPED = START + 64
 
-test('the loop leads from one station to the other, and only it takes people along', () => {
+test('the loop leads from one station to the other', () => {
   const t = trains(real),
     south = { x: 1101 * M, y: 1119 * M }
   let seat = null
   for (let s = 0; s < PERIOD && !seat; s += 0.5) {
     t.update(LOOPED + s, nobody)
     const found = t.boards(south)
-    if (found?.loops) seat = found
+    if (found?.to === 'Mühlhausen Nord') seat = found
   }
   expect(t.at(south)).toBe('Mühlhausen')
   expect(seat).toBeTruthy()
-  expect(t.stop(seat!)).toEqual({ name: 'Mühlhausen', open: true })
+  expect(t.stop(seat!)).toEqual({
+    name: 'Mühlhausen',
+    open: true,
+    last: false,
+  })
   // Until the other station the doors stay closed, and the seat stays in the train.
   let away = false,
     arrived = null
@@ -359,6 +364,36 @@ test('the loop leads from one station to the other, and only it takes people alo
   expect(t.at(arrived!)).toBe('Mühlhausen Nord')
 })
 
+test('the trains of the line lead to Uelzen and back, and end there for the player', () => {
+  const t = trains(real),
+    from = {
+      Mühlhausen: { x: 1101 * M, y: 1119 * M },
+      Uelzen: { x: -77 * M, y: 1297 * M },
+    },
+    rides = new Set<string>()
+  for (const [name, at] of Object.entries(from))
+    for (const dy of [0, 8])
+      for (let s = 0; s < PERIOD; s += 0.5) {
+        t.update(START + s, nobody)
+        const man = { x: at.x, y: at.y + dy * M },
+          seat = t.boards(man)
+        if (!seat?.to || seat.to === 'Mühlhausen Nord') continue
+        if (rides.has(name)) break
+        rides.add(name)
+        expect(t.stop(seat)).toEqual({ name, open: true, last: false })
+        for (let more = 0; more < PERIOD; more += 0.25) {
+          t.update(START + s + more, nobody)
+          const stop = t.stop(seat)
+          if (!stop.open || stop.name === name) continue
+          expect(stop).toEqual({ name: seat.to, open: true, last: true })
+          expect(t.at(t.exit(seat, always)!)).toBe(seat.to)
+          break
+        }
+        break
+      }
+  expect(rides).toEqual(new Set(['Mühlhausen', 'Uelzen']))
+})
+
 test('the board counts down to the trains that leave', () => {
   const t = trains(real)
   for (let s = 0; s < PERIOD; s += 7) {
@@ -367,13 +402,20 @@ test('the board counts down to the trains that leave', () => {
       south = t.departures('Mühlhausen')
     expect(north.map(({ to }) => to)).toEqual(['Mühlhausen'])
     expect(south.map(({ to }) => to).sort()).toEqual(
-      ['Mühlhausen Nord', null, null].sort(),
+      ['Mühlhausen Nord', 'Uelzen', null].sort(),
+    )
+    expect(t.departures('Uelzen').map(({ to }) => to)).toEqual(
+      expect.arrayContaining(['Mühlhausen', null]),
     )
     for (const { seconds } of [...north, ...south]) {
       expect(seconds).toBeGreaterThan(0)
       expect(seconds).toBeLessThanOrEqual(PERIOD)
     }
-    expect(new Set(south.filter((d) => !d.to).map((d) => d.west)).size).toBe(2)
+    expect(
+      new Set(
+        south.filter((d) => d.to !== 'Mühlhausen Nord').map((d) => d.west),
+      ).size,
+    ).toBe(2)
   }
 })
 
