@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 
-import { listen, start } from './game'
+import { ADDRESS, listen, start } from './game'
+
+/** The slope is a plain field, drawn in 24 to 29 colours. */
+const PLAIN = 15
 
 /** At the top of the slope on the Mühlhauser Berg, with the sled in hand */
 const GAME = {
@@ -17,7 +20,7 @@ test('a sled slides down the hill in winter', async ({ page }) => {
     (game) => localStorage.setItem('muehlhausen.game', JSON.stringify(game)),
     GAME,
   )
-  await start(page, '/?datum=2027-01-10T14:00&wetter=sonne&schnee=liegt')
+  await start(page, '/?datum=2027-01-10T14:00&wetter=sonne&schnee=liegt', PLAIN)
   await page.getByRole('button', { name: 'Aufsteigen' }).click()
   const off = page.getByRole('button', { name: 'Absteigen' })
   await expect(off).toBeVisible()
@@ -42,7 +45,7 @@ test('without snow nobody gets on the sled', async ({ page }) => {
     (game) => localStorage.setItem('muehlhausen.game', JSON.stringify(game)),
     GAME,
   )
-  await start(page)
+  await start(page, ADDRESS, PLAIN)
   await page.getByRole('button', { name: 'Aufsteigen' }).click()
   await expect(page.getByText('Zum Rodeln braucht es Schnee')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Absteigen' })).toHaveCount(0)

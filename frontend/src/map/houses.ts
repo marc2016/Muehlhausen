@@ -2,6 +2,7 @@ import { barrels, hopPole } from './breweryArt'
 import { pizzaTable, pizzeriaFront } from './pizzeria'
 import { barrelTable, beerTable } from './pubArt'
 import { TERRACE } from './tavernaArt'
+import { farmFront, farmSign } from './farmShop'
 import { bakeryFront, crates, pavementBoard, shopFront } from './shop'
 import type { Building, Goal } from './map'
 import { type Chain, chain, chainOf, garland, windowLights } from './festive'
@@ -560,7 +561,13 @@ export function house(
     for (let f = 1; f < b.floors; f++)
       R(g, ov, H - 5 - f * 23 + 1, w, 1, BRICK[b.wall]![0])
   if (b.shop)
-    (b.shop === 2 ? bakeryFront : shopFront)(g, ov, H - 1, frontOf(b), night)
+    [shopFront, bakeryFront, farmFront][b.shop - 1](
+      g,
+      ov,
+      H - 1,
+      frontOf(b),
+      night,
+    )
   for (const [i, d] of b.shop ? [] : doors.entries()) {
     const x = ov + Math.round(d)
     if (b.back) terraceDoor(g, x, H - 1, sn)
@@ -716,6 +723,7 @@ export function house(
     R(g, x, y + 4, 1, 4, '#6a6f78')
   }
   // The sign stands on the edge of the roof.
+  if (b.shop === 3) farmSign(g, ov + Math.round(doors[0]), H - 1)
   if (b.pizzeria) pizzeriaFront(g, ov + Math.round(doors[0]), H - 1)
   // Icicles hang from every second roof that has no chain of lights like them.
   if (sn && r(85) < 0.5 && on?.chain !== 'icicles')
@@ -1202,28 +1210,6 @@ export const PROPS: Record<string, Draw> = {
     if (sn) for (const x of [4.5, 9, 15.5, 19.5]) R(g, x, 1, 3, 1, '#fff')
     disc(g, 12, 31, 7, 1.5, '#5a2f1c')
     return [27, 34]
-  },
-  spring(g, _, sn) {
-    // Stones around the pool, which is part of the ground
-    for (let i = 0; i < 22; i++) {
-      const a = (i / 22) * Math.PI * 2,
-        r = 1 + hash(i, 5) * 0.14,
-        w = 3 + hash(i, 6) * 2,
-        x = 24 + Math.cos(a) * 19 * r,
-        y = 22 + Math.sin(a) * 18 * r
-      if (hash(i, 9) < 0.15) continue
-      disc(g, x, y, w, w * 0.75, '#6f7078')
-      disc(g, x, y - 1, w - 0.5, w * 0.6, i % 3 ? '#9a9ba2' : '#8b8478')
-      R(g, x - w / 2, y - w * 0.6 - 0.5, w * 0.8, 1, sn ? '#fff' : '#c6c7cc')
-    }
-    // The water wells up in rings.
-    for (const [x, y, w] of [
-      [19, 19, 8],
-      [21, 22, 5],
-      [27, 25, 7],
-    ])
-      R(g, x, y, w, 0.5, '#d9f1fa')
-    return [49, 43]
   },
   vegetables(g: Ctx, _: Season, sn: boolean) {
     R(g, 0, 0, 36, 22, '#7b5133')

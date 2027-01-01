@@ -52,6 +52,8 @@ export const FOODS = {
   tzatziki: 'Zaziki mit Brot',
   baklava: 'Baklava',
   frappe: 'Frappé',
+  appleJuice: 'Apfelsaft',
+  iceCream: 'Eis vom Hof',
 } as const
 export type Food = keyof typeof FOODS
 export type Pantry = Partial<Record<Food, number>>
@@ -95,6 +97,8 @@ export const SNACKS: Partial<Record<Food, string>> = {
   tzatziki: 'Zaziki',
   baklava: 'Baklava',
   frappe: 'Frappé',
+  appleJuice: 'Apfelsaft',
+  iceCream: 'Eis',
 }
 /** What is taken in hand, though not to eat it: deer come to it. */
 export const FEED = 'feed' satisfies Food
@@ -109,6 +113,7 @@ export const DRINKS: readonly Food[] = [
   'hotCocoa',
   'punch',
   'frappe',
+  'appleJuice',
 ]
 
 export function addFood(game: Game, food: Food, count = 1) {

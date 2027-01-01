@@ -14,10 +14,11 @@ import build_map
 import estate
 import firehouse
 import playground
+import machine_shed
 import school
 from area import HEIGHT, VILLAGE, WIDTH
 from area_west import GROWN
-from signs import GARDEN, LOOSE, SIGNS, size_of
+from signs import GARDEN, LOOSE, PLANTS, ROAD_SIGNS, SIGNS, UNLIT, size_of
 
 
 def digest():
@@ -195,6 +196,20 @@ class MapTest(unittest.TestCase):
             x, y = way.coords[-1]
             self.assertEqual(build_map.LAND.index("grass"), land[int(y * 2), int((GROWN + x) * 2)])
 
+    def test_machine_shed_is_free_in_front(self):
+        whole = self.map["whole"]
+        world = whole["world"]
+        plan = machine_shed.read()
+        [b] = [b for b in world["buildings"] if b.get("look") == "shed"]
+        self.assertEqual(b, world["buildings"][plan["building"]["number"]])
+        self.assertTrue(b["x"] <= 1014 <= b["x"] + b["w"] and b["y"] <= 267 <= b["y"] + b["h"])
+        left, top, right, bottom = plan["floor"]
+        self.assertTrue(b["x"] < left and right <= b["x"] + b["w"] and b["y"] < top and bottom == b["y"] + b["h"])
+        way = shapely.box(left, bottom, right, bottom + 9)
+        self.assertEqual([], [t for t in world["things"] if way.contains(Point(t[1:3]))])
+        self.assertEqual([], [line for _, line in world["barriers"] if LineString(line).intersects(way)])
+        self.assertEqual(build_map.LAND.index("barn"), whole["land"][541, (GROWN + 1020) * 2])
+
     def test_committed_map_is_up_to_date(self):
         self.assertEqual(self.committed, digest())
 
@@ -302,6 +317,11 @@ class MapTest(unittest.TestCase):
             far = [t for t in posts if edges[int(t[2]), int(t[1]), 1:].min() > 128 + 20 * 4.5]
             self.assertLessEqual(len(far), allowed, far)
 
+    def test_no_lamps_where_the_real_street_has_none(self):
+        lamps = [t[1:3] for t in self.map["world"]["things"] if t[0] == "street_lamp"]
+        for x, y, far in UNLIT:
+            self.assertGreater(min(math.dist(t, (x, y)) for t in lamps), far)
+
     def test_signs_do_not_stand_in_gardens(self):
         world = self.map["world"]
         warns = [t for t in world["things"] if t[0] == "right_first"]
@@ -316,6 +336,12 @@ class MapTest(unittest.TestCase):
                 way = LineString([at, line.interpolate(line.project(at))])
                 lost += [t for g in gardens if g.crosses(way)]
         self.assertEqual([], lost)
+
+    def test_trees_do_not_hide_traffic_signs(self):
+        things = self.map["world"]["things"]
+        trees = [t for t in things if t[0] in PLANTS]
+        hidden = [t for t in things if t[0] in ROAD_SIGNS for o in trees if abs(o[1] - t[1]) < 4 and 0 < o[2] - t[2] < 6]
+        self.assertEqual([], hidden)
 
     def test_doors_are_free_and_have_a_path(self):
         world, taken = self.map["world"], self.map["taken"]

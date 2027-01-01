@@ -36,6 +36,7 @@ import area_west as west
 import estate
 import firehouse
 import playground
+import machine_shed
 import school
 from area import HEIGHT, HOME, OLD_EAST, SOURCE, VILLAGE, WIDTH, to_tiles
 from avenues import line_up
@@ -46,7 +47,7 @@ from halls import aprons, raise_halls
 from join import join
 from kerbside import off_the_pavement
 from loop import between, clear, gates_of, lay, lay_west, uncover, ways
-from signs import PARKED, to_the_roadside
+from signs import PARKED, to_the_roadside, unlit
 
 HERE = Path(__file__).parent
 OUT = HERE.parent.parent / "frontend" / "public" / "map"
@@ -54,7 +55,7 @@ OUT = HERE.parent.parent / "frontend" / "public" / "map"
 GROUND = ["grass", "lawn", "meadow", "forest", "wheat", "maize", "beet", "furrow", "soil", "yard", "pitch", "sand",
           "gravel", "water", "path", "track", "sidewalk", "planks", "paving", "asphalt", "main_road", "concrete"]
 G = {name: i for i, name in enumerate(GROUND)}
-LAND = ["grass", "meadow", "forest", "wheat", "maize", "beet", "furrow", "yard", "pitch", "sand", "gravel", "concrete", "soil", "paving", "forecourt"]
+LAND = ["grass", "meadow", "forest", "wheat", "maize", "beet", "furrow", "yard", "pitch", "sand", "gravel", "concrete", "soil", "paving", "forecourt", "barn"]
 CROPS = ["", "wheat", "maize", "beet", "furrow"]  # numbers in source/fields.png
 GREEN = {G[n] for n in ("grass", "lawn", "meadow", "forest")}
 ROAD = {G[n] for n in ("track", "paving", "asphalt", "main_road")}
@@ -885,7 +886,7 @@ def rebuild_farm(buildings, things, taken):
     plain = {"form": "halle", "wall": "grau", "floors": 1, "shape": "flat", "ridge": "front"}
     buildings += [plain | b for b in plan["new"]]
     for b in buildings:
-        if b.get("look"):
+        if b.get("look") or b.get("shop") == 3:
             taken[b["y"]:b["y"] + b["h"], b["x"]:b["x"] + b["w"]] = True
     things[:] = [t for t in things if not any(x0 < t[1] < x1 and y0 < t[2] < y1 for x0, y0, x1, y1 in plan["clear"])]
     things += plan["things"]
@@ -2553,6 +2554,8 @@ def build_part():
     middles = [line for g, p in roads if p["class"] in PAVED for line in getattr(g, "geoms", [g])]
     lost = to_the_roadside(edges, pavement, slabs, middles, np.isin(ground, list(ROAD)), taken, tracks, buildings, barriers, things, works, doors, gates, PARKED if HOME else [])
     lost += off_the_pavement(edges, slabs, taken, buildings, barriers, things, works, doors)
+    if HOME:
+        unlit(things)
     works.sort(key=lambda t: (t[2], t[1]))
     things.sort(key=lambda t: (t[2], t[1]))
     dress(buildings, things, barriers)
@@ -2605,6 +2608,8 @@ def build():
     school.cover(whole["land"][:, west.GROWN * 2:], LAND)
     firehouse.build(world["buildings"], world["things"], world["barriers"])
     firehouse.pave(whole["land"][:, west.GROWN * 2:], LAND, here)
+    machine_shed.build(world["buildings"], world["things"])
+    machine_shed.pave(whole["land"][:, west.GROWN * 2:], LAND)
     rails = world["rails"]
     line = sorted((rails[i] for i in branch(rails)), key=lambda track: min(track, key=lambda q: q[1])[0])
     world["loops"], world["through"] = ways(rails, *rails[2:5], *line)
