@@ -3711,10 +3711,19 @@ export class MapScene extends Scene {
       shop: this.play,
       cellar: this.cellar(),
       station: this.timetable(),
+      company: this.company(place),
     }
     this.names?.show([])
     this.scene.launch('house', visit)
     this.scene.sleep()
+  }
+
+  /** Who is at home behind a door; only in houses where people live. */
+  private company(place: House | { home: Home }) {
+    if (place.home) return null
+    const { building, id, door } = place
+    if (building.brewery || building.shop || building.look) return null
+    return this.life.company(this.man, id * 2 + door)
   }
 
   /** What goes on in the brewery while the map sleeps. */

@@ -60,3 +60,22 @@ Inside a station building there SHALL be a waiting hall with a board that shows 
 #### Scenario: Ask at the counter
 - **WHEN** the player presses the button at the counter
 - **THEN** the game says when the next train of the loop leaves and where it stops next
+
+### Requirement: Residents are at home
+Every home SHALL have invented residents who are the same on every visit. Those who are not outside, at work or at school SHALL be inside when the player comes in. They SHALL use the rooms and greet the player.
+
+#### Scenario: Visit in the evening
+- **WHEN** the player enters a home in the evening
+- **THEN** residents are there, for instance on the sofa, at the table or at the stove, and greet when the player comes close
+
+#### Scenario: Visit at night
+- **WHEN** the player enters a home at three in the morning
+- **THEN** the residents sleep in their beds, the children in beds of their own
+
+#### Scenario: Visit during working hours
+- **WHEN** the player enters several homes on a weekday morning
+- **THEN** many of the adults and nearly all children are away
+
+#### Scenario: Pet the dog
+- **WHEN** the player stands next to the dog of the house and presses the button
+- **THEN** the dog is happy about it

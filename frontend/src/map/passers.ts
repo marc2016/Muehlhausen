@@ -252,6 +252,8 @@ export class Passer extends Creature {
   /** Has gone in at home and does not come out again. */
   home = false
   dog: LeashedDog | null = null
+  /** The number of this one in the village, if they live behind a door of the map. */
+  villager: number | null = null
 
   constructor(
     map: GameMap,

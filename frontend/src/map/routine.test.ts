@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 
 import { homes } from '../play/spots'
+import { doorOf, householdOf } from './households'
 import { LeashedDog } from './leash'
 import { Life, shopDoor } from './life'
 import { GameMap, M, type World } from './map'
@@ -123,8 +124,8 @@ test('the way along the streets leads from any door to the shop', () => {
   expect(found).toBeGreaterThan(placed.length * 0.95)
 })
 
-test('people leave their houses, shop, walk their dogs and go in at home', () => {
-  const { life, people, inView, run } = around(
+test('people leave their houses, shop and go in at home', () => {
+  const { people, inView, run } = around(
       655,
       612,
       dayOf(at('2026-07-11T10:00')),
@@ -134,8 +135,7 @@ test('people leave their houses, shop, walk their dogs and go in at home', () =>
   let began = false,
     wentIn = 0,
     cameHome = 0,
-    bought = 0,
-    dogs = 0
+    bought = 0
   run(300, () => {
     for (const p of people()) {
       const bag = p.look().endsWith('bag'),
@@ -153,16 +153,24 @@ test('people leave their houses, shop, walk their dogs and go in at home', () =>
       before.set(p, { gone: p.gone, bag })
     }
     began = true
-    for (const [who, dog] of life.leashes()) {
-      dogs++
-      expect(dog).toBeInstanceOf(LeashedDog)
-      expect(dog.distance(who)).toBeLessThan(5 * M)
-    }
   })
   expect(cameHome).toBeGreaterThan(3)
   expect(wentIn).toBeGreaterThan(0)
   expect(bought).toBeGreaterThan(0)
-  expect(dogs).toBeGreaterThan(0)
+}, 60_000)
+
+test('in the morning those who have a dog walk it on a leash', () => {
+  const { life, run } = around(655, 612, dayOf(at('2026-07-08T05:30'))),
+    walkers = new Set<Passer>()
+  run(120, () => {
+    for (const [who, dog] of life.leashes()) {
+      walkers.add(who)
+      expect(dog).toBeInstanceOf(LeashedDog)
+      expect(dog.distance(who)).toBeLessThan(5 * M)
+      expect(householdOf(doorOf(who.villager!)).dog).not.toBeNull()
+    }
+  })
+  expect(walkers.size).toBeGreaterThan(0)
 }, 60_000)
 
 test('when it gets late everybody goes home, and nobody vanishes in view', () => {
