@@ -19,6 +19,7 @@ export type PlaceKind =
   | 'fir'
   | 'beer'
   | 'station'
+  | 'school'
   | 'sled'
   | 'deer'
   | 'feast'
@@ -93,6 +94,9 @@ export function placesOf(map: GameMap): Place[] {
         b.x + (b.door?.[0] ?? b.w / 2),
         b.y + b.h + 1,
       )
+  for (const b of world.buildings)
+    if (b.look === 'school' && b.door)
+      add('school', 'Osterfeldschule', b.x + b.door[0], b.y + b.h + 1)
   for (const { name, x, y } of world.places)
     if (!DULL.test(name)) add(kindOf(name), name, x, y + 1)
   for (const [kind, x, y, more] of world.things) {
@@ -354,6 +358,19 @@ const SIGNS: Record<
       '.######.',
       '..#..#..',
       '.#....#.',
+    ],
+  ],
+  school: [
+    '#c2476a',
+    [
+      '......#.',
+      '.....###',
+      '....###.',
+      '...###..',
+      '..###...',
+      '.###....',
+      '.##.....',
+      '#.......',
     ],
   ],
   police: [

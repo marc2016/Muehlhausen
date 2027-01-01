@@ -1,0 +1,41 @@
+{
+  "about": "The Osterfeldschule: plan, roofs and yards read from the aerial image, fronts and play equipment invented. Metres of the map; buildings by their number in world.json.",
+  "ground": [[136.8, 678.6, 262, 723.4], [156.4, 723.4, 262, 753]],
+  "keep": ["bus_stop", "street_lamp", "street_sign", "children", "recycling", "post_box", "waste_basket", "drain"],
+  "yards": [
+    [[132.5, 701.6], [138, 701.6], [138, 696.5], [176, 696.5], [176, 717.5], [169.5, 717.5], [169.5, 726], [156, 726], [156, 722.6], [137.6, 722.6], [137.6, 707.4], [132.5, 707.4]],
+    [[174, 696], [186, 696], [186, 700], [174, 700]],
+    [[184.5, 696.5], [206.5, 696.5], [206.5, 717.5], [184.5, 717.5]],
+    [[170.5, 674], [198.5, 674], [198.5, 683], [170.5, 683]]
+  ],
+  "sand": [[161, 731.5, 189, 749]],
+  "buildings": {
+    "29": {"roof": "anthrazit", "ridge": "side", "floors": 2, "solar": 1, "hall": {"front": "hhhhhh", "cloth": "klinker"}},
+    "27": {"roof": "anthrazit", "ridge": "side", "hall": {"front": "", "cloth": "klinker", "joins": "s"}},
+    "26": {"roof": "anthrazit", "ridge": "side", "hall": {"front": "www", "cloth": "klinker", "joins": "e"}},
+    "25": {"roof": "anthrazit", "ridge": "side", "door": [7.7], "hall": {"front": "_e___wwww", "cloth": "klinker", "joins": "w"}},
+    "28": {"roof": "anthrazit", "ridge": "side", "hall": {"front": "___wwwww", "cloth": "klinker"}},
+    "31": {"roof": "anthrazit", "ridge": "front", "hall": {"front": "", "cloth": "klinker", "joins": "s"}},
+    "30": {"roof": "gruen", "ridge": "front", "shape": "flat", "hall": {"front": "", "cloth": "klinker", "joins": "s"}},
+    "22": {"roof": "anthrazit", "ridge": "side", "hall": {"front": "wwwwswwwwwwsww", "cloth": "klinker"}},
+    "24": {"roof": "rot", "ridge": "front", "hall": {"front": "", "cloth": "klinker", "joins": "s"}},
+    "23": {"roof": "rot", "ridge": "front", "hall": {"front": "ww", "cloth": "klinker"}}
+  },
+  "things": [
+    ["tree", 171.2, 709.5], ["tree", 139.6, 699.6], ["tree", 139.4, 721.6], ["tree", 197, 680.6],
+    ["bench", 145, 699.8], ["bench", 152, 699.8], ["bench", 189.4, 712], ["bench", 200.6, 712],
+    ["bicycle_parking", 158.6, 721.6], ["waste_basket", 157.2, 699.3], ["waste_basket", 203.8, 700],
+    ["table", 194, 707.6],
+    ["play_pingpong", 146, 717], ["play_pingpong", 153, 717],
+    ["play_tower", 167, 737.5], ["play_slide", 174.5, 738], ["play_swings", 182.5, 737],
+    ["play_nest", 167, 745], ["play_seesaw", 174, 745], ["play_carousel", 181, 745], ["play_rocker", 186.5, 744],
+    ["bush", 160, 729.8], ["bush", 190, 730.6], ["bush", 193.4, 748.4],
+    ["tree", 200, 737], ["tree", 207.6, 744], ["spruce", 214, 737.6], ["tree", 222, 743.6], ["tree", 229, 737], ["tree", 196.6, 749.5], ["tree", 226.4, 714.6], ["tree", 243, 750.4],
+    ["car", 173.2, 679.6], ["car", 179.4, 679.6], ["car", 188.4, 679.6]
+  ],
+  "fences": [
+    ["fence", [[136.4, 696], [136.4, 701.4]]], ["fence", [[136.4, 707.6], [136.4, 723.2], [155.6, 723.2]]],
+    ["hedge", [[157.4, 752], [194, 752]]]
+  ],
+  "painted": [141, 702.5, 152, 709.5]
+}

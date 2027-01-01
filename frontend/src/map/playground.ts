@@ -136,6 +136,21 @@ const water = (sn: boolean) =>
     line(g, 61, 4, 65, 14, 1.5, STEEL[0])
   })
 
+/** A table for table tennis, made of concrete. */
+const pingpong = (sn: boolean) =>
+  edged(30, 20, (g) => {
+    for (const x of [5, 22]) {
+      R(g, x, 11, 3, 9, '#8f8c86')
+      R(g, x, 11, 1, 9, '#b9b6ae')
+    }
+    R(g, 0, 2, 30, 9, sn ? SNOW : '#2f7f6a')
+    R(g, 0, 2, 30, 0.5, '#e8f0ea')
+    R(g, 0, 6.5, 30, 0.5, '#e8f0ea')
+    R(g, 0, 11, 30, 1.5, '#8f8c86')
+    R(g, 14.5, 0, 1, 11, '#c4c8d0')
+    R(g, 15.5, 1, 0.5, 10, '#6f757e')
+  })
+
 type Draw = (sn: boolean) => Big
 const play = (
   solid: [number, number],
@@ -155,5 +170,6 @@ export const PLAY = {
   play_seesaw: play([3.3, 0.6], [34, 32], seesaw),
   play_carousel: play([2.4, 1.8], [26, 40], carousel),
   play_rocker: play([1, 0.6], [16, 30], rocker),
+  play_pingpong: play([3.6, 1.2], [18, 22], pingpong),
   play_water: play([4, 1], [40, 40], water),
 }

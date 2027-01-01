@@ -76,6 +76,8 @@ import type { Stamina } from './map/stamina'
 import { TextureStore } from './map/textures'
 import { footOf } from './sound/ears'
 import { Evening } from './pub/evening'
+import { School } from './school/building'
+import { SchoolDay } from './school/schoolday'
 import { sound } from './sound/sound'
 import type { MotorhomeKind } from './vehicles/motorhomes'
 
@@ -123,6 +125,8 @@ export type Visit = (House | { home: Home }) & {
   cellar: Cellar
   /** What was done for the cows. */
   yard: Yard
+  /** Does it rain? Then the breaks are spent inside. */
+  rain: boolean
   /** The trains from here, in a station. */
   station: Timetable
   /** Shows a line of help, or hides it if there is no text. */
@@ -155,6 +159,7 @@ function layout(visit: Visit) {
   if (building.shop) return new Shop(shop.clock())
   if (building.look === 'cows') return new Stable()
   if (building.look === 'station') return new StationHall()
+  if (building.look === 'school') return new School()
   return storeysOf(building, id, door, { children: company?.children, use })
 }
 
@@ -174,7 +179,7 @@ let explained = false
 /** The inside of a house. The map sleeps until the player goes out again. */
 export class HouseScene extends Scene {
   private house!:
-    Interior | Shop | Stable | Brewery | Motorhome | StationHall | Pub
+    Interior | Shop | Stable | Brewery | Motorhome | StationHall | Pub | School
   private station!: Timetable
   /** The trains on the board of the station. */
   private lines: { goal: GameObjects.Image; digits: GameObjects.Image[] }[] = []
@@ -182,6 +187,7 @@ export class HouseScene extends Scene {
   private cellar!: Cellar
   private taproom?: Taproom
   private evening?: Evening
+  private lessons?: SchoolDay
   private home?: Home
   private spot?: Spot
   /** What the button for it says. */
@@ -254,7 +260,7 @@ export class HouseScene extends Scene {
     this.milking = null
     this.lines = []
     this.counter = false
-    this.taproom = this.evening = undefined
+    this.taproom = this.evening = this.lessons = undefined
     this.shelf = null
     this.since = 0
     this.herd.clear()
@@ -284,6 +290,7 @@ export class HouseScene extends Scene {
     else if (house instanceof Stable) this.fillStable(house, night)
     else if (house instanceof Brewery) this.fillBrewery(house, visit, night)
     else if (house instanceof Pub) this.fillPub(house, night)
+    else if (house instanceof School) this.fillSchool(visit)
     else if (house instanceof Motorhome) this.fillMotorhome(house, night)
     else if (house instanceof StationHall) this.fillHall(house, night)
     else {
@@ -415,6 +422,19 @@ export class HouseScene extends Scene {
       sound: (effect, volume) => sound.effect(effect, volume),
     })
     this.house = this.evening.pub
+  }
+
+  private fillSchool({ night, rain, tell }: Visit) {
+    this.lessons = new SchoolDay({
+      stage: this.stage,
+      man: this.man,
+      clock: () => this.shopping.clock(),
+      night,
+      rain,
+      tell,
+      sound: (effect, volume) => sound.effect(effect, volume),
+    })
+    this.house = this.lessons.school
   }
 
   /** The player walks into the stairs of the pub, or not. */
@@ -832,6 +852,7 @@ export class HouseScene extends Scene {
 
   jump() {
     if (this.evening?.press()) return
+    if (this.lessons?.seated) return
     if (this.man && !this.sitting && !this.home?.camping.busy) jump(this.man)
   }
 
@@ -850,7 +871,8 @@ export class HouseScene extends Scene {
       resting =
         (house instanceof Motorhome &&
           this.stays(house, ...push, Math.min(0.1, delta / 1000))) ||
-        evening?.update(Math.min(0.1, delta / 1000), this.since, ...push),
+        evening?.update(Math.min(0.1, delta / 1000), this.since, ...push) ||
+        this.lessons?.update(Math.min(0.1, delta / 1000), this.since, ...push),
       [x, y] = resting ? [0, 0] : push,
       foot = footOf(man),
       up = jumping(man),
@@ -878,7 +900,7 @@ export class HouseScene extends Scene {
     const { taproom } = this
     taproom?.update(Math.min(0.1, delta / 1000), this.since)
     if (evening) this.changeStorey(evening, y)
-    const news = taproom?.news() ?? evening?.news()
+    const news = taproom?.news() ?? evening?.news() ?? this.lessons?.news()
     if (news) this.offer(news)
     const c = this.picture()
     this.figure

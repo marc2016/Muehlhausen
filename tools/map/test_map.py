@@ -12,6 +12,7 @@ from shapely.geometry import LineString, Point
 
 import build_map
 import estate
+import school
 from area import HEIGHT, VILLAGE, WIDTH
 from area_west import GROWN
 from signs import GARDEN, LOOSE, SIGNS, size_of
@@ -148,6 +149,17 @@ class MapTest(unittest.TestCase):
         self.assertFalse([b for b in whole["buildings"] if b["x"] <= 748 < b["x"] + b["w"] and b["y"] <= 646 < b["y"] + b["h"]])
         for b in halls:
             self.assertFalse([t for t in whole["things"] if b["x"] <= t[1] <= b["x"] + b["w"] and b["y"] <= t[2] <= b["y"] + b["h"] + 1])
+
+    def test_school_keeps_its_buildings_and_can_be_entered(self):
+        world = self.map["whole"]["world"]
+        buildings = [world["buildings"][int(i)] for i in school.read()["buildings"]]
+        self.assertTrue(all(b["look"] == "school" for b in buildings))
+        self.assertEqual(len(buildings), len([b for b in world["buildings"] if b.get("look") == "school"]))
+        [entrance] = [b for b in buildings if b.get("door")]
+        door = Point(entrance["x"] + entrance["door"][0], entrance["y"] + entrance["h"] + 1)
+        self.assertTrue(unary_union([g for g, _ in school.yards()]).contains(door))
+        way = LineString([(132, 704.5), (140, 704.5), door])
+        self.assertEqual([], [t for t in world["things"] if t[0] not in ("car", "bush") and way.distance(Point(t[1:3])) < 0.8])
 
     def test_committed_map_is_up_to_date(self):
         self.assertEqual(self.committed, digest())
@@ -318,6 +330,10 @@ class MapTest(unittest.TestCase):
         self.assertGreater(len(served), len(houses) * 0.7)
         decoration = [t for t in world["things"] if t[0] in build_map.DECORATION]
         self.assertEqual(set(build_map.DECORATION), {t[0] for t in decoration})
+        # What stood in the yard of the school is gone in the whole map.
+        left = [t for t in self.map["whole"]["world"]["things"] if t[1] >= 0]
+        bins, decoration = ([t for t in some if t in left] for some in (bins, decoration))
+        self.assertGreater(len(bins) + len(decoration), 500)
         doors = [(b["x"] + d, b["y"] + b["h"]) for b in houses for d in build_map.doors_of(b)]
         for t in bins + decoration:
             half = (wide.get(t[0]) or build_map.DECORATION[t[0]][1]) / 2

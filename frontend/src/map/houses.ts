@@ -71,7 +71,7 @@ export const TILES: Record<string, string[]> = {
   gruen: ROOF.gruen,
   snow: ROOF.snow,
 }
-function facade(
+export function facade(
   g: Ctx,
   x: number,
   y: number,
