@@ -1,6 +1,7 @@
 import type { GameObjects, Scene } from 'phaser'
 
 import type { Working } from '../farm/fields'
+import { bakeAhead } from './ahead'
 import { Album } from './album'
 import { type Canvas, hash, type Look, mk } from '../map/art'
 import type { Car } from '../map/creatures'
@@ -189,6 +190,19 @@ interface Part {
 /** Its picture may still have to be drawn. */
 type Piece = Omit<Part, 'picture'> & { picture?: Picture }
 
+/** A picture that is to be drawn: its name among the kept ones, and how. */
+interface Plan {
+  key: string
+  model: Model
+  begin: () => (until: number) => Picture | undefined
+}
+
+/** How a carriage and its horses are drawn: the direction and the step of each. */
+interface Harness {
+  heading: number
+  strides: number[]
+}
+
 /** A vehicle that another player moves. */
 interface Lent {
   clothes: Clothes
@@ -213,6 +227,16 @@ const PATIENCE = 3
 
 /** Milliseconds of each frame for new pictures of vehicles ... */
 const BUDGET = 6
+/**
+ * ... or this part of the time since the frame before, if that is more: a slow
+ * device shows fewer frames and would get fewer pictures in a second ...
+ */
+const SHARE = 0.3
+const LONGEST = 14
+/** ... of which the driven vehicle takes at most this part, as it always turns ... */
+const OWN = 0.7
+/** ... and so many for the directions into which it may turn next ... */
+const FORESEEN = 3
 /** ... of which so many for those that nobody sees yet ... */
 const UNSEEN = 2
 /** ... and while the map is still dark, so that nobody sees it stop. */
@@ -284,8 +308,21 @@ export class Fleet implements Ground {
     Vehicle,
     { heading: number; pictures: Picture[] }
   >()
+  /**
+   * The pictures that were begun for a vehicle and are not done; in the same order
+   * as `last`. They are finished before another one is begun.
+   */
+  private readonly begun = [
+    new WeakMap<Vehicle, Plan>(),
+    new WeakMap<Vehicle, Plan>(),
+    new WeakMap<Vehicle, Plan>(),
+  ]
+  /** The same of carriages: the direction and the steps that are being drawn. */
+  private readonly hitching = new WeakMap<Vehicle, Harness>()
   /** New pictures are only begun before this time. */
   private until = Infinity
+  /** When the frame before was drawn. */
+  private drawnAt = 0
   /** Does every vehicle in the view look as it should? */
   complete = false
   /** The ropes of the winches. */
@@ -390,6 +427,26 @@ export class Fleet implements Ground {
   }
 
   /** Everything on wheels, also what comes out of a bag. */
+  /**
+   * Has the shapes of all kinds of vehicles worked out beside the game, those close
+   * to (x, y) first, so that they are there when the vehicles come into view.
+   */
+  warm(x: number, y: number) {
+    const far = new Map<KindName, number>()
+    for (const v of this.vehicles)
+      far.set(
+        v.kind,
+        Math.min(far.get(v.kind) ?? Infinity, Math.hypot(v.x - x, v.y - y)),
+      )
+    const close = [...far.keys()].sort((a, b) => far.get(a)! - far.get(b)!),
+      others = (Object.keys(KINDS) as KindName[]).filter((k) => !far.has(k))
+    this.cool()
+    this.cool = bakeAhead([...close, ...others])
+  }
+
+  /** Stops what `warm` began. */
+  cool = () => {}
+
   get all(): Vehicle[] {
     return [
       ...this.vehicles,
@@ -1912,32 +1969,94 @@ export class Fleet implements Ground {
       )
     this.heaps = this.heaps.filter(({ left }) => left > 0)
     for (const v of this.packed.splice(0)) this.show(v, [], coarse)
-    this.until = performance.now() + (loading ? LOADING : BUDGET)
+    const start = performance.now(),
+      budget = loading
+        ? LOADING
+        : Math.max(BUDGET, Math.min(LONGEST, (start - this.drawnAt) * SHARE)),
+      whole = start + budget
+    this.drawnAt = start
+    this.until = whole
     this.complete = true
     const ahead: Vehicle[] = [],
+      bare: Vehicle[] = [],
+      rest: Vehicle[] = [],
       { driven } = this
-    // The player's own comes first. Where the time runs out, others keep the
-    // picture they had, and new ones appear a moment later.
-    for (const v of driven
-      ? [driven, ...this.all.filter((one) => one !== driven)]
-      : this.all) {
-      if (seen(v.x, v.y, 95 + (v.high ?? 0)))
-        this.show(v, this.parts(v), coarse)
-      else {
-        this.show(v, [], coarse)
-        for (const last of this.last) last.delete(v)
-        this.teams.delete(v)
-        if (seen(v.x, v.y, AHEAD)) ahead.push(v)
+    for (const v of this.all) {
+      if (seen(v.x, v.y, 95 + (v.high ?? 0))) {
+        if (v !== driven) (this.shown.has(v) ? rest : bare).push(v)
+        continue
       }
+      this.show(v, [], coarse)
+      for (const last of this.last) last.delete(v)
+      for (const begun of this.begun) begun.delete(v)
+      this.teams.delete(v)
+      this.hitching.delete(v)
+      if (seen(v.x, v.y, AHEAD)) ahead.push(v)
     }
-    const until = loading
-      ? this.until
-      : Math.min(this.until, performance.now() + UNSEEN)
+    // Those of which nothing is to be seen yet come first, then the player's own.
+    // Where the time runs out, others keep the picture they had.
+    for (const v of bare) this.show(v, this.parts(v), coarse)
+    if (driven && !loading)
+      this.until = Math.min(
+        whole,
+        Math.max(start, performance.now()) + budget * OWN,
+      )
+    if (driven && seen(driven.x, driven.y, 95 + (driven.high ?? 0)))
+      this.show(driven, this.parts(driven), coarse)
+    this.until = whole
+    for (const v of rest) this.show(v, this.parts(v), coarse)
+    // What comes next is drawn with the time that is left: the directions next to
+    // that of the player's own, and what is about to come into view.
+    const { complete } = this
+    if (!loading) this.until = Math.min(whole, performance.now() + FORESEEN)
+    if (driven) this.foresee(driven)
+    if (!loading) this.until = Math.min(whole, performance.now() + UNSEEN)
     for (const v of ahead) {
-      if (performance.now() > until) break
+      if (performance.now() > this.until) break
       if (isDrawn(v)) continue
-      prepare(this.look(v).model, until)
+      this.pieces(v)
     }
+    this.until = whole
+    this.complete = complete
+  }
+
+  /**
+   * Draws the pictures of the driven vehicle in the directions next to its own, the
+   * closest first, so that they are there when it turns.
+   */
+  private foresee(v: Vehicle) {
+    if (isDrawn(v) || isWalked(v) || this.cargo.has(v) || this.stowed.has(v))
+      return
+    const at = headingOf(v),
+      team = teamOf(v),
+      done = ({ key, model, begin }: Plan) => !!this.ready(key, model, begin)
+    for (let n = 1; n <= HEADINGS / 2; n++)
+      for (const side of [n, -n]) {
+        const heading = (at + side + HEADINGS) % HEADINGS
+        if (team) {
+          // Each horse in each of its steps; 0 is standing.
+          for (let stride = 0; stride <= GAITS; stride++)
+            if (
+              !this.team(v, team, {
+                heading,
+                strides: team.horses.map(() => stride),
+              })
+            )
+              return
+          continue
+        }
+        const plans =
+          v.size.plate && this.semiOn(v) && !v.size.eye
+            ? [
+                this.plan(v, heading, 'shadow'),
+                this.plan(v, heading, 'body', 'frame'),
+                this.plan(v, heading, 'body', 'cab'),
+              ]
+            : flies(v) || v.size.plate
+              ? [this.plan(v, heading, 'shadow'), this.plan(v, heading, 'body')]
+              : [this.plan(v, heading)]
+        for (const plan of plans) if (!done(plan)) return
+      }
   }
 
   /** How far a vehicle reaches above its place, in units. */
@@ -2030,6 +2149,8 @@ export class Fleet implements Ground {
         : Math.round((v.angle / Math.PI / 2) * HEADINGS),
       quarter = HEADINGS / 4,
       heading = ((turn % quarter) + quarter) % quarter,
+      // Before its shadow, which would take the time while it turns.
+      body = this.picture(v, 'body'),
       blades = (only: 'body' | 'shadow') =>
         prepare(rotor, this.until)
           ? this.keep(`rotor,${heading},${only}`, () =>
@@ -2043,7 +2164,7 @@ export class Fleet implements Ground {
           y: v.y + SHADOW[1] * high,
           depth: depth - 0.02,
         },
-        { picture: this.picture(v, 'body'), x: v.x, y: v.y - high, depth },
+        { picture: body, x: v.x, y: v.y - high, depth },
         { picture: blades('body'), x: rx, y: ry - top, depth: depth + 0.01 },
       ]
     // Blades that turn are too fast for a shadow.
@@ -2069,50 +2190,59 @@ export class Fleet implements Ground {
       return [{ picture: this.picture(v), x: v.x, y: v.y, depth: v.y }]
     const low = Math.min(unit.y, semi.y),
       { x, y } = v,
-      shadow = { picture: this.picture(v, 'shadow'), x, y, depth: low - 0.06 }
-    if (pulled)
-      return [shadow, { picture: this.picture(v, 'body'), x, y, depth: y }]
-    const front = Math.sin((headingOf(v) / HEADINGS) * Math.PI * 2) > -0.01
-    return [
-      shadow,
-      { picture: this.picture(v, 'body', 'frame'), x, y, depth: low - 0.02 },
-      {
+      // The shadows come last, or they would take the time while it turns.
+      shadow = (): Piece => ({
+        picture: this.picture(v, 'shadow'),
+        x,
+        y,
+        depth: low - 0.06,
+      })
+    if (pulled) {
+      const body = { picture: this.picture(v, 'body'), x, y, depth: y }
+      return [shadow(), body]
+    }
+    const front = Math.sin((headingOf(v) / HEADINGS) * Math.PI * 2) > -0.01,
+      frame = {
+        picture: this.picture(v, 'body', 'frame'),
+        x,
+        y,
+        depth: low - 0.02,
+      },
+      cab = {
         picture: this.picture(v, 'body', 'cab'),
         x,
         y,
         depth: front ? Math.max(y, semi.y) + 0.02 : low - 0.04,
-      },
-    ]
+      }
+    return [shadow(), frame, cab]
   }
 
   /**
    * A carriage, its pole and each of its horses are pictures of their own, so few
    * are needed while the horses trot. They are drawn in layers from far to near.
    */
-  private harnessed(v: Vehicle, { horses, body, pole, coats }: Team): Piece[] {
-    const heading = headingOf(v),
-      lent = this.lent.get(v),
+  private harnessed(v: Vehicle, { horses, body, pole }: Team): Piece[] {
+    const lent = this.lent.get(v),
       goes =
         (v === this.driven || lent || this.hired.has(v)) &&
         Math.abs(lent?.pace ?? v.speed) > 4,
       way = lent?.way ?? this.way,
-      extra = (key: string, model: Model) =>
-        this.ready(`${key},${heading}`, model, () =>
-          painting(model, heading, { ...CARRIAGE_TONES, ...COATS }),
+      wanted: Harness = {
+        heading: headingOf(v),
+        // The two do not trot in step.
+        strides: horses.map((_, i) =>
+          goes ? 1 + ((Math.floor(way / STRIDE) + i * 2) % GAITS) : 0,
         ),
-      now = [
-        this.picture(v, undefined, undefined, true),
-        extra(`pole,${v.kind}`, pole.model),
-        ...horses.map((_, i) => {
-          const coat = coats[v.colour][i],
-            // The two do not trot in step.
-            stride = goes ? 1 + ((Math.floor(way / STRIDE) + i * 2) % GAITS) : 0
-          return extra(`horse,${coat},${stride}`, teamHorse(coat, stride))
-        }),
-      ]
+      },
+      // What was begun is finished first. While the carriage turns and the horses
+      // trot, what is wanted changes faster than it can be drawn.
+      goal = this.hitching.get(v) ?? wanted,
+      now = this.team(v, teamOf(v)!, goal)
     // All turn at once, or the horses would leave their carriage behind.
-    if (now.every((one): one is Picture => !!one))
-      this.teams.set(v, { heading, pictures: now })
+    if (now) {
+      this.teams.set(v, { heading: goal.heading, pictures: now })
+      this.hitching.delete(v)
+    } else this.hitching.set(v, goal)
     const shown = this.teams.get(v)
     if (!shown) return []
     const at = { ...v, angle: (shown.heading / HEADINGS) * Math.PI * 2 },
@@ -2130,6 +2260,31 @@ export class Fleet implements Ground {
     for (const layer of layers)
       layer.depth = depth = Math.max(layer.depth, depth + 0.01)
     return layers
+  }
+
+  /** The pictures of a carriage, its pole and its horses, if all of them are ready. */
+  private team(
+    v: Vehicle,
+    { horses, pole, coats }: Team,
+    { heading, strides }: Harness,
+  ): Picture[] | undefined {
+    const extra = (key: string, model: Model) =>
+        this.ready(`${key},${heading}`, model, () =>
+          painting(model, heading, { ...CARRIAGE_TONES, ...COATS }),
+        ),
+      { key, model, begin } = this.plan(v, heading),
+      now = [
+        this.ready(key, model, begin),
+        extra(`pole,${v.kind}`, pole.model),
+        ...horses.map((_, i) => {
+          const coat = coats[v.colour][i]
+          return extra(
+            `horse,${coat},${strides[i]}`,
+            teamHorse(coat, strides[i]),
+          )
+        }),
+      ]
+    return now.every((one): one is Picture => !!one) ? now : undefined
   }
 
   /** Somebody on foot is behind it, or in front for the viewer, with the arms above all. */
@@ -2281,16 +2436,40 @@ export class Fleet implements Ground {
     }
   }
 
-  /** The picture of a vehicle, or the one before while there is no time for a new one. */
+  /**
+   * The picture of a vehicle, or the one before while there is no time for a new one.
+   * A picture that was begun is finished and shown before the next one is begun:
+   * a vehicle that turns wants another one before any is done, and would never turn.
+   */
   private picture(
     v: Vehicle,
     only?: 'body' | 'shadow',
     part?: 'cab' | 'frame',
-    /** Not the one before. */
-    strict = false,
   ): Picture | undefined {
-    const heading = headingOf(v),
-      kind: Kind = KINDS[v.kind],
+    const slot = part === 'frame' ? 2 : only === 'shadow' ? 1 : 0,
+      last = this.last[slot],
+      begun = this.begun[slot],
+      wanted = this.plan(v, headingOf(v), only, part),
+      old = begun.get(v),
+      plan =
+        old && !this.pictures.has(wanted.key) && this.jobs.has(old.key)
+          ? old
+          : wanted,
+      picture = this.ready(plan.key, plan.model, plan.begin, last.get(v))
+    if (this.pictures.has(plan.key)) begun.delete(v)
+    else begun.set(v, plan)
+    if (picture) last.set(v, picture)
+    return picture
+  }
+
+  /** What the picture of a vehicle in a direction is called and how it is drawn. */
+  private plan(
+    v: Vehicle,
+    heading: number,
+    only?: 'body' | 'shadow',
+    part?: 'cab' | 'frame',
+  ): Plan {
+    const kind: Kind = KINDS[v.kind],
       { name, companion, model } = this.look(v, part),
       // Of a wheelbarrow only who sits in it is in the picture.
       worn = isWalked(v)
@@ -2299,8 +2478,7 @@ export class Fleet implements Ground {
           (v === this.driven ? this.worn : this.hired.get(v))),
       light = kind.blue && (v.blue ? this.phase : kind.blue.length - 1),
       snow = only === 'shadow' ? 0 : (this.snowOn?.(v) ?? 0),
-      key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''},${light},${only},${v.load?.car.colour ?? ''},${v.load?.car.blue ? this.phase : ''},${companion?.key ?? ''},${snow}`,
-      last = this.last[part === 'frame' ? 2 : only === 'shadow' ? 1 : 0]
+      key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''},${light},${only},${v.load?.car.colour ?? ''},${v.load?.car.blue ? this.phase : ''},${companion?.key ?? ''},${snow}`
     const begin = () =>
       painting(
         model,
@@ -2325,14 +2503,7 @@ export class Fleet implements Ground {
         snow,
         companion?.look,
       )
-    const picture = this.ready(
-      key,
-      model,
-      begin,
-      strict ? undefined : last.get(v),
-    )
-    if (picture) last.set(v, picture)
-    return picture
+    return { key, model, begin }
   }
 
   /** A picture, or `before` while there is no time to draw it. */

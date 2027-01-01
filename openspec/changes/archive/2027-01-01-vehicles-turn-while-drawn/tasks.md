@@ -1,0 +1,6 @@
+- [x] 1. Finish a begun picture before the next one, for single pictures and for carriages
+- [x] 2. Draw vehicles without a picture first, limit the share of the driven one, bodies before shadows
+- [x] 3. Draw the neighbouring directions of the driven vehicle and vehicles near the view ahead
+- [x] 4. Let the time per frame grow with the length of the frame before
+- [x] 5. Work out the shapes of vehicles in a worker
+- [x] 6. Tests with a slow clock, and measure in the browser

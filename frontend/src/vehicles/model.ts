@@ -198,6 +198,23 @@ export const prepare = (model: Model, until: number) =>
     (one) => !one || bake(gridOf(one.model), until),
   )
 
+/** The filled cells of a model and what they are made of, to hand them on. */
+export function cellsOf(model: Model) {
+  const { cells, names } = filled(model)
+  return { cells, names }
+}
+
+/**
+ * Takes cells that were filled elsewhere, so that `prepare` has nothing left to
+ * do. What is already filled here stays, as a picture may be drawn from it.
+ */
+export function install(model: Model, cells: Uint8Array, names: string[]) {
+  const grid = gridOf(model),
+    all = grid.ny * Math.ceil(grid.nz)
+  if (grid.rows === all || cells.length !== grid.cells.length) return
+  grids.set(model, { ...grid, cells, names, rows: all })
+}
+
 /** The cells of a model, all of them filled. */
 function filled(model: Model) {
   const grid = gridOf(model)
