@@ -13,6 +13,7 @@ SIGNS = {
     "zone30": (21, 39, 16, True), "living_street": (28, 37, 10, True), "give_way": (19, 37, 8, True),
     "priority": (19, 37, 12, True), "crossing": (19, 37, 4, True), "hydrant_sign": (11, 24, 8, True),
     "bus_stop": (17, 42, 2, True), "traffic_light": (13, 48, 5, True), "information": (28, 28, 8, False),
+    **dict.fromkeys(("limit70", "limit50", "limit30", "no_stopping", "children", "walkers", "right_first", "stop_sign"), (19, 37, 9, False)),
     "slip_sign": (57, 40, 8, False), "closed_sign": (19, 37, 6, True), "works_sign": (19, 37, 6, True),
 }
 PLANTS = ("tree", "spruce", "willow", "pollard", "ivy_tree", "blossom", "thuja")
