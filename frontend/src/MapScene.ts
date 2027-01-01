@@ -248,6 +248,7 @@ import {
 } from './navigation/filter'
 import { type Place, placesOf } from './navigation/places'
 import { marks } from './navigation/trail'
+import { distance } from './vehicles/drive'
 import { type Being, HALT, HEARD, Traffic } from './vehicles/traffic'
 import { tyresOf } from './vehicles/tyres'
 
@@ -2063,13 +2064,17 @@ export class MapScene extends Scene {
       holiday(now) ? 'free' : now.getUTCDay() === 6 ? 'saturday' : 'work',
       (walls) => this.painter.repaint(walls),
     )
+    const holes = this.crafts.holes(this.clock.real() / 1000)
+    for (const crew of this.crews) crew.holes = holes
     post.update(
       seconds,
       this.clock.real() / 1000,
       now.getUTCHours(),
       this.view,
       {
-        taken: (x, y) => fleet.taken(x, y),
+        taken: (x, y) =>
+          fleet.taken(x, y) ||
+          holes.some((hole) => distance(hole, hole.size, x, y) <= 0),
         closed: (x, y) => trains.closed(x, y),
         players: [
           ...(fleet.ridden || this.trip ? [] : [man]),

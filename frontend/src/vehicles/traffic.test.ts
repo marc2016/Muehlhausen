@@ -316,3 +316,72 @@ test('long cars from both sides get past parked ones', () => {
   }
   expect(longest).toBeLessThan(30)
 })
+
+/** A burst pipe on the lane of a car, so many metres in front of it. */
+const burst = (car: { x: number; y: number; angle: number }, far: number) => ({
+  ...before(car, far),
+  angle: 0,
+  speed: 0,
+  size: { length: 22, width: 18 },
+})
+
+test('cars from both sides get past a burst pipe', () => {
+  const { map, net, fleet, alight } = village()
+  let seed = 5
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+    traffic = new Traffic(map, fleet, net, alight, random),
+    view = { x: 0, y: 0, w: SIZE * M, h: SIZE * M },
+    // In the middle of the right-hand lane of the northern side
+    hole = burst({ x: 50 * M, y: 25 * M + 16, angle: 0 }, 0)
+  const passed = new Set<object>(),
+    stood = new Map<object, number>()
+  let longest = 0
+  for (let i = 0; i < 240 * 30; i++) {
+    traffic.update(1 / 30, null, [], view, 5, undefined, [hole as never])
+    for (const car of traffic.cars) {
+      expect(distance(car, car.size, hole.x, hole.y)).toBeGreaterThan(0)
+      const left = car.speed ? 0 : (stood.get(car) ?? 0) + 1 / 30
+      stood.set(car, left)
+      longest = Math.max(longest, left)
+      if (Math.abs(car.x - hole.x) < 10 && Math.abs(car.y - hole.y) < 60)
+        passed.add(car)
+    }
+  }
+  expect(passed.size).toBeGreaterThan(3)
+  expect(longest).toBeLessThan(40)
+})
+
+test('cars of every kind go back when a pipe bursts right in front of them', () => {
+  const view = { x: 0, y: 0, w: SIZE * M, h: SIZE * M },
+    kinds = new Set<string>(),
+    // Which of the spare cars comes is drawn with this.
+    draw = vi.spyOn(Math, 'random')
+  for (let n = 0; n < 24; n++) {
+    draw.mockReturnValue((n + 0.5) / 24)
+    const all = village(),
+      { fleet, traffic } = all,
+      car = straight(all)
+    if (kinds.has(car.kind)) continue
+    kinds.add(car.kind)
+    for (const other of traffic.cars) if (other !== car) fleet.dismiss(other)
+    car.speed = 0
+    const from = { x: car.x, y: car.y },
+      u = Math.cos(car.angle),
+      v = Math.sin(car.angle),
+      hole = burst(car, (car.size.length / 2 + 16) / M),
+      along = () => (car.x - from.x) * u + (car.y - from.y) * v
+    let least = 0,
+      near = Infinity
+    for (let i = 0; i < 60 * 25 && along() < 90; i++) {
+      traffic.update(1 / 60, null, [], view, 1, undefined, [hole as never])
+      least = Math.min(least, along())
+      near = Math.min(near, distance(car, car.size, hole.x, hole.y))
+    }
+    expect(least, car.kind).toBeLessThan(-20)
+    expect(near, car.kind).toBeGreaterThan(8)
+    expect(along(), car.kind).toBeGreaterThanOrEqual(90)
+    expect(along(), car.kind).toBeLessThan(200)
+  }
+  draw.mockRestore()
+  expect(kinds.size).toBeGreaterThan(8)
+})

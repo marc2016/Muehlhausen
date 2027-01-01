@@ -2,6 +2,7 @@ import type { Lane, Stop } from '../map/deliveries'
 import { hash } from '../map/art'
 import { roofOf } from '../map/houses'
 import { type GameMap, M } from '../map/map'
+import { corners } from '../map/passers'
 import { fits, type Side } from '../map/player'
 import type { Craft } from './trades'
 
@@ -315,16 +316,26 @@ function nearest({ points }: Lane, to: Spot, most: number) {
 const AHEAD = 66
 /** And so far from the level crossings. */
 const TRACKS = 50 * M
+/** At a junction nobody could get around it. */
+const JUNCTION = 9 * M
 
 /** Places at the side of a street where a pipe may burst. */
 export function pipeSites(map: GameMap, lane: Lane): Site[] {
-  const out: Site[] = []
+  const out: Site[] = [],
+    junctions = corners(map).filter(({ next }) => next.length > 2)
   for (let far = 300; far < lane.long - 300; far += 420) {
     const a = lane.at(far),
       b = lane.at(far + AHEAD)
     // Only on a straight street that is wide enough to drive past.
     if (Math.abs(Math.sin(a.angle - b.angle)) > 0.06) continue
     if (map.edge(1, b.x, b.y) > -12) continue
+    // Neither the hole nor the van may be there.
+    if (
+      junctions.some((c) =>
+        [a, b].some((p) => Math.hypot(c.x - p.x, c.y - p.y) < JUNCTION),
+      )
+    )
+      continue
     if (
       (map.world.gates ?? []).some(
         ([x, y]) => Math.hypot(x * M - b.x, y * M - b.y) < TRACKS,

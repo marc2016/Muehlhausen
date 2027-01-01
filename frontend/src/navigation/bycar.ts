@@ -1,5 +1,6 @@
 import { Queue, type Spot } from '../map/footway'
 import { type GameMap, M } from '../map/map'
+import { wrongWay } from '../map/oneways'
 import type { Corner } from '../map/passers'
 import type { Roads } from '../vehicles/roads'
 
@@ -10,6 +11,8 @@ const WALK = 4
 /** How much worse than a street a narrow path is, and one with something in the way. */
 const NARROW = 3
 const SHUT = 20
+/** The same against a one-way street. */
+const AGAINST = 30
 /** So far the edge of a street has to be from its centre line, in units. */
 const ROOM = 1.5 * M
 
@@ -63,6 +66,7 @@ function price(map: GameMap, a: Corner, b: Corner) {
     if (Math.min(map.edge(1, x, y), map.edge(2, x, y)) > -ROOM) narrow++
   }
   if (narrow > n / 4) cost = Math.max(cost, NARROW)
+  if (wrongWay(map, a, b)) cost = AGAINST
   costs.set(b, cost)
   return cost
 }
@@ -98,7 +102,11 @@ export function byCar(
     off = (to: Spot) =>
       (to.x - start.x) * u + (to.y - start.y) * v < 0 ? TURN : 0
   for (const c of [start.a, start.b])
-    reach(c, distance(start, c) * price(map, start.a, start.b) + off(c))
+    reach(
+      c,
+      distance(start, c) * price(map, c === start.a ? start.b : start.a, c) +
+        off(c),
+    )
   const done = new Set<Corner>()
   for (let top = open.pop(); top; top = open.pop()) {
     const c = keys[top[1]]
