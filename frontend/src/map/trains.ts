@@ -114,12 +114,12 @@ const SELDOM = 4
  */
 const TIMETABLE: Line[] = [
   { train: REGIO, track: SMALL, at: 0 },
-  { train: REGIO, track: LARGE, at: 114 },
-  { train: REGIO, track: BACK, at: 0 },
-  { train: GOODS, track: 0, at: 84, steam: 1 },
-  { train: GOODS, track: 1, at: 0, steam: 3 },
-  { train: GOODS, track: FROM_HAMM, at: 220 },
-  { train: GOODS, track: TO_HAMM, at: 32 },
+  { train: REGIO, track: LARGE, at: 168 },
+  { train: REGIO, track: BACK, at: 72 },
+  { train: GOODS, track: 0, at: 206, steam: 1 },
+  { train: GOODS, track: 1, at: 88, steam: 3 },
+  { train: GOODS, track: FROM_HAMM, at: 206 },
+  { train: GOODS, track: TO_HAMM, at: 86 },
 ]
 
 /** Half the width of a wagon, and what stays free beside it. */
@@ -817,11 +817,11 @@ export class Trains {
         if (n < 0 || n * CLOUD > track.long || age >= 1) continue
         const [x, y] = track.point(n * CLOUD),
           luck = hash(n, 5),
-          size = 5 + age * 15 + luck * 4,
-          left = x + (luck - 0.5) * 12 * age + 10 * age - size / 2,
-          top = y - CHIMNEY.up - size / 2 - 34 * Math.sqrt(age),
+          size = 7 + age * 26 + luck * 5,
+          left = x + (luck - 0.5) * 18 * age + 14 * age - size / 2,
+          top = y - CHIMNEY.up - size / 2 - 58 * age ** 0.7,
           colour = n % 3 ? (n % 3 > 1 ? 0xe9e6ea : 0xd2ced6) : 0xb5b0bc,
-          alpha = 0.72 * (1 - age)
+          alpha = 0.8 * (1 - age)
         // Two boxes look rounder than one.
         paint(left, top + size / 5, size, (size * 3) / 5, colour, alpha)
         paint(left + size / 5, top, (size * 3) / 5, size, colour, alpha)
