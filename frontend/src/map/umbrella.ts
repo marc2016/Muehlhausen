@@ -7,7 +7,9 @@ import {
   person,
   put,
   R,
+  SCALE,
   shorter,
+  shrunk,
 } from './art'
 
 export const UMBRELLAS = [
@@ -85,7 +87,7 @@ function canopy(kind: Umbrella): Canvas {
       )
     for (const x of [7, 23]) disc(g, x, 10, 1.3, 1, '#f0a0a0')
   }
-  return outline(c)
+  return c
 }
 
 /** Blown inside out by the storm. */
@@ -100,7 +102,7 @@ function blown(kind: Umbrella): Canvas {
     R(g, x, top, 0.5, low - top, colours[panel % colours.length])
     if (Math.abs((u * 3) % 1) < 0.08) R(g, x, top - 1, 0.5, low - top + 1, INK)
   }
-  return outline(c)
+  return c
 }
 
 const WIDE = 50
@@ -118,6 +120,8 @@ export function sheltered(
   broken = false,
 ): Canvas {
   const [c, g] = mk(WIDE, HIGH),
+    [grip, t] = mk(WIDE, HIGH),
+    [top, q] = mk(WIDE, HIGH),
     x = WIDE / 2,
     // The hand that holds the pole.
     hand = x + (look.child ? [6, -4.5, 4.5, -6] : [7, -5.5, 5.5, -7])[d],
@@ -125,20 +129,26 @@ export function sheltered(
     who = person({ ...look, raised: true }, d, f),
     roof = broken ? blown(kind) : canopy(kind),
     // For children all of it is lower.
-    foot = HIGH - 1 + shorter(look)
-  R(g, hand - 0.75, foot - 29, 2, 15, '#3a2118')
-  R(g, hand - 0.25, foot - 29, 1, 14.5, '#c9a070')
+    foot = HIGH - 1 + Math.round(shorter(look) / SCALE),
+    /** Drawn as large as the figure is at first, it shrinks towards the feet. */
+    less = (drawing: Canvas) => shrunk(drawing, x, HIGH - 1)
+  const pole = mk(WIDE, HIGH)
+  R(pole[1], hand - 0.75, foot - 29, 2, 15, '#3a2118')
+  R(pole[1], hand - 0.25, foot - 29, 1, 14.5, '#c9a070')
+  put(g, less(pole[0]), 0, 0)
   put(g, who, x - who.w / 2, HIGH - who.h)
   if (side) {
     // The fingers close around the pole.
-    R(g, hand - 0.25, foot - 24, 1, 9, '#c9a070')
-    R(g, hand - 1, foot - 15, 2.5, 2, look.gloves ?? look.skin)
+    R(t, hand - 0.25, foot - 24, 1, 9, '#c9a070')
+    R(t, hand - 1, foot - 15, 2.5, 2, look.gloves ?? look.skin)
+    put(g, less(grip), 0, 0)
   }
   put(
-    g,
+    q,
     roof,
     Math.round((x + hand) / 2 - roof.w / 2),
-    broken ? foot - 44 : foot - 24.5 - roof.h,
+    broken ? foot - 43 : foot - 25.5 - roof.h,
   )
+  put(g, outline(less(top)), -1, -1)
   return c
 }

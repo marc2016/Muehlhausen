@@ -235,7 +235,7 @@ export class Taproom {
         top - 10,
         kettle.y + 0.1,
       )
-      stage.change(images[1], tool, x - tool.w / 2, y - 34, y - 0.1)
+      stage.change(images[1], tool, x - tool.w / 2, y - 29, y - 0.1)
     }
   }
 

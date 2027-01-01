@@ -543,7 +543,6 @@ export class GameMap {
         wrapped_bales: [2.4, 1.4],
         straw_bales: [2, 1.2],
         water_tank: [1.2, 1],
-        wheelbarrow: [1, 0.6],
         milk_cans: [1, 0.6],
         pallets: [1.4, 1],
         kennel: [1.2, 1],

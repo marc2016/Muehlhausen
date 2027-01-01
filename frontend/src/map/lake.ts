@@ -125,7 +125,7 @@ function cocoaBar(g: Ctx) {
   g.beginPath()
   g.rect(12, 32, 52, 16)
   g.clip()
-  put(g, person(SELLER, 0, 0), 29, 31)
+  put(g, person(SELLER, 0, 0), 31, 32)
   g.restore()
   R(g, 15, 40, 11, 8, '#c3c9d2')
   R(g, 15, 40, 1.5, 8, '#eef1f5')

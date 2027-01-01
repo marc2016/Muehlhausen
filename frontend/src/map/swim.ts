@@ -7,6 +7,7 @@ import {
   put,
   R,
   shorter,
+  TALL,
 } from './art'
 import type { GameMap } from './map'
 
@@ -17,7 +18,7 @@ export const SLOW = 0.55
 export type Depth = 0 | 1 | 2 | 3
 
 /** How much of a figure is below the water, in units, for each depth. */
-const SUNK = [0, 7, 11, 15] as const
+const SUNK = [0, 6, 9, 12] as const
 
 /** The same for this figure: where grown-ups still wade, children are in deeper. */
 export const sunkOf = (look: Look, deep: Depth) =>
@@ -69,55 +70,55 @@ function upright(look: Look, side: number, frame: number, sunk: number) {
   put(g, body, (26 - body.w) / 2, 0)
   // Below the surface nothing is to be seen.
   g.clearRect(0, seen - 0.5, 26, 4)
-  ring(g, 13, seen - 1, 20)
+  ring(g, 13, seen - 1, 17)
   return c
 }
 
 /** Towards the viewer or away: one arm after the other comes over the water. */
 function crawling(look: Look, side: number, frame: number) {
   const c = upright(look, side, 0, sunkOf(look, 3)),
-    [arm, a] = mk(4, 9),
+    [arm, a] = mk(3, 7),
     g = c.getContext('2d')!,
     left = frame < 2,
     high = frame % 2 === 0
-  R(a, 0, 0, 3, 7, look.skin)
-  R(a, 0, 5, 3, 3, look.shirt)
-  put(g, outline(arm), left ? 1 : 19, c.h - (high ? 13 : 8))
-  R(g, left ? 0 : 19, c.h - 2, 7, 1, FOAM)
+  R(a, 0, 0, 2.5, 6, look.skin)
+  R(a, 0, 4, 2.5, 2.5, look.shirt)
+  put(g, outline(arm), left ? 3 : 18, c.h - (high ? 11 : 7))
+  R(g, left ? 2 : 18, c.h - 2, 6, 1, FOAM)
   return c
 }
 
 /** To the right: the body lies in the water behind the head, and the feet kick. */
 function across(look: Look, frame: number) {
-  const [c, g] = mk(40, 20),
-    [flat, f] = mk(38, 18),
+  const [c, g] = mk(34, 17),
+    [flat, f] = mk(32, 15),
     head = person(look, 2, 0),
     kick = frame % 2
   // The back, and the arm that reaches forwards or comes over the water.
-  R(f, 7, 13, 13, 4, look.shirt)
-  R(f, 3, 14, 5, 3, look.pants)
-  if (frame === 0) R(f, 28, 14, 8, 2, look.skin)
-  if (frame === 1) R(f, 15, 14, 3, 2, look.skin)
+  R(f, 6, 11, 11, 3, look.shirt)
+  R(f, 3, 11.5, 4, 2.5, look.pants)
+  if (frame === 0) R(f, 24, 11.5, 6, 2, look.skin)
+  if (frame === 1) R(f, 13, 11.5, 2.5, 2, look.skin)
   if (frame === 2) {
-    R(f, 12, 9, 3, 5, look.skin)
-    R(f, 9, 8, 4, 2, look.skin)
+    R(f, 10, 7.5, 2.5, 4, look.skin)
+    R(f, 8, 6.5, 3, 2, look.skin)
   }
   if (frame === 3) {
-    R(f, 27, 9, 3, 4, look.skin)
-    R(f, 29, 8, 5, 2, look.skin)
+    R(f, 23, 7.5, 2.5, 3, look.skin)
+    R(f, 24.5, 6.5, 4, 2, look.skin)
   }
   put(g, outline(flat), 0, 0)
   // Only the head of the figure, down to the chin.
-  const chin = head.h - 31 + shorter(look) + 13
-  g.drawImage(head, 0, 0, head.width, chin * 2, 16, 18 - chin, head.w, chin)
-  g.clearRect(0, 17.5, 40, 3)
-  R(g, 4, 16.5, 30, 1.5, SHADE)
-  R(g, 8, 17.5, 26, 1, LIGHT)
-  R(g, 17, 17, 4, 1, FOAM)
-  R(g, 31, 17, 5, 1, FOAM)
-  R(g, 0, 16 - kick * 2, 3, 2, FOAM)
-  R(g, 3, 14 + kick * 2, 2, 2, FOAM)
-  R(g, 1, 18, 7, 1, FOAM)
+  const chin = head.h - TALL + shorter(look) + 10
+  g.drawImage(head, 0, 0, head.width, chin * 2, 13, 15 - chin, head.w, chin)
+  g.clearRect(0, 14.5, 34, 3)
+  R(g, 4, 13.5, 25, 1.5, SHADE)
+  R(g, 7, 14.5, 22, 1, LIGHT)
+  R(g, 14, 14, 4, 1, FOAM)
+  R(g, 26, 14, 4, 1, FOAM)
+  R(g, 0, 13 - kick * 2, 3, 2, FOAM)
+  R(g, 3, 11 + kick * 2, 2, 2, FOAM)
+  R(g, 1, 15, 6, 1, FOAM)
   return c
 }
 

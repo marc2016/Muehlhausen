@@ -1,7 +1,8 @@
 import type { VillageClock } from '../map/calendar'
 import type { WeatherName } from '../map/weather'
-import { addApp } from '../phone/apps'
+import { addApp, runApp } from '../phone/apps'
 import { onPhone } from '../phone/case'
+import { news } from '../phone/news'
 import {
   type Change,
   degrees,
@@ -11,9 +12,12 @@ import {
   wordFor,
 } from './forecast'
 import { weatherPicture } from './picture'
+import { Warning } from './warning'
 
 const HOURS = 8
 const DAYS = 4
+/** So often, in milliseconds, it is looked whether to warn of the weather. */
+const LOOK = 15_000
 
 const BEGINS: Partial<Record<WeatherName, string>> = {
   niesel: 'nieselt es',
@@ -121,13 +125,36 @@ export function createForecastPanel(clock: VillageClock): () => void {
     colour: '#4a8ad0',
     key: 'U',
     run: () => {
+      news.see('weather:')
       shown = ''
       fill()
       leave = onPhone('Wetter', panel, () => clearInterval(timer))
       timer = window.setInterval(fill, 1000)
     },
   })
+  const warning = new Warning(),
+    look = () => {
+      const text = warning.update(nextChange(clock))
+      if (text === null) news.withdraw('weather:')
+      else if (text)
+        news.add({
+          id: 'weather:',
+          topic: 'weather',
+          text,
+          acts: [
+            {
+              icon: 'eye',
+              label: 'Vorhersage',
+              run: () => runApp('weather'),
+            },
+          ],
+          open: () => runApp('weather'),
+        })
+    },
+    looking = window.setInterval(look, LOOK)
   return () => {
+    clearInterval(looking)
+    news.withdraw('weather:')
     leave()
     removeApp()
   }

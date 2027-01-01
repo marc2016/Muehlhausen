@@ -13,6 +13,7 @@ import {
   put,
   R,
   shorter,
+  TALL,
   win,
 } from './art'
 import { blanket, MORE } from './furnitureArt'
@@ -445,15 +446,15 @@ export function slept(p: Piece, who: readonly Look[]): Canvas {
   g.drawImage(empty, 0, 4, empty.w, empty.h)
   who.slice(0, places(p)).forEach((look, i) => {
     const head = person(look, 0, 0),
-      high = 15,
-      up = head.h - 33 + shorter(look),
+      high = 13,
+      up = head.h - TALL - 2 + shorter(look),
       middle = places(p) === 2 ? [8.5, empty.w - 8.5][i] : empty.w / 2,
       [h, t] = mk(head.w, high)
     t.drawImage(head, 0, -up, head.w, head.h)
     // The eyes are closed.
-    for (const x of [8, 12]) {
-      R(t, x - 0.5, 7, 2, 4, look.skin)
-      R(t, x - 0.5, 10, 2, 0.5, '#3a2118')
+    for (const x of [7, 10]) {
+      R(t, x - 0.5, 6, 2, 3.5, look.skin)
+      R(t, x - 0.5, 8.5, 2, 0.5, '#3a2118')
     }
     put(g, h, Math.round(middle - head.w / 2), top + 4 - high)
   })

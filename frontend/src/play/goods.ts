@@ -596,10 +596,12 @@ export const PAY = {
   bottle: 1,
   /** For each blocked gully, with a job or without. */
   gully: 5,
+  /** For each blocked gully that the player has reported. */
+  report: 2,
   /** What the shop pays for a beer. */
   beer: 2,
-  /** For each other job done with a vehicle, or with the bucket of grit. */
-  jobs: { fire: 10, police: 10, parcel: 10, grit: 3 } as Partial<
+  /** For each other job done with a vehicle, with the bucket of grit or a wheelbarrow. */
+  jobs: { fire: 10, police: 10, parcel: 10, grit: 3, barrow: 3 } as Partial<
     Record<string, number>
   >,
 }
@@ -647,6 +649,7 @@ export function balance({
   jobs = {},
   shop = newShop(),
   gullies,
+  reports,
   gifts = 0,
 }: Game): number {
   const done = errands.done.reduce((a, b) => a + b, 0),
@@ -662,7 +665,8 @@ export function balance({
       finds.length * PAY.find +
       shop.bottles * PAY.bottle +
       (shop.sold ?? 0) * PAY.beer +
-      (gullies?.freed ?? 0) * PAY.gully -
+      (gullies?.freed ?? 0) * PAY.gully +
+      (reports?.freed ?? 0) * PAY.report -
       shop.spent,
   )
 }
