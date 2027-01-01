@@ -6,6 +6,7 @@ import { below, deck, pillar, type Span, spans } from './viaduct'
 import { type Seat, seatsOf } from './bench'
 import { type PlaySeat, playSeats } from './playing'
 import { covers, type Place, seatsAt } from '../camp/camp'
+import type { Rect } from '../feasts/sites'
 import { grow, hedge, type Piece } from './hedges'
 import {
   build,
@@ -111,7 +112,13 @@ import {
   stationHouse,
   stationSign,
 } from './station'
-import { posterPlaces, postersIn, readable, withPoster } from './posters'
+import {
+  type Notice,
+  posterPlaces,
+  postersIn,
+  readable,
+  withPoster,
+} from './posters'
 import { fineSign, fineSigns } from './finesigns'
 import { SIGNS } from './signs'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
@@ -546,11 +553,17 @@ export class GameMap {
   /** What is to hang there as soon as nobody looks. */
   private postersDue?: Map<string, string>
   private posterRound = 0
+  /** The dates of the feasts on their posters. */
+  private readonly dates = new Map<string, string>()
+  /** The feast that is announced now. */
+  private notice?: Notice
   private posterPlaces?: readonly Point[]
   /** Does something stand here that forklifts move? */
   cargo?: (x: number, y: number) => boolean
   /** Where one can sit; camps bring more seats. */
   seats: readonly Seat[]
+  private stalls: readonly Rect[] = []
+  private feastSeats: readonly Seat[] = []
   private readonly benches: readonly Seat[]
   /** Those on swings and the like */
   readonly playing: readonly PlaySeat[]
@@ -2519,8 +2532,12 @@ export class GameMap {
   }
   /** The poster on the street lamp at this place, if it carries one. */
   posterAt(x: number, y: number): string | undefined {
-    this.posters ??= postersIn(this.season, this.postered, this.posterRound)
+    this.posters ??= this.hung()
     return this.posters.get(`${x},${y}`)
+  }
+  private hung() {
+    const { season, postered, posterRound, notice } = this
+    return postersIn(season, postered, posterRound, notice?.name)
   }
   /** The places of the lamps with a poster, in metres. */
   private get postered() {
@@ -2532,12 +2549,18 @@ export class GameMap {
       name = at && this.posterAt(...at)
     return at && name ? { name, x: at[0], y: at[1] } : undefined
   }
-  /** Hangs up the posters of a round, each of them only once nobody sees its lamp. */
-  turnPosters(round: number, seen: (x: number, y: number) => boolean) {
-    if (round !== this.posterRound) {
+  /** Hangs up the posters of a round and of a feast, each of them only once nobody sees its lamp. */
+  turnPosters(
+    round: number,
+    seen: (x: number, y: number) => boolean,
+    notice?: Notice,
+  ) {
+    if (round !== this.posterRound || notice?.name !== this.notice?.name) {
       this.posterRound = round
-      if (this.posters)
-        this.postersDue = postersIn(this.season, this.postered, round)
+      // The date of the last one is still needed where its poster hangs.
+      this.dates.set(notice?.name ?? '', notice?.date ?? '')
+      this.notice = notice
+      if (this.posters) this.postersDue = this.hung()
     }
     const due = this.postersDue
     if (!due || !this.posters) return
@@ -3060,6 +3083,7 @@ export class GameMap {
             poster,
             sn,
             this.advent ? festiveLamp : undefined,
+            this.dates.get(poster),
           )
         return this.advent ? festiveLamp(c) : { c, dx: 6 }
       })
@@ -3307,7 +3331,20 @@ export class GameMap {
   /** The tents, tables and logs of these camps stand in the way, and on the logs one can sit. */
   setCamps(camps: readonly (Place & { keg?: true })[]) {
     this.camps = camps
-    this.seats = [...this.benches, ...camps.flatMap(seatsAt)]
+    this.seat()
+  }
+  /** What stands at a feast: where nobody can walk, and where one can sit. */
+  setStands(solid: readonly Rect[], seats: readonly Seat[]) {
+    this.stalls = solid
+    this.feastSeats = seats
+    this.seat()
+  }
+  private seat() {
+    this.seats = [
+      ...this.benches,
+      ...this.camps.flatMap(seatsAt),
+      ...this.feastSeats,
+    ]
   }
   private addPost(x: number, y: number) {
     for (const j of [y - POST.up, y + POST.down])
@@ -3440,6 +3477,10 @@ export class GameMap {
         ?.some((rail) => distanceTo(rail, x, y) < THICK) ||
       this.atPost(x, y) ||
       this.camps.some((camp) => covers(camp, x, y)) ||
+      this.stalls.some(
+        ({ left, top, right, bottom }) =>
+          x >= left && x <= right && y >= top && y <= bottom,
+      ) ||
       this.cargo?.(x, y)
     )
       return true

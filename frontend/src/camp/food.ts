@@ -428,6 +428,33 @@ const FOOD: Record<Food, Draw> = {
       R(g, x + 1, 0.5, 1, 1.5, '#cfe0ec')
     }
   },
+  bratwurst: (g) => {
+    R(g, 1, 9, 14, 4.5, '#dca860')
+    R(g, 2, 12.5, 12, 1.5, '#b8803c')
+    sausage(g, 0.5, 6, 15)
+    for (let x = 2; x < 14; x += 0.5)
+      R(g, x, 6.5 + Math.sin(x * 1.6), 0.5, 1, YELLOW)
+    R(g, 1, 9, 14, 1, '#f0cf98')
+  },
+  punch: (g) => {
+    R(g, 10.5, 7, 4, 1.5, '#2a4a7a')
+    R(g, 13, 7, 1.5, 5.5, '#2a4a7a')
+    R(g, 10.5, 11, 4, 1.5, '#2a4a7a')
+    R(g, 2, 5.5, 9, 9.5, '#3f6fb0')
+    R(g, 2, 5.5, 1.5, 9.5, '#7aa4dc')
+    for (const [x, y] of [
+      [4.5, 9],
+      [8, 8],
+      [6.5, 11.5],
+    ])
+      R(g, x, y, 1, 1, WHITE)
+    disc(g, 6.5, 5.5, 4.5, 1.8, '#8a2038')
+    disc(g, 8, 5, 1.6, 1, '#f0a030')
+    for (const x of [4.5, 8.5]) {
+      R(g, x, 2, 1, 1.5, '#cfe0ec')
+      R(g, x + 1, 0.5, 1, 1.5, '#cfe0ec')
+    }
+  },
   fries: (g) => {
     for (const [x, y] of [
       [3, 3],
