@@ -76,21 +76,24 @@ test('the storeys fit the height of the house', () => {
 })
 
 test('furniture stands inside its room and not in other furniture', () => {
+  // Hundreds of thousands of pairs: one `expect` for each would take seconds.
+  const wrong: string[] = []
   for (const home of all)
     for (const { rooms, pieces } of layout(home))
       for (const p of pieces) {
         const room = rooms.find((r) => p.x >= r.x && p.x + p.w <= r.x + r.w)
-        expect(room, p.kind).toBeDefined()
+        if (!room) wrong.push(`${home.id}: ${p.kind} in no room`)
         for (const q of pieces)
-          if (p !== q)
-            expect(
-              p.x < q.x + q.w &&
-                q.x < p.x + p.w &&
-                p.y - p.d < q.y &&
-                q.y - q.d < p.y,
-              `${p.kind} in ${q.kind} in ${room!.kind}`,
-            ).toBe(false)
+          if (
+            p !== q &&
+            p.x < q.x + q.w &&
+            q.x < p.x + p.w &&
+            p.y - p.d < q.y &&
+            q.y - q.d < p.y
+          )
+            wrong.push(`${home.id}: ${p.kind} in ${q.kind} in ${room?.kind}`)
       }
+  expect(wrong).toEqual([])
 })
 
 /** All points that can be reached on foot on one storey. */
