@@ -1,4 +1,5 @@
 import { type GameMap, M } from '../map/map'
+import { wrongWay } from '../map/oneways'
 import type { Corner } from '../map/passers'
 
 /** Cars need so much street on both sides of the centre line, in units. */
@@ -7,6 +8,8 @@ const HALF = 2.5 * M
 const STEP = M / 2
 /** How far from the centre line cars drive, at the least and at the most. */
 const LANES = [9, 18]
+/** So near to a closure a street ends because of it. */
+const CLOSED = 12 * M
 /** Half the width of a track that a single car can use, and of that car. */
 const TRACK = 1.2 * M
 const BESIDE = 1.4 * M
@@ -25,6 +28,8 @@ export class Roads {
    * to come back.
    */
   readonly open = new Map<Corner, readonly Corner[]>()
+  /** Where a wide street is closed; there cars turn round. */
+  readonly turns = new Set<Corner>()
   private readonly map: GameMap
   private readonly lanes = new Map<Corner, Map<Corner, number>>()
   private readonly tracks = new Map<Corner, Map<Corner, boolean>>()
@@ -34,26 +39,54 @@ export class Roads {
     for (const c of net)
       this.next.set(
         c,
-        c.next.filter((to) => this.wide(c, to)),
+        c.next.filter((to) => this.wide(c, to) && !wrongWay(map, c, to)),
       )
     for (const c of net)
       this.open.set(
         c,
         c.next.filter(
-          (to) => this.next.get(c)!.includes(to) || this.narrow(c, to),
+          (to) =>
+            !wrongWay(map, c, to) &&
+            (this.next.get(c)!.includes(to) || this.narrow(c, to)),
         ),
       )
-    // Nobody turns round in a dead end; at the rim of the map cars drive away.
-    const ends = net.filter((c) => this.end(c))
-    for (let c = ends.pop(); c; c = ends.pop()) {
-      const [only] = this.next.get(c)!
-      this.next.set(c, [])
-      if (!only) continue
-      this.next.set(
-        only,
-        this.next.get(only)!.filter((to) => to !== c),
+    for (const c of net)
+      if (
+        this.inside(c) &&
+        this.next.get(c)!.length === 1 &&
+        c.next.length === 1 &&
+        map.world.closures?.some(
+          ([x, y]) => Math.hypot(x * M - c.x, y * M - c.y) < CLOSED,
+        )
       )
-      if (this.end(only)) ends.push(only)
+        this.turns.add(c)
+    // Nobody turns round in any other dead end; at the rim of the map cars drive away.
+    const into = new Map<Corner, Set<Corner>>(net.map((c) => [c, new Set()]))
+    for (const [c, list] of this.next)
+      for (const to of list) into.get(to)!.add(c)
+    const look = [...net]
+    for (let c = look.pop(); c; c = look.pop()) {
+      if (!this.inside(c) || this.turns.has(c)) continue
+      const to = this.next.get(c)!,
+        from = into.get(c)!
+      // Nobody comes here any more.
+      if (!from.size && to.length) {
+        this.next.set(c, [])
+        for (const next of to) {
+          into.get(next)!.delete(c)
+          look.push(next)
+        }
+      }
+      // Whoever comes from there could only go back.
+      for (const a of from)
+        if (!this.next.get(c)!.some((next) => next !== a)) {
+          from.delete(a)
+          this.next.set(
+            a,
+            this.next.get(a)!.filter((next) => next !== c),
+          )
+          look.push(a, c)
+        }
     }
   }
 
@@ -70,10 +103,6 @@ export class Roads {
   /** How far to the right of the centre line cars drive from a to b. */
   lane(a: Corner, b: Corner) {
     return this.lanes.get(a)?.get(b) ?? LANES[0]
-  }
-
-  private end(c: Corner) {
-    return this.inside(c) && this.next.get(c)!.length < 2
   }
 
   /** Is it only for whoever has to go there? */
@@ -129,6 +158,25 @@ export class Roads {
   }
 }
 
+/** Within so much way nobody turns round, such as around a traffic island. */
+const AROUND = 110 * M
+
+/** Would it go back to where it just came from, by way of the last corner of `way`? */
+export function returns(way: readonly Corner[], to: Corner) {
+  const at = way[way.length - 1],
+    u = to.x - at.x,
+    v = to.y - at.y
+  let long = 0
+  for (let i = way.length - 1; i > 0 && long < AROUND; i--) {
+    const x = way[i].x - way[i - 1].x,
+      y = way[i].y - way[i - 1].y,
+      far = Math.hypot(x, y)
+    if (u * x + v * y < -0.8 * far * Math.hypot(u, v)) return true
+    long += far
+  }
+  return false
+}
+
 /** The way of a car: the right-hand lane along corners, always known ahead. */
 export class Way {
   /** The corners that come next; the car is between the first two. */
@@ -140,8 +188,9 @@ export class Way {
   private at: number
   /** A way that is known from the beginning, as that of a bus; it may have an end. */
   private readonly fixed?: (corner: number) => Corner | undefined
-  /** So many corners are behind the car. */
+  /** So many corners are behind the car, and the last of them. */
   passed = 0
+  private readonly behind: Corner[] = []
 
   constructor(
     roads: Roads,
@@ -176,7 +225,8 @@ export class Way {
       const long = Math.hypot(b.x - a.x, b.y - a.y)
       if (this.at < long || this.nodes.length < 3) return
       this.at -= long
-      this.nodes.shift()
+      this.behind.push(this.nodes.shift()!)
+      if (this.behind.length > 8) this.behind.shift()
       this.points.shift()
       this.passed++
     }
@@ -258,14 +308,17 @@ export class Way {
   private choose(): Corner | undefined {
     const known = this.fixed?.(this.passed + this.nodes.length)
     if (known) return known
-    const [before, at] = this.nodes.slice(-2),
-      ways = this.roads.next.get(at)!.filter((c) => c !== before),
+    const [before, at] = this.nodes.slice(-2)
+    if (this.roads.turns.has(at)) return this.roads.next.get(at)![0]
+    const ways = this.roads.next.get(at)!.filter((c) => c !== before),
       from = this.side(before, at),
       gentle = ways.filter((c) => {
         const to = this.side(at, c)
         return from.x * to.x + from.y * to.y > -0.2
       }),
-      list = gentle.length ? gentle : ways
+      all = gentle.length ? gentle : ways,
+      on = all.filter((c) => !returns([...this.behind, ...this.nodes], c)),
+      list = on.length ? on : all
     return list[Math.floor(this.random() * list.length)]
   }
 }

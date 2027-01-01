@@ -37,12 +37,14 @@ const swing = ({ length }: { length: number }) =>
   40 + 2 * Math.max(0, length - 42)
 /** After so many seconds cars look again for a way around what stands there. */
 const LOOK = 0.2
-/** Who is nearer to it by this does not wait any more. */
-const LATE = 24
+/** Besides the way that the wheel needs to get aside, the tail needs so much. */
+const TAIL = 14
+/** Somebody who waits stays so much further away than they have to. */
+const SPARE = 8
 /** How fast a car changes to the side, for each unit on its way. */
 const DRIFT = 0.45
 /** How far aside they drive around it, what is best first. */
-const ASIDE = [0, -7, 7, -14, -21, -28]
+const ASIDE = [0, -7, 7, -14, -21, -28, -35]
 /** A driver waits so long after the last one has left the street. */
 const PATIENCE = 1.2
 /** Nobody is hit who is this near to the car. */
@@ -67,6 +69,15 @@ const GLIDES = 40 * M
 const PAST = 4
 /** After so many seconds in a jam a bus does not wait for other cars. */
 const SQUEEZE = 40
+/**
+ * Who stands too near to something to drive around it, as when a pipe bursts right in
+ * front of a car, goes back after so many seconds, so far and so fast.
+ */
+const STUCK_FOR = 4
+const BACK = 44
+const SLOWLY = 20
+/** Nobody sets out with less room in front than this. */
+const ROOM = 64
 /** Standing askew beside something, it gets away from it after so many seconds. */
 const WEDGED = 10
 /** It is at its stop when so little is left. */
@@ -137,6 +148,9 @@ interface Trip {
   /** Seconds left of not giving way to other cars, and of going round. */
   push: number
   pass: number
+  /** How far it still has to go back, and from when on it tries to. */
+  back: number
+  tries: number
   /** Seconds left of not minding what its tail swings past. */
   wedged: number
   /** The same for so many units on the way out of a yard or a meadow. */
@@ -504,6 +518,8 @@ export class Traffic {
       stood: 0,
       push: 0,
       pass: 0,
+      back: 0,
+      tries: STUCK_FOR,
       wedged: 0,
       rough: 0,
       asked: null,
@@ -577,7 +593,9 @@ export class Traffic {
     if (busy() < wanted) {
       const start = this.corners.filter((c) => {
         const far = outside(view, c)
-        return far < FAR && (!this.opened || far > NEAR)
+        if (far < FAR) return !this.opened || far > NEAR
+        // On a long street they may set out on the way here.
+        return roads.next.get(c)!.some((to) => outside(view, to) < FAR)
       })
       // One attempt for each picture is enough, but at first all at once.
       for (let i = this.opened ? 1 : wanted * 2; i > 0 && start.length; i--) {
@@ -587,7 +605,8 @@ export class Traffic {
           long = Math.hypot(to.x - from.x, to.y - from.y),
           way = new Way(roads, from, to, this.random() * long, this.random),
           at = way.ahead(0)
-        if (!at || (this.opened && outside(view, at) < NEAR)) continue
+        if (!at || outside(view, at) > FAR) continue
+        if (this.opened && outside(view, at) < NEAR) continue
         if (beings.some((b) => Math.hypot(b.x - at.x, b.y - at.y) < 12 * M))
           continue
         const car = fleet.hire(
@@ -597,7 +616,13 @@ export class Traffic {
         )
         if (!car) continue
         const person = Math.floor(this.random() * PEOPLE.length)
-        way.go(this.setOut(car, way, person).wheel)
+        const trip = this.setOut(car, way, person)
+        way.go(trip.wheel)
+        this.plan(trip)
+        if (trip.free > ROOM) continue
+        // Not right in front of something that it cannot get around.
+        this.trips.pop()
+        fleet.dismiss(car)
       }
     }
     this.opened = true
@@ -732,6 +757,11 @@ export class Traffic {
       trip.look = LOOK
       this.plan(trip)
     }
+    if (this.near(trip)) {
+      if (this.helps(trip)) trip.back = BACK
+      else trip.tries = trip.stood + STUCK_FOR
+    }
+    if (trip.back > 0) return this.reverse(trip, seconds, beings)
     const top = Math.min(SPEED, car.size.speed * 0.7),
       bend = way.ahead(4 * STEP),
       turned = bend
@@ -750,8 +780,10 @@ export class Traffic {
         : Math.min(goal, car.speed + POWER * seconds)
     if (goal < 1.5 && car.speed < 1.5) car.speed = 0
     if (car.speed && !this.roll(trip, seconds, beings)) car.speed = 0
-    if (car.speed) trip.stood = 0
-    else {
+    if (car.speed) {
+      trip.stood = 0
+      trip.tries = STUCK_FOR
+    } else {
       trip.stood += seconds
       if (trip.stood > HONK) trip.pass = 6
       // Others may leave it no way for ever; then it squeezes past.
@@ -762,6 +794,82 @@ export class Traffic {
     if (trip.asked === null || car.speed) return
     trip.asked += seconds
     if (trip.asked > ANSWER) this.handOver(trip)
+  }
+
+  /** Has it been standing too near to something to get around it? */
+  private near({ stood, tries, free, meets, halt, asked, line, back }: Trip) {
+    return (
+      back <= 0 &&
+      stood > tries &&
+      free <= STEP &&
+      !meets &&
+      halt <= 0 &&
+      asked === null &&
+      !line?.holds
+    )
+  }
+
+  /** Would it get around what is there if it stood further back? */
+  private helps(trip: Trip) {
+    const { car, way } = trip,
+      { x, y } = car
+    car.x -= Math.cos(car.angle) * BACK
+    car.y -= Math.sin(car.angle) * BACK
+    way.go(-BACK)
+    this.plan(trip)
+    const does = trip.free === Infinity || !!trip.meets
+    Object.assign(car, { x, y })
+    way.go(BACK)
+    this.plan(trip)
+    return does
+  }
+
+  /** Goes back a bit; who stands behind it in the queue does the same. */
+  private reverse(trip: Trip, seconds: number, beings: Being[]) {
+    const { car } = trip,
+      far = SLOWLY * seconds,
+      c = Math.cos(car.angle),
+      s = Math.sin(car.angle),
+      half = car.size.length / 2,
+      across = car.size.width / 2,
+      next = { ...car, x: car.x - c * far, y: car.y - s * far },
+      tail = [-across, 0, across].map((b) => ({
+        x: next.x - c * (half + 2) - s * b,
+        y: next.y - s * (half + 2) + c * b,
+      })),
+      there = [...this.fleet.all, ...this.post].filter(
+        (v) =>
+          !own(car, v) &&
+          close(car, v, 200) &&
+          tail.some(({ x, y }) => distance(v, v.size, x, y) <= 2),
+      )
+    car.speed = 0
+    trip.back -= far
+    for (const { car: other, ...its } of this.trips)
+      if (there.includes(other) && Math.cos(other.angle - car.angle) > 0.5)
+        if (its.back <= 0) this.trips.find((t) => t.car === other)!.back = BACK
+    if (
+      there.length ||
+      tail.some(({ x, y }) => this.map.blocked(x, y)) ||
+      beings.some(
+        (b) =>
+          distance(next, car.size, b.x, b.y) < TOUCH &&
+          (b.x - car.x) * c + (b.y - car.y) * s < 0,
+      )
+    ) {
+      // It waits for those behind it, and tries again later.
+      trip.back -= far
+      trip.stood += seconds
+      if (trip.back <= 0) trip.tries = trip.stood + STUCK_FOR
+      return
+    }
+    car.x = next.x
+    car.y = next.y
+    if (car.load) carry(car, car.load)
+    trip.way.go(-far)
+    trip.stood = 0
+    trip.free += far
+    trip.look = 0
   }
 
   private roll(trip: Trip, seconds: number, beings: Being[]): boolean {
@@ -886,19 +994,32 @@ export class Traffic {
         }
         return SIGHT
       }
-    const before = swing(car.size)
+    /** So far before the obstacle it has to begin to drive around it. */
+    const needs = (aside: number) =>
+        Math.max(
+          swing(car.size) - SPARE,
+          Math.abs(aside - trip.aside) / DRIFT + TAIL,
+        ),
+      /** So far it still goes, even if it brakes now. */
+      stops = car.speed ** 2 / (2 * BRAKES * 0.7)
     let best = 0,
       most = -1,
+      before = 0,
       waits: Car | null = null
     for (const aside of [...this.kerb(trip), ...ASIDE]) {
       const k = steps(aside)
       if (k <= most) continue
       // Into the other lane only if nobody comes there. Who is too near to swing
       // out later does it now.
-      if (aside < -10 && trip.aside > -10 && most * STEP > before - LATE) {
+      if (
+        aside < -10 &&
+        trip.aside > -10 &&
+        most * STEP - stops >= needs(aside)
+      ) {
         const other = this.oncoming(trip)
         if (other) {
           waits = other
+          before = Math.max(before, needs(aside) + SPARE)
           continue
         }
       }
@@ -1068,8 +1189,10 @@ export class Traffic {
       const its = trips.find((t) => t.car === next)
       if (!its || its.stood < 2.5) return true
       if (its === trip) {
-        // Not one that has something in its way.
-        const free = circle.filter((t) => !t.meets),
+        // Best who is on the other lane already, and not one that has something in
+        // its way.
+        const out = circle.filter((t) => t.aside < -10 && t.free > STEP),
+          free = out.length ? out : circle.filter((t) => !t.meets),
           first = Math.min(
             ...(free.length ? free : circle).map((t) => trips.indexOf(t)),
           )

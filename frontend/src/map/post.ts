@@ -33,7 +33,9 @@ import {
 } from './deliveries'
 import { SAID, type View } from './life'
 import type { GameMap, Item } from './map'
+import type { Corner } from './passers'
 import type { Walker } from './player'
+import { allowed } from './oneways'
 import { round } from './round'
 
 /** The hours of the village in which the post is out. */
@@ -270,7 +272,7 @@ export class Delivery implements Car, Regular {
   halt = 0
   private taken = false
   protected readonly map: GameMap
-  protected readonly lane: Lane
+  readonly lane: Lane
   /** The doors on its round. */
   readonly stops: readonly Stop[]
   private readonly pictures = new Map<string, Picture>()
@@ -621,11 +623,12 @@ export class Post {
   ) {
     const corners = round(map)
     if (!corners.length) return
+    const way = (list: Corner[]) => allowed(map, list, (c) => c.next)
     // One goes round the other way, so that they meet instead of following each other.
-    const van = new Lane(map, corners, VAN.size.width / 2, VAN.out),
+    const van = new Lane(map, way(corners), VAN.size.width / 2, VAN.out),
       bike = new Lane(
         map,
-        [...corners].reverse(),
+        way([...corners].reverse()),
         BIKE.size.width / 2,
         BIKE.out,
       )
