@@ -105,7 +105,7 @@ import {
   stationHouse,
   stationSign,
 } from './station'
-import { posterPlaces, postersIn, withPoster } from './posters'
+import { posterPlaces, postersIn, readable, withPoster } from './posters'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 import { YARD } from './yards'
 import { isMovable } from '../vehicles/wares'
@@ -512,7 +512,10 @@ export class GameMap {
   /** Squares of four metres around the houses, where people mow and plant. */
   private readonly gardens = new Set<number>()
   private laid?: Gardens
-  private posters?: ReadonlyMap<string, string>
+  private posters?: Map<string, string>
+  /** What is to hang there as soon as nobody looks. */
+  private postersDue?: Map<string, string>
+  private posterRound = 0
   private posterPlaces?: readonly Point[]
   /** Does something stand here that forklifts move? */
   cargo?: (x: number, y: number) => boolean
@@ -822,7 +825,7 @@ export class GameMap {
     this.season = s
     this.advent = advent
     this.thaw = thaw
-    this.posters = undefined
+    this.posters = this.postersDue = undefined
     this.sprites = new Map()
     this.small = new Map()
     this.deck = null
@@ -2452,15 +2455,44 @@ export class GameMap {
   }
   /** The poster on the street lamp at this place, if it carries one. */
   posterAt(x: number, y: number): string | undefined {
-    if (!this.posters) {
-      const school = this.world.buildings.find((b) => b.look === 'school')
-      this.posters = postersIn(
-        this.season,
-        (this.posterPlaces ??= posterPlaces(this)),
-        school && [school.x, school.y],
-      )
-    }
+    this.posters ??= this.hang(this.posterRound)
     return this.posters.get(`${x},${y}`)
+  }
+  private hang(round: number) {
+    const school = this.world.buildings.find((b) => b.look === 'school')
+    return postersIn(
+      this.season,
+      this.postered,
+      round,
+      school && [school.x, school.y],
+    )
+  }
+  /** The places of the lamps with a poster, in metres. */
+  private get postered() {
+    return (this.posterPlaces ??= posterPlaces(this))
+  }
+  /** The poster that can be read from here, in units, and where it hangs, in metres. */
+  posterNear(x: number, y: number) {
+    const at = readable(this.postered, x / M, y / M),
+      name = at && this.posterAt(...at)
+    return at && name ? { name, x: at[0], y: at[1] } : undefined
+  }
+  /** Hangs up the posters of a round, each of them only once nobody sees its lamp. */
+  turnPosters(round: number, seen: (x: number, y: number) => boolean) {
+    if (round !== this.posterRound) {
+      this.posterRound = round
+      if (this.posters) this.postersDue = this.hang(round)
+    }
+    const due = this.postersDue
+    if (!due || !this.posters) return
+    for (const [x, y] of this.postered) {
+      const key = `${x},${y}`,
+        name = due.get(key)
+      if (!name || seen(x * M, y * M)) continue
+      this.posters.set(key, name)
+      due.delete(key)
+    }
+    if (!due.size) this.postersDue = undefined
   }
   /** The beds of the gardens. */
   get beds() {
