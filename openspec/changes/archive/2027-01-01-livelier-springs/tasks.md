@@ -1,0 +1,3 @@
+- [x] 1. Draw the spring with moving water, ledge, stones, plants and board in every season
+- [x] 2. Leave the way of the brook free of stones, and let ledge and board stop the character
+- [x] 3. Tests, and a look at all four springs

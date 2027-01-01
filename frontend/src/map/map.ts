@@ -124,6 +124,7 @@ import {
 } from './posters'
 import { fineSign, fineSigns } from './finesigns'
 import { SIGNS } from './signs'
+import { BEAT, BEATS, spring, UP } from './springs'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 import { YARD } from './yards'
 import { winterLamp, wound } from './winterArt'
@@ -773,6 +774,12 @@ export class GameMap {
           fallen_tree_down: [0.9, 9],
           pizza_table: [2, 1],
         }[t[0]]) || [0.3, 0.6]
+      if (t[0] === 'spring') {
+        // The ledge beside the pool and the posts of the board
+        block(t[1] + 1, t[2] - 3.8, 3.2, 1)
+        for (const aside of [-4.5, -2.4])
+          this.addPost((t[1] + aside) * M, t[2] * M)
+      }
       if (THIN.has(t[0])) this.addPost(t[1] * M, t[2] * M)
       else if (
         ![
@@ -899,6 +906,7 @@ export class GameMap {
       't' in o &&
       (['traffic_light', 'christmas_tree', 'spruce'].includes(o.t[0]) ||
         DECORATIONS[o.t[0]]?.turns ||
+        o.t[0] === 'spring' ||
         FLASHING.has(o.t[0]))
     )
       this.changing.push(o)
@@ -1160,6 +1168,22 @@ export class GameMap {
             draw(px, py, u, v, alpha)
         }
       }
+  }
+  /** The direction in which the brook leaves a spring, as an angle in steps of a sixteenth turn. */
+  private brookFrom(x: number, y: number) {
+    let least = Infinity,
+      away = -Math.PI / 2
+    for (const [, line] of this.world.streams)
+      for (const [end, next] of [
+        [line[0], line[1]],
+        [line.at(-1)!, line.at(-2)!],
+      ]) {
+        const far = Math.hypot(end[0] * M - x, end[1] * M - y)
+        if (far >= least) continue
+        least = far
+        away = Math.atan2(next[1] - end[1], next[0] - end[0])
+      }
+    return (Math.round((away / Math.PI) * 8) * Math.PI) / 8
   }
   /** The stones that lie in the streams around a place, up to `far` units away. */
   stones(x: number, y: number, far: number) {
@@ -3121,6 +3145,15 @@ export class GameMap {
       return this.sprite(kind + more, () => directionSign(more as string[]))
     if (kind === 'street_sign')
       return this.sprite(kind + more, () => streetSign(more as string[]))
+    if (kind === 'spring') {
+      // From afar one does not see the water move.
+      const beat =
+          this.coarse > 1 ? 0 : Math.floor(performance.now() / BEAT) % BEATS,
+        away = this.brookFrom(x * M, y * M - UP)
+      return this.sprite(`spring${away},${beat}`, () =>
+        spring(this.season, away, beat),
+      )
+    }
     if (YARD[kind]) return this.sprite(kind, () => YARD[kind].draw(this.season))
     const placed = SITE[kind] ?? SHORE[kind]
     if (placed) return this.sprite(kind, () => placed(this.season))
@@ -3313,6 +3346,7 @@ export class GameMap {
       kind === 'traffic_light' ||
       kind === 'christmas_tree' ||
       !!DECORATIONS[kind]?.turns ||
+      kind === 'spring' ||
       FLASHING.has(kind) ||
       (kind === 'spruce' && this.advent && this.inGarden(x, y))
     )
