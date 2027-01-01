@@ -1,5 +1,4 @@
 - [x] 1. Wait further away, go back, and let those on the other lane go first
 - [x] 2. Lead the post, sweepers and snow ploughs around the hole
-- [x] 3. One-way arms beside the island, without a line
-- [x] 4. Drive on to the closures and turn round there
-- [x] 5. Tests and a look in the game
+- [x] 3. Drive on to the closures and turn round there
+- [x] 4. Tests and a look in the game

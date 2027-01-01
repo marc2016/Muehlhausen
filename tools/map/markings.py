@@ -51,14 +51,6 @@ def unlined(through):
     return [points(part) for line in through for part in parts(LineString(line).difference(bare))]
 
 
-def one_ways(roads):
-    """Streets that are driven in one direction only, from their first point to their last."""
-    known = {tuple(p) for g, _ in roads for line in parts(g) for p in points(line)}
-    out = read()["oneWays"]
-    assert all(tuple(p) in known for line in out for p in line), "a one-way street has to follow the corners of the streets"
-    return out
-
-
 def mouths(roads, widths):
     """A broken line where a side street meets a through road."""
     main = [(g, widths[p["class"]][1] / 2) for g, p in roads if p["class"] in THROUGH]
