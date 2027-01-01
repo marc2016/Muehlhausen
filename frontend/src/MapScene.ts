@@ -62,7 +62,7 @@ import {
 } from './gear/effects'
 import { carrying, FEET, icon, tipOf } from './gear/look'
 import { copy, SHOWN } from './gear/panel'
-import { isFood, SNACKS } from './play/pantry'
+import { FEED, isFood, SNACKS } from './play/pantry'
 import { runApp } from './phone/apps'
 import { news } from './phone/news'
 import { addHandy } from './phone/quick'
@@ -90,6 +90,7 @@ import {
 } from './map/art'
 import { freeSeat, type Seat as BenchSeat, seatAt, standUp } from './map/bench'
 import { type Moment, VillageClock } from './map/calendar'
+import { Deer } from './map/animals'
 import { bubble } from './map/creatures'
 import { Darkness, type Lamp } from './map/darkness'
 import { type Brush, Fireworks } from './map/fireworks'
@@ -724,6 +725,8 @@ export class MapScene extends Scene {
         if (friend) sound.effect('clink')
         this.stamina.rest(SNACK)
       },
+      hungry: () => !!this.life.hungry(this.man),
+      feed: () => this.feed(),
       insect: (x, y, reach) => this.undergrowth.catch(x, y, reach),
       winter: () => wintry(this.moment.season),
       snowy: () => this.moment.season === 'winter',
@@ -1297,6 +1300,7 @@ export class MapScene extends Scene {
         y < seen.y + seen.h &&
         x + w > seen.x &&
         y + h > seen.y
+    this.man.lures = this.handsFree && this.gear.held === FEED
     this.life.update(
       Math.min(0.1, delta / 1000),
       this.man,
@@ -4199,6 +4203,26 @@ export class MapScene extends Scene {
     this.life.pettable(this.man)?.pet(this.man)
   }
 
+  /** Gives the feed in hand to a deer, or says how to find one. */
+  private feed() {
+    const { life, man, play } = this,
+      deer = life.hungry(man)
+    if (deer) {
+      if (!play.feed()) return
+      deer.feed(man)
+      sound.effect('munch')
+      return
+    }
+    sound.effect('swish')
+    play.say(
+      life.pettable(man) instanceof Deer
+        ? 'Hier ist gerade niemand mehr hungrig. Streicheln geht immer!'
+        : life.lures(man)
+          ? 'Die Rehe haben das Futter bemerkt. Warte, bis sie bei dir sind.'
+          : 'Hier sind keine Rehe. Du findest sie auf der Karte unter „Rehwiese“.',
+    )
+  }
+
   /** The flower that the player can pick. */
   private get flower() {
     return this.handsFree ? this.undergrowth.flower(this.man, REACH) : undefined
@@ -4921,7 +4945,16 @@ export class MapScene extends Scene {
   private allPlaces() {
     const { advent } = this.map
     if (this.places?.advent !== advent)
-      this.places = { advent, list: placesOf(this.map) }
+      this.places = {
+        advent,
+        list: [
+          ...placesOf(this.map),
+          ...this.life.meadows.map(({ x, y }, i): Place => {
+            const name = `Rehwiese ${i ? 'Ost' : 'West'}`
+            return { kind: 'deer', name, x, y }
+          }),
+        ].sort((a, b) => a.name.localeCompare(b.name, 'de')),
+      }
     return this.places.list
   }
 
