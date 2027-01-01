@@ -454,7 +454,8 @@ export class Tools {
       'snowman',
       snowman.x,
       snowman.y,
-      Math.floor(this.random() * 3),
+      // One of three scarves and of three sizes
+      Math.floor(this.random() * 9),
     )
     around.sound('find')
     around.say('Fertig ist der Schneemann! Er bleibt einen Tag stehen.')

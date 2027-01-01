@@ -17,7 +17,7 @@ import {
   TINY,
   VAN,
 } from './cars'
-import { BARROW, BARROW_COLOURS, barrow, passenger } from './barrow'
+import { BARROW, BARROW_COLOURS, barrow, type Grips, passenger } from './barrow'
 import {
   BOAT_TONES,
   BOATS,
@@ -110,7 +110,7 @@ import {
 import { KART, kart } from './kart'
 import { SCOOTER, SCOOTER_TONES, scooter, scooting } from './scooter'
 import {
-  CLOSER,
+  JACK_GRIPS,
   type Fork,
   FORKLIFT,
   HEAVY_FORK,
@@ -232,8 +232,8 @@ export interface Kind {
   }
   /** It lifts pallets or containers. */
   fork?: Fork
-  /** Its player walks behind it, and so much closer than behind a wheelbarrow. */
-  walked?: number
+  /** Its player walks behind it and holds it here. */
+  walked?: Grips
   /** Small vehicles stand on it; what it looks like with some, and with its ramp down. */
   deck?: (riders: readonly Rider[], open: boolean) => Model
   /** It is small enough for such a deck. */
@@ -973,7 +973,7 @@ export const KINDS = {
     ...lifter(PALLET_JACK, JACK_FORK, [
       farm('#7ec46a', '#4f9a44', '#356f30', CREAM),
     ]),
-    walked: CLOSER,
+    walked: JACK_GRIPS,
   },
   sleigh: {
     size: SLEIGH,

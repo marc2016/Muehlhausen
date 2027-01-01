@@ -31,3 +31,20 @@ export interface Line {
   legs: Spot[][]
   now(): Moment
 }
+
+/** What the plan at a bus stop tells about one direction of a line. */
+export interface Service {
+  /** What the line is called, and the how manieth of all lines it is. */
+  name: string
+  number: number
+  /** Where it goes from here, such as "zum See". */
+  goal: string | null
+  /** In so many seconds its next buses are here, the soonest first. */
+  seconds: number[]
+  /** Does one of them stand here now? */
+  here: boolean
+  /** The stops that follow, until it is back here, and how many seconds it takes to get there. */
+  after: { name: string; seconds: number }[]
+  /** Its whole way. */
+  line: Line
+}

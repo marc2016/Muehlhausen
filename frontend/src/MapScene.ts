@@ -104,6 +104,7 @@ import { Barrows, RAKED } from './vehicles/barrows'
 import { Cargo } from './vehicles/cargo'
 import { type Deed as Loading, Freighter } from './vehicles/freight'
 import { Life, SAID } from './map/life'
+import { minuteOf } from './map/lights'
 import { FireGate } from './map/firehouse'
 import { Gates } from './map/gates'
 import { Gullies } from './map/gullies'
@@ -237,11 +238,12 @@ import { CREWS, HelpCall } from './calls/help'
 import { createCallPanel } from './calls/panel'
 import { PizzaCall } from './calls/pizza'
 import { SweeperCall } from './calls/sweeper'
-import { askBus, askTaxi } from './rides/choose'
+import { askTaxi, busMap } from './rides/choose'
 import { type Country, country } from './rides/coach'
 import { Rides } from './rides/rides'
 import { outlook } from './forecast/forecast'
 import { createForecastPanel } from './forecast/panel'
+import { showBoard } from './timetable/board'
 import { createTimetable } from './timetable/panel'
 import { createTodoPanel, type TodoPanel } from './todo/panel'
 import { bottleTasks, Chores, partyTasks } from './todo/chores'
@@ -268,6 +270,7 @@ import {
   rideKind,
   setLayer,
 } from './navigation/filter'
+import { ErrandWay } from './navigation/errand'
 import { type Place, placesOf } from './navigation/places'
 import { marks } from './navigation/trail'
 import { distance } from './vehicles/drive'
@@ -290,6 +293,8 @@ const BESIDE = 14
 const NEXT_TO = 40 * M
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
+/** From so far the plan at a bus stop can be read. */
+const READS = 2.5 * M
 /** A lamp that is this far out of view shows nothing of its poster. */
 const SEEN = MARGIN + 48
 /** So far around the view the pictures of large buildings are made ready, in units. */
@@ -360,6 +365,8 @@ const SPECK = 24
 const SNACK = 30
 /** After so many milliseconds the village appears even if it is not drawn yet. */
 const PATIENCE = 2000
+/** For so many milliseconds no more lights go on or off in the windows. */
+const LIGHTS_REST = 5000
 
 /** Seconds as minutes and seconds. */
 const minutes = (seconds: number) => {
@@ -449,6 +456,9 @@ export class MapScene extends Scene {
   private sweepers!: Service
   private gullies!: Gullies
   private navigation!: Navigation
+  private errandWay!: ErrandWay
+  /** What leads the player now: to a place of their choice, or else to their errand. */
+  private leading: Navigation | null = null
   private jobs!: Jobs
   private troubles!: Troubles
   private jobButton?: ReturnType<typeof createJobButton>
@@ -561,6 +571,7 @@ export class MapScene extends Scene {
   private fellable = new Map<string, World['things'][number]>()
   private closePlants?: () => void
   private closePoster?: () => void
+  private closeBoard?: () => void
   /** The ducks and paper boats in the streams, and which ones the player takes. */
   private toys!: Toys
   private toysView!: ToysView
@@ -635,6 +646,9 @@ export class MapScene extends Scene {
   private moment!: Moment
   /** When to look at the clock again. */
   private nextLook = 0
+  /** The time by which the lights in the windows go on and off, if it is dark. */
+  private lightsAt?: number
+  private nextLights = 0
   private nextMaps = 0
   private readonly fireworks = new Fireworks(Math.random, (what, x) =>
     sound.effect(what, 0.6, ((x - this.view.x) / this.view.w) * 1.4 - 0.7),
@@ -737,11 +751,13 @@ export class MapScene extends Scene {
       this.moment.advent,
       this.moment.thaw,
     )
+    this.lightsAt = this.gloom ? minuteOf(this.clock.now()) : undefined
     this.painter = new Painter(
       this.map,
       still,
       images,
-      Math.max(this.moment.night, 0.6 * this.weather.storm) > 0.5,
+      this.gloom > 0.5,
+      this.lightsAt,
     )
     this.map.far = (i, coarse) => this.painter.building(i, coarse)
     const { start } = this.map.world
@@ -997,7 +1013,7 @@ export class MapScene extends Scene {
     // Above the machines, below the night.
     this.flow = this.add.graphics().setDepth(1.5e6)
     this.seeds = this.add.graphics().setDepth(-0.3)
-    this.map.setNight(this.moment.night > 0.5)
+    this.map.setNight(this.moment.night > 0.5, this.gloom > 0.5, this.lightsAt)
     this.life = new Life(this.map, this.fleet, Math.random, this.play.doors)
     this.life.day = this.today()
     this.turnPosters()
@@ -1096,6 +1112,16 @@ export class MapScene extends Scene {
         this.play.say(text)
         if (there) sound.effect('find')
       },
+    )
+    this.leading = null
+    this.errandWay = new ErrandWay(
+      new Navigation(
+        this.map,
+        this.traffic.roads,
+        this.life.net,
+        // The door itself says that the player has arrived.
+        (text, there) => !there && this.play.say(text),
+      ),
     )
     this.employ()
     this.offerCalls()
@@ -1971,15 +1997,20 @@ export class MapScene extends Scene {
   /** Asks where the taxi, the carriage or the bus is to take the player. */
   private askWhere() {
     const { chauffeurs, buses, fleet } = this,
-      coach = chauffeurs.inside === 'carriage'
+      coach = chauffeurs.inside === 'carriage',
+      { stops } = chauffeurs,
+      course = fleet.chauffeured && buses.course(fleet.chauffeured)
     this.closeRide?.()
     this.closeRide =
       chauffeurs.inside === 'bus'
-        ? askBus(
-            buses.title(fleet.chauffeured!),
-            chauffeurs.stops,
-            chauffeurs.stop,
-            (stop) => chauffeurs.rideTo(stop),
+        ? this.hud!.pick(
+            busMap(
+              buses.title(fleet.chauffeured!),
+              course?.stops.filter(({ name }) => stops.includes(name)) ?? [],
+              course?.way ?? [],
+              chauffeurs.stop,
+              (stop) => chauffeurs.rideTo(stop),
+            ),
           )
         : askTaxi(
             coach ? 'Kutsche' : 'Taxi',
@@ -2594,8 +2625,21 @@ export class MapScene extends Scene {
   private navigate(seconds: number) {
     const { navigation, man, play } = this,
       { driven, flying } = this.fleet
-    navigation.update(seconds, this.traveller(flying, driven))
-    const { goal, ahead } = navigation
+    const traveller = this.traveller(flying, driven)
+    navigation.update(seconds, traveller)
+    const { goal, ahead } = navigation,
+      errand = this.errandWay.update(
+        seconds,
+        traveller,
+        goal ? null : play.goal,
+      )
+    this.leading = goal ? navigation : errand
+    play.errandWay = errand?.ahead
+      ? {
+          metres: errand.left,
+          angle: Math.atan2(errand.ahead.y - man.y, errand.ahead.x - man.x),
+        }
+      : null
     play.lead =
       goal && ahead
         ? {
@@ -2626,26 +2670,41 @@ export class MapScene extends Scene {
 
   /** Marks the way lightly on the ground. */
   private drawTrail(time: number) {
-    const { trail, navigation, view, coarse, moment } = this,
-      { route } = navigation
+    const { trail, leading, view, coarse, moment, fleet } = this,
+      route = leading?.route
     trail.clear()
     if (!route) return
     const size = PX * Math.min(3, Math.max(1, coarse * 0.75)),
-      colour = moment.season === 'winter' ? 0x2f6fe0 : 0x8fd0ff
+      walks = !fleet.ridden,
+      colour =
+        moment.season !== 'winter' ? 0x8fd0ff : walks ? 0x5b9bff : 0x2f6fe0
     for (const { x, y, u, v, light } of marks(
       route,
-      navigation.at,
+      leading.at,
       time / 1000,
       view,
       20 * Math.max(1, coarse * 0.75),
     )) {
-      trail.fillStyle(colour, 0.45 + 0.35 * light)
       const [px, py] = [x * PX, y * PX],
         at = (along: number, aside: number): [number, number] => [
           px + (u * along - v * aside) * size,
           py + (v * along + u * aside) * size,
         ],
         [tip, back] = [at(3, 0), at(0.5, 0)]
+      // Pale blue is hard to see on the grey of pavements.
+      if (walks) {
+        trail.fillStyle(0x17335c, 0.5 + 0.25 * light)
+        const [far, near] = [at(4.5, 0), at(-0.8, 0)]
+        for (const hand of [5.2, -5.2]) {
+          const [front, end] = [at(-0.9, hand), at(-4.9, hand)]
+          trail.fillTriangle(...far, ...front, ...end)
+          trail.fillTriangle(...far, ...end, ...near)
+        }
+      }
+      trail.fillStyle(
+        colour,
+        (walks ? 0.8 : 0.45) + (walks ? 0.2 : 0.35) * light,
+      )
       // An arrowhead of two arms.
       for (const hand of [4, -4]) {
         const [front, end] = [at(-1, hand), at(-3.5, hand)]
@@ -2919,11 +2978,17 @@ export class MapScene extends Scene {
       this.lamps(),
     )
     const lit = this.gloom > 0.5
-    // By day it makes no difference, and nothing has to be drawn again.
-    const schoolShut = lit && shut(this.play.clock())
-    this.map.setNight(night > 0.5, lit, schoolShut)
+    // On short days the lights may not change so fast that nothing gets drawn.
+    const now = performance.now()
+    if (!this.gloom) this.lightsAt = undefined
+    else if (this.lightsAt === undefined || now > this.nextLights) {
+      this.lightsAt = minuteOf(this.clock.now())
+      this.nextLights = now + LIGHTS_REST
+    }
+    const at = this.lightsAt,
+      changed = this.map.setNight(night > 0.5, lit, at)
     const { season, advent, thaw } = moment
-    this.painter.wear({ season, advent, thaw, lit, schoolShut })
+    this.painter.wear({ season, advent, thaw, lit, at }, changed)
     glow.clear()
     // By day the sparks would vanish in the bright snow if they only added light.
     glow.setBlendMode(night > 0.5 ? BlendModes.ADD : BlendModes.NORMAL)
@@ -3326,6 +3391,19 @@ export class MapScene extends Scene {
         key: 'F',
         button: 'A',
         run: () => this.askWhere(),
+      })
+    const stop = this.busStop
+    if (!stop) this.closeBoard?.()
+    if (stop && free() !== 'B')
+      list.push({
+        label: 'Fahrplan',
+        button: free(),
+        run: () => {
+          this.closeBoard?.()
+          this.closeBoard = showBoard(stop.name, () =>
+            this.buses.servedAt(stop),
+          )
+        },
       })
     const ball = this.handsFree ? this.football.near(man) : undefined
     if (ball && free() !== 'B')
@@ -4382,6 +4460,14 @@ export class MapScene extends Scene {
       : this.map.posterNear(man.x, man.y)
   }
 
+  /** The bus stop whose plan the player can read. */
+  private get busStop() {
+    const { fleet, man } = this
+    return fleet.ridden || this.sitting || this.swimming
+      ? undefined
+      : this.buses.stopAt(man, READS)
+  }
+
   /** The shelf of the stall at a feast in front of which the player stands. */
   private get atFeast() {
     const stall = this.handsFree ? this.party.stallAt(this.man) : null
@@ -4868,6 +4954,7 @@ export class MapScene extends Scene {
     this.brewing.close()
     this.closePlants?.()
     this.closePoster?.()
+    this.closeBoard?.()
     this.closeToys?.()
     this.afloat.clear()
     this.skyward.clear()
@@ -5335,7 +5422,8 @@ export class MapScene extends Scene {
 
   /** What the maps show. */
   private shows(): Shows {
-    const { route, at, goal } = this.navigation,
+    const { goal } = this.navigation,
+      { route, at } = this.leading ?? this.navigation,
       signs = this.signs()
     if (goal) signs.push({ kind: 'aim', x: goal.x, y: goal.y })
     return {
@@ -6034,7 +6122,9 @@ export class MapScene extends Scene {
     this.felled = 0
     this.trees = { version: -1, next: 0 }
     this.closePlants?.()
+    this.closeBoard?.()
     this.closePoster?.()
+    this.closeBoard?.()
     this.closeToys?.()
     this.afloat.clear()
     this.skyward.clear()

@@ -856,6 +856,145 @@ body:has(.play-ask:not([hidden])) .notice {
   white-space: nowrap;
 }
 
+.timetable-plan .timetable-here {
+  fill: #ffd24a;
+  stroke: #b8321f;
+}
+
+/* The plan at a bus stop, seen from close by: paper behind a frame. */
+.stop-over {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: calc(12px + var(--safe-top)) calc(12px + var(--safe-right))
+    calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
+  font:
+    9px/1.5 'Press Start 2P',
+    monospace;
+  background: rgb(20 14 24 / 72%);
+}
+
+.stop-plan {
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 440px;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  color: #2f2a20;
+  background: #fffdf2;
+  border: 6px solid #9aa0a8;
+  outline: 2px solid #2f2a20;
+  box-shadow: 8px 8px 0 rgb(0 0 0 / 35%);
+}
+
+.stop-plan header {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  background: #f7c81e;
+}
+
+.stop-plan header i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+  font-style: normal;
+  color: #1d7a3a;
+  background: #f7c81e;
+  border: 4px solid #1d7a3a;
+  border-radius: 50%;
+}
+
+.stop-plan h2,
+.stop-plan h3 {
+  min-width: 0;
+  margin: 0;
+  font-weight: normal;
+  overflow-wrap: anywhere;
+}
+
+.stop-plan h2 {
+  font-size: 13px;
+}
+
+.stop-plan h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 20px 0 8px;
+  font-size: 10px;
+}
+
+.stop-plan > div {
+  padding: 12px;
+}
+
+.stop-plan p {
+  margin: 0;
+}
+
+.stop-next {
+  padding-bottom: 10px;
+  border-bottom: 4px solid #2f2a20;
+}
+
+.stop-next strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: normal;
+  color: #b8321f;
+}
+
+.stop-plan:focus {
+  outline: 2px solid #2f2a20;
+}
+
+.stop-plan .timetable-plan {
+  max-height: 60dvh;
+  border-color: #9aa0a8;
+}
+
+.stop-plan .stop-next h3 {
+  margin: 8px 0 0;
+}
+
+.stop-plan .timetable ul li {
+  border-color: #d8d2bc;
+}
+
+.stop-plan .timetable ol li {
+  min-height: 32px;
+}
+
+.stop-plan .timetable .timetable-note {
+  margin: 14px 0 0;
+}
+
+.stop-over > button {
+  flex: none;
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+  color: #fff6dc;
+  cursor: pointer;
+  background: #b8372a;
+  border: 4px solid #8a4b20;
+  outline: 2px solid #4a2410;
+}
+
 /* A shelf of the village shop. */
 
 .shop header,
@@ -2787,13 +2926,9 @@ body:has(.play-ask:not([hidden])) .notice {
   outline: 3px solid #4a2410;
 }
 
-/* Where to go in a taxi or a bus. */
+/* Where to go in a taxi or a carriage. */
 .ride-ask {
   margin: 0 0 12px;
-}
-
-.ride-answers button[aria-pressed='true'] {
-  outline: 3px solid #b8372a;
 }
 
 /* How brown the food over the fire is. */

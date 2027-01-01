@@ -43,8 +43,8 @@ export interface Hud {
   hideHelp(): void
   /** Lets an admin go to a place on the map of the village. */
   teleport(go: (x: number, y: number) => void): void
-  /** Opens the map of the village to choose a place. */
-  pick(asks: Ask): void
+  /** Opens the map of the village to choose a place. Returns a function that closes it. */
+  pick(asks: Ask): () => void
   /** Shows a button for each thing the player can do here; `driving` also needs pedals. */
   actions(list: Action[], driving?: boolean): void
   /** Does what the button with this key does. Returns whether there is one. */

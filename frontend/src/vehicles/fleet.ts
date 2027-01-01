@@ -411,7 +411,14 @@ export class Fleet implements Ground {
     this.store = store
     this.map = map
     this.vehicles = []
-    this.vehicles = parked(this, world)
+    // The same ones have room in every season.
+    this.vehicles = parked(
+      {
+        blocked: (x, y) => this.blocked(x, y) || map.tabled(x, y),
+        road: (x, y) => this.road(x, y),
+      },
+      world,
+    )
     this.spare = spare()
     for (const v of this.vehicles) this.starts.set(v, { ...v })
     this.berths = harbour(this, world as Shore)
@@ -2317,10 +2324,10 @@ export class Fleet implements Ground {
       step = goes ? Math.floor((lent?.way ?? this.way) / (STEP * 1.4)) % 4 : 0
     let drawn = this.pushers.get(look)
     if (!drawn) this.pushers.set(look, (drawn = new Map()))
-    const closer = (KINDS[v.kind] as Kind).walked ?? 0,
-      key = (closer * HEADINGS + heading) * 4 + step
+    const grips = (KINDS[v.kind] as Kind).walked,
+      key = ((grips ? HEADINGS : 0) + heading) * 4 + step
     let man = drawn.get(key)
-    if (!man) drawn.set(key, (man = pusher(look, heading, step, closer)))
+    if (!man) drawn.set(key, (man = pusher(look, heading, step, grips)))
     const depth = v.y + (Math.abs(man.y) < 8 ? -0.1 : man.y)
     return [
       { picture: man.figure, x: v.x + man.x, y: v.y + man.y, depth },
@@ -2329,7 +2336,11 @@ export class Fleet implements Ground {
         picture: man.arms,
         x: v.x + man.x,
         y: v.y + man.y,
-        depth: Math.max(depth, v.y) + 0.05,
+        // Somebody who sits before them hides them.
+        depth:
+          this.companions.has(v) && man.y < -8
+            ? depth + 0.05
+            : Math.max(depth, v.y) + 0.05,
       },
     ]
   }
