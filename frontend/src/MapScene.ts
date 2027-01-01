@@ -935,6 +935,7 @@ export class MapScene extends Scene {
     this.map.setNight(this.moment.night > 0.5)
     this.life = new Life(this.map, this.fleet, Math.random, this.play.doors)
     this.life.day = this.today()
+    this.turnPosters()
     this.football = this.playFootball()
     this.snowballs = this.playSnowballs()
     this.snowNear.next = 0
@@ -1064,7 +1065,6 @@ export class MapScene extends Scene {
       (look, side, step, what) =>
         carrying(pose(look, side, step), look, side, step, what, false),
     )
-    this.occasion = feastAt(this.clock.now())
     this.sweepers = new Service(this.map, this.trains.closings(), SWEEPING)
     let warned = -Infinity
     this.gullies = new Gullies(this.map, this.sweepers, this.fleet.vehicles, {
@@ -2359,6 +2359,16 @@ export class MapScene extends Scene {
     return this.look ?? this.man
   }
 
+  /** Every few minutes other posters hang on the street lamps. */
+  private turnPosters() {
+    const on = (this.occasion = feastAt(this.clock.now()))
+    this.map.turnPosters(
+      Math.floor(this.clock.real() / ROUND),
+      (x, y) => outside(this.view, { x, y }) < SEEN,
+      on ? { name: on.feast.name, date: shortDate(on.from) } : undefined,
+    )
+  }
+
   /** The village changes with the date, also while someone plays. */
   private lookAtClock(at: number) {
     if (at < this.nextLook) return
@@ -2366,17 +2376,7 @@ export class MapScene extends Scene {
     const before = this.moment
     this.moment = this.clock.moment()
     this.life.day = this.today()
-    this.occasion = feastAt(this.clock.now())
-    this.map.turnPosters(
-      Math.floor(this.clock.real() / ROUND),
-      (x, y) => outside(this.view, { x, y }) < SEEN,
-      this.occasion
-        ? {
-            name: this.occasion.feast.name,
-            date: shortDate(this.occasion.from),
-          }
-        : undefined,
-    )
+    this.turnPosters()
     if (this.occasion && Party.includes(this.occasion, this.man))
       visit(this.occasion)
     announce(this.occasion, (at) => this.leadTo(at))
