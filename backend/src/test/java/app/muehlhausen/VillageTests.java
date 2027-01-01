@@ -390,6 +390,33 @@ class VillageTests {
     }
 
     @Test
+    void cargoIsStackedAndTakenFromAbove() {
+        Marks marks = new Marks(database);
+        assertThat(marks.add(account.id(), "cargo", 3, 7700, 7000).marks()).hasSize(1);
+        // The same level again is the same place.
+        assertThat(marks.add(account.id(), "cargo", 4, 7700, 7000)).isNull();
+        assertThat(marks.add(account.id(), "cargo", 83, 7700, 7000).marks()).hasSize(1);
+        assertThat(marks.add(account.id(), "taken", 0, 7700, 7000).gone()).isEmpty();
+        assertThat(marks.add(account.id(), "taken", 2, 7710, 7000).gone()).isEmpty();
+        assertThat(marks.add(account.id(), "lifted", 0, 7700, 7000).marks()).hasSize(1);
+        assertThat(marks.add(account.id(), "lifted", 1, 7700, 7000).marks()).hasSize(1);
+        assertThat(marks.add(account.id(), "lifted", 1, 7700, 7000)).isNull();
+        assertThat(marks.add(account.id(), "cargo", 163, 7700, 7000).marks()).hasSize(1);
+        assertThat(Marks.valid("cargo", 240)).isFalse();
+        assertThat(Marks.valid("lifted", 3)).isFalse();
+    }
+
+    @Test
+    void theTopOfAStackCanBeTaken() {
+        Marks marks = new Marks(database);
+        long low = marks.add(account.id(), "cargo", 3, 7800, 7000).marks().getFirst().id();
+        long high = marks.add(account.id(), "cargo", 83, 7800, 7000).marks().getFirst().id();
+        assertThat(marks.add(account.id(), "taken", 2, 7800, 7000).gone()).containsExactly(high);
+        // Right after it somebody takes the next one.
+        assertThat(marks.add(account.id(), "taken", 1, 7800, 7000).gone()).containsExactly(low);
+    }
+
+    @Test
     void aFourthSnowmanTakesTheFirstAway() {
         Marks marks = new Marks(database);
         long first = marks.add(account.id(), "snowman", 0, 5000, 5000).marks().getFirst().id();

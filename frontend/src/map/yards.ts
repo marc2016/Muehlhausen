@@ -170,47 +170,6 @@ const skip = (tint: Tint, sn: boolean) =>
     R(g, 0, 12.5, 48, 1.5, tint[2])
   })
 
-/** Goods in rows on pallets, `n` beside each other and two behind each other. */
-const stacks = (
-  n: number,
-  high: number,
-  sn: boolean,
-  draw: (g: Ctx, x: number, y: number, k: number) => void,
-) =>
-  edged(n * 12 + 1, high + 22, (g) => {
-    for (const row of [0, 1])
-      for (let i = 0; i < n; i++) {
-        const up = Math.round(hash(i, row, n + high) * 2) * 4
-        draw(g, i * 12, row * 10 + up, i + row * n)
-        if (sn) R(g, i * 12, row * 10 + up, 11.5, 4, SNOW)
-      }
-  })
-const slats = (g: Ctx, x: number, y: number, foot: number) => {
-  for (let v = y; v < foot; v += 3) {
-    R(g, x, v, 11.5, 1.5, '#d8b07c')
-    R(g, x, v + 1.5, 11.5, 0.5, '#8a6240')
-    for (const u of [0, 5, 9.5]) R(g, x + u, v + 1.5, 2, 1.5, '#a87c4c')
-  }
-}
-
-const forklift = (sn: boolean) =>
-  edged(31, 28, (g) => {
-    R(g, 23, 0, 1.5, 25, '#4a4e58')
-    R(g, 25.5, 3, 1, 22, '#8a919c')
-    R(g, 24, 24, 7, 1.5, '#4a4e58')
-    for (const x of [4, 20]) R(g, x, 3, 1.5, 13, '#33343c')
-    R(g, 3, 1, 20, 3, sn ? SNOW : '#4a4e58')
-    R(g, 1, 14, 21, 9, '#e0902c')
-    R(g, 1, 14, 21, 2, '#f6b95c')
-    R(g, 1, 20, 21, 3, '#a9621a')
-    R(g, 8, 11, 6, 4, '#33343c')
-    line(g, 18, 14, 15.5, 9, 1, '#33343c')
-    disc(g, 6, 23.5, 3.5, 3.5, TYRE)
-    disc(g, 18, 23.5, 3.5, 3.5, TYRE)
-    disc(g, 6, 23.5, 1, 1, '#b4bac4')
-    disc(g, 18, 23.5, 1, 1, '#b4bac4')
-  })
-
 const van = (sn: boolean) =>
   edged(21, 46, (g) => {
     R(g, 1, 0, 19, 24, sn ? SNOW : '#f6f6f2')
@@ -347,15 +306,6 @@ const barrierGate = (sn: boolean) =>
       R(g, 5 + i, 27 - i * 0.52, 0.5, 2.5, i % 10 < 5 ? '#d9342c' : '#ffffff')
   })
 
-const TWO = ['#2f7fc0', '#3f9a6a']
-const crates = (c: string, edge: string) => (sn: boolean) =>
-  stacks(4, 22, sn, (g, x, y) => {
-    R(g, x, y, 11.5, 22, c)
-    R(g, x, y, 11.5, 5, edge)
-    R(g, x + 1, y + 1, 9.5, 3, '#33343c66')
-    for (let v = 9; v < 22; v += 4) R(g, x, y + v, 11.5, 0.5, '#1f304a88')
-  })
-
 const TRAILER: Pick<YardThing, 'solid' | 'reach'> = {
   solid: [7, 2.6],
   reach: [66, 60],
@@ -383,14 +333,6 @@ const tinted = Object.entries(TINTS).flatMap(
         solid: [1.4, 13],
         reach: [18, 132],
         draw: snowy((sn) => fromFront(tint, sn)),
-      },
-    ],
-    [
-      `container_${name}`,
-      {
-        solid: [6.2, 2.5],
-        reach: [54, 46],
-        draw: snowy((sn) => edged(98, 41, (g) => container(g, 0, 0, tint, sn))),
       },
     ],
     [
@@ -441,34 +383,6 @@ export const YARD: Record<string, YardThing> = {
         R(g, 0, 9, 2, 21, '#f2d22e')
         for (const y of [13, 19, 25]) R(g, 0, y, 2, 3, INK)
       }),
-  },
-  pallet_stack: {
-    solid: [2.4, 2.4],
-    reach: [28, 50],
-    draw: snowy((sn) => stacks(4, 24, sn, (g, x, y) => slats(g, x, y, y + 21))),
-  },
-  crates_blue: {
-    solid: [2.4, 2.4],
-    reach: [28, 50],
-    draw: snowy(crates(TWO[0], '#6aa9d8')),
-  },
-  crates_green: {
-    solid: [2.4, 2.4],
-    reach: [28, 50],
-    draw: snowy(crates(TWO[1], '#7fc49c')),
-  },
-  mesh_boxes: {
-    solid: [2.4, 2.4],
-    reach: [28, 50],
-    draw: snowy((sn) =>
-      stacks(4, 24, sn, (g, x, y, k) => {
-        R(g, x, y, 11.5, 23, '#6c727d')
-        R(g, x + 1, y + 3, 9.5, 8, k % 3 ? '#8a7458' : '#a8553f')
-        R(g, x + 1, y + 14, 9.5, 8, k % 2 ? '#5f86ab' : '#8a7458')
-        for (let u = 1; u < 11; u += 2) R(g, x + u, y, 0.5, 23, '#c9ced6')
-        for (let v = 0; v < 23; v += 3) R(g, x, y + v, 11.5, 0.5, '#c9ced6')
-      }),
-    ),
   },
   /** Empty racks of steel, folded together */
   racks: {
@@ -584,7 +498,6 @@ export const YARD: Record<string, YardThing> = {
       }),
     ),
   },
-  forklift: { solid: [1.8, 1.2], reach: [22, 34], draw: snowy(forklift) },
   van: { solid: [1.3, 4.5], reach: [16, 52], draw: snowy(van) },
   charger: {
     solid: [0.4, 0.5],

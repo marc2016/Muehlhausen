@@ -192,7 +192,7 @@ test('at the fire of another player one roasts, plays and looks at the stars', (
 
 test('every dish is made of food that exists', () => {
   expect(dishesOf(true)).toHaveLength(6)
-  expect(dishesOf(false)).toHaveLength(5)
+  expect(dishesOf(false)).toHaveLength(6)
   for (const { needs } of Object.values(DISHES))
     for (const food of needs) expect(FOODS).toHaveProperty(food)
   expect([0.4, 0.6, 0.8].map(roasted)).toEqual(['raw', 'golden', 'burnt'])
