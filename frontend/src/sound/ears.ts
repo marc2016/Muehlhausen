@@ -255,7 +255,7 @@ export class Ears {
 
   /** Trains that roll by or whistle. */
   rail(
-    trains: Pick<Trains, 'near' | 'whistles'>,
+    trains: Pick<Trains, 'near' | 'whistles' | 'puffs'>,
     man: Walker,
     /** Is the player in it? Then it is not as loud as beside the track. */
     within = false,
@@ -269,11 +269,16 @@ export class Ears {
             (within ? 0.4 : 1)
         : 0,
     )
-    for (const { x, y } of trains.whistles) {
+    for (const { x, y } of trains.puffs) {
+      const far = Math.hypot(x - man.x, y - man.y)
+      if (far < TRAIN)
+        this.sound.effect('puff', (1 - far / TRAIN) ** 2, (x - man.x) / TRAIN)
+    }
+    for (const { x, y, steam } of trains.whistles) {
       const far = Math.hypot(x - man.x, y - man.y)
       if (far < WHISTLE)
         this.sound.effect(
-          'whistle',
+          steam ? 'steam' : 'whistle',
           (1 - far / WHISTLE) ** 1.5,
           (x - man.x) / WHISTLE,
         )

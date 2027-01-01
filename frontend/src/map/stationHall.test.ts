@@ -6,8 +6,7 @@ test('the board shows minutes and seconds', () => {
   expect(shownTime(80)).toEqual([1, 2, 0])
   expect(shownTime(59.2)).toEqual([1, 0, 0])
   expect(shownTime(0.4)).toEqual([0, 0, 1])
-  expect(goal({ to: 'Mühlhausen Nord', west: false })).toBe('MÜHLHAUSEN NORD')
-  expect(goal({ to: null, west: true })).toBe('NACH WESTEN')
+  expect(goal({ to: 'Mühlhausen Nord' })).toBe('MÜHLHAUSEN NORD')
 })
 
 test('the counter and every corner can be reached from the door', () => {

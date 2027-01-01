@@ -85,20 +85,28 @@ test('rides the train from one station to the other', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('the train on the main line leads to Uelzen', async ({ page }) => {
+test('the large loop leads by way of Uelzen back to Mühlhausen', async ({
+  page,
+}) => {
   const errors = listen(page)
   await wait(page, 5, PLATFORM, 'Uelzen')
-  const into = page.getByRole('button', { name: 'Einsteigen' })
+  const into = page.getByRole('button', { name: 'Einsteigen' }),
+    out = page.getByRole('button', { name: 'Aussteigen' }),
+    place = page.locator('.hud-place strong')
   await into.click({ timeout: 60_000 })
-  // At the last stop on the map everybody gets off.
-  const arrived = page.getByText('Der Zug nach')
-  for (let i = 0; i < 60 && !(await arrived.isVisible()); i++) {
-    await skip(page, 4)
-    await page.waitForTimeout(400)
+  // Whoever stays in the train never leaves the map.
+  for (const stop of ['Uelzen', 'Mühlhausen Nord', 'Mühlhausen']) {
+    const here = page.getByText(`Bahnhof ${stop}. Hier kannst du aussteigen.`)
+    for (let i = 0; i < 60 && !(await here.isVisible()); i++) {
+      await skip(page, 4)
+      await page.waitForTimeout(400)
+    }
+    await expect(out).toBeVisible()
+    if (stop === 'Uelzen') await expect(place).toHaveText('Uelzen')
+    await shot(page, stop)
   }
-  await expect(page.locator('.hud-place strong')).toHaveText('Uelzen')
-  await expect(page.getByRole('button', { name: 'Aussteigen' })).toBeHidden()
-  await shot(page, 'uelzen')
+  await out.click()
+  await expect(into).toBeVisible()
   expect(errors).toEqual([])
 })
 
