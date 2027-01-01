@@ -3,6 +3,7 @@ import { expect, test, vi } from 'vitest'
 
 import type { SeasonName } from '../map/art'
 import type { GameMap, World } from '../map/map'
+import { PEOPLE } from '../map/passers'
 import type { Walker } from '../map/player'
 import type { TextureStore } from '../map/textures'
 import { Marks } from '../marks/marks'
@@ -10,9 +11,10 @@ import { ALL, move } from '../play/freight'
 import { type Game, newGame, readGame } from '../play/game'
 import { lookOf } from '../online/others'
 import type { Door } from '../play/spots'
-import { heapPicture, sideOf } from './barrow'
+import { GRIPS, heapPicture, pusher, sideOf } from './barrow'
 import { Barrows, heapOf, heapPile, heapSort, LOOSE } from './barrows'
 import { Fleet } from './fleet'
+import { JACK_GRIPS } from './forklift'
 import { type KindName, KINDS } from './kinds'
 import { type Model } from './model'
 import { PILES } from './opentrailer'
@@ -343,4 +345,23 @@ test('another player sits down in it only when it is empty', () => {
   expect(fleet.joinable(barrow)).toBe(true)
   fleet.enter(barrow)
   expect(fleet).toMatchObject({ driven: null, ridden: barrow })
+})
+
+test('the handles end where the hands are, and below the face', () => {
+  const look = PEOPLE[0]
+  for (const child of [false, true])
+    for (const [model, tone, grips] of [
+      [KINDS.barrow.pushed.model([], false), 'grip', GRIPS],
+      [KINDS.barrow.pushed.model([], true), 'grip', GRIPS],
+      [KINDS.palletJack.empty, 'rear', JACK_GRIPS],
+    ] as const) {
+      const { along, across, high } = grips
+      expect(
+        [-1, 1].map((k) => model.at(along, across * k, high)),
+        tone,
+      ).toEqual([tone, tone])
+      // From the side: the chin of a grown-up is 13 above the feet, of a child 9.5.
+      const { y } = pusher({ ...look, child }, 0, 0, grips)
+      expect(across + high + y).toBeLessThan(child ? 9.5 : 13)
+    }
 })
