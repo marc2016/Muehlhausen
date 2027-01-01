@@ -41,16 +41,18 @@ test('has most fireworks just after midnight on New Year', () => {
   expect(midnight.lit).toBeGreaterThan(at('2027-01-01T01:00').lit)
   expect(midnight.greeting).toBe('Frohes neues Jahr 2027!')
   expect(at('2026-12-31T12:00').night).toBe(0)
-  expect(at('2026-12-30T23:59').rockets).toBe(0)
+  expect(midnight.rockets).toBeGreaterThan(eve.rockets)
+  expect(at('2026-12-30T23:59')).toMatchObject({ alone: 0, rockets: 0 })
   expect(at('2027-01-02T00:00').rockets).toBe(0)
 })
 
-test("has only a rocket now and then until late on New Year's Eve", () => {
-  const rate = (time: string) => at(`2026-12-31T${time}`).rockets
-  for (const time of ['00:00', '12:00', '18:00', '20:59']) {
+test("has only somebody with a rocket now and then until late on New Year's Eve", () => {
+  const rate = (time: string) => at(`2026-12-31T${time}`).alone
+  for (const time of ['08:00', '12:00', '18:00', '20:59']) {
     expect(rate(time)).toBeGreaterThan(0)
     expect(rate(time)).toBeLessThanOrEqual(1 / 60)
   }
+  expect(rate('03:00')).toBe(0)
   expect(rate('21:00')).toBeGreaterThan(rate('20:59'))
   expect(rate('22:00')).toBeGreaterThan(rate('21:59'))
   expect(rate('23:00')).toBeGreaterThan(rate('22:59'))
@@ -58,10 +60,10 @@ test("has only a rocket now and then until late on New Year's Eve", () => {
 
 test('has groups that gather before midnight and light all rockets after it', () => {
   expect(at('2026-12-31T23:29').groups).toBe(0)
-  expect(at('2026-12-31T23:30')).toMatchObject({ groups: 1, lit: 0 })
+  expect(at('2026-12-31T23:30')).toMatchObject({ groups: 1, alone: 0 })
   for (const time of ['00:00', '01:59', '03:00', '15:00', '23:59']) {
-    const { rockets, groups, lit } = at(`2027-01-01T${time}`)
-    expect(rockets).toBe(0)
+    const { alone, groups, lit } = at(`2027-01-01T${time}`)
+    expect(alone).toBe(0)
     expect(groups).toBeGreaterThan(0)
     expect(lit).toBeGreaterThan(0)
   }

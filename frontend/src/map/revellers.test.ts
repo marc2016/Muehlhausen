@@ -35,7 +35,7 @@ const world = JSON.parse(
 /** Runs the groups for some seconds and collects where rockets rise. */
 function play(
   revellers: Revellers,
-  time: { share: number; rate: number },
+  time: { share: number; rate: number; alone?: number },
   seconds: number,
   {
     taken = () => false,
@@ -130,6 +130,49 @@ test('later in the day the group where the game starts is still there', () => {
   expect(
     play(revellers, { share: 0.01, rate: 0.1 }, 60).length,
   ).toBeGreaterThan(0)
+  expect(revellers.out.length).toBeGreaterThanOrEqual(near.slots.length)
+})
+
+test("on New Year's Eve one comes out now and then, lights something and goes in", () => {
+  const revellers = new Revellers(
+      map,
+      net,
+      doors,
+      () => false,
+      () => undefined as never,
+    ),
+    fuses: number[] = []
+  let sprays = 0,
+    most = 0,
+    empty = 0
+  const fired = play(revellers, { share: 0, rate: 0, alone: 0.015 }, 20 * 60, {
+    each: () => {
+      most = Math.max(most, revellers.out.length)
+      if (!revellers.out.length) empty++
+      fuses.push(revellers.burning().length)
+      if (revellers.fountains().length) sprays++
+    },
+  })
+  // About one a minute, and nobody is there in between.
+  expect(fired.length).toBeGreaterThan(2)
+  expect(fired.length).toBeLessThan(40)
+  expect(Math.max(...fuses)).toBeGreaterThan(0)
+  expect(sprays).toBeGreaterThan(0)
+  expect(most).toBeLessThanOrEqual(3)
+  expect(empty).toBeGreaterThan(20 * 60 * 30 * 0.2)
+})
+
+test('the group comes also where somebody alone has just been', () => {
+  const revellers = new Revellers(
+    map,
+    net,
+    doors,
+    () => false,
+    () => undefined as never,
+  )
+  play(revellers, { share: 0, rate: 0, alone: 5 }, 12)
+  expect(revellers.out.length).toBeGreaterThan(0)
+  play(revellers, { share: 1, rate: 0 }, 90)
   expect(revellers.out.length).toBeGreaterThanOrEqual(near.slots.length)
 })
 

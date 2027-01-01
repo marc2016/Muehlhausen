@@ -314,6 +314,32 @@ export function fuseAt(x: number, y: number, time: number, paint: Paint) {
   paint(x - 0.75, y - 0.5, 2, 2, 0xffffff, 1)
 }
 
+/** The golden sparks that a fountain throws up; at the end it gets weaker. */
+export function fountainAt(
+  x: number,
+  y: number,
+  strength: number,
+  time: number,
+  paint: Paint,
+) {
+  for (let i = 0; i < 70; i++) {
+    const t = time * 1.5 + hash(i, 5, 1),
+      turn = Math.floor(t),
+      part = t - turn,
+      aside = (hash(i, turn, 2) - 0.5) * 34 * strength,
+      high = (34 + hash(i, turn, 3) * 30) * strength
+    paint(
+      x + aside * part,
+      y - high * 4 * part * (1 - part * 0.85) * 0.6,
+      1,
+      1,
+      part < 0.3 ? 0xfff6c8 : part < 0.65 ? 0xffd23c : 0xff9a3a,
+      1 - part * part,
+    )
+  }
+  paint(x - 1, y - 1, 2.5, 2.5, 0xffffff, strength)
+}
+
 const DUST = CHIPS.map((colour) => parseInt(colour.slice(1), 16))
 
 /** What comes out of a running saw: smoke, and sawdust while it cuts. */
