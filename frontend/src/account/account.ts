@@ -99,6 +99,7 @@ const REASONS: Record<string, string> = {
   link: 'Dieser Link gilt nicht mehr. Er wurde schon benutzt oder ist zu alt.',
   coins: `Möglich sind 1 bis ${MOST_COINS.toLocaleString('de-DE')} ganze Taler auf einmal.`,
   letter: 'Betreff oder Text fehlt oder ist zu lang.',
+  push: 'Mit diesem Browser gehen Mitteilungen leider nicht.',
   nobody: 'Es gibt niemanden, der diese E-Mail bekommen würde.',
 }
 

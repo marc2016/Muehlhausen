@@ -73,6 +73,7 @@ HILLS = [("Mühlhauser Berg", 1250, 680)]
 SHOP = (658.7, 592.9)  # Bruchstraße 1, where the village shop is
 PIZZERIA = (341, 919)  # the grey house at the Denkmal, where the owner wants the pizzeria
 BREWERY = (721.5, 625.5)  # the timbered barn near the spring at the Mühlbach
+PUB = (737, 948)  # the timbered barn at Mühlhausener Dorfstraße, which faces the street
 SHOP_PATH = [(663, 607.5), (668.5, 609), (673.5, 606), (673.5, 594.5)]  # around the neighbour's house to the street
 TRAFFIC_SIGNS = ("give_way", "priority", "zone30", "living_street", "crossing", "parking_sign")
 # Turning circles as the aerial images show them: the middle, the radius of the middle of the lane
@@ -1953,6 +1954,19 @@ def open_pizzeria(buildings, things):
     things.sort(key=lambda t: (t[2], t[1]))
 
 
+def open_pub(buildings, things):
+    """Turn a barn into the pub, with tables in front of it."""
+    x, y = PUB
+    barn = next(b for b in buildings if b["form"] == "scheune" and b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"])
+    barn["pub"] = 1
+    barn["door"] = [8.5]
+    left, foot = barn["x"], barn["y"] + barn["h"]
+    area = shapely.box(left, foot - 0.5, left + barn["w"] - 1.5, foot + 2.2)
+    things[:] = [t for t in things if t[0] == "street_lamp" or not area.contains(Point(t[1], t[2]))]
+    things += [["barrel_table", left + 5, foot + 1], ["beer_table", left + 13, foot + 1.5], ["beer_table", left + 21.5, foot + 1.5]]
+    things.sort(key=lambda t: (t[2], t[1]))
+
+
 def stork_nest(ground, taken, things, barriers, start):
     """A pole with a nest on the open meadow by a stream that is nearest to the start."""
     free = (ground == G["meadow"]) & ~taken
@@ -2103,6 +2117,7 @@ def build():
     slabs = np.minimum(slabs, edge_field(open_shop(buildings, things)))
     open_brewery(buildings, things)
     open_pizzeria(buildings, things)
+    open_pub(buildings, things)
     lookouts(ground, taken, things, on_foot(start, taken, barriers))
     tree = tree_place(ground, taken, things, barriers, buildings, start)
     stork_nest(ground, taken, things, barriers, start)

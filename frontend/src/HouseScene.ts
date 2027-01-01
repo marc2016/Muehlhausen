@@ -3,11 +3,12 @@ import { BlendModes, type GameObjects, Scale, Scene, Scenes } from 'phaser'
 import { choosing } from './camp/panel'
 import { direction, held, moves, type Keys, walkKeys } from './controls'
 import { own } from './avatar/own'
-import { type Cellar, Taproom } from './brew/taproom'
+import { type Cellar, type Stage, Taproom } from './brew/taproom'
 import { sleepPart } from './camp/art'
 import type { Camping } from './camp/camping'
 import { type Canvas, shadow } from './map/art'
 import { Brewery } from './map/brewery'
+import { Pub } from './map/pub'
 import { breweryShell } from './map/breweryArt'
 import { EDGE, furniture, partition, shell, slept } from './map/furniture'
 import type { Company } from './map/households'
@@ -72,6 +73,7 @@ import {
 import type { Stamina } from './map/stamina'
 import { TextureStore } from './map/textures'
 import { footOf } from './sound/ears'
+import { Evening } from './pub/evening'
 import { sound } from './sound/sound'
 import type { MotorhomeKind } from './vehicles/motorhomes'
 
@@ -119,7 +121,7 @@ export type Visit = (House | { home: Home }) & {
   cellar: Cellar
   /** The trains from here, in a station. */
   station: Timetable
-  /** Shows a line of help. */
+  /** Shows a line of help, or hides it if there is no text. */
   tell(text: string): void
   /** Who is at home, in a house where people live. */
   company: Company | null
@@ -145,6 +147,7 @@ function layout(visit: Visit) {
   if (visit.home) return new Motorhome(visit.home.kind)
   const { building, id, door, use, shop, company } = visit
   if (building.brewery) return new Brewery()
+  if (building.pub) return new Pub(0)
   if (building.shop) return new Shop(shop.clock())
   if (building.look === 'cows') return new Stable()
   if (building.look === 'station') return new StationHall()
@@ -163,13 +166,15 @@ let explained = false
 
 /** The inside of a house. The map sleeps until the player goes out again. */
 export class HouseScene extends Scene {
-  private house!: Interior | Shop | Stable | Brewery | Motorhome | StationHall
+  private house!:
+    Interior | Shop | Stable | Brewery | Motorhome | StationHall | Pub
   private station!: Timetable
   /** The trains on the board of the station. */
   private lines: { goal: GameObjects.Image; digits: GameObjects.Image[] }[] = []
   private counter = false
   private cellar!: Cellar
   private taproom?: Taproom
+  private evening?: Evening
   private home?: Home
   private spot?: Spot
   /** What the button for it says. */
@@ -236,7 +241,7 @@ export class HouseScene extends Scene {
     this.station = visit.station
     this.lines = []
     this.counter = false
-    this.taproom = undefined
+    this.taproom = this.evening = undefined
     this.shelf = null
     this.since = 0
     this.herd.clear()
@@ -265,6 +270,7 @@ export class HouseScene extends Scene {
     if (house instanceof Shop) this.fillShop(house, night)
     else if (house instanceof Stable) this.fillStable(house, night)
     else if (house instanceof Brewery) this.fillBrewery(house, visit, night)
+    else if (house instanceof Pub) this.fillPub(night)
     else if (house instanceof Motorhome) this.fillMotorhome(house, night)
     else if (house instanceof StationHall) this.fillHall(house, night)
     else {
@@ -293,6 +299,7 @@ export class HouseScene extends Scene {
       this.input.keyboard?.off('keydown', visit.press)
       this.shopping.browse(null)
       this.taproom?.close()
+      this.evening?.close()
       this.scale.off(Scale.Events.RESIZE, this.resize, this)
       this.store.clear()
       this.taken.clear()
@@ -364,24 +371,51 @@ export class HouseScene extends Scene {
       this.cellar,
       (visit as House).building,
       this.man,
-      {
-        show: (...what) => this.show(...what),
-        change: (image, c, x, y, depth) =>
-          image
-            .setTexture(this.key(c))
-            .setPosition(Math.floor(x * PX), Math.floor(y * PX))
-            .setDepth(depth),
-        once: (key, draw) => this.once(key, draw),
-      },
+      this.stage,
     )
   }
 
-  /** The names of all in the brewery, above their heads. */
-  private writeNames(taproom: Taproom) {
+  /** How the brewery and the pub show their pictures. */
+  private readonly stage: Stage = {
+    show: (...what) => this.show(...what),
+    change: (image, c, x, y, depth) =>
+      image
+        .setTexture(this.key(c))
+        .setPosition(Math.floor(x * PX), Math.floor(y * PX))
+        .setDepth(depth),
+    once: (key, draw) => this.once(key, draw),
+  }
+
+  private fillPub(night: boolean) {
+    const { shopping } = this
+    this.evening = new Evening({
+      cellar: this.cellar,
+      stage: this.stage,
+      man: this.man,
+      clock: shopping.clock(),
+      night,
+      order: () => shopping.browse(shopping.browsing ? null : 'pub'),
+      leaveBar: () => shopping.browse(null),
+      tell: this.tell,
+      sound: (effect, volume) => sound.effect(effect, volume),
+    })
+    this.house = this.evening.pub
+  }
+
+  /** The player walks into the stairs of the pub, or not. */
+  private changeStorey(evening: Evening, push: number) {
+    if (!evening.useStairs(push)) return
+    this.house = evening.pub
+    sound.effect('wood', 0.8)
+    this.cameras.main.fadeIn(180)
+  }
+
+  /** The names of all in the brewery or the pub, above their heads. */
+  private writeNames(room: Taproom | Evening) {
     const { scrollX, scrollY, zoom } = this.cameras.main,
       size = zoom * this.scale.zoom
     this.cellar.names(
-      taproom.everybody().map(({ id, x, y }) => ({
+      room.everybody().map(({ id, x, y }) => ({
         id,
         x: (x * PX - scrollX) * size,
         y: ((y - 33) * PX - scrollY) * size,
@@ -736,6 +770,7 @@ export class HouseScene extends Scene {
   }
 
   jump() {
+    if (this.evening?.press()) return
     if (this.man && !this.sitting && !this.home?.camping.busy) jump(this.man)
   }
 
@@ -750,9 +785,11 @@ export class HouseScene extends Scene {
         sound.effect('moo', 0.35, Math.random() * 1.6 - 0.8)
     }
     const push = direction(this.input, this.keys),
+      { evening } = this,
       resting =
-        house instanceof Motorhome &&
-        this.stays(house, ...push, Math.min(0.1, delta / 1000)),
+        (house instanceof Motorhome &&
+          this.stays(house, ...push, Math.min(0.1, delta / 1000))) ||
+        evening?.update(Math.min(0.1, delta / 1000), this.since, ...push),
       [x, y] = resting ? [0, 0] : push,
       foot = footOf(man),
       up = jumping(man),
@@ -777,7 +814,8 @@ export class HouseScene extends Scene {
     }
     const { taproom } = this
     taproom?.update(Math.min(0.1, delta / 1000), this.since)
-    const news = taproom?.news()
+    if (evening) this.changeStorey(evening, y)
+    const news = taproom?.news() ?? evening?.news()
     if (news) this.offer(news)
     const c = this.picture()
     this.figure
@@ -799,7 +837,8 @@ export class HouseScene extends Scene {
         .fillRect(Math.round(x * PX), Math.round(y * PX), w * PX, h * PX),
     )
     this.follow()
-    if (taproom) this.writeNames(taproom)
+    const room = taproom ?? evening
+    if (room) this.writeNames(room)
   }
 
   /** The texture of a picture; all are kept until the player goes out. */
@@ -817,7 +856,7 @@ export class HouseScene extends Scene {
   }
 
   private picture() {
-    if (this.taproom)
+    if (this.taproom || this.evening)
       return this.cellar.figure(own.look, this.man, this.cellar.gear())
     const f = jumping(this.man) ? 1 : Math.floor(this.man.step) % 4
     return pose(own.look, this.man.side, f, this.sitting)
@@ -853,7 +892,7 @@ export class HouseScene extends Scene {
       [left, right] = (
         house instanceof Motorhome
           ? [0, NOSE - 8]
-          : house instanceof Interior
+          : house instanceof Interior || house instanceof Pub
             ? besides()
             : [0, 0]
       ).map((n) => 16 + n / (house instanceof Motorhome ? 1 : this.unit)),
@@ -866,7 +905,8 @@ export class HouseScene extends Scene {
     camera.setScroll(
       at(man.x, this.scale.width / camera.zoom / PX, -left, house.w + right),
       at(
-        man.y - 12,
+        // Whoever bowls wants to see the pins below the displays.
+        man.y - (this.evening?.playing ? 67 : 12),
         this.scale.height / camera.zoom / PX,
         -WALL - 16,
         house.h + 24,

@@ -387,6 +387,56 @@ const FOOD: Record<Food, Draw> = {
       R(g, x + 1, 0.5, 1, 1.5, '#cfe0ec')
     }
   },
+  fries: (g) => {
+    for (const [x, y] of [
+      [3, 3],
+      [5, 1],
+      [7, 2],
+      [9, 0.5],
+      [11, 3],
+    ]) {
+      R(g, x, y, 1.5, 9, '#f2c040')
+      R(g, x, y, 0.5, 9, '#ffe08a')
+    }
+    for (let y = 7; y < 15; y += 0.5) {
+      const half = 6 - (y - 7) * 0.2
+      R(g, 7.5 - half, y, half * 2, 0.5, '#d9402f')
+      R(g, 7.5 - half, y, 1, 0.5, '#f0705a')
+    }
+    R(g, 5, 9, 5, 3, WHITE)
+  },
+  schnitzel: (g) => {
+    disc(g, 7.5, 10, 7.5, 4.5, '#b9c0c8')
+    disc(g, 7.5, 9.5, 7, 4, WHITE)
+    disc(g, 6, 8.5, 5, 3, '#b8702c')
+    disc(g, 6, 8, 4.5, 2.5, '#dc9a48')
+    for (let i = 0; i < 9; i++)
+      R(g, 2.5 + ((i * 3.3) % 7), 6.5 + ((i * 1.7) % 3), 1, 0.5, '#f4c878')
+    disc(g, 11.5, 10.5, 1.8, 1.5, '#ffe14a')
+    R(g, 11, 10, 1, 1, '#fff6b8')
+    R(g, 8.5, 11.5, 2, 1, GREEN)
+  },
+  pretzel: (g) => {
+    const dough = (x: number, y: number) => {
+      disc(g, x, y, 1.1, 1.1, '#a8582a')
+      disc(g, x - 0.2, y - 0.3, 0.7, 0.6, '#c87a34')
+    }
+    // Three rings, so that the three holes of a pretzel stay open.
+    for (const [x, y, r] of [
+      [3.9, 6, 3],
+      [11.1, 6, 3],
+      [7.5, 10.6, 3],
+    ])
+      for (let a = 0; a < 6.3; a += 0.2)
+        dough(x + Math.cos(a) * r * 1.05, y + Math.sin(a) * r)
+    for (const [x, y] of [
+      [1.5, 8],
+      [5, 12.5],
+      [10, 12.5],
+      [13, 8],
+    ])
+      R(g, x, y, 0.8, 0.8, WHITE)
+  },
   margherita: (g) =>
     pizza(g, [
       [4, 6, WHITE],

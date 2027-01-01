@@ -1,5 +1,6 @@
 import { foodIcon } from '../camp/food'
-import { type Beer, BEER_NAMES } from '../brew/beer'
+import { own } from '../avatar/own'
+import { type Beer, BEER_NAMES, isBeer } from '../brew/beer'
 import { copy } from '../gear/panel'
 import { onPhone } from '../phone/case'
 import type { Game } from './game'
@@ -112,7 +113,9 @@ export function createShopPanel({
   const pick = (name: GoodName) => {
     const [price] = GOODS[name],
       missing = price - balance(game())
-    if (owns(game(), name)) status.textContent = 'Das hast du schon.'
+    if (isBeer(name) && own.look.child && name !== 'maltBeer')
+      status.textContent = 'Bier ist nur für Erwachsene. Magst du ein Malzbier?'
+    else if (owns(game(), name)) status.textContent = 'Das hast du schon.'
     else if (wanted && missing <= 0) {
       const order = wanted
       leave()
@@ -133,8 +136,8 @@ export function createShopPanel({
       ? 'Antippen zum Bestellen. Bezahlt wird beim Boten.'
       : shelf === 'brewing'
         ? 'Antippen zum Kaufen. Bier nehmen wir auch!'
-        : shelf === 'lake'
-          ? 'Antippen, dann hast du ihn gleich in der Hand'
+        : shelf === 'lake' || shelf === 'pub'
+          ? 'Antippen, dann hast du es gleich in der Hand'
           : 'Antippen zum Kaufen'
     buttons.clear()
     for (const name of goodsOn(shelf, clock())) {

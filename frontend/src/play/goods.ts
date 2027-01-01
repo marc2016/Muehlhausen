@@ -27,6 +27,8 @@ export const SHELVES = {
   brewing: 'Braubedarf',
   /** Not in the shop, but in the hut at the lake while it is frozen. */
   lake: 'Kakaohütte',
+  /** In the pub. */
+  pub: 'Theke',
   /** At the door of the pizzeria, or brought by its scooter. */
   pizza: 'Pizzeria',
 } as const
@@ -42,11 +44,38 @@ export type GearName = keyof typeof GEAR
 const isGear = (name: string): name is GearName => Object.hasOwn(GEAR, name)
 
 /** A rocket is a device of its own, see `rockets.ts`. */
-export type GoodName =
-  Exclude<Food, 'fish' | Beer> | GearName | Supply | 'rocket'
+export type GoodName = Exclude<Food, 'fish'> | GearName | Supply | 'rocket'
 
 /** The small pictures on the shelves, one letter per colour as in `things.ts`. */
 export const PIXELS: Record<GoodName | Beer | 'coin', string[]> = {
+  pretzel: [
+    '.bBB..BBb.',
+    'bB.bBBb.Bb',
+    'B...BB...B',
+    'B..BwwB..B',
+    'bB.B..B.Bb',
+    '.bBw..wBb.',
+    '..bBBBBb..',
+  ],
+  fries: [
+    '.y.Y.y.Y..',
+    '.yYyyYyYy.',
+    '.yYyyYyYy.',
+    '.rYyyYyYr.',
+    '.rrrrrrrR.',
+    '.rrwwwrrR.',
+    '..rrrrrR..',
+    '..rrrrrR..',
+  ],
+  schnitzel: [
+    '...BBBB...',
+    '.wBBtBBBw.',
+    'wBBBBBtBBw',
+    'wBtBBBBbYw',
+    'wWbBBBbYYw',
+    '.wWWWWWWw.',
+    '...wwww...',
+  ],
   bread: [
     '..tBBBBt..',
     '.tBBtBBtB.',
@@ -561,6 +590,14 @@ export const GOODS: Record<GoodName, readonly [price: number, shelf: Shelf]> = {
   water: [1, 'brewing'],
   kettle: [20, 'brewing'],
   hotCocoa: [2, 'lake'],
+  // Dearer than what the shop pays for a beer, so that nobody earns by carrying them over.
+  lager: [3, 'pub'],
+  wheatBeer: [3, 'pub'],
+  darkBeer: [3, 'pub'],
+  maltBeer: [3, 'pub'],
+  pretzel: [1, 'pub'],
+  fries: [2, 'pub'],
+  schnitzel: [4, 'pub'],
   margherita: [5, 'pizza'],
   salamiPizza: [6, 'pizza'],
   mushroomPizza: [6, 'pizza'],
