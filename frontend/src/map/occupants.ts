@@ -85,7 +85,7 @@ function spotsAt(p: Piece): Spot[] {
           x: part < 0.5 ? p.x - 8 : p.x + p.w + 8,
           y: p.y - 4,
           side: 3 as const,
-          seat: { x, y: p.y - 7, depth: p.y - 1 },
+          seat: { x, y: p.y - 10, depth: p.y - 1 },
           likes: [1, 3, 8] as Spot['likes'],
         }
       })

@@ -327,7 +327,7 @@ export class HouseScene extends Scene {
       taproom.everybody().map(({ id, x, y }) => ({
         id,
         x: (x * PX - scrollX) * size,
-        y: ((y - 39) * PX - scrollY) * size,
+        y: ((y - 33) * PX - scrollY) * size,
       })),
     )
   }
@@ -649,7 +649,7 @@ export class HouseScene extends Scene {
       .setPosition(Math.floor((man.x - 6) * PX), Math.floor((man.y - 3) * PX))
       .setDepth(man.y - 0.01)
     this.bar.clear()
-    this.stamina.bar(man.x, man.y - 36 - height(man), 1, (x, y, w, h, colour) =>
+    this.stamina.bar(man.x, man.y - 30 - height(man), 1, (x, y, w, h, colour) =>
       this.bar
         .fillStyle(colour)
         .fillRect(Math.round(x * PX), Math.round(y * PX), w * PX, h * PX),

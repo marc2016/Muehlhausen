@@ -9,8 +9,10 @@ import {
   outline,
   put,
   R,
+  SCALE,
   SHORTER,
   shorter,
+  shrunk,
 } from '../map/art'
 import { drawBall } from '../football/look'
 import { bouquet, bouquetIcon } from '../flowers/bouquet'
@@ -573,7 +575,7 @@ export function icon(
   return c
 }
 
-/** The end of the rod, the hand that holds the line, and the sparks, from the feet. */
+/** The end of the rod, the hand that holds the line, and the sparks, from the feet in the drawing. */
 export const TIPS = {
   rod: { 0: [15, -4], 1: [-32, -40], 2: [32, -40], 3: [15, -42] },
   kite: { 0: [9, -19], 1: [-10, -19], 2: [10, -19], 3: [9, -19] },
@@ -593,7 +595,7 @@ export function tipOf(
   child = false,
 ): readonly [x: number, y: number] {
   const [x, y] = TIPS[name][side]
-  return [x, child ? y + SHORTER : y]
+  return [x * SCALE, y * SCALE + (child ? SHORTER : 0)]
 }
 
 /** What only the neighbours have who clear the snow. */
@@ -931,23 +933,26 @@ export function carrying(
   // An open umbrella is held as the passers-by hold theirs.
   if (device === 'umbrella' && on) return sheltered(look, side, step, 'red')
   const [tool, t] = mk(W - 2, H - 2),
-    [c, g] = mk(W, H)
-  t.translate(W / 2 - 1, FEET - 2 + shorter(look))
+    [c, g] = mk(W, H),
+    // It is drawn as large as the figure is at first, and then shrinks towards the feet.
+    low = Math.round(shorter(look) / SCALE),
+    edged = (drawing: Canvas) => outline(shrunk(drawing, W / 2 - 1, FEET - 2))
+  t.translate(W / 2 - 1, FEET - 2 + low)
   if (side === 1) t.scale(-1, 1)
   hold(t, device, side === 1 ? 2 : side, on, look, flowers, toy)
-  const edged = outline(tool),
+  const thing = edged(tool),
     figure = () => put(g, body, (W - body.w) / 2, FEET - body.h),
     /** Whoever turns their back hides what is in front of them. */
     before = side !== 3
   if (before) figure()
-  put(g, edged, 0, 0)
+  put(g, thing, 0, 0)
   if (!before) figure()
   if (device === 'saw' && on) {
     const [hat, h] = mk(W - 2, H - 2)
-    h.translate(W / 2 - 1, FEET - 2 + shorter(look))
+    h.translate(W / 2 - 1, FEET - 2 + low)
     if (side === 1) h.scale(-1, 1)
     helmet(h, side === 1 ? 2 : side)
-    put(g, outline(hat), 0, 0)
+    put(g, edged(hat), 0, 0)
   }
   return c
 }
