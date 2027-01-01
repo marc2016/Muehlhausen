@@ -267,6 +267,7 @@ import {
   rideKind,
   setLayer,
 } from './navigation/filter'
+import { ErrandWay } from './navigation/errand'
 import { type Place, placesOf } from './navigation/places'
 import { marks } from './navigation/trail'
 import { distance } from './vehicles/drive'
@@ -448,6 +449,9 @@ export class MapScene extends Scene {
   private sweepers!: Service
   private gullies!: Gullies
   private navigation!: Navigation
+  private errandWay!: ErrandWay
+  /** What leads the player now: to a place of their choice, or else to their errand. */
+  private leading: Navigation | null = null
   private jobs!: Jobs
   private troubles!: Troubles
   private jobButton?: ReturnType<typeof createJobButton>
@@ -1094,6 +1098,16 @@ export class MapScene extends Scene {
         this.play.say(text)
         if (there) sound.effect('find')
       },
+    )
+    this.leading = null
+    this.errandWay = new ErrandWay(
+      new Navigation(
+        this.map,
+        this.traffic.roads,
+        this.life.net,
+        // The door itself says that the player has arrived.
+        (text, there) => !there && this.play.say(text),
+      ),
     )
     this.employ()
     this.offerCalls()
@@ -2596,8 +2610,21 @@ export class MapScene extends Scene {
   private navigate(seconds: number) {
     const { navigation, man, play } = this,
       { driven, flying } = this.fleet
-    navigation.update(seconds, this.traveller(flying, driven))
-    const { goal, ahead } = navigation
+    const traveller = this.traveller(flying, driven)
+    navigation.update(seconds, traveller)
+    const { goal, ahead } = navigation,
+      errand = this.errandWay.update(
+        seconds,
+        traveller,
+        goal ? null : play.goal,
+      )
+    this.leading = goal ? navigation : errand
+    play.errandWay = errand?.ahead
+      ? {
+          metres: errand.left,
+          angle: Math.atan2(errand.ahead.y - man.y, errand.ahead.x - man.x),
+        }
+      : null
     play.lead =
       goal && ahead
         ? {
@@ -2628,26 +2655,41 @@ export class MapScene extends Scene {
 
   /** Marks the way lightly on the ground. */
   private drawTrail(time: number) {
-    const { trail, navigation, view, coarse, moment } = this,
-      { route } = navigation
+    const { trail, leading, view, coarse, moment, fleet } = this,
+      route = leading?.route
     trail.clear()
     if (!route) return
     const size = PX * Math.min(3, Math.max(1, coarse * 0.75)),
-      colour = moment.season === 'winter' ? 0x2f6fe0 : 0x8fd0ff
+      walks = !fleet.ridden,
+      colour =
+        moment.season !== 'winter' ? 0x8fd0ff : walks ? 0x5b9bff : 0x2f6fe0
     for (const { x, y, u, v, light } of marks(
       route,
-      navigation.at,
+      leading.at,
       time / 1000,
       view,
       20 * Math.max(1, coarse * 0.75),
     )) {
-      trail.fillStyle(colour, 0.45 + 0.35 * light)
       const [px, py] = [x * PX, y * PX],
         at = (along: number, aside: number): [number, number] => [
           px + (u * along - v * aside) * size,
           py + (v * along + u * aside) * size,
         ],
         [tip, back] = [at(3, 0), at(0.5, 0)]
+      // Pale blue is hard to see on the grey of pavements.
+      if (walks) {
+        trail.fillStyle(0x17335c, 0.5 + 0.25 * light)
+        const [far, near] = [at(4.5, 0), at(-0.8, 0)]
+        for (const hand of [5.2, -5.2]) {
+          const [front, end] = [at(-0.9, hand), at(-4.9, hand)]
+          trail.fillTriangle(...far, ...front, ...end)
+          trail.fillTriangle(...far, ...end, ...near)
+        }
+      }
+      trail.fillStyle(
+        colour,
+        (walks ? 0.8 : 0.45) + (walks ? 0.2 : 0.35) * light,
+      )
       // An arrowhead of two arms.
       for (const hand of [4, -4]) {
         const [front, end] = [at(-1, hand), at(-3.5, hand)]
@@ -5330,7 +5372,8 @@ export class MapScene extends Scene {
 
   /** What the maps show. */
   private shows(): Shows {
-    const { route, at, goal } = this.navigation,
+    const { goal } = this.navigation,
+      { route, at } = this.leading ?? this.navigation,
       signs = this.signs()
     if (goal) signs.push({ kind: 'aim', x: goal.x, y: goal.y })
     return {
