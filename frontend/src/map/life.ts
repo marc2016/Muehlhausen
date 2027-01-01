@@ -685,7 +685,8 @@ export class Life {
 
   /**
    * Who is at home behind the door at which the player stands, or behind another one
-   * with a number of its own. Visitors are there, too.
+   * with a number of its own: twice that of its building, and that of the door in it.
+   * Visitors are there, too.
    */
   company(at: Spot, other: number): Company {
     const door = this.doors.findIndex((d) => far(d, at) < M),
@@ -693,7 +694,7 @@ export class Life {
       { day } = this,
       passers = this.passers.filter((p) => !p.home),
       entering = this.passers.filter((p) => p.home),
-      asleep = (child: boolean) => sleeps(child, day),
+      asleep = (child: boolean) => sleeps(child, day, other >> 1),
       people = villagers
         .filter(
           (v) =>

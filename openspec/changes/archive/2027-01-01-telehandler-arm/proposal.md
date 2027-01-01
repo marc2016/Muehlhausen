@@ -1,6 +1,6 @@
 # Let the telescopic loader lift, stack and load
 
-Issue: #611, #614
+Issue: #611
 Version: minor
 
 ## Why
@@ -16,10 +16,9 @@ The telescopic loader only drove around. Its arm should do what it is made for.
 - Bales go onto the trailer for bales and off again; pallets and bales go onto the large open
   trailer. A forklift can load pallets there too.
 - The stacks of bales on the farms are single pieces now. A second loader stands on the dairy farm.
-- The same vehicles are parked in summer and in winter again (#614).
 
 ## Impact
 
-- Specifications: `forklifts`, `vehicles`, `village-marks`
+- Specifications: `forklifts`, `village-marks`
 - Code: `frontend/src/vehicles/harvesters.ts`, `wares.ts`, `cargo.ts`, `opentrailer.ts`, `freight.ts`,
   `frontend/src/farm/harvest.ts`, `marks.ts`, `Marks.java`

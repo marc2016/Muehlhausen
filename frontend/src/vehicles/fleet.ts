@@ -411,10 +411,10 @@ export class Fleet implements Ground {
     this.store = store
     this.map = map
     this.vehicles = []
+    // The same ones have room in every season.
     this.vehicles = parked(
       {
-        // Whatever the season, the same vehicles find room.
-        blocked: (x, y) => this.blocked(x, y) || !!map.furnished?.(x, y),
+        blocked: (x, y) => this.blocked(x, y) || map.tabled(x, y),
         road: (x, y) => this.road(x, y),
       },
       world,

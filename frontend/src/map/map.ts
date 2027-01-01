@@ -128,6 +128,7 @@ import {
   withPoster,
 } from './posters'
 import { fineSign, fineSigns } from './finesigns'
+import { type Lit, litAt, same } from './lights'
 import { SIGNS } from './signs'
 import { CHANGING_LIGHTS, changingRooms, clubFront, MAST } from './sports'
 import { BEAT, BEATS, spring, UP } from './springs'
@@ -553,6 +554,8 @@ export interface Item {
 
 /** Stands for a picture that is not drawn yet. */
 let NOTHING: Canvas | undefined
+/** How much the pictures for views from further away are reduced. */
+const STEPS = [2, 4, 8, 16]
 const LATE = { x: 0, y: 0, dx: 0, ov: 0 }
 /** Buildings with more square metres of ground are drawn beside the game. */
 const LARGE_GROUND = 200
@@ -578,8 +581,10 @@ export class GameMap {
   /** Light in the windows. */
   private night = false
   litHouses = false
-  /** Nobody is in the school, so its windows stay dark. */
-  schoolShut = false
+  /** The time by which the lights go on and off, see `litAt`; without it all are on. */
+  litWhen?: number
+  /** Which lights of each building are on at that time. */
+  private states: Lit[] = []
   /** What the map knows about its ground; the helpers get the same. */
   readonly images: Surface
   private readonly rows = new Map<number, Placed[]>()
@@ -651,7 +656,10 @@ export class GameMap {
   private deck: Item[] | null = null
   /** Only the through tracks run over a street on a bridge. */
   private readonly through: Point[][]
-  private readonly windows = new Map<Building, [number, number][]>()
+  private readonly windows = new Map<
+    Building,
+    [x: number, up: number, n: number][]
+  >()
   /** Of the bushes with lights, those that no house hides. */
   private readonly seen = new Map<Placed, boolean>()
   private readonly glows = new Map<Building, Glow[]>()
@@ -1031,14 +1039,41 @@ export class GameMap {
       for (const { c } of kept.values()) sum += c.width * c.height * 4
     return sum
   }
-  /** In a thunderstorm the windows are `lit` by day, too. */
-  setNight(night: boolean, lit = night, schoolShut = false) {
+  /**
+   * In a thunderstorm the windows are `lit` by day, too. `at` is the time by which they
+   * go on and off. Gives the buildings that look different from before only because of it.
+   */
+  setNight(night: boolean, lit = night, at?: number): number[] {
     this.night = night
-    if (lit === this.litHouses && schoolShut === this.schoolShut) return
+    const before = this.states,
+      switched = lit !== this.litHouses
     this.litHouses = lit
-    this.schoolShut = schoolShut
-    this.sprites = new Map()
-    this.small = new Map()
+    if (at !== this.litWhen) {
+      this.litWhen = at
+      this.states =
+        at === undefined
+          ? []
+          : this.world.buildings.map((b, i) => litAt(b, i, at))
+    } else if (!switched) return []
+    if (switched) {
+      this.sprites = new Map()
+      this.small = new Map()
+    }
+    if (switched || !lit) return []
+    const changed: number[] = []
+    for (let i = 0; i < this.world.buildings.length; i++) {
+      if (same(this.states[i] ?? true, before[i] ?? true)) continue
+      changed.push(i)
+      // All other pictures stay.
+      this.forget(i)
+      for (const coarse of STEPS)
+        this.small.delete(`${this.nameOf(i)}@${coarse}`)
+    }
+    return changed
+  }
+  /** Which lights of a building are on now, or would be if it were dark. */
+  private lightsOf(i: number): Lit {
+    return this.states[i] ?? true
   }
 
   /* Ground */
@@ -2671,21 +2706,16 @@ export class GameMap {
       .get(Math.floor(y / M) * this.W + Math.floor(x / M))
       ?.some((rail) => distanceTo(rail, x, y) < THICK)
   }
-  /** Do tables and the like stand here at some time of the year? */
-  furnished(x: number, y: number) {
-    const key = Math.floor(y / M) * this.W + Math.floor(x / M),
-      { summer, winter } = this.outdoors
-    return summer.has(key) || winter.has(key)
+  /** Is there a table or the like in summer? Its room stays its own while it is put away. */
+  tabled(x: number, y: number) {
+    return this.outdoors.summer.has(
+      Math.floor(y / M) * this.W + Math.floor(x / M),
+    )
   }
   /** Does a house, a fence or another thing of the map stand at this place? */
   built(x: number, y: number) {
     const key = Math.floor(y / M) * this.W + Math.floor(x / M)
-    return (
-      this.solids.has(key) ||
-      // The room of a table stays its own while it is put away.
-      this.outdoors.summer.has(key) ||
-      this.atPost(x, y)
-    )
+    return this.solids.has(key) || this.tabled(x, y) || this.atPost(x, y)
   }
   /** Tells for places in a part of the map whether they are on the railway. */
   /** Is this place on the railway? For single places, quicker than `railsNear`. */
@@ -2894,28 +2924,32 @@ export class GameMap {
   }
 
   /** The middle of each lit window: from the left of the house and above the ground. */
-  private lit(b: Building, id: number): [number, number][] {
+  private lit(b: Building, id: number): (readonly [number, number, number?])[] {
+    const state = this.lightsOf(id)
+    if (ofEstate(b)) return hallLights(b, !!state)
+    if (!state) return []
+    if (b.look === 'station') return STATION_WINDOWS
+    if (b.look === 'school') return schoolLights(b)
+    if (b.look === 'fire') return FIRE_LIGHTS
+    if (b.look === 'changing') return CHANGING_LIGHTS
+    if (b.look === 'kita') return kitaLights(b)
+    if (b.look === 'parish') return PARISH_LIGHTS
+    if (b.look === 'toilets') return TOILET_LIGHTS
+    if (b.look === 'shed') return SHED_LIGHTS
     let all = this.windows.get(b)
-    const base = (b.y + b.h) * M
     if (!all) {
-      if (b.look === 'station') return STATION_WINDOWS
-      if (b.look === 'school') return this.schoolShut ? [] : schoolLights(b)
-      if (b.look === 'fire') return FIRE_LIGHTS
-      if (b.look === 'changing') return CHANGING_LIGHTS
-      if (b.look === 'kita') return kitaLights(b)
-      if (b.look === 'parish') return PARISH_LIGHTS
-      if (b.look === 'toilets') return TOILET_LIGHTS
-      if (b.look === 'shed') return SHED_LIGHTS
-      if (ofEstate(b)) return hallLights(b)
-      all = isHouse(b)
-        ? windowsOf(b, id)
-            .filter(({ lit }) => lit)
-            .map(({ x, f }): [number, number] => [x, 13 + f * 23])
-            .filter(([x, up]) => !this.hides(b.x * M + x, base - up, base))
-        : []
+      const base = (b.y + b.h) * M
+      all =
+        isHouse(b) || b.look === 'club'
+          ? windowsOf(b, id)
+              .flatMap(({ x, f, lit }, n): [number, number, number][] =>
+                lit ? [[x, 13 + f * 23, n]] : [],
+              )
+              .filter(([x, up]) => !this.hides(b.x * M + x, base - up, base))
+          : []
       this.windows.set(b, all)
     }
-    return all
+    return state === true ? all : all.filter(([, , n]) => state[n])
   }
 
   /* What stands on the ground */
@@ -3004,33 +3038,29 @@ export class GameMap {
     )
       return { ...LATE, c: (NOTHING ??= raw(0, 0)[0]) }
     return this.sprite(key, () => {
+      const lit = this.litHouses && this.lightsOf(i)
       if (b.look === 'station')
-        return stationHouse(b, this.season === 'winter', this.litHouses)
+        return stationHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'school')
-        return schoolHouse(
-          b,
-          this.season === 'winter',
-          this.litHouses && !this.schoolShut,
-        )
+        return schoolHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'fire')
-        return fireHouse(b, this.season === 'winter', this.litHouses)
+        return fireHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'changing')
-        return changingRooms(b, this.season === 'winter', this.litHouses)
+        return changingRooms(b, this.season === 'winter', !!lit)
       if (b.look === 'club')
         return clubFront(
-          house(b, i, this.season, this.advent, this.litHouses),
+          house(b, i, this.season, this.advent, lit),
           5 + doorsOf(b)[0],
         )
       if (b.look === 'kita')
-        return kitaHouse(b, this.season === 'winter', this.litHouses)
+        return kitaHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'parish')
-        return parishHouse(b, this.season === 'winter', this.litHouses)
+        return parishHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'toilets')
-        return toiletHouse(b, this.season === 'winter', this.litHouses)
+        return toiletHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'shed')
-        return machineShed(b, this.season === 'winter', this.litHouses)
-      if (ofEstate(b))
-        return estateBuilding(b, this.season === 'winter', this.litHouses)
+        return machineShed(b, this.season === 'winter', !!lit)
+      if (ofEstate(b)) return estateBuilding(b, this.season === 'winter', !!lit)
       if (b.look) return farmBuilding(b, this.season === 'winter')
       const w = b.w * M,
         h = b.h * M,
@@ -3057,7 +3087,7 @@ export class GameMap {
         })
         return b.brewery ? breweryFront(c) : c
       }
-      const c = house(b, i, this.season, this.advent, this.litHouses)
+      const c = house(b, i, this.season, this.advent, lit)
       // The wall begins behind the edge of the roof.
       if (!b.pub) return c
       return (b.pub === 2 ? tavernaFront : pubFront)(c, 5 + doorsOf(b)[0])
@@ -3066,7 +3096,13 @@ export class GameMap {
   /** What a house would look like with other walls. */
   housePainted(i: number, wall: string) {
     const b = { ...this.world.buildings[i], wall }
-    return house(b, i, this.season, this.advent, this.litHouses)
+    return house(
+      b,
+      i,
+      this.season,
+      this.advent,
+      this.litHouses && this.lightsOf(i),
+    )
   }
   /** Takes over the walls of all painted houses; false if nothing has changed. */
   repainted(walls: ReadonlyMap<number, string>): boolean {

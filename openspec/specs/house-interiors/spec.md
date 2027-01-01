@@ -109,3 +109,10 @@ Residents SHALL be on any storey of their home and SHALL take the stairs between
 #### Scenario: Look for the sleepers
 - **WHEN** the player enters a home with an upper storey at three in the morning
 - **THEN** the residents sleep in the rooms where their beds are, which can be upstairs
+
+### Requirement: Every home has its bedtime
+The grown-up residents of a home SHALL sleep from the moment its last light goes out until its first one comes on in the morning. Children SHALL go to bed earlier.
+
+#### Scenario: Visit a dark home
+- **WHEN** the player enters a home late in the evening whose windows are dark
+- **THEN** its residents sleep

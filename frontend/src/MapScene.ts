@@ -104,6 +104,7 @@ import { Cargo } from './vehicles/cargo'
 import { FOR_LOADERS } from './vehicles/wares'
 import { type Deed as Loading, Freighter } from './vehicles/freight'
 import { Life, SAID } from './map/life'
+import { minuteOf } from './map/lights'
 import { FireGate } from './map/firehouse'
 import { Gates } from './map/gates'
 import { Gullies } from './map/gullies'
@@ -364,6 +365,8 @@ const SPECK = 24
 const SNACK = 30
 /** After so many milliseconds the village appears even if it is not drawn yet. */
 const PATIENCE = 2000
+/** For so many milliseconds no more lights go on or off in the windows. */
+const LIGHTS_REST = 5000
 
 /** Seconds as minutes and seconds. */
 const minutes = (seconds: number) => {
@@ -643,6 +646,9 @@ export class MapScene extends Scene {
   private moment!: Moment
   /** When to look at the clock again. */
   private nextLook = 0
+  /** The time by which the lights in the windows go on and off, if it is dark. */
+  private lightsAt?: number
+  private nextLights = 0
   private nextMaps = 0
   private readonly fireworks = new Fireworks(Math.random, (what, x) =>
     sound.effect(what, 0.6, ((x - this.view.x) / this.view.w) * 1.4 - 0.7),
@@ -745,11 +751,13 @@ export class MapScene extends Scene {
       this.moment.advent,
       this.moment.thaw,
     )
+    this.lightsAt = this.gloom ? minuteOf(this.clock.now()) : undefined
     this.painter = new Painter(
       this.map,
       still,
       images,
-      Math.max(this.moment.night, 0.6 * this.weather.storm) > 0.5,
+      this.gloom > 0.5,
+      this.lightsAt,
     )
     this.map.far = (i, coarse) => this.painter.building(i, coarse)
     const { start } = this.map.world
@@ -1004,7 +1012,7 @@ export class MapScene extends Scene {
     // Above the machines, below the night.
     this.flow = this.add.graphics().setDepth(1.5e6)
     this.seeds = this.add.graphics().setDepth(-0.3)
-    this.map.setNight(this.moment.night > 0.5)
+    this.map.setNight(this.moment.night > 0.5, this.gloom > 0.5, this.lightsAt)
     this.life = new Life(this.map, this.fleet, Math.random, this.play.doors)
     this.life.day = this.today()
     this.turnPosters()
@@ -2971,11 +2979,17 @@ export class MapScene extends Scene {
       this.lamps(),
     )
     const lit = this.gloom > 0.5
-    // By day it makes no difference, and nothing has to be drawn again.
-    const schoolShut = lit && shut(this.play.clock())
-    this.map.setNight(night > 0.5, lit, schoolShut)
+    // On short days the lights may not change so fast that nothing gets drawn.
+    const now = performance.now()
+    if (!this.gloom) this.lightsAt = undefined
+    else if (this.lightsAt === undefined || now > this.nextLights) {
+      this.lightsAt = minuteOf(this.clock.now())
+      this.nextLights = now + LIGHTS_REST
+    }
+    const at = this.lightsAt,
+      changed = this.map.setNight(night > 0.5, lit, at)
     const { season, advent, thaw } = moment
-    this.painter.wear({ season, advent, thaw, lit, schoolShut })
+    this.painter.wear({ season, advent, thaw, lit, at }, changed)
     glow.clear()
     // By day the sparks would vanish in the bright snow if they only added light.
     glow.setBlendMode(night > 0.5 ? BlendModes.ADD : BlendModes.NORMAL)

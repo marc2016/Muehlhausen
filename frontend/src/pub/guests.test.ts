@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { Pub } from '../map/pub'
-import { fullness, guestsAt } from './guests'
+import { guestsAt } from './guests'
+import { fullness } from './hours'
 
 const { seats } = new Pub(0)
 
