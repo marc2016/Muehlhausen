@@ -2769,13 +2769,9 @@ body:has(.play-ask:not([hidden])) .notice {
   outline: 3px solid #4a2410;
 }
 
-/* Where to go in a taxi or a bus. */
+/* Where to go in a taxi or a carriage. */
 .ride-ask {
   margin: 0 0 12px;
-}
-
-.ride-answers button[aria-pressed='true'] {
-  outline: 3px solid #b8372a;
 }
 
 /* How brown the food over the fire is. */

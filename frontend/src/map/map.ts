@@ -110,6 +110,7 @@ import {
 import type { Role } from './guards'
 import { iceAt, plankAt, posts, rampAt, SHORE } from './lake'
 import { earthAt, REACH, SITE } from './site'
+import { STOWED, stowed, stowedAt } from './stowed'
 import {
   canopy,
   CANOPY_LIGHTS,
@@ -596,6 +597,11 @@ export class GameMap {
   /** Lamps and signs by the square metres they reach into. */
   private readonly posts = new Map<number, Point[]>()
   private readonly solids = new Set<number>()
+  /** The same of tables and the like, as they stand in summer and put away in winter. */
+  private readonly outdoors = {
+    summer: new Set<number>(),
+    winter: new Set<number>(),
+  }
   /** The middle of the foot of the gate of the fire station, and whether it is closed. */
   readonly gateway: { x: number; y: number } | null
   gateShut = false
@@ -711,10 +717,15 @@ export class GameMap {
     this.playing = playSeats(world, M)
     this.seats = this.benches = [...seatsOf(world, M), ...this.playing]
     const add = (o: Placed, y: number) => this.add(o, y)
-    const block = (x: number, y: number, w: number, h: number) => {
+    const block = (
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      solids = this.solids,
+    ) => {
       for (let j = Math.floor(y); j < y + h; j++)
-        for (let i = Math.floor(x); i < x + w; i++)
-          this.solids.add(j * this.W + i)
+        for (let i = Math.floor(x); i < x + w; i++) solids.add(j * this.W + i)
     }
     const garages = world.buildings.filter((b) => b.form === 'garage')
     for (const b of garages)
@@ -826,8 +837,14 @@ export class GameMap {
         for (const aside of [-4.5, -2.4])
           this.addPost((t[1] + aside) * M, t[2] * M)
       }
+      const less = STOWED[t[0]]?.solid
       if (THIN.has(t[0])) this.addPost(t[1] * M, t[2] * M)
-      else if (
+      else if (less || t[0] === 'beach_chair') {
+        const { summer, winter } = this.outdoors
+        block(t[1] - a, t[2] - b, a * 2, b, summer)
+        if (less)
+          block(t[1] - less[0], t[2] - less[1], less[0] * 2, less[1], winter)
+      } else if (
         ![
           'reeds',
           'bush',
@@ -2693,8 +2710,11 @@ export class GameMap {
   }
   /** Does a house, a fence or another thing of the map stand at this place? */
   built(x: number, y: number) {
+    const key = Math.floor(y / M) * this.W + Math.floor(x / M)
     return (
-      this.solids.has(Math.floor(y / M) * this.W + Math.floor(x / M)) ||
+      this.solids.has(key) ||
+      // The room of a table stays its own while it is put away.
+      this.outdoors.summer.has(key) ||
       this.atPost(x, y)
     )
   }
@@ -3129,6 +3149,12 @@ export class GameMap {
         return { c, dx: c.w / 2 }
       })
     }
+    const look = stowedAt(kind, x, y, this.season)
+    if (look >= 0)
+      return this.sprite(`${kind} stowed${look}`, () => {
+        const c = stowed(kind, look, sn)
+        return { c, dx: c.w / 2 }
+      })
     // Every other second, half of the lights is brighter.
     const phase = Math.floor(performance.now() / 1000) % 2
     if (kind === 'christmas_tree')
@@ -3712,6 +3738,9 @@ export class GameMap {
       i >= this.right ||
       j >= this.H ||
       (this.solids.has(j * this.W + i) && !this.garaged(x, y)) ||
+      this.outdoors[wintry(this.season) ? 'winter' : 'summer'].has(
+        j * this.W + i,
+      ) ||
       (this.gateShut && this.garaged(x, y, false) && !this.garaged(x, y)) ||
       this.railed(x, y) ||
       this.atPost(x, y) ||
