@@ -80,6 +80,7 @@ const FONT: Record<string, string> = {
   U: '101101101101111',
   Ü: '101000101101111',
   Z: '111001010100111',
+  X: '101101010101101',
   ' ': '000000000000000',
 }
 const WIDE: Record<string, string> = {
