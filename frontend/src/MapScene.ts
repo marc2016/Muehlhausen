@@ -199,6 +199,7 @@ import { ChristmasEve } from './christmas/eve'
 import { presentSpots, sleighPlace } from './christmas/places'
 import type { Vehicle } from './vehicles/parked'
 import { slopeAt } from './vehicles/sled'
+import { SnowCaps } from './vehicles/snowcaps'
 import { type Pocket, POCKETS, unpacked } from './vehicles/pocket'
 import { type Kind, KINDS } from './vehicles/kinds'
 import { Wakes } from './vehicles/wake'
@@ -388,6 +389,8 @@ export class MapScene extends Scene {
   private heaps: Heap[] = []
   private readonly piles = new Map<object, Shown>()
   private fallen!: Fallen
+  /** The snow on the vehicles. */
+  private caps!: SnowCaps<Vehicle>
   private ears!: Ears
   private hud?: Hud
   private play!: Play
@@ -897,6 +900,8 @@ export class MapScene extends Scene {
     this.fleet.others = this.post
     this.life.visitors = this.post.couriers
     this.fallen = new Fallen(this.clock)
+    this.caps = new SnowCaps(this.clock)
+    this.fleet.snowOn = (v) => this.caps.level(v)
     this.residents = new Residents(
       this.map,
       this.play.doors,
@@ -1198,6 +1203,7 @@ export class MapScene extends Scene {
     this.follow()
     meter.mark('Übriges Spiel')
     this.workFields(time)
+    this.caps.update(this.fleet.all)
     this.fleet.draw(this.view, this.coarse, this.hidden !== undefined)
     // The pictures of the cars are drawn here when a train first comes into view.
     const trains = this.trains.view(this.view),
