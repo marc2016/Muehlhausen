@@ -155,3 +155,10 @@ test('after Christmas a snowflake shines on the street lamps until spring', () =
   expect(winter.some(({ white }) => white)).toBe(true)
   expect(winter).toHaveLength(summer + 1)
 })
+
+test('snowmen of three sizes stand in the gardens', () => {
+  const sizes = all
+    .filter(([kind]) => kind === 'garden_snowman')
+    .map(([, , , sort]) => Math.floor((sort as number) / 3))
+  expect(new Set(sizes)).toEqual(new Set([0, 1, 2]))
+})

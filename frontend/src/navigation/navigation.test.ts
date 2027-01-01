@@ -5,6 +5,7 @@ import { type GameMap, M } from '../map/map'
 import { corners } from '../map/passers'
 import { Roads } from '../vehicles/roads'
 import { byCar } from './bycar'
+import { ErrandWay } from './errand'
 import { along, Navigation, type Traveller } from './navigation'
 import { onFoot } from './onfoot'
 import { placesOf } from './places'
@@ -266,4 +267,20 @@ test('places come from the map, two of a name are told apart', () => {
   ])
   map.advent = true
   expect(names()).toContain('Weihnachtsbaum')
+})
+
+test('an errand shows its way until it is delivered, and again after a walk', () => {
+  const { nav, said } = guide(village()),
+    way = new ErrandWay(nav),
+    door = at(80, 40),
+    man: Traveller = { ...at(20, 30), means: 'foot', u: 0, v: 0 }
+  for (let n = 0; n < 50 && !nav.route; n++) way.update(0.1, man, door)
+  expect(nav.route).not.toBeNull()
+  travel(nav, man)
+  expect(way.update(0.1, man, door)).toBeNull()
+  Object.assign(man, at(20, 30))
+  expect(way.update(0.1, man, door)).toBe(nav)
+  expect(way.update(0.1, man, null)).toBeNull()
+  expect(nav.route).toBeNull()
+  expect(said).toHaveLength(1)
 })

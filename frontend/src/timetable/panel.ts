@@ -15,11 +15,11 @@ export interface Timetables {
 }
 
 const COLOURS = ['#b8321f', '#2458a8', '#1f7a4a', '#8a4fa0', '#a8641a']
-const colour = (n: number) => COLOURS[n % COLOURS.length]
+export const colour = (n: number) => COLOURS[n % COLOURS.length]
 /** The size of the names in the drawing. */
 const TEXT = 9
 
-const el = <K extends keyof HTMLElementTagNameMap>(
+export const el = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
   name = '',
   text = '',
@@ -65,17 +65,21 @@ export function wayOf(line: Line, others: Line[]): string {
 }
 
 /** The sign of a line. */
-function chip(text: string, n: number) {
+export function chip(text: string, n: number) {
   const made = el('b', 'timetable-chip', text)
   made.style.background = colour(n)
   return made
 }
 
-/** Draws the lines. Returns the drawing and how to move the trains or buses in it. */
-function draw(
+/**
+ * Draws the lines. Returns the drawing and how to move the trains or buses in it.
+ * The stop with the name `here` stands out.
+ */
+export function draw(
   plan: Plan,
   first: number,
   numbered: boolean,
+  here?: string,
 ): [SVGElement, (now: Moment[]) => void] {
   const { high, stops, ways } = plan,
     picture = svg('svg', {
@@ -98,7 +102,9 @@ function draw(
     ),
   )
   stops.forEach(({ name, x, y }, i) => {
-    picture.append(svg('circle', { cx: x, cy: y, r: numbered ? 8 : 7 }))
+    const dot = svg('circle', { cx: x, cy: y, r: numbered ? 8 : 7 })
+    if (name === here) dot.setAttribute('class', 'timetable-here')
+    picture.append(dot)
     if (numbered)
       return picture.append(
         svg('text', { x, y: y + 4, 'font-size': 8 }, `${i + 1}`),
