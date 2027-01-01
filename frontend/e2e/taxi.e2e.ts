@@ -48,13 +48,16 @@ test('a taxi takes the player to a place on the map', async ({ page }) => {
   await expect(out).toBeVisible()
   await expect(drive).toBeHidden()
   await shot(page, 'riding')
-  // It asks for the fare at the goal, and the player stays in.
-  await expect(page.getByText(/Das macht \d+ Taler/)).toBeVisible({
+  // At the goal it stays, and the player with it.
+  await expect(
+    page.getByText('Wir sind da: Dorfladen Höltermann.'),
+  ).toBeVisible({
     timeout: 150_000,
   })
   await expect(out).toBeVisible()
   await shot(page, 'there')
   await out.click()
+  await expect(page.getByText(/Das macht \d+ Taler/)).toBeVisible()
   await expect(along).toBeVisible()
   await shot(page, 'out')
   expect(errors).toEqual([])
