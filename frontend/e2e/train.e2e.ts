@@ -91,13 +91,13 @@ test('the train on the main line leads to Uelzen', async ({ page }) => {
   const into = page.getByRole('button', { name: 'Einsteigen' })
   await into.click({ timeout: 60_000 })
   // At the last stop on the map everybody gets off.
-  const riding = page.getByText('Du fährst mit dem Zug')
-  await expect(riding).toBeVisible()
-  for (let i = 0; i < 60 && (await riding.isVisible()); i++) {
+  const arrived = page.getByText('Der Zug nach')
+  for (let i = 0; i < 60 && !(await arrived.isVisible()); i++) {
     await skip(page, 4)
     await page.waitForTimeout(400)
   }
   await expect(page.locator('.hud-place strong')).toHaveText('Uelzen')
+  await expect(page.getByRole('button', { name: 'Aussteigen' })).toBeHidden()
   await shot(page, 'uelzen')
   expect(errors).toEqual([])
 })
@@ -119,9 +119,7 @@ test('the station hall shows the next trains', async ({ page }) => {
   await expect(ask).toBeVisible()
   await page.keyboard.up('ArrowLeft')
   await ask.click()
-  await expect(
-    page.getByText(/Der Zug nach .+ fährt in/),
-  ).toBeVisible()
+  await expect(page.getByText(/Der Zug nach .+ fährt in/)).toBeVisible()
   await shot(page, 'counter')
   expect(errors).toEqual([])
 })
