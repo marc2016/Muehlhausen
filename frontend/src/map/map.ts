@@ -103,6 +103,7 @@ import {
   stationSign,
 } from './station'
 import { posterPlaces, postersIn, withPoster } from './posters'
+import { fineSign, fineSigns } from './finesigns'
 import { SIGNS } from './signs'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 import { YARD } from './yards'
@@ -378,6 +379,7 @@ const THIN = new Set([
   'delineator',
   'wooden_pole',
   ...Object.keys(SIGNS),
+  ...fineSigns,
 ])
 /**
  * What a post stops around its foot, in units. Not less, as people on their way look
@@ -2185,6 +2187,7 @@ export class GameMap {
             'fire_bowl',
             ...SMALL,
             ...Object.keys(SIGNS),
+            ...fineSigns,
             ...Object.keys(STATION),
             'station_sign',
           ].includes(o.t[0])
@@ -2689,7 +2692,9 @@ export class GameMap {
       if (performance.now() > this.until)
         return { ...LATE, c: (NOTHING ??= raw(0, 0)[0]) } as unknown as T
       const whole = make(),
-        small = { ...whole, c: reduce(whole.c, this.coarse) }
+        // Some pictures have finer pixels than the others.
+        fine = whole.c.width / (whole.c.w * 2) || 1,
+        small = { ...whole, c: reduce(whole.c, this.coarse * fine) }
       this.small.set(name, small)
       if (this.small.size > 3000)
         this.small.delete(this.small.keys().next().value!)
@@ -2946,6 +2951,7 @@ export class GameMap {
         put(q, c, 0, 0)
         return { c: outline(d), dx: w / 2 + 1 }
       })
+    if (fineSigns.includes(kind)) return this.sprite(kind, () => fineSign(kind))
     const draw =
       PROPS[kind] || SIGNS[kind] || FARM[kind] || DECOR[kind] || STATION[kind]
     if (draw)

@@ -9,12 +9,12 @@ const RED = '#c8241d',
   GREEN = '#1f7a3d',
   INK = '#1c1c28'
 
-type Corner = readonly [x: number, y: number]
+export type Corner = readonly [x: number, y: number]
 /** From the rim inwards: how many pixels wide, and the colour. */
 type Bands = readonly (readonly [wide: number, colour: string])[]
 
 /** How deep a place lies inside a shape with straight sides; negative outside. */
-function inside(corners: readonly Corner[], x: number, y: number) {
+export function inside(corners: readonly Corner[], x: number, y: number) {
   let least = Infinity,
     within = false
   corners.forEach(([ax, ay], i) => {
@@ -235,67 +235,6 @@ const WALKER = `
 .##.#...##.#...
 ##..#..##..##..
 #...##.#....##.`,
-  WORKER = `
-....##........
-....##........
-..............
-...###........
-..#####.......
-..###.##......
-..##...##.....
-..###...#.....
-..#.##...#....
-.##..#....#.#.
-.#...##...###.
-##....#..#####`,
-  ADULT = `
-..##....
-..##....
-........
-.####...
-######..
-##.#.##.
-##.#..#.
-.###....
-.###....
-.#.#....
-.#.##...
-.#..#...
-.#..#...
-##..##..`,
-  CHILD = `
-..##...
-..##...
-.......
-.####.#
-#.##.#.
-..##...
-..###..
-.##.#..
-.#..##.`,
-  HOME = `
-.......##.......
-......####......
-.....######.....
-....########....
-...##########...
-..############..
-.##############.
-################
-..############..
-..###...######..
-..###...######..
-..############..
-..############..
-..############..`,
-  CAR = `
-...#######....
-..##..#..##...
-.##...#...##..
-##############
-##############
-##.#######.###
-...#.....#....`,
   /** Right of way over oncoming traffic: theirs is red and points down. */
   OURS = `
 ...##...
@@ -378,7 +317,10 @@ function limit(g: Ctx, figures: string) {
 }
 
 type Draw = (g: Ctx, S: Season, snow: boolean) => [number, number]
-/** The signs by their kind on the map; the numbers are those of the StVO. */
+/**
+ * The signs by their kind on the map; the numbers are those of the StVO. Those with small
+ * figures are in finesigns.ts.
+ */
 export const SIGNS: Record<string, Draw> = {
   /** 205 */
   give_way(g) {
@@ -418,8 +360,6 @@ export const SIGNS: Record<string, Draw> = {
   children: (g) => warning(g, CHILDREN, 10, 13),
   /** 133 */
   walkers: (g) => warning(g, WALKER, 12, 10),
-  /** 123 */
-  works_sign: (g) => warning(g, WORKER, 11, 12),
   /** 102, a junction where the traffic from the right goes first */
   right_first(g) {
     warning(g, '', 0, 0)
@@ -461,52 +401,6 @@ export const SIGNS: Record<string, Draw> = {
     speed(g, '30', 10, 12)
     text(g, 'ZONE', 9, 18, INK)
     return [18, 39]
-  },
-  /** 350, with the blue and white sleeve that lets drivers see a zebra crossing early */
-  crossing(g) {
-    post(g, 8.5, 16, 21)
-    for (let y = 23; y < 35; y += 3)
-      R(g, 7.5, y, 2, 3, (y - 23) % 6 ? WHITE : BLUE)
-    face(g, box(34, 34), 2, [
-      [1, WHITE],
-      [99, BLUE],
-    ])
-    for (let y = 4; y < 29; y++) {
-      const half = Math.round(((y - 3) * 13.5) / 25)
-      R(g, (17 - half) / 2, y / 2, half, 0.5, WHITE)
-    }
-    // The stripes on which the figure walks
-    for (const [x, low] of [
-      [7, 24],
-      [13, 24],
-      [19, 24],
-      [25, 24],
-    ])
-      for (let y = low; y < 28; y++)
-        R(g, (x - (y - low) / 2) / 2, y / 2, 1.5, 0.5, INK)
-    picture(g, WALKER, 12, 9, INK)
-    return SIZE
-  },
-  /** 325.1 */
-  living_street(g) {
-    post(g, 13, 16, 21)
-    face(
-      g,
-      box(52, 34),
-      2,
-      [
-        [1, WHITE],
-        [99, BLUE],
-      ],
-      52,
-      34,
-    )
-    picture(g, ADULT, 5, 12, WHITE)
-    picture(g, CHILD, 21, 18, WHITE)
-    picture(g, '.##.\n####\n####\n.##.', 15, 24, WHITE)
-    picture(g, HOME, 32, 4, WHITE)
-    picture(g, CAR, 33, 21, WHITE)
-    return [26, 37]
   },
   /** 224, with the timetable */
   bus_stop(g) {

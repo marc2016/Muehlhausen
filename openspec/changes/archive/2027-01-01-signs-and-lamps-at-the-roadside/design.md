@@ -19,3 +19,9 @@ The signs are drawn pixel by pixel from shapes and small pictures, and have lett
 ## Alternatives
 
 - *Wider pavements*: they would move fences, hedges, gardens and drives all over the map, and a lamp in the middle would still be in the way.
+
+## Finer pixels
+
+The signs of home zones, road works and zebra crossings have pixels of a quarter of a unit
+(`frontend/src/map/finesigns.ts`). Their pictures have a texture of their own that is always
+smoothed, as such a pixel is often not whole on the screen.

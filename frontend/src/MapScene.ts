@@ -5391,12 +5391,20 @@ export class MapScene extends Scene {
 
   /** Large pictures that are seen side by side need a texture of their own, a `key`. */
   private show(canvas: Canvas, x: number, y: number, key?: string): Shown {
-    const coarse = Math.round((canvas.w * PX) / canvas.width),
+    const ratio = (canvas.w * PX) / canvas.width,
+      // Some pictures have finer pixels, but lie on the same grid as the others.
+      fine = ratio < 0.75,
+      coarse = fine ? ratio : Math.round(ratio),
+      grid = Math.max(1, coarse),
       image = this.add
         .image(
-          Math.floor((x * PX) / coarse) * coarse,
-          Math.floor((y * PX) / coarse) * coarse,
-          ...(key ? ([key] satisfies Shared) : this.store.share(canvas)),
+          Math.floor((x * PX) / grid) * grid,
+          Math.floor((y * PX) / grid) * grid,
+          ...(key
+            ? ([key] satisfies Shared)
+            : fine
+              ? ([this.store.fine(canvas)] satisfies Shared)
+              : this.store.share(canvas)),
         )
         .setScale(coarse)
         .setOrigin(0, 0)
