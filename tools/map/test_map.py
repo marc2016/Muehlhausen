@@ -453,6 +453,20 @@ class MapTest(unittest.TestCase):
             self.assertFalse(rail.intersects(ways), rail.wkt)
             self.assertTrue(any(line.distance(rail) < 1.5 for line, _ in build_map.streams()), rail.wkt)
 
+    def test_ways_by_hand(self):
+        world, ground, edges = self.map["world"], self.map["ground"], self.map["edges"]
+        ways = build_map.added_ways()
+        self.assertTrue(ways)
+        for way, _ in ways:
+            at = [way.interpolate(d) for d in range(0, int(way.length))]
+            # Dirt all the way, and planks where the water is.
+            self.assertTrue(all(edges[int(q.y), int(q.x), 2] <= 128 for q in at))
+            self.assertIn(build_map.G["planks"], {int(ground[int(q.y), int(q.x)]) for q in at})
+            self.assertEqual([], [t for t in world["things"] if way.distance(Point(t[1], t[2])) < 1.5])
+        # The field track south of the Uelzener Dorfstraße is gone.
+        self.assertGreater(int(edges[1025, 91, 2]), 128 + 20)
+        self.assertFalse(np.isin(ground[920:1090, 80:100], list(build_map.ROAD)).any())
+
     def test_walls_of_bridges_stand_right_beside_the_street(self):
         edges, walks = self.map["edges"], self.map["slabs"]
         walls = [LineString(line) for kind, line in self.map["world"]["barriers"] if kind == "parapet"]
@@ -479,6 +493,27 @@ class MapTest(unittest.TestCase):
         for kind, x, y in boxes:
             ways = min(edges[int(y - 0.3), int(x), 1:].min(), walks[int(y - 0.3), int(x)])
             self.assertGreaterEqual(ways, 128, (kind, x, y))
+
+    def test_houses_leave_the_pavement_free(self):
+        # A house may touch the pavement, but no corner of it may reach over its edge.
+        for part in (self.map, self.map["west"]):
+            paved, streets = part["pavement"]
+            for b in part["world"]["buildings"]:
+                x, y, w, h = b["x"], b["y"], b["w"], b["h"]
+                above = shapely.box(x, y, x + w, y + h).intersection(paved)
+                if above.area <= 0.03:
+                    continue
+                # Outside the village the streets have no pavement.
+                rows, columns = np.nonzero(streets[y:y + h, x:x + w])
+                squares = shapely.box(columns + x, rows + y, columns + x + 1, rows + y + 1)
+                self.assertLess(shapely.area(shapely.intersection(squares, paved)).sum(), 0.1, b)
+
+    def test_the_game_starts_beside_the_first_car(self):
+        # The car stands where frontend/src/vehicles/parked.ts puts it and is 4.4 metres long.
+        world = self.map["world"]
+        car = shapely.box(-0.9, -2.2, 0.9, 2.2)
+        car = shapely.transform(car, lambda c: c + (world["car"]["x"] + 3.1, world["car"]["y"] + 1))
+        self.assertGreater(car.distance(Point(world["start"]["x"], world["start"]["y"])), 0.5)
 
     def test_the_mine_cart_stands_beside_the_tree_on_the_island(self):
         world = self.map["world"]

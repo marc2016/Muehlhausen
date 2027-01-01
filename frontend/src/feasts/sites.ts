@@ -58,7 +58,7 @@ const LAYOUTS: Record<FeastName, readonly Row[]> = {
   summer: [...FAIRGROUND, ['castle', 344.5, 667]],
   christmas: [
     ['drinks', 845.4, 818.6],
-    ['sweets', 853.5, 818],
+    ['sweets', 853.5, 818.5],
     ['grill', 861, 817],
     ['band', 837.7, 820.6],
     ['table', 820.2, 822],
