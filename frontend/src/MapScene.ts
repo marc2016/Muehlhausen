@@ -4395,7 +4395,11 @@ export class MapScene extends Scene {
       this.hud!.help(
         'In der Brauerei: Brau an den Kesseln, dein Bier gärt in den Fässern. Was auf der Theke steht, ist für alle da.',
       )
-    if (door.building.pub)
+    if (door.building.pub === 2)
+      this.hud!.help(
+        'Im Restaurant: An der Theke gibt es griechisches Essen. Was du bestellst, hast du gleich in der Hand.',
+      )
+    else if (door.building.pub)
       this.hud!.help(
         'In der Kneipe: Am Tresen gibt es etwas zu trinken und zu essen. Die Treppe links hinten führt hinunter zur Kegelbahn.',
       )

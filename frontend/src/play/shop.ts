@@ -168,7 +168,7 @@ export function createShopPanel({
       ? 'Antippen zum Bestellen. Bezahlt wird beim Boten.'
       : shelf === 'brewing'
         ? 'Antippen zum Kaufen. Bier nehmen wir auch!'
-        : shelf === 'lake' || shelf === 'pub'
+        : shelf === 'lake' || shelf === 'pub' || shelf === 'taverna'
           ? 'Antippen, dann hast du es gleich in der Hand'
           : shelf === 'stall'
             ? boughtAt(shelf).some((name) => countOf(game(), name))

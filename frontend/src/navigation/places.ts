@@ -84,7 +84,12 @@ export function placesOf(map: GameMap): Place[] {
     if (b.brewery)
       add('beer', 'Brauerei', b.x + (b.door?.[0] ?? b.w / 2), b.y + b.h + 1)
     else if (b.pub)
-      add('beer', 'Kneipe', b.x + (b.door?.[0] ?? b.w / 2), b.y + b.h + 1)
+      add(
+        'beer',
+        b.pub === 2 ? 'Griechisches Restaurant' : 'Kneipe',
+        b.x + (b.door?.[0] ?? b.w / 2),
+        b.y + b.h + 1,
+      )
   for (const { name, x, y } of world.places)
     if (!DULL.test(name)) add(kindOf(name), name, x, y + 1)
   for (const [kind, x, y, more] of world.things) {

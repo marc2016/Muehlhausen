@@ -88,6 +88,16 @@ class MapTest(unittest.TestCase):
             self.assertIn(animal, world["animals"])
         self.assertGreater(sum("solar" in b for b in world["buildings"] if b["x"] < 0), 90)
 
+    def test_tables_of_the_restaurant_leave_the_pavement_free(self):
+        whole = self.map["whole"]
+        things = [t for t in whole["world"]["things"] if t[0].startswith("taverna_")]
+        self.assertGreater(len([t for t in things if t[0] != "taverna_olive"]), 2)
+        street = [build_map.G["sidewalk"], *build_map.ROAD]
+        for kind, x, y in things:
+            # With the chairs, and a step behind them
+            around = self.map["west"]["ground"][int(y - 2):int(y + 1.3), int(x + GROWN - 2.5):int(x + GROWN + 2.5)]
+            self.assertFalse(np.isin(around, street).any(), (kind, x, y))
+
     def test_power_lines_hang_on_their_masts(self):
         world = self.map["whole"]["world"]
         masts = [t[1:3] for t in world["things"] if t[0] == "power_mast"]

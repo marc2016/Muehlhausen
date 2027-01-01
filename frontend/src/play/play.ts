@@ -598,7 +598,7 @@ export class Play {
   private buy(name: GoodName) {
     if (!buy(this.saves.game, name)) return false
     // It is handed over the counter, to be drunk while it is hot or cold.
-    if (isFood(name) && ['lake', 'pub'].includes(GOODS[name][1]))
+    if (isFood(name) && ['lake', 'pub', 'taverna'].includes(GOODS[name][1]))
       this.hold(name)
     else this.keep()
     sound.effect('accept')

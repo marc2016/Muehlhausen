@@ -20,6 +20,7 @@ import {
   pubShell,
   strength,
 } from '../map/pubArt'
+import { tavernaShell } from '../map/tavernaArt'
 import { DRINKS } from '../play/pantry'
 import type { Effect } from '../sound/effects'
 import { Bowling, comment } from './bowling'
@@ -36,6 +37,17 @@ const HOST: Look = {
   apron: true,
   beard: true,
 }
+/** The cook of the restaurant, an invented person. */
+const COOK: Look = {
+  skin: '#d9a070',
+  hair: '#2a2224',
+  hl: '#4a4044',
+  shirt: '#2f6ab0',
+  pants: '#2f3a4a',
+  shoe: '#2a2420',
+  apron: true,
+  cut: 'bun',
+}
 /** From so near somebody says something. */
 const TALK = 30
 /** Others see by this offset who is in the cellar. */
@@ -44,6 +56,8 @@ const BELOW = 1000
 const ABOVE = 1e5
 
 export interface Around {
+  /** Is it the Greek restaurant? */
+  greek?: boolean
   cellar: Cellar
   stage: Stage
   man: Walker
@@ -60,8 +74,8 @@ export interface Around {
 
 /** What happens in the pub: the guests, the bar, the other players and the bowling alley. */
 export class Evening {
-  readonly pubs = [new Pub(0), new Pub(-1)] as const
-  pub: Pub = this.pubs[0]
+  readonly pubs: readonly [Pub, Pub]
+  pub: Pub
   private readonly around: Around
   /** The pictures of the storey that is seen. */
   private shown: GameObjects.Image[] = []
@@ -80,6 +94,8 @@ export class Evening {
 
   constructor(around: Around) {
     this.around = around
+    this.pubs = [new Pub(0, around.greek), new Pub(-1)]
+    this.pub = this.pubs[0]
     const { man } = around
     around.cellar.enter(this.place(man))
     this.furnish()
@@ -133,14 +149,19 @@ export class Evening {
     for (const image of this.shown) image.destroy()
     this.shown = []
     this.hostSays = this.fire = undefined
+    const { greek } = pub,
+      // The pictures of both houses have names of their own.
+      name = greek ? 'greek' : `${level}`
     this.put(
-      this.draw(`shell${level}`, () => pubShell(pub, around.night)),
+      this.draw(`shell${name}`, () =>
+        (greek ? tavernaShell : pubShell)(pub, around.night),
+      ),
       -EDGE,
       -EDGE - WALL,
       -1,
     )
     pub.stands.forEach((stand, n) => {
-      const c = this.draw(`stand${level}${n}`, stand.draw)
+      const c = this.draw(`stand${name}${n}`, stand.draw)
       this.put(c, stand.x, stand.y - c.h + 1, stand.y)
     })
     this.put(
@@ -149,25 +170,29 @@ export class Evening {
       -WALL,
       1e4,
     )
-    this.guests = guestsAt(pub.seats, around.clock, -level).map((guest) => {
-      const { seat, look, words } = guest,
-        c = person(look, seat.side, 0, seat.sits),
-        said = this.draw(words, () => bubble(words))
-      this.put(c, seat.x - c.w / 2, seat.y + 1 - c.h, seat.depth ?? seat.y)
-      return {
-        guest,
-        words: this.put(
-          said,
-          seat.x - said.w / 2,
-          seat.y - c.h - said.h,
-          ABOVE,
-        ).setVisible(false),
-      }
-    })
+    this.guests = guestsAt(pub.seats, around.clock, greek ? 2 : -level).map(
+      (guest) => {
+        const { seat, look, words } = guest,
+          c = person(look, seat.side, 0, seat.sits),
+          said = this.draw(words, () => bubble(words))
+        this.put(c, seat.x - c.w / 2, seat.y + 1 - c.h, seat.depth ?? seat.y)
+        return {
+          guest,
+          words: this.put(
+            said,
+            seat.x - said.w / 2,
+            seat.y - c.h - said.h,
+            ABOVE,
+          ).setVisible(false),
+        }
+      },
+    )
     if (level) return
-    const host = pose(HOST, 0, 0),
+    const host = pose(greek ? COOK : HOST, 0, 0),
       { x, y } = pub.host,
-      said = this.draw('host', () => bubble('Was darf es sein?'))
+      said = this.draw(`host${name}`, () =>
+        bubble(greek ? 'Kaliméra! Hunger?' : 'Was darf es sein?'),
+      )
     this.put(host, x - host.w / 2, y + 1 - host.h, y)
     this.hostSays = this.put(
       said,
@@ -175,6 +200,7 @@ export class Evening {
       y - host.h - said.h,
       ABOVE,
     ).setVisible(false)
+    if (greek) return
     this.fire = this.put(
       this.draw('fire0', () => flames(0)),
       53,

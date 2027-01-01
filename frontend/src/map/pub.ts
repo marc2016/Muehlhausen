@@ -13,8 +13,18 @@ import {
   stool,
   table,
 } from './pubArt'
+import {
+  amphorae,
+  counter,
+  oliveTree,
+  tavernaTable,
+  wineShelf,
+} from './tavernaArt'
 
-/** The pub in the old barn and the bowling alley in its cellar. All sizes are in units. */
+/**
+ * The pub in the old barn and the bowling alley in its cellar, and the Greek restaurant,
+ * which has the same plan. All sizes are in units.
+ */
 
 /** What can be done at a place in the pub. */
 export type PubSpot = 'bar' | 'lane'
@@ -58,23 +68,37 @@ const TABLES: [x: number, y: number, on: 'cards' | 'food' | 'beer'][] = [
   [34, 142, 'beer'],
 ]
 
+const DINNERS: [x: number, y: number, on: 'salad' | 'gyros' | 'wine'][] = [
+  [34, 74, 'wine'],
+  [34, 116, 'salad'],
+  [200, 86, 'gyros'],
+  [184, 128, 'salad'],
+]
+
 export class Pub {
   readonly level: 0 | -1
+  readonly greek: boolean
   readonly w: number
   readonly h: number
   /** The middle of the door; the cellar has none. */
   readonly door: number | null
-  /** The middle of the stairs in the back wall. */
-  readonly stairs = 20
+  /** The middle of the stairs in the back wall; the restaurant has none. */
+  readonly stairs: number
   readonly stands: Stand[]
   readonly seats: Seat[]
   readonly alleys: Alley[]
   readonly name: string
 
-  constructor(level: 0 | -1) {
+  constructor(level: 0 | -1, greek = false) {
     this.level = level
+    this.greek = greek
+    this.stairs = greek ? NaN : 20
     const cellar = level === -1
-    this.name = cellar ? 'Keller mit Kegelbahn' : 'Kneipe'
+    this.name = greek
+      ? 'Griechisches Restaurant'
+      : cellar
+        ? 'Keller mit Kegelbahn'
+        : 'Kneipe'
     this.w = cellar ? 228 : 270
     this.h = cellar ? 160 : 150
     this.door = cellar ? null : 130
@@ -127,6 +151,28 @@ export class Pub {
           // The small table beside the door
           { x: 24, y: 139, side: 2, sits: true },
         ]
+    if (!greek) return
+    this.stands = [
+      { x: 92, y: 12, w: 106, d: 10, draw: wineShelf },
+      { x: 92, y: 54, w: 106, d: 14, draw: counter },
+      { x: 6, y: 16, w: 24, d: 9, draw: oliveTree },
+      { x: 238, y: 16, w: 24, d: 9, draw: amphorae },
+      { x: 240, y: 146, w: 24, d: 9, draw: oliveTree },
+      ...DINNERS.map(([x, y, on]) => ({
+        x,
+        y,
+        w: 38,
+        d: 12,
+        draw: () => tavernaTable(on),
+      })),
+    ]
+    this.seats = DINNERS.flatMap(([x, y], n) =>
+      // At one of the tables only one chair is taken, so that it does not look too full.
+      [
+        { x: x - 10, y: y - 3, side: 2 as const, sits: true },
+        { x: x + 48, y: y - 3, side: 1 as const, sits: true },
+      ].slice(n ? 0 : 1),
+    )
   }
 
   /** Behind the bar. */
