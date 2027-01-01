@@ -183,6 +183,7 @@ import { PrintsView } from './map/printsview'
 import { Fallen, StreetSnow } from './map/streetsnow'
 import { type Shared, TextureStore } from './map/textures'
 import { type Departure, type Seat, Trains } from './map/trains'
+import { Highway } from './vehicles/highway'
 import { Undergrowth } from './map/undergrowth'
 import { Glide } from './map/glide'
 import {
@@ -408,6 +409,9 @@ export class MapScene extends Scene {
   private store!: TextureStore
   private fleet!: Fleet
   private trains!: Trains
+  private highway!: Highway
+  /** Who drives above the player and is seen through. */
+  private faded: object[] = []
   /** The player's place in a train, and where that was in the last frame. */
   private trip: (Seat & { x: number; y: number; next: string }) | null = null
   /** The station on whose platform the player is. */
@@ -1035,6 +1039,10 @@ export class MapScene extends Scene {
       net: this.life.net,
     })
     this.trains = new Trains(this.map)
+    this.highway = new Highway(this.map, (time) => {
+      const hour = this.clock.at(time * 1000).getUTCHours()
+      return hour < 5 || hour > 22 ? 0.35 : hour < 6 || hour > 20 ? 0.65 : 1
+    })
     this.gates = new Gates(this.map)
     this.fireGate = new FireGate(this.map)
     this.traffic = new Traffic(
@@ -1352,6 +1360,12 @@ export class MapScene extends Scene {
     meter.mark('Bewegung')
     this.runTraffic(Math.min(0.1, delta / 1000))
     this.runTrains(Math.min(0.1, delta / 1000))
+    this.highway.update(
+      this.clock.real() / 1000,
+      Math.min(0.1, delta / 1000),
+      this.man,
+      (x, y) => this.fleet.taken(x, y),
+    )
     this.runPost(Math.min(0.1, delta / 1000))
     this.runGullies()
     meter.mark('Fahrzeuge')
@@ -1488,6 +1502,7 @@ export class MapScene extends Scene {
         ...this.life.view(),
         ...this.traffic.view(this.man),
         ...this.buses.view(),
+        ...this.highway.view(this.view),
         ...trains,
         ...this.gates.view(this.view),
         ...this.fireGate.view(this.view),
@@ -1541,6 +1556,12 @@ export class MapScene extends Scene {
       this.things
         .get(id)
         ?.image.setAlpha(below(this.spot.x, this.spot.y) ? 0.3 : 1)
+    const beneath = [...this.decks.values()].some((below) =>
+      below(this.spot.x, this.spot.y),
+    )
+    for (const id of this.faded) this.living.get(id)?.image.setAlpha(1)
+    this.faded = beneath ? [...this.highway.onDeck] : []
+    for (const id of this.faded) this.living.get(id)?.image.setAlpha(0.3)
     this.undergrowth.update(
       time,
       Math.min(0.1, delta / 1000),
@@ -1568,6 +1589,7 @@ export class MapScene extends Scene {
     for (const { vehicle: who, speed } of this.fleet.running())
       yield { who, kind: who.kind, x: who.x, y: who.y, speed }
     for (const crew of this.crews) yield* crew.running()
+    yield* this.highway.running()
     for (const who of this.post.out)
       // At the doors the engine is off.
       if (who.kind !== 'postBike' && !who.walker)
@@ -2678,6 +2700,7 @@ export class MapScene extends Scene {
       ),
       ...fleet.headlights(),
       ...this.trains.lamps(),
+      ...this.highway.lamps(),
       ...this.gates.lamps(),
       ...this.post.lamps(),
       ...this.crews.flatMap((crew) => crew.lamps()),

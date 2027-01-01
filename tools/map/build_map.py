@@ -39,6 +39,7 @@ import henhouse
 import kindergarten
 import machine_shed
 import playground
+import restareas
 import school
 from area import HEIGHT, HOME, OLD_EAST, SOURCE, VILLAGE, WIDTH, to_tiles
 from avenues import line_up
@@ -2698,6 +2699,7 @@ def build():
     world["places"] = [p for p in world["places"] if p["x"] >= 0 or p["name"].startswith("Bahnhof")] + [{"name": "Ortsmitte Uelzen", "x": -177, "y": 904}]
     playground.build(world["things"], world["barriers"], world["places"])
     playground.cover(whole["land"], LAND, west.GROWN)
+    restareas.build(world, whole["land"][:, west.GROWN * 2:], LAND, whole["edges"][:, west.GROWN:], here, edge_field)
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()
     Image.fromarray(whole["land"]).save(OUT / "land.png", optimize=True)

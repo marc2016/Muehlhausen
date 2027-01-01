@@ -127,3 +127,11 @@ track for trikes, the fence of crayons, the parking bays and what stands there.
 
 `henhouse.py` makes the small building beside the farmhouse of the dairy farm a hen house and lays its run from
 `source/hens.json`, after the aerial image.
+
+## The motorway and its rest areas
+
+`restareas.py` joins the carriageways of the A 44 and lays its two rest areas from `source/restareas.json`, last of all and
+without drawing lots, so that nothing else moves. Lanes, bays, toilets and the noise wall are read by eye from the aerial
+images; signs, tables and who parks there are invented. It writes `highway` into `world.json`: both carriageways in the
+direction in which they are driven, the ways from the motorway to a parking place and back, and the vehicles that stand there.
+`frontend/src/vehicles/highway.ts` lets the traffic drive on them.

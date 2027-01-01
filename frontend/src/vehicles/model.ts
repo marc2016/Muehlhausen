@@ -638,3 +638,21 @@ export function painting(
     }
   }
 }
+
+/** The picture without the empty rows above and below a long vehicle. */
+export function trimmed(
+  { canvas, dx, dy }: Picture,
+  { length, width, height }: Model,
+  heading: number,
+): Picture {
+  const turn = (heading / HEADINGS) * Math.PI * 2,
+    half =
+      (Math.abs(Math.sin(turn)) * length + Math.abs(Math.cos(turn)) * width) /
+      2,
+    top = Math.max(0, Math.floor(dy - half - height - 4)),
+    // The shadow reaches a bit further down.
+    bottom = Math.min(canvas.h, Math.ceil(dy + half + height * 0.5 + 4)),
+    [c, g] = mk(canvas.w, bottom - top)
+  g.drawImage(canvas, 0, -top, canvas.w, canvas.h)
+  return { canvas: c, dx, dy: dy - top }
+}

@@ -142,6 +142,7 @@ import {
 } from './service'
 import { alcove, liner, type Living, LIVING, sleek } from './motorhomes'
 import {
+  coupled,
   boxLorry,
   container,
   curtain,
@@ -213,6 +214,8 @@ export interface Kind {
   tips?: (driven: boolean, up: number, soil: number) => Model
   /** Its cabin and the rest, which lies under a semi-trailer. */
   split?: { cab: (driven: boolean) => Model; frame: Model }
+  /** A semi-trailer as one with its tractor unit, for roads without bends. */
+  coupled?: Model
   /** It takes so many horses; what it looks like with some, and with its ramp down. */
   horses?: {
     room: number
@@ -341,6 +344,7 @@ const semi = (model: Model, colours: Record<string, Tones>[]) => ({
   size: SEMI,
   empty: model,
   driven: [model],
+  coupled: coupled(model),
   colours,
 })
 
