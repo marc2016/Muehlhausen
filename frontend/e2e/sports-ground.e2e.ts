@@ -18,7 +18,7 @@ test('a ticket is sold at the gateway of the sports ground', async ({
   page,
 }) => {
   const errors = listen(page)
-  await at(page, 183.7, 665.4)
+  await at(page, 183.7, 666)
   await start(page)
   await page.getByRole('button', { name: 'Karte kaufen' }).click()
   const phone = page.locator('.phone')
@@ -32,7 +32,7 @@ test('the kiosk hands a sausage over the counter', async ({ page }) => {
   const errors = listen(page)
   await at(page, 184.9, 644)
   await start(page)
-  await page.getByRole('button', { name: 'Kaufen', exact: true }).click()
+  await page.getByRole('button', { name: /^A Kaufen/ }).click()
   const phone = page.locator('.phone')
   await phone.getByRole('button', { name: 'Bratwurst' }).click()
   await expect(phone.locator('.shop-coins')).toHaveText('7')
