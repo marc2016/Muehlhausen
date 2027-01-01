@@ -6,12 +6,15 @@ import { word } from './rescue'
 
 const { abs } = Math
 
-/** The yellow sign on the roof; the word is read from the front and the back. */
+/**
+ * The yellow sign on the roof, less than half as wide as the car. The word is read
+ * from the front and the back; a pixel of its letters is one of the picture.
+ */
 const sign = (x: number, y: number, z: number, at: number, roof: number) => {
   const d = abs(x - at)
-  if (d > 2 || abs(y) > 8.5 || z < roof || z >= roof + 7) return undefined
-  if (z < roof + 0.8) return 'black'
-  if (d > 1.5 && word('TAXI', y, at - x, z, 0, roof + 1, 1, 1)) return 'black'
+  if (d > 1.5 || abs(y) > 4.75 || z < roof || z >= roof + 4) return undefined
+  if (z < roof + 0.5) return 'black'
+  if (d > 1 && word('TAXI', y, at - x, z, 0, roof + 1)) return 'black'
   return 'sign'
 }
 
@@ -22,7 +25,7 @@ const taxi = (
   more?: (x: number, y: number, z: number, what: string) => string,
 ): Model => {
   const car = build(shape, driven)
-  return model(car.length, car.width, Math.ceil(shape.roof + 8), (x, y, z) => {
+  return model(car.length, car.width, Math.ceil(shape.roof + 5), (x, y, z) => {
     const what = sign(x, y, z, at, shape.roof) ?? car.at(x, y, z)
     return what && what !== 'sign' && more ? more(x, y, z, what) : what
   })
