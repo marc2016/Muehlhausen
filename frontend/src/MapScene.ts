@@ -135,6 +135,7 @@ import { SlabsView } from './map/slabsview'
 import { Treasures } from './marks/treasures'
 import { heapItem, MarksView } from './marks/view'
 import { Creature } from './map/creatures'
+import { cable, HOLDS } from './map/power'
 import { Passer } from './map/passers'
 import { recall, remember } from './storage'
 import { Crafts, type Worker } from './crafts/crews'
@@ -542,6 +543,13 @@ export class MapScene extends Scene {
   /** Pictures of kites and floats, and what is painted under and above the night. */
   private readonly aloft = new Map<object, Shown>()
   private lines!: GameObjects.Graphics
+  private cables: {
+    g: GameObjects.Graphics
+    x: number
+    y: number
+    w: number
+    h: number
+  }[] = []
   /** The reins of the horses that somebody leads. */
   private reins!: GameObjects.Graphics
   /** The leashes of the dogs that villagers take for a walk. */
@@ -1066,6 +1074,7 @@ export class MapScene extends Scene {
     this.reins = this.add.graphics()
     this.leashes = this.add.graphics()
     this.lines = this.add.graphics().setDepth(1.55e6)
+    this.hangCables()
     this.sparks = this.add.graphics().setDepth(2e6 + 2)
     this.glow = this.add
       .graphics()
@@ -1266,6 +1275,13 @@ export class MapScene extends Scene {
       storm,
       grey,
     })
+    const seen = this.view
+    for (const { g, x, y, w, h } of this.cables)
+      g.visible =
+        x < seen.x + seen.w &&
+        y < seen.y + seen.h &&
+        x + w > seen.x &&
+        y + h > seen.y
     this.life.update(
       Math.min(0.1, delta / 1000),
       this.man,
@@ -4110,6 +4126,35 @@ export class MapScene extends Scene {
     man.air = 0
     ;({ x: man.x, y: man.y } = near)
     this.hud!.help(this.help())
+  }
+
+  /** The cables of the power lines, above everything that stands on the ground. */
+  private hangCables() {
+    this.cables = []
+    for (const masts of this.map.world.power ?? [])
+      for (let i = 1; i < masts.length; i++) {
+        const [a, b] = [masts[i - 1], masts[i]].map(([x, y]) => [x * M, y * M]),
+          g = this.add.graphics().setScale(PX).setDepth(1.45e6)
+        g.lineStyle(0.7, 0x2f333b, 0.8)
+        for (const [side, up] of HOLDS) {
+          const [from, ...on] = cable(
+            [a[0] + side, a[1] - up],
+            [b[0] + side, b[1] - up],
+          )
+          g.beginPath().moveTo(...from)
+          for (const at of on) g.lineTo(...at)
+          g.strokePath()
+        }
+        const x = Math.min(a[0], b[0]) - 40,
+          y = Math.min(a[1], b[1]) - 210
+        this.cables.push({
+          g,
+          x,
+          y,
+          w: Math.abs(a[0] - b[0]) + 80,
+          h: Math.abs(a[1] - b[1]) + 320,
+        })
+      }
   }
 
   private help() {

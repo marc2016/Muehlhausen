@@ -1,5 +1,7 @@
 import { type Ctx, disc, hash, line, R, type SeasonName } from './art'
 import { label } from './houses'
+import { PLAY } from './playground'
+import { POWER } from './power'
 import { type Big, edged } from './works'
 
 // What stands in the yards of the industrial estate: lorries and trailers, containers,
@@ -347,6 +349,8 @@ const tinted = Object.entries(TINTS).flatMap(
 )
 
 export const YARD: Record<string, YardThing> = {
+  ...PLAY,
+  ...POWER,
   ...Object.fromEntries(tinted),
   /** Two containers high and three deep */
   container_stack: {

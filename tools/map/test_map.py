@@ -75,6 +75,26 @@ class MapTest(unittest.TestCase):
         for kind, line in seen["barriers"]:
             self.assertIn([kind, line], world["barriers"])
 
+    def test_farms_and_playground_of_uelzen_follow_the_aerial_images(self):
+        world = self.map["whole"]["world"]
+        plan = build_map.json.loads((build_map.HERE / "source" / "west" / "village.json").read_text())
+        for barn in plan["buildings"]:
+            x, y = barn.pop("at")
+            [found] = [b for b in world["buildings"] if (b["x"], b["y"]) == (x, y)]
+            self.assertEqual(barn, {k: found.get(k) for k in barn})
+        for thing in plan["things"]:
+            self.assertIn(thing, world["things"])
+        for animal in plan["animals"]:
+            self.assertIn(animal, world["animals"])
+        self.assertGreater(sum("solar" in b for b in world["buildings"] if b["x"] < 0), 90)
+
+    def test_power_lines_hang_on_their_masts(self):
+        world = self.map["whole"]["world"]
+        masts = [t[1:3] for t in world["things"] if t[0] == "power_mast"]
+        self.assertEqual(sorted(masts), sorted([x, y] for line in world["power"] for x, y, mast in line if mast))
+        for x, y in masts:
+            self.assertEqual([], [b for b in world["buildings"] if b["x"] <= x <= b["x"] + b["w"] and b["y"] <= y <= b["y"] + b["h"]])
+
     def test_trains_from_outside_go_from_rim_to_rim(self):
         world = self.map["whole"]["world"]
         rails = shapely.union_all([LineString(line) for line in world["rails"]]).buffer(0.1)
