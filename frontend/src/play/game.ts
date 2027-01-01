@@ -2,6 +2,7 @@ import { type Catch, isCatch } from '../gear/catches'
 import { type Brew, isBrew } from '../brew/beer'
 import { type CampSaved, readCamp } from '../camp/camp'
 import { isFlower, MOST, type Picked } from '../flowers/flowers'
+import { ROWS, type RowSaved } from '../farm/rows'
 import type { YardSaved } from '../farm/yard'
 import type { FlowerName } from '../map/plants'
 import { type Held, isHeld } from '../gear/held'
@@ -63,6 +64,8 @@ export interface Game {
   brews?: Brew[]
   /** What was done today for the cows and the hens. */
   yard?: YardSaved
+  /** The rows of the own patch; null where nothing was sown yet. */
+  patch?: (RowSaved | null)[]
   /** Until when the player does not drive after a beer, in milliseconds since 1970. */
   sober?: number
 }
@@ -133,6 +136,15 @@ const readYard = (saved?: Partial<YardSaved>): Partial<Game> =>
         },
       }
     : {}
+
+const readRow = (saved?: Partial<RowSaved> | null): RowSaved | null =>
+  saved && isCount(saved.sown)
+    ? {
+        sown: saved.sown,
+        watered: [...new Set(numbers(saved.watered))],
+        ...(saved.reaped === true && { reaped: true as const }),
+      }
+    : null
 
 /**
  * Reads a saved game. Returns null if it is none. Parts from a newer version of the game
@@ -255,6 +267,9 @@ export function readGame(value: unknown): Game | null {
     ...readGullies('gullies', game.gullies),
     ...readGullies('reports', game.reports),
     ...readYard(game.yard),
+    ...(Array.isArray(game.patch) && {
+      patch: ROWS.map((_, n) => readRow(game.patch![n])),
+    }),
     ...(game.jobs && {
       jobs: Object.fromEntries(
         Object.entries(game.jobs).filter(([, count]) => isCount(count)),

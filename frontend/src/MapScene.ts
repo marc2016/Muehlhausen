@@ -189,6 +189,7 @@ import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
 import { Harvest } from './farm/harvest'
 import { Plots } from './farm/plots'
+import { Patch } from './farm/patch'
 import { Yard } from './farm/yard'
 import { drawFill, drawGrain, drawStreams } from './farm/stream'
 import { grain } from './map/wildlife'
@@ -579,6 +580,8 @@ export class MapScene extends Scene {
   private plots!: Plots
   private harvest!: Harvest
   private yard!: Yard
+  private patch!: Patch
+  private readonly patchShown = new Map<object, Shown>()
   /** What flows from a harvester into a trailer. */
   private flow!: GameObjects.Graphics
   /** Grain for the hens on the ground. */
@@ -845,6 +848,13 @@ export class MapScene extends Scene {
       },
     })
     this.yard = new Yard(this.map, {
+      game: () => this.play.game,
+      keep: () => this.play.keep(),
+      say: (text, picture) => this.play.tell(text, picture),
+      sound: (effect, volume) => sound.effect(effect, volume),
+      today: () => Math.floor(this.clock.real() / 864e5),
+    })
+    this.patch = new Patch(this.map, {
       game: () => this.play.game,
       keep: () => this.play.keep(),
       say: (text, picture) => this.play.tell(text, picture),
@@ -1188,7 +1198,8 @@ export class MapScene extends Scene {
     )
     if (!this.freight.reaches(this.man) && !this.barrows.reaches(this.man))
       this.play.closeHold()
-    if (this.play.browsing && !this.atCocoaHut) this.play.browse(null)
+    if (this.play.browsing && !this.atCocoaHut && !this.atStall)
+      this.play.browse(null)
     choosing(this.man)
     const { rain, snow, storm, grey } = this.weather
     Object.assign(this.life.air, {
@@ -1285,6 +1296,12 @@ export class MapScene extends Scene {
       this.living,
     )
     this.drawCamps(time / 1000)
+    this.drawMoving(
+      this.coarse < TINY
+        ? this.patch.items(this.view, this.moment.season === 'winter')
+        : [],
+      this.patchShown,
+    )
     this.drawMarks()
     this.drawToys(time / 1000)
     this.drawLanterns(time / 1000)
@@ -2118,6 +2135,7 @@ export class MapScene extends Scene {
     )
     this.plots.update(seconds, this.view)
     this.yard.update(seconds)
+    this.patch.update(seconds, this.weather.rain > 0.1)
     grain.at = this.yard.grain
     if (fleet.driven && !fleet.flying) {
       const { size } = fleet.driven
@@ -2629,6 +2647,7 @@ export class MapScene extends Scene {
       ...this.camping.deeds(),
       ...(this.handsFree ? this.gathering.deeds() : []),
       ...(this.handsFree ? this.yard.deeds(this.man) : []),
+      ...(this.handsFree ? this.patch.deeds(this.man) : []),
     ]
   }
 
@@ -2810,6 +2829,12 @@ export class MapScene extends Scene {
         label: 'Kakao kaufen',
         button: free(),
         run: () => this.play.browse(this.play.browsing ? null : 'lake'),
+      })
+    if (this.atStall && free() !== 'B')
+      list.push({
+        label: 'Verkaufen',
+        button: free(),
+        run: () => this.play.browse(this.play.browsing ? null : 'stall'),
       })
     if (this.sitting)
       list.push({
@@ -3716,14 +3741,23 @@ export class MapScene extends Scene {
 
   /** Does the player stand at the counter of the hut that sells hot cocoa? */
   private get atCocoaHut() {
-    const hut = this.map.cocoaHut,
-      { x, y } = this.man
+    return this.before(this.map.cocoaHut, 2.6)
+  }
+
+  /** Does the player stand at the stall of the farm? */
+  private get atStall() {
+    return this.before(this.map.stall, 4.5)
+  }
+
+  /** Does the player stand in front of a counter that reaches so many metres to each side? */
+  private before(counter: { x: number; y: number } | null, half: number) {
+    const { x, y } = this.man
     return (
-      !!hut &&
+      !!counter &&
       this.handsFree &&
-      Math.abs(x - hut.x) < 2.6 * M &&
-      y >= hut.y &&
-      y < hut.y + 2.2 * M
+      Math.abs(x - counter.x) < half * M &&
+      y >= counter.y &&
+      y < counter.y + 2.2 * M
     )
   }
 
@@ -4952,6 +4986,7 @@ export class MapScene extends Scene {
     this.camping.close()
     this.brewing.close()
     this.campShown.clear()
+    this.patchShown.clear()
     this.jobShown.clear()
     this.jobButton?.remove()
     this.jobButton = undefined

@@ -1,4 +1,4 @@
-import type { Beer } from '../brew/beer'
+import { type Beer, BEER_NAMES, isBeer } from '../brew/beer'
 import type { Game } from './game'
 import { sinceEaster } from '../map/calendar'
 import {
@@ -27,6 +27,8 @@ export const SHELVES = {
   brewing: 'Braubedarf',
   /** Not in the shop, but in the hut at the lake while it is frozen. */
   lake: 'Kakaohütte',
+  /** At the farm, where players sell what they have grown. */
+  stall: 'Hofstand',
   /** In the pub. */
   pub: 'Theke',
 } as const
@@ -183,6 +185,27 @@ export const PIXELS: Record<GoodName | Beer | 'coin', string[]> = {
     'rrrrrrrrRR',
     '.rrrrrrRR.',
     '..RRR.RR..',
+  ],
+  carrots: [
+    '......g.g.',
+    '.....gGgG.',
+    '....oogGg.',
+    '...oooog..',
+    '..ooYooo..',
+    '.oooooY...',
+    '.oYooo....',
+    'ooooo.....',
+    'oo........',
+  ],
+  lettuce: [
+    '...gggg...',
+    '..gGggGg..',
+    '.ggwggwgg.',
+    'gGggwwggGg',
+    'ggwgwwgwgg',
+    'gGgwwwwgGg',
+    '.gGgwwgGg.',
+    '..GGggGG..',
   ],
   tomatoes: [
     '...G.gG...',
@@ -529,6 +552,8 @@ export const GOODS: Record<GoodName, readonly [price: number, shelf: Shelf]> = {
   marshmallows: [3, 'sweets'],
   apples: [1, 'crates'],
   tomatoes: [1, 'crates'],
+  carrots: [1, 'crates'],
+  lettuce: [1, 'crates'],
   potatoes: [1, 'crates'],
   milk: [1, 'fridge'],
   eggs: [2, 'fridge'],
@@ -600,6 +625,15 @@ export const PAY = {
   report: 2,
   /** What the shop pays for a beer. */
   beer: 2,
+  /** What the stall at the farm pays; never more than the shop asks for it. */
+  stall: {
+    carrots: 1,
+    lettuce: 1,
+    tomatoes: 1,
+    pumpkins: 2,
+    eggs: 1,
+    milk: 1,
+  } as Partial<Record<string, number>>,
   /**
    * For each other job done with a vehicle, with the bucket of grit or a wheelbarrow,
    * and for each tenth of a load of the harvest.
@@ -624,6 +658,8 @@ export interface ShopSaved {
   bottles: number
   /** How many beers the player ever sold. */
   sold?: number
+  /** How many Taler the player ever got at the stall of the farm. */
+  market?: number
   /** The day of the last bottle, counted from 1970, and which ones of that day are gone. */
   day?: number
   taken?: number[]
@@ -636,7 +672,7 @@ const isCount = (value: unknown): value is number =>
 
 /** Reads what a saved game holds; what is not understood starts anew. */
 export function readShop(value: Partial<ShopSaved>): ShopSaved {
-  const { spent, gear, bottles, sold, day, taken } = value
+  const { spent, gear, bottles, sold, market, day, taken } = value
   return {
     spent: isCount(spent) ? spent : 0,
     gear: Array.isArray(gear)
@@ -644,6 +680,7 @@ export function readShop(value: Partial<ShopSaved>): ShopSaved {
       : [],
     bottles: isCount(bottles) ? bottles : 0,
     ...(isCount(sold) && { sold }),
+    ...(isCount(market) && { market }),
     ...(isCount(day) &&
       Array.isArray(taken) && { day, taken: taken.filter(isCount) }),
   }
@@ -675,6 +712,7 @@ export function balance({
       finds.length * PAY.find +
       shop.bottles * PAY.bottle +
       (shop.sold ?? 0) * PAY.beer +
+      (shop.market ?? 0) +
       (gullies?.freed ?? 0) * PAY.gully +
       (reports?.freed ?? 0) * PAY.report -
       shop.spent,
@@ -710,11 +748,27 @@ export function buy(game: Game, name: GoodName): boolean {
   return true
 }
 
-/** Sells one beer to the shop. Returns whether there was one. */
-export function sell(game: Game, beer: Beer): boolean {
-  if (eat(game, beer) === null) return false
+/** What a shelf buys from players. */
+export const wanted = (shelf: Shelf): readonly GoodName[] =>
+  shelf === 'brewing'
+    ? BEER_NAMES
+    : shelf === 'stall'
+      ? (Object.keys(PAY.stall) as GoodName[])
+      : []
+
+/** What the player gets for one piece of it. */
+export const priceOf = (name: GoodName) => PAY.stall[name] ?? PAY.beer
+
+/** Sells one piece of what a shelf wants. Returns whether there was one. */
+export function sell(game: Game, name: GoodName): boolean {
+  if (isSupply(name)) {
+    const left = game.supplies?.[name] ?? 0
+    if (!left) return false
+    game.supplies![name] = left - 1
+  } else if (!isFood(name) || eat(game, name) === null) return false
   const shop = (game.shop ??= newShop())
-  shop.sold = (shop.sold ?? 0) + 1
+  if (isBeer(name)) shop.sold = (shop.sold ?? 0) + 1
+  else shop.market = (shop.market ?? 0) + priceOf(name)
   return true
 }
 

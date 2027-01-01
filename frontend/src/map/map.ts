@@ -28,6 +28,7 @@ import {
   litPlanter,
 } from './festive'
 import { FARM, type FarmLook, farmBuilding } from './farm'
+import { stall } from '../farm/patchArt'
 import { species } from './foliage'
 import { reduce } from './reduce'
 import {
@@ -463,6 +464,12 @@ export class GameMap {
     thaw = false,
   ) {
     this.world = world
+    const thing = (name: string, down = 0) => {
+      const one = world.things.find(([kind]) => kind === name)
+      return one ? { x: one[1] * M, y: one[2] * M + down } : null
+    }
+    this.patch = thing('patch_sign', 2)
+    this.stall = thing('farm_stall')
     this.through = world.rails.slice(0, 2)
     this.images = images
     this.W = world.width
@@ -567,6 +574,7 @@ export class GameMap {
         pallets: [1.4, 1],
         kennel: [1.2, 1],
         hen_house: [5.6, 1.6],
+        farm_stall: [8.2, 1.4],
         trough: [1.8, 0.8],
         hay_rack: [1.8, 1],
         beacon: [0.6, 0.6],
@@ -2655,6 +2663,8 @@ export class GameMap {
         put(q, c, 0, 0)
         return { c: outline(d, '#2f2a20'), dx: (w >> 1) + 1 }
       })
+    if (kind === 'farm_stall')
+      return this.sprite(kind, () => ({ c: stall(sn), dx: 40 }))
     if (kind === 'street_lamp') {
       const poster = this.posterAt(x, y)
       return this.sprite(kind + (poster ?? ''), () => {
@@ -2965,6 +2975,10 @@ export class GameMap {
   swimmable(x: number, y: number) {
     return !wintry(this.season) && this.lakes.length > 0 && this.lake(x, y)
   }
+  /** The middle of the back edge of the bed where players grow vegetables, in front of its sign. */
+  readonly patch: { x: number; y: number } | null
+  /** The middle of the stall at the farm. */
+  readonly stall: { x: number; y: number } | null
   /** The same map for somebody who swims: the lake is not in the way. */
   readonly forSwimmers: GameMap = Object.create(this, {
     blocked: { value: (x: number, y: number) => this.blocked(x, y, true) },

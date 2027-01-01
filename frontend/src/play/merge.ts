@@ -171,16 +171,19 @@ function mergeShop({
       theirs: theirs.bottles,
       base: start && start.bottles,
     })
-  const sold =
-    mine.sold === undefined && theirs.sold === undefined
-      ? undefined
-      : count({
-          mine: mine.sold ?? 0,
-          theirs: theirs.sold ?? 0,
-          base: start && (start.sold ?? 0),
-        })
+  const sum = (name: 'sold' | 'market') =>
+    (mine[name] === undefined && theirs[name] === undefined
+      ? {}
+      : {
+          [name]: count({
+            mine: mine[name] ?? 0,
+            theirs: theirs[name] ?? 0,
+            base: start && (start[name] ?? 0),
+          }),
+        }) as Partial<ShopSaved>
   return {
-    ...(sold !== undefined && { sold }),
+    ...sum('sold'),
+    ...sum('market'),
     spent: twice(mine.gear, theirs.gear, start?.gear).reduce(
       (sum, name) => sum - GOODS[name][0],
       spent,
@@ -313,6 +316,21 @@ function mergeYard({ mine, theirs }: Copies<Game['yard']>): Game['yard'] {
   }
 }
 
+/** In each row what was sown last counts; what either device did for it is done. */
+function mergePatch({ mine, theirs }: Copies<Game['patch']>): Game['patch'] {
+  if (!mine || !theirs) return mine ?? theirs
+  return theirs.map((other, n) => {
+    const own = mine[n]
+    if (!own || !other) return own ?? other
+    if (own.sown !== other.sown) return own.sown > other.sown ? own : other
+    return {
+      sown: own.sown,
+      watered: [...new Set([...other.watered, ...own.watered])],
+      ...((own.reaped || other.reaped) && { reaped: true as const }),
+    }
+  })
+}
+
 type Rules = {
   [K in keyof Required<Game>]: (
     copies: Copies<Game[K]>,
@@ -349,6 +367,7 @@ const RULES: Rules = {
   bouquet: pick,
   brews: mergeBrews,
   yard: mergeYard,
+  patch: mergePatch,
   sober: ({ mine, theirs }) =>
     mine === undefined ? theirs : Math.max(mine, theirs ?? 0),
 }

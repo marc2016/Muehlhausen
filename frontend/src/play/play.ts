@@ -5,7 +5,7 @@ import { session } from '../account/account'
 import { openAccount, openNoAccount } from '../account/panel'
 import { openBuilder } from '../avatar/builder'
 import { undress } from '../avatar/own'
-import { type Beer, drink, isBeer } from '../brew/beer'
+import { drink, isBeer } from '../brew/beer'
 import { bouquetIcon, flowerIcon } from '../flowers/bouquet'
 import { bind, FLOWERS, missing } from '../flowers/flowers'
 import { seatAt } from '../map/bench'
@@ -25,6 +25,7 @@ import {
   bottlesTaken,
   buy,
   COIN,
+  countOf,
   GOODS,
   type GoodName,
   goodsOn,
@@ -136,7 +137,7 @@ export class Play {
       game: () => this.saves.game,
       clock,
       buy: (name) => this.buy(name),
-      sell: (beer) => this.sell(beer),
+      sell: (name) => this.sell(name),
     })
     this.resume()
     void this.saves.refresh(true).then((news) => {
@@ -307,13 +308,13 @@ export class Play {
     return true
   }
 
-  private sell(beer: Beer) {
-    if (!sell(this.game, beer)) return false
+  private sell(name: GoodName) {
+    if (!sell(this.game, name)) return false
     this.keep()
     sound.effect('accept')
     this.panel.refresh()
     // The last one may have been in the hand.
-    if (this.game.device === beer && !this.game.pantry?.[beer]) this.hold(null)
+    if (this.game.device === name && !countOf(this.game, name)) this.hold(null)
     return true
   }
 

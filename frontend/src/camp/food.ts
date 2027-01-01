@@ -172,6 +172,33 @@ const FOOD: Record<Food, Draw> = {
     R(g, 5, 3.5, 6, 1, GREEN)
     R(g, 7, 2, 1.5, 4, '#3c7a34')
   },
+  carrots: (g) => {
+    for (const [x, y] of [
+      [9.5, 4.5],
+      [12, 6],
+    ]) {
+      poly(
+        g,
+        [
+          [x - 2, y],
+          [x + 1, y + 2.5],
+          [x - 7, y + 8.5],
+        ],
+        '#f08a30',
+      )
+      line(g, x - 1.5, y + 1, x - 5, y + 6, 0.5, '#ffb060')
+      line(g, x, y, x + 1, y - 3.5, 1, GREEN)
+      line(g, x + 0.5, y + 1, x + 3, y - 1.5, 1, '#3c7a34')
+    }
+  },
+  lettuce: (g) => {
+    disc(g, 7.5, 9, 6.5, 5, '#4f9a38')
+    disc(g, 7.5, 8, 5.5, 4.5, '#86c84e')
+    disc(g, 7, 7, 3.5, 3, '#b5e274')
+    line(g, 7, 4.5, 7, 11, 0.5, '#e0f6a8')
+    line(g, 3.5, 8, 5.5, 11, 0.5, '#4f9a38')
+    line(g, 11.5, 8, 9.5, 11, 0.5, '#4f9a38')
+  },
   eggs: (g) => {
     disc(g, 5, 9, 3.5, 4.5, '#f3dcc0')
     disc(g, 10.5, 10, 3.5, 4.5, WHITE)
@@ -585,6 +612,18 @@ const DISH: Record<Dish, Draw> = {
       R(g, x, y, 3.5, 2.5, '#f2cf88')
       R(g, x + 1, y + 0.5, 1.5, 1, '#fbe7b8')
     }
+  },
+  vegetableSoup: (g) => {
+    plate(g)
+    disc(g, 7.5, 9, 5.5, 2.5, '#d9a53c')
+    for (const [x, y, c] of [
+      [4, 8, '#f08a30'],
+      [7, 7.5, '#f2e0a0'],
+      [9.5, 9, '#f08a30'],
+      [6, 10, GREEN],
+      [10, 7.5, GREEN],
+    ] as const)
+      R(g, x, y, 1.5, 1, c)
   },
   tomatoPasta: (g) => {
     plate(g)

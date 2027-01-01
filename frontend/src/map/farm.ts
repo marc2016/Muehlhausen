@@ -725,6 +725,14 @@ export const FARM: Record<string, Draw> = {
     for (const x of [1, 29]) R(g, x, 5, 1.5, 18, '#5f666e')
     return [32, 23]
   },
+  patch_sign(g, _, sn) {
+    R(g, 17, 9, 2, 9, BOARDS[0])
+    R(g, 0, 1, 36, 10, BOARDS[3])
+    R(g, 1, 2, 34, 8, '#f4ead2')
+    label(g, 'Dein Beet', 18, 6, 5, '#2f6b3a')
+    R(g, 0, 0, 36, 1.5, sn ? '#fff' : BOARDS[1])
+    return [36, 18]
+  },
   farm_sign(g, _, sn) {
     for (const x of [5, 43]) R(g, x, 6, 3, 34, BOARDS[0])
     R(g, 0, 3, 51, 22, BOARDS[3])
