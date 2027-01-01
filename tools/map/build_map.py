@@ -87,6 +87,8 @@ PIZZERIA = (341, 919)  # the grey house at the Denkmal, where the owner wants th
 BREWERY = (721.5, 625.5)  # the timbered barn near the spring at the Mühlbach
 PUB = (737, 948)  # the timbered barn at Mühlhausener Dorfstraße, which faces the street
 BAKERY = (-237, 914)  # Uelzener Dorfstraße 36, counted from the corner of Mühlhausen
+# The Greek restaurant of Uelzen
+TAVERNA = (-148, 877)
 SHOP_PATH = [(663, 607.5), (668.5, 609), (673.5, 606), (673.5, 594.5)]  # around the neighbour's house to the street
 TRAFFIC_SIGNS = ("give_way", "priority", "zone30", "living_street", "crossing", "parking_sign")
 # Turning circles as the aerial images show them: the middle, the radius of the middle of the lane
@@ -2056,6 +2058,36 @@ def open_bakery(buildings, things):
     return [(yard, 0)]
 
 
+def open_taverna(ground, buildings, things):
+    """Turn a house in the middle of Uelzen into the Greek restaurant, and return its terrace.
+
+    The terrace ends a metre before the pavement, which slants towards the house, and so do its tables.
+    """
+    x, y = TAVERNA[0] + west.GROWN, TAVERNA[1]
+    house = next(b for b in buildings if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"])
+    house |= {"form": "haus", "wall": "weiss", "roof": "anthrazit", "floors": 1, "pub": 2, "door": [house["w"] / 2]}
+    left, foot, wide = house["x"], house["y"] + house["h"], house["w"]
+    street = ~np.isin(ground, [G[n] for n in ("grass", "lawn", "meadow", "forest", "yard")])
+    deep = []
+    for u in range(left, left + wide):
+        v = foot
+        while v < foot + 9 and not street[v:v + 2, u - 1:u + 2].any():
+            v += 1
+        deep.append(v)
+    terrace = shapely.Polygon([(left, foot - 0.5), *((left + n + 0.5, v) for n, v in enumerate(deep)), (left + wide, foot - 0.5)]).simplify(0.6).buffer(0)
+    things[:] = [t for t in things if t[0] == "street_lamp" or not terrace.buffer(1.6).contains(Point(t[1], t[2]))]
+    way = shapely.box(left + wide / 2 - 1.6, foot, left + wide / 2 + 1.6, foot + 9)
+    for row, v in enumerate((foot + 2.6, foot + 5.4)):
+        for n, u in enumerate((2.6, 7, wide - 7, wide - 2.6)):
+            # With its chairs, and room to pass
+            place = shapely.box(left + u - 2.1, v - 1.4, left + u + 2.1, v + 0.3)
+            if terrace.contains(place) and not place.intersects(way):
+                things.append([("taverna_table", "taverna_parasol")[(n + row) % 2], left + u, round(v, 2)])
+    things += [["taverna_olive", left + wide / 2 - 2.8, foot + 0.9], ["taverna_olive", left + wide / 2 + 2.8, foot + 0.9]]
+    things.sort(key=lambda t: (t[2], t[1]))
+    return [(terrace, 0)]
+
+
 def open_brewery(buildings, things):
     """Turn a barn into the brewery, with hop poles and barrels in front of it."""
     x, y = BREWERY
@@ -2377,6 +2409,7 @@ def build_part():
     if not HOME:
         slabs = np.minimum(slabs, edge_field(open_bakery(buildings, things)))
         animals = furnish_uelzen(ground, buildings, things, barriers, roads)
+        slabs = np.minimum(slabs, edge_field(open_taverna(ground, buildings, things)))
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
         "start": start and {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "railBridges": bridges, "platforms": decks, "gates": gates,

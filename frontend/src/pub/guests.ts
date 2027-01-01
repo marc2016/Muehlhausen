@@ -50,6 +50,16 @@ const WORDS = [
   'Einer geht noch!',
 ]
 
+const GREEK = [
+  'Jamas!',
+  'Tach!',
+  'Setz dich dazu!',
+  'Der Salat ist gut!',
+  'Lecker hier!',
+  'Na, auch da?',
+  'Nimm das Gyros!',
+]
+
 /** Those who are there now. `salt` tells the rooms apart. */
 export function guestsAt(
   seats: readonly Seat[],
@@ -67,7 +77,9 @@ export function guestsAt(
             who: (first + n + salt * 8) % PEOPLE.length,
             child: false,
           }),
-          words: WORDS[Math.floor(hash(date, n, 227 + salt) * WORDS.length)],
+          words: (salt === 2 ? GREEK : WORDS)[
+            Math.floor(hash(date, n, 227 + salt) * WORDS.length)
+          ],
         }
       : [],
   )

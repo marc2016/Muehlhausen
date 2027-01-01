@@ -89,7 +89,7 @@ class Village extends TextWebSocketHandler {
     record Gear(Integer held, Boolean on, Boolean lamp, List<Integer> flowers, Integer toy) {
 
         boolean valid() {
-            return (held == null || held >= 0 && held < 100)
+            return (held == null || held >= 0 && held < 1000)
                 && (toy == null || toy >= 0 && toy < 100)
                 && (flowers == null || flowers.size() <= 12 && flowers.stream().allMatch(one -> one != null && one >= 0 && one < 1000));
         }
