@@ -26,7 +26,7 @@ const make = (kind: KindName, x: number, y: number): Vehicle => ({
 function meadow(...kinds: KindName[]) {
   const map = {
       blocked: () => false,
-      furnished: () => false,
+      tabled: () => false,
       edge: () => 9,
     } as unknown as GameMap,
     world = { things: [], buildings: [] } as unknown as World,

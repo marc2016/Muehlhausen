@@ -10,9 +10,9 @@ import { boxLorry, dumper, unit, unitCab, unitFrame } from './lorry'
 import type { Vehicle } from './parked'
 
 const map = {
-    furnished: () => false,
     blocked: () => false,
     edge: () => 0,
+    tabled: () => false,
     ice: () => false,
     openWater: () => false,
     world: { width: 1000, height: 1000 },

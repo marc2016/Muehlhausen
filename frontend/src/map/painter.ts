@@ -3,6 +3,7 @@ import { type GameMap, M, type World } from './map'
 import type { Surface } from './squares'
 import {
   type Dress,
+  type Layer,
   type Order,
   paint,
   type Painted,
@@ -58,38 +59,57 @@ export class Painter {
   /** The large buildings that a worker draws now, by the number of the order. */
   private readonly halls = new Map<
     number,
-    { key: string; coarse: number; dressed: number }
+    { key: string; building: number; coarse: number; dressed: number }
   >()
   private readonly asking = new Set<string>()
   /** How often the village has changed its looks. */
   private dressed = 0
 
-  constructor(map: GameMap, world: World, images: Surface, lit: boolean) {
+  constructor(
+    map: GameMap,
+    world: World,
+    images: Surface,
+    lit: boolean,
+    at?: number,
+  ) {
     this.map = map
     this.world = world
     this.images = images
     const { season, advent, thaw } = map
-    this.dress = { season, advent, thaw, lit }
+    this.dress = { season, advent, thaw, lit, at }
     this.hire()
   }
 
-  /** The village changes its looks; pieces that show others are not handed out any more. */
-  wear(dress: Dress) {
-    const { season, advent, thaw, lit, schoolShut } = this.dress
-    if (
-      dress.season === season &&
-      dress.advent === advent &&
-      dress.thaw === thaw &&
-      dress.lit === lit &&
-      dress.schoolShut === schoolShut
-    )
-      return
+  /**
+   * The village changes its looks; pieces that show others are not handed out any more.
+   * If only lights went on or off, it is enough to draw the buildings that `changed`.
+   */
+  wear(dress: Dress, changed: readonly number[] = []) {
+    const { season, advent, thaw, lit, at } = this.dress,
+      alike =
+        dress.season === season &&
+        dress.advent === advent &&
+        dress.thaw === thaw &&
+        dress.lit === lit
+    if (alike && dress.at === at) return
     this.dress = dress
+    for (const { worker } of this.helpers) send(worker, { dress })
+    if (alike) {
+      for (const [id, { key, building }] of this.halls)
+        if (changed.includes(building)) {
+          this.halls.delete(id)
+          this.asking.delete(key)
+        }
+      // The ground under them stays as it is.
+      return this.touch(
+        changed.flatMap((id) => this.placesOf(id)),
+        ['standing'],
+      )
+    }
     this.wanted = []
     this.dressed++
     this.halls.clear()
     this.asking.clear()
-    for (const { worker } of this.helpers) send(worker, { dress })
   }
 
   /** Trees were felled or have grown at these places, in units. */
@@ -105,9 +125,7 @@ export class Painter {
     const places: [x: number, y: number][] = []
     for (const id of new Set([...walls.keys(), ...this.walls.keys()])) {
       if (walls.get(id) === this.walls.get(id)) continue
-      const { x, y, w, h } = this.world.buildings[id]
-      for (let at = x; at < x + w + 8; at += 8)
-        places.push([at * M, (y + h) * M])
+      places.push(...this.placesOf(id))
     }
     this.walls = walls
     this.dressed++
@@ -118,12 +136,23 @@ export class Painter {
     this.touch(places)
   }
 
+  /** Places along the front of a building. */
+  private placesOf(id: number) {
+    const { x, y, w, h } = this.world.buildings[id],
+      places: [x: number, y: number][] = []
+    for (let at = x; at < x + w + 8; at += 8) places.push([at * M, (y + h) * M])
+    return places
+  }
+
   /** What is drawn of these places has to be drawn again. */
-  private touch(places: [x: number, y: number][]) {
+  private touch(
+    places: [x: number, y: number][],
+    layers: readonly Layer[] = ['ground', 'standing'],
+  ) {
     const touched = new Set<string>()
     for (const [x, y] of places)
       for (const coarse of [1, 2, 4, 8, 16])
-        for (const layer of ['ground', 'standing'] as const) {
+        for (const layer of layers) {
           const span = spanOf(coarse),
             top = y - (layer === 'ground' ? ASIDE : TALL)
           for (let v = Math.floor(top / span); v * span <= y + ASIDE; v++)
@@ -141,14 +170,13 @@ export class Painter {
   /** What tells a piece as it looks now from all others. */
   name(piece: Piece) {
     const place = placeOf(piece),
-      { season, advent, thaw, lit, schoolShut } = this.dress
+      { season, advent, thaw, lit } = this.dress
     return [
       place,
       season,
       advent,
       piece.layer === 'ground' && thaw,
       piece.layer === 'standing' && lit,
-      piece.layer === 'standing' && !!schoolShut,
       this.changes.get(place) ?? 0,
     ].join()
   }
@@ -188,21 +216,21 @@ export class Painter {
   building(i: number, coarse: number): boolean {
     const [helper] = this.helpers,
       { map } = this,
-      { season, advent, lit, schoolShut = false } = this.dress
+      { season, advent, lit, at } = this.dress
     // For a moment the map may look different from what the workers know.
     if (
       !helper ||
       map.season !== season ||
       map.advent !== advent ||
       map.litWindows !== lit ||
-      map.schoolShut !== schoolShut
+      map.litWhen !== at
     )
       return false
     const key = `${i},${coarse}`
     if (this.asking.has(key)) return true
     const id = this.last++
     this.asking.add(key)
-    this.halls.set(id, { key, coarse, dressed: this.dressed })
+    this.halls.set(id, { key, building: i, coarse, dressed: this.dressed })
     send(helper.worker, { id, building: i, coarse })
     return true
   }

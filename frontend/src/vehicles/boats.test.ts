@@ -28,10 +28,10 @@ const SHORE = 1000
 /** Land in the west and the lake in the east of x = 1000. */
 function coast(...vehicles: Vehicle[]) {
   const map = {
-      furnished: () => false,
       blocked: (x: number) => x > SHORE,
       openWater: (x: number) => x > SHORE + 4,
       edge: () => 9,
+      tabled: () => false,
       ice: () => false,
     } as unknown as GameMap,
     world = { things: [], buildings: [] } as unknown as World,
@@ -249,10 +249,10 @@ test('others see a boat that is launched and then steered away', () => {
 function lake() {
   const shore = 1000 * 8,
     map = {
-      furnished: () => false,
       blocked: (_: number, y: number) => y > shore,
       openWater: (_: number, y: number) => y > shore + 4,
       edge: () => 9,
+      tabled: () => false,
       ice: () => false,
     } as unknown as GameMap,
     world = {

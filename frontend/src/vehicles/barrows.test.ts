@@ -47,8 +47,8 @@ function meadow(season: SeasonName = 'sommer') {
     } as unknown as World,
     map = {
       world,
-      furnished: () => false,
       blocked: () => false,
+      tabled: () => false,
       ice: () => false,
       onRails: () => false,
       water: () => 99,
