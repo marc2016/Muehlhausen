@@ -641,7 +641,7 @@ function pets(map: GameMap): Home[] {
 function frogs(map: GameMap): Home[] {
   const homes: Home[] = []
   for (let v = 0; v < map.H / 3; v++)
-    for (let u = 0; u < map.W / 3; u++) {
+    for (let u = Math.floor(map.left / 3); u < map.right / 3; u++) {
       if (hash(u, v, 94) > 0.08) continue
       const home = {
         x: (u + hash(u, v, 95)) * 3 * M,
@@ -682,16 +682,16 @@ function families(map: GameMap, herds: Home[]): Home[] {
       return false
     },
     open = ({ x, y }: Point) =>
-      x > 0 &&
+      x > map.left * M &&
       y > 0 &&
-      x < map.W * M &&
+      x < map.right * M &&
       y < map.H * M &&
       map.edge(0, x, y) > 10 &&
       map.edge(1, x, y) > 25 &&
       room(map, x, y, 10)
   let cover: string
   for (let v = 40; v < map.H - 40; v += 8)
-    for (let u = 40; u < map.W - 40; u += 8) {
+    for (let u = map.left + 40; u < map.right - 40; u += 8) {
       const x = u * M,
         y = v * M
       if (

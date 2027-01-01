@@ -88,7 +88,7 @@ export function overview(map: GameMap) {
   }
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
-      const u = (x + 0.5) * SCALE * M,
+      const u = ((x + 0.5) * SCALE + map.left) * M,
         v = (y + 0.5) * SCALE * M
       const relief = map.relief(u, v),
         // Snow is nearly white already, so only the shade shows on it.
@@ -121,15 +121,15 @@ export function overview(map: GameMap) {
       for (let k = 0; k <= n; k++)
         for (let d = 0; d < wide; d++)
           paint(
-            Math.floor((ax + ((bx - ax) * k) / n) / SCALE),
+            Math.floor((ax - map.left + ((bx - ax) * k) / n) / SCALE),
             Math.floor((ay + ((by - ay) * k) / n) / SCALE) + d - (wide >> 1),
             colour,
           )
     }
   for (const b of world.buildings) {
-    const x0 = Math.round(b.x / SCALE),
+    const x0 = Math.round((b.x - map.left) / SCALE),
       y0 = Math.round(b.y / SCALE),
-      x1 = Math.max(x0 + 1, Math.round((b.x + b.w) / SCALE)),
+      x1 = Math.max(x0 + 1, Math.round((b.x - map.left + b.w) / SCALE)),
       y1 = Math.max(y0 + 1, Math.round((b.y + b.h) / SCALE))
     for (let y = y0; y < y1; y++)
       for (let x = x0; x < x1; x++) paint(x, y, roof)
@@ -197,7 +197,7 @@ function tent(c: CanvasRenderingContext2D, x: number, y: number) {
   c.fillRect(x, y - 1, 1, 2)
 }
 
-/** A part of the overview, in its pixels. */
+/** A part of the overview, in its pixels; these count from the origin of the map. */
 interface View {
   left: number
   top: number
@@ -380,10 +380,12 @@ export class MiniMap {
     // Setting the size makes a new picture, even if it stays the same.
     if (canvas.width !== w) canvas.width = w
     if (canvas.height !== h) canvas.height = h
-    const left = begin(u, w, whole.width),
+    // The picture begins left of the origin of the map.
+    const before = map.left / SCALE,
+      left = before + begin(u - before, w, whole.width),
       top = begin(v, h, whole.height),
       c = canvas.getContext('2d')!
-    c.drawImage(whole, -left, -top)
+    c.drawImage(whole, before - left, -top)
     drawSigns(c, shows, { left, top, w, h, corner: CORNER })
     mark(c, u - left, v - top)
   }

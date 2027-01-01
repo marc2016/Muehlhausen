@@ -15,7 +15,7 @@ function arrival() {
   const trains = new Trains({ world } as GameMap)
   for (let s = 240_000; ; s += 0.5) {
     trains.update(s, null)
-    if (trains.boards(PLATFORM)?.loops) return s * 1000
+    if (trains.boards(PLATFORM)?.to === 'Mühlhausen Nord') return s * 1000
   }
 }
 

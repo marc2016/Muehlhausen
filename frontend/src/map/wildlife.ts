@@ -442,7 +442,7 @@ function scatter(
 ): Home[] {
   const homes: Home[] = []
   for (let v = 0; v < map.H / size; v++)
-    for (let u = 0; u < map.W / size; u++) {
+    for (let u = Math.floor(map.left / size); u < map.right / size; u++) {
       if (hash(u, v, seed) > share) continue
       const home = settle(
         {

@@ -1773,13 +1773,19 @@ export class MapScene extends Scene {
       return
     }
     const { x, y } = trains.ride(trip),
-      { name, open } = trains.stop(trip),
+      { name, open, last } = trains.stop(trip),
       next = `${name},${open}`
     Object.assign(man, { x, y })
     Object.assign(trip, { x, y })
     if (next === trip.next) return
     trip.next = next
     sound.effect('carDoor', 0.8)
+    // Behind its last station the train leaves the map.
+    if (open && last) {
+      this.alight()
+      if (!this.trip)
+        return this.play.say(`Bahnhof ${name}. Hier endet deine Fahrt.`)
+    }
     this.play.say(
       open
         ? `Bahnhof ${name}. Hier kannst du aussteigen.`
@@ -1794,7 +1800,7 @@ export class MapScene extends Scene {
     if (!seat) return
     if (this.horses.leading)
       return this.play.say('Das Pferd kann nicht mit in den Zug.')
-    if (!seat.loops)
+    if (!seat.to)
       return this.play.say(
         `Dieser Zug fährt aus dem Dorf hinaus. ${this.nextLoop(trains.at(man)!)}`,
       )
@@ -1834,11 +1840,11 @@ export class MapScene extends Scene {
     this.hud!.help(this.help())
   }
 
-  /** Says when the next train of the loop leaves a station. */
+  /** Says when the next train that takes people along leaves a station. */
   private nextLoop(name: string) {
     const next = this.trains.departures(name).find(({ to }) => to)
     return next
-      ? `Die Rundbahn nach ${next.to} fährt in ${minutes(next.seconds)} Minuten ab.`
+      ? `Der Zug nach ${next.to} fährt in ${minutes(next.seconds)} Minuten ab.`
       : ''
   }
 
@@ -2097,7 +2103,11 @@ export class MapScene extends Scene {
       Math.min(0.1, delta / 1000),
       this.cameras.main.zoom * PX,
       this.view,
-      { w: this.map.W * M, h: this.map.H * M },
+      {
+        left: this.map.left * M,
+        right: this.map.right * M,
+        h: this.map.H * M,
+      },
     )
     return this.look && [0, 0]
   }
@@ -4320,17 +4330,18 @@ export class MapScene extends Scene {
   private follow() {
     const { map, spot, view } = this,
       { gaze } = this.gear,
-      at = (middle: number, seen: number, all: number) => {
-        const inside = (from: number) => Math.max(0, Math.min(all - seen, from))
+      at = (middle: number, seen: number, least: number, most: number) => {
+        const inside = (from: number) =>
+          Math.max(least, Math.min(most - seen, from))
         // The vehicle moves by whole pixels, and the view has to keep to it.
         return this.gliding
           ? inside(this.snap(middle) / PX - seen / 2)
           : this.snap(inside(middle - seen / 2)) / PX
       }
-    view.x = at(spot.x + gaze.x, view.w, map.W * M)
+    view.x = at(spot.x + gaze.x, view.w, map.left * M, map.right * M)
     // The sleigh flies so high that signs at the top of a phone would hide it.
     const high = !this.look && this.eve.flying ? this.fleet.sleigh!.high! : 0
-    view.y = at(spot.y - RISE - high * 0.8 + gaze.y, view.h, map.H * M)
+    view.y = at(spot.y - RISE - high * 0.8 + gaze.y, view.h, 0, map.H * M)
     this.cameras.main.setScroll(view.x * PX, view.y * PX)
   }
 
@@ -4494,7 +4505,12 @@ export class MapScene extends Scene {
     for (const v of fleet.vehicles) {
       const kind = rideKind(v.kind)
       // Cars that nobody needs now wait outside the map.
-      if (kind && v !== fleet.ridden && v.x > 0 && v.x < map.W * M)
+      if (
+        kind &&
+        v !== fleet.ridden &&
+        v.x > map.left * M &&
+        v.x < map.right * M
+      )
         rides.push({ id: v, kind, x: v.x, y: v.y })
     }
     for (const d of post.out)
@@ -4721,7 +4737,8 @@ export class MapScene extends Scene {
   private drawGround(delta: number) {
     const { view, map, painter, laid, coarse, drift, wide } = this,
       span = spanOf(coarse),
-      columns = Math.ceil((map.W * M) / span),
+      first = Math.floor((map.left * M) / span),
+      columns = Math.ceil((map.right * M) / span),
       rows = Math.ceil((map.H * M) / span),
       layers: Layer[] = coarse < WIDE ? ['ground'] : ['ground', 'standing'],
       middle = { x: view.x + view.w / 2, y: view.y + view.h / 2 },
@@ -4749,7 +4766,7 @@ export class MapScene extends Scene {
         v++
       )
         for (
-          let u = Math.max(0, Math.floor(x / span));
+          let u = Math.max(first, Math.floor(x / span));
           u < Math.min(columns, Math.ceil((x + w) / span));
           u++
         )
@@ -5027,7 +5044,12 @@ export class MapScene extends Scene {
   /** Seen for a moment where a wide view is not drawn yet. */
   private showOverview() {
     const canvas = this.map.overview()
-    this.overview = this.show(canvas, 0, 0, this.store.take(canvas))
+    this.overview = this.show(
+      canvas,
+      this.map.left * M,
+      0,
+      this.store.take(canvas),
+    )
     this.overview.image.setDepth(-3)
   }
 

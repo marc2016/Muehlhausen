@@ -14,10 +14,14 @@ frontend/public/map/ and is the same on every run:
 """
 
 import heapq
+import importlib.util
 import json
 import math
+import multiprocessing
 import random
+import sys
 from collections import Counter, deque
+from concurrent.futures import ProcessPoolExecutor
 from functools import lru_cache
 from pathlib import Path
 
@@ -28,9 +32,11 @@ from shapely import affinity
 from shapely.geometry import LineString, Point, shape
 from shapely.ops import substring, unary_union
 
-from area import HEIGHT, OLD_EAST, VILLAGE, WIDTH, to_tiles
+import area_west as west
+from area import HEIGHT, HOME, OLD_EAST, SOURCE, VILLAGE, WIDTH, to_tiles
 from avenues import line_up
 from closures import close
+from join import join
 from loop import clear, gates_of, lay, uncover
 from signs import off_the_street
 
@@ -70,7 +76,7 @@ EDGE = VILLAGE - 60  # South of this, factories stand on asphalt and lawn instea
 WALK = 1.9  # width of the pavement
 LOW = 50  # metres above the sea, the zero of source/height.png
 # Hills with a name, and about where they are. The Mühlhauser Berg rises east of the street of that name.
-HILLS = [("Mühlhauser Berg", 1250, 680)]
+HILLS = [("Mühlhauser Berg", 1250, 680)] if HOME else []
 SHOP = (658.7, 592.9)  # Bruchstraße 1, where the village shop is
 PIZZERIA = (341, 919)  # the grey house at the Denkmal, where the owner wants the pizzeria
 BREWERY = (721.5, 625.5)  # the timbered barn near the spring at the Mühlbach
@@ -79,17 +85,20 @@ SHOP_PATH = [(663, 607.5), (668.5, 609), (673.5, 606), (673.5, 594.5)]  # around
 TRAFFIC_SIGNS = ("give_way", "priority", "zone30", "living_street", "crossing", "parking_sign")
 # Turning circles as the aerial images show them: the middle, the radius of the middle of the lane
 # and the ends of the loop in the data that they replace. The island is what the lane leaves free.
-CIRCLES = [((874.4, 1356.0), 7.6, (861.6, 1364.1), (875.8, 1348.7))]
+CIRCLES = [((874.4, 1356.0), 7.6, (861.6, 1364.1), (875.8, 1348.7))] if HOME else []
 STREAM = {"stream": 1.3, "ditch": 0.8, "drain": 0.8}
 
 
 def load(kind):
-    data = json.loads((HERE / "source" / f"{kind}.geojson").read_text())
+    data = json.loads((HERE / SOURCE / f"{kind}.geojson").read_text())
     out = [(shapely.transform(shape(f["geometry"]), to_tiles), f["properties"]) for f in data["features"]]
     if kind == "water":  # A pipe takes the water through the dam.
         out = [(g if polygons(g) else longest(g.difference(pipe())), p) for g, p in out]
         out = [(g, p) for g, p in out if not g.is_empty]
-    return with_east(kind, out)
+    if HOME:
+        return with_east(kind, out)
+    # This lane runs along the very rim of the map and leaves it again at once.
+    return [(g, p) for g, p in out if p.get("name") != "Borgmühl"]
 
 
 @lru_cache
@@ -185,7 +194,7 @@ def pipe():
 @lru_cache
 def dam():
     """The dam that holds back floods in the Bimbergtal."""
-    return next(g for g, p in load("infrastructure") if p["class"] == "dam")
+    return next((g for g, p in load("infrastructure") if p["class"] == "dam"), shapely.Polygon())
 
 
 @lru_cache
@@ -283,7 +292,7 @@ def loose_ends():
                     continue
                 q = line.interpolate(abs(at - 3))
                 d = q.distance(end) or 1
-                kind = "spring" if not at and roads.distance(end) > 8 and dam().distance(end) > 1 else "culvert"
+                kind = "spring" if not at and roads.distance(end) > 8 and not dam().distance(end) <= 1 else "culvert"
                 out.append([kind, end.x, end.y, (q.x - end.x) / d, (q.y - end.y) / d])
     return out
 
@@ -355,13 +364,13 @@ def seeded(*key):
 
 def aerial_facts():
     """What was read from the aerial images, see read_aerial.py."""
-    return {**json.loads((HERE / "source" / "aerial.json").read_text()), **json.loads((HERE / "source" / "aerial_by_eye.json").read_text())}
+    return {**json.loads((HERE / SOURCE / "aerial.json").read_text()), **json.loads((HERE / SOURCE / "aerial_by_eye.json").read_text())}
 
 
 def sow(ground, names, step):
     """Put the crops of the aerial images on the farmland; `step` is pixels per metre."""
     crops = np.zeros((HEIGHT, WIDTH), np.uint8)
-    crops[:, :OLD_EAST] = np.array(Image.open(HERE / "source" / "fields.png").resize((OLD_EAST, HEIGHT), Image.NEAREST))
+    crops[:, :OLD_EAST] = np.array(Image.open(HERE / SOURCE / "fields.png").resize((OLD_EAST, HEIGHT), Image.NEAREST))
     for geometry, p in load("land_use"):
         if p["class"] == "farmland":  # Specks and strips along the edge belong to what the field grows.
             field = raster(geometry)
@@ -601,8 +610,9 @@ def land_cover(rails):
     sow(land, LAND, 2)
     for g, _ in rails:
         land[fine(g.buffer(3.2))] = LAND.index("grass")
-    land[fine(shapely.Polygon(farm()["concrete"]))] = LAND.index("concrete")
-    land[fine(shapely.Polygon(farm()["garden"]))] = LAND.index("grass")
+    if HOME:
+        land[fine(shapely.Polygon(farm()["concrete"]))] = LAND.index("concrete")
+        land[fine(shapely.Polygon(farm()["garden"]))] = LAND.index("grass")
     return land
 
 
@@ -614,6 +624,8 @@ def farm():
 @lru_cache
 def valley():
     """What was drawn by hand in the Bimbergtal."""
+    if not HOME:
+        return {"fences": [], "sand": [], "concrete": []}
     return json.loads((HERE / "source" / "bimberg.json").read_text())
 
 
@@ -696,7 +708,7 @@ def describe_buildings(placed, ground):
     """
     out, places = [], []
     seen = aerial_facts()
-    estate = next(g for g, p in load("land_use") if p.get("name") == "Gut Bimberg")
+    estate = next((g for g, p in load("land_use") if p.get("name") == "Gut Bimberg"), shapely.Polygon())
     stables = {p["osm"] for g, p in load("building") if estate.contains(g.centroid)}
     for x, y, mask, p in placed:
         osm = p["osm"].split("@")[0]
@@ -1071,7 +1083,7 @@ def off_road(barriers, ground):
     for kind, line in barriers:
         run = line[:1]
         for a, b in zip(line, line[1:]):
-            if any(road[int(a[1] + (b[1] - a[1]) * t), int(a[0] + (b[0] - a[0]) * t)] for t in np.linspace(0, 1, 9)):
+            if any(road[min(HEIGHT - 1, int(a[1] + (b[1] - a[1]) * t)), min(WIDTH - 1, int(a[0] + (b[0] - a[0]) * t))] for t in np.linspace(0, 1, 9)):
                 out.append([kind, run])
                 run = [b]
             else:
@@ -1351,12 +1363,12 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
                     if not (30 < q.x < WIDTH - 30 and 30 < q.y < HEIGHT - 30):
                         continue
                     now = bool(village[int(q.y), int(q.x)])
-                    if inside is not None and now != inside and 320 < q.x < OLD_EAST - 30 and \
+                    if inside is not None and now != inside and (320 if HOME else 30) < q.x < OLD_EAST - 30 and \
                             all(math.dist((q.x, q.y), t[1:3]) > 120 for t in things if t[0] == "place_sign"):
                         n = line.interpolate(at + 1)
                         d = q.distance(n) or 1
                         if spot := beside(q.x, q.y, (n.x - q.x) / d, (n.y - q.y) / d, 9.5):
-                            things.append(["place_sign", round(spot[0], 2), round(spot[1], 2)])
+                            things.append(["place_sign", round(spot[0], 2), round(spot[1], 2), *([] if HOME else ["Uelzen"])])
                             blocked[int(spot[1]) - 1:int(spot[1]) + 1, int(spot[0]) - 3:int(spot[0]) + 4] = True
                     inside = now
 
@@ -1448,7 +1460,7 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
     # The valley was added later. It has its own luck, and what belongs to a house of the village
     # stays north of the old edge, so that nothing in the village moves.
     # The same goes for the east.
-    luck_of = [random.Random(7), random.Random(170), random.Random(277)]
+    luck_of = [random.Random(7 if HOME else 464), random.Random(170), random.Random(277)]
     for x, y, needles in seen["trees"]:
         rng = luck_of[y >= VILLAGE]
         if ground[min(HEIGHT - 1, y), min(WIDTH - 1, x)] != G["forest"]:
@@ -1517,7 +1529,7 @@ def plant(ground, taken, roads, rails, paths, driven, buildings, barriers, light
             if luck < 0.05:
                 put("bush", px, py)
     near_water = neighbours(ground == G["water"]) > 0
-    luck_of = random.Random(30), random.Random(278)
+    luck_of = random.Random(30 if HOME else 465), random.Random(278)
     brook = raster(unary_union([line for line, half in streams() if half > 1.5]).buffer(5))
     mooring = unary_union([box_of(*q).buffer(10) for q in (east()["slipway"], *east()["jetties"])]
                           + [shapely.box(x0, 0, x1, 1700) for x0, x1, _ in [east()["beach"]]])
@@ -1676,6 +1688,8 @@ def reachable(ground, taken, roads):
 
 def rail_bridges(roads, rails):
     """Where the railway runs over a street instead of crossing it on the level."""
+    if not HOME:  # In Uelzen every street crosses the railway on the level.
+        return []
     xs = [q.x for rail, p in rails if any("is_bridge" in f["values"] for f in p.get("rail_flags", []))
           for road, r in roads if r["class"] == "tertiary" and road.intersects(rail)
           for q in getattr(road.intersection(rail), "geoms", [road.intersection(rail)])]
@@ -1808,8 +1822,9 @@ def signs(roads, zebras, lights, beside, clear):
 
 def write_heights():
     """height.png: one pixel for four metres, red are metres above LOW and green 1/256 of them."""
-    raw = np.array(Image.open(HERE / "source" / "height.png")).astype(np.float32) / 256
-    w, h = WIDTH // 4 + 1, HEIGHT // 4 + 1
+    raw = np.hstack([np.array(Image.open(HERE / name / "height.png"))[:, :cut]
+                     for name, cut in ((west.SOURCE, west.GROWN // 16), (SOURCE, None))]).astype(np.float32) / 256
+    w, h = (west.GROWN + WIDTH) // 4 + 1, HEIGHT // 4 + 1
     fine = np.array(Image.fromarray(raw).resize((w, h), Image.BICUBIC, box=(0.375, 0.375, 0.375 + w / 4, 0.375 + h / 4)))
     # Soft passes hide the steps of the coarse data.
     for _ in range(12):
@@ -1821,10 +1836,10 @@ def write_heights():
         for i in range(x0, x1 + 2):
             at = Point(i * 4, j * 4)
             if dam().contains(at):
-                fine[j, i] += min(7, dam().exterior.distance(at) * 0.42)
+                fine[j, i + west.GROWN // 4] += min(7, dam().exterior.distance(at) * 0.42)
     # A lake is level, and so is the ground of a building site; around them the slope is made up for.
     v, u = np.mgrid[0:h, 0:w] * 4.0
-    spots = shapely.points(u.ravel(), v.ravel())
+    spots = shapely.points(u.ravel() - west.GROWN, v.ravel())
     for area, room in ((shapely.Polygon(east()["lake"]).buffer(12), 130),):
         far = shapely.distance(area, spots).reshape(h, w)
         level = float(np.median(fine[(far > 0) & (far < 6)]))
@@ -1985,13 +2000,30 @@ def stork_nest(ground, taken, things, barriers, start):
             return
 
 
-STATIONS = ("station", "station_north")
+STATIONS = ("station", "station_north") if HOME else ("station_uelzen",)
 
 
 @lru_cache
 def station(name="station"):
-    """A station that was drawn by hand: the one at the level crossing, or the one in the north."""
-    return json.loads((HERE / "source" / f"{name}.json").read_text())
+    """A station that was drawn by hand: the one at the level crossing, the one in the north or the one in Uelzen."""
+    plan = json.loads((HERE / "source" / f"{name}.json").read_text())
+    return plan if HOME else moved(plan, west.GROWN)
+
+
+def moved(plan, by):
+    """The plan of a station, which is drawn in metres on the whole map, for a part with another origin."""
+    for p in plan["platforms"]:
+        p["from"], p["to"] = p["from"] + by, p["to"] + by
+    plan["building"]["x"] += by
+    plan["place"]["x"] += by
+    for name in ("square", "road"):
+        plan[name][0::2] = [x + by for x in plan[name][0::2]]
+    for gate in plan["gates"]:
+        gate[0], gate[4] = gate[0] + by, gate[4] + by
+    plan["ways"] = [[[x + by, y] for x, y in way] for way in plan.get("ways", [])]
+    for t in plan["things"]:
+        t[1] += by
+    return plan
 
 
 def platforms(plan, tracks):
@@ -2074,7 +2106,35 @@ def pillars():
     return out
 
 
-def build():
+def furnish_home(ground, taken, buildings, barriers, places, things, car):
+    """What there is only in Mühlhausen and around it: returns the start, the Christmas tree, slabs and the animals."""
+    # On foot the game starts on the pavement beside the place where a car would start.
+    free = (ground == G["sidewalk"]) & ~taken
+    start = min(((int(x), int(y)) for y, x in zip(*np.nonzero(free[car[1] - 30:car[1] + 30, car[0] - 30:car[0] + 30]))
+                 for x, y in [(x + car[0] - 30, y + car[1] - 30)] if all(math.dist((x, y), t[1:3]) > 5 for t in things)),
+                key=lambda c: math.dist(c, car))
+
+    slabs = open_shop(buildings, things)
+    open_brewery(buildings, things)
+    open_pizzeria(buildings, things)
+    open_pub(buildings, things)
+    lookouts(ground, taken, things, on_foot(start, taken, barriers))
+    tree = tree_place(ground, taken, things, barriers, buildings, start)
+    stork_nest(ground, taken, things, barriers, start)
+    animals = rebuild_farm(buildings, things, taken)
+    animals += furnish_valley(buildings, things)
+    furnish_east(barriers, places, things)
+    buildings.sort(key=lambda b: b["x"] >= OLD_EAST)
+    return start, tree, slabs, animals
+
+
+def branch(tracks):
+    """Which tracks belong to the line from Unna to Hamm, which passes Uelzen: the two that run from south-west to north-east."""
+    return [i for i, t in enumerate(tracks) if abs(t[0][0] - t[-1][0]) > 700 and min(t[0][1], t[-1][1]) < 0]
+
+
+def build_part():
+    """One part of the map, complete with everything that stands on it."""
     ground, village, streets, roads, rails = build_ground()
     placed, taken, dropped = place_buildings(ground)
     buildings, places = describe_buildings(placed, ground)
@@ -2109,23 +2169,11 @@ def build():
     slabs = np.minimum(pavement, edge_field(kinds["slabs"]))
     things = plant(ground, taken, roads, rails, paths, driven, buildings, barriers, lights, zebras, village, np.dstack([edges, slabs]), gardens)
     seen, fits, car = reachable(ground, taken, roads)
-    # On foot the game starts on the pavement beside the place where a car would start.
-    free = (ground == G["sidewalk"]) & ~taken
-    start = min(((int(x), int(y)) for y, x in zip(*np.nonzero(free[car[1] - 30:car[1] + 30, car[0] - 30:car[0] + 30]))
-                 for x, y in [(x + car[0] - 30, y + car[1] - 30)] if all(math.dist((x, y), t[1:3]) > 5 for t in things)),
-                key=lambda c: math.dist(c, car))
-
-    slabs = np.minimum(slabs, edge_field(open_shop(buildings, things)))
-    open_brewery(buildings, things)
-    open_pizzeria(buildings, things)
-    open_pub(buildings, things)
-    lookouts(ground, taken, things, on_foot(start, taken, barriers))
-    tree = tree_place(ground, taken, things, barriers, buildings, start)
-    stork_nest(ground, taken, things, barriers, start)
-    animals = rebuild_farm(buildings, things, taken)
-    animals += furnish_valley(buildings, things)
-    furnish_east(barriers, places, things)
-    buildings.sort(key=lambda b: b["x"] >= OLD_EAST)
+    start = tree = None
+    animals = []
+    if HOME:
+        start, tree, more, animals = furnish_home(ground, taken, buildings, barriers, places, things, car)
+        slabs = np.minimum(slabs, edge_field(more))
 
     frame = shapely.box(-20, -20, WIDTH + 20, HEIGHT + 20)
     names, main, through = {}, [], []
@@ -2139,15 +2187,24 @@ def build():
                 through.append(points(line))
     tracks = [points(line) for g, _ in rails for line in getattr(g.intersection(frame), "geoms", [g.intersection(frame)])]
     tracks = sorted(tracks, key=lambda t: abs(t[0][0] - t[-1][0]) < WIDTH)  # through tracks first
-    new, loop = lay(tracks[0])
-    clear(new, things, barriers)
-    tracks.insert(2, new)
+    new = loop = None
+    if HOME:
+        new, loop = lay(tracks[0])
+        clear(new, things, barriers)
+        tracks.insert(2, new)
     decks = [d for name in STATIONS for d in open_station(station(name), tracks, edges, slabs, buildings, barriers, places, things)]
     gullies, covers = drains(roads), manholes(roads, zebras, rails)
-    clear(new, [], [], gullies, covers)
-    gates = [g for name in STATIONS for g in station(name)["gates"]] + gates_of(new, [(g, ROADS[p["class"]][1]) for g, p in roads if surface_of(p) == "asphalt"])
+    gates = [g for name in STATIONS for g in station(name)["gates"]]
+    if HOME:
+        clear(new, [], [], gullies, covers)
+        gates += gates_of(new, [(g, ROADS[p["class"]][1]) for g, p in roads if surface_of(p) == "asphalt"])
+        rails.append((LineString(new), {"subtype": "rail"}))
+    else:
+        one, other = (LineString(tracks[i]) for i in branch(tracks))
+        spots = [one.interpolate(d) for d in range(0, int(one.length), 5)]
+        middle = [((q.x + o.x) / 2, (q.y + o.y) / 2) for q in spots for o in [other.interpolate(other.project(q))]]
+        gates += gates_of(middle, [(g, ROADS[p["class"]][1]) for g, p in roads if surface_of(p) == "asphalt"], 2.1)
     uncover(gates, things)
-    rails.append((LineString(new), {"subtype": "rail"}))
     solid = shapely.STRtree([shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]).buffer(1) for b in buildings]
                             + [LineString(line).buffer(0.8) for _, line in barriers] + [LineString(t).buffer(7) for t in tracks]
                             + [shapely.box(min(d[0], d[2]), min(d[1], d[3]), max(d[0], d[2]), max(d[1], d[3])).buffer(9) for d in decks]
@@ -2159,38 +2216,64 @@ def build():
             return False
         return (edges[int(y), int(x)] > 128 + 10).all() and slabs[int(y), int(x)] > 128 + 6 and not len(solid.query(Point(x, y), "intersects"))
 
-    edged = line_up(roads, lambda name: max(ROADS[p["class"]][1] for _, p in roads if p.get("name") == name and p["class"] == "tertiary"), free, things)
-    closures, works, guards = close(edges, slabs, roads, things, barriers, gullies, covers)
-    closures.append(east()["closure"])
-    works = sorted(works + east()["works"], key=lambda t: (t[2], t[1]))
-    guards += east()["guards"]
+    edged = [] if not HOME else line_up(roads, lambda name: max(ROADS[p["class"]][1] for _, p in roads if p.get("name") == name and p["class"] == "tertiary"), free, things)
+    closures, works, guards = close(edges, slabs, roads, things, barriers, gullies, covers, seam="W" if HOME else "E")
+    if HOME:
+        closures.append(east()["closure"])
+        works = sorted(works + east()["works"], key=lambda t: (t[2], t[1]))
+        guards += east()["guards"]
     # Last of all, so that nothing but the signs moves.
     doors = [(b["x"] + d, b["y"] + b["h"]) for b in buildings for d in doors_of(b)]
     lost = off_the_street(edges, np.isin(ground, list(ROAD)), taken, tracks, buildings, barriers, things, works, doors)
     works.sort(key=lambda t: (t[2], t[1]))
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
-        "start": {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "loop": loop, "railBridges": bridges, "platforms": decks, "gates": gates,
+        "start": start and {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "loop": loop, "railBridges": bridges, "platforms": decks, "gates": gates,
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
-        "mainRoads": main, "throughRoads": through, "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]],
-        "jetties": east()["jetties"], "slipways": [east()["slipway"]], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things, "animals": animals,
+        "mainRoads": main, "throughRoads": through, "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]] if HOME else [],
+        "jetties": east()["jetties"] if HOME else [], "slipways": [east()["slipway"]] if HOME else [], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things, "animals": animals,
         "closures": closures, "works": works, "guards": guards,
     }
-    OUT.mkdir(parents=True, exist_ok=True)
-    write_heights()
-    Image.fromarray(land_cover(rails)).save(OUT / "land.png", optimize=True)
-    Image.fromarray(edges).save(OUT / "edges.png", optimize=True)
-    Image.fromarray(slabs).save(OUT / "walks.png", optimize=True)
-    rows = [f"{json.dumps(k)}:" + ("[\n" + ",\n".join(json.dumps(e, ensure_ascii=False, separators=(",", ":")) for e in v) + "\n]"
-            if isinstance(v, list) and k != "land" else json.dumps(v, ensure_ascii=False, separators=(",", ":"))) for k, v in world.items()]
-    (OUT / "world.json").write_text("{\n" + ",\n".join(rows) + "\n}\n")
     report = {"buildings": len(placed), "without room": dropped, "parts": Counter(b["form"] for b in buildings),
               "things": Counter(t[0] for t in things), "barriers": Counter(b[0] for b in barriers), "zebras": len(zebras), "streets": len(names), "start": start, "signs on a street": lost,
               "rail bridges": world["railBridges"], "reachable by car": round(float(seen.sum() / fits.sum()), 4)}
-    return {"ground": ground, "taken": taken, "edges": edges, "world": world, "gardens": gardens, "seen": seen, "report": report}
+    return {"ground": ground, "taken": taken, "edges": edges, "slabs": slabs, "land": land_cover(rails), "world": world, "gardens": gardens, "seen": seen, "report": report}
+
+
+def build_west():
+    """The part in the west. It is built by a second copy of this file, which takes its area from area_west.py."""
+    sys.modules["area"] = west
+    spec = importlib.util.spec_from_file_location("build_map_west", __file__)
+    copy = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(copy)
+    return copy.build_part()
+
+
+def build():
+    """Both parts, each built on its own and at the same time, and then joined and written."""
+    with ProcessPoolExecutor(1, multiprocessing.get_context("spawn")) as pool:
+        later = pool.submit(build_west)
+        home = build_part()
+        beyond = later.result()
+    whole = join(beyond, home, west.GROWN)
+    world = whole["world"]
+    world["branch"] = [i for i in branch(world["rails"]) if min(x for x, _ in world["rails"][i]) < -west.GROWN]
+    # Firms are no places that somebody looks for; the middle of the village is.
+    world["places"] = [p for p in world["places"] if p["x"] >= 0 or p["name"].startswith("Bahnhof")] + [{"name": "Ortsmitte Uelzen", "x": -177, "y": 904}]
+    OUT.mkdir(parents=True, exist_ok=True)
+    write_heights()
+    Image.fromarray(whole["land"]).save(OUT / "land.png", optimize=True)
+    Image.fromarray(whole["edges"]).save(OUT / "edges.png", optimize=True)
+    Image.fromarray(whole["slabs"]).save(OUT / "walks.png", optimize=True)
+    rows = [f"{json.dumps(k)}:" + ("[\n" + ",\n".join(json.dumps(e, ensure_ascii=False, separators=(",", ":")) for e in v) + "\n]"
+            if isinstance(v, list) and k != "land" else json.dumps(v, ensure_ascii=False, separators=(",", ":"))) for k, v in world.items()]
+    (OUT / "world.json").write_text("{\n" + ",\n".join(rows) + "\n}\n")
+    return {**home, "west": beyond, "whole": whole}
 
 
 if __name__ == "__main__":
-    for key, value in build()["report"].items():
-        print(f"{key}: {dict(value) if isinstance(value, Counter) else value}")
+    built = build()
+    for part in (built, built["west"]):
+        for key, value in part["report"].items():
+            print(f"{key}: {dict(value) if isinstance(value, Counter) else value}")

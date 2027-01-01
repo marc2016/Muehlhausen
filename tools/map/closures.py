@@ -51,7 +51,7 @@ def trace(field, side, start):
 
 
 def ways(edges, roads):
-    """Every way that leaves the map, as [kind, the places along its middle from the rim on]."""
+    """Every way that leaves the map, as [side, kind, the places along its middle from the rim on]."""
     found, height, width = [], *edges.shape[:2]
     for side in "NWES":
         for channel in (1, 2):
@@ -70,28 +70,31 @@ def ways(edges, roads):
         turns = TURNS.get(sort, ("boards",))
         if key in WAYS:
             kind = WAYS[key]
-        elif any(math.dist(line[0][1:3], other[0][1:3]) < CLOSE for _, other in out):
+        elif any(math.dist(line[0][1:3], other[0][1:3]) < CLOSE for *_, other in out):
             kind = "boards"
         else:
             kind = turns[count.get(turns, 0) % len(turns)]
             count[turns] = count.get(turns, 0) + 1
         if kind:
-            out.append((kind, line))
+            out.append((key[0], kind, line))
     return out
 
 
 TALL = ("tree", "spruce", "willow", "pollard", "ivy_tree", "blossom", "thuja")
 
 
-def close(edges, slabs, roads, things, barriers, drains, manholes):
+def close(edges, slabs, roads, things, barriers, drains, manholes, seam):
     """Closes the ways: returns `closures`, `works` and `guards` for world.json.
 
     Changes the ground and the lists that it is given: at building sites the street is dug up.
+    At the side `seam` the map goes on, so the ways stay open there.
     """
     closures, works, guards = [], [], []
     height, width = edges.shape[:2]
-    for number, (kind, line) in enumerate(ways(edges, roads)):
+    for number, (side, kind, line) in enumerate(ways(edges, roads)):
         line = line[:DEPTH[kind]]
+        if side == seam:
+            continue
         deep, x, y, _ = line[-1]
         near = line[max(0, len(line) - 7)]
         long = math.dist((x, y), near[1:3])
