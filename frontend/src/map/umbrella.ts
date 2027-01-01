@@ -7,6 +7,7 @@ import {
   person,
   put,
   R,
+  shorter,
 } from './art'
 
 export const UMBRELLAS = [
@@ -119,11 +120,12 @@ export function sheltered(
   const [c, g] = mk(WIDE, HIGH),
     x = WIDE / 2,
     // The hand that holds the pole.
-    hand = x + [7, -5.5, 5.5, -7][d],
+    hand = x + (look.child ? [6, -4.5, 4.5, -6] : [7, -5.5, 5.5, -7])[d],
     side = d === 1 || d === 2,
     who = person({ ...look, raised: true }, d, f),
     roof = broken ? blown(kind) : canopy(kind),
-    foot = HIGH - 1
+    // For children all of it is lower.
+    foot = HIGH - 1 + shorter(look)
   R(g, hand - 0.75, foot - 29, 2, 15, '#3a2118')
   R(g, hand - 0.25, foot - 29, 1, 14.5, '#c9a070')
   put(g, who, x - who.w / 2, HIGH - who.h)

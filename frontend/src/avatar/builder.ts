@@ -1,4 +1,4 @@
-import { type Canvas, person } from '../map/art'
+import { type Canvas, person, shorter } from '../map/art'
 import { onPhone } from '../phone/case'
 import { sheet } from '../sheet'
 import {
@@ -16,7 +16,7 @@ const TABS: [title: string, icon: string, parts: Part[]][] = [
   [
     'Gesicht',
     'face',
-    ['skin', 'beard', 'beardColour', 'glasses', 'eyes', 'mark'],
+    ['age', 'skin', 'beard', 'beardColour', 'glasses', 'eyes', 'mark'],
   ],
   ['Haare', 'hair', ['cut', 'hair']],
   ['Kleidung', 'shirt', ['top', 'shirt', 'bottom', 'pants', 'shoes']],
@@ -44,6 +44,7 @@ const HTML = `
 /** The room for a figure with a hat, in units, and what the pictures show of it. */
 const ROOM = { w: 20, h: 36 },
   CROPS = {
+    all: [0, 0, 20, 36],
     head: [0, 0, 20, 20],
     beard: [0, 6, 20, 20],
     body: [0, 15, 20, 21],
@@ -118,7 +119,8 @@ export function openBuilder(before?: { later: string; closed(): void }) {
       else button.classList.add('avatar-none')
     } else {
       const canvas = document.createElement('canvas'),
-        crop = CROPS[PARTS[part].show]
+        { show: shown } = PARTS[part],
+        crop = CROPS[shown]
       button.className = 'avatar-style'
       button.append(canvas)
       updates.push(() => {
@@ -127,7 +129,11 @@ export function openBuilder(before?: { later: string; closed(): void }) {
         if (part === 'cut') tried.hat = 0
         // And the scarf what is on the chest.
         if (part === 'top') tried.scarf = 0
-        show(canvas, person(lookFrom(tried), 0, 0), crop)
+        const look = lookFrom(tried),
+          [x, y, w, h] = crop,
+          // The head of a child is lower.
+          low = shown === 'all' ? 0 : Math.min(shorter(look), ROOM.h - y - h)
+        show(canvas, person(look, 0, 0), [x, y + low, w, h])
       })
     }
     return button
@@ -151,7 +157,10 @@ export function openBuilder(before?: { later: string; closed(): void }) {
         if (part === 'hatColour')
           updates.push(() => (group.hidden = !avatar.hat))
         if (part === 'beardColour')
-          updates.push(() => (group.hidden = !avatar.beard))
+          updates.push(() => (group.hidden = !avatar.beard || avatar.age === 1))
+        // Children have no beard.
+        if (part === 'beard')
+          updates.push(() => (group.hidden = avatar.age === 1))
         return group
       }),
     )
@@ -177,7 +186,7 @@ export function openBuilder(before?: { later: string; closed(): void }) {
   find('.avatar-right').onclick = () => turn(-1)
   stage.onclick = () => turn(1)
   find('.avatar-random').onclick = () => {
-    avatar = randomAvatar()
+    avatar = randomAvatar(avatar.age)
     side = 0
     update()
   }

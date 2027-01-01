@@ -7,7 +7,7 @@ import { CHIPS } from '../marks/trunk'
 import { lanternAt } from '../lanterns/look'
 import { AHEAD, type GearSeen, type Place } from './gear'
 import { heldOf } from './held'
-import { float, flyingKite, TIPS } from './look'
+import { float, flyingKite, tipOf } from './look'
 
 /** Someone on foot and what they hold. */
 export interface Holder {
@@ -18,6 +18,8 @@ export interface Holder {
   biting?: boolean
   /** Is the running saw in wood? */
   cutting?: boolean
+  /** Children hold things lower. */
+  child?: boolean
 }
 
 export type Paint = (
@@ -52,6 +54,7 @@ export function sparklerLight(
   { x, y, side }: Walker,
   { held, on }: GearSeen,
   time: number,
+  child = false,
 ): Lamp[] {
   const what = heldOf(held)
   if (on && what === 'pumpkins')
@@ -64,15 +67,15 @@ export function sparklerLight(
       },
     ]
   if (on && what === 'rocket') {
-    const [dx, dy] = TIPS.fuse[side]
+    const [dx, dy] = tipOf('fuse', side, child)
     return [{ x: x + dx, y: y + dy, size: 40, strength: 0.7 }]
   }
   if (on && what === 'lantern') {
-    const [dx, dy] = TIPS.lantern[side]
+    const [dx, dy] = tipOf('lantern', side, child)
     return [{ x: x + dx, y: y + dy - 6, size: 62, strength: 0.85 }]
   }
   if (!on || what !== 'sparkler') return []
-  const [dx, dy] = TIPS.sparkler[side]
+  const [dx, dy] = tipOf('sparkler', side, child)
   return [
     {
       x: x + dx,
@@ -124,7 +127,7 @@ export class GearEffects {
       const { man, gear } = holder,
         device = gear.on ? heldOf(gear.held) : undefined
       if (device === 'kite')
-        items.push(this.kite(key, man, view, time, seconds, paint))
+        items.push(this.kite(key, holder, view, time, seconds, paint))
       else this.kites.delete(key)
       if (device === 'rod' && holder.float)
         items.push(this.line(key, holder, holder.float, time, paint))
@@ -132,9 +135,9 @@ export class GearEffects {
       if (device === 'lantern') items.push(this.lantern(key, holder, time))
       else this.lanterns.delete(key)
       if (device === 'detector') rings(man, time, paint)
-      if (device === 'sparkler') spray(man, time, sparks)
-      if (device === 'rocket') fuse(man, time, sparks)
-      if (device === 'saw') chips(man, !!holder.cutting, time, paint)
+      if (device === 'sparkler') spray(holder, time, sparks)
+      if (device === 'rocket') fuse(holder, time, sparks)
+      if (device === 'saw') chips(holder, time, paint)
     }
     for (const kept of [this.kites, this.floats, this.lanterns])
       for (const key of kept.keys()) if (!holders.has(key)) kept.delete(key)
@@ -142,23 +145,27 @@ export class GearEffects {
   }
 
   /** The lit lantern in somebody's hand, just as it looks when it leaves. */
-  private lantern(key: string, { man, gear }: Holder, time: number): Item {
+  private lantern(
+    key: string,
+    { man, gear, child }: Holder,
+    time: number,
+  ): Item {
     let id = this.lanterns.get(key)
     if (!id) this.lanterns.set(key, (id = {}))
-    const [dx, dy] = TIPS.lantern[man.side],
+    const [dx, dy] = tipOf('lantern', man.side, child),
       at = { x: man.x + dx, y: man.y + dy, size: 1 }
     return { id, ...lanternAt(gear.toy ?? 0, at, time) }
   }
 
   private kite(
     key: string,
-    man: Walker,
+    { man, child }: Holder,
     view: View,
     time: number,
     seconds: number,
     paint: Paint,
   ): Item {
-    const [dx, dy] = TIPS.kite[man.side],
+    const [dx, dy] = tipOf('kite', man.side, child),
       hand = { x: man.x + dx, y: man.y + dy },
       // The wind comes from the west, as it mostly does here.
       // It stays below what is shown at the top of small screens.
@@ -189,14 +196,14 @@ export class GearEffects {
 
   private line(
     key: string,
-    { man, biting }: Holder,
+    { man, biting, child }: Holder,
     at: Place,
     time: number,
     paint: Paint,
   ): Item {
     let id = this.floats.get(key)
     if (!id) this.floats.set(key, (id = {}))
-    const [dx, dy] = TIPS.rod[man.side],
+    const [dx, dy] = tipOf('rod', man.side, child),
       dip = biting ? 2.5 + Math.sin(time * 25) : Math.sin(time * 2) * 0.4,
       c = float()
     string({ x: man.x + dx, y: man.y + dy }, { x: at.x, y: at.y - 3 }, 3, paint)
@@ -259,8 +266,9 @@ function rings({ x, y, side }: Walker, time: number, paint: Paint) {
   }
 }
 
-function spray({ x, y, side }: Walker, time: number, paint: Paint) {
-  const [dx, dy] = TIPS.sparkler[side],
+function spray({ man, child }: Holder, time: number, paint: Paint) {
+  const { x, y, side } = man,
+    [dx, dy] = tipOf('sparkler', side, child),
     at = { x: x + dx, y: y + dy },
     now = Math.floor(time * 16)
   for (let i = 0; i < 24; i++) {
@@ -282,8 +290,9 @@ function spray({ x, y, side }: Walker, time: number, paint: Paint) {
 }
 
 /** A few sparks that fall from the fuse of a rocket. */
-function fuse({ x, y, side }: Walker, time: number, paint: Paint) {
-  const [dx, dy] = TIPS.fuse[side],
+function fuse({ man, child }: Holder, time: number, paint: Paint) {
+  const { x, y, side } = man,
+    [dx, dy] = tipOf('fuse', side, child),
     now = Math.floor(time * 16)
   for (let i = 0; i < 12; i++) {
     const part = hash(i, now, 1),
@@ -303,13 +312,9 @@ function fuse({ x, y, side }: Walker, time: number, paint: Paint) {
 const DUST = CHIPS.map((colour) => parseInt(colour.slice(1), 16))
 
 /** What comes out of a running saw: smoke, and sawdust while it cuts. */
-function chips(
-  { x, y, side }: Walker,
-  cutting: boolean,
-  time: number,
-  paint: Paint,
-) {
-  const [dx, dy] = TIPS.saw[side],
+function chips({ man, cutting, child }: Holder, time: number, paint: Paint) {
+  const { x, y, side } = man,
+    [dx, dy] = tipOf('saw', side, child),
     way = side === 1 ? 1 : -1
   for (let i = 0; i < 3; i++) {
     const part = (time * 1.4 + i / 3) % 1,

@@ -34,6 +34,9 @@ export interface Figure {
   x: number
   z: number
   model: Model
+  /** The same for a child, and by how many half units it is lower. */
+  child: Model
+  less: number
   /** Without it, the face is behind a visor. */
   face: boolean
 }
@@ -272,7 +275,7 @@ export function paint(
 ): Picture {
   const { nx, ny, nz, cells, names } = filled(model),
     { figure } = model,
-    man = figure && filled(figure.model),
+    man = figure && filled(look?.child ? figure.child : figure.model),
     angle = (heading / HEADINGS) * Math.PI * 2,
     c = Math.cos(angle),
     s = Math.sin(angle),
@@ -396,8 +399,9 @@ export function paint(
         }
     }
   if (face && man && figure) {
+    const less = look?.child ? figure.less : 0
     // The front of the head is nearer to the viewer than its middle.
-    const foot = Math.round(reach + nz + manY + 10 * DEPTH) - figure.z
+    const foot = Math.round(reach + nz + manY + 10 * DEPTH) - figure.z + less
     for (const [x, z, wide, high, colour] of features(c, s))
       for (let b = 0; b < high; b++)
         for (let a = 0; a < wide; a++) {
