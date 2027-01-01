@@ -3,7 +3,7 @@ import { recall, remember } from '../storage'
 /** What players can hide on small screens, each with its icon. The style sheet does it by the class `no-…`. */
 export const DISPLAYS = {
   map: ['map', 'Minikarte'],
-  place: ['clock', 'Ort und Uhrzeit'],
+  place: ['clock', 'Ort, Zeit, Wetter'],
   way: ['pin', 'Wegweiser'],
   help: ['info', 'Hilfetexte'],
 } as const

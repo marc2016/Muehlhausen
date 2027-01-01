@@ -1,5 +1,5 @@
 import { ask, session } from '../account/account'
-import { type Ctx, disc, mk, outline, R } from '../map/art'
+import { weatherPicture } from '../forecast/picture'
 import type { TimeNews, VillageClock } from '../map/calendar'
 import {
   nameOf,
@@ -33,69 +33,6 @@ const FORM = `
     </select>
   </label>
   <p class="admin-state" role="status"></p>`
-
-function cloud(g: Ctx, y: number, light = '#e4ebf4', dark = '#b4c0d4') {
-  disc(g, 7, 7 + y, 4, 3.5, light)
-  disc(g, 12, 6 + y, 4.5, 4.5, light)
-  R(g, 3, 7 + y, 14, 3.5, light)
-  disc(g, 15.5, 8.5 + y, 2.5, 2, light)
-  R(g, 4, 9.5 + y, 13, 1, dark)
-}
-function sun(g: Ctx, x: number, y: number, r: number) {
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4
-    R(
-      g,
-      x - 0.75 + Math.cos(a) * (r + 2.5),
-      y - 0.75 + Math.sin(a) * (r + 2.5),
-      1.5,
-      1.5,
-      '#f0a83a',
-    )
-  }
-  disc(g, x, y, r, r, '#ffd24a')
-}
-function drops(g: Ctx, count: number, long: number) {
-  for (let i = 0; i < count; i++)
-    R(g, 4 + (i * 12) / (count - 1), 11.5 + (i % 2), 1, long, '#4a8ad0')
-}
-
-const ICONS: Record<WeatherName, (g: Ctx) => void> = {
-  sonne: (g) => sun(g, 10, 8, 4),
-  wolken: (g) => {
-    sun(g, 14, 5, 2.5)
-    cloud(g, 3)
-  },
-  niesel: (g) => {
-    cloud(g, -1)
-    drops(g, 4, 1)
-  },
-  regen: (g) => {
-    cloud(g, -1, '#aebcd2', '#8494b0')
-    drops(g, 5, 3)
-  },
-  gewitter: (g) => {
-    cloud(g, -1, '#7a86a4', '#5a6484')
-    for (const [x, y, w] of [
-      [10, 8.5, 3],
-      [9, 10, 3],
-      [8, 11.5, 5],
-      [10, 13, 2],
-      [9.5, 14.5, 1.5],
-    ])
-      R(g, x, y, w, 1.5, '#ffd24a')
-  },
-  schnee: (g) => {
-    cloud(g, -1)
-    for (const [x, y] of [
-      [4, 12],
-      [8, 13.5],
-      [12, 12],
-      [15.5, 13.5],
-    ])
-      R(g, x, y, 1.5, 1.5, '#ffffff')
-  },
-}
 
 /**
  * Lets an admin choose the weather; without a server only in this game.
@@ -139,11 +76,9 @@ export const weatherPart =
     }
 
     for (const [name, text] of Object.entries(WEATHERS)) {
-      const button = document.createElement('button'),
-        [c, g] = mk(20, 16)
-      ICONS[name as WeatherName](g)
+      const button = document.createElement('button')
       button.type = 'button'
-      button.append(outline(c), text)
+      button.append(weatherPicture(name as WeatherName), text)
       button.onclick = () => set(name as WeatherName)
       kinds.set(name as WeatherName, button)
       find('.weather').append(button)

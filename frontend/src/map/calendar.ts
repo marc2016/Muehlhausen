@@ -36,21 +36,33 @@ export interface Moment {
   greeting: string
 }
 
+const zones = new Map<string, Intl.DateTimeFormat>()
+
+/** To build one takes far longer than to use it, and a forecast asks a thousand times. */
+function partsIn(timeZone: string): Intl.DateTimeFormat {
+  let format = zones.get(timeZone)
+  if (!format) {
+    format = new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    })
+    zones.set(timeZone, format)
+  }
+  return format
+}
+
 /**
  * The time on the clocks of a zone as a Date whose UTC fields hold it, so that
  * everybody in the game has the same day, wherever they are.
  */
 export function wallClock(at: Date, timeZone = 'Europe/Berlin'): Date {
-  const parts = new Intl.DateTimeFormat('en-GB', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    second: 'numeric',
-  }).formatToParts(at)
+  const parts = partsIn(timeZone).formatToParts(at)
   const get = (type: string) => +parts.find((p) => p.type === type)!.value
   return new Date(
     Date.UTC(
@@ -145,14 +157,17 @@ export class VillageClock {
     return start === null ? this.at(at) : new Date(start + at - since!)
   }
 
-  /** The weather that was meant at a moment, given as in `real`. */
+  /** The season of the village at a moment, given as in `real`. */
+  seasonAt(at: number): SeasonName {
+    return this.setting.season ?? seasonOf(this.at(at).getUTCMonth() + 1)
+  }
+
+  /** The weather that was or will be meant at a moment, given as in `real`. */
   weatherOf(at: number): Weather {
-    const clock = this.steady(at),
-      season = this.setting.season ?? momentOf(clock).season,
-      { weather } = this
+    const { weather } = this
     return weatherAt(
-      clock,
-      season,
+      this.steady(at),
+      this.seasonAt(at),
       weather && at >= weather.since ? weather : null,
       at,
     )
@@ -222,7 +237,7 @@ export const sinceEaster = (clock: Date) =>
   Math.floor((+clock - +easter(clock.getUTCFullYear())) / 864e5)
 
 /** The seasons of the weather service: each begins with a month. */
-function seasonOf(month: number): SeasonName {
+export function seasonOf(month: number): SeasonName {
   if (month >= 3 && month <= 5) return 'fruehling'
   if (month >= 6 && month <= 8) return 'sommer'
   return month >= 9 && month <= 11 ? 'herbst' : 'winter'
