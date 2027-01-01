@@ -11,7 +11,7 @@ import { paintTile, spoil, tileCanvas } from './soil'
 /** Milliseconds between two updates of the ground. */
 const PAUSE = 50
 
-const BALE: Model = {
+const bale = (inside: 'straw' | 'grass'): Model => ({
   length: 16,
   width: 16,
   height: 16,
@@ -19,10 +19,11 @@ const BALE: Model = {
     const r = Math.hypot(x, z - 6.6),
       b = Math.abs(y)
     if (r >= 6.6 || b >= 7) return undefined
-    if (b > 6.4) return ((r * 1.2) | 0) % 2 ? 'husk' : 'straw'
-    return r > 5.8 && b % 3 < 0.6 ? 'husk' : 'straw'
+    if (b > 6.4) return ((r * 1.2) | 0) % 2 ? 'husk' : inside
+    return r > 5.8 && b % 3 < 0.6 ? 'husk' : inside
   },
-}
+})
+const BALES = { straw: bale('straw'), grass: bale('grass') }
 
 interface Shown {
   /** The full picture, and the one on the screen, which may be reduced. */
@@ -42,7 +43,7 @@ export class FieldsView {
     Bale,
     { image: GameObjects.Image; canvas: Canvas }
   >()
-  private readonly pictures = new Map<number, Picture>()
+  private readonly pictures = new Map<string, Picture>()
   private season?: SeasonName
   private last = -Infinity
 
@@ -116,9 +117,13 @@ export class FieldsView {
         ((Math.round((bale.angle / Math.PI / 2) * HEADINGS) % HEADINGS) +
           HEADINGS) %
         HEADINGS
-      let picture = this.pictures.get(heading)
+      const name = `${bale.crop}${heading}`
+      let picture = this.pictures.get(name)
       if (!picture)
-        this.pictures.set(heading, (picture = paint(BALE, heading, {})))
+        this.pictures.set(
+          name,
+          (picture = paint(BALES[bale.crop], heading, {})),
+        )
       const canvas = reduce(picture.canvas, coarse)
       let shown = this.bales.get(bale)
       if (shown?.canvas !== canvas) {

@@ -1,4 +1,4 @@
-import type { Job } from '../farm/fields'
+import type { Crop, Job } from '../farm/fields'
 import { LACK } from '../map/art'
 import { BICYCLE, bicycle, riding } from './bicycle'
 import { BUS, bus } from './bus'
@@ -100,6 +100,7 @@ import {
   large,
 } from './horsetrailer'
 import { KART, kart } from './kart'
+import { SCOOTER, SCOOTER_TONES, scooter, scooting } from './scooter'
 import type { Model, Tones } from './model'
 import { COPTER, type Craft, HELICOPTER, helicopter } from './helicopter'
 import { SLEIGH, SLEIGH_CRAFT } from './sleigh'
@@ -141,7 +142,7 @@ import {
 } from './opentrailer'
 import { TOW, towTruck } from './towtruck'
 import { TRACTOR, tractor } from './tractor'
-import { bales, tipper, TRAILER } from './trailer'
+import { BALES, bales, STEPS, tipper, TRAILER } from './trailer'
 
 /** Where along a machine the ground changes, and over which width. */
 export interface Work {
@@ -181,6 +182,8 @@ export interface Kind {
   }
   /** It takes things out of the bag, seen as piles; so many have a place. */
   piles?: { places: number; model: (piles: readonly number[]) => Model }
+  /** It takes the harvest; what it looks like with so many steps of something in it. */
+  harvest?: { steps: number; model: (step: number, crop?: Crop) => Model }
   /** It is pushed on foot; what it looks like with things or with somebody in it. */
   pushed?: {
     model: (piles: readonly number[], wooden: boolean) => Model
@@ -270,6 +273,14 @@ const car = (
 
 /** How motorhomes drive. */
 const MOTORHOME = { speed: 145, offroad: 65, power: 75, radius: 44 }
+
+const harvest = (
+  steps: number,
+  model: NonNullable<Kind['harvest']>['model'],
+) => {
+  const empty = model(0)
+  return { empty, driven: [empty], harvest: { steps, model } }
+}
 
 type Stable = NonNullable<Kind['horses']>
 const stable = (room: number, model: Stable['model']) => {
@@ -445,8 +456,7 @@ export const KINDS = {
   },
   tipper: {
     size: TRAILER,
-    empty: tipper,
-    driven: [tipper],
+    ...harvest(STEPS, tipper),
     colours: [
       farm('#6fb04c', '#4a8f3a', '#2f652b', RED),
       farm('#ee6a4a', '#c8402c', '#8f2a20', CREAM),
@@ -454,8 +464,7 @@ export const KINDS = {
   },
   bales: {
     size: TRAILER,
-    empty: bales,
-    driven: [bales],
+    ...harvest(BALES, bales),
     colours: [farm('#ee6a4a', '#b8372a', '#8f2a20', CREAM)],
   },
   // Horse trailers: a closed one, one of wood without a roof, and a large one.
@@ -605,8 +614,7 @@ export const KINDS = {
   },
   wagon: {
     size: WAGON,
-    empty: wagon,
-    driven: [wagon],
+    ...harvest(STEPS, wagon),
     work: { job: 'gather', at: 20, wide: 22 },
     colours: [farm('#6fb04c', '#4a8f3a', '#2f652b', RED)],
   },
@@ -797,6 +805,14 @@ export const KINDS = {
     jump: leaping,
     open: true,
     colours: LACK.map(paint),
+  },
+  scooter: {
+    size: SCOOTER,
+    empty: scooter,
+    driven: [scooting],
+    open: true,
+    single: true,
+    colours: [SCOOTER_TONES],
   },
   sled: {
     size: SLED,

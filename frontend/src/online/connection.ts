@@ -2,6 +2,8 @@ import { isSignedIn, remindToSignIn } from '../account/account'
 import type { Camp, Pose } from '../camp/camp'
 import type { ChatNews, Circle } from '../chat/chat'
 import type { TimeNews } from '../map/calendar'
+import type { HaulNews } from '../farm/harvest'
+import type { PlotNews } from '../farm/plots'
 import type { BallNews, Kick } from '../football/football'
 import type { MarkNews } from '../marks/marks'
 import type { Toss } from '../snowballs/snowballs'
@@ -134,6 +136,9 @@ export class Connection {
   onMarks?: (news: MarkNews | null) => void
   /** Hears who has kicked which ball. */
   onBalls?: (news: BallNews, self: number | null) => void
+  /** Hears what was worked on the fields, and how full harvesters and trailers are. */
+  onPlots?: (news: PlotNews) => void
+  onLoads?: (news: HaulNews) => void
   /** Hears which player nearby has thrown a snowball. */
   onToss?: (toss: Toss, by: number) => void
   /** Hears how many Taler admins ever gave the player. */
@@ -231,6 +236,20 @@ export class Connection {
   kick(kick: Kick) {
     if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
     this.socket.send(JSON.stringify({ type: 'kick', ...kick }))
+  }
+
+  /** Tells the server which squares of the fields the player has worked. */
+  till(plots: number[]) {
+    if (this.self === null || this.socket?.readyState !== WebSocket.OPEN) return
+    this.socket.send(JSON.stringify({ type: 'till', plots }))
+  }
+
+  /** Tells the server what was put into a vehicle or taken out. Returns whether it hears that. */
+  haul(vehicle: number, what: number, by: number): boolean {
+    if (this.self === null || this.socket?.readyState !== WebSocket.OPEN)
+      return false
+    this.socket.send(JSON.stringify({ type: 'haul', vehicle, what, by }))
+    return true
   }
 
   /** Tells the server that the player has thrown a snowball. */
@@ -335,6 +354,8 @@ export class Connection {
       | { type: string; id?: number; players?: Player[]; looks?: Dressed[] }
       | (MarkNews & { type: 'marks' })
       | (BallNews & { type: 'balls' })
+      | (PlotNews & { type: 'plots' })
+      | (HaulNews & { type: 'loads' })
       | { type: 'gifts'; gifts: number }
       | ChatNews
       | TossNews
@@ -344,6 +365,8 @@ export class Connection {
     else if (isToss(message)) this.onToss?.(message, message.by)
     else if (isChat(message)) this.onChat?.(message)
     else if ('gifts' in message) this.onGifts?.(message.gifts)
+    else if ('plots' in message) this.onPlots?.(message)
+    else if ('loads' in message) this.onLoads?.(message)
     else if ('balls' in message) this.onBalls?.(message, this.self)
     else if ('marks' in message) this.onMarks?.(message)
     else if (message.type === 'welcome') {

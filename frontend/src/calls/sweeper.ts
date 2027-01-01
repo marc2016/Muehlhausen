@@ -4,9 +4,10 @@ import { M } from '../map/map'
 import { type Corner, PEOPLE } from '../map/passers'
 import type { Fleet } from '../vehicles/fleet'
 import type { Vehicle } from '../vehicles/parked'
-import { type Roads, type Spot, Way } from '../vehicles/roads'
-import type { Halts, Traffic } from '../vehicles/traffic'
+import type { Roads, Spot } from '../vehicles/roads'
+import type { Traffic } from '../vehicles/traffic'
 import { approach, outside } from './route'
+import { Visit } from './visit'
 
 /** Only what the player is this near to can be reported. */
 export const NEAR = 60 * M
@@ -51,8 +52,9 @@ interface Call {
   /** Since when it has been waiting, driving or working. */
   since: number
   phase: 'waits' | 'comes' | 'works'
-  vehicle: Vehicle | null
-  stop: { holds: boolean; there: boolean; leaves: boolean; asked: boolean }
+  visit: Visit | null
+  /** The player has been asked to make room. */
+  asked: boolean
 }
 
 /** The player reports a blocked gully with the phone, and a sweeper comes to free it. */
@@ -70,7 +72,8 @@ export class SweeperCall {
   get current() {
     const { call } = this
     if (!call) return null
-    const { gully, phase, vehicle } = call
+    const { gully, phase } = call,
+      { vehicle } = this
     return {
       phase,
       /** How far the sweeper still has to go, once it is on its way. */
@@ -82,7 +85,7 @@ export class SweeperCall {
 
   /** The sweeper while a villager drives it to the gully. */
   get vehicle(): Vehicle | null {
-    return this.call?.vehicle ?? null
+    return this.call?.visit?.vehicle ?? null
   }
 
   /** The nearest blocked gully, and the sweeper that would come. */
@@ -112,8 +115,8 @@ export class SweeperCall {
       gully,
       since: this.village.now(),
       phase: 'waits',
-      vehicle: null,
-      stop: { holds: false, there: false, leaves: false, asked: false },
+      visit: null,
+      asked: false,
     }
     return true
   }
@@ -123,7 +126,7 @@ export class SweeperCall {
     const { call, current } = this
     if (!call) return true
     if (!current!.open) return false
-    if (call.vehicle) this.village.fleet.dismiss(call.vehicle)
+    if (call.visit) this.village.fleet.dismiss(call.visit.vehicle)
     this.call = null
     return true
   }
@@ -134,7 +137,8 @@ export class SweeperCall {
     const { call } = this
     if (!call) return
     const { fleet, traffic, gullies, now, freed, thank, say } = this.village,
-      { gully, vehicle: v, stop } = call,
+      { gully, visit } = call,
+      v = visit?.vehicle,
       passed = now() - call.since
     if (v && !fleet.hired.has(v)) {
       // Another player has it, or this one, who can free the gully now.
@@ -152,16 +156,16 @@ export class SweeperCall {
       if (passed >= WAIT) this.setOut(call)
     } else if (call.phase === 'comes') {
       const near = Math.hypot(v!.x - gully.x, v!.y - gully.y) < CLOSE
-      if (stop.there || (near && traffic.standing(v!) > HELD)) {
-        stop.holds = true
+      if (visit!.there || (near && traffic.standing(v!) > HELD)) {
+        visit!.holds = true
         call.phase = 'works'
         call.since = now()
       } else if (
-        !stop.asked &&
+        !call.asked &&
         this.far(v!) < ROOM &&
         traffic.standing(v!) > HELD
       ) {
-        stop.asked = true
+        call.asked = true
         say('Die Kehrmaschine wartet auf dich. Mach ihr bitte Platz.')
       } else if (passed > LATE) {
         say('Die Kehrmaschine kommt nicht durch.')
@@ -204,7 +208,7 @@ export class SweeperCall {
   }
 
   private setOut(call: Call) {
-    const { traffic, random, now, say } = this.village,
+    const { random, now, say } = this.village,
       v = this.idle().find((one) => this.hidden(one)),
       found = v && this.way(call.gully, v)
     if (!found) {
@@ -212,45 +216,20 @@ export class SweeperCall {
       this.call = null
       return
     }
-    const { way, along, end } = found,
-      { roads } = traffic,
-      { stop } = call,
-      last = way[way.length - 1],
-      // Out of a dead end it goes back the way it came.
-      back = roads.next.get(last)?.length ? [] : way.slice(0, -1).reverse(),
-      all = [...way, ...back],
-      halts: Halts = {
-        next: null,
-        get end() {
-          return stop.leaves ? undefined : end
-        },
-        get holds() {
-          return stop.holds
-        },
-        arrived: () => (stop.there = true),
-      }
-    Object.assign(call, {
-      vehicle: v,
-      phase: 'comes',
-      since: now(),
-    })
-    traffic.send(
+    call.visit = new Visit(
+      this.village,
       v,
-      new Way(roads, way[0], way[1], along, random, (i) => all[i]),
+      found,
       Math.floor(random() * PEOPLE.length),
-      halts,
     )
+    call.phase = 'comes'
+    call.since = now()
   }
 
   /** The sweeper drives on, and later stands at its place again. */
-  private leave({ vehicle, stop }: Call) {
+  private leave({ visit }: Call) {
     this.call = null
-    if (!vehicle) return
-    const { fleet, traffic } = this.village
-    stop.holds = false
-    stop.leaves = true
-    if (this.hidden(vehicle)) fleet.dismiss(vehicle)
-    else traffic.relieve(vehicle)
+    visit?.leave(this.hidden(visit.vehicle))
   }
 }
 

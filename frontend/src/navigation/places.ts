@@ -1,3 +1,4 @@
+import { FARMS } from '../farm/harvest'
 import { doorsOf } from '../map/houses'
 import { type GameMap, M } from '../map/map'
 import { hasRace, RACE_AT } from '../toys/toys'
@@ -90,6 +91,10 @@ export function placesOf(map: GameMap): Place[] {
       add('bus', `Haltestelle ${more}`, x, y + 1)
     else if (THINGS[kind]) add(...THINGS[kind], x, y + 1)
   }
+  // The first one has its sign on the map; the village in the tests has no farms.
+  for (const [name, x, y] of FARMS.slice(1))
+    if (world.things.some(([kind]) => kind === 'farm_sign'))
+      add('farm', name, x, y)
   for (const [sport, x, y] of world.pitches ?? [])
     if (PITCHES[sport]) add('sport', PITCHES[sport], x, y)
   // The race is only where the Mühlbach is.
@@ -99,7 +104,8 @@ export function placesOf(map: GameMap): Place[] {
   const slope = map.sledSlope
   if (slope)
     add('sled', 'Rodelhang am Mühlhauser Berg', slope.x / M, slope.y / M)
-  const hut = map.cocoaHut
+  const { pizzeria, cocoaHut: hut } = map
+  if (pizzeria) add('shop', 'Pizzeria', pizzeria.x / M, pizzeria.y / M + 1)
   if (hut) add('shop', 'Kakaohütte am See', hut.x / M, hut.y / M + 1)
   // Two bus stops of the same name are told apart by their street or by where they lie.
   for (const place of list) {
@@ -350,6 +356,19 @@ const SIGNS: Record<
       '.#####..',
       '.#.#.#..',
       '.#.#.#..',
+      '........',
+    ],
+  ],
+  craft: [
+    '#d8701e',
+    [
+      '..####..',
+      '.#######',
+      '..######',
+      '....##..',
+      '...##...',
+      '..##....',
+      '.##.....',
       '........',
     ],
   ],

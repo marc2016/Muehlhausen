@@ -181,6 +181,8 @@ export interface Building {
   back?: number
   /** The village shop is in here. */
   shop?: number
+  /** Pizza is sold at the door, and brought from here. */
+  pizzeria?: number
   /** One can brew beer in here. */
   brewery?: number
   pub?: number
@@ -196,9 +198,15 @@ export interface Building {
   hall?: Hall
 }
 
+/** Is a broken lamp at `x` dark at this moment? */
+const flickers = (x: number, time: number) =>
+  hash(Math.floor(time / 4), x, 3) < 0.45
+    ? hash(Math.floor(time * 11), x, 5) < 0.55
+    : hash(Math.floor(time / 4), x, 4) < 0.35
+
 /** Homes, the shop, the stable of the cows, the stations and the barns have rooms. */
-const canEnter = ({ form, look, wing }: Building) =>
-  form === 'haus' ||
+const canEnter = ({ form, look, wing, pizzeria }: Building) =>
+  (form === 'haus' && !pizzeria) ||
   look === 'cows' ||
   look === 'station' ||
   (form === 'scheune' && !look && !wing)
@@ -461,6 +469,10 @@ export class GameMap {
   private small = new Map<string, { c: Canvas }>()
   private coarse = 1
   private stages: ReadonlyMap<string, Stage> = new Map()
+  /** The walls of houses that were painted, by the number of the house. */
+  private walls: ReadonlyMap<number, string> = new Map()
+  /** Street lamps that flicker, by their place in units. */
+  broken: ReadonlySet<string> = new Set()
   private until = Infinity
   private deck: Item[] | null = null
   /** Only the through tracks run over a street on a bridge. */
@@ -616,6 +628,7 @@ export class GameMap {
           luggage_cart: [1.6, 0.8],
           fallen_tree: [5, 1.6],
           fallen_tree_down: [0.9, 9],
+          pizza_table: [2, 1],
         }[t[0]]) || [0.3, 0.6]
       if (
         ![
@@ -2358,6 +2371,12 @@ export class GameMap {
           at = tx * M
         if (at < x || at > x + w) continue
         if (kind === 'street_lamp') {
+          if (
+            this.broken.size &&
+            this.broken.has(`${at},${ty * M}`) &&
+            flickers(at, performance.now() / 1000)
+          )
+            continue
           // The bright lamp, and what it throws on the ground.
           out.push({ x: at, y: o.base - 28, size: 22 })
           out.push({ x: at, y: o.base - 4, size: 92, strength: 0.85 })
@@ -2509,8 +2528,10 @@ export class GameMap {
     if (!this.advent || b.look) return
     return chainOf(i, b.form === 'garage' ? 0.4 : 0.75) ?? undefined
   }
-  building(b: Building, i: number) {
-    return this.sprite('b' + i, () => {
+  building(built: Building, i: number) {
+    const wall = this.walls.get(i) ?? built.wall,
+      b = wall === built.wall ? built : { ...built, wall }
+    return this.sprite(`b${i}${wall}`, () => {
       if (b.look === 'station')
         return stationHouse(b, this.season === 'winter', this.litHouses)
       if (ofEstate(b))
@@ -2545,6 +2566,22 @@ export class GameMap {
       // The wall begins behind the edge of the roof.
       return b.pub ? pubFront(c, 5 + doorsOf(b)[0]) : c
     })
+  }
+  /** What a house would look like with other walls. */
+  housePainted(i: number, wall: string) {
+    const b = { ...this.world.buildings[i], wall }
+    return house(b, i, this.season, this.advent, this.litHouses)
+  }
+  /** Takes over the walls of all painted houses; false if nothing has changed. */
+  repainted(walls: ReadonlyMap<number, string>): boolean {
+    const before = this.walls
+    if (
+      walls.size === before.size &&
+      [...walls].every(([i, wall]) => before.get(i) === wall)
+    )
+      return false
+    this.walls = walls
+    return true
   }
   /** The full picture of a tree, also when the map is seen from further away. */
   whole(kind: string, x: number, y: number): Canvas {
@@ -2986,6 +3023,11 @@ export class GameMap {
     if (!wintry(this.season) || !this.lakes.length) return null
     const hut = this.world.things.find(([kind]) => kind === 'boat_hut')
     return hut ? { x: hut[1] * M, y: hut[2] * M } : null
+  }
+  /** The door at which pizza is sold. */
+  get pizzeria(): { x: number; y: number } | null {
+    const b = this.world.buildings.find((one) => one.pizzeria)
+    return b ? { x: b.x * M + doorsOf(b)[0], y: (b.y + b.h) * M } : null
   }
   /** The top of the best slope for sledges, beside the board on the hill, while snow lies. */
   get sledSlope(): { x: number; y: number } | null {

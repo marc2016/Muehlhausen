@@ -1,5 +1,6 @@
 import { Track } from '../map/trains'
 import { hash } from '../map/art'
+import type { Crop } from '../farm/fields'
 import { M, type World } from '../map/map'
 import {
   distance,
@@ -38,6 +39,8 @@ export interface Vehicle extends Motion {
   open?: boolean
   /** What is seen of the things in a trailer; see `PILES`. */
   piles?: readonly number[]
+  /** How much of the harvest is seen in it. */
+  harvest?: { step: number; crop: Crop }
   /** The car on its bed, for a tow truck. */
   load?: Load
 }
@@ -176,6 +179,7 @@ export const regulars = (): Map<string, Vehicle> =>
         ['bike', 'postBike'],
         ['sweeper0', 'sweeper'],
         ['sweeper1', 'sweeper'],
+        ...Array.from({ length: 4 }, (_, i) => [`craft${i}`, 'van']),
       ] as [string, KindName][]
     ).map(([id, kind], i) => [
       id,
@@ -186,7 +190,8 @@ export const regulars = (): Map<string, Vehicle> =>
         y: AWAY,
         angle: 0,
         speed: 0,
-        colour: 0,
+        // The vans of the craftspeople are orange.
+        colour: kind === 'van' ? 1 : 0,
       },
     ]),
   )
@@ -370,5 +375,15 @@ export function parked(ground: Ground, world: World): Vehicle[] {
         Math.floor(luck * 997) % 3,
       )
   }
+  // The scooter of the pizzeria stands beside the way to its door.
+  const pizzeria = world.buildings.find((b) => b.pizzeria)
+  if (pizzeria)
+    add(
+      'scooter',
+      (pizzeria.x + 8.6) * M,
+      (pizzeria.y + pizzeria.h + 7.6) * M,
+      0.75,
+      0,
+    )
   return all
 }

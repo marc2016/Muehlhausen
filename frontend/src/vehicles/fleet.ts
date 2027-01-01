@@ -1069,9 +1069,9 @@ export class Fleet implements Ground {
   /** All machines that are at work now, those of other players too. */
   working(): Working[] {
     const { driven } = this
-    return [driven, driven?.tows, ...this.lent.keys()].flatMap((v) => {
+    return [driven, driven?.tows, ...this.lent.keys()].flatMap((v, i) => {
       const work = v?.down && workOf(v)
-      return work ? [{ ...work, along: work.at, at: v }] : []
+      return work ? [{ ...work, along: work.at, at: v, own: i < 2 }] : []
     })
   }
 
@@ -2035,6 +2035,7 @@ export class Fleet implements Ground {
     if (kind.horses) return this.stable(v, kind.horses.model)
     if (kind.piles) return this.piled(v, kind.piles.model)
     if (kind.deck) return this.decked(v, kind.deck)
+    if (kind.harvest) return this.heaped(v, kind.harvest.model)
     if (!own && !lent && !hired) return ['empty', empty]
     if (snow && this.snowy) return ['snow', snow.model]
     if (up && !v.down) return ['up', up]
@@ -2056,6 +2057,19 @@ export class Fleet implements Ground {
       key = `${kind},${kind === 'barrow' && colour === WOODEN},${name}`
     let model = this.shapes.get(key)
     if (!model) this.shapes.set(key, (model = build(piles)))
+    return [name, model]
+  }
+
+  /** A trailer with what is seen of the harvest in it. */
+  private heaped(
+    { kind, harvest }: Vehicle,
+    build: NonNullable<Kind['harvest']>['model'],
+  ): [string, Model] {
+    const name = harvest?.step ? `${harvest.crop}${harvest.step}` : '',
+      key = `${kind},${name}`
+    let model = this.shapes.get(key)
+    if (!model)
+      this.shapes.set(key, (model = build(harvest?.step ?? 0, harvest?.crop)))
     return [name, model]
   }
 

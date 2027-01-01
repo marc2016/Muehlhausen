@@ -29,6 +29,8 @@ export const SHELVES = {
   lake: 'Kakaohütte',
   /** In the pub. */
   pub: 'Theke',
+  /** At the door of the pizzeria, or brought by its scooter. */
+  pizza: 'Pizzeria',
 } as const
 export type Shelf = keyof typeof SHELVES
 
@@ -503,6 +505,42 @@ export const PIXELS: Record<GoodName | Beer | 'coin', string[]> = {
     '.kkkkkkkk.',
     '..k....k..',
   ],
+  margherita: [
+    '...tttt...',
+    '.ttyyyytt.',
+    '.tywyywyt.',
+    'tyyyygyyyt',
+    'tygywyywyt',
+    'tyyyyyyyyt',
+    'tywyygywyt',
+    '.tyywyyyt.',
+    '.TTyyyyTT.',
+    '...TTTT...',
+  ],
+  salamiPizza: [
+    '...tttt...',
+    '.ttyyyytt.',
+    '.tyryyryt.',
+    'tyyyyRyyyt',
+    'tyRyryyryt',
+    'tyyyyyyyyt',
+    'tyryyRyryt',
+    '.tyyryyyt.',
+    '.TTyyyyTT.',
+    '...TTTT...',
+  ],
+  mushroomPizza: [
+    '...tttt...',
+    '.ttyyyytt.',
+    '.tylyylyt.',
+    'tyyyybyyyt',
+    'tybylyylyt',
+    'tyyyyyyyyt',
+    'tylyybylyt',
+    '.tyylyyyt.',
+    '.TTyyyyTT.',
+    '...TTTT...',
+  ],
   coin: [
     '..yyyyy..',
     '.yYYYYYy.',
@@ -560,6 +598,9 @@ export const GOODS: Record<GoodName, readonly [price: number, shelf: Shelf]> = {
   pretzel: [1, 'pub'],
   fries: [2, 'pub'],
   schnitzel: [4, 'pub'],
+  margherita: [5, 'pizza'],
+  salamiPizza: [6, 'pizza'],
+  mushroomPizza: [6, 'pizza'],
 }
 /** Is this day, a month and a day of it, between two others? The turn of the year may be too. */
 const between = (clock: Date, from: number, to: number) => {
@@ -600,10 +641,20 @@ export const PAY = {
   report: 2,
   /** What the shop pays for a beer. */
   beer: 2,
-  /** For each other job done with a vehicle, with the bucket of grit or a wheelbarrow. */
-  jobs: { fire: 10, police: 10, parcel: 10, grit: 3, barrow: 3 } as Partial<
-    Record<string, number>
-  >,
+  /**
+   * For each other job done with a vehicle, with the bucket of grit or a wheelbarrow,
+   * and for each tenth of a load of the harvest.
+   */
+  jobs: {
+    fire: 10,
+    police: 10,
+    parcel: 10,
+    craft: 10,
+    grit: 3,
+    barrow: 3,
+    field: 10,
+    harvest: 1,
+  } as Partial<Record<string, number>>,
 }
 
 /** What the player keeps of shopping. */

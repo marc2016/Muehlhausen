@@ -7,6 +7,8 @@ import { GameMap, M } from '../map/map'
 import { jumping, type Walker } from '../map/player'
 import type { Delivery } from '../map/post'
 import type { Trains } from '../map/trains'
+import type { Worker } from '../crafts/crews'
+import type { Tool } from '../crafts/trades'
 import { Hen } from '../map/wildlife'
 import { wrap } from '../vehicles/drive'
 import { type Kind, type KindName, KINDS } from '../vehicles/kinds'
@@ -26,6 +28,17 @@ import { type Sound, VOICES } from './sound'
 /** From this far away a stream and an animal can be heard, in units. */
 const STREAM = 16 * M
 const VOICE = 18 * M
+/** How the work of craftspeople sounds. */
+const STROKES: Partial<Record<Tool, Effect>> = {
+  hammer: 'wood',
+  brush: 'scrape',
+  roller: 'swish',
+  saw: 'scrape',
+  shears: 'clink',
+  rake: 'scrape',
+  mower: 'tick',
+  wrench: 'clink',
+}
 /** Trains are heard from further off, and their whistle further still. */
 const TRAIN = 55 * M
 const WHISTLE = 110 * M
@@ -105,6 +118,7 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   doctor: 'siren',
   tow: 'deepHorn',
   kart: 'horn',
+  scooter: 'horn',
   giant: 'deepHorn',
   chopper: 'deepHorn',
   beet: 'deepHorn',
@@ -259,6 +273,20 @@ export class Ears {
       const far = Math.hypot(x - man.x, y - man.y)
       if (heard && far < VOICE)
         this.sound.effect(heard, (1 - far / VOICE) ** 1.5, (x - man.x) / VOICE)
+    }
+  }
+
+  /** What craftspeople do is heard with each stroke. */
+  work(workers: readonly Worker[], man: Walker) {
+    for (const { strikes, gone, tool, x, y } of workers) {
+      const effect = STROKES[tool],
+        far = Math.hypot(x - man.x, y - man.y)
+      if (strikes && !gone && effect && far < VOICE)
+        this.sound.effect(
+          effect,
+          0.5 * (1 - far / VOICE) ** 1.5,
+          (x - man.x) / VOICE,
+        )
     }
   }
 

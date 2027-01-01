@@ -1,4 +1,4 @@
-import type { Fields, Soil } from '../farm/fields'
+import { type Fields, isCrop, type Soil } from '../farm/fields'
 import { hash, type SeasonName } from '../map/art'
 import { type GameMap, M } from '../map/map'
 import type { Marks } from '../marks/marks'
@@ -174,8 +174,11 @@ export class Chores {
         return undefined
       })
     if (!at) return undefined
+    // What was sown goes on growing and is done as well.
+    const suits = (soil: Soil) =>
+      work.soils.includes(isCrop(soil) ? 'sown' : soil)
     const done = RING.filter((p) =>
-      work.soils.includes(fields.at(at.x + p.x, at.y + p.y).soil),
+      suits(fields.at(at.x + p.x, at.y + p.y).soil),
     ).length
     return done < WORKED
       ? { id, title: work.title, text: work.text, at }

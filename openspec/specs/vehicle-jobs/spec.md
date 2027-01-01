@@ -8,7 +8,7 @@ Defines the jobs that drivers of service vehicles can take on, and how they are 
 
 ### Requirement: Jobs are taken on by button
 
-While a player drives a vehicle that has jobs, the game SHALL offer the next one with a small button that names it. No job SHALL begin without the button. Farm machinery SHALL have no jobs.
+While a player drives a vehicle that has jobs, the game SHALL offer the next one with a small button that names it. No job SHALL begin without the button.
 
 #### Scenario: Get into a fire engine
 
@@ -23,7 +23,7 @@ While a player drives a vehicle that has jobs, the game SHALL offer the next one
 #### Scenario: Get into a tractor
 
 - **WHEN** the player gets into a tractor
-- **THEN** no job is offered
+- **THEN** a button offers a job on the fields
 
 ### Requirement: Jobs can be cancelled
 
@@ -61,3 +61,33 @@ The driver of a police car SHALL be offered to bring home a dog that ran away, t
 
 - **WHEN** the player has put the dog on the lead
 - **THEN** it follows them, rides along in the car, and the game leads to the door of its home
+
+### Requirement: Jobs on the fields
+Whoever drives a tractor or a harvester SHALL be offered jobs that suit it: ploughing, sowing, mowing and fetching bales with a tractor, reaping with a harvester. Without the right machine the player SHALL first be led to one. The job SHALL tell how much is done.
+
+#### Scenario: Plough a field
+- **WHEN** a player takes on the job to plough without a plough
+- **THEN** they are led to a plough, then to a field, and the job is done once enough is ploughed
+
+#### Scenario: Nothing to reap
+- **WHEN** no ripe crop stands within reach
+- **THEN** no job to reap is offered
+
+### Requirement: Jobs of the craftspeople
+
+The driver of a van SHALL be offered to mend a fence, a street lamp, a roof or a burst pipe, in turn. Each SHALL be mended on foot, stroke by stroke, with the van nearby, and SHALL be paid with 10 Taler. Players SHALL not be sent where the craftspeople of the village come soon.
+
+#### Scenario: Mend a roof
+
+- **WHEN** a player has taken on a job for a roof, gets out at the house and presses the button
+- **THEN** a ladder is put up, the player stands on the roof and lays tiles with each further press, and is paid once the roof is closed
+
+#### Scenario: Van too far away
+
+- **WHEN** a player wants to begin and the van is too far away
+- **THEN** the player is told to drive it closer, and nothing is mended
+
+#### Scenario: Walk away
+
+- **WHEN** a player on a ladder or a roof walks on
+- **THEN** they are on the ground again, and what is mended stays so
