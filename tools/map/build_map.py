@@ -33,6 +33,7 @@ from shapely.geometry import LineString, Point, shape
 from shapely.ops import substring, unary_union
 
 import area_west as west
+import estate
 from area import HEIGHT, HOME, OLD_EAST, SOURCE, VILLAGE, WIDTH, to_tiles
 from avenues import line_up
 from closures import close
@@ -46,7 +47,7 @@ OUT = HERE.parent.parent / "frontend" / "public" / "map"
 GROUND = ["grass", "lawn", "meadow", "forest", "wheat", "maize", "beet", "furrow", "soil", "yard", "pitch", "sand",
           "gravel", "water", "path", "track", "sidewalk", "planks", "paving", "asphalt", "main_road", "concrete"]
 G = {name: i for i, name in enumerate(GROUND)}
-LAND = ["grass", "meadow", "forest", "wheat", "maize", "beet", "furrow", "yard", "pitch", "sand", "gravel", "concrete", "soil"]
+LAND = ["grass", "meadow", "forest", "wheat", "maize", "beet", "furrow", "yard", "pitch", "sand", "gravel", "concrete", "soil", "paving"]
 CROPS = ["", "wheat", "maize", "beet", "furrow"]  # numbers in source/fields.png
 GREEN = {G[n] for n in ("grass", "lawn", "meadow", "forest")}
 ROAD = {G[n] for n in ("track", "paving", "asphalt", "main_road")}
@@ -591,7 +592,7 @@ def edge_field(shapes):
     return np.clip(np.round(field * 20) + 128, 0, 255).astype(np.uint8)
 
 
-def land_cover(rails):
+def land_cover(rails, buildings):
     """What grows or lies on the ground, two pixels per metre."""
     def fine(geometry):
         img = Image.new("1", (WIDTH * 2, HEIGHT * 2))
@@ -613,6 +614,13 @@ def land_cover(rails):
     if HOME:
         land[fine(shapely.Polygon(farm()["concrete"]))] = LAND.index("concrete")
         land[fine(shapely.Polygon(farm()["garden"]))] = LAND.index("grass")
+        x0, y0, x1, y1 = (2 * v for v in estate.plan()["frame"])
+        part = land[y0:y1, x0:x1]
+        part[part == LAND.index("concrete")] = LAND.index("grass")
+        # Around the halls lies a strip of slabs.
+        land[fine(unary_union([shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]).buffer(0.9) for b in estate.halls(buildings)]))] = LAND.index("paving")
+        for kind in ("gravel", "paving", "concrete"):
+            land[fine(estate.paved(kind))] = LAND.index(kind)
     return land
 
 
@@ -2106,6 +2114,18 @@ def pillars():
     return out
 
 
+def lay_estate(ground, taken, edges, slabs, pavement, roads, buildings, places, things, barriers):
+    """Puts the halls and yards of the industrial estate in place; returns the lines of its bays."""
+    estate.rebuild(buildings, places, taken)
+    here = estate.frame()
+    slabs[here] = pavement[here]  # Halls have no slab path to their middle.
+    edges[..., 1] = np.minimum(edges[..., 1], edge_field([(estate.paved("asphalt"), 0)]))
+    yard = raster(estate.paved("asphalt", "paving", "concrete"))
+    ground[yard & ~np.isin(ground, list(ROAD | {G["sidewalk"], G["path"], G["water"]}))] = G["concrete"]
+    lanes = unary_union([g.buffer(ROADS[p["class"]][1] / 2) for g, p in roads if p["class"] in ROADS])
+    return estate.furnish(buildings, things, barriers, lanes, ground == G["sidewalk"], ground == G["water"])
+
+
 def furnish_home(ground, taken, buildings, barriers, places, things, car):
     """What there is only in Mühlhausen and around it: returns the start, the Christmas tree, slabs and the animals."""
     # On foot the game starts on the pavement beside the place where a car would start.
@@ -2170,10 +2190,11 @@ def build_part():
     things = plant(ground, taken, roads, rails, paths, driven, buildings, barriers, lights, zebras, village, np.dstack([edges, slabs]), gardens)
     seen, fits, car = reachable(ground, taken, roads)
     start = tree = None
-    animals = []
+    animals, bays = [], []
     if HOME:
         start, tree, more, animals = furnish_home(ground, taken, buildings, barriers, places, things, car)
         slabs = np.minimum(slabs, edge_field(more))
+        bays = lay_estate(ground, taken, edges, slabs, pavement, roads, buildings, places, things, barriers)
 
     frame = shapely.box(-20, -20, WIDTH + 20, HEIGHT + 20)
     names, main, through = {}, [], []
@@ -2231,14 +2252,14 @@ def build_part():
         "start": start and {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "loop": loop, "railBridges": bridges, "platforms": decks, "gates": gates,
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
-        "mainRoads": main, "throughRoads": through, "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]] if HOME else [],
+        "mainRoads": main, "throughRoads": through, "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "bays": bays, "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]] if HOME else [],
         "jetties": east()["jetties"] if HOME else [], "slipways": [east()["slipway"]] if HOME else [], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "buildings": buildings, "things": things, "animals": animals,
         "closures": closures, "works": works, "guards": guards,
     }
     report = {"buildings": len(placed), "without room": dropped, "parts": Counter(b["form"] for b in buildings),
               "things": Counter(t[0] for t in things), "barriers": Counter(b[0] for b in barriers), "zebras": len(zebras), "streets": len(names), "start": start, "signs on a street": lost,
               "rail bridges": world["railBridges"], "reachable by car": round(float(seen.sum() / fits.sum()), 4)}
-    return {"ground": ground, "taken": taken, "edges": edges, "slabs": slabs, "land": land_cover(rails), "world": world, "gardens": gardens, "seen": seen, "report": report}
+    return {"ground": ground, "taken": taken, "edges": edges, "slabs": slabs, "land": land_cover(rails, buildings), "world": world, "gardens": gardens, "seen": seen, "report": report}
 
 
 def build_west():

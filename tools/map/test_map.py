@@ -11,6 +11,7 @@ from shapely.ops import unary_union
 from shapely.geometry import LineString, Point
 
 import build_map
+import estate
 from area import HEIGHT, VILLAGE, WIDTH
 from area_west import GROWN
 from signs import SIGNS, size_of
@@ -87,6 +88,17 @@ class MapTest(unittest.TestCase):
                 if len(inside) > 5 and hit / len(inside) < 0.95:
                     missing.append((p["name"], p["class"], int(hit), len(inside)))
         self.assertEqual([], missing)
+
+    def test_estate_keeps_its_lanes_free(self):
+        lanes = unary_union([g.buffer(build_map.ROADS[p["class"]][1] / 2) for g, p in build_map.load("segment") if p["class"] in build_map.ROADS])
+        x0, y0, x1, y1 = estate.plan()["frame"]
+        cars = [t for t in self.map["world"]["things"] if t[0] == "car" and x0 <= t[1] < x1 and y0 <= t[2] < y1]
+        self.assertGreater(len(cars), 200)
+        self.assertEqual([], [t for t in cars if shapely.box(t[1] - 0.9, t[2] - 3, t[1] + 0.9, t[2]).intersects(lanes)])
+
+    def test_estate_goods_stand_beside_the_halls(self):
+        halls = unary_union([shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]) for b in estate.halls(self.map["world"]["buildings"])])
+        self.assertEqual([], [t for t in estate.plan()["things"] if halls.buffer(-0.5).contains(Point(t[1], t[2]))])
 
     def test_streets_are_free_of_obstacles(self):
         road = np.isin(self.map["ground"], list(build_map.ROAD))
