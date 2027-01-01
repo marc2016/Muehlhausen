@@ -305,7 +305,7 @@ export function createPhone(side: Element, village: Village): () => void {
     const driving = make('div', 'switches')
     driving.append(
       toggle(
-        '',
+        'car',
         'Fahrhilfe: Straße führt, sanft lenken',
         drivingAid(),
         (on) => {
@@ -316,10 +316,15 @@ export function createPhone(side: Element, village: Village): () => void {
     )
     if (matchMedia('(pointer: coarse)').matches)
       driving.append(
-        toggle('', 'Joystick lenkt wie ein Lenkrad', touchWheel(), (on) => {
-          setTouchWheel(on)
-          return true
-        }),
+        toggle(
+          'wheel',
+          'Joystick lenkt wie ein Lenkrad',
+          touchWheel(),
+          (on) => {
+            setTouchWheel(on)
+            return true
+          },
+        ),
       )
     box.append(make('h3', '', 'Fahren'), driving)
     box.append(
