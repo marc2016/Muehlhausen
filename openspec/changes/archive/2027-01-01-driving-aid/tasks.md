@@ -1,0 +1,5 @@
+- [x] 1. Guide that knows where streets lead and which are main roads
+- [x] 2. Soft steering and calm speed in `drive`, only for the player
+- [x] 3. View that looks ahead
+- [x] 4. Switches in the options, and the joystick as a wheel
+- [x] 5. Tests, and a measurement in the browser on slanted streets
