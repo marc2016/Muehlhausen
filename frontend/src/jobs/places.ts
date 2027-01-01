@@ -18,6 +18,8 @@ export interface Village {
   free(x: number, y: number): boolean
   sound(effect: Effect, volume?: number): void
   say(text: string): void
+  /** Has the player not taken it on, so that no sign leads there? */
+  unmarked?(): boolean
   random(): number
 }
 

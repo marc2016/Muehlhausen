@@ -44,8 +44,8 @@ const STROKE = 0.9
 export interface Works {
   /** Places with such work where none of them is soon. */
   places(kind: Site['kind']): Site[]
-  /** The place where the player mends something: it is broken until then. */
-  own: Site | null
+  /** Where something is broken until the player or somebody who was called mends it. */
+  own: Set<Site>
 }
 
 interface Step {
@@ -106,7 +106,7 @@ function mend(village: Village, works: () => Works, what: Repair): Job {
     state: () => (over() ? 'done' : 'open'),
     update(seconds) {
       left = Math.max(0, left - seconds)
-      if (site && !over()) works().own = site
+      if (site && !over()) works().own.add(site)
       if (!foot) return
       // Whoever walks away comes down first.
       if (!village.walking() || distance(man, foot) > 1) down()
@@ -138,9 +138,10 @@ function mend(village: Village, works: () => Works, what: Repair): Job {
     items(time) {
       const { done } = look(),
         list = what.draw(pictures, done, time, left > 0)
-      if (!strokes)
-        list.push(pictures.at('sign', mark('goal'), at.x, at.y - 34, 1e6))
-      else if (!over())
+      if (!strokes) {
+        if (!village.unmarked?.())
+          list.push(pictures.at('sign', mark('goal'), at.x, at.y - 34, 1e6))
+      } else if (!over())
         list.push(
           pictures.at(
             'box',
@@ -153,7 +154,7 @@ function mend(village: Village, works: () => Works, what: Repair): Job {
     },
     end() {
       down()
-      if (site && works().own === site) works().own = null
+      if (site) works().own.delete(site)
     },
   }
 }

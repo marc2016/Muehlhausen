@@ -1,6 +1,7 @@
 # Proposal
 
 Issue: #483
+Version: minor
 
 ## Why
 

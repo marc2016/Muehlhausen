@@ -37,7 +37,7 @@ beforeEach(() => {
   man = { ...FROM, side: 0, step: 0 }
   van = { kind: 'van', ...FROM }
   said = []
-  crafts.own = null
+  crafts.own.clear()
   village = {
     map,
     man,
@@ -84,7 +84,7 @@ test.each([
   expect([...new Set(pressed)]).toEqual(labels)
   expect(job.state()).toBe('done')
   job.end!()
-  expect(crafts.own).toBeNull()
+  expect(crafts.own.size).toBe(0)
   expect(height(man)).toBe(0)
 })
 

@@ -177,6 +177,7 @@ export function smallFire(village: Village, from: Spot): Job | null {
     title,
     text: `${text} Fahr hin, steig aus und lösch das Feuer mit dem Schlauch.`,
     at,
+    reach: AT_FIRE - 20,
     thanks: 'Das Feuer ist aus!',
     state: () => (burns() ? 'open' : 'done'),
     update(seconds) {
