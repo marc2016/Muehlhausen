@@ -1,6 +1,6 @@
 import type { Side } from '../map/player'
 import type { Effect } from '../sound/effects'
-import { DRINKS, type Food, isFood } from '../play/pantry'
+import { DRINKS, FEED, type Food, isFood } from '../play/pantry'
 import { type Catch, CATCHES } from './catches'
 import { type Held, numberOf } from './held'
 
@@ -128,6 +128,10 @@ export interface Surroundings {
   release(caught: boolean): void
   /** Eats what is in hand. */
   eat(food: Food): void
+  /** Is there a deer within reach that would like to eat? */
+  hungry(): boolean
+  /** Gives it the feed in hand, or says where deer are. */
+  feed(): void
   /** Is this the player's lucky day? */
   lucky(): boolean
   /** Puts a worm on the hook, if there is one. */
@@ -262,6 +266,7 @@ export class Gear {
   /** What the button says, or null if there is nothing to do. */
   label(dark: boolean): string | null {
     const { around, on, held } = this
+    if (held === FEED) return around.hungry() ? 'Füttern' : 'Locken'
     if (held && isFood(held)) return DRINKS.includes(held) ? 'Trinken' : 'Essen'
     switch (held) {
       case 'pumpkins':
@@ -319,6 +324,13 @@ export class Gear {
 
   use(man: Standing) {
     const { around, held } = this
+    if (held === FEED) {
+      if (this.on) return
+      this.on = true
+      this.wait = STROKE
+      around.feed()
+      return
+    }
     if (held && isFood(held)) {
       if (this.on) return
       this.on = true
@@ -459,6 +471,10 @@ export class Gear {
     if (!free) return this.stop()
     this.wait -= seconds
     const { held } = this
+    if (held === FEED) {
+      if (this.wait <= 0) this.on = false
+      return
+    }
     if (held && isFood(held)) {
       if (this.wait > 0) return
       this.on = false

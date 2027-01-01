@@ -531,3 +531,9 @@ test('the picture of a large building comes from a helper', () => {
   map.setSeason('winter')
   expect(seen(map).late).toBe(true)
 })
+
+test('bushes west of the origin flower like all others', () => {
+  const map = meadow()
+  for (let x = -8; x < 8; x++)
+    expect(map.thing('bush', x, 0), `x ${x}`).toBeTruthy()
+})

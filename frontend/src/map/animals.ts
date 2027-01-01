@@ -1,5 +1,6 @@
 import { hash } from './art'
 import {
+  type Car,
   CATS,
   cat,
   COWS,
@@ -30,6 +31,8 @@ interface Point {
 export interface Home extends Point {
   /** Lived in however few animals there are. */
   always?: boolean
+  /** A family of deer lives here. */
+  deer?: boolean
   /** Who lives here depends on the season and the time of day. */
   changes?: boolean
   make(random: () => number): Creature[]
@@ -61,7 +64,7 @@ export abstract class Animal extends Creature {
   protected rest: number
   /** Half the width of the body and how far it goes from home, in units. */
   protected abstract readonly wide: number
-  protected abstract readonly range: number
+  protected abstract get range(): number
   /** From this far away it can be petted, in units; 0 is never. */
   protected readonly reach: number = 24
   /** Seconds that it still enjoys being petted. */
@@ -395,9 +398,15 @@ export class Mouse extends Curious {
   }
 }
 
+/** From so far away deer notice feed in somebody's hand, and so far they follow it. */
+const SMELL = 45 * M
+const FOLLOW = 120 * M
+/** Seconds that a deer eats, and after which it is hungry again. */
+const MEAL = 4
+const FULL = 60
+
 export class Deer extends Shy {
   protected readonly wide: number
-  protected readonly range = 32 * M
   protected override readonly reach = 30
   readonly kind: DeerKind
   /** All who live together, the doe first; the others follow her. */
@@ -405,6 +414,12 @@ export class Deer extends Shy {
   private grazing = false
   /** Seconds that it still walks around something. */
   private detour = 0
+  /** Seconds that it still eats, and until it is hungry again. */
+  private eating = 0
+  private full = 0
+  /** Does it come to the player's feed, and on which side of them does it stand? */
+  private lured = false
+  private hand = 1
 
   constructor(
     map: GameMap,
@@ -422,6 +437,12 @@ export class Deer extends Shy {
     family.push(this)
   }
 
+  /** It follows feed farther than it goes by itself, and can come back from there. */
+  protected get range() {
+    return this.lured
+      ? FOLLOW
+      : Math.max(32 * M, this.distance(this.home) + 0.01)
+  }
   override allowed(x: number, y: number) {
     return (
       super.allowed(x, y) &&
@@ -441,11 +462,81 @@ export class Deer extends Shy {
     this.grazing = false
     for (const one of this.family) one.trust = this.trust
   }
+  /** Does it smell the feed from where it is? */
+  notices(man: Walker) {
+    return !this.gone && this.distance(man) < SMELL
+  }
+  /** Is it within reach and has not eaten for a while? */
+  isHungry(man: Walker) {
+    return this.full <= 0 && this.canBePetted(man)
+  }
+  /** It eats what the player gives it, and the family trusts them for longer. */
+  feed(man: Walker) {
+    this.pet(man)
+    this.petted = 0
+    this.eating = MEAL
+    this.full = FULL
+    for (const one of this.family) one.trust = FULL
+  }
+  override update(seconds: number, man: Walker, car: Car | null = null) {
+    this.full -= seconds
+    this.lured = !!man.lures && this.notices(man)
+    super.update(seconds, man, car)
+  }
+
+  /** Goes to a point, and around what is in the way. */
+  private head(to: Point, pace: number, seconds: number) {
+    this.detour -= seconds
+    if (this.detour > 0 && this.goal && this.go(this.goal, pace, seconds))
+      return
+    this.goal = null
+    if (this.go(to, pace, seconds)) return
+    const turn =
+      Math.atan2(to.y - this.y, to.x - this.x) +
+      (this.random() < 0.5 ? -1 : 1) * (0.7 + this.random() * 1.2)
+    this.goal = {
+      x: this.x + Math.cos(turn) * 4 * M,
+      y: this.y + Math.sin(turn) * 4 * M,
+    }
+    this.detour = 1
+  }
+
+  /** Comes to the feed. Each has a place of its own beside the player. */
+  private come(seconds: number, man: Walker) {
+    const [doe] = this.family,
+      dx = this.x - man.x
+    if (Math.abs(dx) > 12) this.hand = dx < 0 ? -1 : 1
+    const behind = this !== doe && this.hand === doe.hand,
+      to =
+        this.kind === 'fawn'
+          ? { x: man.x + this.hand * 9, y: man.y + 14 }
+          : { x: man.x + this.hand * 24, y: man.y + (behind ? -14 : 2) },
+      far = this.distance(man)
+    this.flight = 0
+    // Whoever puts the feed away does not frighten them at once.
+    this.trust = Math.max(this.trust, 15)
+    if (
+      this.distance(to) < 3 ||
+      (far < this.reach && !this.allowed(to.x, to.y))
+    ) {
+      this.stop(2)
+      this.turn(man.x - this.x, man.y - this.y)
+    } else this.head(to, far > 12 * M ? 60 : 34, seconds)
+  }
+
   protected roam(seconds: number, man: Walker) {
     const far = this.distance(man),
       still = this.watch(seconds, man),
       fawn = this.kind === 'fawn'
     this.grazing = false
+    if (this.eating > 0) {
+      this.eating -= seconds
+      this.stop(2)
+      // Now and then it lifts its head to chew.
+      this.grazing = this.eating % 1.6 > 0.5
+      return
+    }
+    if (this.lured) return this.come(seconds, man)
     if (this.flight > 0) return this.wander(125, seconds)
     if (far < 14 * M && this.trust <= 0 && still < 3) {
       this.flee(man)
@@ -460,22 +551,7 @@ export class Deer extends Shy {
     const [doe] = this.family,
       apart = this.distance(doe)
     if (apart > (fawn ? 5 : 9) * M) {
-      const pace = apart > 12 * M ? 110 : 30
-      this.detour -= seconds
-      if (this.detour > 0 && this.goal && this.go(this.goal, pace, seconds))
-        return
-      this.goal = null
-      if (this.go(doe, pace, seconds)) return
-      // A tree is in the way: it walks around it.
-      const turn =
-        Math.atan2(doe.y - this.y, doe.x - this.x) +
-        (this.random() < 0.5 ? -1 : 1) * (0.7 + this.random() * 1.2)
-      this.goal = {
-        x: this.x + Math.cos(turn) * 4 * M,
-        y: this.y + Math.sin(turn) * 4 * M,
-      }
-      this.detour = 1
-      return
+      return this.head(doe, apart > 12 * M ? 110 : 30, seconds)
     }
     this.wander(16, seconds)
     this.grazing = !this.goal && Math.floor(this.rest / 2) % 2 === 0
@@ -722,6 +798,7 @@ function families(map: GameMap, herds: Home[]): Home[] {
     homes.push({
       ...place,
       always: true,
+      deer: true,
       make: (random) => {
         const family: Deer[] = []
         new Deer(map, random, place, 'doe', family)

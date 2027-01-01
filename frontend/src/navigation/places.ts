@@ -20,6 +20,7 @@ export type PlaceKind =
   | 'beer'
   | 'station'
   | 'sled'
+  | 'deer'
   | 'feast'
 
 /** A place worth going to, in units. */
@@ -308,6 +309,19 @@ const SIGNS: Record<
       '.#...###',
       '.#...#..',
       '.#####..',
+    ],
+  ],
+  deer: [
+    '#7a5230',
+    [
+      '#.#..#.#',
+      '.##..##.',
+      '..####..',
+      '.######.',
+      '..####..',
+      '..####..',
+      '...##...',
+      '........',
     ],
   ],
   sled: [

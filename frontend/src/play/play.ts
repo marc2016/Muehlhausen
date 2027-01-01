@@ -48,6 +48,7 @@ import {
   eat,
   type Food,
   FOODS,
+  FEED,
   isFood,
   SNACKS,
   unwrap,
@@ -330,6 +331,19 @@ export class Play {
     this.tell(
       `${told} ${left ? `Du hast noch ${left}.` : 'Das war der Rest.'}`,
       foodIcon(food),
+    )
+    if (left) this.keep()
+    else this.hold(null)
+    return true
+  }
+
+  /** An animal eats the feed out of the player's hand. Returns whether there was some. */
+  feed(): boolean {
+    const left = eat(this.game, FEED)
+    if (left === null) return false
+    this.tell(
+      `Das schmeckt! ${left ? `Du hast noch ${left} Mal Wildfutter.` : 'Das war das letzte Wildfutter.'}`,
+      foodIcon(FEED),
     )
     if (left) this.keep()
     else this.hold(null)

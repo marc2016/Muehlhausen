@@ -131,6 +131,17 @@ The preview is built with
 declares `{"user": {}, "db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}}`.
 Keep that declaration when you publish a new version.
 
+## Looking at the map together
+
+`frontend/viewer/` is a page with only the map, published as an artifact. The user marks
+points there with a cross. Its database holds them in the collection `points` (`n`, `x`, `y`,
+`street`, `text`), and in `view/now` what is in view. Write `{x, y, text, at}` with the
+current time to `show/now` to show the user a place. Make issues of the points as of notes.
+
+Build it in `frontend/` with `npx vite build -c vite.viewer.config.ts` and then
+`node viewer/pictures.mjs`, which paints the map from afar in about a minute. The artifact
+declares `{"db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}}`.
+
 ## Issues and OpenSpec
 
 Every task is done as an OpenSpec change in [`openspec/`](openspec/), and every change

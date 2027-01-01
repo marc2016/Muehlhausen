@@ -449,11 +449,11 @@ The map SHALL have a railway track that leaves the main line, leads around the v
 - **THEN** the track is drawn as a closed loop around the village
 
 ### Requirement: A second station stands in the north
-Beside the Heerener Straße north of the village the map SHALL have the station Mühlhausen Nord with one platform, a building that bears its name, a square and a car park. It SHALL be a place on the maps to which one can navigate.
+Beside the Heerener Straße north of the village the map SHALL have the station Mühlhausen Nord with a platform at each of its two tracks, a building that bears its name, a square and a car park. Both platforms SHALL be reachable on foot. It SHALL be a place on the maps to which one can navigate.
 
 #### Scenario: Walk to the station
 - **WHEN** the player walks from the Heerener Straße to the station
-- **THEN** they can step onto the platform
+- **THEN** they can step onto either platform
 
 ### Requirement: Pipes stand in their stream
 Where a stream leads into or comes out of a pipe, a wall SHALL stand across the end of the water, with the opening of the pipe towards the water and wings along both banks. The water SHALL NOT show behind the wall, and no footpath SHALL end at the wall or be narrowed by it.
@@ -686,6 +686,14 @@ Large halls and barns that the aerial images show and OpenStreetMap lacks SHALL 
 
 - **WHEN** a player loads a game that was saved before the halls were built
 - **THEN** every house has the look and the number that it had
+
+### Requirement: A large railway loop joins all stations
+
+The line to Hamm SHALL be connected to the main line in the west of Uelzen and to the station Mühlhausen Nord in the north, so that two tracks lead in a closed loop by way of Mühlhausen, Uelzen and Mühlhausen Nord. No building SHALL stand in its way, and it SHALL stay within the map. The main line and the line to Hamm SHALL also lead out of the map.
+
+#### Scenario: Look at the map
+- **WHEN** the player opens the map of the village
+- **THEN** the tracks are drawn as a closed loop around both villages
 
 ### Requirement: Cabinets and letterboxes leave the pavement free
 Grey cabinets and letterboxes SHALL stand beside the pavement, not on it.
