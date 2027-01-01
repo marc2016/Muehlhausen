@@ -297,6 +297,22 @@ function mergeBrews({
   return all.length ? all.sort((a, b) => a.id - b.id) : undefined
 }
 
+/** The later day counts; on the same day what was done on either device is done. */
+function mergeYard({ mine, theirs }: Copies<Game['yard']>): Game['yard'] {
+  if (!mine || !theirs) return mine ?? theirs
+  if (mine.day !== theirs.day) return mine.day > theirs.day ? mine : theirs
+  const both = (name: 'fed' | 'milked' | 'eggs') => [
+    ...new Set([...theirs[name], ...mine[name]]),
+  ]
+  return {
+    day: mine.day,
+    fed: both('fed'),
+    milked: both('milked'),
+    eggs: both('eggs'),
+    ...((mine.hens || theirs.hens) && { hens: true as const }),
+  }
+}
+
 type Rules = {
   [K in keyof Required<Game>]: (
     copies: Copies<Game[K]>,
@@ -332,6 +348,7 @@ const RULES: Rules = {
   flowers: counts,
   bouquet: pick,
   brews: mergeBrews,
+  yard: mergeYard,
   sober: ({ mine, theirs }) =>
     mine === undefined ? theirs : Math.max(mine, theirs ?? 0),
 }

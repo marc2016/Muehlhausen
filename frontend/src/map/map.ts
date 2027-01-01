@@ -552,6 +552,7 @@ export class GameMap {
         milk_cans: [1, 0.6],
         pallets: [1.4, 1],
         kennel: [1.2, 1],
+        hen_house: [5.6, 1.6],
         trough: [1.8, 0.8],
         hay_rack: [1.8, 1],
         beacon: [0.6, 0.6],
