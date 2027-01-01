@@ -11,7 +11,14 @@ import { Brewery } from './map/brewery'
 import { breweryShell } from './map/breweryArt'
 import { EDGE, furniture, partition, shell, slept } from './map/furniture'
 import type { Company } from './map/households'
-import { Interior, PARTITION, WALL } from './map/interior'
+import {
+  type Flight,
+  Interior,
+  PARTITION,
+  storeysOf,
+  type Use,
+  WALL,
+} from './map/interior'
 import { Shop, shopShell } from './map/shop'
 import {
   BOARD,
@@ -40,7 +47,15 @@ import {
   motorhomeShell,
   NOSE,
 } from './map/motorhomeArt'
-import { fall, height, jump, jumping, type Walker, walk } from './map/player'
+import {
+  fall,
+  fits,
+  height,
+  jump,
+  jumping,
+  type Walker,
+  walk,
+} from './map/player'
 import { pose } from './map/poses'
 import { RAILS, Stable, type StableCow } from './map/stable'
 import {
@@ -70,6 +85,8 @@ export interface House {
   id: number
   /** Which of its doors. */
   door: number
+  /** What it is for, if nobody lives there. */
+  use?: Use
   home?: undefined
 }
 
@@ -102,6 +119,8 @@ export type Visit = (House | { home: Home }) & {
   cellar: Cellar
   /** The trains from here, in a station. */
   station: Timetable
+  /** Shows a line of help. */
+  tell(text: string): void
   /** Who is at home, in a house where people live. */
   company: Company | null
 }
@@ -124,13 +143,23 @@ const USES: Record<Spot, string> = {
 
 function layout(visit: Visit) {
   if (visit.home) return new Motorhome(visit.home.kind)
-  const { building, id, door, shop, company } = visit
+  const { building, id, door, use, shop, company } = visit
   if (building.brewery) return new Brewery()
   if (building.shop) return new Shop(shop.clock())
   if (building.look === 'cows') return new Stable()
   if (building.look === 'station') return new StationHall()
-  return new Interior(building, id, door, company?.children)
+  return storeysOf(building, id, door, { children: company?.children, use })
 }
+
+/** So fast the stairs draw somebody to their middle, in units per second. */
+const LEAD = 90
+
+/** So many pixels of the page the displays take on the left and on the right. */
+const besides = () =>
+  innerWidth >= 900 ? [265, 165] : innerHeight < 500 ? [115, 75] : [0, 0]
+
+/** Were the stairs explained already? */
+let explained = false
 
 /** The inside of a house. The map sleeps until the player goes out again. */
 export class HouseScene extends Scene {
@@ -160,6 +189,18 @@ export class HouseScene extends Scene {
   private heart?: GameObjects.Image
   /** Who is at home, and what they say. */
   private occupants?: Occupants
+  /** All storeys of a home, and the pictures of the one that is seen. */
+  private storeys: Interior[] = []
+  private seen: GameObjects.Image[] = []
+  /**
+   * Whoever comes up the stairs has to let go before going down again. Until then
+   * they stay this far from the wall.
+   */
+  private arrived = 0
+  /** The stairs from which the player came, while still in front of them. */
+  private came?: Flight
+  private tell!: Visit['tell']
+  private night = false
   private readonly family = new Map<
     Occupant,
     { figure: GameObjects.Image; words: GameObjects.Image }
@@ -204,8 +245,17 @@ export class HouseScene extends Scene {
     this.family.clear()
     this.snores = []
     this.petting = false
-    this.house = layout(visit)
-    this.man = { x: this.house.door, y: this.house.h - 1, side: 3, step: 0 }
+    const inside = layout(visit)
+    this.storeys = Array.isArray(inside) ? inside : []
+    this.seen = []
+    this.arrived = 0
+    this.came = undefined
+    this.tell = visit.tell
+    this.night = night
+    this.house = Array.isArray(inside)
+      ? inside.find(({ level }) => level === 0)!
+      : inside
+    this.man = { x: this.house.door!, y: this.house.h - 1, side: 3, step: 0 }
     // Whoever comes from the wheel stands behind the seats.
     if (visit.home?.inside && this.house instanceof Motorhome)
       Object.assign(this.man, { ...this.house.aisle, side: 1 })
@@ -218,8 +268,15 @@ export class HouseScene extends Scene {
     else if (house instanceof Motorhome) this.fillMotorhome(house, night)
     else if (house instanceof StationHall) this.fillHall(house, night)
     else {
-      if (visit.company) this.occupants = new Occupants(house, visit.company)
-      this.fillHome(house, night)
+      if (visit.company)
+        this.occupants = new Occupants(this.storeys, visit.company)
+      this.fillHome(house)
+      if (this.storeys.length > 1 && !explained && visit.company) {
+        explained = true
+        this.tell(
+          'Über die Treppen in der Rückwand geht es in die anderen Etagen: einfach hineinlaufen.',
+        )
+      }
     }
     this.shadow = this.show(shadow(), 0, 0, 0).setVisible(false)
     this.figure = this.show(this.picture(), 0, 0, 0)
@@ -332,22 +389,48 @@ export class HouseScene extends Scene {
     )
   }
 
-  private fillHome(house: Interior, night: boolean) {
-    this.show(shell(house, night), -EDGE, -EDGE - WALL, -1)
+  /** Shows one storey of a home; the one seen before goes. */
+  private showStorey(house: Interior) {
+    for (const image of this.seen) image.destroy()
+    this.snores = []
+    const { level } = house,
+      put = (
+        key: string,
+        draw: () => Canvas,
+        x: number,
+        y: number,
+        z: number,
+      ) => {
+        const image = this.show(this.once(`${level}${key}`, draw), x, y, z)
+        this.seen.push(image)
+        return image
+      }
+    this.seen = []
+    put('shell', () => shell(house, this.night), -EDGE, -EDGE - WALL, -1)
     for (const room of house.rooms.slice(1))
-      this.show(partition(house), room.x - PARTITION, -WALL, house.partition)
-    for (const p of house.pieces) {
+      put(
+        'wall',
+        () => partition(house),
+        room.x - PARTITION,
+        -WALL,
+        house.partition,
+      )
+    house.pieces.forEach((p, i) => {
       const asleep = this.occupants?.beds.get(p)
       if (asleep) {
-        const c = slept(p, asleep)
-        this.show(c, p.x - 1, p.y + 1 - c.h, p.y)
+        const c = this.once(`${level}bed${i}`, () => slept(p, asleep))
+        put(`bed${i}`, () => c, p.x - 1, p.y + 1 - c.h, p.y)
         this.snores.push(
-          this.show(sleepPart(0).c, p.x + p.w / 2, p.y - p.h, 1e5),
+          put('snore', () => sleepPart(0).c, p.x + p.w / 2, p.y - p.h, 1e5),
         )
       }
       // The outline adds one unit on every side.
-      else this.show(furniture(p), p.x - 1, p.y - p.h - 1, p.y)
-    }
+      else put(`piece${i}`, () => furniture(p), p.x - 1, p.y - p.h - 1, p.y)
+    })
+  }
+
+  private fillHome(house: Interior) {
+    this.showStorey(house)
     const { occupants } = this
     if (!occupants) return
     for (const who of occupants.awake)
@@ -360,7 +443,57 @@ export class HouseScene extends Scene {
       this.dog = this.show(this.dogPicture(0), x - 13, y - 19, y)
       this.heart = this.show(bubble(HEART), x - 4, y - 32, 1e5)
     }
-    this.liveTogether(occupants, 0)
+    this.liveTogether(occupants, 0, house)
+  }
+
+  /** Goes up or down to another storey. */
+  private climb({ to, land, look }: Flight) {
+    const next = this.storeys.find(({ level }) => level === to)!
+    this.house = next
+    this.arrived = next.landing(land)
+    Object.assign(this.man, {
+      x: land,
+      y: this.arrived,
+      side: 0,
+      step: 0,
+      air: 0,
+    })
+    this.came = next.beside(land)
+    this.showStorey(next)
+    if (this.occupants) this.liveTogether(this.occupants, 0, next)
+    sound.effect('wood', look === 'pole' ? 1 : 0.8)
+    this.cameras.main.fadeIn(180)
+    this.tell(next.name)
+  }
+
+  /** Has the player walked into the stairs? */
+  private useStairs(
+    house: Interior,
+    aside: number,
+    push: number,
+    seconds: number,
+  ) {
+    if (this.arrived) {
+      // Back in the room, until the player lets go.
+      this.man.y = Math.max(this.man.y, this.arrived)
+      if (push > -0.3) this.arrived = 0
+      return
+    }
+    const { man } = this,
+      there = house.beside(man.x)
+    if (this.came && there !== this.came) this.came = undefined
+    if (push > -0.3) return
+    const near = man.y < 10 && there
+    if (near) {
+      // Whoever walks up right beside them is led to the middle of the steps.
+      const way = near.x - man.x,
+        x = man.x + Math.sign(way) * Math.min(Math.abs(way), LEAD * seconds)
+      // But not who came from there and walks away.
+      const leaves = this.came && way * aside < -0.3 * Math.abs(way)
+      if (!leaves && fits(house, x, man.y)) man.x = x
+    }
+    const flight = house.flight(man.x, man.y - 3)
+    if (flight) this.climb(flight)
   }
 
   private dogPicture(frame: number) {
@@ -369,18 +502,24 @@ export class HouseScene extends Scene {
   }
 
   /** Those at home walk around, sit, sleep and say hello. */
-  private liveTogether(occupants: Occupants, seconds: number) {
-    occupants.update(seconds, this.man)
+  private liveTogether(
+    occupants: Occupants,
+    seconds: number,
+    { level }: Interior,
+  ) {
+    occupants.update(seconds, this.man, level)
     for (const [who, { figure, words }] of this.family) {
       const c = pose(who.look, who.side, Math.floor(who.step) % 4, who.faces),
         x = who.x - c.w / 2,
-        y = who.y + 1 - c.h
+        y = who.y + 1 - c.h,
+        here = who.level === level
       figure
+        .setVisible(here)
         .setTexture(this.key(c))
         .setPosition(Math.floor(x * PX), Math.floor(y * PX))
         .setDepth(who.depth)
-      words.setVisible(!!who.words)
-      if (!who.words) continue
+      words.setVisible(here && !!who.words)
+      if (!who.words || !here) continue
       const said = this.once(`"${who.words}`, () => bubble(who.words))
       words
         .setTexture(this.key(said))
@@ -394,15 +533,17 @@ export class HouseScene extends Scene {
       image.setTexture(this.key(sleepPart(Math.floor(part * 3)).c)),
     )
     if (!occupants.dog) return
-    const happy = occupants.dog.happy > 0
+    const happy = occupants.dog.happy > 0,
+      below = occupants.dog.level === level
+    this.dog!.setVisible(below)
     // It wags its tail, faster while somebody strokes it.
     this.dog!.setTexture(
       this.key(
         this.dogPicture(Math.floor(this.since * (happy ? 9 : 2)) % 2 ? 2 : 0),
       ),
     )
-    this.heart!.setVisible(happy)
-    const near = occupants.nearDog(this.man)
+    this.heart!.setVisible(happy && below)
+    const near = occupants.nearDog(this.man, level)
     if (near === this.petting) return
     this.petting = near
     this.offer(
@@ -629,8 +770,11 @@ export class HouseScene extends Scene {
     if (man.y > house.h + 6) return this.goOut()
     if (house instanceof Shop) this.reach(house)
     if (house instanceof StationHall) this.queue(house)
-    if (this.occupants)
-      this.liveTogether(this.occupants, Math.min(0.1, delta / 1000))
+    if (house instanceof Interior) {
+      if (this.occupants)
+        this.liveTogether(this.occupants, Math.min(0.1, delta / 1000), house)
+      this.useStairs(house, x, y, Math.min(0.1, delta / 1000))
+    }
     const { taproom } = this
     taproom?.update(Math.min(0.1, delta / 1000), this.since)
     const news = taproom?.news()
@@ -696,11 +840,23 @@ export class HouseScene extends Scene {
     this.follow()
   }
 
+  /** So many pixels of the page a unit takes. */
+  private get unit() {
+    return this.cameras.main.zoom * this.scale.zoom * PX
+  }
+
   /** Shows the whole house if it fits, and else the part around the player. */
   private follow() {
     const { house, man } = this,
       camera = this.cameras.main,
-      right = house instanceof Motorhome ? NOSE + 8 : 16,
+      // The stairs must not lie below the small map and the buttons.
+      [left, right] = (
+        house instanceof Motorhome
+          ? [0, NOSE - 8]
+          : house instanceof Interior
+            ? besides()
+            : [0, 0]
+      ).map((n) => 16 + n / (house instanceof Motorhome ? 1 : this.unit)),
       at = (middle: number, seen: number, from: number, to: number) =>
         Math.floor(
           (to - from <= seen
@@ -708,7 +864,7 @@ export class HouseScene extends Scene {
             : Math.max(from, Math.min(to - seen, middle - seen / 2))) * PX,
         )
     camera.setScroll(
-      at(man.x, this.scale.width / camera.zoom / PX, -16, house.w + right),
+      at(man.x, this.scale.width / camera.zoom / PX, -left, house.w + right),
       at(
         man.y - 12,
         this.scale.height / camera.zoom / PX,
