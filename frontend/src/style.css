@@ -2966,6 +2966,76 @@ body:has(.play-ask:not([hidden])) .notice {
   }
 }
 
+/* A poster from a street lamp, seen from close by. All its sizes follow its width. */
+.poster-over {
+  position: fixed;
+  z-index: 5;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: calc(12px + var(--safe-top)) calc(12px + var(--safe-right))
+    calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
+  font:
+    10px/1.5 'Press Start 2P',
+    monospace;
+  background: rgb(20 14 24 / 72%);
+}
+
+.poster {
+  --wide: min(100vw - 40px, 420px, (100dvh - 110px) * 0.68);
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: var(--wide);
+  height: calc(var(--wide) / 0.7);
+  padding: calc(var(--wide) * 0.05);
+  font-size: calc(var(--wide) * 0.038);
+  text-align: center;
+  border: 4px solid #2f2a20;
+  outline: 2px solid rgb(255 246 220 / 55%);
+  box-shadow: 8px 8px 0 rgb(0 0 0 / 35%);
+}
+
+.poster h2 {
+  margin: 0;
+  font-size: calc(var(--wide) * 0.072);
+  font-weight: normal;
+  line-height: 1.35;
+}
+
+.poster canvas {
+  width: 100%;
+  image-rendering: pixelated;
+  outline: 3px solid #2f2a20;
+}
+
+.poster p {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.poster strong {
+  font-weight: normal;
+}
+
+.poster-over button {
+  min-height: 44px;
+  padding: 8px 14px;
+  font: inherit;
+  color: #fff6dc;
+  cursor: pointer;
+  background: #b8372a;
+  border: 4px solid #8a4b20;
+  outline: 2px solid #4a2410;
+}
+
 /* The chat. The messages scroll; the field for writing stays in view. */
 .phone .chat {
   display: flex;
