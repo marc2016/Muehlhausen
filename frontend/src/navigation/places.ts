@@ -20,6 +20,7 @@ export type PlaceKind =
   | 'beer'
   | 'station'
   | 'sled'
+  | 'deer'
 
 /** A place worth going to, in units. */
 export interface Place {
@@ -294,6 +295,19 @@ const SIGNS: Record<
       '.#...###',
       '.#...#..',
       '.#####..',
+    ],
+  ],
+  deer: [
+    '#7a5230',
+    [
+      '#.#..#.#',
+      '.##..##.',
+      '..####..',
+      '.######.',
+      '..####..',
+      '..####..',
+      '...##...',
+      '........',
     ],
   ],
   sled: [
