@@ -1,4 +1,5 @@
 import { barrels, hopPole } from './breweryArt'
+import { barrelTable, beerTable } from './pubArt'
 import { crates, pavementBoard, shopFront } from './shop'
 import type { Building, Goal } from './map'
 import { type Chain, chain, chainOf, garland, windowLights } from './festive'
@@ -230,7 +231,7 @@ export function windowsOf(b: Building, id: number) {
         wide = f === 0 && r(i + 9) < 0.3 && w / n > 26 ? 18 : 12
       if (f === 0 && doors.some((d) => Math.abs(d - x) < 11 + wide / 2))
         continue
-      out.push({ i, f, x, wide, lit: r(i + f * 9 + 120) < 0.55 })
+      out.push({ i, f, x, wide, lit: !!b.pub || r(i + f * 9 + 120) < 0.55 })
     }
   return out
 }
@@ -805,6 +806,8 @@ export const PROPS: Record<string, Draw> = {
   hop_pole: (g, S) => hopPole(g, S.n),
   barrels: (g, _, sn) => barrels(g, sn),
   shop_board: pavementBoard,
+  beer_table: (g, _, sn) => beerTable(g, sn),
+  barrel_table: (g, _, sn) => barrelTable(g, sn),
   /** A wheel with twigs on a pole, as people put it up for storks. */
   stork_nest(g: Ctx, _S: Season, sn: boolean) {
     R(g, 13, 13, 3, 53, '#7a5a3c')

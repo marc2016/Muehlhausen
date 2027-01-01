@@ -1,4 +1,5 @@
 import { breweryFront } from './breweryArt'
+import { pubFront } from './pubArt'
 import type { Use } from './interior'
 import { below, deck, pillar, type Span, spans } from './viaduct'
 import { type Seat, seatsOf } from './bench'
@@ -165,6 +166,7 @@ export interface Building {
   shop?: number
   /** One can brew beer in here. */
   brewery?: number
+  pub?: number
   solar?: number
   /**
    * A garage stands right in front of this one and hides its wall. The map
@@ -533,6 +535,8 @@ export class GameMap {
         bench: [1.8, 0.6],
         crates: [2, 1.2],
         barrels: [2.6, 1],
+        barrel_table: [0.8, 0.7],
+        beer_table: [2.1, 1.6],
         shop_board: [0.8, 0.6],
         feed_silo: [1.4, 1.4],
         calf_hutch: [1, 1.2],
@@ -2428,7 +2432,9 @@ export class GameMap {
         })
         return b.brewery ? breweryFront(c) : c
       }
-      return house(b, i, this.season, this.advent, this.litHouses)
+      const c = house(b, i, this.season, this.advent, this.litHouses)
+      // The wall begins behind the edge of the roof.
+      return b.pub ? pubFront(c, 5 + doorsOf(b)[0]) : c
     })
   }
   /** The full picture of a tree, also when the map is seen from further away. */
@@ -2985,7 +2991,7 @@ export class GameMap {
       if (door < 0) continue
       const use: Use | undefined = named
         ? OPEN.find(([name]) => name.test(named.name))?.[1]
-        : b.form === 'scheune' && !b.brewery
+        : b.form === 'scheune' && !b.brewery && !b.pub
           ? 'barn'
           : undefined
       if (!named || use || b.look === 'station')

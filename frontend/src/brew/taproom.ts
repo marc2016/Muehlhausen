@@ -9,6 +9,7 @@ import type { Building } from '../map/map'
 import { height, type Walker } from '../map/player'
 import type { Mark } from '../marks/marks'
 import { FEET } from '../gear/look'
+import type { Food } from '../play/pantry'
 import { type Beer, BEER_NAMES } from './beer'
 import type { Brewing } from './brewing'
 
@@ -31,6 +32,8 @@ export interface Cellar {
   /** The beer in the player's hand. */
   holds(): Beer | null
   drink(): void
+  /** What the player has in hand to eat or to drink, beer or not. */
+  snack(): Food | null
   /** The beer that stands at a place of the map. */
   beer(at: { x: number; y: number }): Mark | undefined
   take(id: number): void

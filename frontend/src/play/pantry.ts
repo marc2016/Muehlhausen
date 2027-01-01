@@ -35,6 +35,9 @@ export const FOODS = {
   darkBeer: 'Dunkles',
   maltBeer: 'Malzbier',
   hotCocoa: 'Heißer Kakao',
+  fries: 'Pommes',
+  schnitzel: 'Schnitzel',
+  pretzel: 'Laugenbrezel',
 } as const
 export type Food = keyof typeof FOODS
 export type Pantry = Partial<Record<Food, number>>
@@ -63,6 +66,9 @@ export const SNACKS: Partial<Record<Food, string>> = {
   darkBeer: 'Dunkles',
   maltBeer: 'Malzbier',
   hotCocoa: 'Heißer Kakao',
+  fries: 'Pommes',
+  schnitzel: 'Schnitzel',
+  pretzel: 'Laugenbrezel',
 }
 export const DRINKS: readonly Food[] = [
   'milk',
