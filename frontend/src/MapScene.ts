@@ -1,6 +1,7 @@
 import {
   BlendModes,
   type GameObjects,
+  type Input,
   Scale,
   Scene,
   Scenes,
@@ -11,6 +12,7 @@ import { session } from './account/account'
 import { closeAccount, wantsAdmin } from './account/panel'
 import { areaPart, closeArea } from './admin/area'
 import { LookAround, lookPart, RISE } from './admin/look'
+import { Coordinates } from './admin/coordinates'
 import { createAdminMenu } from './admin/menu'
 import { timePart } from './admin/time'
 import { giftPart } from './admin/gift'
@@ -454,6 +456,7 @@ export class MapScene extends Scene {
   private removeNotes?: () => void
   private removeMenu?: () => void
   private debug?: Debug
+  private coordinates?: Coordinates
   /** An admin looks around, away from the character. */
   private look?: LookAround
   private painter!: Painter
@@ -1346,6 +1349,15 @@ export class MapScene extends Scene {
     this.drawGuests(Math.min(0.1, delta / 1000))
     this.widen(Math.min(0.1, delta / 1000))
     this.follow()
+    if (this.coordinates) {
+      const { spot } = this,
+        { gaze } = this.gear
+      this.coordinates.update(
+        { x: spot.x + gaze.x, y: spot.y + gaze.y },
+        this.view,
+        spot !== this.man || !!(gaze.x || gaze.y),
+      )
+    }
     meter.mark('Übriges Spiel')
     this.workFields(time, Math.min(0.1, delta / 1000))
     this.caps.update(this.fleet.all)
@@ -2221,10 +2233,19 @@ export class MapScene extends Scene {
       () => this.running(),
       () => this.hidden !== undefined,
     )
+    this.coordinates = new Coordinates(
+      document.querySelector('.hud')!,
+      // The preview without accounts is for walking around and telling what is wrong.
+      !session.account,
+      (x, y) => this.map.called(x, y),
+    )
+    this.input.on('pointerup', this.tap, this)
+    this.events.on(Scenes.Events.SLEEP, this.coordinates.forget)
     this.removeMenu = createAdminMenu([
       // Without an account there is no server to manage.
       ...(session.account ? [areaPart, giftPart] : []),
       lookPart(() => this.beginLook()),
+      this.coordinates.part,
       weatherPart(this.clock, () => {
         this.nextLook = 0
         return this.forecast()
@@ -2232,6 +2253,22 @@ export class MapScene extends Scene {
       timePart(this.clock, () => (this.nextLook = 0)),
       this.debug.part,
     ])
+  }
+
+  /** A tap on the village shows an admin the coordinates there. */
+  private tap(pointer: Input.Pointer) {
+    if (pointer.upElement !== this.game.canvas || this.pinch) return
+    const { width, height } = this.scale
+    this.hud?.hideHelp()
+    this.coordinates?.tap(
+      {
+        time: pointer.getDuration(),
+        way: pointer.getDistance() / pixelRatio(),
+        u: pointer.x / width,
+        v: pointer.y / height,
+      },
+      this.view,
+    )
   }
 
   private beginLook() {
@@ -5460,6 +5497,12 @@ export class MapScene extends Scene {
     this.removeMenu = undefined
     this.debug?.remove()
     this.debug = undefined
+    this.input.off('pointerup', this.tap, this)
+    if (this.coordinates) {
+      this.events.off(Scenes.Events.SLEEP, this.coordinates.forget)
+      this.coordinates.remove()
+      this.coordinates = undefined
+    }
     this.look?.remove()
     this.look = undefined
     this.dark.remove()
