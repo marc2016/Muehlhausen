@@ -178,6 +178,12 @@ export interface Building {
   look?: FarmLook | 'station'
 }
 
+/** Is a broken lamp at `x` dark at this moment? */
+const flickers = (x: number, time: number) =>
+  hash(Math.floor(time / 4), x, 3) < 0.45
+    ? hash(Math.floor(time * 11), x, 5) < 0.55
+    : hash(Math.floor(time / 4), x, 4) < 0.35
+
 /** Homes, the shop, the stable of the cows, the stations and the barns have rooms. */
 const canEnter = ({ form, look, wing }: Building) =>
   form === 'haus' ||
@@ -436,6 +442,10 @@ export class GameMap {
   private small = new Map<string, { c: Canvas }>()
   private coarse = 1
   private stages: ReadonlyMap<string, Stage> = new Map()
+  /** The walls of houses that were painted, by the number of the house. */
+  private walls: ReadonlyMap<number, string> = new Map()
+  /** Street lamps that flicker, by their place in units. */
+  broken: ReadonlySet<string> = new Set()
   private until = Infinity
   private deck: Item[] | null = null
   /** Only the through tracks run over a street on a bridge. */
@@ -2294,6 +2304,12 @@ export class GameMap {
           at = tx * M
         if (at < x || at > x + w) continue
         if (kind === 'street_lamp') {
+          if (
+            this.broken.size &&
+            this.broken.has(`${at},${ty * M}`) &&
+            flickers(at, performance.now() / 1000)
+          )
+            continue
           // The bright lamp, and what it throws on the ground.
           out.push({ x: at, y: o.base - 28, size: 22 })
           out.push({ x: at, y: o.base - 4, size: 92, strength: 0.85 })
@@ -2441,8 +2457,10 @@ export class GameMap {
     if (!this.advent || b.look) return
     return chainOf(i, b.form === 'garage' ? 0.4 : 0.75) ?? undefined
   }
-  building(b: Building, i: number) {
-    return this.sprite('b' + i, () => {
+  building(built: Building, i: number) {
+    const wall = this.walls.get(i) ?? built.wall,
+      b = wall === built.wall ? built : { ...built, wall }
+    return this.sprite(`b${i}${wall}`, () => {
       if (b.look === 'station')
         return stationHouse(b, this.season === 'winter', this.litHouses)
       if (b.look) return farmBuilding(b, this.season === 'winter')
@@ -2475,6 +2493,22 @@ export class GameMap {
       // The wall begins behind the edge of the roof.
       return b.pub ? pubFront(c, 5 + doorsOf(b)[0]) : c
     })
+  }
+  /** What a house would look like with other walls. */
+  housePainted(i: number, wall: string) {
+    const b = { ...this.world.buildings[i], wall }
+    return house(b, i, this.season, this.advent, this.litHouses)
+  }
+  /** Takes over the walls of all painted houses; false if nothing has changed. */
+  repainted(walls: ReadonlyMap<number, string>): boolean {
+    const before = this.walls
+    if (
+      walls.size === before.size &&
+      [...walls].every(([i, wall]) => before.get(i) === wall)
+    )
+      return false
+    this.walls = walls
+    return true
   }
   /** The full picture of a tree, also when the map is seen from further away. */
   whole(kind: string, x: number, y: number): Canvas {
