@@ -1,7 +1,14 @@
 import type { Drive } from '../vehicles/drive'
 import { HEADINGS, paint, type Picture, prepare } from '../vehicles/model'
-import { FREIGHT, PASSENGER, type Wagon } from '../vehicles/train'
-import { mk } from './art'
+import {
+  CHIMNEY,
+  FREIGHT,
+  PASSENGER,
+  STEAM,
+  type Wagon,
+} from '../vehicles/train'
+import type { Paint } from '../gear/effects'
+import { hash, mk } from './art'
 import type { Lamp } from './darkness'
 import type { View } from './life'
 import { type GameMap, type Item, M, type Point } from './map'
@@ -20,7 +27,9 @@ const train = (wagons: Wagon[], speed: number): Train => ({
   long: wagons.reduce((sum, w) => sum + w.long, 0),
 })
 const REGIO = train(PASSENGER, 240),
-  GOODS = train(FREIGHT, 160)
+  GOODS = train(FREIGHT, 170),
+  // Not longer than the freight train, and as fast: it takes its place.
+  NOSTALGIC = train(STEAM, GOODS.speed)
 
 /** So many seconds the regional train stands at the station. */
 export const STAND = 14
@@ -80,23 +89,37 @@ export class Run {
 
 /** After so many seconds the timetable begins again. */
 export const PERIOD = 240
-/** The loop follows the two through tracks, and after it come those of the branch in Uelzen. */
-const LOOP = 2
+/** Behind the two through tracks follow the loops, and then the ways to and from Hamm. */
+const SMALL = 2,
+  LARGE = 3,
+  BACK = 4,
+  FROM_HAMM = 5,
+  TO_HAMM = 6
+
+interface Line {
+  train: Train
+  track: number
+  /** When it starts, in seconds after the timetable begins. */
+  at: number
+  /** In one of `SELDOM` periods, this one, the steam train comes instead. */
+  steam?: number
+}
+const SELDOM = 4
 /**
- * When which train starts on which track. On the loop a train is always on its
- * way: it takes one period for a round, and shares the northern track with the
- * others while those are elsewhere.
+ * When which train starts on which track. The regional trains take players
+ * along, so they never leave the map: each goes round a loop once per period.
+ * The others come in from outside and leave again.
+ * The times keep all trains more than half a minute apart wherever their tracks
+ * meet or cross; the tests check this.
  */
-const TIMETABLE = [
-  { train: REGIO, track: 1, at: 0 },
-  { train: GOODS, track: 0, at: 60 },
-  { train: REGIO, track: 0, at: 120 },
-  { train: GOODS, track: 1, at: 180 },
-  { train: REGIO, track: LOOP, at: 64 },
-  { train: REGIO, track: LOOP + 1, at: 20 },
-  { train: GOODS, track: LOOP + 2, at: 80 },
-  { train: REGIO, track: LOOP + 2, at: 140 },
-  { train: GOODS, track: LOOP + 1, at: 200 },
+const TIMETABLE: Line[] = [
+  { train: REGIO, track: SMALL, at: 0 },
+  { train: REGIO, track: LARGE, at: 114 },
+  { train: REGIO, track: BACK, at: 0 },
+  { train: GOODS, track: 0, at: 84, steam: 1 },
+  { train: GOODS, track: 1, at: 0, steam: 3 },
+  { train: GOODS, track: FROM_HAMM, at: 220 },
+  { train: GOODS, track: TO_HAMM, at: 32 },
 ]
 
 /** Half the width of a wagon, and what stays free beside it. */
@@ -121,6 +144,11 @@ const NEARBY = 200
 const SQUARE = 256
 /** Twice as fine as one pixel at the end of a wagon needs. */
 const FINE = 8
+/** A steam engine puffs each time it has come so far. */
+const PUFF = 56
+/** Its smoke is made of small clouds so far apart, which last so many seconds. */
+const CLOUD = 13
+const DRIFT = 2.6
 /** So many pictures are kept, and so far outside the view they are prepared. */
 const KEPT = 40
 const AHEAD = 260
@@ -278,10 +306,8 @@ export interface Seat {
 
 /** A train that leaves a station. */
 export interface Departure {
-  /** Where it stops next, or null if it leaves the map before. */
-  to: string | null
-  /** Does it go to the west? */
-  west: boolean
+  /** Where it stops next. */
+  to: string
   /** So many seconds from now. */
   seconds: number
 }
@@ -364,7 +390,9 @@ function placed({
 export class Trains {
   running: Running[] = []
   /** Where a train whistles in this moment. */
-  whistles: { x: number; y: number }[] = []
+  whistles: { x: number; y: number; steam: boolean }[] = []
+  /** Where a steam engine puffs in this moment. */
+  puffs: { x: number; y: number }[] = []
   private time = NaN
   private readonly map: GameMap
   private readonly tracks: Track[]
@@ -381,35 +409,34 @@ export class Trains {
   constructor(map: GameMap) {
     this.map = map
     // The two through tracks come first; the sidings have no trains.
-    const { rails, loop, branch = [] } = map.world
-    this.tracks = rails.slice(0, LOOP).map((line) => new Track(line))
-    if (loop) this.tracks[LOOP] = new Track(loop, true)
-    branch.forEach((n, i) => {
-      this.tracks[LOOP + 1 + i] = new Track(rails[n])
-    })
+    const { rails, loops = [], through = [] } = map.world
+    this.tracks = [
+      ...rails.slice(0, SMALL).map((line) => new Track(line)),
+      ...loops.map((line) => new Track(line, true)),
+      ...through.map((line) => new Track(line)),
+    ]
     this.crossings = this.tracks.map((track) => this.crossed(track))
     this.runs = []
     this.halts = []
     for (const { train, track: n } of TIMETABLE) {
       const track = this.tracks[n],
         // The middle of the train stops at the middle of each platform of its track.
-        halts =
-          !track || train !== REGIO
-            ? []
-            : (map.world.platforms ?? [])
-                .map((platform) => {
-                  const [x0, y0, x1, y1] = platform,
-                    x = ((x0 + x1) / 2) * M,
-                    y = ((y0 + y1) / 2) * M
-                  return { platform, x, y, ...track.locate(x, y) }
-                })
-                .filter(({ far }) => far < M)
-                .map(({ platform, x, y, at }) => ({
-                  platform,
-                  name: this.station(x, y),
-                  head: at + train.long / 2,
-                }))
-                .sort((a, b) => a.head - b.head),
+        halts = !track?.round
+          ? []
+          : (map.world.platforms ?? [])
+              .map((platform) => {
+                const [x0, y0, x1, y1] = platform,
+                  x = ((x0 + x1) / 2) * M,
+                  y = ((y0 + y1) / 2) * M
+                return { platform, x, y, ...track.locate(x, y) }
+              })
+              .filter(({ far }) => far < M)
+              .map(({ platform, x, y, at }) => ({
+                platform,
+                name: this.station(x, y),
+                head: at + train.long / 2,
+              }))
+              .sort((a, b) => a.head - b.head),
         run = new Run(
           track?.round ? pace(track.long, halts.length) : train.speed,
           halts.map(({ head }) => head),
@@ -441,12 +468,10 @@ export class Trains {
     return all - Math.floor(all / PERIOD) * PERIOD
   }
 
-  /** The station where a train of the timetable stops after this one, or null if it leaves the map before. */
-  private after(line: number, halt: Halt): string | null {
-    const halts = this.halts[line],
-      next = halts[halts.indexOf(halt) + 1]
-    if (next) return next.name
-    return this.tracks[TIMETABLE[line].track].round ? halts[0].name : null
+  /** The station where a train of the timetable stops after this one. */
+  private after(line: number, halt: Halt): string {
+    const halts = this.halts[line]
+    return halts[(halts.indexOf(halt) + 1) % halts.length].name
   }
 
   /** The station at whose platform somebody stands. */
@@ -463,14 +488,10 @@ export class Trains {
       .flatMap((halts, line) =>
         halts.flatMap((halt): Departure[] => {
           if (halt.name !== name) return []
-          const left = halt.at + STAND - this.since(line),
-            { platform } = halt,
-            track = this.tracks[TIMETABLE[line].track],
-            { u } = track.locate(platform[0] * M, platform[1] * M)
+          const left = halt.at + STAND - this.since(line)
           return [
             {
               to: this.after(line, halt),
-              west: u < 0,
               seconds: left > 0 ? left : left + PERIOD,
             },
           ]
@@ -480,7 +501,7 @@ export class Trains {
   }
 
   /** The seat in the train that stands beside somebody on the platform. */
-  boards(man: Part): (Seat & { to: string | null }) | null {
+  boards(man: Part): (Seat & { to: string }) | null {
     for (const [line, halts] of this.halts.entries())
       for (const halt of halts) {
         if (
@@ -523,11 +544,8 @@ export class Trains {
     }
   }
 
-  /**
-   * The station where a train stands with its doors open, or else its next one,
-   * and whether it is the last one before the train leaves the map.
-   */
-  stop({ line }: Seat): { name: string; open: boolean; last: boolean } {
+  /** The station where a train stands with its doors open, or else its next one. */
+  stop({ line }: Seat): { name: string; open: boolean } {
     const halts = this.halts[line],
       since = this.since(line),
       now = halts.find((halt) => this.stands(line, halt)),
@@ -535,7 +553,6 @@ export class Trains {
     return {
       name: (now ?? next).name,
       open: !!now,
-      last: this.after(line, now ?? next) === null,
     }
   }
 
@@ -578,12 +595,17 @@ export class Trains {
       before = new Map(this.running.map((r) => [r.key, r]))
     this.time = time
     this.whistles = []
+    this.puffs = []
     this.running = []
-    for (const [i, { train, track: n, at }] of TIMETABLE.entries()) {
+    for (const [
+      i,
+      { train: usual, track: n, at, steam },
+    ] of TIMETABLE.entries()) {
       const track = this.tracks[n]
       if (!track) continue
       const round = Math.floor((time - at) / PERIOD),
         since = time - at - round * PERIOD,
+        train = round % SELDOM === steam ? NOSTALGIC : usual,
         soon = (seconds: number) => this.runs[i].head(since + seconds),
         head = soon(0)
       if (!track.round && head - train.long > track.long) continue
@@ -620,8 +642,13 @@ export class Trains {
       }
       if (whistle) {
         const [x, y] = track.point(head)
-        this.whistles.push({ x, y })
+        this.whistles.push({ x, y, steam: train === NOSTALGIC })
       }
+      if (
+        train === NOSTALGIC &&
+        Math.floor(head / PUFF) > Math.floor(last.head / PUFF)
+      )
+        this.puffs.push({ x, y })
     }
   }
 
@@ -758,12 +785,48 @@ export class Trains {
             angle,
           })
         // Only people need light; coal does not.
-        if (PASSENGER.includes(wagon))
+        if (PASSENGER.includes(wagon) || STEAM.indexOf(wagon) > 1)
           for (const along of [-42, -14, 14, 42])
             out.push({ ...at(along, 8), size: 40, strength: 0.7 })
         return out
       }),
     )
+  }
+
+  /**
+   * The smoke of the steam engines in this part of the map. Each cloud stays
+   * where the chimney was, rises and fades.
+   */
+  smoke(view: View, paint: Paint) {
+    for (const { train, track, head } of this.running) {
+      if (train !== NOSTALGIC) continue
+      const chimney = head - train.wagons[0].long / 2 + CHIMNEY.along,
+        [a, b] = track.point(chimney)
+      if (
+        a < view.x - 500 ||
+        a > view.x + view.w + 500 ||
+        b < view.y - 500 ||
+        b > view.y + view.h + 500
+      )
+        continue
+      const last = Math.floor(chimney / CLOUD)
+      // The oldest ones first, so that the fresh ones are above them.
+      for (let i = Math.ceil((DRIFT * train.speed) / CLOUD); i >= 0; i--) {
+        const n = last - i,
+          age = (chimney - n * CLOUD) / train.speed / DRIFT
+        if (n < 0 || n * CLOUD > track.long || age >= 1) continue
+        const [x, y] = track.point(n * CLOUD),
+          luck = hash(n, 5),
+          size = 5 + age * 15 + luck * 4,
+          left = x + (luck - 0.5) * 12 * age + 10 * age - size / 2,
+          top = y - CHIMNEY.up - size / 2 - 34 * Math.sqrt(age),
+          colour = n % 3 ? (n % 3 > 1 ? 0xe9e6ea : 0xd2ced6) : 0xb5b0bc,
+          alpha = 0.72 * (1 - age)
+        // Two boxes look rounder than one.
+        paint(left, top + size / 5, size, (size * 3) / 5, colour, alpha)
+        paint(left + size / 5, top, (size * 3) / 5, size, colour, alpha)
+      }
+    }
   }
 
   /** The wagons in this part of the map. */
@@ -815,7 +878,7 @@ export class Trains {
         ([a, b]) => x > a * M - reach && x < b * M + reach,
       ) &&
       // The loop passes the same street far away from the bridge.
-      this.tracks.slice(0, LOOP).some((t) => t.locate(x, y).far < 40 * M)
+      this.tracks.slice(0, SMALL).some((t) => t.locate(x, y).far < 40 * M)
     )
   }
 
@@ -848,7 +911,7 @@ export class Trains {
   }
 
   private name = ({ model }: Wagon, heading: number) =>
-    `${PASSENGER.concat(FREIGHT).findIndex((w) => w.model === model)},${heading}`
+    `${PASSENGER.concat(FREIGHT, STEAM).findIndex((w) => w.model === model)},${heading}`
 
   private picture(wagon: Wagon, heading: number) {
     const name = this.name(wagon, heading),
