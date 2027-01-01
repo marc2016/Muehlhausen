@@ -73,6 +73,11 @@ const ICONS: Record<string, string> = {
   // Not that of getting in at the wheel, which is offered at the same time.
   Hinein: 'tent',
   Hinsetzen: 'sit',
+  Hochklettern: 'up',
+  'Karussell fahren': 'sit',
+  Rutschen: 'down',
+  Schaukeln: 'sit',
+  Wippen: 'sit',
   'Holz sammeln': 'wood',
   Hupen: 'horn',
   'Ins Wasser setzen': 'drop',
