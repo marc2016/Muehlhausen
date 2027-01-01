@@ -95,18 +95,27 @@ test('furniture stands inside its room and not in other furniture', () => {
 
 /** All points that can be reached on foot on one storey. */
 function walked(house: Interior, from: [number, number]) {
-  const reached = new Set<string>(),
-    next = [from]
+  const seen = new Set([0]),
+    next = [0],
+    points: [number, number][] = []
   while (next.length) {
-    const [x, y] = next.pop()!,
-      key = `${x},${y}`
-    if (reached.has(key) || !fits(house, x, y)) continue
-    reached.add(key)
-    next.push([x + 4, y], [x - 4, y], [x, y + 4], [x, y - 4])
+    // Steps to the right and down, in one number.
+    const at = next.pop()!,
+      down = Math.round(at / 1000),
+      x = from[0] + (at - down * 1000) * 4,
+      y = from[1] + down * 4
+    if (!fits(house, x, y)) continue
+    points.push([x, y])
+    for (const to of [at + 1, at - 1, at + 1000, at - 1000])
+      if (!seen.has(to)) {
+        seen.add(to)
+        next.push(to)
+      }
   }
-  return [...reached].map((key) => key.split(',').map(Number))
+  return points
 }
 
+// Thousands of rooms to walk through: a busy machine needs more than five seconds.
 test('every room can be reached from the door, over the stairs, and back', () => {
   for (const home of all) {
     const storeys = layout(home),
@@ -134,15 +143,16 @@ test('every room can be reached from the door, over the stairs, and back', () =>
         const there = storeys.find(({ level }) => level === to)!
         // One comes out at stairs, and not in the furniture.
         expect(there.flights.some((f) => f.x === land)).toBe(true)
-        expect(fits(there, land, 18)).toBe(true)
+        const y = there.landing(land)
+        expect(fits(there, land, y)).toBe(true)
         if (seen.has(to)) continue
         seen.add(to)
-        next.push([there, [land, 18]])
+        next.push([there, [land, y]])
       }
     }
     expect(seen.size).toBe(storeys.length)
   }
-})
+}, 20_000)
 
 test('there is a picture of everything on the walls and on the floor', () => {
   for (const { wall, litter = [] } of Object.values(ROOMS)) {

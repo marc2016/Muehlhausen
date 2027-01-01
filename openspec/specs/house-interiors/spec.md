@@ -66,7 +66,7 @@ Inside a station building there SHALL be a waiting hall with a board that shows 
 - **THEN** the game says when the next train of the loop leaves and where it stops next
 
 ### Requirement: Residents are at home
-Every home SHALL have invented residents who are the same on every visit. Those who are not outside, at work or at school SHALL be inside when the player comes in. They SHALL use the rooms and greet the player.
+Every home SHALL have invented residents who are the same on every visit. Those who are not outside, at work or at school SHALL be inside when the player comes in. They SHALL use the rooms and greet the player with words that fit the time of day, the season, the weather or a special day.
 
 #### Scenario: Visit in the evening
 - **WHEN** the player enters a home in the evening
@@ -83,6 +83,10 @@ Every home SHALL have invented residents who are the same on every visit. Those 
 #### Scenario: Pet the dog
 - **WHEN** the player stands next to the dog of the house and presses the button
 - **THEN** the dog is happy about it
+
+#### Scenario: Visit at noon and in the evening
+- **WHEN** the player visits a home at noon and again in the evening
+- **THEN** the residents greet with other words, and nobody says good morning in the evening
 
 ### Requirement: Houses have several storeys
 A home SHALL have as many full storeys inside as it shows outside. Most homes SHALL have a cellar, and most homes with a pitched roof rooms below it. The player SHALL change the storey by walking into the stairs, without a key or a button, and the game SHALL name the storey reached.
