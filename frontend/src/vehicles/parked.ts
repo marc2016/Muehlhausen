@@ -179,6 +179,7 @@ export const regulars = (): Map<string, Vehicle> =>
         ['bike', 'postBike'],
         ['sweeper0', 'sweeper'],
         ['sweeper1', 'sweeper'],
+        ...Array.from({ length: 4 }, (_, i) => [`craft${i}`, 'van']),
       ] as [string, KindName][]
     ).map(([id, kind], i) => [
       id,
@@ -189,7 +190,8 @@ export const regulars = (): Map<string, Vehicle> =>
         y: AWAY,
         angle: 0,
         speed: 0,
-        colour: 0,
+        // The vans of the craftspeople are orange.
+        colour: kind === 'van' ? 1 : 0,
       },
     ]),
   )

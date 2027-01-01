@@ -67,6 +67,7 @@ const village = (more: Partial<Surroundings> = {}) => ({
   push: vi.fn(),
   snow: () => true,
   toss: vi.fn(),
+  lucky: () => false,
   ...more,
 })
 const run = (gear: Gear, seconds: number, at = man, free = true) => {
@@ -303,6 +304,23 @@ test('the shovel works once per swing', () => {
   for (let t = 0; t < 0.5; t += 0.05) gear.update(0.05, man, true)
   gear.use(man)
   expect(run).toHaveBeenCalledTimes(2)
+})
+
+test('on a lucky day fish bite sooner, and there is no boot', () => {
+  const fish = (luck: boolean) => {
+    const keep = vi.fn(),
+      gear = new Gear(village({ lucky: () => luck, keep }), () => 0.95)
+    gear.take('rod')
+    gear.use({ ...man, side: 2 })
+    let seconds = 0
+    for (; !gear.biting; seconds += 0.05) gear.update(0.05, man, true)
+    gear.use(man)
+    return { seconds, what: keep.mock.calls[0][0] }
+  }
+  const lucky = fish(true),
+    other = fish(false)
+  expect(lucky.seconds).toBeLessThan(other.seconds * 0.6)
+  expect([lucky.what, other.what]).toEqual(['minnow', 'boot'])
 })
 
 test('with a worm fish bite in less than half the time', () => {

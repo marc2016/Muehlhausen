@@ -608,6 +608,7 @@ export const PAY = {
     fire: 10,
     police: 10,
     parcel: 10,
+    craft: 10,
     grit: 3,
     barrow: 3,
     field: 10,
