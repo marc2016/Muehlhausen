@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
-import { hallLights, ofEstate } from './halls'
-import type { Building, World } from './map'
-import { WORKS } from './works'
+import { estateBuilding, hallLights, ofEstate } from './halls'
+import { type Building, M, type World } from './map'
+import { PixelCanvas } from './pixels'
+import { LARGE } from './works'
 import { YARD } from './yards'
 
 const world: World = JSON.parse(readFileSync('public/map/world.json', 'utf8')),
@@ -19,7 +20,7 @@ it('knows each part of a front', () => {
 it('can draw all that stands in the yards', () => {
   const unknown = plan.things
     .map(([kind]) => kind)
-    .filter((kind) => !YARD[kind] && !(kind in WORKS))
+    .filter((kind) => !YARD[kind] && !(kind in LARGE))
   expect(unknown).toEqual([])
 })
 
@@ -44,4 +45,28 @@ it('lights the gates at night, but no inner wall', () => {
   expect(
     hallLights({ ...b, hall: { front: '_g', cloth: 'hell', joins: 's' } }),
   ).toEqual([])
+})
+
+it('draws every hall for each season and by night, also without a real canvas', () => {
+  // The worker has only the commands of PixelCanvas, and these throw if one is missing.
+  const seen = new Set<string>()
+  for (const b of world.buildings.filter(ofEstate)) {
+    const kinds = [b.look, b.hall?.cloth, b.hall?.roof, b.hall?.top, b.floors]
+    if (seen.has(kinds.join())) continue
+    seen.add(kinds.join())
+    for (const [snow, lit] of [
+      [false, false],
+      [true, true],
+    ]) {
+      const { c } = estateBuilding(b, snow, lit)
+      expect(c).toBeInstanceOf(PixelCanvas)
+      expect(c.width).toBeGreaterThanOrEqual(b.w * M * 2)
+    }
+  }
+}, 30_000)
+
+it('draws all that stands in the yards, also without a real canvas', () => {
+  for (const [kind, { draw }] of Object.entries(YARD))
+    for (const season of ['sommer', 'winter'] as const)
+      expect(draw(season).c.width, kind).toBeGreaterThan(0)
 })

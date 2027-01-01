@@ -327,11 +327,11 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     const v = add(kind, x * M, y * M, angle, 0)
     if (v && (KINDS[kind] as Kind).flies) v.home = { x: v.x, y: v.y, angle }
   }
-  // A tow truck stands near the start, another between the cars of the car park
-  // on the Hellweg. Go-karts wait near the start and at the sports ground, where
+  // A tow truck stands near the start, another in a yard of the industrial
+  // estate. Go-karts wait near the start and at the sports ground, where
   // the large car park is empty.
   add('tow', 861.2 * M, 803.6 * M, DOWN - 0.29, 0)
-  add('tow', 338.8 * M, 1513.5 * M, -DOWN, 0)
+  add('tow', 486 * M, 1606 * M, -DOWN, 0)
   add('kart', 835 * M, 780.4 * M, 0, 0)
   add('kart', 830 * M, 780 * M, 0, 2)
   for (const [i, colour] of [0, 1, 2].entries())

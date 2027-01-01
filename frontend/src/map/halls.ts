@@ -9,7 +9,6 @@ import {
   pixels,
   R,
 } from './art'
-import { label } from './houses'
 import type { Building } from './map'
 
 // The halls of the industrial estate: roofs of metal seen from above, and below
@@ -56,6 +55,67 @@ const ROOFS: Record<string, [string, string, string]> = {
   grau: ['#7f838c', '#8d919a', '#6c7079'],
   kies: ['#b3aa9b', '#c4bcae', '#978e80'],
   gruen: ['#7f9a55', '#96ae66', '#667f45'],
+}
+
+/**
+ * The letters of the signs, each as seven rows of dots. They are not written with a font,
+ * as the worker that paints the map has none.
+ */
+const LETTERS: Record<string, string> = {
+  A: '01110 10001 10001 11111 10001 10001 10001',
+  B: '11110 10001 10001 11110 10001 10001 11110',
+  C: '01111 10000 10000 10000 10000 10000 01111',
+  D: '11110 10001 10001 10001 10001 10001 11110',
+  E: '11111 10000 10000 11110 10000 10000 11111',
+  F: '11111 10000 10000 11110 10000 10000 10000',
+  G: '01111 10000 10000 10011 10001 10001 01111',
+  H: '10001 10001 10001 11111 10001 10001 10001',
+  I: '111 010 010 010 010 010 111',
+  K: '10001 10010 10100 11000 10100 10010 10001',
+  L: '10000 10000 10000 10000 10000 10000 11111',
+  M: '10001 11011 10101 10101 10001 10001 10001',
+  N: '10001 11001 10101 10101 10011 10001 10001',
+  O: '01110 10001 10001 10001 10001 10001 01110',
+  R: '11110 10001 10001 11110 10100 10010 10001',
+  S: '01111 10000 10000 01110 00001 00001 11110',
+  T: '11111 00100 00100 00100 00100 00100 00100',
+  U: '10001 10001 10001 10001 10001 10001 01110',
+  V: '10001 10001 10001 10001 01010 01010 00100',
+  W: '10001 10001 10001 10101 10101 11011 10001',
+  Z: '11111 00001 00010 00100 01000 10000 11111',
+  '1': '010 110 010 010 010 010 111',
+  '2': '01110 10001 00001 00110 01000 10000 11111',
+  '3': '11110 00001 00001 01110 00001 00001 11110',
+  '4': '00010 00110 01010 10010 11111 00010 00010',
+  '5': '11111 10000 11110 00001 00001 10001 01110',
+  '6': '01110 10000 10000 11110 10001 10001 01110',
+  '7': '11111 00001 00010 00100 00100 00100 00100',
+  '8': '01110 10001 10001 01110 10001 10001 01110',
+  '9': '01110 10001 10001 01111 00001 00001 01110',
+  '0': '01110 10001 10001 10001 10001 10001 01110',
+  ' ': '000 000 000 000 000 000 000',
+}
+const dotsOf = (text: string) => [...text].map((c) => LETTERS[c].split(' '))
+/** So wide is a line of letters whose dots have the size `dot`. */
+const widthOf = (text: string, dot: number) =>
+  (dotsOf(text).reduce((sum, [row]) => sum + row.length + 1, 0) - 1) * dot
+/** Writes a line from its upper left corner. */
+function letters(
+  g: Ctx,
+  text: string,
+  x: number,
+  y: number,
+  dot: number,
+  tone: string,
+) {
+  for (const rows of dotsOf(text)) {
+    rows.forEach((row, v) =>
+      [...row].forEach(
+        (on, u) => on === '1' && R(g, x + u * dot, y + v * dot, dot, dot, tone),
+      ),
+    )
+    x += (rows[0].length + 1) * dot
+  }
 }
 
 /** So high is the front, in units. */
@@ -219,7 +279,15 @@ const PARTS: Record<string, (front: Front) => void> = {
     R(g, left, y - 9, wide, 2, '#5f646e')
     for (const at of [left - 2, left + wide - 2]) R(g, at, y - 7, 4, 6, INK)
     R(g, x + 1, y - h + 10, 7, 7, '#2f63a0')
-    label(g, String(n + 1), x + 4.5, y - h + 13.8, 6, '#ffffff')
+    const number = String(n + 1)
+    letters(
+      g,
+      number,
+      x + 4.5 - widthOf(number, 0.5) / 2,
+      y - h + 11.5,
+      0.5,
+      '#ffffff',
+    )
   },
   s({ g, x, y, w }) {
     const left = x + w / 2 - 5
@@ -585,8 +653,9 @@ function board(
   part: number,
   lit: boolean,
 ) {
-  const size = Math.min(12, wallOf(b) * 0.2),
-    wide = sign!.length * size * 0.68 + 12
+  const dot = b.floors > 1 ? 1.5 : 1,
+    size = dot * 7,
+    wide = widthOf(sign!, dot) + 10
   let best = (b.w * 8 - wide) / 2,
     room = -1,
     from = 0
@@ -601,14 +670,7 @@ function board(
   R(g, x - 0.5, top + 3, wide + 1, size + 4, INK)
   R(g, x, top + 3.5, wide, size + 3, stripe ?? '#2f63a0')
   R(g, x, top + 3.5, wide, 0.5, 'rgba(255,255,255,.6)')
-  label(
-    g,
-    sign!,
-    x + wide / 2,
-    top + size / 2 + 5.5,
-    size,
-    lit ? '#fff3c0' : '#ffffff',
-  )
+  letters(g, sign!, x + 5, top + 5, dot, lit ? '#fff3c0' : '#ffffff')
 }
 
 /** The round tower of the municipal works, with glass all around. */
