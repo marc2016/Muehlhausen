@@ -444,6 +444,18 @@ class MapTest(unittest.TestCase):
             self.assertFalse(rail.intersects(ways), rail.wkt)
             self.assertTrue(any(line.distance(rail) < 1.5 for line, _ in build_map.streams()), rail.wkt)
 
+    def test_ways_by_hand(self):
+        world, ground, edges = self.map["world"], self.map["ground"], self.map["edges"]
+        ways = build_map.added_ways()
+        self.assertTrue(ways)
+        for way, _ in ways:
+            at = [way.interpolate(d) for d in range(0, int(way.length))]
+            self.assertEqual({build_map.G["path"], build_map.G["planks"]}, {int(ground[int(q.y), int(q.x)]) for q in at[2:]} - {build_map.G["track"]})
+            self.assertEqual([], [t for t in world["things"] if way.distance(Point(t[1], t[2])) < 1.5])
+        # The field track south of the Uelzener Dorfstraße is gone.
+        self.assertGreater(int(edges[1025, 91, 2]), 128 + 20)
+        self.assertFalse(np.isin(ground[920:1090, 80:100], list(build_map.ROAD)).any())
+
     def test_walls_of_bridges_stand_right_beside_the_street(self):
         edges, walks = self.map["edges"], self.map["slabs"]
         walls = [LineString(line) for kind, line in self.map["world"]["barriers"] if kind == "parapet"]
