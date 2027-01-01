@@ -1,5 +1,7 @@
 import { type Button, createPad } from '../pad/pad'
 import { addApp } from '../phone/apps'
+import { degrees, type Outlook, wordFor } from '../forecast/forecast'
+import { weatherPicture } from '../forecast/picture'
 import { createPhone } from '../phone/phone'
 import { addSound } from '../sound/switch'
 import type { GameMap } from './map'
@@ -29,6 +31,8 @@ export interface Hud {
   help(text: string): void
   /** The season, what the clocks show and, on a special day, a greeting. */
   day(season: string, time: string, greeting: string): void
+  /** What the weather is like in the village. */
+  weather(now: Outlook): void
   /** How many players are online, or null when there is no connection. */
   online(players: number | null): void
   /** Which of the zoom buttons still lead further. */
@@ -57,7 +61,10 @@ export function createHud(
   const hud = document.createElement('div')
   hud.className = 'hud'
   hud.innerHTML = `
-    <div class="hud-place"><strong aria-live="polite"></strong><span class="hud-height"><span></span><time></time></span><span class="hud-online"></span><em hidden></em></div>
+    <div class="hud-place">
+      <div><strong aria-live="polite"></strong><span class="hud-height"><span></span><time></time></span></div>
+      <div><span class="hud-weather"><b></b><span></span></span><span class="hud-online"></span><em hidden></em></div>
+    </div>
     <button class="hud-map" type="button" aria-label="Dorfkarte öffnen">
       <canvas></canvas>
       <svg viewBox="0 0 9 9" aria-hidden="true"><path d="M5 0h4v4H8V2H7v1H6V2h1V1H5zM0 5h1v2h1V6h1v1H2v1h2v1H0z"/></svg>
@@ -77,6 +84,8 @@ export function createHud(
     'em',
     '.hud-help',
   ].map((selector) => hud.querySelector<HTMLElement>(selector)!)
+  const sky = hud.querySelector<HTMLElement>('.hud-weather')!
+  let skyNow = ''
   const mini = new MiniMap(hud.querySelector('canvas')!)
   let around: [map: GameMap, x: number, y: number, shows: Shows]
   const village = new VillageMap(
@@ -136,6 +145,16 @@ export function createHud(
       clock.textContent = time
       feast.textContent = greeting
       feast.hidden = !greeting
+    },
+    weather(now) {
+      const text = `${degrees(now.degrees)} ${wordFor(now)}`
+      if (text === skyNow) return
+      skyNow = text
+      const [warmth, word] = sky.querySelectorAll('b, span')
+      warmth.textContent = degrees(now.degrees)
+      word.textContent = wordFor(now)
+      sky.querySelector('canvas')?.remove()
+      sky.prepend(weatherPicture(now.kind, now.night))
     },
     help: tell,
     around(...place) {
