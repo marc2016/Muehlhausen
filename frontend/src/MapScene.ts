@@ -3875,7 +3875,7 @@ export class MapScene extends Scene {
       cellar: this.cellar(),
       station: this.timetable(),
       company: this.company(place),
-      tell: (text) => this.hud!.help(text),
+      tell: (text) => (text ? this.hud!.help(text) : this.hud!.hideHelp()),
     }
     this.names?.show([])
     this.scene.launch('house', visit)

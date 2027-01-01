@@ -245,12 +245,19 @@ export class Evening {
     this.play = []
   }
 
+  /** Is the player bowling? */
+  get playing(): boolean {
+    return !!this.game
+  }
+
   /** Is a game going on, in which the button or a jump throws the ball? */
   press(): boolean {
     const { game, around } = this
     if (!game) return false
     const before = game.stage
     game.press()
+    // The help lies over the pins on a small phone.
+    around.tell('')
     if (before === 'aim') around.sound('tick')
     else if (before === 'strength') around.sound('land')
     return true

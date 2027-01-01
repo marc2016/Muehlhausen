@@ -121,7 +121,7 @@ export type Visit = (House | { home: Home }) & {
   cellar: Cellar
   /** The trains from here, in a station. */
   station: Timetable
-  /** Shows a line of help. */
+  /** Shows a line of help, or hides it if there is no text. */
   tell(text: string): void
   /** Who is at home, in a house where people live. */
   company: Company | null
@@ -905,7 +905,8 @@ export class HouseScene extends Scene {
     camera.setScroll(
       at(man.x, this.scale.width / camera.zoom / PX, -left, house.w + right),
       at(
-        man.y - 12,
+        // Whoever bowls wants to see the pins below the displays.
+        man.y - (this.evening?.playing ? 67 : 12),
         this.scale.height / camera.zoom / PX,
         -WALL - 16,
         house.h + 24,
