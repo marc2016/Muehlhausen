@@ -131,6 +131,13 @@ const BARROWS: [number, number, number, number][] = [
   [1148, 2042, 0, 2],
 ]
 
+/** Bicycles beside the racks of the stations: Mühlhausen Nord, Mühlhausen, Uelzen. */
+const AT_STATIONS: [x: number, y: number, colour: number][] = [
+  [700.2, 124.8, 1],
+  [1122.6, 1108.8, 0],
+  [-94.2, 1284.4, 2],
+]
+
 /** A position in units and a direction. */
 type Place = [x: number, y: number, angle: number]
 
@@ -489,5 +496,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
         DOWN,
         i === 1 ? 1 : 0,
       )
+  for (const [x, y, colour] of AT_STATIONS)
+    add('bicycle', x * M, y * M, DOWN + 0.35, colour)
   return all
 }

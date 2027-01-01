@@ -775,3 +775,12 @@ From 1 December to the end of February the village SHALL be decorated for the wi
 #### Scenario: Spring begins
 - **WHEN** a player starts the game on 1 March
 - **THEN** no decoration is left
+
+### Requirement: Houses leave the pavement free
+
+No house, garage or hall SHALL reach over the edge of a pavement, also not with a corner where the street runs at a slant.
+
+#### Scenario: Along the Heerener Straße
+
+- **WHEN** a player walks along the pavement of the Heerener Straße past a house
+- **THEN** the whole width of the pavement is free
