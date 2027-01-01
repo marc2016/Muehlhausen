@@ -212,6 +212,7 @@ import { Play } from './play/play'
 import { rocketsOf, useRocket } from './play/rockets'
 import { Ears, footOf, HORNS, type Runner } from './sound/ears'
 import type { Effect } from './sound/effects'
+import { atKita, KitaGarden } from './school/kita'
 import { atSchool, SchoolYard } from './school/yard'
 import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
@@ -526,6 +527,7 @@ export class MapScene extends Scene {
   private brewing!: Brewing
   private gathering!: Gathering
   private schoolYard?: SchoolYard
+  private kita?: KitaGarden
   /** The player in the brewery or the pub; meanwhile their place on the map is at its door. */
   private inside: Walker | null = null
   /** The building with the brewery. */
@@ -1163,9 +1165,14 @@ export class MapScene extends Scene {
     this.lines = this.add.graphics().setDepth(1.55e6)
     this.hangCables()
     this.playground = new Playground(this.map.playing)
-    this.grounds = groundsOf(this.map.playing, M).filter(
-      // The playground of the school belongs to its pupils.
-      ([{ piece }]) => !atSchool(piece.x / M, piece.y / M),
+    this.grounds = groundsOf(
+      // The playgrounds of the school and the kindergarten belong to their children.
+      this.map.playing.filter(
+        ({ piece }) =>
+          !atSchool(piece.x / M, piece.y / M) &&
+          !atKita(piece.x / M, piece.y / M),
+      ),
+      M,
     )
     this.ground = undefined
     this.playmates = null
@@ -2242,16 +2249,15 @@ export class MapScene extends Scene {
     )
   }
 
-  /** The children of the school while they are outside. */
+  /** The children of the school and of the kindergarten while they are outside. */
   private pupils(seconds: number) {
     this.schoolYard ??= new SchoolYard(this.map)
-    this.schoolYard.update(
-      seconds,
-      this.play.clock(),
-      this.weather.rain > 0.1,
-      this.view,
-    )
-    return this.schoolYard.out
+    this.kita ??= new KitaGarden(this.map)
+    const yards = [this.schoolYard, this.kita],
+      clock = this.play.clock()
+    for (const yard of yards)
+      yard.update(seconds, clock, this.weather.rain > 0.1, this.view)
+    return yards.flatMap(({ out }) => out)
   }
 
   /** Who stands together and lights rockets now. */
@@ -5094,7 +5100,7 @@ export class MapScene extends Scene {
     const seat = seatAt(this.map.seats, man.x, man.y),
       sitting = !!seat,
       rest = seat && this.restOf(seat, man),
-      rested = rest && resting(look, rest.pose, rest.t, bookAt(seat))
+      rested = rest && resting(look, rest.pose, rest.t, bookAt(seat), seat.left)
     if (rested) return rested
     const playing = seat && this.playground.seatAt(man),
       now = performance.now()
@@ -5102,7 +5108,7 @@ export class MapScene extends Scene {
       return pose(look, 3, Math.floor(now / 150) % 4)
     if (playing?.ride === 'tower') return pose(look, 0, 0)
     const f = jumping(man) ? 1 : Math.floor(man.step) % 4,
-      plain = pose(look, man.side, f, sitting),
+      plain = pose(look, man.side, f, sitting, seat?.left),
       device = sitting ? undefined : heldOf(gear?.held)
     if (!device) return plain
     // The torch in hand is on when its light is.

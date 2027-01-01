@@ -13,6 +13,7 @@ from shapely.geometry import LineString, Point
 import build_map
 import estate
 import firehouse
+import kindergarten
 import henhouse
 import machine_shed
 import playground
@@ -202,6 +203,24 @@ class MapTest(unittest.TestCase):
         self.assertTrue((asphalt[650:666, 145:158] > 128).all())
         self.assertLess(asphalt[673, 141], 128)
         self.assertEqual(build_map.LAND.index("forecourt"), whole["land"][671 * 2, (GROWN + 141) * 2])
+
+    def test_kindergarten_is_fenced_in_and_has_a_free_gate(self):
+        world = self.map["whole"]["world"]
+        plan = kindergarten.read()
+        looks = [world["buildings"][int(i)].get("look") for i in plan["buildings"]]
+        self.assertEqual(["kita", "kita", "kita", "parish"], looks)
+        for name in (plan["place"]["name"], "Philipp-Nicolai-Haus"):
+            [place] = [p for p in world["places"] if p["name"] == name]
+            self.assertTrue([b for b in world["buildings"] if b.get("look") in ("kita", "parish") and b["x"] <= place["x"] <= b["x"] + b["w"] and abs(place["y"] - b["y"] - b["h"]) <= 1])
+        [fence] = [LineString(line) for kind, line in world["barriers"] if kind == "pencils"]
+        start, end = fence.boundary.geoms
+        self.assertAlmostEqual(3.6, start.distance(end), 1)
+        garden = shapely.Polygon(fence.coords)
+        self.assertTrue(all(garden.contains(shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"])) for b in world["buildings"] if b.get("look") == "kita"))
+        # Nothing stands in the gate or on the way to the door, and no other fence in the garden.
+        way = LineString([(132, 769), (147.5, 769), (147.5, 766.5)])
+        self.assertEqual([], [t for t in world["things"] if way.distance(Point(t[1:3])) < 0.9])
+        self.assertEqual([], [kind for kind, line in world["barriers"] if kind != "pencils" and garden.buffer(-0.5).intersects(LineString(line))])
 
     def test_playgrounds_can_be_entered(self):
         world, land = self.map["whole"]["world"], self.map["whole"]["land"]
@@ -589,6 +608,34 @@ class MapTest(unittest.TestCase):
         car = shapely.box(-0.9, -2.2, 0.9, 2.2)
         car = shapely.transform(car, lambda c: c + (world["car"]["x"] + 3.1, world["car"]["y"] + 1))
         self.assertGreater(car.distance(Point(world["start"]["x"], world["start"]["y"])), 0.5)
+
+    def test_paths_end_at_the_edge_of_a_track(self):
+        # The sand runs on along the Mühlpfad, where the paths of the houses and of the village end.
+        for x, y in ((771.9, 735.2), (764.3, 752.8), (753.5, 782.4), (782.3, 703.9), (796.3, 673.4)):
+            tracks = [(g, build_map.ROADS[p["class"]][1] / 2) for g, p in build_map.load("segment")
+                      if p["subtype"] == "road" and build_map.surface_of(p) == "dirt" and g.distance(Point(x, y)) < 6]
+            self.assertTrue(tracks)
+            for g, half in tracks:
+                for d in np.arange(0, g.length, 0.5):
+                    q = g.interpolate(d)
+                    if math.dist((q.x, q.y), (x, y)) < 5:
+                        self.assertGreater(int(self.map["whole"]["slabs"][int(q.y), GROWN + int(q.x)]), 128, (q.x, q.y))
+
+    def test_grass_lies_between_the_cycle_path_and_the_twiete(self):
+        for x in range(-85, 15, 5):
+            paved = self.map["whole"]["edges"][1300:1330, GROWN + x, 1] < 128
+            between = np.nonzero(~paved[np.argmax(paved):])[0]
+            strip = next(n for n in range(1, 30) if between[0] + n not in between)
+            self.assertGreaterEqual(strip, 2, x)
+            self.assertLess(strip, 12, x)
+
+    def test_the_fire_pond_is_fenced_all_round(self):
+        plan = build_map.json.loads((build_map.HERE / "source" / "west" / "village.json").read_text())
+        water = shapely.Polygon(plan["pond"]["water"])
+        rings = [shapely.Polygon(line) for kind, line in self.map["whole"]["world"]["barriers"]
+                 if kind == "mesh" and len(line) > 3 and line[0] == line[-1] and shapely.Polygon(line).contains(water)]
+        self.assertEqual(len(rings), 1)
+        self.assertGreater(rings[0].exterior.distance(water), 0.5)
 
     def test_the_mine_cart_stands_beside_the_tree_on_the_island(self):
         world = self.map["world"]

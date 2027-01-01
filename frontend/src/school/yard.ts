@@ -23,8 +23,8 @@ const FETCHED = 16 * 60
 /** So long somebody is on the way before the school, in minutes. */
 const WALK = 0.5
 
-type Point = [x: number, y: number]
-type Area = [x0: number, y0: number, x1: number, y1: number]
+export type Point = [x: number, y: number]
+export type Area = [x0: number, y0: number, x1: number, y1: number]
 
 /** The yard and the sand with the climbing frames, in metres. */
 const YARD: Area = [139, 700, 173, 721],
@@ -44,7 +44,12 @@ const COMING = ['Morgen!', 'Warte auf mich!']
 
 const dressed = new Map<string, Look>()
 /** With what somebody of the school wears outside. */
-function outdoors(look: Look, id: number, season: SeasonName, rain: boolean) {
+export function outdoors(
+  look: Look,
+  id: number,
+  season: SeasonName,
+  rain: boolean,
+) {
   const key = `${id}${season}${rain}`
   let out = dressed.get(key)
   if (!out) {
@@ -65,9 +70,9 @@ function outdoors(look: Look, id: number, season: SeasonName, rain: boolean) {
 }
 
 /** What somebody does in the break. */
-type Game = 'tag' | 'ball' | 'hop' | 'talk' | 'watch' | 'way'
+export type Game = 'tag' | 'ball' | 'hop' | 'talk' | 'watch' | 'way'
 
-class Outside extends Creature {
+export class Outside extends Creature {
   readonly id: number
   readonly worn: Look
   game: Game
@@ -210,7 +215,7 @@ class Outside extends Creature {
   }
 }
 
-interface View {
+export interface View {
   x: number
   y: number
   w: number

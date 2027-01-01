@@ -3,7 +3,8 @@ import { pubFront } from './pubArt'
 import { tavernaFront } from './tavernaArt'
 import type { Use } from './interior'
 import { below, deck, pillar, type Span, spans } from './viaduct'
-import { type Seat, seatsOf } from './bench'
+import { isTurned, LENGTH, type Seat, seatsOf } from './bench'
+import { turnedBench } from './benchArt'
 import { type PlaySeat, playSeats } from './playing'
 import { covers, type Place, seatsAt } from '../camp/camp'
 import type { Rect } from '../feasts/sites'
@@ -19,6 +20,8 @@ import {
 import { FIRE_LIGHTS, fireHouse, forecourt, GATE, inBay } from './firehouse'
 import { inShed, machineShed, SHED_LIGHTS, shedFloor } from './machineshed'
 import { painted, schoolHouse, schoolLights } from '../school/front'
+import { kitaHouse, kitaLights, track } from './kindergarten'
+import { PARISH_LIGHTS, parishHouse } from './parish'
 import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
 import type { Lamp } from './darkness'
@@ -242,7 +245,15 @@ export interface Building {
   rear?: boolean
   /** What it is on the farm or the estate, if it does not look like others of its form. */
   look?:
-    FarmLook | HallLook | 'station' | 'school' | 'fire' | 'shed' | 'toilets'
+    | FarmLook
+    | HallLook
+    | 'station'
+    | 'school'
+    | 'fire'
+    | 'kita'
+    | 'parish'
+    | 'shed'
+    | 'toilets'
   /** The corners of the run around a hen house, and where grain is strewn in it. */
   run?: Point[]
   grain?: Point
@@ -277,6 +288,7 @@ const canEnter = ({ form, look, wing, pizzeria, door }: Building) =>
   look === 'cows' ||
   look === 'station' ||
   look === 'fire' ||
+  look === 'parish' ||
   (look === 'school' && !!door) ||
   (form === 'scheune' && !look && !wing)
 
@@ -709,6 +721,7 @@ export class GameMap {
     for (const t of [...world.things, ...(world.works ?? [])]) {
       if (isMovable(t[0])) continue
       const [a, b] = (YARD[t[0]]?.solid ??
+        (isTurned(t) ? [0.6, LENGTH] : undefined) ??
         {
           car: [1.9, 3.6],
           table: [1.6, 1.2],
@@ -816,7 +829,9 @@ export class GameMap {
         ].includes(t[0])
       )
         block(t[1] - a, t[2] - b, a * 2, b)
-      add({ t, base: t[2] * M }, t[2])
+      // Who sits on a turned bench is in front of it.
+      const foot = t[2] - (isTurned(t) ? LENGTH : 0)
+      add({ t, base: foot * M }, foot)
     }
     for (const goal of world.goals) {
       // The posts and the net stop the player, the mouth is open.
@@ -878,7 +893,7 @@ export class GameMap {
             )
           // A square metre on both sides would close a narrow bridge.
           if (
-            ['handrail', 'parapet', 'culvert'].includes(kind) ||
+            ['handrail', 'parapet', 'culvert', 'pencils'].includes(kind) ||
             kind in FENCES
           )
             this.addRail([x, y, x + dx, y + dy])
@@ -2318,7 +2333,9 @@ export class GameMap {
             ...Object.keys(STATION),
             'station_sign',
           ].includes(o.t[0])
-        if (!['reeds', 'iris', 'butterbur', 'fern'].includes(o.t[0]))
+        if (isTurned(o.t))
+          disc(g, (o.t[1] * M) | 0, (o.base + 15) | 0, 9, 17, '#1a2040')
+        else if (!['reeds', 'iris', 'butterbur', 'fern'].includes(o.t[0]))
           disc(
             g,
             (o.t[1] * M) | 0,
@@ -2479,6 +2496,8 @@ export class GameMap {
             : [166, 88, 72]
       }
       if (sport === 'hopscotch') return painted(x - cx * M, y - cy * M, win, G)
+      if (sport === 'trikes')
+        return track(x - cx * M, y - cy * M, long * M, wide * M, win, G)
       if (sport === 'table_tennis') return win ? G[1] : [152, 148, 140]
       const ring = Math.hypot(p, q),
         box = Math.min(132, a * 0.32),
@@ -2868,6 +2887,8 @@ export class GameMap {
       if (b.look === 'station') return STATION_WINDOWS
       if (b.look === 'school') return schoolLights(b)
       if (b.look === 'fire') return FIRE_LIGHTS
+      if (b.look === 'kita') return kitaLights(b)
+      if (b.look === 'parish') return PARISH_LIGHTS
       if (b.look === 'toilets') return TOILET_LIGHTS
       if (b.look === 'shed') return SHED_LIGHTS
       if (ofEstate(b)) return hallLights(b)
@@ -2974,6 +2995,10 @@ export class GameMap {
         return schoolHouse(b, this.season === 'winter', this.litHouses)
       if (b.look === 'fire')
         return fireHouse(b, this.season === 'winter', this.litHouses)
+      if (b.look === 'kita')
+        return kitaHouse(b, this.season === 'winter', this.litHouses)
+      if (b.look === 'parish')
+        return parishHouse(b, this.season === 'winter', this.litHouses)
       if (b.look === 'toilets')
         return toiletHouse(b, this.season === 'winter', this.litHouses)
       if (b.look === 'shed')
@@ -3222,6 +3247,8 @@ export class GameMap {
         return dress ? dress(c) : { c, dx: 6 }
       })
     }
+    if (kind === 'bench' && more === 'west')
+      return this.sprite('bench_west', () => ({ c: turnedBench(sn), dx: 5 }))
     return this.sprite(kind, () => {
       if (kind === 'bench') {
         const [c, g] = mk(30, 16)
@@ -3394,8 +3421,10 @@ export class GameMap {
     })
     if ('f' in o) {
       const [k, x, y, dx, dy] = o.f,
-        s = this.sprite(k + dx + ',' + dy, () =>
-          barrier(k, dx, dy, this.season),
+        // The colours of the crayons go on from piece to piece.
+        first = k === 'pencils' ? Math.abs(Math.floor((x + y) / 4)) % 6 : 0,
+        s = this.sprite(k + dx + ',' + dy + (first || ''), () =>
+          barrier(k, dx, dy, this.season, first),
         )
       return at(s, x - s.x, y - s.y)
     }
@@ -3441,11 +3470,14 @@ export class GameMap {
             x,
             y,
             // The name of a bus stop is not written on it, that of a station is.
-            typeof names === 'string' && !k.startsWith('station')
+            typeof names === 'string' &&
+              k !== 'bench' &&
+              !k.startsWith('station')
               ? undefined
               : names,
-          )
-    return at(s, half(x * M - s.dx), half(o.base - s.c.h + 1))
+          ),
+      foot = isTurned(o.t) ? y * M : o.base
+    return at(s, half(x * M - s.dx), half(foot - s.c.h + 1))
   }
   /** What has become of a tree of the map that was felled; the place is in metres. */
   stage(x: number, y: number): Stage | undefined {
