@@ -56,6 +56,8 @@ function village() {
     } as unknown as World,
     map = {
       season: 'sommer',
+      left: 0,
+      right: SIZE,
       W: SIZE,
       H: SIZE,
       world,

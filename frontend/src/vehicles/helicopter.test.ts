@@ -18,6 +18,9 @@ function airfield() {
       buildings: [],
     } as unknown as World,
     map = {
+      left: 0,
+      right: world.width,
+      H: world.height,
       blocked: (x: number) => x > 700,
       ice: () => false,
       edge: () => 9,

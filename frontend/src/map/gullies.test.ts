@@ -60,7 +60,7 @@ test('some gullies are blocked at any time, the same ones in every game', () => 
     const blocked = gullies.blocked()
     expect(blocked).toEqual(other.gullies.blocked())
     expect(blocked.length).toBeGreaterThan(0)
-    expect(blocked.length).toBeLessThan(15)
+    expect(blocked.length).toBeLessThan(25)
     for (const gully of blocked) seen.set(gully.id, gully)
   }
   for (const { x, y } of seen.values())

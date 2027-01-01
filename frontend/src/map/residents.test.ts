@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 
 import { homes } from '../play/spots'
 import { VillageClock } from './calendar'
-import { GameMap, type World } from './map'
+import { GameMap, M, type World } from './map'
 import { png } from './png'
 import { CYCLE, GONE, levelAt, Residents, Shift, stripOf } from './residents'
 import { lying, type Stroke } from './slabs'
@@ -29,7 +29,7 @@ const world = JSON.parse(
     const others = doors.filter((d) => d !== door)
     return stripOf(map, door, others)
   }),
-  all = { x: 0, y: 0, w: 1e6, h: 1e6 },
+  all = { x: map.left * M, y: 0, w: 1e6, h: 1e6 },
   hold = () => undefined as never,
   noon = Date.parse('2027-01-15T12:00Z')
 

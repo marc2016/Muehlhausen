@@ -76,7 +76,7 @@ export function placesOf(map: GameMap): Place[] {
     if (b.shop)
       add(
         'shop',
-        'Dorfladen Höltermann',
+        b.shop === 2 ? 'Bäckerei Höltermann' : 'Dorfladen Höltermann',
         b.x + (doorsOf(b)[0] ?? (b.w * M) / 2) / M,
         b.y + b.h + 1,
       )
