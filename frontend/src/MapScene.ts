@@ -235,7 +235,7 @@ import { CREWS, HelpCall } from './calls/help'
 import { createCallPanel } from './calls/panel'
 import { PizzaCall } from './calls/pizza'
 import { SweeperCall } from './calls/sweeper'
-import { askBus, askTaxi } from './rides/choose'
+import { askTaxi, busMap } from './rides/choose'
 import { type Country, country } from './rides/coach'
 import { Rides } from './rides/rides'
 import { outlook } from './forecast/forecast'
@@ -1965,15 +1965,20 @@ export class MapScene extends Scene {
   /** Asks where the taxi, the carriage or the bus is to take the player. */
   private askWhere() {
     const { chauffeurs, buses, fleet } = this,
-      coach = chauffeurs.inside === 'carriage'
+      coach = chauffeurs.inside === 'carriage',
+      { stops } = chauffeurs,
+      course = fleet.chauffeured && buses.course(fleet.chauffeured)
     this.closeRide?.()
     this.closeRide =
       chauffeurs.inside === 'bus'
-        ? askBus(
-            buses.title(fleet.chauffeured!),
-            chauffeurs.stops,
-            chauffeurs.stop,
-            (stop) => chauffeurs.rideTo(stop),
+        ? this.hud!.pick(
+            busMap(
+              buses.title(fleet.chauffeured!),
+              course?.stops.filter(({ name }) => stops.includes(name)) ?? [],
+              course?.way ?? [],
+              chauffeurs.stop,
+              (stop) => chauffeurs.rideTo(stop),
+            ),
           )
         : askTaxi(
             coach ? 'Kutsche' : 'Taxi',
