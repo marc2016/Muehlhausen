@@ -34,6 +34,7 @@ test('the farm has what its aerial image shows', () => {
   expect(looks).toEqual([
     'cows',
     'dung',
+    'hens',
     'machines',
     'silo',
     'silo',
