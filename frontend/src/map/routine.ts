@@ -14,6 +14,12 @@ export interface Day {
   why: Record<Activity, number>
   /** How many of them are already on their way home, from 0 to 1. */
   back: Record<Activity, number>
+  /** The day itself, as a number. */
+  date: number
+  /** Do most people work at this time, and are the children at school? */
+  work: boolean
+  school: boolean
+  party: boolean
   /** So many of the villagers' cars are on the streets near the player. */
   cars: number
 }
@@ -90,17 +96,25 @@ export function dayOf(clock: Date, dark = 0, party = false): Day {
     [, share, cars, work, dog, walk, shop, visit] = rows.findLast(
       ([from]) => hour >= from,
     )!,
-    late = hour >= 20 || hour < 5
+    late = hour >= 20 || hour < 5,
+    week = !free(clock) && clock.getUTCDay() !== 6,
+    always = {
+      hour,
+      party,
+      date: Math.floor(+clock / 864e5),
+      work: week && hour >= 8 && hour < 16,
+      school: week && hour >= 8 && hour < 13,
+    }
   if (party)
     return {
-      hour,
+      ...always,
       share: 1,
       cars: 2,
       why: { work: 0, dog: 0, walk: 2, shop: 0, visit: 3 },
       back: { work: 1, dog: 0.5, walk: 0.3, shop: 1, visit: 0.3 },
     }
   return {
-    hour,
+    ...always,
     share,
     cars,
     why: { work, dog, walk: walk * (1 - 0.7 * dark), shop, visit },

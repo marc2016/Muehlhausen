@@ -12,8 +12,8 @@ export class LeashedDog extends Animal {
   protected readonly range = 60
   private readonly owner: Walker
 
-  constructor(map: GameMap, random: () => number, owner: Walker) {
-    super(map, random, owner, Math.floor(random() * DOGS.length))
+  constructor(map: GameMap, random: () => number, owner: Walker, coat: number) {
+    super(map, random, owner, coat)
     this.owner = owner
   }
 

@@ -83,6 +83,12 @@ const MIDDLE: Record<RoomKind, [Size, number, number][]> = {
   bath: [[['basket', 12, 9, 17], 26, 72]],
 }
 
+/** Where children live, their beds stand in the bedroom instead of the armchair. */
+const COTS: [Size, number, number][] = [
+  [['cot', 20, 26, 36], 22, 80],
+  [['cot', 20, 26, 36], -42, 80],
+]
+
 export class Interior {
   readonly rooms: Room[] = []
   readonly pieces: Piece[] = []
@@ -92,9 +98,11 @@ export class Interior {
   /** The middle of the front door; it is in the front wall, at the bottom. */
   readonly door: number
   readonly seed: number
+  private readonly children: number
 
   /** The home behind one door of a building; `id` is the number of the building. */
-  constructor(b: Building, id: number, door: number) {
+  constructor(b: Building, id: number, door: number, children = 0) {
+    this.children = children
     const doors = doorsOf(b)
     this.seed = id * 2 + door
     this.h = 116 + Math.min(28, b.h * 2)
@@ -144,8 +152,10 @@ export class Interior {
     }
     // The armchair and the basket stand where the row leaves the room deep enough.
     const middle = Math.round(room.x + room.w / 2)
-    for (const [size, dx, y] of MIDDLE[room.kind]) {
-      const mirrored = MIDDLE[room.kind].length === 1 && r(9) < 0.5
+    const cots = room.kind === 'bedroom' ? COTS.slice(0, this.children) : []
+    for (const [size, dx, y] of cots.length ? cots : MIDDLE[room.kind]) {
+      const mirrored =
+        !cots.length && MIDDLE[room.kind].length === 1 && r(9) < 0.5
       put(size, middle + (mirrored ? -dx - size[1] : dx), y)
     }
   }

@@ -5,12 +5,16 @@ import {
   flowers,
   hash,
   line,
+  type Look,
   mix,
   mk,
   noise,
   outline,
+  person,
   pixels,
+  put,
   R,
+  shorter,
   win,
 } from './art'
 import { DOOR, type Interior, PARTITION, type Piece, WALL } from './interior'
@@ -210,6 +214,24 @@ const PIECES: Record<string, Draw> = {
     R(g, 0, h - 7, w, 1, c[2])
     R(g, 0, h - 1.5, w, 1.5, c[0])
   },
+  cot(g, w, h, p) {
+    const c = pick(WOOD, p.seed + p.x, 1),
+      f = pick(FABRIC, p.seed + p.x, 3)
+    R(g, 0, 0, w, 10, c[1])
+    R(g, 0, 0, w, 1.5, c[2])
+    R(g, 0, 8, w, h - 8, c[1])
+    R(g, 1.5, 8, w - 3, h - 13, '#f4f2ea')
+    R(g, 3, 9, w - 6, 7, '#ffffff')
+    R(g, 3, 15, w - 6, 1, '#cfd0cf')
+    R(g, 1, 18, w - 2, h - 23, f[1])
+    R(g, 1, 18, w - 2, 2, f[2])
+    for (let y = 22; y < h - 7; y += 4)
+      for (let x = 3; x < w - 3; x += 5)
+        R(g, x + (y % 8 ? 2 : 0), y, 2, 1.5, '#ffd24a')
+    R(g, 0, h - 6, w, 6, c[1])
+    R(g, 0, h - 6, w, 1, c[2])
+    R(g, 0, h - 1.5, w, 1.5, c[0])
+  },
   wardrobe(g, w, h, p) {
     const c = pick(WOOD, p.seed, 1)
     box(g, w, h, 5, c)
@@ -358,6 +380,47 @@ export function furniture(p: Piece): Canvas {
   const [c, g] = mk(p.w, p.h)
   PIECES[p.kind](g, p.w, p.h, p)
   return outline(c, '#2f2220')
+}
+
+/** How many can lie in a bed. */
+export const places = ({ kind }: Piece) =>
+  kind === 'bed' ? 2 : kind === 'cot' ? 1 : 0
+
+/** A bed in which somebody sleeps, with the blanket up to the chin. */
+export function slept(p: Piece, who: readonly Look[]): Canvas {
+  const empty = furniture(p),
+    [c, g] = mk(empty.w, empty.h + 4),
+    /** The blanket begins here. */
+    top = p.kind === 'bed' ? 24 : 19
+  g.drawImage(empty, 0, 4, empty.w, empty.h)
+  who.slice(0, places(p)).forEach((look, i) => {
+    const head = person(look, 0, 0),
+      high = 15,
+      up = head.h - 33 + shorter(look),
+      middle = places(p) === 2 ? [8.5, empty.w - 8.5][i] : empty.w / 2,
+      [h, t] = mk(head.w, high)
+    t.drawImage(head, 0, -up, head.w, head.h)
+    // The eyes are closed.
+    for (const x of [8, 12]) {
+      R(t, x - 0.5, 7, 2, 4, look.skin)
+      R(t, x - 0.5, 10, 2, 0.5, '#3a2118')
+    }
+    put(g, h, Math.round(middle - head.w / 2), top + 4 - high)
+  })
+  // The blanket lies over them.
+  const from = top + 4
+  g.drawImage(
+    empty,
+    0,
+    (from - 4) * 2,
+    empty.width,
+    empty.height - (from - 4) * 2,
+    0,
+    from,
+    empty.w,
+    empty.h - from + 4,
+  )
+  return c
 }
 
 /** A wall between two rooms: its top from above and its end from the front. */

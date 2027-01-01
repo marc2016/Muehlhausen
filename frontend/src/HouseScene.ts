@@ -9,7 +9,8 @@ import type { Camping } from './camp/camping'
 import { type Canvas, shadow } from './map/art'
 import { Brewery } from './map/brewery'
 import { breweryShell } from './map/breweryArt'
-import { EDGE, furniture, partition, shell } from './map/furniture'
+import { EDGE, furniture, partition, shell, slept } from './map/furniture'
+import type { Company } from './map/households'
 import { Interior, PARTITION, WALL } from './map/interior'
 import { Shop, shopShell } from './map/shop'
 import {
@@ -25,9 +26,10 @@ import {
 } from './map/stationHall'
 import { FEET } from './gear/look'
 import { SHELVES, type Shelf } from './play/goods'
-import { bubble, HEART } from './map/creatures'
+import { bubble, dog, DOGS, HEART } from './map/creatures'
 import type { Action } from './map/hud'
 import type { Building } from './map/map'
+import { type Occupant, Occupants } from './map/occupants'
 import { Motorhome, type Spot } from './map/motorhome'
 import {
   bed,
@@ -100,6 +102,8 @@ export type Visit = (House | { home: Home }) & {
   cellar: Cellar
   /** The trains from here, in a station. */
   station: Timetable
+  /** Who is at home, in a house where people live. */
+  company: Company | null
 }
 
 export interface Shopping {
@@ -120,12 +124,12 @@ const USES: Record<Spot, string> = {
 
 function layout(visit: Visit) {
   if (visit.home) return new Motorhome(visit.home.kind)
-  const { building, id, door, shop } = visit
+  const { building, id, door, shop, company } = visit
   if (building.brewery) return new Brewery()
   if (building.shop) return new Shop(shop.clock())
   if (building.look === 'cows') return new Stable()
   if (building.look === 'station') return new StationHall()
-  return new Interior(building, id, door)
+  return new Interior(building, id, door, company?.children)
 }
 
 /** The inside of a house. The map sleeps until the player goes out again. */
@@ -154,6 +158,15 @@ export class HouseScene extends Scene {
   private readonly herd = new Map<StableCow, GameObjects.Image>()
   private brush?: GameObjects.Image
   private heart?: GameObjects.Image
+  /** Who is at home, and what they say. */
+  private occupants?: Occupants
+  private readonly family = new Map<
+    Occupant,
+    { figure: GameObjects.Image; words: GameObjects.Image }
+  >()
+  private dog?: GameObjects.Image
+  private snores: GameObjects.Image[] = []
+  private petting = false
   /** Seconds since the player came in. */
   private since = 0
   private man!: Walker
@@ -186,7 +199,11 @@ export class HouseScene extends Scene {
     this.shelf = null
     this.since = 0
     this.herd.clear()
-    this.brush = this.heart = undefined
+    this.brush = this.heart = this.dog = undefined
+    this.occupants = undefined
+    this.family.clear()
+    this.snores = []
+    this.petting = false
     this.house = layout(visit)
     this.man = { x: this.house.door, y: this.house.h - 1, side: 3, step: 0 }
     // Whoever comes from the wheel stands behind the seats.
@@ -200,7 +217,10 @@ export class HouseScene extends Scene {
     else if (house instanceof Brewery) this.fillBrewery(house, visit, night)
     else if (house instanceof Motorhome) this.fillMotorhome(house, night)
     else if (house instanceof StationHall) this.fillHall(house, night)
-    else this.fillHome(house, night)
+    else {
+      if (visit.company) this.occupants = new Occupants(house, visit.company)
+      this.fillHome(house, night)
+    }
     this.shadow = this.show(shadow(), 0, 0, 0).setVisible(false)
     this.figure = this.show(this.picture(), 0, 0, 0)
 
@@ -316,9 +336,87 @@ export class HouseScene extends Scene {
     this.show(shell(house, night), -EDGE, -EDGE - WALL, -1)
     for (const room of house.rooms.slice(1))
       this.show(partition(house), room.x - PARTITION, -WALL, house.partition)
-    for (const p of house.pieces)
+    for (const p of house.pieces) {
+      const asleep = this.occupants?.beds.get(p)
+      if (asleep) {
+        const c = slept(p, asleep)
+        this.show(c, p.x - 1, p.y + 1 - c.h, p.y)
+        this.snores.push(
+          this.show(sleepPart(0).c, p.x + p.w / 2, p.y - p.h, 1e5),
+        )
+      }
       // The outline adds one unit on every side.
-      this.show(furniture(p), p.x - 1, p.y - p.h - 1, p.y)
+      else this.show(furniture(p), p.x - 1, p.y - p.h - 1, p.y)
+    }
+    const { occupants } = this
+    if (!occupants) return
+    for (const who of occupants.awake)
+      this.family.set(who, {
+        figure: this.show(pose(who.look, 0, 0), 0, 0, 0),
+        words: this.show(bubble('…'), 0, 0, 1e5).setVisible(false),
+      })
+    if (occupants.dog) {
+      const { x, y } = occupants.dog
+      this.dog = this.show(this.dogPicture(0), x - 13, y - 19, y)
+      this.heart = this.show(bubble(HEART), x - 4, y - 32, 1e5)
+    }
+    this.liveTogether(occupants, 0)
+  }
+
+  private dogPicture(frame: number) {
+    const { coat } = this.occupants!.dog!
+    return this.once(`dog${frame}`, () => dog(DOGS[coat], 2, frame))
+  }
+
+  /** Those at home walk around, sit, sleep and say hello. */
+  private liveTogether(occupants: Occupants, seconds: number) {
+    occupants.update(seconds, this.man)
+    for (const [who, { figure, words }] of this.family) {
+      const c = pose(who.look, who.side, Math.floor(who.step) % 4, who.faces),
+        x = who.x - c.w / 2,
+        y = who.y + 1 - c.h
+      figure
+        .setTexture(this.key(c))
+        .setPosition(Math.floor(x * PX), Math.floor(y * PX))
+        .setDepth(who.depth)
+      words.setVisible(!!who.words)
+      if (!who.words) continue
+      const said = this.once(`"${who.words}`, () => bubble(who.words))
+      words
+        .setTexture(this.key(said))
+        .setPosition(
+          Math.floor((who.x - said.w / 2) * PX),
+          Math.floor((y - said.h) * PX),
+        )
+    }
+    const part = (this.since / 2.4) % 1
+    this.snores.forEach((image) =>
+      image.setTexture(this.key(sleepPart(Math.floor(part * 3)).c)),
+    )
+    if (!occupants.dog) return
+    const happy = occupants.dog.happy > 0
+    // It wags its tail, faster while somebody strokes it.
+    this.dog!.setTexture(
+      this.key(
+        this.dogPicture(Math.floor(this.since * (happy ? 9 : 2)) % 2 ? 2 : 0),
+      ),
+    )
+    this.heart!.setVisible(happy)
+    const near = occupants.nearDog(this.man)
+    if (near === this.petting) return
+    this.petting = near
+    this.offer(
+      near
+        ? [{ label: 'Streicheln', button: 'A', run: () => this.petDog() }]
+        : [],
+    )
+  }
+
+  private petDog() {
+    const dog = this.occupants?.dog
+    if (!dog) return
+    this.man.side = dog.x < this.man.x ? 1 : 2
+    dog.happy = 2.5
   }
 
   private fillMotorhome(house: Motorhome, night: boolean) {
@@ -531,6 +629,8 @@ export class HouseScene extends Scene {
     if (man.y > house.h + 6) return this.goOut()
     if (house instanceof Shop) this.reach(house)
     if (house instanceof StationHall) this.queue(house)
+    if (this.occupants)
+      this.liveTogether(this.occupants, Math.min(0.1, delta / 1000))
     const { taproom } = this
     taproom?.update(Math.min(0.1, delta / 1000), this.since)
     const news = taproom?.news()

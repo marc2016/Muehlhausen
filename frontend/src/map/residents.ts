@@ -2,6 +2,7 @@ import type { Canvas, Look } from './art'
 import type { VillageClock } from './calendar'
 import { Creature } from './creatures'
 import { hash, mk, put } from './art'
+import { livesAt } from './households'
 import { type GameMap, M } from './map'
 import { PEOPLE } from './passers'
 import { fits, type Side, type Walker } from './player'
@@ -183,9 +184,6 @@ function plan(
   go({ ...door }, WALK, tool, false)
   return legs
 }
-
-/** Who lives behind the door with this number. */
-const livesAt = (id: number) => (id * 5 + 3) % PEOPLE.length
 
 /** Everything that happens in front of a door in one cycle. */
 export class Shift {

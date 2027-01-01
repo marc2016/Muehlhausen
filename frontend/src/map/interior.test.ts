@@ -13,7 +13,8 @@ const homes = world.buildings.flatMap((b, id) =>
   b.form === 'haus' ? doorsOf(b).map((_, door) => ({ b, id, door })) : [],
 )
 const layout = ({ b, id, door }: (typeof homes)[number]) =>
-  new Interior(b, id, door)
+  // Some with the beds of children
+  new Interior(b, id, door, id % 3)
 
 test('a home is the same on every visit, and homes differ', () => {
   expect(homes.length).toBeGreaterThan(400)
