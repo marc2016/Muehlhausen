@@ -62,6 +62,7 @@ const ICONS: Record<string, string> = {
   Einsteigen: 'login',
   Essen: 'food',
   Fahren: 'wheel',
+  Fahrplan: 'bus',
   Fangen: 'hand',
   Fernglas: 'eye',
   Foto: 'camera',
