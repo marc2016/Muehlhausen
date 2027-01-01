@@ -3,17 +3,20 @@ import { expect, it } from 'vitest'
 import { M, type World } from './map'
 import {
   childrenAt,
+  groundsOf,
   Playground,
   type PlaySeat,
   playSeats,
   type Ride,
   SLID,
 } from './playing'
+import { atSchool } from '../school/yard'
 
 const world: World = JSON.parse(readFileSync('public/map/world.json', 'utf8')),
   all = playSeats(world, M),
-  /** Those in Uelzen; the others are at the school. */
-  seats = all.filter(({ x }) => x < 0),
+  grounds = groundsOf(all, M),
+  /** Those at the Uelzener Hellweg */
+  seats = grounds.find(([{ x }]) => x < -300 * M)!,
   seat = (ride: Ride) => seats.find((s) => s.ride === ride)!
 
 /** Somebody is on this seat for so many seconds. */
@@ -31,8 +34,8 @@ function ride(on: PlaySeat, seconds: number) {
 it('has a seat of its own for everybody', () => {
   const places = new Set(all.map(({ x, y }) => `${x},${y}`))
   expect(seats).toHaveLength(13)
-  expect(all).toHaveLength(25)
-  expect(places.size).toBe(25)
+  expect(all).toHaveLength(45)
+  expect(places.size).toBe(45)
   for (const { x, y } of all)
     expect([Number.isInteger(x), Number.isInteger(y)]).toEqual([true, true])
 })
@@ -76,4 +79,23 @@ it('leaves free seats beside the children, and a partner on the seesaw', () => {
     expect(free.size).toBe(7)
     expect(children.has(seat('seesaw'))).toBe(true)
   }
+})
+
+it('tells the playgrounds apart', () => {
+  // At the Mühlpfad and at the school, at the Hellweg and at the Dreishofstraße
+  const sizes = grounds.map(({ length }) => length)
+  expect(sizes.sort((a, b) => a - b)).toEqual([8, 12, 12, 13])
+  const school = grounds.filter(([{ piece }]) =>
+    atSchool(piece.x / M, piece.y / M),
+  )
+  expect(school).toHaveLength(1)
+  for (const ground of grounds)
+    for (let hour = 0; hour < 50; hour++) {
+      const children = childrenAt(ground, hour, 5)
+      for (const ride of new Set(ground.map(({ ride }) => ride)))
+        expect(
+          ground.some((s) => s.ride === ride && !children.has(s)),
+          ride,
+        ).toBe(true)
+    }
 })

@@ -75,6 +75,21 @@ export function playSeats(world: World, metre: number): PlaySeat[] {
   })
 }
 
+/** The playgrounds, each with its seats: what stands close together is one. */
+export function groundsOf(seats: readonly PlaySeat[], metre: number) {
+  const grounds: PlaySeat[][] = []
+  for (const seat of seats) {
+    const ground = grounds.find(
+      ([{ piece }]) =>
+        Math.hypot(piece.x - seat.piece.x, piece.y - seat.piece.y) <
+        100 * metre,
+    )
+    if (ground) ground.push(seat)
+    else grounds.push([seat])
+  }
+  return grounds
+}
+
 /** What the button says. */
 export const PLAYS: Record<Ride, string> = {
   swing: 'Schaukeln',
@@ -364,6 +379,7 @@ export function childrenAt(
   kinds: number,
 ): Map<PlaySeat, number> {
   const all = new Map<PlaySeat, number>()
+  const horses = seats.filter(({ ride }) => ride === 'rocker').length
   let next = Math.floor(hash(hour, 7, 3) * kinds)
   for (const seat of seats) {
     const { ride, n, x } = seat
@@ -377,7 +393,10 @@ export function childrenAt(
       // One of the little horses stays free.
       if (
         all.size < kinds &&
-        !(ride === 'rocker' && [...all.keys()].some((s) => s.ride === ride))
+        !(
+          ride === 'rocker' &&
+          (horses < 2 || [...all.keys()].some((s) => s.ride === ride))
+        )
       )
         all.set(seat, next++ % kinds)
   }

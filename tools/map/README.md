@@ -58,6 +58,9 @@ all, so that every other building keeps its number in `world.json`.
 `source/school.json` holds the Osterfeldschule: the look of its buildings, which it names by their number, its yards,
 the playground and what stands there. `school.py` puts it in place after the halls and moves nothing else.
 
+`source/playground.json` holds the playgrounds at the Mühlpfad and at the Dreishofstraße in Uelzen. `playground.py` clears
+their plots, lays lawn and sand and puts everything up, after all else.
+
 ## Closed ways
 
 The last step, `closures.py`, closes every street, track and path that leaves the map with a
