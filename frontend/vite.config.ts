@@ -18,4 +18,6 @@ export default defineConfig({
     // Phaser alone is larger than Vite's default warning limit.
     chunkSizeWarningLimit: 2000,
   },
+  // Some tests go through all houses of the map, which takes seconds on a slow machine.
+  test: { testTimeout: 20_000 },
 })

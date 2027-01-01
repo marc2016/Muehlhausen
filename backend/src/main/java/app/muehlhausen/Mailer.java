@@ -19,6 +19,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mail.MailException;
@@ -39,7 +40,7 @@ class Mailer {
     record Settings(String publicUrl, String host, int port, boolean tls, String user, String password, String from) {
     }
 
-    /** A mail in plain words. The link becomes a button, and the note stands small at the end. */
+    /** A mail in plain words. The subject is its heading too, the link becomes a button, and the note stands small at the end. */
     record Mail(String to, String subject, String text, Link link, String note, Link end) {
     }
 
@@ -52,9 +53,12 @@ class Mailer {
     private static final Logger log = LoggerFactory.getLogger(Mailer.class);
     private static final int IMPLICIT_TLS_PORT = 465;
     private static final String TIMEOUT_MILLIS = "8000";
+    /** What the mail calls the picture at its top, which travels with it. */
+    private static final String HEADER = "dorf";
 
     private final JdbcClient database;
     private final Settings machine;
+    private final VillageTime time;
     /** Replaced as a whole, so that a mail never goes out with half of the new settings. */
     private volatile Setup setup;
     /** One after the other. A flood is dropped instead of filling the memory. */
@@ -62,8 +66,9 @@ class Mailer {
         new LinkedBlockingQueue<>(500), Thread.ofPlatform().name("mail").daemon().factory());
     private volatile Failure lastFailure;
 
-    Mailer(Settings machine, JdbcClient database) {
+    Mailer(Settings machine, JdbcClient database, VillageTime time) {
         this.machine = machine;
+        this.time = time;
         this.database = database;
         setup = stored().map(it -> new Setup(it, true)).orElseGet(() -> new Setup(machine, false));
     }
@@ -269,11 +274,14 @@ class Mailer {
     private MimeMessage message(Setup now, Mail mail) {
         MimeMessage message = now.sender.createMimeMessage();
         try {
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
+            MimeMessageHelper helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_RELATED,
+                StandardCharsets.UTF_8.name());
             helper.setFrom(now.from);
             helper.setTo(mail.to());
             helper.setSubject(mail.subject());
-            helper.setText(plain(mail), html(mail));
+            helper.setText(plain(mail), html(mail, now.publicUrl));
+            // Part of the mail, because many mail programs load nothing from elsewhere.
+            helper.addInline(HEADER, new ClassPathResource("mail/" + time.season() + ".jpg"));
             // Keeps "I am on holiday" away.
             message.setHeader("Auto-Submitted", "auto-generated");
             if (mail.end() != null) {
@@ -297,23 +305,41 @@ class Mailer {
         return text.append("\n").toString();
     }
 
-    private static String html(Mail mail) {
+    /** Tables and styles on each element, because mail programs know little else. */
+    private static String html(Mail mail, String game) {
         String link = mail.link() == null ? "" : """
-            <p style="margin:24px 0"><a href="%s" style="display:inline-block;padding:12px 20px;\
-            background:#b8372a;color:#fff6dc;font-weight:bold;text-decoration:none">%s</a></p>
+            <table role="presentation" cellpadding="0" cellspacing="0" style="margin:28px auto 20px"><tr>
+            <td align="center" bgcolor="#b8332a" style="background:#b8332a;border:3px solid #6d1c17;border-radius:4px">
+            <a href="%1$s" style="display:inline-block;padding:13px 26px;color:#ffffff;font-size:17px;\
+            font-weight:bold;text-decoration:none">%2$s</a></td></tr></table>
+            <p style="margin:0;font-size:13px;color:#6b3a17">Der Knopf geht nicht? Dann öffne diese Adresse im Browser:<br>
+            <a href="%1$s" style="color:#6b3a17;word-break:break-all">%1$s</a></p>
             """.formatted(escape(mail.link().url()), escape(mail.link().label()));
         String end = mail.end() == null ? "" : """
-            <br><a href="%s" style="color:#6b3a17">%s</a>""".formatted(escape(mail.end().url()), escape(mail.end().label()));
+            <br><a href="%s" style="color:#f7d592">%s</a>""".formatted(escape(mail.end().url()), escape(mail.end().label()));
         return """
             <!doctype html>
-            <html lang="de"><body style="margin:0;padding:24px 12px;background:#f3e6c8;color:#3b2010;\
-            font:16px/1.5 system-ui,sans-serif">
-            <div style="max-width:560px;margin:0 auto;background:#fffaf0;border:3px solid #8a4b20">
-            <div style="padding:14px 24px;background:#8a4b20;color:#fff6dc;font-weight:bold">Mühlhausen</div>
-            <div style="padding:20px 24px"><div style="white-space:pre-line">%s</div>%s</div>
-            <div style="padding:14px 24px;border-top:1px solid #e2cfa4;font-size:13px;color:#6b3a17">%s%s</div>
-            </div></body></html>
-            """.formatted(escape(mail.text()), link, escape(mail.note()), end);
+            <html lang="de"><head><meta charset="utf-8">
+            <meta name="viewport" content="width=device-width,initial-scale=1">
+            <meta name="color-scheme" content="light"><title>%1$s</title></head>
+            <body style="margin:0;padding:0;background:#f3e6c8">
+            <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" bgcolor="#f3e6c8">
+            <tr><td align="center" style="padding:20px 10px">
+            <table role="presentation" width="100%%" cellpadding="0" cellspacing="0" bgcolor="#fffaf0" \
+            style="max-width:536px;background:#fffaf0;border:3px solid #3a2118;font-family:'Trebuchet MS',Verdana,sans-serif">
+            <tr><td align="center" bgcolor="#5b93c0" style="border-bottom:5px solid #8a4b20;color:#ffffff;\
+            font-size:24px;font-weight:bold"><a href="%2$s" style="color:#ffffff;text-decoration:none">\
+            <img src="cid:%3$s" width="530" alt="Unna Mühlhausen" \
+            style="display:block;width:100%%;height:auto;border:0"></a></td></tr>
+            <tr><td style="padding:26px 24px 30px;color:#2b1a10;font-size:16px;line-height:1.55">
+            <h1 style="margin:0 0 16px;font-size:23px;line-height:1.3;color:#8a4b20">%1$s</h1>
+            <div style="overflow-wrap:anywhere">%4$s</div>%5$s</td></tr>
+            <tr><td align="center" bgcolor="#3a2118" style="padding:18px 24px;border-top:5px solid #6fb544;\
+            color:#fff6dc;font-size:13px;line-height:1.6">
+            <a href="%2$s" style="color:#f7d592;font-weight:bold">Zum Spiel</a><br>%6$s%7$s</td></tr>
+            </table></td></tr></table></body></html>
+            """.formatted(escape(mail.subject()), escape(game + "/"), HEADER,
+                escape(mail.text()).replaceAll("\\R", "<br>"), link, escape(mail.note()), end);
     }
 
     private static String escape(String text) {
