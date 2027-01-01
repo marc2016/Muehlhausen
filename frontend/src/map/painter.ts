@@ -75,12 +75,13 @@ export class Painter {
 
   /** The village changes its looks; pieces that show others are not handed out any more. */
   wear(dress: Dress) {
-    const { season, advent, thaw, lit } = this.dress
+    const { season, advent, thaw, lit, schoolShut } = this.dress
     if (
       dress.season === season &&
       dress.advent === advent &&
       dress.thaw === thaw &&
-      dress.lit === lit
+      dress.lit === lit &&
+      dress.schoolShut === schoolShut
     )
       return
     this.dress = dress
@@ -140,13 +141,14 @@ export class Painter {
   /** What tells a piece as it looks now from all others. */
   name(piece: Piece) {
     const place = placeOf(piece),
-      { season, advent, thaw, lit } = this.dress
+      { season, advent, thaw, lit, schoolShut } = this.dress
     return [
       place,
       season,
       advent,
       piece.layer === 'ground' && thaw,
       piece.layer === 'standing' && lit,
+      piece.layer === 'standing' && !!schoolShut,
       this.changes.get(place) ?? 0,
     ].join()
   }
@@ -186,13 +188,14 @@ export class Painter {
   building(i: number, coarse: number): boolean {
     const [helper] = this.helpers,
       { map } = this,
-      { season, advent, lit } = this.dress
+      { season, advent, lit, schoolShut = false } = this.dress
     // For a moment the map may look different from what the workers know.
     if (
       !helper ||
       map.season !== season ||
       map.advent !== advent ||
-      map.litWindows !== lit
+      map.litWindows !== lit ||
+      map.schoolShut !== schoolShut
     )
       return false
     const key = `${i},${coarse}`

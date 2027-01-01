@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 
+import { GameMap, M, type World } from '../map/map'
 import { fits } from '../map/player'
+import { png } from '../map/png'
 import { School } from './building'
 import { PUPILS, SIZE, stays } from './people'
 import { momentOf, sum, taskOf } from './talk'
@@ -12,6 +15,7 @@ import {
   nowAt,
   pupilAt,
   schoolDay,
+  shut,
   subjectOf,
   teacherAt,
 } from './times'
@@ -190,4 +194,42 @@ test('a question is asked, answered and praised', () => {
     'praise',
     'quiet',
   ])
+})
+
+test('the school is dark and locked when nobody is there', () => {
+  // A Thursday, then a Saturday and two days of the holidays
+  for (const [time, closed] of [
+    ['2027-01-14T07:44', true],
+    ['2027-01-14T07:45', false],
+    ['2027-01-14T15:59', false],
+    ['2027-01-14T16:00', true],
+    ['2027-01-14T20:30', true],
+    ['2027-01-16T10:00', true],
+    ['2027-01-01T10:00', true],
+    ['2027-07-20T10:00', true],
+  ] as const)
+    expect(shut(at(time)), time).toBe(closed)
+  const world: World = JSON.parse(
+      readFileSync('public/map/world.json', 'utf8'),
+    ),
+    school = world.buildings.find((b) => b.look === 'school' && b.door)!,
+    lights = (closed: boolean) => {
+      const none = new Uint8ClampedArray(0),
+        map = new GameMap(
+          world,
+          {
+            land: none,
+            edges: png('public/map/edges.png'),
+            walks: png('public/map/walks.png').filter((_, i) => i % 4 === 0),
+            heights: none,
+          },
+          'winter',
+        )
+      map.setNight(true, true, closed)
+      return map
+        .lamps(school.x * M, school.y * M, school.w * M, school.h * M + 1, true)
+        .filter(({ size }) => size === 24)
+    }
+  expect(lights(false).length).toBeGreaterThan(0)
+  expect(lights(true)).toHaveLength(0)
 })

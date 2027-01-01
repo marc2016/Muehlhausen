@@ -12,10 +12,10 @@ import { reduce } from './reduce'
 
 let map: GameMap
 
-function wear({ season, advent, thaw, lit }: Dress) {
+function wear({ season, advent, thaw, lit, schoolShut }: Dress) {
   if (season !== map.season || advent !== map.advent || thaw !== map.thaw)
     map.setSeason(season, advent, thaw)
-  map.setNight(lit, lit)
+  map.setNight(lit, lit, schoolShut)
 }
 
 addEventListener('message', ({ data }: MessageEvent<Order>) => {

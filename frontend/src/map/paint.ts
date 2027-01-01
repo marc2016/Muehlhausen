@@ -36,6 +36,8 @@ export interface Dress {
   thaw: boolean
   /** Are the windows of the houses lit? */
   lit: boolean
+  /** Are those of the school dark all the same? */
+  schoolShut?: boolean
 }
 
 /** What has become of the trees that were felled, by their place in metres. */

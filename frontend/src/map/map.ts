@@ -577,6 +577,8 @@ export class GameMap {
   /** Light in the windows. */
   private night = false
   litHouses = false
+  /** Nobody is in the school, so its windows stay dark. */
+  schoolShut = false
   /** What the map knows about its ground; the helpers get the same. */
   readonly images: Surface
   private readonly rows = new Map<number, Placed[]>()
@@ -1015,10 +1017,11 @@ export class GameMap {
     return sum
   }
   /** In a thunderstorm the windows are `lit` by day, too. */
-  setNight(night: boolean, lit = night) {
+  setNight(night: boolean, lit = night, schoolShut = false) {
     this.night = night
-    if (lit === this.litHouses) return
+    if (lit === this.litHouses && schoolShut === this.schoolShut) return
     this.litHouses = lit
+    this.schoolShut = schoolShut
     this.sprites = new Map()
     this.small = new Map()
   }
@@ -2872,7 +2875,7 @@ export class GameMap {
     const base = (b.y + b.h) * M
     if (!all) {
       if (b.look === 'station') return STATION_WINDOWS
-      if (b.look === 'school') return schoolLights(b)
+      if (b.look === 'school') return this.schoolShut ? [] : schoolLights(b)
       if (b.look === 'fire') return FIRE_LIGHTS
       if (b.look === 'changing') return CHANGING_LIGHTS
       if (b.look === 'kita') return kitaLights(b)
@@ -2980,7 +2983,11 @@ export class GameMap {
       if (b.look === 'station')
         return stationHouse(b, this.season === 'winter', this.litHouses)
       if (b.look === 'school')
-        return schoolHouse(b, this.season === 'winter', this.litHouses)
+        return schoolHouse(
+          b,
+          this.season === 'winter',
+          this.litHouses && !this.schoolShut,
+        )
       if (b.look === 'fire')
         return fireHouse(b, this.season === 'winter', this.litHouses)
       if (b.look === 'changing')
