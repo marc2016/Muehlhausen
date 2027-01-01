@@ -27,6 +27,7 @@ import {
   place,
   rim,
   type Towed,
+  type Feel,
   type Wheel,
 } from './drive'
 import {
@@ -1470,7 +1471,14 @@ export class Fleet implements Ground {
     else this.leaving = true
   }
 
-  drive(x: number, y: number, seconds: number, wheel?: Wheel) {
+  drive(
+    x: number,
+    y: number,
+    seconds: number,
+    wheel?: Wheel,
+    /** Help for the player; see `Feel`. */
+    feel?: Feel,
+  ) {
     const v = this.driven!
     if (flies(v)) return this.steer(v, x, y, seconds, wheel)
     this.air = Math.max(0, this.air - seconds)
@@ -1486,7 +1494,17 @@ export class Fleet implements Ground {
       drive(this.groundOf(v), v, v.size, 0, 0, seconds, this.towed)
     } else {
       const ground = this.groundOf(v)
-      drive(ground, v, this.paced(v), x, y, seconds, this.towed, wheel)
+      drive(
+        ground,
+        v,
+        this.paced(v),
+        x,
+        y,
+        seconds,
+        this.towed,
+        wheel,
+        boatOf(v) ? undefined : feel,
+      )
     }
     if (v.load) carry(v, v.load)
   }
