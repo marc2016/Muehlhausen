@@ -130,6 +130,13 @@ const BARROWS: [number, number, number, number][] = [
   [1148, 2042, 0, 2],
 ]
 
+/** Bicycles beside the racks of the stations: Mühlhausen Nord, Mühlhausen, Uelzen. */
+const AT_STATIONS: [x: number, y: number, colour: number][] = [
+  [700.2, 124.8, 1],
+  [1122.6, 1108.8, 0],
+  [-94.2, 1284.4, 2],
+]
+
 /** A position in units and a direction. */
 type Place = [x: number, y: number, angle: number]
 
@@ -346,8 +353,11 @@ export function parked(ground: Ground, world: World): Vehicle[] {
           : [left, top, luck < 0.3 ? -DOWN : DOWN]
       })
     // Some people leave their bicycle in front of the house, not in the garden.
-    if (form === 'haus' && !back && look !== 'toilets' && luck < 0.2)
-      add('bicycle', (x + w) * M - 16, front + 8, 0, (luck * 15) | 0)
+    if (form === 'haus' && !back && luck < 0.2) {
+      // Beside the doors of the toilets there is no room for it.
+      const aside = look === 'toilets' ? 3 * M : 0
+      add('bicycle', (x + w) * M - 16 + aside, front + 8, 0, (luck * 15) | 0)
+    }
     if (form === 'scheune' && w >= 13 && !brewery && !pub) {
       const kind = luck < 0.5 ? 'tipper' : 'bales',
         colour = luck < 0.25 ? 1 : 0,
@@ -453,9 +463,9 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   for (const [x, y, angle, colour] of BARROWS)
     add('barrow', x * M, y * M, angle, colour)
   // Some people leave theirs beside the house.
-  for (const { form, look, x, y, h, back } of world.buildings) {
+  for (const { form, x, y, h, back } of world.buildings) {
     const luck = hash(x, y, 96)
-    if (form === 'haus' && !back && look !== 'toilets' && luck < 0.12)
+    if (form === 'haus' && !back && luck < 0.12)
       add(
         'barrow',
         x * M - 14,
@@ -477,6 +487,8 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     )
   for (const [kind, x, y, angle, colour = 0] of FORKLIFTS)
     add(kind, x * M, y * M, angle, colour)
+  for (const [x, y, colour] of AT_STATIONS)
+    add('bicycle', x * M, y * M, DOWN + 0.35, colour)
   // At the rest areas of the motorway they stand slantwise.
   for (const [x, y, angle] of world.highway?.cars ?? [])
     car(hash(x, y, 93), () => [x * M, y * M, (angle / 180) * Math.PI])

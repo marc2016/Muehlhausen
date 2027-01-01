@@ -41,6 +41,7 @@ class MapTest(unittest.TestCase):
         self.assertEqual((GROWN, GROWN + WIDTH), (whole["west"], whole["width"]))
         # Nothing in Mühlhausen has moved, but for the houses on the old border.
         kept = {(b["x"], b["y"]) for b in whole["buildings"]}
+        kept |= {tuple(a["building"]["at"]) for a in restareas.read()["areas"]}
         self.assertEqual([], [b for b in home["buildings"] if b["x"] > 30 and (b["x"], b["y"]) not in kept])
         self.assertGreater(sum(b["x"] < 0 for b in whole["buildings"]), 700)
         self.assertEqual(len(whole["buildings"]), len({(b["x"], b["y"]) for b in whole["buildings"]}))
@@ -172,14 +173,13 @@ class MapTest(unittest.TestCase):
         self.assertLess(south.coords[0][0], south.coords[-1][0])
         toilets = [b for b in world["buildings"] if b.get("look") == "toilets"]
         self.assertEqual(2, len(toilets))
-        self.assertEqual([a["building"]["number"] for a in restareas.read()["areas"]], [world["buildings"].index(b) for b in toilets])
         solid = [t for t in world["things"] if t[0] in ("tree", "spruce", "boulder", "bench", "rest_table", "rest_map", "rest_sign")]
         for rest in world["highway"]["rests"]:
             for into, out in rest["stops"]:
                 self.assertEqual(into[-1], out[0])
                 way = LineString(into + out[1:])
                 self.assertEqual([], [t for t in solid if way.distance(Point(t[1:3])) < 1.5])
-                self.assertEqual([], [b for b in toilets if way.distance(box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"])) < 1.5])
+                self.assertEqual([], [b for b in toilets if way.distance(shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"])) < 1.5])
                 self.assertEqual([], [line for _, line in world["barriers"] if way.distance(LineString(line)) < 1])
                 for x, y in into[:-8] + out[8:]:
                     self.assertLess(asphalt[int(y), int(x)], 128, (x, y))
@@ -492,6 +492,27 @@ class MapTest(unittest.TestCase):
         for kind, x, y in boxes:
             ways = min(edges[int(y - 0.3), int(x), 1:].min(), walks[int(y - 0.3), int(x)])
             self.assertGreaterEqual(ways, 128, (kind, x, y))
+
+    def test_houses_leave_the_pavement_free(self):
+        # A house may touch the pavement, but no corner of it may reach over its edge.
+        for part in (self.map, self.map["west"]):
+            paved, streets = part["pavement"]
+            for b in part["world"]["buildings"]:
+                x, y, w, h = b["x"], b["y"], b["w"], b["h"]
+                above = shapely.box(x, y, x + w, y + h).intersection(paved)
+                if above.area <= 0.03:
+                    continue
+                # Outside the village the streets have no pavement.
+                rows, columns = np.nonzero(streets[y:y + h, x:x + w])
+                squares = shapely.box(columns + x, rows + y, columns + x + 1, rows + y + 1)
+                self.assertLess(shapely.area(shapely.intersection(squares, paved)).sum(), 0.1, b)
+
+    def test_the_game_starts_beside_the_first_car(self):
+        # The car stands where frontend/src/vehicles/parked.ts puts it and is 4.4 metres long.
+        world = self.map["world"]
+        car = shapely.box(-0.9, -2.2, 0.9, 2.2)
+        car = shapely.transform(car, lambda c: c + (world["car"]["x"] + 3.1, world["car"]["y"] + 1))
+        self.assertGreater(car.distance(Point(world["start"]["x"], world["start"]["y"])), 0.5)
 
     def test_the_mine_cart_stands_beside_the_tree_on_the_island(self):
         world = self.map["world"]

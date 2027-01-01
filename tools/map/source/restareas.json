@@ -1,5 +1,5 @@
 {
-  "about": "The two rest areas on the A 44, neither with a petrol station: lanes, bays, toilets, noise wall and hatched areas read by eye from the aerial images; signs, tables and which vehicles stand there invented. Metres of the map; the buildings by their number in world.json.",
+  "about": "The two rest areas on the A 44, neither with a petrol station: lanes, bays, toilets, noise wall and hatched areas read by eye from the aerial images; signs, tables and which vehicles stand there invented. Metres of the map; `at` is where OpenStreetMap has the building.",
   "wide": 3.6,
   "slow": {
     "north": [[1076, 846], [626, 436]],
@@ -8,7 +8,7 @@
   "areas": [
     {
       "side": "north",
-      "building": {"number": 808, "x": 693, "y": 2305, "w": 11, "h": 5},
+      "building": {"at": [694, 2306], "x": 693, "y": 2305, "w": 11, "h": 5},
       "in": [[876, 2333.1], [862, 2332.6], [850, 2331], [830, 2327.4], [815, 2324], [800, 2322.2]],
       "lane": [[800, 2322.2], [785, 2321.2], [760, 2321], [732, 2322.2], [700, 2323], [680, 2325.2], [664, 2330]],
       "loop": [[826, 2326.4], [818, 2319], [809, 2308.5], [800, 2299.6], [788, 2295.8], [770, 2296], [740, 2297.8], [700, 2299.4], [687, 2301], [678, 2305], [673, 2313], [669, 2321.5], [664, 2330]],
@@ -24,7 +24,7 @@
     },
     {
       "side": "south",
-      "building": {"number": 809, "x": 793, "y": 2391, "w": 11, "h": 5},
+      "building": {"at": [794, 2389], "x": 793, "y": 2391, "w": 11, "h": 5},
       "in": [[590, 2375.6], [600, 2374.8], [620, 2373.8], [640, 2376.4], [656, 2380.4]],
       "lane": [[656, 2380.4], [670, 2382.2], [700, 2382.4], [740, 2381.2], [780, 2378.8], [810, 2376.6], [830, 2374.4]],
       "loop": [[644, 2377.3], [651, 2382], [660, 2390], [672, 2401.6], [683, 2406.6], [698, 2407.8], [720, 2407.8], [760, 2406.6], [800, 2405], [816, 2400.4], [825, 2391], [830, 2381.6], [836, 2373]],

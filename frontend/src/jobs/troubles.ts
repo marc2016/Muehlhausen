@@ -184,6 +184,7 @@ export class Troubles {
       }),
       walking: () => !!place.helper || (mine() && village.walking()),
       unmarked: () => !mine(),
+      helped: () => !!place.helper,
       sound: (effect, volume = 1) => {
         const { helper } = place,
           far = helper ? distance(helper, village.man) / HEARD : 0

@@ -174,10 +174,10 @@ def build(world, land, names, edges, slabs, edge_field):
     land[:] = np.array(image)
 
     for b in spots:
-        house = world["buildings"][b["number"]]
+        [house] = [h for h in world["buildings"] if [h["x"], h["y"]] == b["at"]]
         for key in ("wing", "back", "solar", "door", "doors"):
             house.pop(key, None)
-        house.update({k: v for k, v in b.items() if k != "number"}, look="toilets", floors=1, shape="flat", wall="weiss", roof="hell")
+        house.update({k: v for k, v in b.items() if k != "at"}, look="toilets", floors=1, shape="flat", wall="weiss", roof="hell")
 
     clear = unary_union([paved.buffer(1.6), *[Polygon(p) for p in plan["clear"]], *[a.buffer(1) for a in apron]])
     # A tree close to the south of a lane would hide it.
