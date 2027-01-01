@@ -6,6 +6,7 @@ import {
   mix,
   mk,
   outline,
+  shrunk,
   put,
   R,
 } from '../map/art'
@@ -279,7 +280,8 @@ export function withTool(
     colour,
   )
   const [c, g] = mk(wide, high),
-    things = outline(held)
+    // The figure is drawn smaller than its parts, and so is what it holds.
+    things = outline(shrunk(held, wide / 2 - 1, OVER + body.h - 2))
   // Whoever turns the back holds it in front of them, where one sees only the top.
   if (side !== 3) put(g, body, ASIDE, OVER)
   if (side === 1) {
