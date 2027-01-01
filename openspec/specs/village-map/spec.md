@@ -557,6 +557,17 @@ Whoever stands on foot at a street lamp with a poster SHALL be able to look at t
 - **WHEN** the player presses a key to walk while a poster is shown
 - **THEN** the poster closes
 
+### Requirement: Posters announce feasts
+From two weeks before a feast until its end, every second street lamp with a poster SHALL announce it with its date. With each change of the posters, the announcement SHALL move to the other lamps. Seen large, it SHALL say when and where the feast is, and SHALL offer the way there.
+
+#### Scenario: Before a feast
+- **WHEN** a player looks at the poster of a feast and chooses "Hinführen"
+- **THEN** the navigation leads to the place of the feast
+
+#### Scenario: Three weeks before
+- **WHEN** the next feast is more than two weeks away
+- **THEN** no poster announces it
+
 ### Requirement: Industrial estate looks like one
 The map SHALL show the industrial estate south of the village with its halls, offices, yards and car parks where the aerial images have them. Halls SHALL show gates, docks or offices on their front, and the yards SHALL hold goods and vehicles of trade.
 
@@ -714,11 +725,15 @@ Grey cabinets and letterboxes SHALL stand beside the pavement, not on it.
 - **THEN** the whole width of the pavement is free
 
 ### Requirement: The island at the Bruchstraße has a tree and a mine cart
-On the island where the Bruchstraße meets the Heerener Straße there SHALL be a tree and a mine cart as a memorial, and no fence.
+On the island where the Bruchstraße meets the Heerener Straße there SHALL be a tree and, at the wide southern end, a mine cart as a memorial, and no fence. Each of the two SHALL stand in a bed whose plants change with the seasons. Between the beds a passage with its own paving SHALL lead across the island.
 
 #### Scenario: Come to the junction
 - **WHEN** a player reaches the island
-- **THEN** the tree and, south of it, the mine cart are to be seen
+- **THEN** the tree and, south of it, the mine cart are to be seen, each in a bed
+
+#### Scenario: Cross the street
+- **WHEN** a player crosses the island between the tree and the mine cart
+- **THEN** the way leads over red clinker, and no plant stands on it
 
 ### Requirement: One-way streets have no line in the middle
 The map SHALL tell which streets are one-way and in which direction, and SHALL NOT draw a line in the middle of them.

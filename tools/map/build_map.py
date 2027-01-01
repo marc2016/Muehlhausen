@@ -37,7 +37,7 @@ import estate
 from area import HEIGHT, HOME, OLD_EAST, SOURCE, VILLAGE, WIDTH, to_tiles
 from avenues import line_up
 from markings import marks, one_ways, tarred, unlined
-from roadside import put_up
+from roadside import planted_islands, put_up
 from closures import close
 from halls import aprons, raise_halls
 from join import join
@@ -2385,6 +2385,7 @@ def build_part():
         "mainRoads": main, "throughRoads": unlined(through) if HOME else through, "fieldWays": field_ways, "tarred": tarred(roads, ROADS, WALK), "marks": marks(roads, ROADS, width_of, by_eye=HOME), "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "bays": bays, "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]] if HOME else [],
         "jetties": east()["jetties"] if HOME else [], "slipways": [east()["slipway"]] if HOME else [], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "oneWays": one_ways(roads) if HOME else [], "buildings": buildings, "things": things, "animals": animals,
         "closures": closures, "works": works, "guards": guards,
+        "islands": planted_islands() if HOME else [],
     }
     report = {"buildings": len(placed), "without room": dropped, "parts": Counter(b["form"] for b in buildings),
               "things": Counter(t[0] for t in things), "barriers": Counter(b[0] for b in barriers), "zebras": len(zebras), "streets": len(names), "start": start, "signs on a street": lost,

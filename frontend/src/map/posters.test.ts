@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs'
 import { M, type World } from './map'
 import { inSeason, POSTERS, posterPlaces, postersIn } from './posters'
 import { LARGE } from './posterscenes'
+import { FEASTS, shortDate } from '../feasts/feasts'
+import { FEAST_POSTERS } from '../feasts/posters'
 import { wide } from './shop'
 
 const world = JSON.parse(
@@ -77,7 +79,7 @@ test('hangs the same poster only far apart', () => {
 
 test('has room for the word on each poster', () => {
   for (const { word } of Object.values(POSTERS))
-    expect(wide(word, 0.5)).toBeLessThanOrEqual(13)
+    expect(wide(word, 0.5), word).toBeLessThanOrEqual(13)
 })
 
 test('shows each poster large, too', () => {
@@ -91,4 +93,21 @@ test('hangs up another poster everywhere with each round', () => {
       next = postersIn(season, places, 8)
     for (const [key, name] of first) expect(next.get(key)).not.toBe(name)
   }
+})
+
+test('announces a feast on every second lamp, in turn', () => {
+  const places = on(() => 50),
+    at = (round: number) =>
+      [...postersIn('winter', places, round, 'knut')]
+        .filter(([, name]) => name === 'knut')
+        .map(([key]) => key),
+    first = at(0)
+  expect(Math.abs(first.length * 2 - places.length)).toBeLessThan(2)
+  expect(at(1).some((key) => first.includes(key))).toBe(false)
+  expect([...postersIn('winter', places).values()]).not.toContain('knut')
+  for (const { word } of Object.values(FEAST_POSTERS))
+    expect(wide(word, 0.5), word).toBeLessThanOrEqual(13)
+  for (const feast of FEASTS)
+    for (let year = 2026; year < 2060; year++)
+      expect(wide(shortDate(feast.day(year)), 0.5)).toBeLessThanOrEqual(13)
 })
