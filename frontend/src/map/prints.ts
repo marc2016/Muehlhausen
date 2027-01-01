@@ -267,5 +267,8 @@ export function groundAt(map: Land, x: number, y: number): number {
   if (map.walk(x, y) < 0) return Ground.Snow
   if (map.water(x, y) < 1) return Ground.None
   if (map.dirt(x, y) < 0) return Ground.Snow
-  return map.cover(x, y) === 'gravel' ? Ground.None : Ground.Snow
+  // The yard of the fire brigade is kept clear.
+  return ['gravel', 'forecourt'].includes(map.cover(x, y))
+    ? Ground.None
+    : Ground.Snow
 }

@@ -687,6 +687,21 @@ export class Fleet implements Ground {
     }
   }
 
+  /** What moves near a gate, and what stands in it. */
+  around(gate: { x: number; y: number }) {
+    return this.all
+      .filter((v) => {
+        const south = Math.abs(Math.sin(v.angle)) * (v.size.length / 2)
+        return (
+          Math.hypot(v.x - gate.x, v.y - gate.y) < 200 &&
+          !v.high &&
+          (this.moved(v) ||
+            (v.y + south > gate.y - 5 && v.y - south < gate.y + 2))
+        )
+      })
+      .map((v) => ({ x: v.x, y: v.y, half: v.size.length / 2 }))
+  }
+
   /** Does it stand somewhere without anybody in it? */
   waits(v: Vehicle) {
     return v.x > AWAY && !this.moved(v)
@@ -1988,8 +2003,17 @@ export class Fleet implements Ground {
     if (isWalked(v)) return this.pushing(v)
     if (v.size.plate) return this.coupled(v)
     if (teamOf(v)) return this.harnessed(v, teamOf(v)!)
-    if (!flies(v))
-      return [{ picture: this.picture(v), x: v.x, y: v.y, depth: v.y }]
+    if (!flies(v)) {
+      const north = v.y - Math.abs(Math.sin(v.angle)) * (v.size.length / 2)
+      return [
+        {
+          picture: this.picture(v),
+          x: v.x,
+          y: v.y,
+          depth: this.map.depthAt(v.x, v.y, north),
+        },
+      ]
+    }
     if (isDrawn(v)) return this.drawn(v)
     const high = v.high ?? 0,
       runs = v === this.driven || this.lent.has(v) || this.hired.has(v),

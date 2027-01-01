@@ -14,6 +14,7 @@ import {
   straighten,
   type WallPiece,
 } from './walls'
+import { FIRE_LIGHTS, fireHouse, forecourt, GATE, inBay } from './firehouse'
 import { painted, schoolHouse, schoolLights } from '../school/front'
 import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
@@ -155,7 +156,10 @@ const BARE = new Set([
   'pitch',
   'soil',
   'paving',
+  'forecourt',
 ])
+/** What people have laid with a straight edge. */
+const STRAIGHT = new Set(['paving', 'forecourt'])
 
 /** An x and a y in metres. */
 export type Point = [number, number]
@@ -208,7 +212,7 @@ export interface Building {
    */
   rear?: boolean
   /** What it is on the farm or the estate, if it does not look like others of its form. */
-  look?: FarmLook | HallLook | 'station' | 'school'
+  look?: FarmLook | HallLook | 'station' | 'school' | 'fire'
   /** The front and the roof of a hall on the industrial estate. */
   hall?: Hall
 }
@@ -239,6 +243,7 @@ const canEnter = ({ form, look, wing, pizzeria, door }: Building) =>
   (form === 'haus' && !pizzeria && !look) ||
   look === 'cows' ||
   look === 'station' ||
+  look === 'fire' ||
   (look === 'school' && !!door) ||
   (form === 'scheune' && !look && !wing)
 
@@ -493,7 +498,7 @@ export class GameMap {
   thaw = false
   /** Light in the windows. */
   private night = false
-  private litHouses = false
+  litHouses = false
   private readonly images: MapImages
   private readonly rows = new Map<number, Placed[]>()
   /** The same things by squares, see `covers`. */
@@ -503,6 +508,9 @@ export class GameMap {
   private deepest = 400
   /** Square metres that cannot be entered. */
   private readonly solids = new Set<number>()
+  /** The middle of the foot of the gate of the fire station, and whether it is closed. */
+  readonly gateway: { x: number; y: number } | null
+  gateShut = false
   /** Frames around the lakes, in units. */
   private readonly lakes: number[][]
   /** The sides of bridges, by the square metres that they touch. */
@@ -565,6 +573,10 @@ export class GameMap {
     this.stall = thing('farm_stall')
     this.through = world.rails.slice(0, 2)
     this.images = images
+    const station = world.buildings.find((b) => b.look === 'fire')
+    this.gateway = station
+      ? { x: station.x * M + GATE.at, y: (station.y + station.h) * M }
+      : null
     this.W = world.width
     this.H = world.height
     this.left = -(world.west ?? 0)
@@ -1390,11 +1402,11 @@ export class GameMap {
             ]
           ]
       // What people have paved has a straight edge.
-      if (hard === 'paving') return hard
+      if (STRAIGHT.has(hard)) return hard
       const i = Math.max(0, Math.min(W2 - 1, (x / 4 - this.left * 2 + ca) | 0)),
         j = Math.max(0, Math.min(H2 - 1, (y / 4 + cb) | 0))
       const v = this.world.land[this.images.land[j * W2 + i]]
-      return v === 'paving' ? hard : v
+      return STRAIGHT.has(v) ? hard : v
     }
     const gutter = list(win ? ['#a7b3c5', '#8f9cb0'] : ['#8f8b86', '#75716d']),
       stem =
@@ -1415,7 +1427,8 @@ export class GameMap {
           fy = (j / 2 + TOP) / cell
         let k = null,
           light = 1,
-          high = 0
+          high = 0,
+          swept = false
         I = (fy | 0) * NX + (fx | 0)
         p = fx - (fx | 0)
         q = fy - (fy | 0)
@@ -1757,6 +1770,16 @@ export class GameMap {
                     : dirt
                       ? co[4]
                       : co[0]
+          } else if (v === 'forecourt') {
+            const { x: a, y: b } = this.gateway!,
+              rim =
+                y > b &&
+                (cover(x - 3, y) !== v ||
+                  cover(x + 3, y) !== v ||
+                  cover(x, y - 3) !== v ||
+                  cover(x, y + 3) !== v)
+            k = forecourt(x - a, y - b, rim, win)
+            swept = true
           } else if (v === 'paving') {
             // Small stones, laid in the pattern of bricks
             const row = Math.floor(Y / 5),
@@ -1918,6 +1941,7 @@ export class GameMap {
         let white = win
         if (
           this.thaw &&
+          !swept &&
           w >= 1 &&
           r >= 2.4 &&
           Math.min(e, s) >= 0 &&
@@ -2252,6 +2276,7 @@ export class GameMap {
         gravel: '#a39a8e',
         concrete: winter ? green[0] : '#b0aba0',
         paving: winter ? green[0] : '#b0aba0',
+        forecourt: '#c3bcb0',
       },
       colours = this.world.land.map((name) =>
         rgb(plain[name] ?? (winter ? undefined : CROPS[name]?.[0]) ?? green[0]),
@@ -2683,6 +2708,7 @@ export class GameMap {
     if (!all) {
       if (b.look === 'station') return STATION_WINDOWS
       if (b.look === 'school') return schoolLights(b)
+      if (b.look === 'fire') return FIRE_LIGHTS
       if (ofEstate(b)) return hallLights(b)
       all = isHouse(b)
         ? windowsOf(b, id)
@@ -2788,6 +2814,8 @@ export class GameMap {
         return stationHouse(b, this.season === 'winter', this.litHouses)
       if (b.look === 'school')
         return schoolHouse(b, this.season === 'winter', this.litHouses)
+      if (b.look === 'fire')
+        return fireHouse(b, this.season === 'winter', this.litHouses)
       if (ofEstate(b))
         return estateBuilding(b, this.season === 'winter', this.litHouses)
       if (b.look) return farmBuilding(b, this.season === 'winter')
@@ -3360,6 +3388,18 @@ export class GameMap {
       }
     return null
   }
+  /** Is this place in the garage of the fire brigade, behind its gate if that is `shut`? */
+  garaged(x: number, y: number, shut = this.gateShut) {
+    return !!this.gateway && inBay(this.gateway, x, y, shut)
+  }
+  /**
+   * How near something is drawn that reaches so far north: what is still partly in the
+   * garage of the fire brigade stays below its lintel.
+   */
+  depthAt(x: number, y: number, north: number) {
+    const at = this.gateway
+    return at && this.garaged(x, north, false) ? Math.min(y, at.y - 1) : y
+  }
   /** Is something in the way here? Whoever `swims` gets through a lake. */
   blocked(x: number, y: number, swims = false) {
     // in pixels
@@ -3370,7 +3410,8 @@ export class GameMap {
       j < 0 ||
       i >= this.right ||
       j >= this.H ||
-      this.solids.has(j * this.W + i) ||
+      (this.solids.has(j * this.W + i) && !this.garaged(x, y)) ||
+      (this.gateShut && this.garaged(x, y, false) && !this.garaged(x, y)) ||
       this.rails
         .get(j * this.W + i)
         ?.some((rail) => distanceTo(rail, x, y) < THICK) ||
