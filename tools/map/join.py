@@ -112,6 +112,7 @@ def join(west, home, by):
         "buildings": buildings, "things": things,
         "works": sorted(b["works"] + places("works", 1), key=lambda t: (t[2], t[1])),
         "guards": b["guards"] + places("guards", 1),
+        "animals": b["animals"] + places("animals", 1),
         **{name: b[name] + places(name) for name in ("zebras", "drains", "manholes", "lights", "goals", "closures")},
         "pitches": b["pitches"] + places("pitches", 1),
     }
