@@ -668,6 +668,180 @@ body:has(.play-ask:not([hidden])) .notice {
   white-space: nowrap;
 }
 
+/* The lines of the trains and buses. */
+
+.timetable-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.timetable-tabs button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 4px;
+  font: inherit;
+  color: inherit;
+  background: #e9b970;
+  border: 2px solid #8a4b20;
+}
+
+.timetable-tabs button[aria-pressed='true'] {
+  color: #fff6dc;
+  background: #8a4b20;
+}
+
+.timetable-plan {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  /* Held sideways the whole plan fits on the screen, too. */
+  max-height: calc(100cqh - 16px);
+  background: #e6efc8;
+  border: 2px solid #8a4b20;
+}
+
+.timetable-plan polygon {
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.timetable-plan circle {
+  fill: #fff6dc;
+  stroke: #4a2410;
+  stroke-width: 3;
+}
+
+.timetable-plan text {
+  fill: #4a2410;
+  text-anchor: middle;
+}
+
+.timetable-plan .timetable-name {
+  stroke: #e6efc8;
+  stroke-width: 3;
+  paint-order: stroke;
+}
+
+.timetable-plan rect {
+  stroke: #fff;
+  stroke-width: 2;
+}
+
+.timetable ul,
+.timetable ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timetable b {
+  font-weight: normal;
+}
+
+.timetable small {
+  display: block;
+  font-size: 7px;
+  color: #8a3a1c;
+}
+
+.timetable-stop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.timetable-stop > div,
+.timetable li > div,
+.timetable-to {
+  flex: 1;
+  min-width: 0;
+}
+
+.timetable-stop b {
+  font-size: 10px;
+}
+
+.timetable .timetable-lead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: #fff6dc;
+  background: #8a4b20;
+  border: 2px solid #4a2410;
+}
+
+.timetable li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.timetable ul li {
+  border-bottom: 2px solid #e0bc78;
+}
+
+.timetable ol li {
+  min-height: 48px;
+}
+
+/* The line on which the stops are strung. */
+.timetable ol li::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 9px;
+  width: 6px;
+  content: '';
+  background: var(--line);
+}
+
+.timetable ol li:first-child::before {
+  top: 50%;
+}
+
+.timetable ol li:last-child::before {
+  bottom: 50%;
+}
+
+.timetable-dot {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  line-height: 20px;
+  text-align: center;
+  background: #fff6dc;
+  border: 2px solid #4a2410;
+}
+
+.timetable-nearest .timetable-dot {
+  background: #ffd24a;
+}
+
+.timetable-chip {
+  flex: none;
+  width: 20px;
+  line-height: 20px;
+  color: #fff;
+  text-align: center;
+}
+
+.timetable-time {
+  flex: none;
+  text-align: right;
+  white-space: nowrap;
+}
+
 /* A shelf of the village shop. */
 
 .shop header,

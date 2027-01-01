@@ -14,6 +14,7 @@ import type { View } from './life'
 import { type GameMap, type Item, M, type Point } from './map'
 import { type Platform, onPlatform } from './station'
 import type { Closing } from './rounds'
+import type { Line as Route } from '../timetable/lines'
 
 interface Train {
   wagons: Wagon[]
@@ -463,8 +464,8 @@ export class Trains {
   }
 
   /** So many seconds ago a train of the timetable started last. */
-  private since(line: number) {
-    const all = this.time - TIMETABLE[line].at
+  private since(line: number, time = this.time) {
+    const all = time - TIMETABLE[line].at
     return all - Math.floor(all / PERIOD) * PERIOD
   }
 
@@ -498,6 +499,54 @@ export class Trains {
         }),
       )
       .sort((a, b) => a.seconds - b.seconds)
+  }
+
+  /** The lines that take people along. `time` tells the seconds as for `update`. */
+  lines(time: () => number): Route[] {
+    return this.halts.flatMap((halts, line): Route[] => {
+      const track = this.tracks[TIMETABLE[line].track]
+      if (!halts.length || !track.round) return []
+      const half = TIMETABLE[line].train.long / 2,
+        // So far it is from a stop to the next one, or once round.
+        far = (i: number) =>
+          i + 1 < halts.length
+            ? halts[i + 1].head - halts[i].head
+            : halts[0].head + track.long - halts[i].head,
+        spot = (at: number) => {
+          const [x, y] = track.point(at)
+          return { x, y }
+        }
+      return [
+        {
+          stops: halts.map(({ name, head }) => ({
+            name,
+            ...spot(head - half),
+          })),
+          legs: halts.map(({ head }, i) => {
+            const steps = Math.ceil(far(i) / (8 * M))
+            return Array.from({ length: steps + 1 }, (_, n) =>
+              spot(head - half + (far(i) * n) / steps),
+            )
+          }),
+          now: () => {
+            const since = this.since(line, time()),
+              head = this.runs[line].head(since),
+              // Before its first stop it has come from the last one.
+              last = halts.findLastIndex((halt) => halt.head <= head),
+              leg = last < 0 ? halts.length - 1 : last,
+              gone = head - halts[leg].head + (last < 0 ? track.long : 0)
+            return {
+              seconds: halts.map(({ at }) => {
+                const left = at + STAND - since
+                return left > 0 ? left : left + PERIOD
+              }),
+              here: halts.map(({ at }) => since >= at && since < at + STAND),
+              on: [{ leg, part: Math.min(1, gone / far(leg)) }],
+            }
+          },
+        },
+      ]
+    })
   }
 
   /** The seat in the train that stands beside somebody on the platform. */

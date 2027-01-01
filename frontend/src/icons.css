@@ -367,6 +367,10 @@
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill-rule='evenodd' d='M1 0h6v1h-6zM1 1h1v3h-1zM5 1h1v3h-1zM9 2h1v2h-1zM1 4h10v1h-10zM0 5h12v1h-12zM0 6h2v1h-2zM4 6h8v1h-8zM0 7h1v3h-1zM5 7h2v1h-2zM2 8h2v1h-2zM5 8h1v2h-1zM8 8h2v1h-2zM7 9h1v2h-1zM10 9h1v2h-1zM0 10h2v1h-2zM4 10h2v1h-2zM1 11h4v1h-4zM8 11h2v1h-2z'/%3E%3C/svg%3E");
 }
 
+[data-icon='train'] {
+  --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill-rule='evenodd' d='M3 0h6v1h1v8H9v1h1v1h1v1H9v-1H3v1H1v-1h1v-1h1V9H2V1h1zM3 2v3h6V2zM3 6v2h2V6zM7 6v2h2V6z'/%3E%3C/svg%3E");
+}
+
 [data-icon='trash'] {
   --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Cpath fill-rule='evenodd' d='M4 0h4v1h-4zM1 1h10v1h-10zM1 3h10v1h-10zM1 4h1v6h-1zM3 4h2v6h-2zM7 4h2v6h-2zM10 4h1v6h-1zM1 10h10v1h-10zM2 11h8v1h-8z'/%3E%3C/svg%3E");
 }
