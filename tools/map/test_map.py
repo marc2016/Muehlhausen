@@ -15,6 +15,7 @@ import estate
 import firehouse
 import henhouse
 import machine_shed
+import playground
 import school
 from area import HEIGHT, VILLAGE, WIDTH
 from area_west import GROWN
@@ -179,6 +180,22 @@ class MapTest(unittest.TestCase):
         self.assertTrue((asphalt[650:666, 145:158] > 128).all())
         self.assertLess(asphalt[673, 141], 128)
         self.assertEqual(build_map.LAND.index("forecourt"), whole["land"][671 * 2, (GROWN + 141) * 2])
+
+    def test_playgrounds_can_be_entered(self):
+        world, land = self.map["whole"]["world"], self.map["whole"]["land"]
+        ways = [LineString([(771.4, 735.5), (766, 733.6), (757, 732.2)]), LineString([(-134, 691), (-132, 695.4), (-128.4, 701)])]
+        for ground, way in zip(playground.read(), ways, strict=True):
+            plot, sand = shapely.Polygon(ground["plot"]), unary_union([shapely.Polygon(ring) for ring in ground["sand"]])
+            here = [t for t in world["things"] if plot.contains(Point(t[1:3]))]
+            self.assertCountEqual(ground["things"], here)
+            self.assertIn(ground["place"], world["places"])
+            # From the street onto the lawn nothing is in the way.
+            self.assertEqual([], [line for _, line in world["barriers"] if way.distance(LineString(line)) < 0.8])
+            self.assertEqual([], [t for t in world["things"] if way.distance(Point(t[1:3])) < 1])
+            spot = sand.representative_point()
+            self.assertEqual(build_map.LAND.index("sand"), land[int(spot.y * 2), int((GROWN + spot.x) * 2)])
+            x, y = way.coords[-1]
+            self.assertEqual(build_map.LAND.index("grass"), land[int(y * 2), int((GROWN + x) * 2)])
 
     def test_machine_shed_is_free_in_front(self):
         whole = self.map["whole"]
