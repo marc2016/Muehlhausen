@@ -554,7 +554,12 @@ export class Shop {
       d: 9,
       shelf: 'camping',
       draw: () =>
-        shelf(40, [['tent'], ['stove'], ['tent', 'stove']], DARK, '#5fae45'),
+        shelf(
+          40,
+          [['tent'], ['stove', 'feed'], ['feed', 'feed']],
+          DARK,
+          '#5fae45',
+        ),
     },
     { x: 128, y: 112, w: 15, d: 8, draw: baskets },
     {
