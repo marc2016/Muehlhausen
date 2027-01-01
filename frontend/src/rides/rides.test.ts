@@ -1,0 +1,306 @@
+import { readFileSync } from 'node:fs'
+
+import type { Scene } from 'phaser'
+import { beforeEach, expect, test, vi } from 'vitest'
+
+import { Life } from '../map/life'
+import { GameMap, M, type World } from '../map/map'
+import { corners } from '../map/passers'
+import { png } from '../map/png'
+import type { TextureStore } from '../map/textures'
+import { Buses } from '../vehicles/buses'
+import { Fleet } from '../vehicles/fleet'
+import type { Vehicle } from '../vehicles/parked'
+import { Traffic } from '../vehicles/traffic'
+import { fare, Rides } from './rides'
+import { cruise, journey } from './way'
+
+const world = JSON.parse(
+    readFileSync('public/map/world.json', 'utf8'),
+  ) as World,
+  picture = (name: string) => png(`public/map/${name}.png`),
+  map = new GameMap(world, {
+    land: picture('land'),
+    edges: picture('edges'),
+    walks: picture('walks'),
+    heights: picture('height'),
+  }),
+  net = corners(map)
+
+/** Always the same numbers by chance. */
+function chance(seed = 7) {
+  return () => {
+    seed = (seed * 16807) % 2147483647
+    return seed / 2147483647
+  }
+}
+
+/** The real village with the player at a place in metres. */
+function village(x: number, y: number, seed = 7) {
+  const random = chance(seed),
+    fleet = new Fleet({} as Scene, {} as TextureStore, map, world),
+    traffic = new Traffic(map, fleet, net, vi.fn(), random),
+    buses = new Buses(map, fleet, traffic, new Life(map, fleet), random),
+    man = { x: x * M, y: y * M, side: 0 as const, step: 0 },
+    say = vi.fn(),
+    choose = vi.fn(),
+    walk = vi.fn(),
+    out = vi.fn(),
+    pay = vi.fn((price: number) => price)
+  let time = 0
+  const rides = new Rides({
+      fleet,
+      traffic,
+      buses,
+      choose,
+      out,
+      pay,
+      walk,
+      say,
+      now: () => time,
+      random,
+    }),
+    view = () => ({ x: man.x - 130, y: man.y - 220, w: 260, h: 440 }),
+    /** As in the game, in the same order; returns how many seconds it took. */
+    run = (seconds: number, until: () => boolean = () => false) => {
+      const start = time
+      while (time - start < seconds && !until()) {
+        time += 1 / 30
+        vi.advanceTimersByTime(1000 / 30)
+        fleet.tick(1 / 30)
+        buses.update(1 / 30, view())
+        traffic.update(1 / 30, fleet.ridden ? null : man, [], view(), 3)
+        rides.update(1 / 30, man, view())
+        fleet.lend(new Map(), () => ({}) as never, 1 / 30)
+        fleet.accompany(man, 1 / 30)
+      }
+      return time - start
+    },
+    /** The player goes to a vehicle and gets in. */
+    getIn = (v: Vehicle) => {
+      const at = fleet.beside(v)!
+      Object.assign(man, { x: at.x, y: at.y })
+      rides.ask(v)
+      run(10, () => !!rides.inside)
+      expect(rides.inside).toBe(v.kind === 'bus' ? 'bus' : 'taxi')
+    }
+  run(0.1)
+  return {
+    fleet,
+    traffic,
+    buses,
+    man,
+    say,
+    choose,
+    walk,
+    out,
+    pay,
+    rides,
+    run,
+    getIn,
+  }
+}
+
+const taxiAt = (fleet: Fleet, x: number, y: number) =>
+  fleet
+    .idle(['taxi', 'taxiVan'])
+    .sort(
+      (a, b) =>
+        Math.hypot(a.x - x * M, a.y - y * M) -
+        Math.hypot(b.x - x * M, b.y - y * M),
+    )[0]
+
+beforeEach(() => {
+  // Traffic lights go by the clock.
+  vi.useFakeTimers({ now: 0, toFake: ['Date', 'performance'] })
+  return () => vi.useRealTimers()
+})
+
+test('there are taxis of both kinds', () => {
+  const { fleet } = village(868, 795)
+  expect(
+    fleet
+      .idle(['taxi', 'taxiVan'])
+      .map(({ kind }) => kind)
+      .sort(),
+  ).toEqual(['taxi', 'taxi', 'taxiVan', 'taxiVan'])
+})
+
+test.each([
+  [868, 795],
+  [640, 575],
+  [1113, 1160],
+])('a taxi comes to %f, %f', (x, y) => {
+  const { rides, run, man, fleet } = village(x, y)
+  // One may stand in view here, but others are free.
+  expect(rides.call()).toBe(true)
+  expect(rides.call()).toBe(false)
+  run(200, () => rides.current?.phase === 'stands')
+  expect(rides.current).toMatchObject({ phase: 'stands', inside: false })
+  expect(rides.current!.far! / M).toBeLessThan(40)
+  // It goes away when the player does.
+  Object.assign(man, { x: 1900 * M, y: 1900 * M })
+  run(3)
+  expect(rides.current).toBeNull()
+  expect(fleet.idle(['taxi', 'taxiVan'])).toHaveLength(4)
+})
+
+test.each([
+  ['the station', 1085, 1165, 1],
+  ['the sports ground', 262, 690, 2],
+  ['the industrial estate', 330, 1700, 3],
+  ['the far north', 720, 145, 4],
+  ['the next corner', 866, 790, 5],
+])('a taxi takes the player to %s and stays there', (_, x, y, seed) => {
+  const { rides, run, fleet, getIn, man, pay, choose } = village(
+      875,
+      735,
+      seed,
+    ),
+    taxi = taxiAt(fleet, 871, 735)
+  getIn(taxi)
+  expect(choose).toHaveBeenCalledExactlyOnceWith('taxi')
+  const before = { x: taxi.x, y: taxi.y }
+  run(3)
+  // It waits until the player has chosen.
+  expect(taxi).toMatchObject(before)
+  expect(rides.driveTo('Ziel', { x: x * M, y: y * M })).toBe(true)
+  run(600, () => rides.current?.phase === 'stands')
+  expect(rides.current).toMatchObject({ phase: 'stands', inside: true })
+  // To the sports ground only paths lead on.
+  expect(Math.hypot(taxi.x / M - x, taxi.y / M - y)).toBeLessThan(135)
+  expect(man).toMatchObject({ x: taxi.x, y: taxi.y })
+  expect(pay).not.toHaveBeenCalled()
+  const there = { x: taxi.x, y: taxi.y }
+  rides.getOut()
+  run(3, () => !fleet.ridden)
+  expect(fleet.ridden).toBeNull()
+  run(0.1)
+  expect(pay).toHaveBeenCalledOnce()
+  run(30)
+  expect(taxi).toMatchObject(there)
+  expect(fleet.hired.has(taxi)).toBe(true)
+})
+
+test('without a goal it drives around, and lets the player out anywhere', () => {
+  const { rides, run, fleet, getIn, pay, man } = village(875, 735),
+    taxi = taxiAt(fleet, 871, 735),
+    places = new Set<string>()
+  getIn(taxi)
+  expect(rides.driveAround()).toBe(true)
+  let still = 0
+  for (let i = 0; i < 300; i++) {
+    const { x, y } = taxi
+    run(1)
+    still = Math.hypot(taxi.x - x, taxi.y - y) < 1 ? still + 1 : 0
+    expect(still, 'seconds without getting on').toBeLessThan(60)
+    expect(man.x > 0 && man.y > 0).toBe(true)
+    places.add(`${Math.round(man.x / M / 50)},${Math.round(man.y / M / 50)}`)
+  }
+  expect(places.size).toBeGreaterThan(20)
+  rides.getOut()
+  run(6, () => !fleet.ridden)
+  expect(fleet.ridden).toBeNull()
+  run(0.1)
+  expect(pay).toHaveBeenCalledOnce()
+  expect(pay.mock.calls[0][0]).toBeGreaterThan(3)
+})
+
+test('the way around gets everywhere without leaving the map', () => {
+  const { traffic, fleet } = village(875, 735),
+    way = cruise(
+      traffic.roads,
+      traffic.place(taxiAt(fleet, 871, 735))!,
+      chance(),
+    )!,
+    seen = new Set(Array.from({ length: 4000 }, (_, i) => way(i)))
+  expect(seen.has(undefined)).toBe(false)
+  for (const c of seen) expect(traffic.roads.inside(c!)).toBe(true)
+  const xs = [...seen].map((c) => c!.x / M),
+    ys = [...seen].map((c) => c!.y / M)
+  expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(900)
+  expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(900)
+})
+
+test('only allowed streets are used', () => {
+  const { traffic, fleet } = village(875, 735),
+    from = traffic.place(taxiAt(fleet, 871, 735))!
+  expect(
+    journey(
+      traffic.roads,
+      from,
+      { x: 330 * M, y: 1700 * M },
+      { from: () => [], worse: () => 1 },
+    ),
+  ).toBeNull()
+})
+
+test('the player can have the taxi instead of its driver', () => {
+  const { rides, run, fleet, getIn } = village(875, 735),
+    taxi = taxiAt(fleet, 871, 735)
+  getIn(taxi)
+  rides.getOut()
+  run(3, () => !fleet.ridden)
+  fleet.enter(taxi)
+  run(0.1)
+  expect(fleet.driven).toBe(taxi)
+  expect(rides.current).toBeNull()
+  expect(rides.takes(taxi)).toBe('taxi')
+})
+
+test('a bus takes the player to a stop and goes on', () => {
+  const { rides, run, fleet, buses, man, say, getIn, pay } = village(868, 795),
+    bus = fleet.buses[0]
+  // The player waits where the bus opens its doors.
+  Object.assign(man, { x: bus.x, y: bus.y - 30 * M })
+  run(400, () => {
+    Object.assign(man, { x: bus.x, y: bus.y - 30 * M })
+    return !!buses.open(bus)
+  })
+  const at = buses.open(bus)!
+  expect(at).toBeTruthy()
+  getIn(bus)
+  const { stops } = rides
+  expect(stops.length).toBeGreaterThan(4)
+  expect(stops).not.toContain(at)
+  rides.rideTo(stops[2])
+  run(600, () => !fleet.ridden)
+  expect(fleet.ridden).toBeNull()
+  expect(say).toHaveBeenCalledWith(`Du bist da: Haltestelle ${stops[2]}.`)
+  expect(pay).not.toHaveBeenCalled()
+  const stop = world.things.filter(
+    ([kind, , , name]) => kind === 'bus_stop' && name === stops[2],
+  )
+  expect(
+    Math.min(
+      ...stop.map(([, x, y]) => Math.hypot(man.x / M - x, man.y / M - y)),
+    ),
+  ).toBeLessThan(15)
+  // The bus goes on without the player.
+  const { x, y } = bus
+  run(60, () => Math.hypot(bus.x - x, bus.y - y) > 20 * M)
+  expect(Math.hypot(bus.x - x, bus.y - y)).toBeGreaterThan(20 * M)
+})
+
+test('without a goal one gets out of the bus at the next stop', () => {
+  const { rides, run, fleet, buses, man, getIn } = village(868, 795),
+    bus = fleet.buses[0]
+  run(400, () => {
+    Object.assign(man, { x: bus.x, y: bus.y - 30 * M })
+    return !!buses.open(bus)
+  })
+  getIn(bus)
+  rides.rideTo(null)
+  run(60, () => !buses.open(bus))
+  run(3)
+  rides.getOut()
+  expect(fleet.ridden).toBe(bus)
+  run(300, () => !fleet.ridden)
+  expect(fleet.ridden).toBeNull()
+  expect(buses.open(bus)).toBeTruthy()
+})
+
+test('the fare grows with the way', () => {
+  expect(fare(100)).toBe(2)
+  expect(fare(1300)).toBe(5)
+})

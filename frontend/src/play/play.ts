@@ -26,6 +26,7 @@ import {
   buy,
   COIN,
   GOODS,
+  newShop,
   type GoodName,
   goodsOn,
   nameOf,
@@ -187,6 +188,16 @@ export class Play {
     if (!this.buy(name)) return false
     this.say(`Hier ist deine Pizza! -${GOODS[name][0]} Taler`)
     return true
+  }
+
+  /** Pays for a ride, at most what the player has. Returns how much that is. */
+  fare(price: number): number {
+    const { game } = this.saves,
+      paid = Math.min(price, balance(game))
+    if (!paid) return 0
+    ;(game.shop ??= newShop()).spent += paid
+    this.keep()
+    return paid
   }
 
   get browsing() {

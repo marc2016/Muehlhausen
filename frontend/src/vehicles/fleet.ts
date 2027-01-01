@@ -187,11 +187,11 @@ interface Lent {
   driver?: number
 }
 
-/** The player beside another one who drives. */
+/** The player beside another one who drives, or beside a villager. */
 interface Seat {
-  driver: number
+  driver: number | null
   vehicle: Vehicle
-  /** Seconds until they get out even if the vehicle does not stop. */
+  /** Seconds until they get out even if another player does not stop. */
   wait?: number
 }
 
@@ -522,14 +522,24 @@ export class Fleet implements Ground {
 
   /** What the player with this id drives. */
   drivenBy(id: number): Vehicle | null {
-    if (id === this.self) return this.driven
+    if (id === this.self) return this.driven ?? this.chauffeured
     for (const [v, { driver }] of this.lent) if (driver === id) return v
     return null
   }
 
-  /** The id of the player with whom this one rides along. */
+  /** The id of the player with whom this one rides along; none for a villager. */
   get aboard(): number | undefined {
-    return this.seat?.driver
+    return this.seat?.driver ?? undefined
+  }
+
+  /** What a villager drives the player around in. */
+  get chauffeured(): Vehicle | null {
+    return this.seat?.driver === null ? this.seat.vehicle : null
+  }
+
+  /** The player sits down beside the villager who drives it. */
+  rideWith(vehicle: Vehicle) {
+    this.seat = { driver: null, vehicle }
   }
 
   /** Does somebody ride along with the player? */
@@ -715,7 +725,8 @@ export class Fleet implements Ground {
 
   /** What the player drives, for the other players. */
   get ride(): Ride | undefined {
-    const v = this.driven
+    // The villagers of other games are somewhere else, so there the player drives.
+    const v = this.driven ?? this.chauffeured
     if (!v) return undefined
     return {
       vehicle:
@@ -760,7 +771,12 @@ export class Fleet implements Ground {
   ): Set<number> {
     const before = this.lent,
       seated = new Set<number>(),
-      mine = [this.driven, this.driven?.tows, this.driven?.load?.car]
+      mine = [
+        this.driven,
+        this.driven?.tows,
+        this.driven?.load?.car,
+        this.chauffeured,
+      ]
     this.lent = new Map()
     const free = (v?: Vehicle): v is Vehicle =>
       !!v && !mine.includes(v) && !this.lent.has(v)
@@ -853,7 +869,8 @@ export class Fleet implements Ground {
     companions.clear()
     for (const [v, { driver }] of this.lent)
       if (driver !== undefined) cars.set(driver, v)
-    if (self !== null && this.driven) cars.set(self, this.driven)
+    const own = this.driven ?? this.chauffeured
+    if (self !== null && own) cars.set(self, own)
     const riders = [...guests].flatMap(([id, { aboard }]) =>
       aboard === undefined ? [] : [{ id, aboard, look: () => look(id) }],
     )
@@ -879,22 +896,30 @@ export class Fleet implements Ground {
     const { seat } = this
     if (!seat) return false
     const { vehicle: v } = seat,
+      villager = seat.driver === null,
       lent = this.lent.get(v),
-      stays = lent?.driver === seat.driver && !this.companions.has(v)
+      stays = villager
+        ? this.hired.has(v)
+        : lent?.driver === seat.driver && !this.companions.has(v)
     if (seat.wait !== undefined) seat.wait -= seconds
     const out =
         seat.wait !== undefined &&
         !v.high &&
-        (!lent || lent.pace < SLOW || seat.wait <= 0),
-      at = !stays || out ? this.beside(v, true) : null
+        (villager
+          ? Math.abs(v.speed) < SLOW
+          : !lent || lent.pace < SLOW || seat.wait <= 0),
+      at =
+        !stays || out
+          ? (villager && this.pavement(v)) || this.beside(v, true)
+          : null
     if (stays && !at) {
       if (this.worn) this.companions.set(v, this.worn)
-      v.speed = lent!.pace
+      if (lent) v.speed = lent.pace
       ;({ x: man.x, y: man.y } = v)
       return false
     }
     this.seat = null
-    v.speed = 0
+    if (!villager) v.speed = 0
     // Without room beside it the player is put where there is some.
     Object.assign(man, at ?? { x: v.x, y: v.y }, { step: 0 })
     return true
@@ -1770,6 +1795,18 @@ export class Fleet implements Ground {
       if (fits(this, x, y)) return { x, y }
     }
     return boatOf(v) ? this.shore(v) : null
+  }
+
+  /** Where a passenger gets out on the right without standing in the way of the cars. */
+  private pavement(v: Vehicle) {
+    const side = v.size.width / 2 + 8
+    for (const along of [2, -12, 16])
+      for (let out = side; out < side + 3 * M; out += 4) {
+        const [x, y] = place(v, along, out)
+        if (!fits(this, x, y)) break
+        if (this.map.edge(1, x, y) >= 2) return { x, y }
+      }
+    return null
   }
 
   /** The land that is nearest to a boat. */

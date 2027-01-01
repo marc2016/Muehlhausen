@@ -62,6 +62,8 @@ const SORTS: Partial<Record<KindName, Sort>> = {
   offroader: VAN,
   pickup: VAN,
   van: VAN,
+  taxi: CAR,
+  taxiVan: VAN,
   cabrio: CAR,
   sport: { ...CAR, idle: 36, full: 165, beat: 0.22, volume: 0.17, dull: 760 },
   classic: { ...CAR, idle: 26, full: 90, beat: 0.45 },

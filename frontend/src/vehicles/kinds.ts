@@ -155,6 +155,7 @@ import {
   rampTrailer,
   type Rider,
 } from './opentrailer'
+import { IVORY, TAXI_SIZE, TAXI_VAN_SIZE, taxiCar, taxiVan } from './taxi'
 import { TOW, towTruck } from './towtruck'
 import { TRACTOR, tractor } from './tractor'
 import { BALES, bales, STEPS, tipper, TRAILER } from './trailer'
@@ -866,6 +867,20 @@ export const KINDS = {
     jump: leaping,
     open: true,
     colours: LACK.map(paint),
+  },
+  taxi: {
+    size: TAXI_SIZE,
+    empty: taxiCar(false),
+    driven: [taxiCar(true)],
+    towable: true,
+    colours: [IVORY],
+  },
+  taxiVan: {
+    size: TAXI_VAN_SIZE,
+    empty: taxiVan(false),
+    driven: [taxiVan(true)],
+    towable: true,
+    colours: [IVORY],
   },
   scooter: {
     size: SCOOTER,
