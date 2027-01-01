@@ -64,6 +64,17 @@ class MapTest(unittest.TestCase):
             self.assertLess(line.distance(Point(place["x"], place["y"])), 30)
         self.assertEqual(5, len(world["platforms"]))
 
+    def test_photographed_houses_in_uelzen_have_their_real_look(self):
+        world = self.map["whole"]["world"]
+        seen = build_map.json.loads((build_map.HERE / "source" / "west" / "fronts.json").read_text())
+        for front in seen["fronts"]:
+            x, y = front.pop("at")
+            [house] = [b for b in world["buildings"] if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"]]
+            self.assertEqual(front, {k: house.get(k) for k in front})
+            self.assertTrue(house["floors"] > 1 or "upper" not in house, house)
+        for kind, line in seen["barriers"]:
+            self.assertIn([kind, line], world["barriers"])
+
     def test_the_line_to_hamm_leads_from_rim_to_rim(self):
         world = self.map["whole"]["world"]
         self.assertEqual(2, len(world["branch"]))
@@ -337,6 +348,40 @@ class MapTest(unittest.TestCase):
     def test_nothing_stands_on_the_railway(self):
         rails = [LineString(r) for r in self.map["world"]["rails"]]
         self.assertEqual([], [t for t in self.map["world"]["things"] if min(r.distance(Point(t[1], t[2])) for r in rails) < 3])
+
+    def test_photographed_houses_have_their_real_look(self):
+        buildings = self.map["world"]["buildings"]
+        for front in build_map.json.loads((build_map.HERE / "source" / "fronts.json").read_text())["fronts"]:
+            x, y = front.pop("at")
+            [house] = [b for b in buildings if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"]]
+            self.assertEqual(front, {k: house.get(k) for k in front})
+            self.assertTrue(house["floors"] > 1 or "upper" not in house, house)
+            self.assertTrue(house["ridge"] == "front" or "gable" not in house, house)
+
+    def test_shelter_stands_on_the_pavement(self):
+        [(_, x, y)] = [t for t in self.map["world"]["things"] if t[0] == "wooden_shelter"]
+        self.assertEqual({build_map.G["sidewalk"]}, {int(self.map["ground"][int(y - 0.1), int(x + d)]) for d in (-1.2, 0, 1.2)})
+
+    def test_roofs_follow_the_aerial_images(self):
+        seen = build_map.aerial_facts()
+        eye = build_map.json.loads((build_map.HERE / "source" / "aerial_by_eye.json").read_text())
+        known = {p["osm"].split("@")[0] for _, p in build_map.load("building")}
+        self.assertLessEqual(set(eye["roofs"]) | set(eye["solar"]), known)
+        self.assertLessEqual(set(eye["roofs"].values()), {"anthrazit", "grau", "hell", "rot", "braun", "gruen"})
+        self.assertEqual(eye["roofs"], {k: seen["roofs"][k] for k in eye["roofs"]})
+        self.assertGreater(sum("solar" in b for b in self.map["world"]["buildings"]), 110)
+
+    def test_roadside_follows_the_street_photos(self):
+        world, ground = self.map["world"], self.map["ground"]
+        kinds = {kind for kind, _ in world["barriers"]}
+        self.assertLessEqual({"guard_rail", "pipe_rail"}, kinds)
+        poles = [t[1:3] for t in world["things"] if t[0] == "wooden_pole"]
+        self.assertGreater(len(poles), 12)
+        spots = poles + [p for kind, line in world["barriers"] if kind == "pipe_rail" for p in line]
+        self.assertFalse([p for p in spots if int(ground[int(p[1]), int(p[0])]) in build_map.ROAD])
+        for x, y in poles:  # None stands in front of a house.
+            self.assertFalse([b for b in world["buildings"] if b["x"] - 1 < x < b["x"] + b["w"] + 1 and 0 < y - b["y"] - b["h"] < 8])
+        self.assertEqual(2, sum(t[0] == "direction_sign" for t in world["things"]))
 
     def test_avenues_line_the_country_roads(self):
         world = self.map["world"]

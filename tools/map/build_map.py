@@ -36,6 +36,7 @@ import area_west as west
 import estate
 from area import HEIGHT, HOME, OLD_EAST, SOURCE, VILLAGE, WIDTH, to_tiles
 from avenues import line_up
+from roadside import put_up
 from closures import close
 from join import join
 from loop import clear, gates_of, lay, uncover
@@ -365,7 +366,8 @@ def seeded(*key):
 
 def aerial_facts():
     """What was read from the aerial images, see read_aerial.py."""
-    return {**json.loads((HERE / SOURCE / "aerial.json").read_text()), **json.loads((HERE / SOURCE / "aerial_by_eye.json").read_text())}
+    read, by_eye = (json.loads((HERE / SOURCE / f"{name}.json").read_text()) for name in ("aerial", "aerial_by_eye"))
+    return {**read, **by_eye, "roofs": read["roofs"] | by_eye.get("roofs", {})}
 
 
 def sow(ground, names, step):
@@ -758,6 +760,23 @@ def describe_buildings(placed, ground):
             a, b, w, h = parts[0]
             places.append({"name": p["name"], "x": x + a + w / 2, "y": y + b + h + 1})
     return out, sorted(places, key=lambda p: p["name"])
+
+
+def dress(buildings, things, barriers):
+    """Give the houses of fronts.json their real look, and add what stands beside them.
+
+    Runs after everything else is placed, so that no house, tree or path moves.
+    """
+    seen = json.loads((HERE / SOURCE / "fronts.json").read_text())
+    by = 0 if HOME else west.GROWN  # The file counts from the corner of Mühlhausen.
+    things += [[kind, x + by, *rest] for kind, x, *rest in seen["things"]]
+    barriers += [[kind, [[x + by, y] for x, y in line]] for kind, line in seen.get("barriers", [])]
+    for front in seen["fronts"]:
+        x, y = front["at"][0] + by, front["at"][1]
+        house = [b for b in buildings if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"]]
+        if len(house) != 1:
+            raise ValueError(f"{len(house)} houses at {x}, {y}")
+        house[0].update({k: v for k, v in front.items() if k != "at"})
 
 
 def doors_of(b):
@@ -2237,7 +2256,13 @@ def build_part():
             return False
         return (edges[int(y), int(x)] > 128 + 10).all() and slabs[int(y), int(x)] > 128 + 6 and not len(solid.query(Point(x, y), "intersects"))
 
-    edged = [] if not HOME else line_up(roads, lambda name: max(ROADS[p["class"]][1] for _, p in roads if p.get("name") == name and p["class"] == "tertiary"), free, things)
+    def width_of(name):
+        return max(ROADS[p["class"]][1] for _, p in roads if p.get("name") == name and p["class"] in ("residential", "tertiary", "secondary", "primary"))
+
+    edged = []
+    if HOME:
+        edged = line_up(roads, width_of, free, things)
+        put_up(roads, width_of, free, things, barriers)
     closures, works, guards = close(edges, slabs, roads, things, barriers, gullies, covers, seam="W" if HOME else "E")
     if HOME:
         closures.append(east()["closure"])
@@ -2247,6 +2272,7 @@ def build_part():
     doors = [(b["x"] + d, b["y"] + b["h"]) for b in buildings for d in doors_of(b)]
     lost = off_the_street(edges, np.isin(ground, list(ROAD)), taken, tracks, buildings, barriers, things, works, doors)
     works.sort(key=lambda t: (t[2], t[1]))
+    dress(buildings, things, barriers)
     world = {
         "attribution": "© OpenStreetMap contributors", "licence": "ODbL-1.0", "width": WIDTH, "height": HEIGHT,
         "start": start and {"x": start[0], "y": start[1]}, "tree": tree, "streams": [[half, points(line)] for line, half in streams()], "car": {"x": car[0], "y": car[1]}, "land": LAND, "rails": tracks, "loop": loop, "railBridges": bridges, "platforms": decks, "gates": gates,
