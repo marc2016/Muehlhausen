@@ -1,0 +1,3 @@
+- [x] 1. Draw food after shrinking what is held, and larger
+- [x] 2. Look at every food from all sides, for grown-ups and children
+- [x] 3. Test

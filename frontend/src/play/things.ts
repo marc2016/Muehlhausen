@@ -270,16 +270,18 @@ const drawn = new Map<Thing, Canvas>()
 /** The picture of a thing, with a dark edge. */
 export function picture(thing: Thing): Canvas {
   let c = drawn.get(thing)
-  if (!c) {
-    const { pixels } = thing,
-      [d, g] = mk(Math.max(...pixels.map((row) => row.length)), pixels.length)
-    pixels.forEach((row, y) =>
-      [...row].forEach((letter, x) => {
-        if (letter !== '.') R(g, x, y, 1, 1, COLOURS[letter])
-      }),
-    )
-    drawn.set(thing, (c = outline(d)))
-  }
+  if (!c) drawn.set(thing, (c = outline(plain(thing.pixels))))
+  return c
+}
+
+/** The same without the dark line around it. */
+export function plain(pixels: readonly string[]): Canvas {
+  const [c, g] = mk(Math.max(...pixels.map((row) => row.length)), pixels.length)
+  pixels.forEach((row, y) =>
+    [...row].forEach((letter, x) => {
+      if (letter !== '.') R(g, x, y, 1, 1, COLOURS[letter])
+    }),
+  )
   return c
 }
 
