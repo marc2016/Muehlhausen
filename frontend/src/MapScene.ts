@@ -242,6 +242,7 @@ import { type Country, country } from './rides/coach'
 import { Rides } from './rides/rides'
 import { outlook } from './forecast/forecast'
 import { createForecastPanel } from './forecast/panel'
+import { showBoard } from './timetable/board'
 import { createTimetable } from './timetable/panel'
 import { createTodoPanel, type TodoPanel } from './todo/panel'
 import { bottleTasks, Chores, partyTasks } from './todo/chores'
@@ -291,6 +292,8 @@ const BESIDE = 14
 const NEXT_TO = 40 * M
 /** Things are put into the scene this many units before they come into view. */
 const MARGIN = 32
+/** From so far the plan at a bus stop can be read. */
+const READS = 2.5 * M
 /** A lamp that is this far out of view shows nothing of its poster. */
 const SEEN = MARGIN + 48
 /** So far around the view the pictures of large buildings are made ready, in units. */
@@ -567,6 +570,7 @@ export class MapScene extends Scene {
   private fellable = new Map<string, World['things'][number]>()
   private closePlants?: () => void
   private closePoster?: () => void
+  private closeBoard?: () => void
   /** The ducks and paper boats in the streams, and which ones the player takes. */
   private toys!: Toys
   private toysView!: ToysView
@@ -3385,6 +3389,19 @@ export class MapScene extends Scene {
         button: 'A',
         run: () => this.askWhere(),
       })
+    const stop = this.busStop
+    if (!stop) this.closeBoard?.()
+    if (stop && free() !== 'B')
+      list.push({
+        label: 'Fahrplan',
+        button: free(),
+        run: () => {
+          this.closeBoard?.()
+          this.closeBoard = showBoard(stop.name, () =>
+            this.buses.servedAt(stop),
+          )
+        },
+      })
     const ball = this.handsFree ? this.football.near(man) : undefined
     if (ball && free() !== 'B')
       list.push({
@@ -4440,6 +4457,14 @@ export class MapScene extends Scene {
       : this.map.posterNear(man.x, man.y)
   }
 
+  /** The bus stop whose plan the player can read. */
+  private get busStop() {
+    const { fleet, man } = this
+    return fleet.ridden || this.sitting || this.swimming
+      ? undefined
+      : this.buses.stopAt(man, READS)
+  }
+
   /** The shelf of the stall at a feast in front of which the player stands. */
   private get atFeast() {
     const stall = this.handsFree ? this.party.stallAt(this.man) : null
@@ -4926,6 +4951,7 @@ export class MapScene extends Scene {
     this.brewing.close()
     this.closePlants?.()
     this.closePoster?.()
+    this.closeBoard?.()
     this.closeToys?.()
     this.afloat.clear()
     this.skyward.clear()
@@ -6086,7 +6112,9 @@ export class MapScene extends Scene {
     this.felled = 0
     this.trees = { version: -1, next: 0 }
     this.closePlants?.()
+    this.closeBoard?.()
     this.closePoster?.()
+    this.closeBoard?.()
     this.closeToys?.()
     this.afloat.clear()
     this.skyward.clear()
