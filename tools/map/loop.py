@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 from shapely.geometry import LineString, Point
+from shapely.ops import linemerge
 
 PLANTS = ("tree", "spruce", "willow", "pollard", "ivy_tree", "blossom", "thuja", "bush")
 STEP = 6  # metres between two points of a bend
@@ -76,10 +77,13 @@ def clear(new, things, barriers, *spots):
     barriers[:] = left
 
 
-def uncover(gates, things):
-    """Fells what would hide a gate from the player: plants right in front of it."""
+def uncover(places, things):
+    """Fells what would hide a gate or a wall at these places from the player: plants right in front of it."""
     things[:] = [t for t in things if t[0] not in PLANTS or
-                 not any(abs(t[1] - x) < 4 and -1 < t[2] - y < 8 for x, y, *_ in gates)]
+                 not any(abs(t[1] - x) < 4 and -1 < t[2] - y < 8 for x, y in places)]
+
+
+TALL = 5.6  # So many metres the picture of a gate reaches up from the foot of its post.
 
 
 def gates_of(new, streets, beside=0):
@@ -89,26 +93,40 @@ def gates_of(new, streets, beside=0):
     With two tracks, `new` is the middle between them and `beside` is how far they are from it.
     """
     line, out = LineString(new), []
-    for street, width in streets:
-        for part in getattr(street, "geoms", [street]):
-            cross = line.intersection(part)
-            for q in getattr(cross, "geoms", [cross]):
-                if q.is_empty:
-                    continue
-                at = part.project(q)
-                a, b = part.interpolate(max(0, at - 6)), part.interpolate(at + 6)
-                u, v = (b.x - a.x) / a.distance(b), (b.y - a.y) / a.distance(b)
-                near = line.project(q)
-                c, d = line.interpolate(near - 3), line.interpolate(near + 3)
-                s, t = (d.x - c.x) / 6, (d.y - c.y) / 6
-                # So far along the street its post is clear of the trains.
-                far = (4.2 + beside) / abs(u * t - v * s)
-                half = width / 2 + 1
-                if abs(v) > abs(u):  # Half gates, each on the right-hand side of the street
-                    u, v = (u, v) if v > 0 else (-u, -v)
-                    posts = [(-far, -half, 1, width / 2 + 0.6), (far, half, -1, width / 2 + 0.6)]
-                    out += [[q.x + u * w + side / v, q.y + v * w, way, long, q.x, q.y] for w, side, way, long in posts]
-                else:  # The street runs from west to east: gates from its northern side over both lanes
-                    u, v = (u, v) if u > 0 else (-u, -v)
-                    out += [[q.x + u * w, q.y + v * w - half / u, 2, width + 1, q.x, q.y] for w in (-far, far)]
+    parts = [(part, width) for street, width in streets for part in getattr(street, "geoms", [street])]
+    for part, width in parts:
+        cross = line.intersection(part)
+        for q in getattr(cross, "geoms", [cross]):
+            if q.is_empty:
+                continue
+            # A junction near the railway ends a line in the data, but not the street.
+            whole = linemerge([p for p, w in parts if w == width and p.distance(q) < 60])
+            way = min(getattr(whole, "geoms", [whole]), key=q.distance)
+            at, area = way.project(q), way.buffer(width / 2)
+            a, b = way.interpolate(max(0, at - 6)), way.interpolate(at + 6)
+            steep = abs(b.y - a.y) > abs(b.x - a.x)
+            on = 1 if (b.y > a.y if steep else b.x > a.x) else -1
+            for side in (-1, 1):  # first the gate in the north or in the west
+                for far in np.arange(4, 40, 0.25):
+                    p = way.interpolate(min(way.length, max(0, at + on * side * far)))
+                    if steep:  # Half gates, each on the right-hand side of the street
+                        x0, x1 = across(area, p, False)
+                        x, y, turn, long = x0 - 1 if side < 0 else x1 + 1, p.y, -side, (x1 - x0) / 2 + 0.8
+                        ground = Point(x, y)
+                    else:  # The street runs from west to east: gates from its northern side over both lanes
+                        y0, y1 = across(area, p, True)
+                        x, y, turn, long = p.x, y0 - 1, 2, y1 - y0 + 2
+                        ground = LineString([(x, y), (x, y1)])
+                    # Clear of the trains, and nowhere drawn over the rails.
+                    if line.distance(ground) >= 3.5 + beside and line.distance(LineString([(x, y), (x, y - TALL)])) >= 1.5 + beside:
+                        break
+                out.append([x, y, turn, long, q.x, q.y])
     return [[round(float(n), 2) for n in gate] for gate in out]
+
+
+def across(area, p, upright):
+    """Where a street begins and ends on the line through a point of it, upright or level."""
+    ends = [(p.x, p.y - 30), (p.x, p.y + 30)] if upright else [(p.x - 30, p.y), (p.x + 30, p.y)]
+    cut = area.intersection(LineString(ends))
+    x0, y0, x1, y1 = min(getattr(cut, "geoms", [cut]), key=p.distance).bounds
+    return (y0, y1) if upright else (x0, x1)

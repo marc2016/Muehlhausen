@@ -3,6 +3,7 @@ import { pubFront } from './pubArt'
 import type { Use } from './interior'
 import { below, deck, pillar, type Span, spans } from './viaduct'
 import { type Seat, seatsOf } from './bench'
+import { type PlaySeat, playSeats } from './playing'
 import { covers, type Place, seatsAt } from '../camp/camp'
 import { grow, hedge, type Piece } from './hedges'
 import {
@@ -515,6 +516,8 @@ export class GameMap {
   /** Where one can sit; camps bring more seats. */
   seats: readonly Seat[]
   private readonly benches: readonly Seat[]
+  /** Those on swings and the like */
+  readonly playing: readonly PlaySeat[]
   private camps: readonly (Place & { keg?: true })[] = []
   private sprites = new Map<string, { c: Canvas }>()
   /** Reduced pictures for a view from further away. */
@@ -579,7 +582,8 @@ export class GameMap {
           (su * v - sv * u) / (su * u + sv * v),
         ]
       })
-    this.seats = this.benches = seatsOf(world, M)
+    this.playing = playSeats(world, M)
+    this.seats = this.benches = [...seatsOf(world, M), ...this.playing]
     const add = (o: Placed, y: number) => {
       const r = Math.floor(y / 32)
       ;(this.rows.get(r) ?? this.rows.set(r, []).get(r)!).push(o)
@@ -641,6 +645,7 @@ export class GameMap {
           pool: [2.7, 2.6],
           pool_square: [2.1, 6],
           cabinet: [1.1, 0.6],
+          mine_cart: [1.2, 0.9],
           pillar: [1.6, 1.4],
           solar_panel: [3, 1.6],
           communication_tower: [1.4, 1.2],
