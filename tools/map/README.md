@@ -38,7 +38,8 @@ Roof colours, solar panels, pools, trees and crops were read from the aerial ima
 [Geobasis NRW](https://www.bezreg-koeln.nrw.de/geobasis-nrw). The heights come from the
 [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS, which combine open sources
 such as EU-DEM and SRTM; see their [attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
-Both are named next to the credit for OpenStreetMap.
+Both are named next to the credit for OpenStreetMap. Solar panels, pools and corrected roof colours
+(`roofs`) are in `source/aerial_by_eye.json`, which counts before `source/aerial.json`.
 
 ## Closed ways
 
@@ -52,6 +53,18 @@ building site, a police road block, a fallen tree or boards. It finds them by it
 a distance along its road, read by eye from the aerial images. Street photos on
 [Mapillary](https://www.mapillary.com) (CC BY-SA 4.0) helped to read them; no photo is part of the game.
 The stretches under `edged` get a white line along each edge instead of one in the middle, and no lamps.
+
+## Fronts
+
+`source/fronts.json` gives houses along the photographed streets their real look: walls, roof, storeys, and
+another material above the ground floor (`upper`) or in the gable (`gable`). Each entry names a place in its house.
+It was read by eye from street photos on Mapillary, most of them from 2017 and 2018. Where a photo and the newer
+aerial images differ, the aerial image counts. Nothing in this file adds, moves or removes a house.
+
+## Roadside
+
+`source/roadside.json` lists guard rails, railings, wooden poles and yellow direction signs, read by eye from the
+same photos. `roadside.py` puts them beside the street and leaves out every spot that something else already takes.
 
 ## Signs
 

@@ -87,6 +87,7 @@ import {
   SIGNS,
   streetSign,
   summit,
+  directionSign,
   trafficLight,
   windowsOf,
 } from './houses'
@@ -171,6 +172,10 @@ export interface Building {
   h: number
   form: string
   wall: string
+  /** What the front is made of above the ground floor, if it is not `wall`. */
+  upper?: string
+  /** What the gable above the eaves is made of, if it is not the wall below. */
+  gable?: string
   roof: string
   shape: string
   ridge: string
@@ -199,6 +204,21 @@ export interface Building {
   /** The front and the roof of a hall on the industrial estate. */
   hall?: Hall
 }
+
+/** Concrete with streaks and the seams of its boards, `m` below its upper edge. */
+const concrete = (x: number, m: number, n: number) => {
+  const k = hash(x * 2, m * 2, 32)
+  return m % 8 === 7.5 || (x * 2) % 96 === 0
+    ? '#85837c'
+    : hash(Math.floor(x / 2), 7, 32) < 0.16 && m < n * 0.7
+      ? '#96948c'
+      : k < 0.1
+        ? '#9b9991'
+        : k > 0.93
+          ? '#bcbab2'
+          : '#aba9a1'
+}
+const stripe = (d: number) => (Math.floor(d / 4) % 2 ? '#c8372d' : '#f2f0ea')
 
 /** Is a broken lamp at `x` dark at this moment? */
 const flickers = (x: number, time: number) =>
@@ -607,6 +627,8 @@ export class GameMap {
           canopy_swing: [2, 1.2],
           fire_bowl: [0.9, 0.7],
           bench: [1.8, 0.6],
+          wooden_shelter: [2.8, 1],
+          village_board: [2.6, 0.5],
           crates: [2, 1.2],
           barrels: [2.6, 1],
           barrel_table: [0.8, 0.7],
@@ -2047,6 +2069,8 @@ export class GameMap {
             'delineator',
             'hydrant_sign',
             'street_sign',
+            'direction_sign',
+            'wooden_pole',
             'letterbox',
             'box',
             'thuja',
@@ -2244,7 +2268,8 @@ export class GameMap {
     const out: Item[] = []
     for (const [a, b] of this.world.railBridges) {
       const x0 = a * M,
-        w = (b - a) * M,
+        // Its eastern wall stands beyond the pavement.
+        w = (b - a) * M + 12,
         ys = this.near(this.through, x0, -1e6, w, 2e6, 0).flatMap(
           ([px, py, u, v, len]) => {
             const f = (x: number) => py + (v * (x - px)) / u
@@ -2255,9 +2280,14 @@ export class GameMap {
           },
         )
       const y0 = (Math.min(...ys) - 34) | 0,
-        h = (Math.max(...ys) + 40 - y0) | 0,
+        h = (Math.max(...ys) + 64 - y0) | 0,
         [c, g] = mk(w, h),
-        segs = this.near(this.through, x0, y0, w, h, 60)
+        segs = this.near(this.through, x0, y0, w, h, 60),
+        // A light lets the cars through one way at a time where it is narrow.
+        narrow = this.world.lights.some(
+          ([x, y]) =>
+            Math.abs(x - (a + b) / 2) < 15 && Math.abs(y * M - y0) < 30 * M,
+        )
       // Between the outer edges of both tracks lies the deck.
       for (let i = 0; i < w; i += 0.5) {
         let top = 1e9,
@@ -2285,21 +2315,31 @@ export class GameMap {
           [bottom, 16],
         ]) {
           for (let m = 0; m < n; m += 0.5)
+            R(g, i, y + m, 0.5, 0.5, concrete(x0 + i, m, n))
+          // Red and white stripes warn of the low edge.
+          if (narrow && n > 8)
+            for (let m = n - 4; m < n; m += 0.5)
+              R(g, i, y + m, 0.5, 0.5, stripe(x0 + i + m))
+          R(g, i, y, 0.5, 2, '#d3d2cb')
+          R(g, i, y + n, 0.5, 0.5, '#2f2c2a')
+          R(g, i, y - 0.5, 0.5, 0.5, '#2f2c2a')
+        }
+        // The walls on both sides of the way through, sloping down with the bank.
+        const side = Math.min(i, w - 0.5 - i)
+        if (side < 12) {
+          const down = Math.min(22, 8 + side * 1.6)
+          for (let m = 0.5; m < down; m += 0.5)
             R(
               g,
               i,
-              y + m,
+              bottom + 16 + m,
               0.5,
               0.5,
-              ((i + x0) * 2 + (m >> 2) * 9) % 18 === 0 || m % 4 === 0
-                ? '#76806a'
-                : hash((i + x0) * 2, m * 2) < 0.12
-                  ? '#98a386'
-                  : '#a8b295',
+              narrow && side >= 9
+                ? stripe(x0 + i + m)
+                : concrete(x0 + i, m + 16, 40),
             )
-          R(g, i, y, 0.5, 2, '#ccd3b8')
-          R(g, i, y + n, 0.5, 0.5, '#3a2118')
-          R(g, i, y - 0.5, 0.5, 0.5, '#3a2118')
+          R(g, i, bottom + 16 + down, 0.5, 0.5, '#2f2c2a')
         }
       }
       out.push({ id: this, c, x: x0, y: y0, base: 1e6 })
@@ -2748,8 +2788,12 @@ export class GameMap {
         },
       )
     if (kind === 'traffic_light') {
-      const p = lightOf(Number(more))
-      return this.sprite(kind + p, () => trafficLight(p, sn))
+      const p = lightOf(Number(more)),
+        // Who comes from the fields has priority under the railway.
+        first =
+          !more &&
+          this.world.railBridges.some(([a, b]) => x > a - 15 && x < b + 15)
+      return this.sprite(kind + p + first, () => trafficLight(p, sn, first))
     }
     if (kind === 'pillar')
       return this.sprite(kind, () => ({ c: pillar(sn), dx: 13 }))
@@ -2772,6 +2816,8 @@ export class GameMap {
           sn,
         ),
       )
+    if (kind === 'direction_sign')
+      return this.sprite(kind + more, () => directionSign(more as string[]))
     if (kind === 'street_sign')
       return this.sprite(kind + more, () => streetSign(more as string[]))
     if (YARD[kind]) return this.sprite(kind, () => YARD[kind].draw(this.season))
