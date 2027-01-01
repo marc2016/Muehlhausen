@@ -117,6 +117,7 @@ says that there are notes, fetch them:
 - **As text**, if the user pastes them.
 
 `x` and `y` are metres from the top left of the map, as in `frontend/public/map/world.json`.
+Admins can also read them out: "Koordinaten" in the admin menu shows them, in the preview from the start.
 They are the spot that the admin tapped in the picture, which a red ring marks there. Without
 a tap (the note then names a direction, or was written while looking around) they are only
 where the character stood or the view was. `picture` holds what the game showed: in the
@@ -129,6 +130,17 @@ The preview is built with
 `APP_VERSION="$(../scripts/version.sh origin/main)" npx vite build --base ./` in `frontend/`. For notes, its artifact
 declares `{"user": {}, "db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}}`.
 Keep that declaration when you publish a new version.
+
+## Looking at the map together
+
+`frontend/viewer/` is a page with only the map, published as an artifact. The user marks
+points there with a cross. Its database holds them in the collection `points` (`n`, `x`, `y`,
+`street`, `text`), and in `view/now` what is in view. Write `{x, y, text, at}` with the
+current time to `show/now` to show the user a place. Make issues of the points as of notes.
+
+Build it in `frontend/` with `npx vite build -c vite.viewer.config.ts` and then
+`node viewer/pictures.mjs`, which paints the map from afar in about a minute. The artifact
+declares `{"db": {"rules": [{"path": "", "read": "admin", "write": "admin"}]}}`.
 
 ## Issues and OpenSpec
 
