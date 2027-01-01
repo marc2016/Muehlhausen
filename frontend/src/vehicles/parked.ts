@@ -263,7 +263,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       hash(x, y, 91) * 6,
       (hash(x, y, 92) * 3) | 0,
     )
-  for (const { form, x, y, w, h, back, brewery } of world.buildings) {
+  for (const { form, x, y, w, h, back, brewery, pub } of world.buildings) {
     const luck = hash(x, y, 90),
       front = (y + h) * M
     if (form === 'garage' && luck < 0.6)
@@ -279,7 +279,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     // Some people leave their bicycle in front of the house, not in the garden.
     if (form === 'haus' && !back && luck < 0.2)
       add('bicycle', (x + w) * M - 16, front + 8, 0, (luck * 15) | 0)
-    if (form === 'scheune' && w >= 13 && !brewery) {
+    if (form === 'scheune' && w >= 13 && !brewery && !pub) {
       const kind = luck < 0.5 ? 'tipper' : 'bales',
         colour = luck < 0.25 ? 1 : 0,
         left = (x + w * 0.3) * M
