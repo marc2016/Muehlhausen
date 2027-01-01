@@ -103,3 +103,9 @@ else and take out what stands in their way, so that nothing else moves. It also 
 `world.json` the closed `loops` and the ways `through` of trains that turn off between the main line and Hamm.
 The stations are drawn by hand in `source/station.json` and
 `source/station_north.json`, and the one in Uelzen in `source/station_uelzen.json`. None of this exists in reality.
+
+## The fire station
+
+`firehouse.py` gives the fire station its look and lays its paved yard from `source/firehouse.json`. The yard is a ground
+of its own, `forecourt`, which also lies in the garage, as that is seen through the gate. The west of the yard is the way
+out for the fire engine; feasts use the east.

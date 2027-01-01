@@ -12,7 +12,7 @@ The fire station stood in the village as a small house on a lawn, with flower be
 - The station is a hall with the plan and the roof of the aerial image: red metal, the ridge off the middle, the eastern side paler. Its front has one large gate, the name, a siren and floodlights.
 - The gate rolls up when the player or a vehicle comes close. Behind it stands the fire engine, and one can drive in and out. Nobody is shut in or hit by the gate.
 - A paved yard of 17 by 17 metres takes the place of the lawn, with the drain across it, a lane to keep free, a hedge along the lane and the way out at the corner to the Dreishofstraße. In winter it is kept clear of snow.
-- Around it stand a mast for drying hoses, a roof with a pump trailer, a wall of boards to practise at, a hydrant, a flag, a sign, and a corner with a bench and a barbecue.
+- Around it stand a mast for drying hoses, a roof with a pump trailer, a wall of boards to practise at, a hydrant, a flag, a sign, a bench and a barbecue. The eastern half of the yard and the lawn beside it stay free for feasts.
 - The rooms of the station stay as they are; its door is now beside the gate.
 
 ### Assumptions (not confirmed by the owner)
