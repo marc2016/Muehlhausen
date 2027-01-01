@@ -52,6 +52,9 @@ test('everything that has a place of its own finds room on the real map', () => 
   // One is near the start and one at the lake.
   for (const kind of ['smallBoatTrailer', 'largeBoatTrailer'] as const)
     expect(count(kind), kind).toBe(2)
+  expect(count('forklift')).toBe(7)
+  expect(count('heavyForklift')).toBe(4)
+  expect(count('palletJack')).toBe(3)
   for (const kind of ['swan', 'rowboat', 'sailboat'] as const)
     expect(count(kind), kind).toBe(1)
   for (const kind of ['pedalo', 'dinghy'] as const)

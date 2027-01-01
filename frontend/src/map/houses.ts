@@ -38,7 +38,15 @@ const BRICK: Record<string, string[] | undefined> = {
   rot: ['#8a4634', '#a95a43', '#b7664c', '#c67a5c'],
   dunkel: ['#5c332c', '#74433a', '#824c41', '#965c4e'],
   sand: ['#a88a62', '#c4a67a', '#d0b387', '#ddc49b'],
+  klinker: ['#8f8c86', '#a9a69f', '#b7b4ac', '#c9c6bd'],
 }
+/** Upright boards: the joint, then three shades. */
+const BOARDS: Record<string, string[] | undefined> = {
+  holz: ['#3f2c20', '#5d4331', '#6b4e39', '#7a5b44'],
+  rotholz: ['#4f1d17', '#7c3026', '#8b382c', '#9a4536'],
+}
+/** Small slates, each row shifted by half a slate. */
+const SLATE = ['#353c47', '#48505d', '#535c6a', '#616b7a']
 const PLASTER: Record<string, string[] | undefined> = {
   weiss: ['#f3f0e8', '#e2ddd0'],
   creme: ['#f1e3bd', '#dfcd9f'],
@@ -89,8 +97,23 @@ function facade(
             ? '#ffffff'
             : p[0]
     })
+  else if (BOARDS[kind]) {
+    const c = BOARDS[kind]!
+    pixels(g, x, y, w, h, (X: number, Y: number) => {
+      const i = (X / 5) | 0
+      if (X % 5 === 4) return c[0]
+      return hash(X, Y >> 3, i) < 0.12 ? c[1] : c[1 + ((hash(i, 3, w) * 3) | 0)]
+    })
+  } else if (kind === 'schiefer')
+    pixels(g, x, y, w, h, (X: number, Y: number) => {
+      const r = (Y / 4) | 0,
+        u = X + (r & 1) * 3
+      if (Y % 4 === 3 || u % 6 === 5) return SLATE[0]
+      return SLATE[1 + ((hash((u / 6) | 0, r, w) * 3) | 0)]
+    })
   else {
-    wall(g, x, y, w, h, 'fach')
+    if (kind === 'fachrot') R(g, x, y, w, h, '#a3382c')
+    else wall(g, x, y, w, h, 'fach')
     timber(g, x, y, w, h, 16)
     return
   }
@@ -439,6 +462,16 @@ export function house(
     H - (front ? top + D : y0 - 2),
     b.wall,
   )
+  // Another material above the ground floor, or only in the gable.
+  const high = front ? top + D : y0 - 2
+  if (b.upper && b.floors > 1) {
+    facade(g, ov, high, w, H - 27 - high, b.upper)
+    R(g, ov, H - 27, w, 1, 'rgba(40,25,25,.45)')
+  }
+  if (b.gable && front) {
+    facade(g, ov, high, w, gh + 3, b.gable)
+    R(g, ov, y0 + 3, w, 1, 'rgba(40,25,25,.45)')
+  }
   R(g, ov, H - 5, w, 5, BRICK[b.wall] ? '#6f6a66' : '#8d8b88')
   R(g, ov, H - 5, w, 1, '#a5a29c')
   // Doors and windows, floor by floor.
@@ -463,7 +496,7 @@ export function house(
     const { fl } = SEASONS[season]
     if (f === 0 && fl && r(i + 60) < 0.16) flowers(g, x - 7, y + 14, 14, fl)
   }
-  if (b.floors > 1 && BRICK[b.wall])
+  if (b.floors > 1 && BRICK[b.wall] && !b.upper)
     for (let f = 1; f < b.floors; f++)
       R(g, ov, H - 5 - f * 23 + 1, w, 1, BRICK[b.wall]![0])
   for (const [i, d] of b.shop ? [] : doors.entries()) {
@@ -676,6 +709,7 @@ const BARRIERS: Record<string, number> = {
   mesh: 13,
   pasture: 12,
   handrail: 10,
+  pipe_rail: 10,
   guard_rail: 9,
 }
 export function barrier(
@@ -745,6 +779,16 @@ export function barrier(
         R(g, x, y - 10, 1.5, 11, '#565b4c')
         R(g, x, y - 10, 0.5, 11, '#9aa08c')
       }
+    } else if (kind === 'pipe_rail') {
+      // Two bars of galvanised pipe, as they stand along pavements
+      const t = flat ? 1 : 1.5
+      R(g, x, y - 10, t, 1.5, sn ? '#fff' : '#c9ced3')
+      R(g, x, y - 9, t, 0.5, '#868d95')
+      R(g, x, y - 5.5, t, 1, '#a9b0b7')
+      if (i % 12 === 0 || i === n) {
+        R(g, x, y - 10, 1.5, 11, '#868d95')
+        R(g, x, y - 10, 0.5, 11, '#c9ced3')
+      }
     } else if (kind === 'guard_rail') {
       if (i % 16 === 0) R(g, x, y - 6, 1.5, 7, '#6f757c')
       R(g, x, y - 8, 1, 3, sn ? '#eef3f9' : '#c3c8cd')
@@ -755,7 +799,14 @@ export function barrier(
   return {
     c: outline(
       c,
-      ['mesh', 'pasture', 'handrail', 'guard_rail', 'site_fence'].includes(kind)
+      [
+        'mesh',
+        'pasture',
+        'handrail',
+        'pipe_rail',
+        'guard_rail',
+        'site_fence',
+      ].includes(kind)
         ? 'rgba(40,40,30,.25)'
         : '#2f2a20',
     ),
@@ -817,6 +868,54 @@ export const PROPS: Record<string, Draw> = {
   beer_table: (g, _, sn) => beerTable(g, sn),
   barrel_table: (g, _, sn) => barrelTable(g, sn),
   pizza_table: pizzaTable,
+  /** The wooden hut at the bus stop in the centre: dark boards, open to the street. */
+  wooden_shelter(g: Ctx, _S: Season, sn: boolean) {
+    facade(g, 3, 14, 22, 23, 'holz')
+    R(g, 5, 16, 18, 20, 'rgba(25,14,8,.55)')
+    R(g, 6, 28, 16, 2, '#8a6442')
+    R(g, 6, 28, 16, 0.5, '#b08a60')
+    for (const x of [7, 20]) R(g, x, 30, 1, 6, '#4a3222')
+    for (const x of [3, 23]) {
+      R(g, x, 13, 2, 25, '#5d4331')
+      R(g, x, 13, 0.5, 25, '#86654a')
+    }
+    const p = TILES[sn ? 'snow' : 'rot']
+    pixels(g, 0, 1, 28, 13, (X: number, Y: number) => {
+      const inset = (1 - Y / 26) * 5
+      return X / 2 < inset || X / 2 >= 28 - inset ? null : rpix(X / 2, Y / 2, p)
+    })
+    R(g, 5, 1, 18, 1, p[2])
+    R(g, 0, 13, 28, 1, '#4a3222')
+    return [28, 38]
+  },
+  /** A pole of the telephone line, with a stay. */
+  wooden_pole(g: Ctx, _S: Season, sn: boolean) {
+    line(g, 10, 20, 2, 68, 1.5, '#5f4a36')
+    R(g, 10, 2, 2.5, 68, '#6f5740')
+    R(g, 10, 2, 1, 68, '#937558')
+    R(g, 6, 6, 11, 1.5, '#5f4a36')
+    for (const x of [6, 15]) R(g, x, 3.5, 1.5, 2.5, '#d9dbde')
+    if (sn) R(g, 10, 1.5, 2.5, 1, '#fff')
+    return [18, 70]
+  },
+  /** The boards for notices beside it, on three posts. */
+  village_board(g: Ctx, _S: Season, sn: boolean) {
+    for (const x of [1, 11, 21]) R(g, x, 2, 1.5, 24, '#9aa0a8')
+    R(g, 0, 3, 24, 13, '#8b9198')
+    R(g, 0.5, 3.5, 23, 12, '#f4f2ea')
+    for (const [x, y, w, h, c] of [
+      [2, 5, 5, 7, '#f0d98a'],
+      [8, 5, 4, 5, '#a9cde0'],
+      [13, 6, 3, 4, '#e7b3a4'],
+      [17, 5, 5, 7, '#bcd8a8'],
+    ] as [number, number, number, number, string][]) {
+      R(g, x, y, w, h, c)
+      for (let i = 1.5; i < h - 1; i += 1.5)
+        R(g, x + 1, y + i, w - 2, 0.5, '#6a6f78')
+    }
+    R(g, 0, 2, 24, 1, sn ? '#fff' : '#6a6f78')
+    return [24, 26]
+  },
   /** A wheel with twigs on a pole, as people put it up for storks. */
   stork_nest(g: Ctx, _S: Season, sn: boolean) {
     R(g, 13, 13, 3, 53, '#7a5a3c')
@@ -1491,6 +1590,9 @@ export const SIGNS: Record<string, Draw> = {
   },
   crossing(g: Ctx) {
     pole(g, 8, 16, 19)
+    // A blue and white sleeve, so that drivers see the crossing early.
+    for (let y = 22; y < 34; y += 3)
+      R(g, 7.5, y, 2.5, 3, (y - 22) % 6 ? '#f4f2ea' : '#1f5fb4')
     R(g, 0, 0, 17, 17, '#1f5fb4')
     R(g, 0, 0, 17, 0.5, '#fff')
     R(g, 0, 16.5, 17, 0.5, '#fff')
@@ -1573,9 +1675,42 @@ export function streetSign(names: string[]) {
   })
   return { c: outline(c, '#1c2230'), dx: w / 2 + 1 }
 }
-export function trafficLight(phase: number, sn: boolean) {
+/** Yellow signs to other places; `<` or `>` at the end of a name says where it points. */
+export function directionSign(names: string[]) {
+  const texts = names.map((n) => n.replace(/[<>]/g, '')),
+    w =
+      Math.max(...texts.map((n) => letters(null, n, 0, 0, 5, '#1c1c28'))) + 13,
+    [c, g] = mk(w, 24 + names.length * 9)
+  pole(g, w / 2 - 0.5, 2, 22 + names.length * 9)
+  names.forEach((n, i) => {
+    const left = n.startsWith('<')
+    for (let y = 0; y < 8.5; y += 0.5) {
+      const tip = Math.abs(y - 4),
+        edge = y === 0 || y === 8
+      R(g, left ? tip : 0, i * 9 + y, w - tip, 0.5, '#1c1c28')
+      if (!edge)
+        R(g, left ? tip + 0.5 : 0.5, i * 9 + y, w - tip - 1, 0.5, '#f5c400')
+    }
+    label(g, texts[i], w / 2 + (left ? 2 : -2), i * 9 + 4.6, 5, '#1c1c28')
+  })
+  return { c: outline(c, '#1c2230'), dx: w / 2 + 1 }
+}
+export function trafficLight(phase: number, sn: boolean, first = false) {
   // 0 red, 1 red and amber, 2 green, 3 amber
-  const [c, g] = mk(11, 46)
+  const high = first ? 13 : 0,
+    [c, g] = mk(11, 46 + high)
+  if (first) {
+    // The sign for priority over oncoming cars: a red arrow down, a white one up
+    R(g, 0, 0, 11, 11, '#f4f2ea')
+    R(g, 0.5, 0.5, 10, 10, '#1d4f9c')
+    R(g, 5, 11, 1, 2, '#8a8f98')
+    R(g, 3, 3, 1, 5, '#e0483a')
+    R(g, 2, 6.5, 3, 1, '#e0483a')
+    R(g, 7, 3, 1.5, 6, '#ffffff')
+    R(g, 6, 3.5, 3.5, 1, '#ffffff')
+    R(g, 7, 2, 1.5, 1, '#ffffff')
+    g.translate(0, high)
+  }
   R(g, 4, 22, 3, 24, '#8a8f98')
   R(g, 4, 22, 1, 24, '#c4c8d0')
   R(g, 0, 0, 11, 24, '#23262e')

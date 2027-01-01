@@ -341,3 +341,21 @@ test('three heaps make a snowman', () => {
   // Not a second one in the same place
   expect(tools.snowman).toBeNull()
 })
+
+test('cargo stands on other cargo and is taken from above', () => {
+  const marks = alone(),
+    sorts = () => marks.all().flatMap((m) => (m.kind === 'cargo' ? m.sort : []))
+  marks.add('cargo', 50, 50, 3)
+  // The same level again is the same place.
+  marks.add('cargo', 50, 50, 4)
+  marks.add('cargo', 50, 50, 83)
+  expect(sorts()).toEqual([3, 83])
+  marks.add('taken', 50, 50)
+  expect(sorts()).toEqual([3, 83])
+  marks.add('taken', 50, 50, 2)
+  expect(sorts()).toEqual([3])
+  marks.add('lifted', 90, 50, 0)
+  marks.add('lifted', 90, 50, 1)
+  marks.add('lifted', 90, 50, 1)
+  expect(marks.all().filter(({ kind }) => kind === 'lifted')).toHaveLength(2)
+})

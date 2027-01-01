@@ -35,10 +35,16 @@ EU-DEM, SRTM.</sub>
 - **Work in the fields.** Tractors pull trailers, ploughs, seed drills, balers and more,
   and leave their traces on the ground. What you sow grows in real time. Reap it together,
   fill a trailer beside the combine harvester and bring the harvest to a farm.
+- **Look after the farm animals.** Feed and milk the cows in the barn and take fresh eggs out of
+  the hen house.
+- **Grow your own vegetables.** Sow, water and harvest a patch of your own, and sell what you
+  have at the stall of the farm.
 - **Take the horses along.** Lead them into a horse trailer and out again on another meadow.
 - **Load a trailer.** Cars pull open trailers for firewood, pumpkins, a go-kart or bicycles.
 - **Push a wheelbarrow.** Load it with firewood or pumpkins and tip it out somewhere else, take
   leaves, snow or dung away, or give a friend a ride.
+- **Drive a forklift.** In the industrial estate you lift pallets and containers, carry them around
+  and stack them up to three high.
 - **Go out in a boat.** Tow a motorboat or a dinghy to the water, launch it and take a friend
   along. In winter the boats stand on land under a cover.
 - **Play together.** Players see each other, their vehicles and their work in the fields.

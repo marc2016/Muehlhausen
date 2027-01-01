@@ -1,6 +1,6 @@
 import { foodIcon } from '../camp/food'
 import { own } from '../avatar/own'
-import { type Beer, BEER_NAMES, isBeer } from '../brew/beer'
+import { isBeer } from '../brew/beer'
 import { copy } from '../gear/panel'
 import { onPhone } from '../phone/case'
 import type { Game } from './game'
@@ -13,12 +13,13 @@ import {
   goodsOn,
   nameOf,
   owns,
-  PAY,
   PIXELS,
+  priceOf,
   type Shelf,
   SHELVES,
+  boughtAt,
 } from './goods'
-import { FOODS, isFood } from './pantry'
+import { isFood } from './pantry'
 import { picture } from './things'
 
 interface Actions {
@@ -27,8 +28,8 @@ interface Actions {
   clock(): Date
   /** Buys one piece. Returns whether that was possible. */
   buy(name: GoodName): boolean
-  /** Sells one beer. Returns whether there was one. */
-  sell(beer: Beer): boolean
+  /** Sells one piece. Returns whether there was one. */
+  sell(name: GoodName): boolean
 }
 
 /** What stands on a shelf of the shop, to be bought with a tap. */
@@ -84,32 +85,63 @@ export function createShopPanel({
       }
     }
   }
-  /** The beers of the player, which the shop buys. */
-  const offers = () =>
-    BEER_NAMES.filter((beer) => game().pantry?.[beer]).map((beer) => {
-      const button = document.createElement('button'),
-        label = document.createElement('span'),
-        price = document.createElement('span'),
-        write = () =>
-          (label.textContent = `${FOODS[beer]} (${game().pantry?.[beer] ?? 0})`)
-      button.type = 'button'
-      button.className = 'shop-sell'
-      button.title = `${FOODS[beer]} verkaufen`
-      write()
-      price.className = 'shop-price'
-      price.replaceChildren(`+${PAY.beer}`, copy(picture(COIN), 1.5))
-      price.setAttribute('aria-label', `bringt ${PAY.beer} Taler`)
-      button.append(copy(foodIcon(beer), 2), label, price)
-      button.onclick = () => {
-        status.textContent = sell(beer)
-          ? `${FOODS[beer]} verkauft. Danke!`
-          : 'Davon hast du keins mehr.'
-        write()
-        button.setAttribute('aria-disabled', String(!game().pantry?.[beer]))
+  /** A button that sells, with what it brings on it. */
+  const seller = (title: string, icon: HTMLElement | null) => {
+    const button = document.createElement('button'),
+      label = document.createElement('span'),
+      price = document.createElement('span')
+    button.type = 'button'
+    button.className = 'shop-sell'
+    button.title = title
+    price.className = 'shop-price'
+    button.append(...(icon ? [icon] : []), label, price)
+    const write = (text: string, coins: number, none: boolean) => {
+      label.textContent = text
+      price.replaceChildren(`+${coins}`, copy(picture(COIN), 1.5))
+      price.setAttribute('aria-label', `bringt ${coins} Taler`)
+      button.setAttribute('aria-disabled', String(none))
+    }
+    return { button, write }
+  }
+  /** What the player has of the things that the shelf buys. */
+  const offers = (shelf: Shelf) => {
+    const has = (name: GoodName) => countOf(game(), name) ?? 0,
+      names = boughtAt(shelf).filter(has),
+      worth = () =>
+        names.reduce((sum, name) => sum + has(name) * priceOf(name), 0),
+      rows = names.map((name) => ({
+        name,
+        ...seller(`${nameOf(name)} verkaufen`, image(name)),
+      })),
+      all = seller('Alles verkaufen', copy(picture(COIN), 2.6)),
+      write = () => {
+        for (const { name, write } of rows)
+          write(`${nameOf(name)} (${has(name)})`, priceOf(name), !has(name))
+        all.write('Alles verkaufen', worth(), !worth())
         refresh()
       }
-      return button
-    })
+    for (const { name, button } of rows)
+      button.onclick = () => {
+        status.textContent = sell(name)
+          ? `${nameOf(name)} verkauft. Danke!`
+          : 'Davon hast du nichts mehr.'
+        write()
+      }
+    all.button.onclick = () => {
+      const coins = worth()
+      for (const name of names) for (let n = has(name); n > 0; n--) sell(name)
+      status.textContent = coins
+        ? `Verkauft! ${coins} Taler`
+        : 'Du hast nichts mehr zum Verkaufen.'
+      write()
+    }
+    write()
+    return [
+      // Beer is sold one by one, since most want to keep some.
+      ...(shelf === 'stall' && names.length ? [all.button] : []),
+      ...rows.map(({ button }) => button),
+    ]
+  }
   const pick = (name: GoodName) => {
     const [price] = GOODS[name],
       missing = price - balance(game())
@@ -138,7 +170,11 @@ export function createShopPanel({
         ? 'Antippen zum Kaufen. Bier nehmen wir auch!'
         : shelf === 'lake' || shelf === 'pub'
           ? 'Antippen, dann hast du es gleich in der Hand'
-          : 'Antippen zum Kaufen'
+          : shelf === 'stall'
+            ? boughtAt(shelf).some((name) => countOf(game(), name))
+              ? 'Antippen zum Verkaufen'
+              : 'Wir kaufen Gemüse, Eier und Milch. Bring gern etwas vorbei!'
+            : 'Antippen zum Kaufen'
     buttons.clear()
     for (const name of goodsOn(shelf, clock())) {
       const button = document.createElement('button'),
@@ -151,10 +187,7 @@ export function createShopPanel({
       button.onclick = () => pick(name)
       buttons.set(name, button)
     }
-    list.replaceChildren(
-      ...buttons.values(),
-      ...(shelf === 'brewing' ? offers() : []),
-    )
+    list.replaceChildren(...buttons.values(), ...offers(shelf))
     refresh()
     leave = onPhone(SHELVES[shelf], root, () => {
       open = null

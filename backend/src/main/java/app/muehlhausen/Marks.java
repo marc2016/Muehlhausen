@@ -35,7 +35,9 @@ class Marks {
         Map.entry("toy", new Rule(Duration.ofMinutes(15), 8)),
         Map.entry("lantern", new Rule(Duration.ofMinutes(4), 20)),
         Map.entry("heap", new Rule(Duration.ofHours(24), 20)),
-        Map.entry("raked", new Rule(Duration.ofHours(24), 60)));
+        Map.entry("raked", new Rule(Duration.ofHours(24), 60)),
+        Map.entry("cargo", new Rule(Duration.ofHours(24), 40)),
+        Map.entry("lifted", new Rule(Duration.ofHours(24), 60)));
     /** They leave the place where they start, so many may start in one. */
     private static final Set<String> DRIFTING = Set.of("toy", "lantern");
     private static final int MOST = 2000;
@@ -43,6 +45,9 @@ class Marks {
     private static final double SAME = 4;
     /** What is planted closes the hole up to this far away. */
     private static final double HOLE = 16;
+    /** Cargo stands on other cargo, up to three high; its sort tells how many are below it. */
+    private static final int PER_LEVEL = 80;
+    private static final int LEVELS = 3;
 
     private record Mark(long id, long account, String kind, int sort, double x, double y, long made) {
 
@@ -79,8 +84,22 @@ class Marks {
 
     static boolean valid(String kind, Integer sort) {
         return kind != null && RULES.containsKey(kind) && sort != null && sort >= 0
-            // That of a heap also tells how many pieces lie in it.
-            && sort < (kind.equals("heap") ? 2000 : 100);
+            && sort < switch (kind) {
+                // That of a heap also tells how many pieces lie in it.
+                case "heap" -> 2000;
+                case "cargo" -> PER_LEVEL * LEVELS;
+                case "lifted" -> LEVELS;
+                default -> 100;
+            };
+    }
+
+    /** Two marks of a kind in one place are the same unless one is above the other. */
+    private static int level(String kind, int sort) {
+        return switch (kind) {
+            case "cargo" -> sort / PER_LEVEL;
+            case "lifted", "taken" -> sort;
+            default -> 0;
+        };
     }
 
     /** Everything there is, in pieces that fit into the buffer of a connection. */
@@ -110,7 +129,8 @@ class Marks {
                 return replace(account, "tree", planted.sort(), planted.x(), planted.y(), now, gone);
             }
         }
-        if (!DRIFTING.contains(kind) && here.stream().anyMatch(mark -> mark.kind().equals(made) && mark.near(x, y, SAME))) {
+        if (!DRIFTING.contains(kind) && here.stream().anyMatch(mark -> mark.kind().equals(made) && mark.near(x, y, SAME)
+            && level(kind, mark.sort()) == level(kind, sort))) {
             return null;
         }
         if (kind.equals("flower") || kind.equals("tree")) {
@@ -120,7 +140,10 @@ class Marks {
             here.stream().filter(mark -> mark.kind().equals("trunk") && mark.near(x, y, SAME)).forEach(gone::add);
         }
         if (kind.equals("taken")) {
-            here.stream().filter(mark -> List.of("beer", "heap").contains(mark.kind()) && mark.near(x, y, SAME)).forEach(gone::add);
+            here.stream().filter(mark -> mark.near(x, y, SAME) && (sort == 0
+                ? List.of("beer", "heap").contains(mark.kind())
+                // From 1 on it tells the level of the cargo that was taken.
+                : mark.kind().equals("cargo") && level("cargo", mark.sort()) == sort - 1)).forEach(gone::add);
         }
         List<Mark> own = here.stream().filter(mark -> mark.account() == account && mark.kind().equals(made)).toList();
         gone.addAll(own.subList(0, Math.max(0, own.size() + 1 - RULES.get(kind).most())));

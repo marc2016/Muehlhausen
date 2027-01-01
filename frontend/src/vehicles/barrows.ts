@@ -21,7 +21,6 @@ import type { Mark, Marks } from '../marks/marks'
 import { BARROW_PLACES } from './barrow'
 import { distance, place } from './drive'
 import type { Fleet } from './fleet'
-import { type Kind, KINDS } from './kinds'
 import { type Pile, PILES } from './opentrailer'
 import type { Vehicle } from './parked'
 
@@ -107,7 +106,7 @@ const PAUSE = 0.35
 /** Heaps lie this far apart. */
 const APART = 13
 
-const isBarrow = (v: Vehicle) => !!(KINDS[v.kind] as Kind).pushed
+const isBarrow = (v: Vehicle) => v.kind === 'barrow'
 
 /** A heap of leaves in a garden, which is there in every autumn. */
 export interface Leaves extends Point {

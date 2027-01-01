@@ -63,3 +63,22 @@ export function drawFill(
       Math.max(1, Math.round(level * 22)),
     )
 }
+
+/** Grain for the hens, which becomes less. */
+export function drawGrain(
+  g: GameObjects.Graphics,
+  grain: { x: number; y: number; left: number } | null,
+) {
+  g.clear()
+  if (!grain) return
+  for (let i = 0; i < grain.left * 2; i++) {
+    const turn = i * 2.4,
+      far = Math.sqrt(i) * 3.2
+    g.fillStyle(i % 3 ? 0xefcb62 : 0xb88a30).fillRect(
+      Math.round((grain.x + Math.cos(turn) * far) * PX),
+      Math.round((grain.y + Math.sin(turn) * far * 0.5) * PX),
+      3,
+      3,
+    )
+  }
+}

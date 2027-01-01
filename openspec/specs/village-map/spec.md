@@ -540,3 +540,35 @@ The Heerener Straße outside the village, the Mühlhauser Berg, the Nordlünerne
 #### Scenario: Drive over the Mühlhauser Berg
 - **WHEN** a player drives from the village towards Lünern
 - **THEN** a row of trees stands on the southern side of the road, and a white line runs along each edge
+
+### Requirement: Photographed houses have their real look
+Houses along the Bruchstraße, Heerener Straße, Uelzener Dorfstraße and Werler Straße that street photos show SHALL have the walls, roof and storeys seen there, including another material above the ground floor or in the gable. Where a photo is older than the aerial image and they differ, the aerial image SHALL count. Giving houses their look SHALL NOT add, move or remove a building.
+
+#### Scenario: Walk through the centre
+- **WHEN** a player stands at the bend of the Bruchstraße
+- **THEN** the corner house has brick on the ground floor and timber framing above, the villa beside it has a red hipped roof, and a wooden shelter stands at the bus stop
+
+### Requirement: The roadside follows the street photos
+
+The railway underpass at the Heerener Straße SHALL have concrete walls with red and white warning stripes, and its northern traffic light the sign for priority over oncoming traffic. Zebra crossings SHALL have blue and white posts. Guard rails and wooden poles SHALL stand along the Werler Straße, a steel railing at the Heerener Straße, and yellow direction signs at two junctions. None of them SHALL stand on a street.
+
+#### Scenario: Drive through the underpass
+
+- **WHEN** a player comes from the village to the narrow underpass
+- **THEN** the sign for priority hangs above the traffic light, and red and white stripes mark the concrete walls
+
+#### Scenario: Drive along the Werler Straße
+
+- **WHEN** a player drives along the Werler Straße
+- **THEN** wooden poles stand on its northern side, and a guard rail runs along it near the stream
+
+### Requirement: Roofs follow the aerial images
+Every house, hall and barn that the aerial images show SHALL have the roof colour seen there, also in the east of the map and where the automatic reading was wrong, and SHALL carry solar panels if they can be seen. Where the front of a house is known from a street photo and from the aerial image, its own entry SHALL count.
+
+#### Scenario: Visit the industrial estate
+- **WHEN** a player walks past the halls in the south of the village
+- **THEN** the roofs that are covered with solar panels on the aerial image carry them in the game
+
+#### Scenario: Look at a red roof
+- **WHEN** a house has red tiles on the aerial image
+- **THEN** its roof in the game is red and not brown or grey

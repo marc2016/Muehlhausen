@@ -60,6 +60,9 @@ const OWN: Partial<Record<KindName, Tyres | null>> = {
   skateboard: { wide: 1, aside: pair(2.4), axles: [6, -6] },
   skates: { wide: 1, aside: pair(2.3), axles: [2, -2] },
   barrow: { wide: 1.4, aside: [0], axles: [16] },
+  forklift: { wide: 3, aside: pair(7.1), axles: [5, -8.5] },
+  heavyForklift: { wide: 4, aside: pair(11.2), axles: [14.5, -11.5] },
+  palletJack: { wide: 1.4, aside: pair(3.7), axles: [7.5] },
   // The runners of a sled
   sled: { smooth: true, wide: 1, aside: pair(3.8), axles: [2, -6] },
   // In the snow it has runners.

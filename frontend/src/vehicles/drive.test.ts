@@ -244,7 +244,8 @@ test('cars park on the side of the garage where the street is', () => {
 
   const sides = garages.map((b) =>
     cars
-      .filter((v) => Math.abs(v.x / 8 - b.x - 1.5) < 1)
+      // Others have places of their own further south.
+      .filter((v) => Math.abs(v.x / 8 - b.x - 1.5) < 1 && v.y < 800)
       .map((v) => (v.y / 8 < b.y ? 1 : 0)),
   )
   expect(sides.flat().length).toBeGreaterThan(5)
