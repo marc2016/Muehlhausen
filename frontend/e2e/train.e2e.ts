@@ -10,17 +10,22 @@ const world = JSON.parse(readFileSync('public/map/world.json', 'utf8')) as World
 /** On the platform of the station Mühlhausen, before its door. */
 const PLATFORM = { x: 8808, y: 8952 }
 
-/** The moment in milliseconds when the train of the loop opens its doors there. */
-function arrival() {
+/** The moment in milliseconds when a train to another station opens its doors there. */
+function arrival(to: string) {
   const trains = new Trains({ world } as GameMap)
   for (let s = 240_000; ; s += 0.5) {
     trains.update(s, null)
-    if (trains.boards(PLATFORM)?.to === 'Mühlhausen Nord') return s * 1000
+    if (trains.boards(PLATFORM)?.to === to) return s * 1000
   }
 }
 
 /** Opens the game at a place, so many seconds before that moment. */
-async function wait(page: Page, seconds: number, place = PLATFORM) {
+async function wait(
+  page: Page,
+  seconds: number,
+  place = PLATFORM,
+  to = 'Mühlhausen Nord',
+) {
   await page.addInitScript(
     ([at, game]) => {
       const began = performance.now()
@@ -31,7 +36,7 @@ async function wait(page: Page, seconds: number, place = PLATFORM) {
         localStorage.setItem('muehlhausen.game', JSON.stringify(game))
     },
     [
-      arrival() - seconds * 1000,
+      arrival(to) - seconds * 1000,
       {
         revision: 0,
         finds: [],
@@ -80,6 +85,23 @@ test('rides the train from one station to the other', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('the train on the main line leads to Uelzen', async ({ page }) => {
+  const errors = listen(page)
+  await wait(page, 5, PLATFORM, 'Uelzen')
+  const into = page.getByRole('button', { name: 'Einsteigen' })
+  await into.click({ timeout: 60_000 })
+  // At the last stop on the map everybody gets off.
+  const riding = page.getByText('Du fährst mit dem Zug')
+  await expect(riding).toBeVisible()
+  for (let i = 0; i < 60 && (await riding.isVisible()); i++) {
+    await skip(page, 4)
+    await page.waitForTimeout(400)
+  }
+  await expect(page.locator('.hud-place strong')).toHaveText('Uelzen')
+  await shot(page, 'uelzen')
+  expect(errors).toEqual([])
+})
+
 test('the station hall shows the next trains', async ({ page }) => {
   const errors = listen(page)
   await wait(page, 100, { x: 8808, y: 8940 })
@@ -98,7 +120,7 @@ test('the station hall shows the next trains', async ({ page }) => {
   await page.keyboard.up('ArrowLeft')
   await ask.click()
   await expect(
-    page.getByText('Die Rundbahn nach Mühlhausen Nord fährt in'),
+    page.getByText(/Der Zug nach .+ fährt in/),
   ).toBeVisible()
   await shot(page, 'counter')
   expect(errors).toEqual([])

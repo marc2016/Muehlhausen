@@ -28,6 +28,7 @@ export const DISHES = {
   tomatoPasta: { name: 'Nudeln mit Tomatensoße', needs: ['pasta', 'tomatoes'] },
   friedEgg: { name: 'Spiegelei', needs: ['eggs'] },
   hotCocoa: { name: 'Heißer Kakao', needs: ['milk', 'cocoa'] },
+  vegetableSoup: { name: 'Gemüsesuppe', needs: ['carrots', 'potatoes'] },
   friedFish: { name: 'Gebratener Fisch', needs: ['fish'] },
 } satisfies Record<string, Recipe>
 export type Dish = keyof typeof DISHES

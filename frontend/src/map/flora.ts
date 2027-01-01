@@ -1,3 +1,4 @@
+import { BED } from '../farm/rows'
 import { ofYear, hash, noise, type YearSeason } from './art'
 import type { TreeKind } from './foliage'
 import { CHUNK, CROPS, type GameMap, M } from './map'
@@ -332,9 +333,14 @@ export function choose<T>(
 const drift = (x: number, y: number, size: number, s: number, loose: number) =>
   (noise(x, y, size, s) * 4 + hash(x, y, s + 1) * loose) % 1
 
+/** Where players grow their vegetables nothing grows by itself, and no shrub beside it. */
+const inPatch = (at: { x: number; y: number }, x: number, y: number) =>
+  Math.abs(x - at.x) < BED.w / 2 + 8 && y > at.y - 4 && y < at.y + BED.h + 10
+
 export function habitat(map: GameMap, x: number, y: number): Habitat | null {
   const cover = map.cover(x, y)
   if (!['grass', 'meadow', 'forest'].includes(cover)) return null
+  if (map.patch && inPatch(map.patch, x, y)) return null
   const water = map.water(x, y),
     street = map.paved(x, y),
     way = Math.min(map.walk(x, y), map.dirt(x, y))

@@ -28,6 +28,7 @@ import {
   litPlanter,
 } from './festive'
 import { FARM, type FarmLook, farmBuilding } from './farm'
+import { stall } from '../farm/patchArt'
 import {
   estateBuilding,
   type Hall,
@@ -104,6 +105,7 @@ import {
 import { posterPlaces, postersIn, withPoster } from './posters'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 import { YARD } from './yards'
+import { isMovable } from '../vehicles/wares'
 // Draws the map from land.png, edges.png and world.json with the art of the drafts.
 // One metre is eight units of two pixels. The ground is drawn in chunks when they come into view.
 /** Units per metre. */
@@ -474,6 +476,8 @@ export class GameMap {
   private laid?: Gardens
   private posters?: ReadonlyMap<string, string>
   private posterPlaces?: readonly Point[]
+  /** Does something stand here that forklifts move? */
+  cargo?: (x: number, y: number) => boolean
   /** Where one can sit; camps bring more seats. */
   seats: readonly Seat[]
   private readonly benches: readonly Seat[]
@@ -510,6 +514,12 @@ export class GameMap {
     thaw = false,
   ) {
     this.world = world
+    const thing = (name: string, down = 0) => {
+      const one = world.things.find(([kind]) => kind === name)
+      return one ? { x: one[1] * M, y: one[2] * M + down } : null
+    }
+    this.patch = thing('patch_sign', 2)
+    this.stall = thing('farm_stall')
     this.through = world.rails.slice(0, 2)
     this.images = images
     this.W = world.width
@@ -583,6 +593,7 @@ export class GameMap {
         world.tree[1],
       )
     for (const t of [...world.things, ...(world.works ?? [])]) {
+      if (isMovable(t[0])) continue
       const [a, b] = (YARD[t[0]]?.solid ??
         {
           car: [1.9, 3.6],
@@ -621,6 +632,8 @@ export class GameMap {
           milk_cans: [1, 0.6],
           pallets: [1.4, 1],
           kennel: [1.2, 1],
+          hen_house: [5.6, 1.6],
+          farm_stall: [8.2, 1.4],
           trough: [1.8, 0.8],
           hay_rack: [1.8, 1],
           beacon: [0.6, 0.6],
@@ -2814,6 +2827,8 @@ export class GameMap {
         put(q, c, 0, 0)
         return { c: outline(d, '#2f2a20'), dx: (w >> 1) + 1 }
       })
+    if (kind === 'farm_stall')
+      return this.sprite(kind, () => ({ c: stall(sn), dx: 40 }))
     if (kind === 'street_lamp') {
       const poster = this.posterAt(x, y)
       return this.sprite(kind + (poster ?? ''), () => {
@@ -3129,6 +3144,10 @@ export class GameMap {
   swimmable(x: number, y: number) {
     return !wintry(this.season) && this.lakes.length > 0 && this.lake(x, y)
   }
+  /** The middle of the back edge of the bed where players grow vegetables, in front of its sign. */
+  readonly patch: { x: number; y: number } | null
+  /** The middle of the stall at the farm. */
+  readonly stall: { x: number; y: number } | null
   /** The same map for somebody who swims: the lake is not in the way. */
   readonly forSwimmers: GameMap = Object.create(this, {
     blocked: { value: (x: number, y: number) => this.blocked(x, y, true) },
@@ -3194,7 +3213,8 @@ export class GameMap {
       this.rails
         .get(j * this.W + i)
         ?.some((rail) => distanceTo(rail, x, y) < THICK) ||
-      this.camps.some((camp) => covers(camp, x, y))
+      this.camps.some((camp) => covers(camp, x, y)) ||
+      this.cargo?.(x, y)
     )
       return true
     const { tree } = this.world
