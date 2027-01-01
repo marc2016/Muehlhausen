@@ -19,5 +19,5 @@ export default defineConfig({
     chunkSizeWarningLimit: 2000,
   },
   // Some tests go through all houses of the map, which takes seconds on a slow machine.
-  test: { testTimeout: 20_000 },
+  test: { testTimeout: 20_000, hookTimeout: 20_000 },
 })
