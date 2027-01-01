@@ -84,6 +84,17 @@ A stream SHALL NOT begin or end on open ground: it SHALL begin at a spring, or l
 - **WHEN** a player follows a stream up to its first point
 - **THEN** there is a spring, a pipe, other water or the edge of the map
 
+### Requirement: Springs are recognisable
+A spring SHALL show clear water that visibly wells up and moves, rock with more water running out of it, stones and plants that follow the season, and a board that names it. No stones SHALL lie where its brook leaves.
+
+#### Scenario: Visit a spring in summer
+- **WHEN** a player stands at a spring in summer
+- **THEN** rings move over its blue water, water runs from the rock, flowers grow beside it and the board says "Quelle"
+
+#### Scenario: Visit a spring in winter
+- **WHEN** a player stands at a spring while snow lies
+- **THEN** there is snow on the stones, and steam rises from the open water
+
 ### Requirement: Season follows the date
 
 The village SHALL show the season of the date in the village, which is the current date in Germany unless an admin set another, or the season that an admin chose.
@@ -776,16 +787,24 @@ From 1 December to the end of February the village SHALL be decorated for the wi
 - **WHEN** a player starts the game on 1 March
 - **THEN** no decoration is left
 
-### Requirement: Springs are recognisable
-A spring SHALL show clear water that visibly wells up and moves, rock with more water running out of it, stones and plants that follow the season, and a board that names it. No stones SHALL lie where its brook leaves.
+### Requirement: Path from In den Bruchgärten to the sports ground
 
-#### Scenario: Visit a spring in summer
-- **WHEN** a player stands at a spring in summer
-- **THEN** rings move over its blue water, water runs from the rock, flowers grow beside it and the board says "Quelle"
+The map SHALL continue the track west of the street In den Bruchgärten as a path through the wood to the corner of the sports ground, with a small bridge over the Mühlenbach.
 
-#### Scenario: Visit a spring in winter
-- **WHEN** a player stands at a spring while snow lies
-- **THEN** there is snow on the stones, and steam rises from the open water
+#### Scenario: Walking to the sports ground
+
+- **WHEN** a player walks along the path from the end of the track
+- **THEN** they cross the Mühlenbach on a small bridge between two handrails
+- **AND** they reach the sports ground without anything in their way
+
+### Requirement: No field track south of the Uelzener Dorfstraße
+
+The map SHALL leave out the field track that led from the Uelzener Dorfstraße at x 97 into the field to the south.
+
+#### Scenario: Looking at the field
+
+- **WHEN** a player stands in the field at x 92, y 1026
+- **THEN** there is field all around them and no track
 
 ### Requirement: Houses leave the pavement free
 
