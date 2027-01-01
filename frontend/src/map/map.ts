@@ -239,6 +239,9 @@ export interface Building {
   rear?: boolean
   /** What it is on the farm or the estate, if it does not look like others of its form. */
   look?: FarmLook | HallLook | 'station' | 'school' | 'fire'
+  /** The corners of the run around a hen house, and where grain is strewn in it. */
+  run?: Point[]
+  grain?: Point
   /** The front and the roof of a hall on the industrial estate. */
   hall?: Hall
 }
@@ -739,6 +742,9 @@ export class GameMap {
           pallets: [1.4, 1],
           kennel: [1.2, 1],
           hen_house: [5.6, 1.6],
+          hen_perch: [2.6, 0.8],
+          hen_feeder: [0.6, 0.5],
+          hen_water: [0.6, 0.5],
           farm_stall: [8.2, 1.4],
           trough: [1.8, 0.8],
           hay_rack: [1.8, 1],
@@ -790,6 +796,7 @@ export class GameMap {
           'rose_arch',
           'hammock',
           'station_canopy',
+          'hen_gate',
         ].includes(t[0])
       )
         block(t[1] - a, t[2] - b, a * 2, b)
@@ -3579,8 +3586,9 @@ export class GameMap {
       )
     )
       return 'Am See'
+    // The hens of the dairy farm have scratched their run down to the soil as well.
     const site = this.world.land[this.land(x, y)] === 'soil'
-    if (site) return 'Baustelle Lünern'
+    if (site && x > 1408 * M) return 'Baustelle Lünern'
     if (x >= 0) return 'Mühlhausen'
     return y < 1330 * M ? 'Uelzen' : 'Gewerbegebiet'
   }

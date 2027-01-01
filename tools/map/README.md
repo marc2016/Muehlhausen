@@ -109,3 +109,8 @@ The stations are drawn by hand in `source/station.json` and
 `firehouse.py` gives the fire station its look and lays its paved yard from `source/firehouse.json`. The yard is a ground
 of its own, `forecourt`, which also lies in the garage, as that is seen through the gate. The west of the yard is the way
 out for the fire engine; feasts use the east.
+
+## The hen house
+
+`henhouse.py` makes the small building beside the farmhouse of the dairy farm a hen house and lays its run from
+`source/hens.json`, after the aerial image.

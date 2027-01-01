@@ -20,7 +20,7 @@ import type { Side } from './player'
 // Pixel art of the dairy farm: its barns, silos and what stands in the yard.
 
 export type FarmLook =
-  'cows' | 'machines' | 'straw' | 'slurry' | 'silo' | 'dung'
+  'cows' | 'machines' | 'straw' | 'slurry' | 'silo' | 'dung' | 'hens'
 
 const STRAW = ['#b8913c', '#d6b052', '#ecce76', '#8f6c2a']
 const BOARDS = ['#6e4a2e', '#8a6040', '#a07450', '#4d3220']
@@ -528,6 +528,70 @@ function dungHeap(b: Building, sn: boolean) {
   return { c: outline(c, '#2a1d16'), ov: 0 }
 }
 
+/** The hen house: a small hatch into the run, a door for people and the nest beside it. */
+function henBarn(b: Building, sn: boolean) {
+  const ov = 4,
+    w = b.w * 8,
+    W = w + ov * 2,
+    slope = 0.45,
+    wh = 27,
+    rise = Math.round((W / 2) * slope),
+    deep = b.h * 8 - rise,
+    H = deep + rise + wh,
+    [c, g] = mk(W, H)
+  // Red boards on a base of bricks, with white corners
+  pixels(g, ov, deep, w, H - deep, (X, Y) => {
+    const k = hash(X >> 3, Y >> 4, 7)
+    return X % 8 === 7 ? '#842f24' : k < 0.25 ? '#c04a38' : '#ae3f30'
+  })
+  wall(g, ov, H - 6, w, 6, 'ziegel')
+  for (const x of [ov, ov + w - 2]) R(g, x, deep, 2, H - deep - 6, '#f4f2ea')
+  // The hatch of the hens, drawn up on a cord, and their ladder
+  R(g, ov + 5, H - 17, 11, 14, '#f4f2ea')
+  R(g, ov + 6.5, H - 15.5, 8, 12.5, DARK)
+  R(g, ov + 5.5, H - 21, 10, 5, BOARDS[2])
+  R(g, ov + 5.5, H - 17, 10, 0.5, BOARDS[3])
+  R(g, ov + 10, H - 25, 0.5, 4, '#d8d4c8')
+  for (let i = 0; i < 5; i += 0.5)
+    R(g, ov + 6.5, H - 5 + i, 8, 0.5, i % 1.5 < 0.5 ? BOARDS[3] : BOARDS[2])
+  // A hen looks out of the window in the gable.
+  const m = W / 2
+  R(g, m - 6.5, H - 36, 13, 10, '#f4f2ea')
+  R(g, m - 5, H - 34.5, 10, 7, '#3c3034')
+  R(g, m - 2, H - 32, 4, 4.5, '#f4efe2')
+  R(g, m - 1, H - 33.5, 2, 1.5, '#d8281f')
+  R(g, m - 1.5, H - 31, 1, 1, '#2b1a24')
+  R(g, m + 0.5, H - 31, 1, 1, '#2b1a24')
+  R(g, m - 0.5, H - 30, 1, 1, '#e0a030')
+  // The nest: a box with a lid, straw and eggs
+  const n = ov + 19
+  R(g, n, H - 15, 12, 10, BOARDS[1])
+  R(g, n, H - 5.5, 12, 0.5, BOARDS[3])
+  R(g, n + 1, H - 12.5, 10, 5, DARK)
+  straw(g, n + 1, H - 10, 10, 3)
+  for (const x of [2.5, 5.5, 8]) R(g, n + x, H - 11.5, 2, 2, '#f6ead6')
+  R(g, n - 1, H - 17, 14, 2.5, sn ? '#fff' : '#6a5660')
+  // The door
+  R(g, ov + 34, H - 23, 11, 23, '#f4f2ea')
+  R(g, ov + 35.5, H - 21.5, 8, 21.5, '#3f6e4c')
+  for (const x of [37.5, 40, 42]) R(g, ov + x, H - 21, 0.5, 20, '#2f5439')
+  line(g, ov + 36, H - 3, ov + 43, H - 18, 1, '#5a8c66')
+  R(g, ov + 42, H - 11, 1, 2, '#e8c04a')
+  gable(g, W, deep, slope, (far, down) => {
+    if (sn) return hash(far | 0, down | 0, 8) < 0.1 ? '#d3dfec' : '#eaf1f8'
+    if (far < 1.5) return '#8b8690'
+    const row = Math.floor(down / 3.5),
+      across = far + (row % 2) * 2.5
+    return down % 3.5 < 0.5 || across % 5 < 0.5
+      ? '#3e3a44'
+      : hash(Math.floor(across / 5), row, 12) < 0.25
+        ? '#67616d'
+        : '#57525e'
+  })
+  verge(g, W, deep, slope, sn)
+  return { c: outline(c), ov }
+}
+
 const LOOKS: Record<
   FarmLook,
   (b: Building, sn: boolean) => { c: Canvas; ov: number }
@@ -538,6 +602,7 @@ const LOOKS: Record<
   slurry: slurryTank,
   silo: bunkerSilo,
   dung: dungHeap,
+  hens: henBarn,
 }
 export const farmBuilding = (b: Building, sn: boolean) =>
   LOOKS[b.look as FarmLook](b, sn)
@@ -687,6 +752,55 @@ export const FARM: Record<string, Draw> = {
     for (let i = 0; i < 9; i += 0.5)
       R(g, 18.5 - i * 0.9, 33 + i, 9, 0.5, i % 3 < 1 ? '#7a4e33' : '#c08a52')
     return [56, 43]
+  },
+  hen_perch(g, _, sn) {
+    // Three poles, each higher than the one before it
+    for (const x of [2, 35]) line(g, x + 1, 3, x - 1, 20, 2, BOARDS[0])
+    for (const [y, x] of [
+      [4, 1],
+      [10, 0],
+      [16, -1],
+    ]) {
+      R(g, x + 1, y, 37, 2, BOARDS[2])
+      R(g, x + 1, y + 1.5, 37, 0.5, BOARDS[3])
+      if (sn) R(g, x + 1, y - 0.5, 37, 1, '#fff')
+    }
+    return [39, 21]
+  },
+  hen_feeder(g, _, sn) {
+    R(g, 0, 11, 14, 3, '#c8372d')
+    R(g, 0.5, 10.5, 13, 1.5, '#efcb62')
+    R(g, 3, 2, 8, 9, '#f2f0ea')
+    R(g, 9, 2, 2, 9, '#d0cdc4')
+    R(g, 2.5, 0.5, 9, 2, sn ? '#fff' : '#c8372d')
+    return [14, 14]
+  },
+  hen_water(g, _, sn) {
+    R(g, 0, 11, 14, 3, '#3b6fa8')
+    R(g, 0.5, 10.5, 13, 1.5, sn ? '#dfeaf2' : '#8fd0ea')
+    R(g, 3, 2, 8, 9, '#dfeaf2')
+    R(g, 4, 4, 2, 6, '#ffffff')
+    R(g, 9, 2, 2, 9, '#b4c8d4')
+    R(g, 2.5, 0.5, 9, 2, sn ? '#fff' : '#3b6fa8')
+    return [14, 14]
+  },
+  hen_gate(g, _, sn) {
+    // Two posts; the door of wire stands open to the inside.
+    for (const x of [0, 14]) {
+      R(g, x, 2, 2, 17, BOARDS[0])
+      R(g, x, 1, 2, 1.5, sn ? '#fff' : BOARDS[2])
+    }
+    for (let i = 0; i < 9; i += 0.5) {
+      const edge = i < 1 || i > 7.5
+      if (edge) R(g, 2 + i * 0.45, 3 - i * 0.35, 0.5, 14, BOARDS[2])
+      else {
+        for (const y of [3, 9.5, 16])
+          R(g, 2 + i * 0.45, y - i * 0.35, 0.5, 1, BOARDS[2])
+        if (i % 2 === 0)
+          R(g, 2 + i * 0.45, 4 - i * 0.35, 0.5, 12, 'rgba(111,154,124,.7)')
+      }
+    }
+    return [16, 19]
   },
   kennel(g, _, sn) {
     R(g, 2, 9, 20, 14, '#a8743f')
