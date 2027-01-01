@@ -1,4 +1,7 @@
-import { sinceEaster } from './calendar'
+import { schoolDay } from '../school/times'
+import { free } from './calendar'
+
+export { free }
 
 /** What takes people out of their houses. */
 export type Activity = 'work' | 'dog' | 'walk' | 'shop' | 'visit'
@@ -76,16 +79,6 @@ const SUNDAY: Row[] = [
   [23, 0, 1, 0, 0, 0, 0, 0],
 ]
 
-/** Good Friday, Easter, Ascension Day, Whitsun and Corpus Christi. */
-const MOVABLE = [-2, 0, 1, 39, 49, 50, 60]
-const FIXED = ['01-01', '05-01', '10-03', '11-01', '12-25', '12-26']
-
-/** Does nobody work and no shop open? As in North Rhine-Westphalia. */
-export const free = (clock: Date) =>
-  clock.getUTCDay() === 0 ||
-  FIXED.includes(clock.toISOString().slice(5, 10)) ||
-  MOVABLE.includes(sinceEaster(clock))
-
 /**
  * What the villagers do at a time, given with the local time in its UTC fields. In
  * the dark, from 0 to 1, few take a walk. While they `party` they stay up.
@@ -103,7 +96,7 @@ export function dayOf(clock: Date, dark = 0, party = false): Day {
       party,
       date: Math.floor(+clock / 864e5),
       work: week && hour >= 8 && hour < 16,
-      school: week && hour >= 8 && hour < 13,
+      school: schoolDay(clock) && hour >= 8 && hour < 13,
     }
   if (party)
     return {

@@ -55,12 +55,12 @@ export const CHILDREN: Look[] = [
   },
 ]
 
-type Clothes = Partial<Look>
+export type Clothes = Partial<Look>
 const BRIGHT = ['#e888a8', '#4a9a62', '#8a5bb0', '#e0563f', '#3a7ad8'],
   SECOND = ['#ffd24a', '#e8872e', '#6fc0b0', '#ffd24a', '#e0563f']
 
 /** What child number `who` wears besides its own things. */
-function clothes(who: number, season: SeasonName): Clothes {
+export function clothes(who: number, season: SeasonName): Clothes {
   const shirt = BRIGHT[who],
     hat = SECOND[who],
     skirt = who === 0 || who === 2
@@ -89,7 +89,7 @@ function clothes(who: number, season: SeasonName): Clothes {
 }
 
 /** Yellow ones, so that everybody sees them. */
-const RAIN: Clothes = {
+export const RAIN: Clothes = {
   top: 'rain',
   shirt: '#f0c030',
   headgear: 'hood',

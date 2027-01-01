@@ -435,6 +435,8 @@ export function postersIn(
   places: readonly Point[],
   round = 0,
   feast?: string,
+  /** Here nobody advertises beer. */
+  school?: Point,
 ): Map<string, string> {
   const names = inSeason(season),
     hung = names.map(() => [] as Point[]),
@@ -447,11 +449,19 @@ export function postersIn(
       if (near > far) [best, far] = [n, near]
     })
     hung[best].push([x, y])
+    const turned = best + round,
+      name = names[turned % names.length],
+      beer =
+        name === 'brewery' &&
+        school &&
+        Math.hypot(school[0] - x, school[1] - y) < 120
     out.set(
       `${x},${y}`,
       feast && (i + round) % 2 === 0
         ? feast
-        : names[(best + round) % names.length],
+        : beer
+          ? names[(turned + 1) % names.length]
+          : name,
     )
   })
   return out

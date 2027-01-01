@@ -97,10 +97,10 @@ const LETTERS: Record<string, string> = {
 }
 const dotsOf = (text: string) => [...text].map((c) => LETTERS[c].split(' '))
 /** So wide is a line of letters whose dots have the size `dot`. */
-const widthOf = (text: string, dot: number) =>
+export const widthOf = (text: string, dot: number) =>
   (dotsOf(text).reduce((sum, [row]) => sum + row.length + 1, 0) - 1) * dot
 /** Writes a line from its upper left corner. */
-function letters(
+export function letters(
   g: Ctx,
   text: string,
   x: number,

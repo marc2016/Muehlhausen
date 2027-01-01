@@ -16,6 +16,7 @@ import {
   straighten,
   type WallPiece,
 } from './walls'
+import { painted, schoolHouse, schoolLights } from '../school/front'
 import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
 import type { Lamp } from './darkness'
@@ -223,7 +224,7 @@ export interface Building {
    */
   rear?: boolean
   /** What it is on the farm or the estate, if it does not look like others of its form. */
-  look?: FarmLook | HallLook | 'station'
+  look?: FarmLook | HallLook | 'station' | 'school'
   /** The front and the roof of a hall on the industrial estate. */
   hall?: Hall
 }
@@ -250,10 +251,11 @@ const flickers = (x: number, time: number) =>
     : hash(Math.floor(time / 4), x, 4) < 0.35
 
 /** Homes, the shop, the stable of the cows, the stations and the barns have rooms. */
-const canEnter = ({ form, look, wing, pizzeria }: Building) =>
-  (form === 'haus' && !pizzeria) ||
+const canEnter = ({ form, look, wing, pizzeria, door }: Building) =>
+  (form === 'haus' && !pizzeria && !look) ||
   look === 'cows' ||
   look === 'station' ||
+  (look === 'school' && !!door) ||
   (form === 'scheune' && !look && !wing)
 
 /** The named buildings that are open, and what they are for. */
@@ -2419,6 +2421,7 @@ export class GameMap {
             ? [140, 72, 60]
             : [166, 88, 72]
       }
+      if (sport === 'hopscotch') return painted(x - cx * M, y - cy * M, win, G)
       if (sport === 'table_tennis') return win ? G[1] : [152, 148, 140]
       const ring = Math.hypot(p, q),
         box = Math.min(132, a * 0.32),
@@ -2536,8 +2539,15 @@ export class GameMap {
     return this.posters.get(`${x},${y}`)
   }
   private hung() {
-    const { season, postered, posterRound, notice } = this
-    return postersIn(season, postered, posterRound, notice?.name)
+    const { season, postered, posterRound, notice } = this,
+      school = this.world.buildings.find((b) => b.look === 'school')
+    return postersIn(
+      season,
+      postered,
+      posterRound,
+      notice?.name,
+      school && [school.x, school.y],
+    )
   }
   /** The places of the lamps with a poster, in metres. */
   private get postered() {
@@ -2764,6 +2774,7 @@ export class GameMap {
     const base = (b.y + b.h) * M
     if (!all) {
       if (b.look === 'station') return STATION_WINDOWS
+      if (b.look === 'school') return schoolLights(b)
       if (ofEstate(b)) return hallLights(b)
       all = isHouse(b)
         ? windowsOf(b, id)
@@ -2869,6 +2880,8 @@ export class GameMap {
     return this.sprite(key, () => {
       if (b.look === 'station')
         return stationHouse(b, this.season === 'winter', this.litHouses)
+      if (b.look === 'school')
+        return schoolHouse(b, this.season === 'winter', this.litHouses)
       if (ofEstate(b))
         return estateBuilding(b, this.season === 'winter', this.litHouses)
       if (b.look) return farmBuilding(b, this.season === 'winter')
@@ -3523,7 +3536,7 @@ export class GameMap {
         : b.form === 'scheune' && !b.brewery && !b.pub
           ? 'barn'
           : undefined
-      if (!named || use || b.look === 'station')
+      if (!named || use || b.look === 'station' || b.look === 'school')
         return { building: b, id: i, door, ...(use && { use }) }
     }
     return null
