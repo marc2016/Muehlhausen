@@ -144,7 +144,13 @@ import { heapItem, MarksView } from './marks/view'
 import { Creature } from './map/creatures'
 import { cable, HOLDS } from './map/power'
 import { CHILDREN } from './map/children'
-import { childrenAt, Playground, PLAYS, type PlaySeat } from './map/playing'
+import {
+  childrenAt,
+  groundsOf,
+  Playground,
+  PLAYS,
+  type PlaySeat,
+} from './map/playing'
 import { Passer } from './map/passers'
 import { recall, remember } from './storage'
 import { Crafts, type Worker } from './crafts/crews'
@@ -175,6 +181,7 @@ import { PrintsView } from './map/printsview'
 import { Fallen, StreetSnow } from './map/streetsnow'
 import { type Shared, TextureStore } from './map/textures'
 import { type Departure, type Seat, Trains } from './map/trains'
+import { Highway } from './vehicles/highway'
 import { Undergrowth } from './map/undergrowth'
 import { Glide } from './map/glide'
 import {
@@ -205,7 +212,8 @@ import { Play } from './play/play'
 import { rocketsOf, useRocket } from './play/rockets'
 import { Ears, footOf, HORNS, type Runner } from './sound/ears'
 import type { Effect } from './sound/effects'
-import { SchoolYard } from './school/yard'
+import { atKita, KitaGarden } from './school/kita'
+import { atSchool, SchoolYard } from './school/yard'
 import { sound } from './sound/sound'
 import { Fields } from './farm/fields'
 import { Harvest } from './farm/harvest'
@@ -402,6 +410,9 @@ export class MapScene extends Scene {
   private store!: TextureStore
   private fleet!: Fleet
   private trains!: Trains
+  private highway!: Highway
+  /** Who drives above the player and is seen through. */
+  private faded: object[] = []
   /** The player's place in a train, and where that was in the last frame. */
   private trip: (Seat & { x: number; y: number; next: string }) | null = null
   /** The station on whose platform the player is. */
@@ -519,6 +530,7 @@ export class MapScene extends Scene {
   private brewing!: Brewing
   private gathering!: Gathering
   private schoolYard?: SchoolYard
+  private kita?: KitaGarden
   /** The player in the brewery or the pub; meanwhile their place on the map is at its door. */
   private inside: Walker | null = null
   /** The building with the brewery. */
@@ -578,7 +590,10 @@ export class MapScene extends Scene {
   private lines!: GameObjects.Graphics
   private playground!: Playground
   private readonly playShown = new Map<object, Shown>()
-  /** The children on the playground, by the seat, and how they are shown. */
+  /** The playgrounds of the village, each with its seats, and the one that is nearest. */
+  private grounds: PlaySeat[][] = []
+  private ground?: PlaySeat[]
+  /** The children on the nearest playground, by the seat, and how they are shown. */
   private playmates: Map<PlaySeat, number> | null = null
   private readonly mates = new Map<PlaySeat, Shown>()
   private cables: {
@@ -1022,6 +1037,10 @@ export class MapScene extends Scene {
       net: this.life.net,
     })
     this.trains = new Trains(this.map)
+    this.highway = new Highway(this.map, (time) => {
+      const hour = this.clock.at(time * 1000).getUTCHours()
+      return hour < 5 || hour > 22 ? 0.35 : hour < 6 || hour > 20 ? 0.65 : 1
+    })
     this.gates = new Gates(this.map)
     this.fireGate = new FireGate(this.map)
     this.traffic = new Traffic(
@@ -1084,7 +1103,9 @@ export class MapScene extends Scene {
     this.life.visitors = this.post.couriers
     this.fallen = new Fallen(this.clock)
     this.caps = new SnowCaps(this.clock)
-    this.fleet.snowOn = (v) => this.caps.level(v)
+    this.fleet.snowOn = (v) =>
+      // Below a roof nothing falls on them.
+      this.map.garaged(v.x, v.y, false) ? 0 : this.caps.level(v)
     this.residents = new Residents(
       this.map,
       this.play.doors,
@@ -1147,6 +1168,16 @@ export class MapScene extends Scene {
     this.lines = this.add.graphics().setDepth(1.55e6)
     this.hangCables()
     this.playground = new Playground(this.map.playing)
+    this.grounds = groundsOf(
+      // The playgrounds of the school and the kindergarten belong to their children.
+      this.map.playing.filter(
+        ({ piece }) =>
+          !atSchool(piece.x / M, piece.y / M) &&
+          !atKita(piece.x / M, piece.y / M),
+      ),
+      M,
+    )
+    this.ground = undefined
     this.playmates = null
     this.mates.clear()
     this.playShown.clear()
@@ -1321,6 +1352,12 @@ export class MapScene extends Scene {
     meter.mark('Bewegung')
     this.runTraffic(Math.min(0.1, delta / 1000))
     this.runTrains(Math.min(0.1, delta / 1000))
+    this.highway.update(
+      this.clock.real() / 1000,
+      Math.min(0.1, delta / 1000),
+      this.man,
+      (x, y) => this.fleet.taken(x, y),
+    )
     this.runPost(Math.min(0.1, delta / 1000))
     this.runGullies()
     meter.mark('Fahrzeuge')
@@ -1458,6 +1495,7 @@ export class MapScene extends Scene {
         ...this.life.view(),
         ...this.traffic.view(this.man),
         ...this.buses.view(),
+        ...this.highway.view(this.view),
         ...trains,
         ...this.gates.view(this.view),
         ...this.fireGate.view(this.view),
@@ -1505,6 +1543,12 @@ export class MapScene extends Scene {
       this.things
         .get(id)
         ?.image.setAlpha(below(this.spot.x, this.spot.y) ? 0.3 : 1)
+    const beneath = [...this.decks.values()].some((below) =>
+      below(this.spot.x, this.spot.y),
+    )
+    for (const id of this.faded) this.living.get(id)?.image.setAlpha(1)
+    this.faded = beneath ? [...this.highway.onDeck] : []
+    for (const id of this.faded) this.living.get(id)?.image.setAlpha(0.3)
     this.undergrowth.update(
       time,
       Math.min(0.1, delta / 1000),
@@ -1532,6 +1576,7 @@ export class MapScene extends Scene {
     for (const { vehicle: who, speed } of this.fleet.running())
       yield { who, kind: who.kind, x: who.x, y: who.y, speed }
     for (const crew of this.crews) yield* crew.running()
+    yield* this.highway.running()
     for (const who of this.post.out)
       // At the doors the engine is off.
       if (who.kind !== 'postBike' && !who.walker)
@@ -2208,16 +2253,15 @@ export class MapScene extends Scene {
     )
   }
 
-  /** The children of the school while they are outside. */
+  /** The children of the school and of the kindergarten while they are outside. */
   private pupils(seconds: number) {
     this.schoolYard ??= new SchoolYard(this.map)
-    this.schoolYard.update(
-      seconds,
-      this.play.clock(),
-      this.weather.rain > 0.1,
-      this.view,
-    )
-    return this.schoolYard.out
+    this.kita ??= new KitaGarden(this.map)
+    const yards = [this.schoolYard, this.kita],
+      clock = this.play.clock()
+    for (const yard of yards)
+      yard.update(seconds, clock, this.weather.rain > 0.1, this.view)
+    return yards.flatMap(({ out }) => out)
   }
 
   /** Who stands together and lights rockets now. */
@@ -2643,6 +2687,7 @@ export class MapScene extends Scene {
       ),
       ...fleet.headlights(),
       ...this.trains.lamps(),
+      ...this.highway.lamps(),
       ...this.gates.lamps(),
       ...this.post.lamps(),
       ...this.crews.flatMap((crew) => crew.lamps()),
@@ -4353,10 +4398,18 @@ export class MapScene extends Scene {
   private playOn(seconds: number) {
     const { playground, man, view, map } = this,
       now = performance.now(),
-      // The playground of the school in the east belongs to its pupils.
-      seats = playground.seats.filter(({ x }) => x < 0),
-      { piece } = seats[0] ?? {}
-    if (!piece) return
+      away = ([{ piece }]: PlaySeat[]) =>
+        Math.hypot(
+          piece.x - view.x - view.w / 2,
+          piece.y - view.y - view.h / 2,
+        ),
+      [seats] = this.grounds.toSorted((a, b) => away(a) - away(b))
+    if (!seats) return
+    const [{ piece }] = seats
+    if (seats !== this.ground) {
+      this.ground = seats
+      this.playmates = null
+    }
     const seen =
       Math.abs(piece.x - view.x - view.w / 2) < view.w / 2 + 500 &&
       Math.abs(piece.y - view.y - view.h / 2) < view.h / 2 + 400
@@ -5068,7 +5121,7 @@ export class MapScene extends Scene {
     const seat = seatAt(this.map.seats, man.x, man.y),
       sitting = !!seat,
       rest = seat && this.restOf(seat, man),
-      rested = rest && resting(look, rest.pose, rest.t, bookAt(seat))
+      rested = rest && resting(look, rest.pose, rest.t, bookAt(seat), seat.left)
     if (rested) return rested
     const playing = seat && this.playground.seatAt(man),
       now = performance.now()
@@ -5076,7 +5129,7 @@ export class MapScene extends Scene {
       return pose(look, 3, Math.floor(now / 150) % 4)
     if (playing?.ride === 'tower') return pose(look, 0, 0)
     const f = jumping(man) ? 1 : Math.floor(man.step) % 4,
-      plain = pose(look, man.side, f, sitting),
+      plain = pose(look, man.side, f, sitting, seat?.left),
       device = sitting ? undefined : heldOf(gear?.held)
     if (!device) return plain
     // The torch in hand is on when its light is.

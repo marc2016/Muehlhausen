@@ -35,6 +35,11 @@ from shapely.ops import substring, unary_union
 import area_west as west
 import estate
 import firehouse
+import henhouse
+import kindergarten
+import machine_shed
+import playground
+import restareas
 import school
 import sports
 from area import HEIGHT, HOME, OLD_EAST, SOURCE, VILLAGE, WIDTH, to_tiles
@@ -54,7 +59,7 @@ OUT = HERE.parent.parent / "frontend" / "public" / "map"
 GROUND = ["grass", "lawn", "meadow", "forest", "wheat", "maize", "beet", "furrow", "soil", "yard", "pitch", "sand",
           "gravel", "water", "path", "track", "sidewalk", "planks", "paving", "asphalt", "main_road", "concrete"]
 G = {name: i for i, name in enumerate(GROUND)}
-LAND = ["grass", "meadow", "forest", "wheat", "maize", "beet", "furrow", "yard", "pitch", "sand", "gravel", "concrete", "soil", "paving", "forecourt"]
+LAND = ["grass", "meadow", "forest", "wheat", "maize", "beet", "furrow", "yard", "pitch", "sand", "gravel", "concrete", "soil", "paving", "forecourt", "barn"]
 CROPS = ["", "wheat", "maize", "beet", "furrow"]  # numbers in source/fields.png
 GREEN = {G[n] for n in ("grass", "lawn", "meadow", "forest")}
 ROAD = {G[n] for n in ("track", "paving", "asphalt", "main_road")}
@@ -65,7 +70,7 @@ FOOT = {"steps", "path", "footway", "cycleway", "unknown"}
 def surface_of(p):
     """asphalt, slabs or dirt"""
     hard = p.get("surface") in ("paved", "paving_stones")
-    if p["class"] in PAVED | {"motorway"} or p["class"] == "track" and hard:
+    if p["class"] in PAVED | {"motorway"} or p["class"] in ("track", "lane") and hard:
         return "asphalt"
     return "slabs" if p["class"] in FOOT and hard else "dirt"
 
@@ -75,7 +80,7 @@ def surface_of(p):
 ROADS = {
     "steps": ("path", 2, False), "path": ("path", 2, False), "footway": ("path", 2, False),
     "cycleway": ("path", 3, False), "pedestrian": ("asphalt", 4, False), "unknown": ("path", 2, False),
-    "track": ("track", 4.5, False), "service": ("asphalt", 5, False), "living_street": ("asphalt", 7, False),
+    "track": ("track", 4.5, False), "lane": ("track", 3, False), "service": ("asphalt", 5, False), "living_street": ("asphalt", 7, False),
     "unclassified": ("asphalt", 7, False), "residential": ("asphalt", 8, True), "tertiary": ("asphalt", 9.5, True),
     "secondary": ("main_road", 10, True), "primary": ("main_road", 11, False),
     "motorway": ("main_road", 11.5, False),
@@ -99,7 +104,29 @@ TRAFFIC_SIGNS = ("give_way", "priority", "zone30", "living_street", "crossing", 
 # Turning circles as the aerial images show them: the middle, the radius of the middle of the lane
 # and the ends of the loop in the data that they replace. The island is what the lane leaves free.
 CIRCLES = [((874.4, 1356.0), 7.6, (861.6, 1364.1), (875.8, 1348.7))] if HOME else []
+# Ways that the aerial images show otherwise than the data: another class, only up to this x counted
+# from the corner of Mühlhausen, and so many metres further north.
+SEEN_FROM_ABOVE = {
+    "w25009301@15": {"class": "track"},  # It is as wide as the track that it goes on from, at the Twiete.
+    "w26244818@19": {"class": "lane", "until": 51, "north": 0.8},  # Between it and the street lies a strip of grass.
+}
 STREAM = {"stream": 1.3, "ditch": 0.8, "drain": 0.8}
+
+
+def as_seen(g, p):
+    """A way as the aerial images show it, in one or two parts."""
+    seen = SEEN_FROM_ABOVE.get(p["osm"])
+    if not seen:
+        return [(g, p)]
+    there = {**p, "class": seen["class"]}
+    if "until" not in seen:
+        return [(g, there)]
+    coords = [c[:2] for c in g.coords]
+    if coords[0][0] > coords[-1][0]:
+        coords.reverse()
+    x = seen["until"] + (0 if HOME else west.GROWN)
+    cut = next(i for i, c in enumerate(coords) if c[0] > x)
+    return [(LineString([(u, v - seen["north"]) for u, v in coords[:cut]] + [coords[cut]]), there), (LineString(coords[cut:]), p)]
 
 
 @lru_cache
@@ -111,6 +138,11 @@ def ways_by_hand():
 def load(kind):
     data = json.loads((HERE / SOURCE / f"{kind}.geojson").read_text())
     out = [(shapely.transform(shape(f["geometry"]), to_tiles), f["properties"]) for f in data["features"]]
+    if kind == "segment":
+        out = [way for g, p in out for way in as_seen(g, p)]
+    if kind == "water" and not HOME:
+        pond = uelzen()["pond"]
+        out = [(shapely.Polygon(pond["water"]) if p["osm"] == pond["osm"] else g, p) for g, p in out]
     if kind == "water":  # A pipe takes the water through the dam.
         out = [(g if polygons(g) else longest(g.difference(pipe())), p) for g, p in out]
         out = [(g, p) for g, p in out if not g.is_empty]
@@ -484,8 +516,15 @@ def uelzen():
         "barriers": [[kind, move(line)] for kind, line in plan["barriers"]],
         "animals": [[kind, x + by, y] for kind, x, y in plan["animals"]],
         "power": [move(line) for line in plan["power"]],
+        "pond": {**plan["pond"], "water": move(plan["pond"]["water"])},
         "substation": {k: move(v) for k, v in plan["substation"].items()},
     }
+
+
+def turn_bench(things):
+    """The bench on the Mühlhauser Berg stands along its street and looks over it. Its foot is at the southern end."""
+    (bench,) = [t for t in things if t[0] == "bench" and math.dist(t[1:3], (1059.6, 382.1)) < 1]
+    bench[1:] = [1060.2, 383.9, "west"]
 
 
 def furnish_uelzen(ground, buildings, things, barriers, roads):
@@ -800,6 +839,42 @@ def edge_field(shapes):
             part[inside] *= -1
         field[box] = np.minimum(field[box], part - half)
     return np.clip(np.round(field * 20) + 128, 0, 255).astype(np.uint8)
+
+
+def paved_paths(private, roads, dirt):
+    """The edges of all paths of slabs. They end beside a dirt road, which runs on, and not on top of it.
+
+    `dirt` is the field of the dirt roads. Their edge is drawn a little uneven, so the slabs reach 0.3 m below it.
+    """
+    def without(field, dirt):
+        return np.maximum(field, np.clip(250 - dirt.astype(int), 0, 255)).astype(np.uint8)
+
+    public = [(line, ROADS[p["class"]][1] / 2) for g, p in roads if surface_of(p) == "slabs" for line in getattr(g, "geoms", [g])]
+    tracks = [(line, ROADS[p["class"]][1] / 2) for g, p in roads if surface_of(p) == "dirt" for line in getattr(g, "geoms", [g])]
+    near = shapely.STRtree([line for line, _ in tracks])
+
+    def into(line):
+        """Lets a path that ends beside a track run on below its edge, so that it ends as the track runs."""
+        if not isinstance(line, LineString):
+            return line
+        coords = [c[:2] for c in line.coords]
+        for end, before in ((0, 1), (-1, -2)):
+            (x, y), (u, v) = coords[end], coords[before]
+            long = math.dist((x, y), (u, v))
+            if long and any(tracks[k][0].distance(Point(x, y)) < tracks[k][1] + 1.5 for k in near.query(Point(x, y), "dwithin", 5)):
+                coords[end] = (x + (x - u) / long * 1.2, y + (y - v) / long * 1.2)
+        return LineString(coords)
+
+    private = [(into(line), half) for line, half in private]
+    ends = Counter((round(x, 1), round(y, 1)) for line, _ in public for x, y in (line.coords[0][:2], line.coords[-1][:2]))
+    # A public path that only crosses a dirt road, or that one ends at, runs on itself.
+    there = []
+    for end, count in ends.items():
+        if count == 1:
+            around = Point(end).buffer(5)
+            there += [(tracks[k][0].intersection(around), tracks[k][1]) for k in near.query(Point(end), "dwithin", 2)]
+    there = [(part, half) for g, half in there for part in getattr(g, "geoms", [g]) if part.length > 0]
+    return np.minimum(without(edge_field(private), dirt), without(edge_field(public), edge_field(there)))
 
 
 def land_cover(rails, buildings):
@@ -2460,18 +2535,20 @@ def build_part():
     parking = [(g, 0) for g, p in load("infrastructure") if p["class"] == "parking"]
     water = [(g, 0 if polygons(g) else p["half"]) for g, p in load_water()]
     parking += [(shapely.Polygon(east()["turning"]), 0), (box_of(*east()["slipway"], 0.1), 0)]
+    # The ways of the public join the slabs in `paved_paths`.
     kinds = {"asphalt": parking, "slabs": [(line, 0.8) for line in walks] + [(line, 1.6) for line in drives] + terraces,
              # The renderer draws the jetties itself, up to their very edge.
              "dirt": [(box_of(*jetty, 0.35), 0) for jetty in east()["jetties"]]}
     for g, p in roads:
-        kinds[surface_of(p)].append((g, ROADS[p["class"]][1] / 2))
+        if surface_of(p) != "slabs":
+            kinds[surface_of(p)].append((g, ROADS[p["class"]][1] / 2))
     edges = np.dstack([edge_field(water), edge_field(kinds["asphalt"]), edge_field(kinds["dirt"])])
     beside = [(g, ROADS[p["class"]][1] / 2 + WALK) for g, p in roads if ROADS[p["class"]][2]]
     pavement = edge_field(beside)
     pavement[~streets] = 255
     for x, y, r in islands():
         pavement[raster(Point(x, y).buffer(r + 1))] = 255
-    slabs = np.minimum(pavement, edge_field(kinds["slabs"]))
+    slabs = np.minimum(pavement, paved_paths(kinds["slabs"], roads, edges[:, :, 2]))
     things = plant(ground, taken, roads, rails, paths, driven, buildings, barriers, lights, zebras, village, np.dstack([edges, slabs]), gardens)
     roads += lay_ways(ground, edges, barriers, things, roads, kinds["dirt"])
     seen, fits, car = reachable(ground, taken, roads)
@@ -2488,7 +2565,7 @@ def build_part():
         for line in getattr(g, "geoms", [g]):
             if p.get("name"):
                 names.setdefault(p["name"], []).append(points(line))
-            elif p["class"] == "track":
+            elif p["class"] in ("track", "lane"):
                 field_ways.append(points(line))
             if p["class"] in ("primary", "secondary", "motorway"):
                 main.append(points(line))
@@ -2558,6 +2635,8 @@ def build_part():
     works.sort(key=lambda t: (t[2], t[1]))
     things.sort(key=lambda t: (t[2], t[1]))
     dress(buildings, things, barriers)
+    if HOME:
+        turn_bench(things)
     if not HOME:
         slabs = np.minimum(slabs, edge_field(open_bakery(buildings, things)))
         animals = furnish_uelzen(ground, buildings, things, barriers, roads)
@@ -2607,13 +2686,24 @@ def build():
     school.cover(whole["land"][:, west.GROWN * 2:], LAND)
     firehouse.build(world["buildings"], world["things"], world["barriers"])
     firehouse.pave(whole["land"][:, west.GROWN * 2:], LAND, here)
-    sports.build(world["buildings"], world["things"], world["barriers"])
-    sports.pave(whole["land"][:, west.GROWN * 2:], LAND)
+    henhouse.build(world["buildings"], world["things"], world["barriers"])
+    henhouse.cover(whole["land"][:, west.GROWN * 2:], LAND, here)
+    kindergarten.build(world)
+    here[:] = np.minimum(here, edge_field(kindergarten.yards()))
+    kindergarten.cover(whole["land"][:, west.GROWN * 2:], LAND)
+    machine_shed.build(world["buildings"], world["things"])
+    machine_shed.pave(whole["land"][:, west.GROWN * 2:], LAND)
     rails = world["rails"]
     line = sorted((rails[i] for i in branch(rails)), key=lambda track: min(track, key=lambda q: q[1])[0])
     world["loops"], world["through"] = ways(rails, *rails[2:5], *line)
     # Firms are no places that somebody looks for; the middle of the village is.
     world["places"] = [p for p in world["places"] if p["x"] >= 0 or p["name"].startswith("Bahnhof")] + [{"name": "Ortsmitte Uelzen", "x": -177, "y": 904}]
+    playground.build(world["things"], world["barriers"], world["places"])
+    playground.cover(whole["land"], LAND, west.GROWN)
+    restareas.build(world, whole["land"][:, west.GROWN * 2:], LAND, whole["edges"][:, west.GROWN:], here, edge_field)
+    # Last, as it appends a building.
+    sports.build(world["buildings"], world["things"], world["barriers"])
+    sports.pave(whole["land"][:, west.GROWN * 2:], LAND)
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()
     Image.fromarray(whole["land"]).save(OUT / "land.png", optimize=True)

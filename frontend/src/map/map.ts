@@ -3,7 +3,8 @@ import { pubFront } from './pubArt'
 import { tavernaFront } from './tavernaArt'
 import type { Use } from './interior'
 import { below, deck, pillar, type Span, spans } from './viaduct'
-import { type Seat, seatsOf } from './bench'
+import { isTurned, LENGTH, type Seat, seatsOf } from './bench'
+import { turnedBench } from './benchArt'
 import { type PlaySeat, playSeats } from './playing'
 import { covers, type Place, seatsAt } from '../camp/camp'
 import type { Rect } from '../feasts/sites'
@@ -17,7 +18,10 @@ import {
   type WallPiece,
 } from './walls'
 import { FIRE_LIGHTS, fireHouse, forecourt, GATE, inBay } from './firehouse'
+import { inShed, machineShed, SHED_LIGHTS, shedFloor } from './machineshed'
 import { painted, schoolHouse, schoolLights } from '../school/front'
+import { kitaHouse, kitaLights, track } from './kindergarten'
+import { PARISH_LIGHTS, parishHouse } from './parish'
 import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
 import type { Lamp } from './darkness'
@@ -124,8 +128,11 @@ import {
 import { fineSign, fineSigns } from './finesigns'
 import { SIGNS } from './signs'
 import { CHANGING_LIGHTS, changingRooms, clubFront, MAST } from './sports'
+import { BEAT, BEATS, spring, UP } from './springs'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 import { YARD } from './yards'
+import type { HighwayPlan } from '../vehicles/highway'
+import { TOILET_LIGHTS, toiletHouse } from './restareas'
 import { winterLamp, wound } from './winterArt'
 import {
   type Box as Ground,
@@ -161,8 +168,6 @@ export function slabAt(X: number, Y: number) {
 
 /** The width and height of one piece of ground in units. */
 export const CHUNK = 128
-/** Metres of height between two banks. */
-const RISE = 3
 /** The railway is sorted into squares of this size. */
 const RAILS = 128
 /** The sides of the squares in which `covers` looks for things, in units. */
@@ -184,9 +189,10 @@ const BARE = new Set([
   'soil',
   'paving',
   'forecourt',
+  'barn',
 ])
 /** What people have laid with a straight edge. */
-const STRAIGHT = new Set(['paving', 'forecourt'])
+const STRAIGHT = new Set(['paving', 'forecourt', 'barn'])
 
 /** An x and a y in metres. */
 export type Point = [number, number]
@@ -240,7 +246,20 @@ export interface Building {
   rear?: boolean
   /** What it is on the farm or the estate, if it does not look like others of its form. */
   look?:
-    FarmLook | HallLook | 'station' | 'school' | 'fire' | 'club' | 'changing'
+    | FarmLook
+    | HallLook
+    | 'station'
+    | 'school'
+    | 'fire'
+    | 'kita'
+    | 'parish'
+    | 'shed'
+    | 'toilets'
+    | 'club'
+    | 'changing'
+  /** The corners of the run around a hen house, and where grain is strewn in it. */
+  run?: Point[]
+  grain?: Point
   /** The front and the roof of a hall on the industrial estate. */
   hall?: Hall
 }
@@ -274,6 +293,7 @@ const canEnter = ({ form, look, wing, pizzeria, door }: Building) =>
   look === 'fire' ||
   look === 'club' ||
   look === 'changing' ||
+  look === 'parish' ||
   (look === 'school' && !!door) ||
   (form === 'scheune' && !look && !wing)
 
@@ -342,6 +362,8 @@ export interface World {
   ][]
   /** The carriageways of the motorway on the ground, with half of their width. */
   motorway?: [number, Point[]][]
+  /** What drives on it and stands at its rest areas, see `Highway`. */
+  highway?: HighwayPlan
   /** The northern and the southern carriageway of each viaduct, from west to east. */
   viaducts?: [Point[], Point[]][]
   mainRoads: Point[][]
@@ -568,6 +590,8 @@ export class GameMap {
   /** The middle of the foot of the gate of the fire station, and whether it is closed. */
   readonly gateway: { x: number; y: number } | null
   gateShut = false
+  /** The left end of the front of the barn whose bays are open. */
+  private readonly shed: { x: number; y: number } | null
   /** Frames around the lakes, in units. */
   private readonly lakes: number[][]
   /** The sides of bridges, by the square metres that they touch. */
@@ -588,6 +612,8 @@ export class GameMap {
   private posterPlaces?: readonly Point[]
   /** Does something stand here that forklifts move? */
   cargo?: (x: number, y: number) => boolean
+  /** The same of those who stop at a rest area. */
+  guests?: (x: number, y: number) => boolean
   /** Where one can sit; camps bring more seats. */
   seats: readonly Seat[]
   private stalls: readonly Rect[] = []
@@ -642,6 +668,8 @@ export class GameMap {
     this.gateway = station
       ? { x: station.x * M + GATE.at, y: (station.y + station.h) * M }
       : null
+    const shed = world.buildings.find((b) => b.look === 'shed')
+    this.shed = shed ? { x: shed.x * M, y: (shed.y + shed.h) * M } : null
     this.W = world.width
     this.H = world.height
     this.left = -(world.west ?? 0)
@@ -698,6 +726,7 @@ export class GameMap {
     for (const t of [...world.things, ...(world.works ?? [])]) {
       if (isMovable(t[0])) continue
       const [a, b] = (YARD[t[0]]?.solid ??
+        (isTurned(t) ? [0.6, LENGTH] : undefined) ??
         {
           car: [1.9, 3.6],
           table: [1.6, 1.2],
@@ -742,6 +771,9 @@ export class GameMap {
           pallets: [1.4, 1],
           kennel: [1.2, 1],
           hen_house: [5.6, 1.6],
+          hen_perch: [2.6, 0.8],
+          hen_feeder: [0.6, 0.5],
+          hen_water: [0.6, 0.5],
           trough: [1.8, 0.8],
           hay_rack: [1.8, 1],
           beacon: [0.6, 0.6],
@@ -773,6 +805,12 @@ export class GameMap {
           fallen_tree_down: [0.9, 9],
           pizza_table: [2, 1],
         }[t[0]]) || [0.3, 0.6]
+      if (t[0] === 'spring') {
+        // The ledge beside the pool and the posts of the board
+        block(t[1] + 1, t[2] - 3.8, 3.2, 1)
+        for (const aside of [-4.5, -2.4])
+          this.addPost((t[1] + aside) * M, t[2] * M)
+      }
       if (THIN.has(t[0])) this.addPost(t[1] * M, t[2] * M)
       else if (
         ![
@@ -792,10 +830,13 @@ export class GameMap {
           'rose_arch',
           'hammock',
           'station_canopy',
+          'hen_gate',
         ].includes(t[0])
       )
         block(t[1] - a, t[2] - b, a * 2, b)
-      add({ t, base: t[2] * M }, t[2])
+      // Who sits on a turned bench is in front of it.
+      const foot = t[2] - (isTurned(t) ? LENGTH : 0)
+      add({ t, base: foot * M }, foot)
     }
     for (const goal of world.goals) {
       // The posts and the net stop the player, the mouth is open.
@@ -809,7 +850,10 @@ export class GameMap {
       add({ goal, base: y * M }, y)
     }
     // Nobody walks or turns around on the motorway.
-    for (const [half, l] of world.motorway ?? [])
+    for (const [half, l] of [
+      ...(world.motorway ?? []),
+      ...(world.highway?.closed ?? []),
+    ])
       for (let i = 1; i < l.length; i++) {
         const [ax, ay] = l[i - 1],
           [bx, by] = l[i],
@@ -854,7 +898,7 @@ export class GameMap {
             )
           // A square metre on both sides would close a narrow bridge.
           if (
-            ['handrail', 'parapet', 'culvert'].includes(kind) ||
+            ['handrail', 'parapet', 'culvert', 'pencils'].includes(kind) ||
             kind in FENCES
           )
             this.addRail([x, y, x + dx, y + dy])
@@ -899,6 +943,7 @@ export class GameMap {
       't' in o &&
       (['traffic_light', 'christmas_tree', 'spruce'].includes(o.t[0]) ||
         DECORATIONS[o.t[0]]?.turns ||
+        o.t[0] === 'spring' ||
         FLASHING.has(o.t[0]))
     )
       this.changing.push(o)
@@ -1161,6 +1206,22 @@ export class GameMap {
         }
       }
   }
+  /** The direction in which the brook leaves a spring, as an angle in steps of a sixteenth turn. */
+  private brookFrom(x: number, y: number) {
+    let least = Infinity,
+      away = -Math.PI / 2
+    for (const [, line] of this.world.streams)
+      for (const [end, next] of [
+        [line[0], line[1]],
+        [line.at(-1)!, line.at(-2)!],
+      ]) {
+        const far = Math.hypot(end[0] * M - x, end[1] * M - y)
+        if (far >= least) continue
+        least = far
+        away = Math.atan2(next[1] - end[1], next[0] - end[0])
+      }
+    return (Math.round((away / Math.PI) * 8) * Math.PI) / 8
+  }
   /** The stones that lie in the streams around a place, up to `far` units away. */
   stones(x: number, y: number, far: number) {
     return this.stonesIn(
@@ -1326,11 +1387,6 @@ export class GameMap {
           ? ['#8c8577', '#6d675e', '#aaa292']
           : ['#8a5f38', '#6a4526', '#a87c4c'],
       )
-    const rock = list(
-      win
-        ? ['#a9adb3', '#c6cbd2', '#8f949c', '#6b7079']
-        : ['#aea286', '#c8bd9f', '#92866b', '#675c48'],
-    )
     const as = list(
         win ? ['#7f8a9e', '#8a95a9', '#f4f7fb', '#a9b6c8', '#707b90'] : ASPHALT,
       ),
@@ -1394,12 +1450,27 @@ export class GameMap {
           return [a * M, b * M, (u - a) / long, (v - b) / long, long * M, half * M, dash * M] // prettier-ignore
         })
         .filter(
-          ([a, b, , , long]) =>
-            a > ox - long &&
-            a < ox + span + long &&
-            b > oy - long &&
-            b < oy + span + long,
+          ([a, b, u, v, long, half]) =>
+            Math.max(a, a + u * long) > ox - half &&
+            Math.min(a, a + u * long) < ox + span + half &&
+            Math.max(b, b + v * long) > oy - half &&
+            Math.min(b, b + v * long) < oy + span + half,
         )
+    /** Is there a white line? */
+    const marked = (x: number, y: number) => {
+      for (const [a, b, u, v, long, half, dash] of marks) {
+        const m = (x - a) * u + (y - b) * v,
+          n = (y - b) * u - (x - a) * v
+        if (
+          m >= 0 &&
+          m <= long &&
+          Math.abs(n) <= half &&
+          (!dash || m % (dash * 1.5) < dash)
+        )
+          return true
+      }
+      return false
+    }
     const streams = this.near(
       this.world.streams.map((s) => s[1]),
       ox,
@@ -1448,7 +1519,7 @@ export class GameMap {
               GameMap.along(rails, x, y)[0] - noise(x, y, 8, 31) * 5,
           )
         : null
-    // Light from the north-west on the slopes, and how far below the next bank a place lies.
+    // Light from the north-west on the slopes.
     const slope = (x: number, y: number) => [
       (this.height(x + 32, y) - this.height(x - 32, y)) / 64,
       (this.height(x, y + 32) - this.height(x, y - 32)) / 64,
@@ -1457,24 +1528,7 @@ export class GameMap {
       const [a, b] = slope(x, y)
       return Math.max(-0.26, Math.min(0.1, (a * 0.6 + b) * 20))
     })
-    const Fg = field((x: number, y: number) => {
-        const [a, b] = slope(x, y)
-        return Math.hypot(a, b)
-      }),
-      Fz = field(
-        (x: number, y: number) =>
-          (this.height(x, y) +
-            (noise(x, y, 130, 71) - 0.5) * 0.5 +
-            (noise(x, y, 26, 72) - 0.5) * 0.05) /
-          RISE,
-      )
-    // How deep the face of a bank looks, and where the turf has slipped off it.
-    const Fv = field((x: number, y: number) => {
-        const [a, b] = slope(x, y),
-          long = Math.hypot(a, b) || 1
-        return 12 + (24 * Math.max(0, -b) + 13 * Math.abs(a)) / long
-      }),
-      Fo = field((x: number, y: number) => noise(x, y, 64, 77))
+    const Fz = field((x: number, y: number) => this.height(x, y))
     let I = 0,
       p = 0,
       q = 0
@@ -1624,18 +1678,7 @@ export class GameMap {
             if (Math.abs(m) < 14 && Math.abs(n) < (wide * M) / 2 - 2)
               k = ((n % 8) + 8) % 8 < 4 && h > 0.05 ? as[2] : as[0]
           }
-          for (const [a, b, u, v, long, half, dash] of marks) {
-            const m = (x - a) * u + (y - b) * v,
-              n = (y - b) * u - (x - a) * v
-            if (
-              m >= 0 &&
-              m <= long &&
-              Math.abs(n) <= half &&
-              (!dash || m % (dash * 1.5) < dash) &&
-              h > 0.06
-            )
-              k = as[2]
-          }
+          if (marked(x, y) && h > 0.06) k = as[2]
           // A line on the right-hand lane, where the traffic waits.
           for (const [a, b, u, v, wide] of lights) {
             const m = (x - a * M) * u + (y - b * M) * v,
@@ -1906,6 +1949,7 @@ export class GameMap {
                     : dirt
                       ? co[4]
                       : co[0]
+            if (!win && h > 0.06 && marks.length && marked(x, y)) k = as[2]
           } else if (v === 'forecourt') {
             const { x: a, y: b } = this.gateway!,
               rim =
@@ -1915,6 +1959,9 @@ export class GameMap {
                   cover(x, y - 3) !== v ||
                   cover(x, y + 3) !== v)
             k = forecourt(x - a, y - b, rim, win)
+            swept = true
+          } else if (v === 'barn') {
+            k = shedFloor(x - this.shed!.x, y - this.shed!.y)
             swept = true
           } else if (v === 'paving') {
             // Small stones, laid in the pattern of bricks
@@ -2012,66 +2059,7 @@ export class GameMap {
           // The heights are dry and pale, the low ground is lush.
           if (!win && !crops[v] && !BARE.has(v))
             // Faded grass would look like sand if it got much paler.
-            high = (at(Fz) * RISE - this.world.lowest - 20) * (bare ? 0.2 : 1)
-          // Banks step down the slopes, in steep fields as strips between the rows. The ground
-          // is bright at the upper edge of a bank and dark at its foot.
-          const steep = at(Fg),
-            from = crops[v] ? 0.0062 : 0.0026,
-            green = v === 'forest' ? forest : G,
-            clear = Math.min(1, (Math.min(w, r, s, e) - 1) / 14)
-          if (steep > from && !edge && !BARE.has(v)) {
-            const f = at(Fz),
-              up = Math.ceil(f) - f,
-              below = (up * RISE) / steep,
-              sure = Math.min(1, (steep - from) * 420),
-              // Seen from the south, a face that looks this way is the highest.
-              room = sure * clear * at(Fv)
-            if (below < room) {
-              const t = below / room,
-                worn =
-                  room > 11 && at(Fo) > 0.4 + hash(X >> 2, Y >> 2, 78) * 0.06,
-                lip = 0.12 + hash(X >> 1, 5, 79) * 0.12
-              if (t < 0.08) k = green[2]
-              else if (worn && t > lip && t < 0.92) {
-                // Blocks of pale stone, with grass in some of the joints
-                const row = Math.floor((Y + noise(x, y, 20, 83) * 9) / 7),
-                  u = X + row * 5 + ((hash(row, 1, 80) * 9) | 0),
-                  block = hash((u / 13) | 0, row, 81),
-                  v7 = (Y + noise(x, y, 20, 83) * 9) / 7 - row
-                k =
-                  t < lip + 0.07
-                    ? rock[3]
-                    : v7 < 0.15 || u % 13 === 0
-                      ? block < 0.2
-                        ? green[3]
-                        : rock[3]
-                      : v7 < 0.32
-                        ? rock[1]
-                        : h < 0.08
-                          ? rock[2]
-                          : block > 0.7
-                            ? rock[1]
-                            : block < 0.35
-                              ? rock[2]
-                              : rock[0]
-                high = 0
-                light = light > 1 ? 1.04 : 0.86
-              } else {
-                k =
-                  t > 0.9
-                    ? green[3]
-                    : (X + ((h * 2) | 0)) % 5 === 0 || h < 0.1
-                      ? green[3]
-                      : h > 0.85
-                        ? green[1]
-                        : green[0]
-                light *= t < 0.08 ? 1.12 : light > 1 ? 0.9 : 0.74
-              }
-            } else {
-              light *= 1 + sure * clear * (up - 0.5) * 0.24
-              if (below < room + 8) light *= 0.8
-            }
-          }
+            high = (at(Fz) - this.world.lowest - 20) * (bare ? 0.2 : 1)
         } else if (w >= 0 || light === 1) light = 1 + at(Fl) * 0.6
         // In a thaw the last snow lies in patches, not on what people walk and drive on.
         let white = win
@@ -2350,7 +2338,9 @@ export class GameMap {
             ...Object.keys(STATION),
             'station_sign',
           ].includes(o.t[0])
-        if (!['reeds', 'iris', 'butterbur', 'fern'].includes(o.t[0]))
+        if (isTurned(o.t))
+          disc(g, (o.t[1] * M) | 0, (o.base + 15) | 0, 9, 17, '#1a2040')
+        else if (!['reeds', 'iris', 'butterbur', 'fern'].includes(o.t[0]))
           disc(
             g,
             (o.t[1] * M) | 0,
@@ -2420,6 +2410,7 @@ export class GameMap {
         concrete: winter ? green[0] : '#b0aba0',
         paving: winter ? green[0] : '#b0aba0',
         forecourt: '#c3bcb0',
+        barn: '#8b857c',
       },
       colours = this.world.land.map((name) =>
         rgb(plain[name] ?? (winter ? undefined : CROPS[name]?.[0]) ?? green[0]),
@@ -2510,6 +2501,8 @@ export class GameMap {
             : [166, 88, 72]
       }
       if (sport === 'hopscotch') return painted(x - cx * M, y - cy * M, win, G)
+      if (sport === 'trikes')
+        return track(x - cx * M, y - cy * M, long * M, wide * M, win, G)
       if (sport === 'table_tennis') return win ? G[1] : [152, 148, 140]
       const ring = Math.hypot(p, q),
         box = Math.min(132, a * 0.32),
@@ -2903,6 +2896,10 @@ export class GameMap {
       if (b.look === 'school') return schoolLights(b)
       if (b.look === 'fire') return FIRE_LIGHTS
       if (b.look === 'changing') return CHANGING_LIGHTS
+      if (b.look === 'kita') return kitaLights(b)
+      if (b.look === 'parish') return PARISH_LIGHTS
+      if (b.look === 'toilets') return TOILET_LIGHTS
+      if (b.look === 'shed') return SHED_LIGHTS
       if (ofEstate(b)) return hallLights(b)
       all = isHouse(b)
         ? windowsOf(b, id)
@@ -3014,6 +3011,14 @@ export class GameMap {
           house(b, i, this.season, this.advent, this.litHouses),
           5 + doorsOf(b)[0],
         )
+      if (b.look === 'kita')
+        return kitaHouse(b, this.season === 'winter', this.litHouses)
+      if (b.look === 'parish')
+        return parishHouse(b, this.season === 'winter', this.litHouses)
+      if (b.look === 'toilets')
+        return toiletHouse(b, this.season === 'winter', this.litHouses)
+      if (b.look === 'shed')
+        return machineShed(b, this.season === 'winter', this.litHouses)
       if (ofEstate(b))
         return estateBuilding(b, this.season === 'winter', this.litHouses)
       if (b.look) return farmBuilding(b, this.season === 'winter')
@@ -3206,6 +3211,15 @@ export class GameMap {
       return this.sprite(kind + more, () => directionSign(more as string[]))
     if (kind === 'street_sign')
       return this.sprite(kind + more, () => streetSign(more as string[]))
+    if (kind === 'spring') {
+      // From afar one does not see the water move.
+      const beat =
+          this.coarse > 1 ? 0 : Math.floor(performance.now() / BEAT) % BEATS,
+        away = this.brookFrom(x * M, y * M - UP)
+      return this.sprite(`spring${away},${beat}`, () =>
+        spring(this.season, away, beat),
+      )
+    }
     if (YARD[kind]) return this.sprite(kind, () => YARD[kind].draw(this.season))
     const placed = SITE[kind] ?? SHORE[kind]
     if (placed) return this.sprite(kind, () => placed(this.season))
@@ -3249,6 +3263,8 @@ export class GameMap {
         return dress ? dress(c) : { c, dx: 6 }
       })
     }
+    if (kind === 'bench' && more === 'west')
+      return this.sprite('bench_west', () => ({ c: turnedBench(sn), dx: 5 }))
     return this.sprite(kind, () => {
       if (kind === 'bench') {
         const [c, g] = mk(30, 16)
@@ -3398,6 +3414,7 @@ export class GameMap {
       kind === 'traffic_light' ||
       kind === 'christmas_tree' ||
       !!DECORATIONS[kind]?.turns ||
+      kind === 'spring' ||
       FLASHING.has(kind) ||
       (kind === 'spruce' && this.advent && this.inGarden(x, y))
     )
@@ -3420,8 +3437,10 @@ export class GameMap {
     })
     if ('f' in o) {
       const [k, x, y, dx, dy] = o.f,
-        s = this.sprite(k + dx + ',' + dy, () =>
-          barrier(k, dx, dy, this.season),
+        // The colours of the crayons go on from piece to piece.
+        first = k === 'pencils' ? Math.abs(Math.floor((x + y) / 4)) % 6 : 0,
+        s = this.sprite(k + dx + ',' + dy + (first || ''), () =>
+          barrier(k, dx, dy, this.season, first),
         )
       return at(s, x - s.x, y - s.y)
     }
@@ -3467,11 +3486,14 @@ export class GameMap {
             x,
             y,
             // The name of a bus stop is not written on it, that of a station is.
-            typeof names === 'string' && !k.startsWith('station')
+            typeof names === 'string' &&
+              k !== 'bench' &&
+              !k.startsWith('station')
               ? undefined
               : names,
-          )
-    return at(s, half(x * M - s.dx), half(o.base - s.c.h + 1))
+          ),
+      foot = isTurned(o.t) ? y * M : o.base
+    return at(s, half(x * M - s.dx), half(foot - s.c.h + 1))
   }
   /** What has become of a tree of the map that was felled; the place is in metres. */
   stage(x: number, y: number): Stage | undefined {
@@ -3612,8 +3634,9 @@ export class GameMap {
       )
     )
       return 'Am See'
+    // The hens of the dairy farm have scratched their run down to the soil as well.
     const site = this.world.land[this.land(x, y)] === 'soil'
-    if (site) return 'Baustelle Lünern'
+    if (site && x > 1408 * M) return 'Baustelle Lünern'
     if (x >= 0) return 'Mühlhausen'
     return y < 1330 * M ? 'Uelzen' : 'Gewerbegebiet'
   }
@@ -3631,17 +3654,25 @@ export class GameMap {
       }
     return null
   }
-  /** Is this place in the garage of the fire brigade, behind its gate if that is `shut`? */
+  /**
+   * Is this place below a roof where vehicles stand: in the barn with the open bays, or
+   * in the garage of the fire brigade, behind its gate if that is `shut`?
+   */
   garaged(x: number, y: number, shut = this.gateShut) {
-    return !!this.gateway && inBay(this.gateway, x, y, shut)
+    return (
+      (!!this.gateway && inBay(this.gateway, x, y, shut)) ||
+      (!!this.shed && inShed(this.shed, x, y))
+    )
   }
   /**
-   * How near something is drawn that reaches so far north: what is still partly in the
-   * garage of the fire brigade stays below its lintel.
+   * How near something is drawn that reaches so far north: what is still partly in a
+   * garage stays below its lintel.
    */
   depthAt(x: number, y: number, north: number) {
-    const at = this.gateway
-    return at && this.garaged(x, north, false) ? Math.min(y, at.y - 1) : y
+    for (const at of [this.gateway, this.shed])
+      if (at && Math.abs(at.y - y) < 80 && this.garaged(x, north, false))
+        return Math.min(y, at.y - 1)
+    return y
   }
   /** Is something in the way here? Whoever `swims` gets through a lake. */
   blocked(x: number, y: number, swims = false) {
@@ -3663,7 +3694,8 @@ export class GameMap {
         ({ left, top, right, bottom }) =>
           x >= left && x <= right && y >= top && y <= bottom,
       ) ||
-      this.cargo?.(x, y)
+      this.cargo?.(x, y) ||
+      this.guests?.(x, y)
     )
       return true
     const { tree } = this.world

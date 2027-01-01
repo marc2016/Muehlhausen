@@ -2,6 +2,7 @@ import { Track } from '../map/trains'
 import { hash } from '../map/art'
 import type { Crop } from '../farm/fields'
 import { GATE } from '../map/firehouse'
+import { BAYS } from '../map/machineshed'
 import { M, type World } from '../map/map'
 import {
   distance,
@@ -331,6 +332,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     )
   for (const {
     form,
+    look,
     x,
     y,
     w,
@@ -338,7 +340,6 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     back,
     brewery,
     pub,
-    look,
   } of world.buildings) {
     const luck = hash(x, y, 90),
       front = (y + h) * M
@@ -354,9 +355,12 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       })
     // Some people leave their bicycle in front of the house, not in the garden.
     // At the clubhouse it would stand in the way to the door.
-    if (form === 'haus' && !back && look !== 'club' && luck < 0.2)
-      add('bicycle', (x + w) * M - 16, front + 8, 0, (luck * 15) | 0)
-    if (form === 'scheune' && w >= 13 && !brewery && !pub) {
+    if (form === 'haus' && !back && look !== 'club' && luck < 0.2) {
+      // Beside the doors of the toilets there is no room for it.
+      const aside = look === 'toilets' ? 3 * M : 0
+      add('bicycle', (x + w) * M - 16 + aside, front + 8, 0, (luck * 15) | 0)
+    }
+    if (form === 'scheune' && w >= 13 && !brewery && !pub && look !== 'shed') {
       const kind = luck < 0.5 ? 'tipper' : 'bales',
         colour = luck < 0.25 ? 1 : 0,
         left = (x + w * 0.3) * M
@@ -485,7 +489,21 @@ export function parked(ground: Ground, world: World): Vehicle[] {
     )
   for (const [kind, x, y, angle, colour = 0] of FORKLIFTS)
     add(kind, x * M, y * M, angle, colour)
+  // Machines stand in the open barn with their front to the yard; the last bay is free.
+  const shed = world.buildings.find((b) => b.look === 'shed')
+  if (shed)
+    for (const [i, kind] of (['baler', 'tractor', 'giant'] as const).entries())
+      add(
+        kind,
+        shed.x * M + BAYS[i],
+        (shed.y + shed.h) * M - 34,
+        DOWN,
+        i === 1 ? 1 : 0,
+      )
   for (const [x, y, colour] of AT_STATIONS)
     add('bicycle', x * M, y * M, DOWN + 0.35, colour)
+  // At the rest areas of the motorway they stand slantwise.
+  for (const [x, y, angle] of world.highway?.cars ?? [])
+    car(hash(x, y, 93), () => [x * M, y * M, (angle / 180) * Math.PI])
   return all
 }

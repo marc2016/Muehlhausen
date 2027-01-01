@@ -1,0 +1,10 @@
+{
+  "about": "The barn for machines on the farm at the Mühlhauser Berg: plan and roof read from the aerial image, the open bays and what stands around invented. Metres of the map; the building by its number in world.json.",
+  "building": {"number": 114, "roof": "rot", "wall": "braun", "shape": "gabled", "ridge": "side", "door": []},
+  "floor": [1008.5, 266, 1032, 274],
+  "clear": [[992, 252, 1036, 284], [1006, 284, 1036, 290]],
+  "things": [
+    ["straw_bales", 1005.4, 275.6], ["pallets", 996.4, 275.4],
+    ["wrapped_bales", 1035.4, 262], ["wrapped_bales", 1035.4, 265.4], ["water_tank", 1034, 270.6]
+  ]
+}

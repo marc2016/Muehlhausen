@@ -36,10 +36,12 @@ test('one can go into the farm shop, buy ice cream and sell carrots', async ({
   await hold('ArrowUp', 1.2)
   await page.waitForTimeout(1200)
   await shoot('innen')
-  // Straight on is the counter.
-  await page.keyboard.down('ArrowUp')
-  await expect(button('Verkaufen')).toBeVisible({ timeout: 20_000 })
-  await page.keyboard.up('ArrowUp')
+  // Straight on is the counter. The shop listens to the keys anew, so whoever comes in
+  // late on a slow machine has to press again.
+  await expect(async () => {
+    await hold('ArrowUp', 1.5)
+    await expect(button('Verkaufen')).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 40_000 })
   await button('Verkaufen').click()
   await button(/Alles verkaufen/).click()
   await expect(page.getByText('Verkauft! 2 Taler')).toBeVisible()

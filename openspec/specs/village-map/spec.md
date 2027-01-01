@@ -25,7 +25,7 @@ The map SHALL show where the ground rises and falls, and the player SHALL be abl
 
 #### Scenario: Go up to the Hellweg
 - **WHEN** a player goes from the middle of the village to the south
-- **THEN** banks and light show the slope and the displayed height rises
+- **THEN** light and shade show the slope and the displayed height rises
 
 ### Requirement: Source is credited
 Wherever the map is shown, the game SHALL show "© OpenStreetMap contributors" with a link to the licence.
@@ -83,6 +83,17 @@ A stream SHALL NOT begin or end on open ground: it SHALL begin at a spring, or l
 #### Scenario: Follow a stream upwards
 - **WHEN** a player follows a stream up to its first point
 - **THEN** there is a spring, a pipe, other water or the edge of the map
+
+### Requirement: Springs are recognisable
+A spring SHALL show clear water that visibly wells up and moves, rock with more water running out of it, stones and plants that follow the season, and a board that names it. No stones SHALL lie where its brook leaves.
+
+#### Scenario: Visit a spring in summer
+- **WHEN** a player stands at a spring in summer
+- **THEN** rings move over its blue water, water runs from the rock, flowers grow beside it and the board says "Quelle"
+
+#### Scenario: Visit a spring in winter
+- **WHEN** a player stands at a spring while snow lies
+- **THEN** there is snow on the stones, and steam rises from the open water
 
 ### Requirement: Season follows the date
 
@@ -215,11 +226,15 @@ A turning circle SHALL be round, with a planted island in the middle that a car 
 - **THEN** the player can drive around an island with bushes
 
 ### Requirement: Hills are recognisable
-Slopes SHALL be shown by banks and by light and shade, on meadows and fields and on the mini map, and SHALL NOT block the way.
+Slopes SHALL be shown by soft light and shade, on meadows and fields and on the mini map, and SHALL NOT block the way. No lines, steps or banks SHALL be drawn across them.
 
 #### Scenario: Walk up the Mühlhauser Berg
 - **WHEN** a player walks up the slope of the Mühlhauser Berg
-- **THEN** the player crosses one bank after another, and a board at the top shows the name and the height of the hill
+- **THEN** the ground is lit by its slope, and a board at the top shows the name and the height of the hill
+
+#### Scenario: Look at a field on a slope
+- **WHEN** a player looks at a field on a slope
+- **THEN** only its plants, its furrows and the tracks of farm machines show on it, and no lines for the height
 
 ### Requirement: Hedges look grown
 A hedge SHALL look like one plant from end to end, without lines between its pieces, and with an uneven top. Hedges in different places SHALL be of different kinds, and each kind SHALL suit the season.
@@ -299,11 +314,11 @@ The map SHALL reach south to beyond the motorway A 44 and show the Bimbergtal wi
 - **THEN** the character stands where they left it
 
 ### Requirement: The motorway crosses the valley
-The A 44 SHALL be closed to players and cross the valleys on viaducts below which players can pass. A deck SHALL turn transparent while the player is below it.
+The A 44 SHALL be closed to players and cross the valleys on viaducts below which players can pass. A deck SHALL turn transparent while the player is below it, with the traffic on it.
 
 #### Scenario: Walk below the viaduct
 - **WHEN** the player walks below the viaduct
-- **THEN** the deck turns transparent and the character stays visible
+- **THEN** the deck and the vehicles on it turn transparent and the character stays visible
 
 #### Scenario: Try to enter the motorway
 - **WHEN** the player walks or drives towards the motorway
@@ -815,3 +830,35 @@ No house, garage or hall SHALL reach over the edge of a pavement, also not with 
 
 - **WHEN** a player walks along the pavement of the Heerener Straße past a house
 - **THEN** the whole width of the pavement is free
+
+### Requirement: Paths end at the edge of a track
+
+A paved path that leads to a track of sand SHALL end at its edge, and the track SHALL run on without a break. Ways that the aerial images show as one track SHALL have one width and one surface.
+
+#### Scenario: Along the Mühlpfad
+
+- **WHEN** a player walks along the Mühlpfad past the paths of the houses
+- **THEN** the sand runs on, and no paving lies on it
+
+#### Scenario: At the western end of the Twiete
+
+- **WHEN** a player comes up the track from the south to the Twiete
+- **THEN** the track turns east in the same width, and the paved path in the west ends at its edge
+
+### Requirement: Grass beside the Twiete
+
+Between the Twiete and the cycle path along the railway there SHALL be a strip of grass all the way, as wide as the aerial images show it.
+
+#### Scenario: Ride along the cycle path
+
+- **WHEN** a player rides along the cycle path south of Uelzen's station
+- **THEN** a strip of grass about two metres wide lies between the path and the street
+
+### Requirement: Fire pond is fenced
+
+The pond at the Dreishofstraße that holds water for the fire brigade SHALL have a fence all round that nobody walks through.
+
+#### Scenario: Walk to the pond
+
+- **WHEN** a player walks towards the pond from any side
+- **THEN** the fence stops them before the water

@@ -26,6 +26,7 @@ export function shapes(name: KindName): Model[] {
   add(kind.rest)
   add(kind.snow?.model)
   add(kind.boat?.stored)
+  add(kind.coupled)
   if (team) {
     add(team.coached)
     add(team.pole.model)

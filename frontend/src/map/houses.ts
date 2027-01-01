@@ -36,6 +36,7 @@ import {
   type Season,
   type SeasonName,
 } from './art'
+import { pencils } from './kindergarten'
 import { post, rightOfWay, text, textWidth } from './signs'
 import { FENCES, fence } from './works'
 // Houses as they stand in Mühlhausen today: brick or plaster, one to three storeys, gabled,
@@ -817,6 +818,7 @@ const BARRIERS: Record<string, number> = {
   fence: 11,
   white: 11,
   mesh: 13,
+  pencils: 14,
   pasture: 12,
   handrail: 10,
   pipe_rail: 10,
@@ -827,6 +829,7 @@ export function barrier(
   dx: number,
   dy: number,
   season: SeasonName,
+  first = 0,
 ) {
   const up = BARRIERS[kind] ?? FENCES[kind],
     pad = 5,
@@ -845,6 +848,7 @@ export function barrier(
       y = Y(i),
       post = i === 0 || i === n >> 1
     if (kind in FENCES) fence(kind, g, x, y, i, n, flat, sn)
+    else if (kind === 'pencils') pencils(g, x, y, i + first * 4, flat, sn)
     else if (kind === 'fence' || kind === 'white') {
       const a =
         kind === 'white'
@@ -1211,28 +1215,6 @@ export const PROPS: Record<string, Draw> = {
     if (sn) for (const x of [4.5, 9, 15.5, 19.5]) R(g, x, 1, 3, 1, '#fff')
     disc(g, 12, 31, 7, 1.5, '#5a2f1c')
     return [27, 34]
-  },
-  spring(g, _, sn) {
-    // Stones around the pool, which is part of the ground
-    for (let i = 0; i < 22; i++) {
-      const a = (i / 22) * Math.PI * 2,
-        r = 1 + hash(i, 5) * 0.14,
-        w = 3 + hash(i, 6) * 2,
-        x = 24 + Math.cos(a) * 19 * r,
-        y = 22 + Math.sin(a) * 18 * r
-      if (hash(i, 9) < 0.15) continue
-      disc(g, x, y, w, w * 0.75, '#6f7078')
-      disc(g, x, y - 1, w - 0.5, w * 0.6, i % 3 ? '#9a9ba2' : '#8b8478')
-      R(g, x - w / 2, y - w * 0.6 - 0.5, w * 0.8, 1, sn ? '#fff' : '#c6c7cc')
-    }
-    // The water wells up in rings.
-    for (const [x, y, w] of [
-      [19, 19, 8],
-      [21, 22, 5],
-      [27, 25, 7],
-    ])
-      R(g, x, y, w, 0.5, '#d9f1fa')
-    return [49, 43]
   },
   vegetables(g: Ctx, _: Season, sn: boolean) {
     R(g, 0, 0, 36, 22, '#7b5133')

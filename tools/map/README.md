@@ -58,6 +58,9 @@ all, so that every other building keeps its number in `world.json`.
 `source/school.json` holds the Osterfeldschule: the look of its buildings, which it names by their number, its yards,
 the playground and what stands there. `school.py` puts it in place after the halls and moves nothing else.
 
+`source/playground.json` holds the playgrounds at the Mühlpfad and at the Dreishofstraße in Uelzen. `playground.py` clears
+their plots, lays lawn and sand and puts everything up, after all else.
+
 `source/ways.json` adds ways that OpenStreetMap lacks (`ways`) and leaves others out (`left_out`). Where a path crosses a stream, it gets a bridge with handrails by itself.
 
 ## Closed ways
@@ -112,5 +115,28 @@ The stations are drawn by hand in `source/station.json` and
 of its own, `forecourt`, which also lies in the garage, as that is seen through the gate. The west of the yard is the way
 out for the fire engine; feasts use the east.
 
-`sports.py` fences the sports ground and gives its buildings their use from `source/sports.json`. It comes last and
+`machine_shed.py` turns the barn on the farm at the Mühlhauser Berg into one with open bays, from
+`source/machine_shed.json`. Its floor is a ground of its own, `barn`.
+
+## The kindergarten and the parish hall
+
+`kindergarten.py` gives both their look and lays their gardens from `source/kindergarten.json`: what is paved, the sand, the
+track for trikes, the fence of crayons, the parking bays and what stands there.
+
+## The hen house
+
+`henhouse.py` makes the small building beside the farmhouse of the dairy farm a hen house and lays its run from
+`source/hens.json`, after the aerial image.
+
+## The motorway and its rest areas
+
+`restareas.py` joins the carriageways of the A 44 and lays its two rest areas from `source/restareas.json`, last of all and
+without drawing lots, so that nothing else moves. Lanes, bays, toilets and the noise wall are read by eye from the aerial
+images; signs, tables and who parks there are invented. It writes `highway` into `world.json`: both carriageways in the
+direction in which they are driven, the ways from the motorway to a parking place and back, and the vehicles that stand there.
+`frontend/src/vehicles/highway.ts` lets the traffic drive on them.
+
+## The sports ground
+
+`sports.py` fences the sports ground and gives its buildings their use from `source/sports.json`. It comes after everything else and
 appends the porch of the changing rooms, so that every other building keeps its number.

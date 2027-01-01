@@ -36,15 +36,17 @@ export interface Place {
 const DULL = /Schalthaus/
 
 const kindOf = (name: string): PlaceKind =>
-  /Löschgruppe|Feuerwehr/.test(name)
-    ? 'fire'
-    : /^Bahnhof/.test(name)
-      ? 'station'
-      : /^Gut /.test(name)
-        ? 'farm'
-        : /Haus$/.test(name)
-          ? 'house'
-          : 'work'
+  /^Kindergarten/.test(name)
+    ? 'school'
+    : /Löschgruppe|Feuerwehr/.test(name)
+      ? 'fire'
+      : /^Bahnhof/.test(name)
+        ? 'station'
+        : /^Gut /.test(name)
+          ? 'farm'
+          : /Haus$/.test(name)
+            ? 'house'
+            : 'work'
 
 /** Things that stand for a place. Those with the same name nearby are one place. */
 const THINGS: Record<string, [PlaceKind, string]> = {

@@ -1,0 +1,43 @@
+{
+  "about": "The playgrounds at the Mühlpfad and at the Dreishofstraße. OpenStreetMap has both plots; what stands there is read from the aerial images as far as they show it: a tower with a slide on sand and a frame at the Mühlpfad; slide, four rockers, swings, a nest, benches and sand at the Dreishofstraße. The rest is invented. Metres of the map.",
+  "grounds": [
+    {
+      "place": {"name": "Spielplatz am Mühlpfad", "x": 769, "y": 735},
+      "plot": [[750.2, 716.6], [771.6, 723.7], [762.6, 747.2], [741.3, 740.1]],
+      "sand": [
+        [[749.4, 721.6], [766.4, 727], [765.2, 731.4], [758, 731.8], [747.8, 730.8]],
+        [[753.2, 738.4], [764, 738.8], [762, 745], [753.2, 743]],
+        [[744.2, 737.6], [751, 737.8], [750.6, 742], [744, 740]]
+      ],
+      "things": [
+        ["play_tower", 752.4, 729], ["play_slide", 761.2, 729.4],
+        ["play_seesaw", 748, 733.6], ["play_carousel", 755.6, 735.6], ["play_rocker", 763.2, 737.2],
+        ["play_nest", 747.6, 740.8], ["play_swings", 758.5, 742.8],
+        ["bench", 767.3, 730], ["bench", 746.8, 730.8], ["waste_basket", 765.2, 730.4],
+        ["tree", 768.8, 727]
+      ],
+      "fences": [
+        ["fence", [[771.4, 724.4], [768.3, 732.4]]], ["fence", [[766.5, 737.2], [763, 746.4]]]
+      ]
+    },
+    {
+      "place": {"name": "Spielplatz Dreishofstraße", "x": -132, "y": 695},
+      "plot": [[-119.4, 688.9], [-110.5, 722.2], [-138.3, 729.4], [-143, 699.6]],
+      "sand": [
+        [[-126.2, 704.4], [-118.8, 704.4], [-118, 714], [-119.4, 716.8], [-124.6, 716.8], [-126, 714.6]]
+      ],
+      "things": [
+        ["play_slide", -122, 704.6], ["play_rocker", -123.4, 709.6], ["play_rocker", -120.8, 713.4],
+        ["play_rocker", -134.4, 703.4], ["play_rocker", -130.6, 706.6],
+        ["play_swings", -135.6, 714.4], ["play_nest", -127.8, 714.4],
+        ["bench", -124, 719.4], ["bench", -121.2, 719.2], ["bench", -137.6, 705.6], ["waste_basket", -119, 718.8],
+        ["bush", -126.6, 697.6], ["bush", -124.6, 693.6], ["tree", -121.4, 693.2],
+        ["tree", -132, 727.4], ["tree", -114.2, 722.4], ["bush", -121, 724], ["tree", -137.4, 725.6]
+      ],
+      "fences": [
+        ["fence", [[-138.6, 699.6], [-134, 696.6]]], ["fence", [[-130, 694.6], [-119.8, 690]]],
+        ["mesh", [[-119, 691], [-111, 721.2]]]
+      ]
+    }
+  ]
+}

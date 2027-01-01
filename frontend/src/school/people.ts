@@ -68,6 +68,12 @@ export const PUPILS: readonly Look[] = Array.from(
 /** Every second or third child stays for the afternoon. */
 export const stays = (pupil: number) => hash(pupil, 11, 941) < 0.4
 
+/** The children of the kindergarten next door, and who looks after them. */
+export const LITTLE: readonly Look[] = Array.from({ length: 16 }, (_, i) =>
+  make(300 + i, true),
+)
+export const MINDERS: readonly Look[] = [make(341, false), make(344, false)]
+
 /** The teachers of the classes, in the same order. */
 export const TEACHERS: readonly Look[] = Array.from({ length: 7 }, (_, i) =>
   make(200 + i, false),
