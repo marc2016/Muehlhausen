@@ -1471,6 +1471,15 @@ export class Fleet implements Ground {
           angle: v.angle,
         })
       }
+      // A light in the cabin, on whoever sits behind the glass.
+      for (const [x, y] of this.last[0].get(v)?.faces ?? [])
+        out.push({
+          x: v.x + x,
+          y: v.y + y - high,
+          size: 17,
+          strength: 0.85,
+          white: true,
+        })
       // Enough to see the vehicle itself.
       out.push({ x: v.x, y: v.y - 8 - high, size: 50, strength: 0.4 })
     }
