@@ -38,7 +38,8 @@ Roof colours, solar panels, pools, trees and crops were read from the aerial ima
 [Geobasis NRW](https://www.bezreg-koeln.nrw.de/geobasis-nrw). The heights come from the
 [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS, which combine open sources
 such as EU-DEM and SRTM; see their [attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
-Both are named next to the credit for OpenStreetMap.
+Both are named next to the credit for OpenStreetMap. Solar panels, pools and corrected roof colours
+(`roofs`) are in `source/aerial_by_eye.json`, which counts before `source/aerial.json`.
 
 ## Closed ways
 

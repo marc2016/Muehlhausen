@@ -356,7 +356,8 @@ def seeded(*key):
 
 def aerial_facts():
     """What was read from the aerial images, see read_aerial.py."""
-    return {**json.loads((HERE / "source" / "aerial.json").read_text()), **json.loads((HERE / "source" / "aerial_by_eye.json").read_text())}
+    read, by_eye = (json.loads((HERE / "source" / f"{name}.json").read_text()) for name in ("aerial", "aerial_by_eye"))
+    return {**read, **by_eye, "roofs": read["roofs"] | by_eye["roofs"]}
 
 
 def sow(ground, names, step):

@@ -293,6 +293,15 @@ class MapTest(unittest.TestCase):
         [(_, x, y)] = [t for t in self.map["world"]["things"] if t[0] == "wooden_shelter"]
         self.assertEqual({build_map.G["sidewalk"]}, {int(self.map["ground"][int(y - 0.1), int(x + d)]) for d in (-1.2, 0, 1.2)})
 
+    def test_roofs_follow_the_aerial_images(self):
+        seen = build_map.aerial_facts()
+        eye = build_map.json.loads((build_map.HERE / "source" / "aerial_by_eye.json").read_text())
+        known = {p["osm"].split("@")[0] for _, p in build_map.load("building")}
+        self.assertLessEqual(set(eye["roofs"]) | set(eye["solar"]), known)
+        self.assertLessEqual(set(eye["roofs"].values()), {"anthrazit", "grau", "hell", "rot", "braun", "gruen"})
+        self.assertEqual(eye["roofs"], {k: seen["roofs"][k] for k in eye["roofs"]})
+        self.assertGreater(sum("solar" in b for b in self.map["world"]["buildings"]), 110)
+
     def test_roadside_follows_the_street_photos(self):
         world, ground = self.map["world"], self.map["ground"]
         kinds = {kind for kind, _ in world["barriers"]}
