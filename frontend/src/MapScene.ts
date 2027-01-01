@@ -69,6 +69,7 @@ import { Jobs } from './jobs/jobs'
 import type { Village } from './jobs/places'
 import { parcels } from './jobs/parcels'
 import { police } from './jobs/police'
+import { repairs } from './jobs/repairs'
 import {
   type Canvas,
   type Look,
@@ -1294,6 +1295,7 @@ export class MapScene extends Scene {
     })
     this.jobs.add(fireBrigade(village))
     this.jobs.add(police(village))
+    this.jobs.add(repairs(village, () => this.crafts))
     this.jobs.add({
       name: 'sweeper',
       kinds: ['sweeper'],
@@ -4056,7 +4058,7 @@ export class MapScene extends Scene {
     const c = this.picture(look, man, gear)
     this.put(figure, {
       c,
-      x: man.x - c.w / 2,
+      x: man.x + (man.lift?.x ?? 0) - c.w / 2,
       y: man.y + 1 - Math.min(c.h, FEET) - height(man),
       base: man.y,
     })
@@ -4074,7 +4076,7 @@ export class MapScene extends Scene {
     bar.clear()
     if (this.fleet.ridden || this.trip) return
     this.stamina.bar(
-      man.x,
+      man.x + (man.lift?.x ?? 0),
       man.y -
         (TALL + 1) +
         shorter(own.look) +
