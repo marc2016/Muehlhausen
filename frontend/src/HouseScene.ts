@@ -116,6 +116,8 @@ export type Visit = (House | { home: Home }) & {
   night: boolean
   /** It goes on inside. */
   stamina: Stamina
+  /** Time passes, and the player gets hungry. */
+  live(seconds: number): void
   /** Shows the buttons for what else can be done inside. */
   offer(more: Action[]): void
   /** Does what the button with this key does. */
@@ -238,6 +240,7 @@ export class HouseScene extends Scene {
   private store!: TextureStore
   private keys!: Keys
   private stamina!: Stamina
+  private live!: Visit['live']
   private bar!: GameObjects.Graphics
   private figure!: GameObjects.Image
   private shadow!: GameObjects.Image
@@ -254,6 +257,7 @@ export class HouseScene extends Scene {
     this.spot = this.told = undefined
     this.sitting = this.settling = false
     this.stamina = stamina
+    this.live = visit.live
     this.offer = offer
     this.shopping = shop
     this.cellar = cellar
@@ -868,6 +872,7 @@ export class HouseScene extends Scene {
       if (Math.random() < delta / 14000)
         sound.effect('moo', 0.35, Math.random() * 1.6 - 0.8)
     }
+    this.live(Math.min(0.1, delta / 1000))
     const push = direction(this.input, this.keys),
       { evening } = this,
       resting =

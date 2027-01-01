@@ -62,6 +62,7 @@ import {
 } from './gear/effects'
 import { carrying, FEET, icon, tipOf } from './gear/look'
 import { copy, SHOWN } from './gear/panel'
+import { isHungry } from './play/hunger'
 import { FEED, isFood, SNACKS } from './play/pantry'
 import { runApp } from './phone/apps'
 import { news } from './phone/news'
@@ -913,6 +914,7 @@ export class MapScene extends Scene {
       others: () => this.campsOfOthers(),
       night: () => this.moment.night > 0.5,
       rest: (seconds) => this.stamina.rest(seconds),
+      dine: (dish) => this.play.dine(dish),
       holding: () => held.a,
       beer: {
         brew: () => brewing.choose('camp'),
@@ -1349,6 +1351,7 @@ export class MapScene extends Scene {
       this.gear.look(x, y, Math.min(0.1, delta / 1000))
       x = y = 0
     }
+    this.live(Math.min(0.1, delta / 1000))
     const pace = this.stamina.update(
       Math.min(0.1, delta / 1000),
       !this.fleet.ridden && !this.trip && !this.sitting && moves(x, y),
@@ -4930,6 +4933,7 @@ export class MapScene extends Scene {
       ...place,
       night: this.moment.night > 0.5,
       stamina: this.stamina,
+      live: (seconds) => this.live(seconds),
       offer,
       press: (event) => void this.hud!.press(event),
       shop: this.play,
@@ -5284,6 +5288,12 @@ export class MapScene extends Scene {
   /** How much lower the head of somebody is who swims, in units. */
   private sunk({ x, y }: Walker, look: Look) {
     return sunkOf(look, depthAt(this.map, x, y))
+  }
+
+  /** Time passes, and the player gets hungry. */
+  private live(seconds: number) {
+    this.hud!.hunger(this.play.live(seconds))
+    this.stamina.hungry = isHungry(this.play.game)
   }
 
   /** Above the head, so that it takes no room from the displays on phones. */

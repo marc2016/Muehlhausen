@@ -4,6 +4,7 @@ import { degrees, type Outlook, wordFor } from '../forecast/forecast'
 import { weatherPicture } from '../forecast/picture'
 import { createPhone } from '../phone/phone'
 import { addSound } from '../sound/switch'
+import { pretzelRow } from '../play/pretzels'
 import type { GameMap } from './map'
 import { actionIcon } from './action-icons'
 import { actionKeys, notForGame, showKey } from './action-keys'
@@ -33,6 +34,8 @@ export interface Hud {
   day(season: string, time: string, greeting: string): void
   /** What the weather is like in the village. */
   weather(now: Outlook): void
+  /** How full the stomach is, in pretzels. */
+  hunger(pretzels: number): void
   /** How many players are online, or null when there is no connection. */
   online(players: number | null): void
   /** Which of the zoom buttons still lead further. */
@@ -71,6 +74,7 @@ export function createHud(
       <canvas></canvas>
       <svg viewBox="0 0 9 9" aria-hidden="true"><path d="M5 0h4v4H8V2H7v1H6V2h1V1H5zM0 5h1v2h1V6h1v1H2v1h2v1H0z"/></svg>
     </button>
+    <canvas class="hud-hunger" role="img"></canvas>
     <div class="hud-help"></div>
     <div class="hud-zoom">
       <button type="button" aria-label="Näher heran" data-icon="plus"></button>
@@ -88,7 +92,8 @@ export function createHud(
   ].map((selector) => hud.querySelector<HTMLElement>(selector)!)
   const sky = hud.querySelector<HTMLElement>('.hud-weather')!
   let skyNow = ''
-  const mini = new MiniMap(hud.querySelector('canvas')!)
+  const mini = new MiniMap(hud.querySelector('.hud-map canvas')!)
+  const hunger = pretzelRow(hud.querySelector('.hud-hunger')!)
   let around: [map: GameMap, x: number, y: number, shows: Shows]
   const village = new VillageMap(
     hud.querySelector('.hud-map')!,
@@ -159,6 +164,7 @@ export function createHud(
       sky.prepend(weatherPicture(now.kind, now.night))
     },
     help: tell,
+    hunger,
     around(...place) {
       around = place
       mini.show(...place)

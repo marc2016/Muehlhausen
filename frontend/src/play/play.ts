@@ -1,5 +1,6 @@
 import { onLog } from '../camp/camp'
 import { news } from '../phone/news'
+import type { Dish } from '../camp/dishes'
 import { foodIcon } from '../camp/food'
 import { session } from '../account/account'
 import { openAccount, openNoAccount } from '../account/panel'
@@ -53,6 +54,7 @@ import {
   SNACKS,
   unwrap,
 } from './pantry'
+import { dishFills, fill, fills, pretzels, starve } from './hunger'
 import { Saves } from './saves'
 import { createShopPanel, type ShopPanel } from './shop'
 import {
@@ -102,6 +104,8 @@ export class Play {
   /** Where the player got into the boat in which they are now. */
   ashore: { x: number; y: number } | null = null
   private saved = { x: 0, y: 0, next: 0 }
+  /** The part of a second that does not count for the hunger yet. */
+  private waited = 0
   private readonly album = new Album(session.account?.id ?? null)
   /** Hears which device is in hand. */
   private readonly camp: () => void
@@ -328,6 +332,7 @@ export class Play {
             : 'lecker',
       told = cheers ? `Prost, ${cheers}!` : `${SNACKS[food]}: ${taste}!`
     if (isBeer(food)) drink(this.game, food, Date.now())
+    fill(this.game, fills(food))
     this.tell(
       `${told} ${left ? `Du hast noch ${left}.` : 'Das war der Rest.'}`,
       foodIcon(food),
@@ -335,6 +340,25 @@ export class Play {
     if (left) this.keep()
     else this.hold(null)
     return true
+  }
+
+  /** What was made at a camp is eaten. */
+  dine(dish: Dish) {
+    fill(this.game, dishFills(dish))
+    this.keep()
+  }
+
+  /** Time passes, and the player gets hungry. Returns how many pretzels are left. */
+  live(seconds: number): number {
+    this.waited += seconds
+    const whole = Math.floor(this.waited)
+    this.waited -= whole
+    if (whole && starve(this.game, whole))
+      this.tell(
+        'Dein Magen knurrt. Bis du etwas isst, kannst du nur kurz sprinten.',
+        foodIcon('pretzel'),
+      )
+    return pretzels(this.game)
   }
 
   /** An animal eats the feed out of the player's hand. Returns whether there was some. */
