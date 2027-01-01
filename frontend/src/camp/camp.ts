@@ -42,13 +42,17 @@ export interface CampSaved {
   burns?: number
 }
 
-/** What somebody does at a camp; messages name it by this number. */
+/** What somebody does at a camp or on a bench; messages name it by this number. */
 export const POSES = {
   sleep: 1,
   roast: 2,
   cook: 3,
   guitar: 4,
   brew: 5,
+  /** On a bench: with a book, and asleep without one or with it on the lap. */
+  read: 20,
+  doze: 21,
+  nod: 22,
 } as const
 export type Pose = (typeof POSES)[keyof typeof POSES]
 
