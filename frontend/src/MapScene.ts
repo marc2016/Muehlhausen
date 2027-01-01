@@ -20,6 +20,7 @@ import { own } from './avatar/own'
 import {
   direction,
   held,
+  needsPedals,
   moves,
   type Keys,
   tankKeys,
@@ -179,7 +180,7 @@ import { Connection } from './online/connection'
 import { type NameAt, Names } from './online/names'
 import { createFriends, type FriendsPanel } from './friends/panel'
 import { type Guest, Others } from './online/others'
-import { pedals } from './pad/pedals'
+import { pedals, roll } from './pad/pedals'
 import { Play } from './play/play'
 import { rocketsOf, useRocket } from './play/rockets'
 import { Ears, footOf, HORNS, type Runner } from './sound/ears'
@@ -641,7 +642,7 @@ export class MapScene extends Scene {
         cut: (seconds) => this.tools.saw.cut(seconds),
         release: () => this.tools.saw.release(),
       },
-      holding: () => this.gripping || held.brake,
+      holding: () => this.gripping || held.use,
       lucky: () => this.lucky,
       bait: () => this.tools.bait(),
       lure: (at) => this.shoals.lure(at),
@@ -1103,7 +1104,9 @@ export class MapScene extends Scene {
     this.until = performance.now() + BUDGET
     this.zoomFingers()
     let [x, y] = this.lookAround(delta) ?? direction(this.input, this.keys)
-    if (x || y || (this.fleet.driven && held.gas)) this.hud.hideHelp()
+    const pedal = held.gas || held.brake
+    if (this.pedalled ? pedal : x || y || (this.fleet.driven && held.gas))
+      this.hud.hideHelp()
     this.knowCamps()
     this.knowTrees()
     this.settle()
@@ -2540,6 +2543,8 @@ export class MapScene extends Scene {
     if (driven.kind === 'sled' && held.brake)
       fleet.drive(0, 0, seconds, { gas: -1, turn: 0 })
     else if (steers) fleet.drive(steers.x, steers.y, seconds)
+    else if (this.pedalled && !held.gas && !held.brake)
+      fleet.drive(0, 0, seconds, roll(driven, x, y))
     else
       fleet.drive(
         ...pedals(driven, light, x, y, held.gas, held.brake),
@@ -2549,6 +2554,13 @@ export class MapScene extends Scene {
       )
     if (fleet.leave(man)) this.hud!.help(this.help())
     else ({ x: man.x, y: man.y } = fleet.driven)
+  }
+
+  /** Does the player need gas and brake now, because the joystick only steers? */
+  private get pedalled() {
+    const { driven } = this.fleet
+    if (!driven || (driven.size as Drive).light) return false
+    return !(KINDS[driven.kind] as Kind).flies && needsPedals(this.keys)
   }
 
   /** Walks, or swims in the lake. */
@@ -2651,7 +2663,7 @@ export class MapScene extends Scene {
       list.push({
         label: HORN_LABELS[horn] ?? 'Hupen',
         key: 'H',
-        button: 'R1',
+        button: 'L2',
         run: () => this.horn(),
       })
     if (fleet.canFlash)
@@ -3806,7 +3818,7 @@ export class MapScene extends Scene {
     const { driven, aboard } = this.fleet
     if (driven?.kind === 'sled')
       return touch
-        ? 'Der Schlitten rutscht von selbst bergab. Joystick zum Lenken, L2: bremsen, R2: anschieben.'
+        ? 'Der Schlitten rutscht von selbst bergab. Joystick zum Lenken, R1: bremsen, R2: anschieben.'
         : `Der Schlitten rutscht von selbst bergab. ${tankKeys() ? WHEEL_KEYS : 'Lenken: Pfeiltasten oder WASD. Gegenrichtung: bremsen'}. E: absteigen`
     if (this.pushes)
       return touch
@@ -3822,7 +3834,7 @@ export class MapScene extends Scene {
         : `Fliegen: ${tankKeys() ? WHEEL_KEYS : 'Pfeiltasten oder WASD'}. Leertaste: abheben und landen. E: landen und aussteigen`
     if (driven && (KINDS[driven.kind] as Kind).boat)
       return touch
-        ? 'Joystick zum Lenken, R2: Gas, L2: bremsen und zurück. Aussteigen am Ufer oder am Steg. Hinter einem Bootsanhänger kannst du das Boot aufladen.'
+        ? 'Joystick zum Lenken, R2: Gas, R1: bremsen und zurück. Aussteigen am Ufer oder am Steg. Hinter einem Bootsanhänger kannst du das Boot aufladen.'
         : `Boot fahren: ${tankKeys() ? WHEEL_KEYS : 'Pfeiltasten oder WASD. Gegenrichtung: bremsen und zurück'}. E: am Ufer oder am Steg aussteigen. F: hinter einem Bootsanhänger aufladen`
     if (driven) {
       const { light, hitch } = KINDS[driven.kind].size as Drive,
@@ -3868,7 +3880,7 @@ export class MapScene extends Scene {
           }
       return (
         (touch
-          ? `Joystick zum Lenken, R2: Gas, L2: bremsen${light ? '' : ' und zurück'}.`
+          ? `Joystick zum Lenken, R2: Gas, R1: bremsen${light ? '' : ' und zurück'}.`
           : `Fahren: ${tankKeys() ? `${WHEEL_KEYS}.` : `Pfeiltasten oder WASD.${light ? '' : ' Gegenrichtung: bremsen und zurück.'}`} E: ${this.verb().toLowerCase()}`) +
         ((more as Record<string, string>)[driven.kind] ?? pulls)
       )
