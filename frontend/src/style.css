@@ -672,12 +672,14 @@ body:has(.play-ask:not([hidden])) .notice {
 
 .timetable-tabs {
   display: flex;
+  /* More than three lines go into a second row. */
+  flex-wrap: wrap;
   gap: 4px;
   margin: 8px 0;
 }
 
 .timetable-tabs button {
-  flex: 1 1 0;
+  flex: 1 1 30%;
   min-width: 0;
   min-height: 40px;
   padding: 6px 4px;
