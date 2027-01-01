@@ -2,7 +2,7 @@ import { type Side, sides, stopAt } from '../calls/route'
 import { Queue } from '../map/footway'
 import { M } from '../map/map'
 import type { Corner } from '../map/passers'
-import type { Roads, Spot } from '../vehicles/roads'
+import { returns, type Roads, type Spot } from '../vehicles/roads'
 import type { Place } from '../vehicles/traffic'
 
 /** To turn round is worth a detour of so many units, in a dead end and elsewhere. */
@@ -172,7 +172,9 @@ export function cruise(
             (at.y - before.y) * (to.y - at.y)) /
           (far(before, at) * far(at, to) || 1),
         gentle = ways.filter((to) => turn(to) > -0.3),
-        choice = gentle.length ? gentle : ways,
+        all = gentle.length ? gentle : ways,
+        on = all.filter((to) => !returns(list.slice(-9), to)),
+        choice = on.length ? on : all,
         least = Math.min(...choice.map((to) => used.get(to) ?? 0)),
         best = choice.filter((to) => (used.get(to) ?? 0) === least),
         next = best[Math.floor(random() * best.length)]

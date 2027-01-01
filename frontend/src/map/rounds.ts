@@ -1,5 +1,6 @@
 import { open as unclosed } from './closures'
 import { type GameMap, M, type Point } from './map'
+import { allowed, wrongWay } from './oneways'
 
 /** So many units lie between two points of a round. */
 export const GAP = 4
@@ -212,6 +213,33 @@ function circuit({ ways, used }: ReturnType<typeof network>): number[] {
   return out
 }
 
+/** The same round, but not against one-way streets. */
+function lawful(
+  map: GameMap,
+  { points, ways }: ReturnType<typeof network>,
+  list: number[],
+): number[] {
+  const corners = points.map(([x, y]) => ({ x, y, next: [] as number[] }))
+  if (!ways.some((w) => wrongWay(map, corners[w.from], corners[w.to])))
+    return list
+  const number = new Map<string, number>()
+  ways.forEach((w, i) => {
+    corners[w.from].next.push(w.to)
+    number.set(`${w.from},${w.to}`, i)
+  })
+  const id = new Map(corners.map((c, i) => [c, i])),
+    way = allowed(
+      map,
+      [ways[list[0]].from, ...list.map((i) => ways[i].to)].map(
+        (i) => corners[i],
+      ),
+      (c) => c.next.map((i) => corners[i]),
+    )
+  return way
+    .slice(1)
+    .map((c, i) => number.get(`${id.get(way[i])},${id.get(c)}`)!)
+}
+
 /** Where a vehicle is at a moment of its round. */
 export interface Spot {
   x: number
@@ -245,7 +273,7 @@ export class Round {
       this.x = this.y = this.time = this.angle = new Float32Array(0)
       return
     }
-    const line = smooth(even(lane(map, net, circuit(net))))
+    const line = smooth(even(lane(map, net, lawful(map, net, circuit(net)))))
     this.x = Float32Array.from(line, (p) => p[0])
     this.y = Float32Array.from(line, (p) => p[1])
     const n = line.length,
@@ -355,15 +383,20 @@ export function open({ busy, period }: Closing, from: number, long: number) {
   })
 }
 
-/** The right-hand lane along these ways. */
+/** The right-hand lane along these ways; on a one-way street also the other one. */
 function lane(
   map: GameMap,
   { points, ways }: ReturnType<typeof network>,
   list: number[],
 ): Pair[] {
-  const out: Pair[] = []
+  const out: Pair[] = [],
+    spot = (i: number) => ({ x: points[i][0], y: points[i][1] }),
+    driven = new Set<number>()
   list.forEach((i, n) => {
     const way = ways[i],
+      // The second time they take the left half of a one-way street.
+      left =
+        driven.has(i) && wrongWay(map, spot(way.to), spot(way.from)) ? -1 : 1,
       before = ways[list[(n - 1 + list.length) % list.length]],
       after = ways[list[(n + 1) % list.length]],
       [ax, ay] = points[way.from],
@@ -373,7 +406,7 @@ function lane(
       v = (by - ay) / long,
       side = (x: number, y: number) => {
         const half = -map.edge(1, x, y) / 2
-        return Math.max(LANE[0], Math.min(LANE[1], half))
+        return left * Math.max(LANE[0], Math.min(LANE[1], half))
       },
       // The inside of a bend to the right is cut short.
       short = (bend: number) =>
@@ -383,6 +416,7 @@ function lane(
       from = short(turn(before.angle, way.angle)),
       to = long - short(turn(way.angle, after.angle)),
       steps = Math.max(1, Math.round((to - from) / GAP))
+    driven.add(i)
     for (let k = 0; k <= steps; k++) {
       const t = from + ((to - from) * k) / steps,
         x = ax + u * t,
