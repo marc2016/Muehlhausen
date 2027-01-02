@@ -1,7 +1,7 @@
 import { type Air, FAIR } from './greetings'
 import { Animal, Deer, type Home, Horse, homes } from './animals'
 import type { Spot } from './footway'
-import type { Canvas, Look } from './art'
+import { type Canvas, hash, type Look } from './art'
 import { fewer } from './crowd'
 import { beneath } from './beneath'
 import { CHILDREN } from './children'
@@ -11,7 +11,6 @@ import {
   doorOf,
   householdOf,
   indoors,
-  isAway,
   OTHERS,
   sleeps,
   type Villager,
@@ -22,7 +21,8 @@ import { type GameMap, type Item, M } from './map'
 import { type Outing, type Place, type Stop, Ways } from './outings'
 import { type Corner, corners, type Kid, Passer, PEOPLE } from './passers'
 import { fits, type Obstacles, type Walker } from './player'
-import { ACTIVITIES, type Activity, AFTERNOON, type Day } from './routine'
+import { legOf, plansOf, type Trip, tripAt } from './plans'
+import { AFTERNOON, type Day } from './routine'
 import { wildlife } from './wildlife'
 
 /** A part of the map in units. */
@@ -46,6 +46,10 @@ const SQUARE = 512
 const FAR = 50 * M
 /** From so far away somebody comes to help. */
 const HELP = 45 * M
+/** People from so far away come past on their ways. */
+const AROUND = 250 * M
+/** So far somebody walks to work. */
+const WALK = 500 * M
 
 const outside = (view: View, { x, y }: { x: number; y: number }) =>
   Math.max(view.x - x, x - view.x - view.w, view.y - y, y - view.y - view.h)
@@ -75,6 +79,15 @@ export function shopDoors(map: GameMap): Spot[] {
         if (fits(map, x, y + off)) return [{ x, y: y + off }]
       return []
     })
+}
+
+/** Somebody who would be in the streets now. */
+interface Walk {
+  who: Villager
+  trip: Trip
+  back: boolean
+  /** Their door is near the view. */
+  near: boolean
 }
 
 /** How far in front words are drawn: before everything else. */
@@ -120,8 +133,10 @@ export class Life {
   private opened = false
   /** When somebody was last seen to come home, in hours. */
   private readonly back = new Map<number, number>()
-  /** What the next one leaves the house for. */
-  private plan: Activity | null = null
+  /** Whom the player may have seen leave, and for which of their trips. */
+  private readonly left = new Map<number, number>()
+  /** Seconds until the houses are asked again who is about to leave. */
+  private rest = 0
   /** What is in the way, and the same as it is in this picture. */
   private readonly all: Obstacles
   private obstacles: Obstacles
@@ -165,7 +180,6 @@ export class Life {
     return this.now
   }
   set day(day: Day) {
-    if (this.plan && !day.why[this.plan]) this.plan = null
     this.now = day
   }
 
@@ -277,11 +291,13 @@ export class Life {
           this.back.set(p.villager, this.day.date * 24 + this.day.hour)
         return false
       }
+      if (p.away) return false
       // When it gets dark children go home, where nobody sees them vanish.
       return p.kid !== null && this.map.dark ? far < NEAR : far < FAR * 1.5
     })
     // Whoever was sent somewhere since the last picture has looked already.
     this.looks.left = Math.max(0, Math.min(1, this.looks.left + 1))
+    this.rest -= seconds
     this.invite(view)
     const cars = car ? [car, ...this.traffic] : this.traffic
     for (const c of this.creatures) {
@@ -481,14 +497,17 @@ export class Life {
       if (home >= 0) this.passers.splice(home, 1)
       else if (share < LATE) this.sendOneHome()
     } else if (this.map.dark) this.sendOneHome(true)
+    // Where people live, only they are in the streets; what does not work out at
+    // once is tried with another one, and after the map has opened in the next picture.
+    let tries = this.opened ? 1 : 40
     while (this.passers.length < wanted) {
       if (this.opened && this.looks.left <= 0) break
-      const passer = this.doors.length ? this.outing(view, start) : null
-      if (passer) {
-        this.passers.push(passer)
+      if (this.doors.length) {
+        const passer = this.rest > 0 ? null : this.outing(view, start)
+        if (passer) this.passers.push(passer)
+        else if (this.rest > 0 || --tries <= 0) break
         continue
       }
-      if (this.doors.length && this.opened) break
       const from = this.pick(start),
         to = this.pick(from.next.filter((c) => c.lively)),
         other = this.passer(from, to, this.somebody())
@@ -521,33 +540,92 @@ export class Life {
     else if (this.ways.knows(door)) who.late = true
   }
 
+  /** What this one is out of the house for now, if they are and have not come home. */
+  private trip(v: Villager): Trip | null {
+    const { date, hour, party } = this.day,
+      { rain } = this.air,
+      dark = !!this.map.dark
+    // Children are not out in the dark.
+    if (v.child && dark) return null
+    const door = doorOf(v.id),
+      plan = plansOf(door, date)[v.id - householdOf(door).villagers[0].id],
+      trip =
+        tripAt(plan, hour) ??
+        // While there is a party the grown-ups are out again and again.
+        (party && !v.child
+          ? {
+              why: hash(v.id, date, 633) < 0.4 ? 'walk' : 'visit',
+              from: hour - 0.5,
+              to: hour + 1,
+            }
+          : null)
+    if (!trip || (this.back.get(v.id) ?? -Infinity) >= date * 24 + trip.from)
+      return null
+    // In the rain and in the dark most do without their walk; the dog has to go out.
+    if (
+      trip.why === 'walk' &&
+      !party &&
+      hash(v.id, date, 634) < Math.max(0.8 * rain, dark ? 0.7 : 0)
+    )
+      return null
+    return trip
+  }
+
+  /** Who near the view would be in the streets now, and what for. */
+  private about(view: View): Walk[] {
+    const { date, hour, party } = this.day,
+      list: Walk[] = []
+    for (const [i, door] of this.doors.entries()) {
+      const off = outside(view, door)
+      if (off >= AROUND) continue
+      for (const who of householdOf(i).villagers) {
+        if (this.passers.some((p) => p.villager === who.id)) continue
+        const trip = this.trip(who)
+        if (!trip || (trip.why === 'shop' && !this.shops.length)) continue
+        const leg = party
+            ? this.random() < 0.3
+              ? 'back'
+              : 'out'
+            : legOf(trip, hour),
+          // Whoever has left for this already can only be on the way back.
+          gone = this.left.get(who.id) === date * 24 + trip.from
+        if (leg === 'away' || (gone && leg === 'out' && trip.why === 'work'))
+          continue
+        const walk = {
+          who,
+          trip,
+          back: gone || leg === 'back',
+          near: off < FAR,
+        }
+        // Most of those who come past live nearby.
+        list.push(walk, ...(walk.near ? [walk, walk] : []))
+      }
+    }
+    return list
+  }
+
   /**
    * Somebody who comes out of a house, or who is on the way already and out of view.
    * Null if there is no way; the next picture tries it with somebody else.
    */
   private outing(view: View, start: Corner[]): Passer | null {
-    // What does not work out at once is tried again, or simple things would win.
-    const why = (this.plan ??= this.reason()),
-      near = why
-        ? this.doors.flatMap((d, i) =>
-            outside(view, d) < FAR ? this.ready(i, why) : [],
-          )
-        : []
+    const near = this.about(view)
     if (!near.length) {
-      this.plan = null
+      this.rest = 1
       return null
     }
-    const who = this.pick(near),
+    const { who, trip, back, near: close } = this.pick(near),
+      { why } = trip,
       door = this.doors[doorOf(who.id)],
       home = this.placeOf(door)
-    if (!why || !home) return null
-    const back = this.random() < this.day.back[why],
-      stops = back ? [] : this.stops(why, door)
+    if (!home) return null
+    const stops = back ? [] : this.stops(trip, door)
     if (!stops) return null
     // Whoever goes to work comes back much later.
-    if (why !== 'work' || back) stops.push({ place: home, stay: 0 })
+    const away = why === 'work' && !back
+    if (!away) stops.push({ place: home, stay: 0 })
     let place = home
-    if (back || this.random() < 0.5) {
+    if (back || !close || this.random() < 0.5) {
       const from = this.pick(start)
       place = {
         from,
@@ -567,7 +645,13 @@ export class Life {
         (this.opened && outside(view, passer) < NEAR))
     )
       return null
-    const outing: Outing = { why, stops }
+    const outing: Outing = {
+      why,
+      stops,
+      words: trip.say,
+      back,
+      away: away && !!stops.at(-1)?.place.door,
+    }
     // Without a door the constructor has put them beside the street.
     if (
       !passer.leave(
@@ -587,7 +671,7 @@ export class Life {
         passer,
         householdOf(doorOf(who.id)).dog!,
       )
-    this.plan = null
+    this.left.set(who.id, this.day.date * 24 + trip.from)
     return passer
   }
 
@@ -602,25 +686,8 @@ export class Life {
     return ways.door(this.map, door)
   }
 
-  /** What somebody leaves the house for at this time. */
-  private reason(): Activity | null {
-    const { why } = this.day,
-      // The dog has to go out in any weather.
-      weights = ACTIVITIES.map((a) =>
-        a === 'shop' && !this.shops.length
-          ? 0
-          : a === 'walk'
-            ? why[a] * (1 - 0.8 * this.air.rain)
-            : why[a],
-      )
-    let left = this.random() * weights.reduce((a, b) => a + b, 0)
-    for (const [i, weight] of weights.entries())
-      if (weight && (left -= weight) <= 0) return ACTIVITIES[i]
-    return null
-  }
-
   /** Where somebody goes before they come home again; null if there is nothing. */
-  private stops(why: Activity, home: Spot): Stop[] | null {
+  private stops({ why, near }: Trip, home: Spot): Stop[] | null {
     const between = (least: number, most: number) => {
         const list = this.corners.filter((c) => {
           const way = far(c, home)
@@ -649,6 +716,11 @@ export class Life {
           : null
       }
       case 'work': {
+        // Some work in a shop of the village, if one is near enough to walk.
+        const shop = near
+          ? this.shops.find((s) => far(s, home) < WALK)
+          : undefined
+        if (shop) return inside(this.placeOf(shop), 0)
         const goal = at(between(200, 600), 0)
         return goal.length ? goal : null
       }
@@ -660,27 +732,6 @@ export class Life {
         ]
       }
     }
-  }
-
-  /** Who behind a door can leave the house for this. */
-  private ready(door: number, why: Activity): Villager[] {
-    const { villagers, dog } = householdOf(door)
-    if (why === 'dog' && dog === null) return []
-    return villagers.filter(
-      ({ id, child }) =>
-        // Children neither shop nor walk the dog, and are not out in the dark.
-        !(child && (why === 'dog' || why === 'shop' || this.map.dark)) &&
-        !this.passers.some((p) => p.villager === id) &&
-        // Nobody turns round at the door.
-        !this.cameHome(id, 0.5),
-    )
-  }
-
-  /** Was this one seen to come home within so many hours? */
-  private cameHome(villager: number, hours: number) {
-    const at = this.back.get(villager),
-      { date, hour } = this.day
-    return at !== undefined && Math.abs(date * 24 + hour - at) < hours
   }
 
   /**
@@ -699,10 +750,8 @@ export class Life {
         .filter(
           (v) =>
             !passers.some((p) => p.villager === v.id) &&
-            // Whoever has just come home is still there.
-            (!isAway(v, day) ||
-              entering.some((p) => p.villager === v.id) ||
-              this.cameHome(v.id, 1)),
+            // Whoever has come home from it is there.
+            (!this.trip(v) || entering.some((p) => p.villager === v.id)),
         )
         .map((v) => ({
           look: indoors(v),
