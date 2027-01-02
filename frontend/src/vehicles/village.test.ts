@@ -55,6 +55,8 @@ test('everything that has a place of its own finds room on the real map', () => 
     ]
   for (const kind of twice) expect(count(kind), kind).toBe(2)
   for (const kind of once) expect(count(kind), kind).toBe(1)
+  expect(count('cleaner')).toBe(3)
+  expect(count('smallSweeper')).toBe(2)
   // Two of them are at the bus station in Unna.
   expect(count('bus')).toBe(4)
   // One is near the start and one at the lake.

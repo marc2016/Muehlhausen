@@ -14,7 +14,7 @@ In working hours, orange vans SHALL drive through the village by timetable and s
 
 #### Scenario: Holiday
 - **WHEN** it is a Sunday or a holiday
-- **THEN** only the emergency service for street lamps and pipes comes, from 6 to 22 o'clock
+- **THEN** of the craftspeople only the emergency service for street lamps and pipes comes, from 6 to 22 o'clock
 
 #### Scenario: Borrow the van
 - **WHEN** a player asks for the van
@@ -47,3 +47,10 @@ A player near a chimney sweep SHALL be able to greet them. For the rest of the d
 #### Scenario: Greet
 - **WHEN** a player greets a chimney sweep on a roof
 - **THEN** the sweep answers, the player is told about the luck, and the button is gone until the next day
+
+### Requirement: The city cleaning keeps the pavements clean
+An orange truck of the city cleaning SHALL drive through the villages by timetable, every day from 6 to 20 o'clock. Whoever gets out SHALL wear orange with a cap, pick up litter with tongs and scrape weeds from the joints. In winter, when nothing grows, they SHALL pick up litter only.
+
+#### Scenario: Somebody cleans the pavement
+- **WHEN** a player meets the truck of the city cleaning where it has stopped
+- **THEN** somebody removes the litter or weeds there piece by piece until nothing is left

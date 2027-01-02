@@ -284,3 +284,10 @@ test('an errand shows its way until it is delivered, and again after a walk', ()
   expect(nav.route).toBeNull()
   expect(said).toHaveLength(1)
 })
+
+test('nobody is told to walk who can do it from the vehicle', () => {
+  const { nav, said } = guide(village())
+  nav.start('Müll', at(50, 50), undefined, true)
+  travel(nav, { ...at(30, 20), means: 'car', u: 1, v: 0 }, 30)
+  expect(said).toEqual([])
+})
