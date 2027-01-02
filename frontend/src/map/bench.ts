@@ -1,3 +1,4 @@
+import { rimSeats } from './donkeyFountain'
 import type { Thing, World } from './map'
 import { fits, type Obstacles } from './player'
 
@@ -20,12 +21,14 @@ export const isTurned = ([kind, , , way]: Thing) =>
 const REACH = 20
 
 /**
- * The seats of all benches, two on each. They lie where nobody can walk, so a
+ * The seats of all benches, two on each, and those on the rim of the fountain. They lie where nobody can walk, so a
  * figure at this point sits; neither the server nor a saved game says more.
  */
 export function seatsOf(world: World, metre: number): Seat[] {
   return world.things.flatMap((thing) => {
     const [kind, x, y, way] = thing
+    if (kind === 'donkey_fountain')
+      return rimSeats(Math.round(x * metre), Math.ceil(y * metre))
     if (kind !== 'bench') return []
     if (isTurned(thing))
       return [-20, -4].map((up) => ({

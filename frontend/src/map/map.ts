@@ -155,6 +155,7 @@ import { type Lit, litAt, same } from './lights'
 import { SIGNS } from './signs'
 import { type Tunnel, tunnelsOf } from './tunnel'
 import { CHANGING_LIGHTS, changingRooms, clubFront, MAST } from './sports'
+import { donkeyFountain, inBasin, rosette } from './donkeyFountain'
 import { FLOW, FLOWS, fountain } from './fountain'
 import { BEAT, BEATS, spring, UP } from './springs'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
@@ -695,7 +696,7 @@ const THIN = new Set([
  */
 const POST = { half: 3.3, up: 5, down: 2.1 }
 /** Their water moves. */
-const FLOWING = new Set(['spring', 'plaza_fountain'])
+const FLOWING = new Set(['spring', 'plaza_fountain', 'donkey_fountain'])
 /** So much of the water the northern bank hides, in units. */
 const BANK = 3.5
 /** So far beside a footbridge one does not fall into the water yet, in units. */
@@ -897,6 +898,8 @@ export class GameMap {
   cargo?: (x: number, y: number) => boolean
   /** The same of those who stop at a rest area. */
   guests?: (x: number, y: number) => boolean
+  /** The fountains that have a paving of their own. */
+  private readonly rosettes: Thing[] = []
   /** Where one can sit; camps bring more seats. */
   seats: readonly Seat[]
   private stalls: readonly Rect[] = []
@@ -1051,15 +1054,23 @@ export class GameMap {
         continue
       }
       const less = STOWED[t[0]]?.solid
-      if (THIN.has(t[0])) this.addPost(t[1] * M, t[2] * M)
+      const rim = t[0] === 'donkey_fountain'
+      if (rim) this.rosettes.push(t)
+      if (rim) {
+        // Only its octagon is in the way, not the corners around it.
+        for (let j = Math.floor(t[2] - b); j < t[2]; j++)
+          for (let i = Math.floor(t[1] - a); i < t[1] + a; i++)
+            if (inBasin((i + 0.5 - t[1]) * M, (j + 0.5 - t[2]) * M))
+              block(i, j, 1, 1)
+      } else if (THIN.has(t[0])) this.addPost(t[1] * M, t[2] * M)
       else if (less || t[0] === 'beach_chair') {
         const { summer, winter } = this.outdoors
         block(t[1] - a, t[2] - b, a * 2, b, summer)
         if (less)
           block(t[1] - less[0], t[2] - less[1], less[0] * 2, less[1], winter)
       } else if (!SOFT.has(t[0])) block(t[1] - a, t[2] - b, a * 2, b)
-      // Who sits on a turned bench is in front of it.
-      const foot = t[2] - (isTurned(t) ? LENGTH : 0)
+      // Who sits on a turned bench or on the rim of the fountain is in front of it.
+      const foot = t[2] - (isTurned(t) ? LENGTH : rim ? b : 0)
       add({ t, base: foot * M }, foot)
     }
     for (const goal of world.goals) {
@@ -1663,6 +1674,16 @@ export class GameMap {
           oy + span,
         ),
       )
+    // The fountain whose paving reaches into this picture
+    const fountainHere = this.rosettes.find(([, x, y]) =>
+      meets(
+        [x * M - 90, y * M - 90, x * M + 90, y * M + 60],
+        ox,
+        oy,
+        ox + span,
+        oy + span,
+      ),
+    )
     // Where the ground was opened once the stones were laid anew, in patches of a few metres;
     // weeds take hold in blotches. Both cost no field of their own, so that painting stays fast.
     const relaid = (X: number, Y: number) =>
@@ -1708,6 +1729,11 @@ export class GameMap {
           n = at(Fn),
           t = (n - 0.5) * 0.4 + (lay > 0.86 || lay < 0.12 ? 0.12 : 0)
         let k: number[] | null
+        if (fountainHere) {
+          const [, u, v] = fountainHere
+          k = rosette(x - u * M, y - v * M, win)
+          if (k) return k
+        }
         if (place) {
           // A square: fields of herringbone between bands of dark setts
           const u = Math.round((x - place[0] * M) * 2),
@@ -3341,7 +3367,13 @@ export class GameMap {
           out.push({ x: at, y: o.base - 23, size: 18, strength: 0.7 })
         else if (FLASHING.has(kind))
           out.push({ x: at, y: o.base - 26, size: 52, white: true })
-        else if (kind === 'lantern')
+        else if (kind === 'donkey_fountain') {
+          // Lamps below the water, which also shine on the donkey
+          const foot = ty * M
+          for (const aside of [-22, 22])
+            out.push({ x: at + aside, y: foot - 20, size: 46, strength: 0.7 })
+          out.push({ x: at, y: foot - 50, size: 66, strength: 0.8 })
+        } else if (kind === 'lantern')
           out.push({ x: at, y: o.base - 10, size: 26, strength: 0.75 })
         else if (kind === 'christmas_tree')
           out.push({ x: at, y: o.base - 45, size: 90 })
@@ -3837,12 +3869,17 @@ export class GameMap {
         spring(this.season, away, beat),
       )
     }
-    if (kind === 'plaza_fountain') {
+    if (kind === 'plaza_fountain' || kind === 'donkey_fountain') {
       const beat =
         this.coarse > 1 || this.still
           ? 0
           : Math.floor(performance.now() / FLOW) % FLOWS
-      return this.sprite(kind + beat, () => fountain(this.season, beat))
+      return this.sprite(kind + beat, () =>
+        (kind === 'plaza_fountain' ? fountain : donkeyFountain)(
+          this.season,
+          beat,
+        ),
+      )
     }
     if (YARD[kind]) return this.sprite(kind, () => YARD[kind].draw(this.season))
     const placed = SITE[kind] ?? SHORE[kind]
@@ -4146,7 +4183,7 @@ export class GameMap {
               ? undefined
               : names,
           ),
-      foot = isTurned(o.t) ? y * M : o.base
+      foot = isTurned(o.t) || k === 'donkey_fountain' ? y * M : o.base
     return at(s, half(x * M - s.dx), half(foot - s.c.h + 1))
   }
   /** What has become of a tree of the map that was felled; the place is in metres. */

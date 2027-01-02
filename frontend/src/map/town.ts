@@ -13,6 +13,7 @@ import {
   R,
   type SeasonName,
 } from './art'
+import { donkeyFountain } from './donkeyFountain'
 import { gymHouse, gymLights } from './gym'
 import { letters, widthOf } from './halls'
 import { fountain } from './fountain'
@@ -509,51 +510,6 @@ function basin(
   }
 }
 
-const BRONZE = ['#54462f', '#7a6746', '#9c865e', '#b9a67c']
-
-/** The fountain with the donkey that stands for the town. */
-const donkey = (sn: boolean) =>
-  edged(70, 66, (g) => {
-    basin(g, 35, 46, 33, 5, sn)
-    R(g, 24, 32, 22, 14, '#a7a299')
-    R(g, 24, 32, 22, 2, '#d6d1c6')
-    R(g, 43, 34, 3, 12, '#7c776e')
-    // The donkey looks to the east.
-    const [dark, base, light, shine] = BRONZE
-    for (const [x, tone] of [
-      [25, dark],
-      [29, base],
-      [38, dark],
-      [41.5, base],
-    ] as const) {
-      R(g, x, 22, 2.5, 11, tone)
-      R(g, x - 0.5, 31.5, 3.5, 1.5, dark)
-    }
-    disc(g, 34.5, 19, 10.5, 5.5, base)
-    disc(g, 34.5, 17, 9, 3, light)
-    R(g, 29, 14.5, 9, 0.5, shine)
-    line(g, 42, 18, 48, 8, 5, base)
-    line(g, 42.5, 15, 47, 7, 2, light)
-    line(g, 40, 14, 45, 5, 1.5, dark)
-    disc(g, 50, 8, 4.5, 3, base)
-    disc(g, 53.5, 10, 2.5, 2, light)
-    R(g, 50.5, 7, 1, 1, INK)
-    R(g, 54, 10, 1, 0.5, INK)
-    for (const [x, tone] of [
-      [45.5, dark],
-      [48.5, base],
-    ] as const) {
-      R(g, x, 0.5, 2, 6, tone)
-      R(g, x + 0.5, 1.5, 0.5, 4, light)
-    }
-    line(g, 24.5, 17, 22.5, 26, 1, dark)
-    disc(g, 22.5, 27, 1, 2, dark)
-    if (sn) {
-      R(g, 28, 13.5, 12, 1.5, SNOW)
-      R(g, 24, 31.5, 22, 1.5, SNOW)
-    }
-  })
-
 /** A round fountain with a jet, as on the smaller squares. */
 const jet = (sn: boolean) =>
   edged(54, 46, (g) => {
@@ -671,7 +627,12 @@ const thing = (
 })
 
 export const TOWN_THINGS = {
-  donkey_fountain: thing([4, 3.2], [38, 70], donkey),
+  /** The one on the market place; where nobody can walk, `basinSquares` says. */
+  donkey_fountain: {
+    solid: [6, 5] as [number, number],
+    reach: [50, 100] as [number, number],
+    draw: (season: SeasonName) => donkeyFountain(season, 0),
+  },
   /** The one in front of the town hall. */
   plaza_fountain: {
     solid: [4.7, 4] as [number, number],

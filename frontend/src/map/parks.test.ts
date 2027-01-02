@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 
-import { standUp } from './bench'
+import { freeSeat, seatAt, standUp } from './bench'
+import { donkeyFountain, rimSeats } from './donkeyFountain'
 import { plantsOn } from './flora'
 import { FLOWS, fountain } from './fountain'
 import { CHUNK, GameMap, M, type World } from './map'
@@ -60,5 +61,36 @@ test('flowers grow in the beds of the parks', () => {
       ),
     )
     expect(around.some((p) => map.beds.bed(p.x, p.y))).toBe(true)
+  }
+})
+
+test('the water at the donkey moves, and in winter it is frozen', () => {
+  const pictures = (season: 'sommer' | 'winter') =>
+    new Set(
+      Array.from({ length: FLOWS }, (_, beat) =>
+        seen(donkeyFountain(season, beat).c),
+      ),
+    ).size
+  expect(pictures('sommer')).toBe(FLOWS)
+  expect(pictures('winter')).toBe(1)
+})
+
+test('one can sit on the rim of the donkey fountain and get up again', () => {
+  const [, x, y] = world.things.find(([kind]) => kind === 'donkey_fountain')!,
+    rim = rimSeats(x * M, y * M)
+  expect(rim).toHaveLength(6)
+  // Nobody gets through the basin.
+  for (let aside = -4; aside <= 4; aside++)
+    expect(fits(map, (x + aside) * M, (y - 2) * M)).toBe(false)
+  for (const seat of rim) {
+    expect(seatAt(map.seats, seat.x, seat.y)).toBeDefined()
+    // Nobody who only walks by comes to sit.
+    expect(fits(map, seat.x, seat.y)).toBe(false)
+    const up = standUp(map, seat)
+    expect(fits(map, up.x, up.y)).toBe(true)
+    expect(Math.hypot(up.x - seat.x, up.y - seat.y)).toBeLessThan(20)
+    // From there one sits down in the same place, or beside it if it is taken.
+    expect(freeSeat(map.seats, up, [])).toBeDefined()
+    expect(freeSeat(map.seats, up, [seat])).not.toEqual(seat)
   }
 })

@@ -36,7 +36,7 @@
   {"osm": null, "name": "Rettungswache", "size": [56, 18], "wall": "weiss", "town": {"kind": "rescue", "sign": "RETTUNGSWACHE"}, "at": [-1313, 1795]}
  ],
  "things": [
-  ["donkey_fountain", -2533, 1698],
+  ["donkey_fountain", -2525, 1700],
   ["town_fountain", -2452, 1657],
   ["town_fountain", -2565, 1797],
   ["plaza_fountain", -2429, 1319],

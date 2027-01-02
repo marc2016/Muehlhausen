@@ -24,7 +24,20 @@
  "paving": [[[-2890, 1594], [-2812, 1594], [-2812, 1634], [-2884, 1634]]],
  "cobbles_beyond": 0,
  "cleared": [{"ring": [[-2890, 1594], [-2810, 1594], [-2810, 1636], [-2886, 1636]], "kinds": ["trampoline", "gnome", "bush", "bird_house", "flowerbed", "hydrangea", "table", "bird_bath", "vegetables", "raised_bed", "windmill"], "barriers": true}],
- "things": [["tree", -2832, 1606], ["tree", -2824, 1626], ["blossom", -2866, 1628], ["planter", -2851, 1598], ["planter", -2838, 1598]],
+ "things": [
+  ["street_lamp", -2534, 1691.5],
+  ["street_lamp", -2516, 1691.5],
+  ["street_lamp", -2534, 1706],
+  ["street_lamp", -2516, 1706],
+  ["bench", -2537, 1699.5, "east"],
+  ["bench", -2513, 1699.5, "west"],
+  ["planter", -2537, 1694.8],
+  ["planter", -2513, 1694.8],
+  ["planter", -2537, 1701.3],
+  ["planter", -2513, 1701.3],
+  ["waste_basket", -2537, 1703.2],
+  ["tree", -2832, 1606], ["tree", -2824, 1626], ["blossom", -2866, 1628], ["planter", -2851, 1598], ["planter", -2838, 1598]
+ ],
  "barriers": [],
  "pitches_out": [[-2650, 1945]]
 }
