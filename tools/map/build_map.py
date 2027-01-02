@@ -34,6 +34,7 @@ from shapely.ops import substring, unary_union
 
 import area_town as town
 import area_west as west
+import bus_station
 import estate
 import firehouse
 import henhouse
@@ -154,8 +155,11 @@ def load(kind):
     if kind == "segment" and TOWN:
         # These are names of ways in and out of a car park.
         out = [(g, {**p, "name": None} if "fahrt" in (p.get("name") or "") else p) for g, p in out]
+        out = [(g, oldtown.corrected(p)) for g, p in out]
         calm = {"pedestrian": "plaza", "living_street": "plaza", "service": "alley", **dict.fromkeys(FOOT, "alley")}
         out = [(g, {**p, "class": calm.get(p["class"], p["class"])} if p["subtype"] == "road" and oldtown.wall().contains(g.centroid) else p) for g, p in out]
+    if kind == "infrastructure" and TOWN:
+        out = oldtown.stops(out)
     if kind == "building" and TOWN:
         out = [(g, p) for g, p in out if p["osm"] not in oldtown.plan()["left_out"]]
     if kind == "water" and UELZEN:
@@ -2873,7 +2877,7 @@ def build_part():
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
         "mainRoads": main, "throughRoads": unlined(through) if HOME else through, "fieldWays": field_ways, "tarred": tarred(roads, ROADS, WALK), "marks": marks(roads, ROADS, width_of, by_eye=HOME), "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "bays": bays, "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]] if HOME else [],
-        "jetties": east()["jetties"] if HOME else [], "slipways": [east()["slipway"]] if HOME else [], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "oneWays": one_ways(roads) if HOME else [points(line) for line in ring.one_ways(roads)] + [points(tunnel)] if TOWN else [], "threeLanes": three,
+        "jetties": east()["jetties"] if HOME else [], "slipways": [east()["slipway"]] if HOME else [], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "oneWays": one_ways(roads) if HOME else ring.all_one_ways(roads, tunnel, points) if TOWN else [], "threeLanes": three,
         "tunnels": [{"name": ring.plan()["tunnel"]["name"], "line": points(tunnel), "half": ROADS["secondary"][1] / 2, "lid": ring.plan()["tunnel"]["lid"]}] if TOWN else [], "buildings": buildings, "things": things, "animals": animals,
         "closures": closures, "works": works, "guards": guards,
         "islands": planted_islands() if HOME else [],
@@ -2940,6 +2944,10 @@ def assemble(home, beyond, downtown):
     numbered = len(world["buildings"])
     whole = join(downtown, whole, town.BEFORE, -west.GROWN)
     world = whole["world"]
+    bus_station.build(world)
+    bus_station.pave(whole["land"], LAND, town.BEFORE)
+    station = whole["slabs"][:, :town.GROWN]
+    station[:] = np.minimum(station, edge_field([(shapely.transform(g, lambda c: c + [town.BEFORE, 0]), half) for g, half in bus_station.slabs()])[:, :town.GROWN])
     oldtown.yard(world["things"], whole["land"], LAND, world["west"])
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()

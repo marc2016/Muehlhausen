@@ -5,13 +5,13 @@ import type { Roads, Spot } from './roads'
 /** Places that the line leads through, in metres. */
 type Via = [number, number]
 
-/** A line on which buses drive in both directions. */
+/** A line on which buses drive, in both directions or round in one. */
 export interface BusLine {
   /** What people call it, such as "1". */
   name: string
   /** So many buses drive in each direction. */
   buses: number
-  /** The closed way in each direction. */
+  /** The closed way in each direction; a round through one-way streets has only one. */
   ways: Via[][]
   /** Where it goes: of these places the next one ahead tells its direction. */
   towards: { stop: string; words: string }[]
@@ -81,7 +81,85 @@ const EAST: Via[] = [
   [955, 1426],
 ]
 
-/** Each line has places of its own; at the Denkmal and at the station people change. */
+/** At the station of Unna a bus goes round the platform. */
+const PLATFORM: Via[] = [
+  [-2217, 1357],
+  [-2231, 1283],
+  [-2309, 1262],
+  [-2217, 1270],
+  [-2217, 1357],
+]
+/** Past the station of Mühlhausen and back to the Werler Straße. */
+const VILLAGE_END: Via[] = [
+  [538, 1455],
+  [955, 1426],
+  [978, 1210],
+  [1146, 1050],
+  [970, 930],
+  [787, 975],
+  [748, 1259],
+  [538, 1455],
+]
+/** From the village to the town on the Werler Straße. */
+const TO_TOWN: Via[] = [
+  [-22, 1495],
+  [-1228, 1582],
+  [-2133, 1649],
+]
+/**
+ * Round the old town: the station, the tunnel, the hospital, the Lindenbrauerei and the
+ * market. The ring is a one-way street, so every bus drives there anticlockwise.
+ */
+const RING: Via[] = [
+  [-2267, 1426],
+  ...PLATFORM,
+  [-2389, 1291],
+  [-2836, 1266],
+  [-2830, 1348],
+  [-2766, 1474],
+  [-2797, 1700],
+  [-2897, 1715],
+  [-2818, 1890],
+  [-2601, 1983],
+  [-2341, 1701],
+]
+/**
+ * From Uelzen past the factories to the station of Unna, round the north of the town with the
+ * Kreishaus, the Kurpark and the Königsborner Tor, and back on the Viktoriastraße.
+ */
+const NORTH: Via[] = [
+  [-1460, 1190],
+  [-1760, 1215],
+  [-1893, 1291],
+  [-2142, 1378],
+  ...PLATFORM,
+  [-2389, 1291],
+  [-2697, 1186],
+  [-2743, 890],
+  [-3020, 690],
+  [-2915, 657],
+  [-2694, 636],
+  [-2418, 616],
+  [-2369, 868],
+  [-2482, 985],
+  [-2591, 1048],
+  [-2487, 1145],
+  [-2402, 1058],
+  [-2204, 1010],
+  [-1817, 1012],
+  [-1760, 1215],
+  [-1460, 1190],
+]
+/** A bus from the town turns on the block at the level crossing. */
+const UELZEN_END: Via[] = [
+  [-823, 1045],
+  [-649, 983],
+  [-649, 1115],
+  [-823, 1100],
+]
+const back = (way: Via[]) => [...way].reverse()
+
+/** Each line has places of its own; at the Denkmal and at the stations people change. */
 export const LINES: BusLine[] = [
   {
     name: '1',
@@ -116,10 +194,35 @@ export const LINES: BusLine[] = [
       { stop: 'Bahnhof', words: 'zum Bahnhof' },
     ],
   },
+  {
+    name: '4',
+    buses: 4,
+    ways: [
+      [...VILLAGE_END, ...TO_TOWN, ...RING, ...back(TO_TOWN)],
+      [...back(VILLAGE_END), ...TO_TOWN, ...RING, ...back(TO_TOWN)],
+    ],
+    towards: [
+      { stop: 'Bahnhof Unna', words: 'nach Unna' },
+      { stop: 'Bahnhof', words: 'nach Mühlhausen' },
+    ],
+  },
+  {
+    name: '5',
+    buses: 3,
+    ways: [[...UELZEN_END, ...NORTH]],
+    towards: [
+      { stop: 'Bahnhof Unna', words: 'nach Unna' },
+      { stop: 'Kurpark', words: 'zum Kurpark' },
+      { stop: 'Bahnübergang', words: 'nach Uelzen' },
+    ],
+  },
 ]
 
 /** So many buses drive on all lines together. */
-export const BUSES = LINES.reduce((n, line) => n + 2 * line.buses, 0)
+export const BUSES = LINES.reduce(
+  (n, { buses, ways }) => n + ways.length * buses,
+  0,
+)
 
 /** A stop is so near to the street, in units. */
 const REACH = 11 * M

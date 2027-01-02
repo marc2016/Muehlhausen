@@ -13,6 +13,7 @@ import shapely
 from shapely.geometry import LineString, Point
 from shapely.ops import substring
 
+import oldtown
 from area_town import BEFORE
 
 SOURCE = Path(__file__).parent / "source" / "town" / "ring.json"
@@ -100,6 +101,15 @@ def one_ways(roads):
     """The pieces that are driven from their first point to their last only."""
     known = set(plan()["one_ways"])
     return [line for g, p in roads if p["osm"] in known for line in parts(g)]
+
+
+def all_one_ways(roads, tunnel, points):
+    """The ring with its tunnel, and the other one-way streets of the town, each piece once."""
+    out = []
+    for line in [*(points(line) for line in one_ways(roads)), points(tunnel), *oldtown.one_ways(roads, points)]:
+        if line not in out:
+            out.append(line)
+    return out
 
 
 def nodes(lines):
