@@ -41,3 +41,19 @@ test('the railway runs over the Kantstraße', async ({ page }) => {
   await shoot(page, 'kantstrasse')
   expect(errors).toEqual([])
 })
+
+for (const [name, x, y, kind] of [
+  ['police', -2838.5, 1208.5, 'Hund|Musik|Geldbörse'],
+  ['ambulance', -1301, 1811, 'Fuß|schwindelig|Wespe|Arm'],
+] as const)
+  test(`a job begins at the ${name} station`, async ({ page }) => {
+    const errors = listen(page)
+    await at(page, x, y)
+    await page.keyboard.press('e')
+    const job = page.locator('.play-job')
+    await expect(job).toContainText(new RegExp(kind), { timeout: 15_000 })
+    await shoot(page, name)
+    await job.click()
+    await expect(job).toContainText('Job abbrechen')
+    expect(errors).toEqual([])
+  })

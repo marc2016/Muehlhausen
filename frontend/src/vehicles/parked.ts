@@ -91,6 +91,18 @@ const SERVICES: [KindName, number, number, number][] = [
 ]
 
 /**
+ * At the stations in Unna: half on the pavement beside the police station, and in
+ * front of the gates of the ambulance station.
+ */
+const STATIONS: [KindName, number, number][] = [
+  ['police', -2841.6, 1208.5],
+  ['policeVan', -2841.6, 1219.5],
+  ['ambulance', -1315.9, 1811.5],
+  ['ambulance', -1304.7, 1811.5],
+  ['doctor', -1293.5, 1809],
+]
+
+/**
  * Lorries, in metres, in the yards of the industrial estate; one is a few streets
  * from the start. The tippers stand close to heaps of soil.
  */
@@ -508,6 +520,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       )
   for (const [x, y, colour] of AT_STATIONS)
     add('bicycle', x * M, y * M, DOWN + 0.35, colour)
+  for (const [kind, x, y] of STATIONS) add(kind, x * M, y * M, DOWN, 0)
   // At the rest areas of the motorway they stand slantwise.
   for (const [x, y, angle] of world.highway?.cars ?? [])
     car(hash(x, y, 93), () => [x * M, y * M, (angle / 180) * Math.PI])
