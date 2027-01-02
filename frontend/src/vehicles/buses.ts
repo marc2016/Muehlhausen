@@ -4,8 +4,9 @@ import { dislike } from '../map/footway'
 import { type GameMap, type Item, M } from '../map/map'
 import { type Corner, type Passer, PEOPLE } from '../map/passers'
 import { fits } from '../map/player'
-import { place } from './drive'
+import { type Motion, place } from './drive'
 import type { Fleet } from './fleet'
+import { KINDS } from './kinds'
 import {
   type BusLine,
   type BusStop,
@@ -452,6 +453,37 @@ export class Buses {
     return bus?.opening?.shelter.stop.name ?? null
   }
 
+  /** The stop at which a bus stands, and whether people get on or off just now. */
+  standsAt(car: Vehicle): { stop: BusStop; busy: boolean } | null {
+    const stop = Math.abs(car.speed) < 4 ? this.beside(car) : undefined
+    return (
+      (stop && {
+        stop,
+        busy: !!this.all.find((one) => one.car === car)?.opening,
+      }) ??
+      null
+    )
+  }
+
+  /**
+   * For each direction of each line, the stops that a player can serve, with the place
+   * for the front of the bus.
+   */
+  tours(): { line: string; calls: readonly Call[]; way: readonly Corner[] }[] {
+    return this.services.map(({ line, calls, way }) => ({
+      line: line.name,
+      way,
+      // Some signs stand too far from the lane, where only a driver of the line stops.
+      calls: calls.filter(({ stop, edge, front }) => {
+        const a = way[edge],
+          b = way[(edge + 1) % way.length],
+          at = { ...front, angle: Math.atan2(b.y - a.y, b.x - a.x), speed: 0 },
+          [x, y] = place(at, -KINDS.bus.size.length / 2, 0)
+        return this.beside({ ...at, x, y }) === stop
+      }),
+    }))
+  }
+
   /** How many passengers are in it? */
   riders(car: Vehicle) {
     return this.all.find((bus) => bus.car === car)?.riders.length ?? 0
@@ -641,7 +673,7 @@ export class Buses {
   }
 
   /** The stop that is beside the doors of a bus, on their side. */
-  private beside(car: Vehicle): BusStop | undefined {
+  private beside(car: Motion): BusStop | undefined {
     const c = Math.cos(car.angle),
       s = Math.sin(car.angle)
     return this.shelters.find(({ stop }) => {

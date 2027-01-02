@@ -370,6 +370,8 @@ export class Fleet implements Ground {
   private ropes?: GameObjects.Graphics
   /** The cars that villagers drive, and what the drivers wear. */
   readonly hired = new Map<Vehicle, Clothes>()
+  /** Cars of a job: nobody else gets into them, and no villager takes them. */
+  readonly kept = new Set<Vehicle>()
   /** Cars that are not on the map until a villager needs one. */
   private readonly spare: Vehicle[]
   /** The buses of the line; see `Buses`. */
@@ -801,7 +803,8 @@ export class Fleet implements Ground {
     forgotten: (at: Vehicle) => boolean,
   ): Vehicle | null {
     const idle = this.spare.filter(
-        (v) => !this.moved(v) && !this.carried(v) && !v.tows,
+        (v) =>
+          !this.moved(v) && !this.carried(v) && !v.tows && !this.kept.has(v),
       ),
       away = idle.filter((v) => v.x <= AWAY),
       list = away.length ? away : idle.filter(forgotten),
@@ -830,6 +833,7 @@ export class Fleet implements Ground {
       (v) =>
         kinds.includes(v.kind) &&
         !this.moved(v) &&
+        !this.kept.has(v) &&
         !this.carried(v) &&
         !v.tows &&
         !v.load &&
@@ -909,6 +913,7 @@ export class Fleet implements Ground {
   loose(v: Vehicle) {
     return (
       !this.moved(v) &&
+      !this.kept.has(v) &&
       !this.carried(v) &&
       !v.size.eye &&
       !v.tows &&
@@ -1305,7 +1310,7 @@ export class Fleet implements Ground {
         far = 2 * REACH + (v.size.length + v.size.width) / 2
       if (dx * dx + dy * dy > far * far) continue
       // Nobody can ride in a trailer.
-      if (v.size.eye || this.carried(v)) continue
+      if (v.size.eye || this.carried(v) || this.kept.has(v)) continue
       // Nobody gets through the ceiling of the tunnel.
       if (this.sunk(v)) continue
       const boat = boatOf(v)
@@ -1874,20 +1879,39 @@ export class Fleet implements Ground {
     return undefined
   }
 
+  /** Could a tow truck that stands there pull up a car that stands here? */
+  pullable(truck: Motion, car: Vehicle, at: Motion): boolean {
+    const there = { ...car, ...at },
+      size = KINDS.tow.size,
+      ground = seen(truck, there)
+    return (
+      hasRoom(this, { ...truck }, size) &&
+      hasRoom(this, there, car.size) &&
+      reaches(ground, car.size) &&
+      this.clear(
+        { ...car, kind: 'tow', ...truck, size, load: undefined },
+        loading(there, ground),
+      )
+    )
+  }
+
   /** Is there room for the bed and for the car all the way? */
   private clear(truck: Vehicle, load: Load): boolean {
     const { car } = load,
+      // Of all vehicles only a few are close enough to be in the way.
+      near = this.vehicles.filter(
+        (v) =>
+          v !== truck &&
+          v !== car &&
+          Math.abs(v.x - truck.x) < 300 &&
+          Math.abs(v.y - truck.y) < 300 &&
+          !this.carried(v),
+      ),
       others: Ground = {
         road: () => false,
         blocked: (x, y) =>
           this.streets.blocked(x, y) ||
-          this.vehicles.some(
-            (v) =>
-              v !== truck &&
-              v !== car &&
-              !this.carried(v) &&
-              covers(v, v.size, x, y),
-          ),
+          near.some((v) => covers(v, v.size, x, y)),
       }
     if (!hasRoom(others, ...spread(truck, truck.size))) return false
     for (let part = 0; part <= 1; part += 0.05) {

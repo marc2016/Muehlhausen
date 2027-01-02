@@ -77,6 +77,9 @@ import type { Home, House, HouseScene, Visit } from './HouseScene'
 import { createJobButton } from './jobs/button'
 import { farming } from './jobs/farming'
 import { ambulances } from './jobs/rescue'
+import { busDuty } from './jobs/buses'
+import { towing } from './jobs/towing'
+import { winterService } from './jobs/winter'
 import { fireBrigade } from './jobs/fire'
 import { Jobs } from './jobs/jobs'
 import type { Village } from './jobs/places'
@@ -165,7 +168,7 @@ import {
   PLAYS,
   type PlaySeat,
 } from './map/playing'
-import { Passer } from './map/passers'
+import { Passer, PEOPLE } from './map/passers'
 import { recall, remember } from './storage'
 import { Crafts, type Worker } from './crafts/crews'
 import { dayOf, free as holiday } from './map/routine'
@@ -1703,6 +1706,29 @@ export class MapScene extends Scene {
     this.jobs.add(troubles.first('police', trades.police(village)))
     this.jobs.add(troubles.first('craft', trades.craft(village)))
     this.jobs.add(ambulances(village))
+    const { traffic, buses } = this,
+      driveOff = (car: Vehicle) =>
+        traffic.takeOver(car, Math.floor(Math.random() * PEOPLE.length))
+    this.jobs.add(towing(village, { fleet, roads: traffic.roads, driveOff }))
+    this.jobs.add(
+      busDuty(village, {
+        buses,
+        driven: () => fleet.driven,
+        day: () => {
+          const hour = parseInt(this.moment.time)
+          return hour >= 8 && hour < 18
+        },
+      }),
+    )
+    this.jobs.add(
+      winterService(village, {
+        fleet,
+        roads: traffic.roads,
+        lies: () => !!this.service,
+        white: () => fleet.snowy,
+        driveOff,
+      }),
+    )
     this.jobs.add({
       name: 'sweeper',
       kinds: ['sweeper'],
