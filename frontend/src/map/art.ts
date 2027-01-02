@@ -161,6 +161,13 @@ export function disc(
     if (w) R(g, cx + 0.5 - w, cy + y, 2 * w, 0.5, c)
   }
 }
+/** The same picture, with left and right exchanged. */
+export const mirrored = (c: Canvas) => {
+  const [m, g] = mk(c.w, c.h)
+  g.scale(-1, 1)
+  put(g, c, -c.w, 0)
+  return m
+}
 export function outline(c: Canvas, col = '#3a2118') {
   const w = c.width,
     h = c.height,

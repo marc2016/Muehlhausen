@@ -136,6 +136,7 @@ import { type Lit, litAt, same } from './lights'
 import { SIGNS } from './signs'
 import { type Tunnel, tunnelsOf } from './tunnel'
 import { CHANGING_LIGHTS, changingRooms, clubFront, MAST } from './sports'
+import { FLOW, FLOWS, fountain } from './fountain'
 import { BEAT, BEATS, spring, UP } from './springs'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 import { YARD } from './yards'
@@ -407,6 +408,8 @@ export interface World {
   /** White lines: from, to, half the width, and the length of a dash or 0. */
   marks?: [number, number, number, number, number, number][]
   streets: Record<string, Point[][]>
+  /** Flower beds in parks: a line in metres and half of their width. */
+  beds?: [ax: number, ay: number, bx: number, by: number, r: number][]
   /** Streets that are driven only from their first point to their last. */
   oneWays?: Point[][]
   /** The pieces of large streets with three lanes, all in the same direction. */
@@ -487,6 +490,8 @@ const THIN = new Set([
  * for obstacles only every seven units or so.
  */
 const POST = { half: 3.3, up: 5, down: 2.1 }
+/** Their water moves. */
+const FLOWING = new Set(['spring', 'plaza_fountain'])
 /** So much of the water the northern bank hides, in units. */
 const BANK = 3.5
 /** So far beside a footbridge one does not fall into the water yet, in units. */
@@ -1014,7 +1019,7 @@ export class GameMap {
       't' in o &&
       (['traffic_light', 'christmas_tree', 'spruce'].includes(o.t[0]) ||
         DECORATIONS[o.t[0]]?.turns ||
-        o.t[0] === 'spring' ||
+        FLOWING.has(o.t[0]) ||
         FLASHING.has(o.t[0]))
     )
       this.changing.push(o)
@@ -3391,6 +3396,11 @@ export class GameMap {
         spring(this.season, away, beat),
       )
     }
+    if (kind === 'plaza_fountain') {
+      const beat =
+        this.coarse > 1 ? 0 : Math.floor(performance.now() / FLOW) % FLOWS
+      return this.sprite(kind + beat, () => fountain(this.season, beat))
+    }
     if (YARD[kind]) return this.sprite(kind, () => YARD[kind].draw(this.season))
     const placed = SITE[kind] ?? SHORE[kind]
     if (placed) return this.sprite(kind, () => placed(this.season))
@@ -3434,8 +3444,12 @@ export class GameMap {
         return dress ? dress(c) : { c, dx: 6 }
       })
     }
-    if (kind === 'bench' && more === 'west')
-      return this.sprite('bench_west', () => ({ c: turnedBench(sn), dx: 5 }))
+    if (isTurned([kind, x, y, more]))
+      return this.sprite(`bench_${more}`, () => {
+        const c = turnedBench(sn, more === 'east')
+        // The middle of the seat is over the place, and the back beside it.
+        return { c, dx: more === 'east' ? c.w - 5 : 5 }
+      })
     return this.sprite(kind, () => {
       if (kind === 'bench') {
         const [c, g] = mk(30, 16)
@@ -3585,7 +3599,7 @@ export class GameMap {
       kind === 'traffic_light' ||
       kind === 'christmas_tree' ||
       !!DECORATIONS[kind]?.turns ||
-      kind === 'spring' ||
+      FLOWING.has(kind) ||
       FLASHING.has(kind) ||
       (kind === 'spruce' && this.advent && this.inGarden(x, y))
     )
