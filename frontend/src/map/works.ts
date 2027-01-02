@@ -132,7 +132,7 @@ function machine(
 ): Big {
   const p = paint(model, heading, colours),
     // Its place is its southern side, so that others pass behind it.
-    h = Math.min(p.canvas.h, p.dy + half),
+    h = Math.min(p.canvas.h, p.dy + p.lead! + half * 0.5),
     [c, g] = mk(p.canvas.w, h)
   put(g, p.canvas, 0, 0)
   return { c, dx: p.dx }

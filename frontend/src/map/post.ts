@@ -38,6 +38,7 @@ import type { Corner } from './passers'
 import type { Walker } from './player'
 import { allowed } from './oneways'
 import { round } from './round'
+import { seenAt } from '../vehicles/squash'
 
 /** The hours of the village in which the post is out. */
 const OPEN = 7
@@ -539,11 +540,12 @@ export class Delivery implements Car, Regular {
     const { x, y, size, trade } = this,
       // Its picture does not have every direction.
       angle = shownAngle(headingOf(this)),
-      front = size.length / 2 - 2,
-      at = (across: number) => ({
-        x: x + Math.cos(angle) * front - Math.sin(angle) * across,
-        y: y + Math.sin(angle) * front + Math.cos(angle) * across - 6,
-      }),
+      on = (along: number, across: number) =>
+        seenAt({ x, y, angle, speed: 0 }, size.length, along, across),
+      at = (across: number) => {
+        const [a, b] = on(size.length / 2 - 2, across)
+        return { x: a, y: b - 6 }
+      },
       side = trade.load === 'letter' ? [0] : [-8, 8]
     return [
       ...side.map((across) => ({
@@ -552,7 +554,7 @@ export class Delivery implements Car, Regular {
         strength: 0.7,
         angle,
       })),
-      { x, y: y - 8, size: 50, strength: 0.4 },
+      { x, y: on(0, 0)[1] - 8, size: 50, strength: 0.4 },
     ]
   }
 
@@ -571,7 +573,13 @@ export class Delivery implements Car, Regular {
       far < HIDDEN
     ) {
       const p = this.picture()
-      items.push({ id: this, c: p.canvas, x: x - p.dx, y: y - p.dy, base: y })
+      items.push({
+        id: this,
+        c: p.canvas,
+        x: x - p.dx,
+        y: y - p.dy,
+        base: y + p.lead!,
+      })
       if (this.words) {
         const c = bubble(this.words)
         items.push({
