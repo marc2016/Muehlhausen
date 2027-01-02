@@ -435,6 +435,8 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       0,
     )
   add('bus', 869.7 * M, 824 * M, DOWN - 0.12, 1)
+  // Two have a break in the yard of the bus station in Unna.
+  for (const y of [1289, 1294]) add('bus', -2182 * M, y * M, Math.PI, 0)
   add('fire', 903 * M, 734.3 * M, Math.PI + 0.2, 0)
   // The emergency vehicles are spread over the village.
   for (const [kind, x, y, angle] of SERVICES) {

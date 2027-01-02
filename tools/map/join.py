@@ -114,6 +114,7 @@ def join(west, home, by, seam=0):
         "barriers": b["barriers"] + [[kind, line] for kind, line in barriers if len(line) > 1],
         "places": sorted(b["places"] + [{**p, "x": p["x"] - by} for p in a["places"] if p["x"] < new], key=lambda p: p["name"]),
         "streets": {name: sew(b["streets"].get(name, []), [shift(line, by) for line in a["streets"].get(name, [])], seam) for name in sorted({*a["streets"], *b["streets"]})},
+        "oneWays": [shift(line, by) for line in a["oneWays"]] + b["oneWays"],
         "buildings": buildings, "things": things,
         "works": sorted(b["works"] + places("works", 1), key=lambda t: (t[2], t[1])),
         "guards": b["guards"] + places("guards", 1),

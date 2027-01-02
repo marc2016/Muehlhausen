@@ -178,7 +178,10 @@ test('cars drive around what is parked on the street', () => {
   // Only one car is on its way, so that nobody comes the other way.
   const car = straight(all)
   for (const other of traffic.cars) if (other !== car) fleet.dismiss(other)
-  const parked = fleet.vehicles.find((v) => !fleet.hired.has(v) && v.x < 0)!,
+  // Not one of the buses that stand in Unna: they take up most of the street.
+  const parked = fleet.vehicles.find(
+      (v) => !fleet.hired.has(v) && v.x < 0 && v.kind !== 'bus',
+    )!,
     at = before(car, 20)
   Object.assign(parked, at, { angle: car.angle })
   let passed = false
