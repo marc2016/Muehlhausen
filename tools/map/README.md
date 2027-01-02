@@ -46,11 +46,16 @@ a lane there. `source/town/town.json`, written by hand in metres on the map, hol
 `landmarks` with a look of their own, the fountains, stalls and trees of the squares, the `places` for the navigation
 and the buildings that are left out. The fronts, the signs and the stalls are made up.
 
+`source/town/parks.json` holds the small parks and the square with the large fountain: the ways of the data that are left out,
+the winding ones that take their place, round places, flower beds and what stands there. `parks.py` puts them in place after
+everything has been planted, so that nothing else moves.
+
 `railway.py` leads the two through tracks of Uelzen on to the western rim along the tracks of the data. Where streets
 pass below them, `railBridges` in `world.json` has an entry. Streams run in pipes below the railway.
 
 `source/station_unna.json` holds the platforms of the town with their roofs, the paved square and the gravel between the
-tracks. `shuttle` in `source/loop.json` is the way of the train between Unna and Mühlhausen with its two switches.
+tracks. Its `underpass` is the tunnel that leads to the platforms, and `fences` keep everybody else off them.
+`shuttle` in `source/loop.json` is the way of the train between Unna and Mühlhausen with its two switches.
 Post, winter service and errands stay in the villages (`UNNA` in `frontend/src/map/villages.ts`).
 
 ## Licence of the data

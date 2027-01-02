@@ -40,6 +40,7 @@ import henhouse
 import kindergarten
 import machine_shed
 import oldtown
+import parks
 import playground
 import railway
 import restareas
@@ -2582,7 +2583,7 @@ def moved(plan, by):
         plan[name][0::2] = [x + by for x in plan[name][0::2]]
     for gate in plan["gates"]:
         gate[0], gate[4] = gate[0] + by, gate[4] + by
-    for name in ("ways", "forecourt"):
+    for name in ("ways", "forecourt", "fences"):
         plan[name] = [[[x + by, y] for x, y in way] for way in plan.get(name, [])]
     for t in plan["things"]:
         t[1] += by
@@ -2621,6 +2622,11 @@ def gravel(land):
         img = Image.new("1", land.shape[::-1])
         ImageDraw.Draw(img).polygon([((x + town.BEFORE) * 2, y * 2) for x, y in ring], fill=1)
         land[np.array(img)] = LAND.index("gravel")
+
+
+def underpass():
+    """The tunnel to the platforms of Unna, in metres on the whole map."""
+    return json.loads((HERE / "source" / "station_unna.json").read_text())["underpass"]
 
 
 def open_station(plan, tracks, edges, slabs, buildings, barriers, places, things):
@@ -2670,6 +2676,7 @@ def open_station(plan, tracks, edges, slabs, buildings, barriers, places, things
     # Trees may stand on a paved forecourt, flower beds may not.
     things[:] = [t for t in things if t[0] not in LOW_PLANTS or not any(p.contains(Point(t[1], t[2])) for p in forecourt)]
     things += plan["things"] + roofs(plan, built)
+    barriers += [["pipe_rail", line] for line in plan.get("fences", [])]
     things.sort(key=lambda t: (t[2], t[1]))
     if b:
         buildings.append(dict(b))
@@ -2785,6 +2792,10 @@ def build_part():
     slabs = np.minimum(pavement, paved_paths(kinds["slabs"], roads, edges[:, :, 2]))
     things = plant(ground, taken, roads, rails, paths, driven, buildings, barriers, lights, zebras, village, np.dstack([edges, slabs]), gardens)
     roads += lay_ways(ground, edges, barriers, things, roads, kinds["dirt"])
+    if TOWN:  # The ways of the parks come after the planting too, so that nothing else moves.
+        roads = parks.without_old_ways(roads)
+        edges[..., 2] = edge_field([(g, ROADS[p["class"]][1] / 2) for g, p in roads if surface_of(p) == "dirt"] + parks.gravel())
+        slabs = np.minimum(pavement, paved_paths(kinds["slabs"] + parks.paving(), roads, edges[:, :, 2]))
     seen, fits, car = reachable(ground, taken, roads)
     start = tree = None
     animals, bays = [], []
@@ -2883,6 +2894,7 @@ def build_part():
         slabs = np.minimum(slabs, edge_field(open_taverna(ground, buildings, things)))
     if TOWN:
         furnish_town(buildings, things)
+        parks.build(things, barriers)
     if HOME:
         x0, y0, x1, y1 = firehouse.read()["bare"]
         edges[y0:y1, x0:x1, 1] = edge_field(firehouse.without_drive(kinds["asphalt"]))[y0:y1, x0:x1]
@@ -2899,7 +2911,10 @@ def build_part():
     report = {"buildings": len(placed), "without room": dropped, "parts": Counter(b["form"] for b in buildings),
               "things": Counter(t[0] for t in things), "barriers": Counter(b[0] for b in barriers), "zebras": len(zebras), "streets": len(names), "start": start, "signs on a street": lost,
               "rail bridges": world["railBridges"], "reachable by car": round(float(seen.sum() / fits.sum()), 4)}
-    return {"ground": ground, "taken": taken, "pavement": (pavement_of(roads), streets), "edges": edges, "slabs": slabs, "land": land_cover(rails, buildings), "world": world, "gardens": gardens, "seen": seen, "report": report}
+    land = land_cover(rails, buildings)
+    if TOWN:
+        parks.cover(land, LAND)
+    return {"ground": ground, "taken": taken, "pavement": (pavement_of(roads), streets), "edges": edges, "slabs": slabs, "land": land, "world": world, "gardens": gardens, "seen": seen, "report": report}
 
 
 def build_beyond(area):
@@ -2962,6 +2977,8 @@ def assemble(home, beyond, downtown):
     world["shuttle"], switches = shuttle(*world["rails"][:2])
     world["rails"] += switches
     gravel(whole["land"])
+    world["underpasses"] = [underpass()]
+    world["beds"] = parks.beds()
     oldtown.yard(world["things"], whole["land"], LAND, world["west"])
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()

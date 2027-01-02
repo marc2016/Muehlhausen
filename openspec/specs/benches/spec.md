@@ -61,3 +61,12 @@ A bench MAY stand from north to south along its street. Whoever sits on it SHALL
 
 - **WHEN** a player sits down on the bench on the Mühlhauser Berg
 - **THEN** the character sits on it in profile and looks over the street to the west
+
+### Requirement: Benches that face the east
+
+A bench that stands from north to south MAY face the west or the east. Whoever sits on it SHALL look to that side, also while reading or sleeping, and SHALL get up towards it.
+
+#### Scenario: Sit face to face
+
+- **WHEN** two players sit on benches on both sides of a flower bed
+- **THEN** they look at each other

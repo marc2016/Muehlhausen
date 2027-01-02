@@ -117,6 +117,7 @@ import { STOWED, stowed, stowedAt } from './stowed'
 import {
   canopy,
   CANOPY_LIGHTS,
+  nameplate,
   platformAt,
   platformRoof,
   STATION,
@@ -124,6 +125,7 @@ import {
   stationHouse,
   stationSign,
 } from './station'
+import { inside, lampsOf, stairs, type Underpass, wallsOf } from './underpass'
 import { Marked } from './marked'
 import {
   type Notice,
@@ -136,6 +138,7 @@ import { fineSign, fineSigns } from './finesigns'
 import { type Lit, litAt, same } from './lights'
 import { SIGNS } from './signs'
 import { CHANGING_LIGHTS, changingRooms, clubFront, MAST } from './sports'
+import { FLOW, FLOWS, fountain } from './fountain'
 import { BEAT, BEATS, spring, UP } from './springs'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 import { YARD } from './yards'
@@ -375,6 +378,8 @@ export interface World {
   /** The ways from Hamm to the east end of the main line, and from there to Hamm. */
   through?: Point[][]
   railBridges: RailBridge[]
+  /** Tunnels to platforms, each below one of these bridges. */
+  underpasses?: Underpass[]
   /** The way of the train between Unna and Mühlhausen, there and back. It turns round at both ends. */
   shuttle?: Point[][]
   /** The middle of its track from end to end, its side of it and its depth. */
@@ -417,6 +422,8 @@ export interface World {
   /** White lines: from, to, half the width, and the length of a dash or 0. */
   marks?: [number, number, number, number, number, number][]
   streets: Record<string, Point[][]>
+  /** Flower beds in parks: a line in metres and half of their width. */
+  beds?: [ax: number, ay: number, bx: number, by: number, r: number][]
   /** Streets that are driven only from their first point to their last. */
   oneWays?: Point[][]
   /** Buildings with a name, such as the fire station; the point is below their front. */
@@ -490,6 +497,8 @@ const THIN = new Set([
  * for obstacles only every seven units or so.
  */
 const POST = { half: 3.3, up: 5, down: 2.1 }
+/** Their water moves. */
+const FLOWING = new Set(['spring', 'plaza_fountain'])
 /** So much of the water the northern bank hides, in units. */
 const BANK = 3.5
 /** So far beside a footbridge one does not fall into the water yet, in units. */
@@ -688,6 +697,8 @@ export class GameMap {
   /** Street lamps that flicker, by their place in units. */
   broken: ReadonlySet<string> = new Set()
   private until = Infinity
+  /** The tunnel to the platforms in which the player is, as they see into it. */
+  lifted: Underpass | null = null
   /** The railway bridges that are drawn already, by their number. */
   private readonly decks = new Set<number>()
   private lanes?: Map<number, Lane[]>
@@ -968,7 +979,9 @@ export class GameMap {
             )
           // A square metre on both sides would close a narrow bridge.
           if (
-            ['handrail', 'parapet', 'culvert', 'pencils'].includes(kind) ||
+            ['handrail', 'pipe_rail', 'parapet', 'culvert', 'pencils'].includes(
+              kind,
+            ) ||
             kind in FENCES
           )
             this.addRail([x, y, x + dx, y + dy])
@@ -978,6 +991,8 @@ export class GameMap {
             )
         }
       }
+    for (const tunnel of world.underpasses ?? [])
+      for (const wall of wallsOf(tunnel)) this.addRail(wall)
     const hedges = world.barriers
       .filter(([kind, l]) => kind === 'hedge' && l.length > 1)
       .map(([, l]) => cut(l))
@@ -1013,7 +1028,7 @@ export class GameMap {
       't' in o &&
       (['traffic_light', 'christmas_tree', 'spruce'].includes(o.t[0]) ||
         DECORATIONS[o.t[0]]?.turns ||
-        o.t[0] === 'spring' ||
+        FLOWING.has(o.t[0]) ||
         FLASHING.has(o.t[0]))
     )
       this.changing.push(o)
@@ -2607,6 +2622,58 @@ export class GameMap {
     return null
   }
 
+  /** A tunnel to platforms: the lid with the tracks on it, what is below it, and its steps. */
+  private underpass(tunnel: Underpass): Item[] {
+    const [x0, y0, x1, y1] = tunnel.box.map((n) => n * M),
+      [w, h] = [x1 - x0, y1 - y0],
+      // A wall with the name on it, and below it the dark way in
+      FRONT = 16,
+      MOUTH = 18,
+      WING = 12,
+      [c, g] = mk(w, h + WING + 1),
+      segs = this.near(this.world.rails, x0, y0, w, h, 60),
+      top = h - FRONT - MOUTH
+    for (let i = 0; i < w; i += 0.5) {
+      for (let j = 0; j < top; j += 0.5) {
+        const [d, t] = GameMap.along(segs, x0 + i, y0 + j),
+          k = hash(x0 + i, (y0 + j) * 2, 32)
+        R(
+          g,
+          i,
+          j,
+          0.5,
+          0.5,
+          GameMap.rail(d, t) ||
+            (k < 0.25 ? '#877e74' : k < 0.5 ? '#b5ac9f' : '#a39a8e'),
+        )
+      }
+      const side = Math.min(i, w - 0.5 - i),
+        down = side < 10 ? FRONT + MOUTH + Math.min(WING, side * 1.2) : FRONT
+      for (let m = 0; m < down; m += 0.5)
+        R(g, i, top + m, 0.5, 0.5, concrete(x0 + i, m, FRONT))
+      // The further in, the darker it is.
+      for (let m = down; m < FRONT + MOUTH; m += 0.5) {
+        const dark = 0.9 - ((m - FRONT) / MOUTH) * 0.6
+        R(g, i, top + m, 0.5, 0.5, `rgba(30,30,38,${dark.toFixed(2)})`)
+      }
+      R(g, i, top, 0.5, 2, this.season === 'winter' ? '#ffffff' : '#d3d2cb')
+      R(g, i, top - 0.5, 0.5, 0.5, '#2f2c2a')
+      R(g, i, top + down, 0.5, 0.5, '#2f2c2a')
+    }
+    nameplate(g, w / 2, top + 3, tunnel.name)
+    return [
+      { id: tunnel, c, x: x0, y: y0, base: 1e6 },
+      { id: {}, c: inside(tunnel), x: x0, y: y0, base: -0.25 },
+      ...tunnel.steps.map((s) => ({
+        id: {},
+        c: stairs(tunnel, s),
+        x: x1,
+        y: s[1] * M,
+        base: -0.25,
+      })),
+    ]
+  }
+
   /* The railway bridge, drawn above cars and people */
   bridge(near: number, reach: number) {
     const out: Item[] = []
@@ -2615,6 +2682,14 @@ export class GameMap {
       if (this.decks.has(n) || near < a * M - reach || near > b * M + reach)
         continue
       this.decks.add(n)
+      const tunnel = (this.world.underpasses ?? []).find(
+        ({ box }) =>
+          box[0] < b && box[2] > a && box[1] < south! && box[3] > north!,
+      )
+      if (tunnel) {
+        out.push(...this.underpass(tunnel))
+        continue
+      }
       const lines = north === undefined ? this.through : this.world.rails,
         x0 = a * M,
         // Its eastern wall stands beyond the pavement.
@@ -2836,6 +2911,8 @@ export class GameMap {
   /** The lights in this part of the map; those of the windows only up close. */
   lamps(x: number, y: number, w: number, h: number, windows = false): Lamp[] {
     const out: Lamp[] = []
+    for (const at of this.lifted ? lampsOf(this.lifted) : [])
+      out.push({ ...at, size: 90, strength: 0.9 })
     for (const o of this.between(y, y + h))
       if ('b' in o) {
         const { b, i } = o,
@@ -3341,6 +3418,11 @@ export class GameMap {
         spring(this.season, away, beat),
       )
     }
+    if (kind === 'plaza_fountain') {
+      const beat =
+        this.coarse > 1 ? 0 : Math.floor(performance.now() / FLOW) % FLOWS
+      return this.sprite(kind + beat, () => fountain(this.season, beat))
+    }
     if (YARD[kind]) return this.sprite(kind, () => YARD[kind].draw(this.season))
     const placed = SITE[kind] ?? SHORE[kind]
     if (placed) return this.sprite(kind, () => placed(this.season))
@@ -3384,8 +3466,12 @@ export class GameMap {
         return dress ? dress(c) : { c, dx: 6 }
       })
     }
-    if (kind === 'bench' && more === 'west')
-      return this.sprite('bench_west', () => ({ c: turnedBench(sn), dx: 5 }))
+    if (isTurned([kind, x, y, more]))
+      return this.sprite(`bench_${more}`, () => {
+        const c = turnedBench(sn, more === 'east')
+        // The middle of the seat is over the place, and the back beside it.
+        return { c, dx: more === 'east' ? c.w - 5 : 5 }
+      })
     return this.sprite(kind, () => {
       if (kind === 'bench') {
         const [c, g] = mk(30, 16)
@@ -3535,7 +3621,7 @@ export class GameMap {
       kind === 'traffic_light' ||
       kind === 'christmas_tree' ||
       !!DECORATIONS[kind]?.turns ||
-      kind === 'spring' ||
+      FLOWING.has(kind) ||
       FLASHING.has(kind) ||
       (kind === 'spruce' && this.advent && this.inGarden(x, y))
     )

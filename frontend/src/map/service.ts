@@ -17,6 +17,7 @@ import type { View } from './life'
 import type { GameMap, Item } from './map'
 import { CLEAR, type Closing, open, Round, type Spot } from './rounds'
 import { type Part, reach, sidestep } from './trains'
+import { seenAt } from '../vehicles/squash'
 
 /** So many vehicles share the round. */
 export const VEHICLES = 4
@@ -491,10 +492,13 @@ export class Service {
   /** A place on its picture, which does not have every direction. */
   private onPicture(v: Vehicle, along: number, across = 0) {
     const angle = shownAngle(headingOf(v.spot)),
-      c = Math.cos(angle),
-      s = Math.sin(angle),
       [x, y] = this.place(v, 0)
-    return [x + c * along - s * across, y + s * along + c * across] as const
+    return seenAt(
+      { x, y, angle, speed: 0 },
+      v.shape.models[0].length,
+      along,
+      across,
+    )
   }
 
   /** The yellow lights that shine at this moment, in units. */
@@ -510,7 +514,7 @@ export class Service {
   lamps(): Lamp[] {
     return this.working.flatMap((v) => {
       const [x, y] = this.onPicture(v, v.shape.front - 14),
-        [a, b] = this.place(v, 0)
+        [a, b] = this.onPicture(v, 0)
       return [
         {
           x,
@@ -553,12 +557,18 @@ export class Service {
         p = this.keep(`${i % shapes.length},${heading},${frame}`, () =>
           paint(shape.models[frame], heading, tones),
         )
-      items.push({ id: v.id, c: p.canvas, x: x - p.dx, y: y - p.dy, base: y })
+      items.push({
+        id: v.id,
+        c: p.canvas,
+        x: x - p.dx,
+        y: y - p.dy,
+        base: y + p.lead!,
+      })
       if (spot.speed < 8 || shape.disc === undefined) return
       items.push(
         ...spray(
           v,
-          (along, across) => this.place(v, along, across),
+          (along, across) => this.onPicture(v, along, across),
           shape.disc,
           busy ? shape.front : null,
           this.time,

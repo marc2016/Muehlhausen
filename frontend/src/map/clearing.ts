@@ -3,6 +3,7 @@ import type { Fleet } from '../vehicles/fleet'
 import { type Kind, KINDS } from '../vehicles/kinds'
 import type { Vehicle } from '../vehicles/parked'
 import { CHUNK, type Item } from './map'
+import { seenAt } from '../vehicles/squash'
 import { spray } from './service'
 
 /** For so many seconds a cleared place is remembered; then all is white again. */
@@ -106,7 +107,7 @@ export class Clearing {
       const { blade, disc } = (KINDS[v.kind] as Kind).snow!
       return spray(
         old,
-        (along, across) => place(v, along, across),
+        (along, across) => seenAt(v, v.size.length, along, across),
         disc,
         busy ? blade + 4 : null,
         this.now,
@@ -119,7 +120,7 @@ export class Clearing {
     const side = Math.floor(this.now / FLASH) % 2 ? 5.5 : -5.5
     return [...this.before.keys()].map((v) => {
       const [along, high] = (KINDS[v.kind] as Kind).amber!,
-        [x, y] = place(v, along, side)
+        [x, y] = seenAt(v, v.size.length, along, side)
       return [x, y - high]
     })
   }

@@ -248,6 +248,10 @@ function board(g: Ctx, x: number, y: number, name: string) {
   label(g, name, x + w / 2, y + 6.5, 7, '#2b2e38')
 }
 
+/** A board with a name on a wall, around `x`. */
+export const nameplate = (g: Ctx, x: number, y: number, name: string) =>
+  board(g, x - wideOf(name) / 2, y, name)
+
 /** How wide the canopy is, and how high its edge hangs. */
 const CANOPY = 176
 const EDGE = 43

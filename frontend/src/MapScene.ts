@@ -195,6 +195,7 @@ import { Fallen, StreetSnow } from './map/streetsnow'
 import { type Shared, TextureStore } from './map/textures'
 import { type Departure, type Seat, Trains } from './map/trains'
 import { Highway } from './vehicles/highway'
+import { isBelow, LIFTED, type Underpass } from './map/underpass'
 import { Undergrowth } from './map/undergrowth'
 import { Glide } from './map/glide'
 import {
@@ -700,6 +701,8 @@ export class MapScene extends Scene {
   /** The foam behind boats. */
   private readonly wakes = new Wakes()
   private foam!: GameObjects.Graphics
+  /** What lies on the tunnels to the platforms. */
+  private lids: { tunnel: Underpass; image: GameObjects.Image }[] = []
   private flakes!: GameObjects.Graphics
   /** The far and the near drops of the rain, each one picture that repeats. */
   private showers: GameObjects.TileSprite[] = []
@@ -749,6 +752,7 @@ export class MapScene extends Scene {
       )
       return
     }
+    this.lids = []
     this.moment = this.clock.moment()
     this.meant = this.forecast()
     this.weather = { ...this.meant }
@@ -5335,7 +5339,8 @@ export class MapScene extends Scene {
     const seat = seatAt(this.map.seats, man.x, man.y),
       sitting = !!seat,
       rest = seat && this.restOf(seat, man),
-      rested = rest && resting(look, rest.pose, rest.t, bookAt(seat), seat.left)
+      rested =
+        rest && resting(look, rest.pose, rest.t, bookAt(seat), seat.looks)
     if (rested) return rested
     const playing = seat && this.playground.seatAt(man),
       now = performance.now()
@@ -5343,7 +5348,7 @@ export class MapScene extends Scene {
       return pose(look, 3, Math.floor(now / 150) % 4)
     if (playing?.ride === 'tower') return pose(look, 0, 0)
     const f = jumping(man) ? 1 : Math.floor(man.step) % 4,
-      plain = pose(look, man.side, f, sitting, seat?.left),
+      plain = pose(look, man.side, f, sitting, seat?.looks),
       device = sitting ? undefined : heldOf(gear?.held)
     if (!device) return plain
     // The torch in hand is on when its light is.
@@ -6113,7 +6118,19 @@ export class MapScene extends Scene {
   private showBridges() {
     const { centerX, width } = this.cameras.main.worldView
     for (const x of [this.man.x, centerX])
-      for (const d of this.map.bridge(x, width + 200 * M)) this.showItem(d)
+      for (const d of this.map.bridge(x, width + 200 * M)) {
+        const { image } = this.showItem(d),
+          tunnel = this.map.world.underpasses?.find((t) => t === d.id)
+        if (tunnel) this.lids.push({ tunnel, image })
+      }
+    // Whoever walks below sees the tunnel instead of what lies on it.
+    this.map.lifted = null
+    for (const { tunnel, image } of this.lids) {
+      const below = isBelow(tunnel, this.man.x, this.man.y),
+        to = below ? LIFTED : 1
+      if (below) this.map.lifted = tunnel
+      image.setAlpha(image.alpha + (to - image.alpha) * 0.2)
+    }
   }
 
   private showItem(item: Item) {
