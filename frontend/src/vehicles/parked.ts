@@ -95,7 +95,7 @@ const SERVICES: [KindName, number, number, number][] = [
  * front of the gates of the ambulance station.
  */
 const STATIONS: [KindName, number, number][] = [
-  ['police', -2841.6, 1211],
+  ['police', -2841.6, 1208.5],
   ['policeVan', -2841.6, 1219.5],
   ['ambulance', -1315.9, 1811.5],
   ['ambulance', -1304.7, 1811.5],

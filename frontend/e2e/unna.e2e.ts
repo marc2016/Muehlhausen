@@ -43,7 +43,7 @@ test('the railway runs over the Kantstraße', async ({ page }) => {
 })
 
 for (const [name, x, y, kind] of [
-  ['police', -2838.5, 1211, 'Hund|Musik|Geldbörse'],
+  ['police', -2838.5, 1208.5, 'Hund|Musik|Geldbörse'],
   ['ambulance', -1301, 1811, 'Fuß|schwindelig|Wespe|Arm'],
 ] as const)
   test(`a job begins at the ${name} station`, async ({ page }) => {
