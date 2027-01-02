@@ -22,12 +22,10 @@ import { own } from './avatar/own'
 import {
   direction,
   held,
-  needsPedals,
   moves,
   type Keys,
   tankKeys,
   walkKeys,
-  wheelOf,
 } from './controls'
 import { meter } from './debug/meter'
 import { createDebug, type Debug } from './debug/panel'
@@ -72,6 +70,9 @@ import { ballItems } from './football/look'
 import { Shoals } from './map/fish'
 import type { Dive } from './DiveScene'
 import { Hideout } from './dive/hideout'
+import type { Trial, TrackScene } from './TrackScene'
+import { trackPart } from './track/admin'
+import { Hatch } from './track/hatch'
 import type { Home, House, HouseScene, Visit } from './HouseScene'
 import { createJobButton } from './jobs/button'
 import { farming } from './jobs/farming'
@@ -219,13 +220,12 @@ import { Connection } from './online/connection'
 import { type NameAt, Names } from './online/names'
 import { createFriends, type FriendsPanel } from './friends/panel'
 import { type Guest, Others } from './online/others'
-import { pedals, roll } from './pad/pedals'
+import { pedalled, steer } from './pad/steer'
 import { Guide } from './vehicles/guide'
-import { drivingAid, touchWheel } from './vehicles/handling'
+import { drivingAid } from './vehicles/handling'
 import { Play } from './play/play'
 import { rocketsOf, useRocket } from './play/rockets'
-import { Ears, footOf, HORNS, type Runner } from './sound/ears'
-import type { Effect } from './sound/effects'
+import { Ears, footOf, type Runner } from './sound/ears'
 import { atKita, KitaGarden } from './school/kita'
 import { atSchool, SchoolYard } from './school/yard'
 import { news as schoolNews, nowAt, shut } from './school/times'
@@ -259,6 +259,7 @@ import { createTodoPanel, type TodoPanel } from './todo/panel'
 import { bottleTasks, Chores, partyTasks } from './todo/chores'
 import { Todo } from './todo/todo'
 import type { Drive } from './vehicles/drive'
+import { controlsOf, COUPLING, verbFor } from './vehicles/buttons'
 import { Fleet, isWalked } from './vehicles/fleet'
 import { ChristmasEve } from './christmas/eve'
 import { presentSpots, sleighPlace } from './christmas/places'
@@ -390,37 +391,8 @@ const minutes = (seconds: number) => {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
 }
 
-/** What the button for a machine says. */
-const LEVER = {
-  tip: 'Kippen',
-  settle: 'Absenken',
-  lower: 'Senken',
-  raise: 'Anheben',
-  unfold: 'Ausklappen',
-  fold: 'Einklappen',
-  on: 'Einschalten',
-  off: 'Ausschalten',
-}
-
-/** What the button of a helicopter says. */
-const FLIGHT = { start: 'Abheben', land: 'Landen', full: 'Kein Platz' }
 const SIREN = '. L: Blaulicht. H: Martinshorn'
 const NEIGH = '. H: wiehern'
-
-/** What the button for a trailer or for the bed of a tow truck says. */
-const COUPLING = {
-  hitch: 'Anhängen',
-  unhitch: 'Abhängen',
-  load: 'Aufladen',
-  unload: 'Abladen',
-}
-
-/** What the button for the horn says where it is not a horn. */
-const HORN_LABELS: Partial<Record<Effect, string>> = {
-  bell: 'Klingeln',
-  siren: 'Martinshorn',
-  neigh: 'Wiehern',
-}
 
 /** The village: the player walks through the map by keyboard or touch. */
 export class MapScene extends Scene {
@@ -720,6 +692,9 @@ export class MapScene extends Scene {
   private poems!: Poems
   private hideout!: Hideout
   private readonly hideoutShown = new Map<object, Shown>()
+  /** The secret way to the test ground. */
+  private readonly hatch = new Hatch()
+  private readonly hatchShown = new Map<object, Shown>()
   private patch!: Patch
   private readonly patchShown = new Map<object, Shown>()
   /** What flows from a harvester into a trailer. */
@@ -1257,7 +1232,7 @@ export class MapScene extends Scene {
     this.input.keyboard!.on('keydown', this.doKey, this)
     this.input.keyboard!.on('keydown', this.zoomKey, this)
     this.input.on('wheel', this.zoomWheel, this)
-    this.hud = createHud(this.help(), (by) => this.zoom(by), {
+    this.hud = createHud(this.help(), (by) => this.zoomAny(by), {
       to: () => this.navigation.goal?.name ?? null,
       start: (name, spot, id) =>
         this.navigation.start(
@@ -1589,6 +1564,12 @@ export class MapScene extends Scene {
         ? this.hideout.items(this.view, time / 1000, wintry(this.moment.season))
         : [],
       this.hideoutShown,
+    )
+    this.drawMoving(
+      this.coarse < TINY
+        ? this.hatch.items(this.view, this.moment.season === 'winter')
+        : [],
+      this.hatchShown,
     )
     this.drawMarks()
     this.drawToys(time / 1000)
@@ -2499,6 +2480,7 @@ export class MapScene extends Scene {
       // Without an account there is no server to manage.
       ...(session.account ? [areaPart, giftPart] : []),
       lookPart(() => this.beginLook()),
+      trackPart(() => this.test()),
       this.coordinates.part,
       weatherPart(this.clock, () => {
         this.nextLook = 0
@@ -3158,37 +3140,15 @@ export class MapScene extends Scene {
     // The street leads whoever steers roughly along it.
     if (aid && (x || y) && fleet.road(driven.x, driven.y))
       [x, y] = this.guide.along(driven.x, driven.y, x, y)
-    if (driven.kind === 'sled' && held.brake)
-      fleet.drive(0, 0, seconds, { gas: -1, turn: 0 })
-    else if (steers) fleet.drive(steers.x, steers.y, seconds)
-    else if (this.pedalled && touchWheel())
-      // As with a wheel: left and right of the driver, whatever the view shows.
-      fleet.drive(
-        0,
-        0,
-        seconds,
-        { gas: held.gas ? 1 : held.brake ? -1 : 0, turn: held.x },
-        feel,
-      )
-    else if (this.pedalled && !held.gas && !held.brake)
-      fleet.drive(0, 0, seconds, roll(driven, x, y), feel)
-    else
-      fleet.drive(
-        ...pedals(driven, light, x, y, held.gas, held.brake),
-        seconds,
-        // Without a direction the keys are needed for something else.
-        x || y ? wheelOf(this.keys) : undefined,
-        feel,
-      )
+    if (steers) fleet.drive(steers.x, steers.y, seconds)
+    else steer(fleet, this.keys, x, y, seconds, feel)
     if (fleet.leave(man)) this.hud!.help(this.help())
     else ({ x: man.x, y: man.y } = fleet.driven)
   }
 
   /** Does the player need gas and brake now, because the joystick only steers? */
   private get pedalled() {
-    const { driven } = this.fleet
-    if (!driven || (driven.size as Drive).light) return false
-    return !(KINDS[driven.kind] as Kind).flies && needsPedals(this.keys)
+    return pedalled(this.fleet, this.keys)
   }
 
   /** Walks, or swims in the lake. */
@@ -3288,44 +3248,14 @@ export class MapScene extends Scene {
         button: 'A',
         run: () => this.liveIn(true),
       })
-    const { lever } = fleet
-    if (lever)
-      list.push({
-        label: LEVER[lever],
-        key: 'G',
-        button: 'A',
-        run: () => this.lever(),
-      })
-    const horn = fleet.driven && HORNS[fleet.driven.kind]
-    if (horn)
-      list.push({
-        label: HORN_LABELS[horn] ?? 'Hupen',
-        key: 'H',
-        button: 'L2',
-        run: () => this.horn(),
-      })
-    if (fleet.canFlash)
-      list.push({
-        key: 'L',
-        label: fleet.driven!.blue ? 'Blaulicht aus' : 'Blaulicht an',
-        button: 'A',
-        run: () => fleet.flash(),
-      })
     const { flight } = fleet
-    if (flight)
-      list.push({
-        label: FLIGHT[flight],
-        key: ' ',
-        button: 'A',
-        run: () => this.jump(),
-      })
-    if (fleet.canJump)
-      list.push({
-        label: 'Springen',
-        key: ' ',
-        button: 'A',
-        run: () => fleet.jump(),
-      })
+    list.push(
+      ...controlsOf(fleet, {
+        lever: () => this.lever(),
+        horn: () => this.horn(),
+        jump: () => this.jump(),
+      }),
+    )
     if (!fleet.ridden && this.play.asking)
       for (const yes of [true, false])
         list.push({
@@ -3354,6 +3284,12 @@ export class MapScene extends Scene {
       })
     const { driven } = fleet,
       boat = !!driven && groupOf(driven.kind) === 'boat'
+    if (this.handsFree && this.hatch.near(man))
+      list.push({
+        label: 'Luke öffnen',
+        button: free(),
+        run: () => this.test(),
+      })
     if (!fleet.ridden || boat)
       for (const deed of this.hideout.deeds(
         man,
@@ -4016,22 +3952,12 @@ export class MapScene extends Scene {
   }
 
   private verb() {
-    const { fleet, man } = this,
-      driven = fleet.ridden,
-      { regular } = this,
-      vehicle = (driven ??
+    const { fleet, man, regular } = this
+    return verbFor(
+      fleet,
+      (fleet.ridden ??
         (regular ? fleet.regulars.get(regular.name) : fleet.near(man)))!,
-      { kind } = vehicle
-    const pushed = isWalked(vehicle)
-    if (!driven && fleet.joinable(vehicle))
-      return pushed ? 'Hineinsetzen' : 'Mitfahren'
-    if (pushed && (!driven || fleet.driven))
-      return driven ? 'Loslassen' : 'Schieben'
-    if (driven && (kind === 'skates' || kind === 'iceskates'))
-      return 'Ausziehen'
-    const { open, team } = KINDS[kind] as Kind
-    if (open || team) return driven ? 'Absteigen' : 'Aufsteigen'
-    return driven ? 'Aussteigen' : 'Einsteigen'
+    )
   }
 
   /** Out on the lake there is nothing to step on. */
@@ -5027,20 +4953,48 @@ export class MapScene extends Scene {
         ;(this.play.game.dive ??= []).push(n)
         return this.play.worked('dive')
       },
-      goOn: () => {
-        this.play.sync()
-        // The others do not see the player, who is not in the water any more.
-        if (!driven)
-          this.online?.send({
-            x: this.man.x,
-            y: this.man.y,
-            side: 0,
-            horses: this.horses.news,
-            inside: { x: 0, y: 0 },
-          })
-      },
+      goOn: () => this.goOn(!!driven),
     }
     this.scene.launch('dive', visit)
+    this.scene.sleep()
+  }
+
+  /** The player is somewhere else, where the others do not see them. */
+  private goOn(driving: boolean) {
+    this.play.sync()
+    if (!driving)
+      this.online?.send({
+        x: this.man.x,
+        y: this.man.y,
+        side: 0,
+        horses: this.horses.news,
+        inside: { x: 0, y: 0 },
+      })
+  }
+
+  /** Goes to the test ground while the map sleeps; the way back leads here. */
+  private test() {
+    const { fleet } = this,
+      { driven } = fleet
+    if (this.scene.isActive('track')) return
+    if (this.trip || (fleet.ridden && !driven))
+      return this.play.say('Steig erst aus, dann geht es zum Testgelände.')
+    this.endLook()
+    this.leaveHouse()
+    if (driven) driven.speed = 0
+    this.beforeSleep()
+    this.tellOthers(true)
+    sound.effect('door')
+    const trial: Trial = {
+      offer: (list, driving) => this.hud!.actions(list, driving),
+      press: (event) => this.hud!.press(event),
+      help: (text) => this.hud!.help(text),
+      hideHelp: () => this.hud!.hideHelp(),
+      say: (text) => this.play.say(text),
+      zoom: (nearer, further) => this.hud!.zoom(nearer, further),
+      goOn: () => this.goOn(!!driven),
+    }
+    this.scene.launch('track', trial)
     this.scene.sleep()
   }
 
@@ -5172,6 +5126,8 @@ export class MapScene extends Scene {
 
   /** Back in front of the door the player went in through. */
   private comeOut() {
+    // The test ground has steps of its own.
+    this.zoom(0)
     // Keys released inside the house would still count as held down.
     this.input.keyboard?.resetKeys()
     this.camping.close()
@@ -5216,6 +5172,13 @@ export class MapScene extends Scene {
     const { width, height } = this.scale
     this.steps = zooms(width, height, pixelRatio())
     this.zoom(0)
+  }
+
+  /** The buttons are for what is seen now: the village or the test ground. */
+  private zoomAny(by: number) {
+    if (this.scene.isActive('track'))
+      (this.scene.get('track') as TrackScene).zoom(by)
+    else this.zoom(by)
   }
 
   /** Goes so many steps out, or in if negative. */
@@ -5996,7 +5959,7 @@ export class MapScene extends Scene {
   }
 
   private leaveHouse() {
-    for (const inside of ['house', 'dive'])
+    for (const inside of ['house', 'dive', 'track'])
       if (this.scene.isActive(inside)) {
         this.scene.stop(inside)
         this.scene.wake()
@@ -6047,9 +6010,11 @@ export class MapScene extends Scene {
       street:
         (this.scene.isActive('dive')
           ? 'Im U-Boot, '
-          : this.scene.isSleeping()
-            ? 'Im Haus, '
-            : '') + this.map.called(x, y),
+          : this.scene.isActive('track')
+            ? 'Auf dem Testgelände, '
+            : this.scene.isSleeping()
+              ? 'Im Haus, '
+              : '') + this.map.called(x, y),
       facing: '',
     }
   }
@@ -6178,6 +6143,7 @@ export class MapScene extends Scene {
     this.brewing.close()
     this.campShown.clear()
     this.patchShown.clear()
+    this.hatchShown.clear()
     this.snores.clear()
     this.jobShown.clear()
     this.jobButton?.remove()

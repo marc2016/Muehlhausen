@@ -4857,6 +4857,36 @@ body:has(.phone) .play .news {
   }
 }
 
+/* The test ground with all vehicles: what belongs to the village makes room. */
+.on-track .hud-place:not(.track-state),
+.on-track .hud-map,
+.on-track .hud-hunger,
+.on-track .hud-credit,
+.on-track .play-way {
+  display: none;
+}
+
+.track-state {
+  display: grid;
+  gap: 6px;
+}
+
+.hud .track-list {
+  min-height: 40px;
+  padding: 6px 10px;
+}
+
+.track-rows h2 {
+  margin: 16px 0 8px;
+  font-size: 10px;
+}
+
+.track-rows div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 /* Held sideways the help has its place beside what shows the depth. */
 @media (max-height: 480px) and (orientation: landscape) {
   .diving .hud-help,
