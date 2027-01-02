@@ -12,12 +12,7 @@ export function shapes(name: KindName): Model[] {
     { team } = kind,
     found = new Set<Model>(),
     add = (model?: Model) => {
-      if (!model || found.has(model)) return
-      found.add(model)
-      for (const one of [model.figure, model.guest]) {
-        add(one?.model)
-        add(one?.child)
-      }
+      if (model) found.add(model)
     }
   add(kind.empty)
   kind.driven.forEach(add)

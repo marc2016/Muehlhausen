@@ -1037,3 +1037,19 @@ test('a tractor pulls the large horse trailer', () => {
   fleet.couple()
   expect(tractor.tows).toBe(van)
 })
+
+test('a long vehicle that points down is in the way where it is seen', () => {
+  const fleet = meadow(),
+    [bus] = fleet.vehicles,
+    { x, y } = bus
+  Object.assign(bus, { angle: Math.PI / 2, size: KINDS.bus.size })
+  const end = bus.size.length / 2
+  // Its front is where it is; its rear is drawn much further down.
+  expect(fleet.afoot.blocked(x, y + end - 14)).toBe(true)
+  expect(fleet.afoot.blocked(x, y - end + 10)).toBe(false)
+  // Villagers leave it its real room.
+  expect(fleet.blocked(x, y - end + 10)).toBe(true)
+  Object.assign(bus, { angle: 0 })
+  for (const side of [-1, 1])
+    expect(fleet.afoot.blocked(x + side * (end - 5), y)).toBe(true)
+})
