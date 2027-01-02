@@ -138,6 +138,7 @@ import {
 import { fineSign, fineSigns } from './finesigns'
 import { type Lit, litAt, same } from './lights'
 import { SIGNS } from './signs'
+import { type Tunnel, tunnelsOf } from './tunnel'
 import { CHANGING_LIGHTS, changingRooms, clubFront, MAST } from './sports'
 import { FLOW, FLOWS, fountain } from './fountain'
 import { BEAT, BEATS, spring, UP } from './springs'
@@ -536,8 +537,14 @@ export interface World {
   beds?: [ax: number, ay: number, bx: number, by: number, r: number][]
   /** Streets that are driven only from their first point to their last. */
   oneWays?: Point[][]
+  /** The pieces of large streets with three lanes, all in the same direction. */
+  threeLanes?: Point[][]
+  /** Streets below the ground: the line from the entrance to the exit, half the width, and
+   * how far from its ends nobody can walk above it, in metres. */
+  tunnels?: { name: string; line: Point[]; half: number; lid: number }[]
   /** Buildings with a name, such as the fire station; the point is below their front. */
   places: { name: string; x: number; y: number }[]
+  /** The sixth number is 1 where it belongs to traffic lights and has no stripes. */
   zebras: number[][]
   lights: number[][]
   drains: number[][]
@@ -605,6 +612,7 @@ const THIN = new Set([
   'hydrant_sign',
   'traffic_light',
   'delineator',
+  'bollard',
   'wooden_pole',
   ...Object.keys(SIGNS),
   ...fineSigns,
@@ -620,6 +628,10 @@ const FLOWING = new Set(['spring', 'plaza_fountain'])
 const BANK = 3.5
 /** So far beside a footbridge one does not fall into the water yet, in units. */
 const DECK = 3
+/** So far from the middle the lines between three lanes are, in units. */
+const THIRD = 13.3
+/** So far in front of a tunnel it gets darker, in units. */
+const SHADE = 44
 
 function distanceTo([ax, ay, bx, by]: Rail, x: number, y: number) {
   const u = bx - ax,
@@ -1563,6 +1575,15 @@ export class GameMap {
       )
     const rails = this.near(this.world.rails, ox, oy, span, span, 30),
       main = this.near(this.world.mainRoads, ox, oy, span, span, 60),
+      three = this.near(this.world.threeLanes ?? [], ox, oy, span, span, 60),
+      mouths = this.tunnels.flatMap((t) =>
+        t.box.left < ox + span &&
+        t.box.right > ox &&
+        t.box.top < oy + span &&
+        t.box.bottom > oy
+          ? [t]
+          : [],
+      ),
       through = this.near(this.world.throughRoads, ox, oy, span, span, 60),
       edged = this.near(this.world.edged ?? [], ox, oy, span, span, 60),
       tarred = (this.world.tarred ?? [])
@@ -1616,7 +1637,10 @@ export class GameMap {
             Math.abs(z[1] * M - oy - span / 2) < span / 2 + m,
         ),
       zebras = close(this.world.zebras, 80),
-      lights = close(this.world.lights, 80),
+      lights = close(this.world.lights, 80).map(
+        ([a, b, u, v, wide]) =>
+          [a, b, u, v, wide, this.allOneWay(a * M, b * M)] as const,
+      ),
       drains = close(this.world.drains, 8),
       fields = this.world.pitches.filter(
         (f) =>
@@ -1721,7 +1745,8 @@ export class GameMap {
           : null,
       grown = rgb('#3f8a35'),
       petals = list(S.fl ?? ['#a583dc', '#e0701c', '#c85a78', '#ffc020']),
-      soil = list(['#604833', '#7a5f44', '#47341f'])
+      soil = list(['#604833', '#7a5f44', '#47341f']),
+      ivy = list(['#1f4a2c', '#2b5f35', '#3a7a40', '#5a9a4c'])
     for (let j = 0; j < N; j += gap)
       for (let i = 0; i < N; i += gap) {
         const x = ox + i / 2,
@@ -1733,6 +1758,7 @@ export class GameMap {
           fy = (j / 2 + TOP) / cell
         let k = null,
           light = 1,
+          dusk = 1,
           high = 0,
           swept = false
         I = (fy | 0) * NX + (fx | 0)
@@ -1777,10 +1803,24 @@ export class GameMap {
           else if (w < 3 && rd < 13)
             k = d < 10 ? rgb(h < 0.2 ? '#4a4038' : '#5b5048') : rgb('#76806a')
         }
+        // Ivy grows above both ends of a tunnel.
+        if (!k)
+          for (const t of mouths) {
+            const at = t.at(x, y)
+            if (!at || Math.abs(at.off) > t.half + 4) continue
+            const far = Math.min(at.along, t.long - at.along)
+            if (far < 0 || far > t.lid) continue
+            const leaf = hash(X >> 2, (Y + ((X >> 2) % 2) * 2) >> 2, 88),
+              vein = (X + Y) % 4 === 0
+            k = win
+              ? G[leaf < 0.3 ? 2 : vein ? 0 : 1]
+              : ivy[leaf < 0.2 ? 0 : leaf > 0.85 ? 3 : vein ? 1 : 2]
+          }
         if (!k && r < 0) {
           const [md, mt] = main.length ? GameMap.along(main, x, y) : [99, 0],
             [td, tt] = through.length ? GameMap.along(through, x, y) : [99, 0],
-            big = md < 48,
+            [hd, ht] = three.length ? GameMap.along(three, x, y) : [99, 0],
+            big = md < 48 || hd < 48,
             sides =
               !big && edged.length > 0 && GameMap.along(edged, x, y)[0] < 44
           // Asphalt with its grit, and a gutter of small stones along the kerb.
@@ -1796,25 +1836,40 @@ export class GameMap {
                   ? gutter[1]
                   : gutter[0]
           } else if (r > -1) k = as[3]
-          if ((big || sides) && r > -6 && r < -4.7 && h > 0.04) k = as[2]
+          // A third lane ends with its line, or that would go around the corner.
+          const beside = sides || md < 48 || hd < 42
+          if (beside && r > -6 && r < -4.7 && h > 0.04) k = as[2]
           if (
             (md < 1 || (td < 0.75 && !big && !sides)) &&
             (big ? mt : tt) % (big ? 72 : 48) < (big ? 40 : 24) &&
             h > 0.06
           )
             k = as[2]
-          for (const [a, b, u, v, wide] of zebras) {
+          // Two lines part three lanes.
+          if (Math.abs(hd - THIRD) < 1 && ht % 72 < 40 && h > 0.06) k = as[2]
+          for (const [a, b, u, v, wide, ford] of zebras) {
             const m = (x - a * M) * u + (y - b * M) * v,
               n = (y - b * M) * u - (x - a * M) * v
-            if (Math.abs(m) < 14 && Math.abs(n) < (wide * M) / 2 - 2)
+            // At traffic lights two broken lines show where to walk.
+            if (ford) {
+              if (Math.abs(m) >= 15 || Math.abs(n) >= (wide * M) / 2 - 1)
+                continue
+              const line = Math.abs(m) > 13 && ((n % 8) + 8) % 8 < 4
+              k = line && h > 0.05 ? as[2] : as[h < 0.1 ? 1 : 0]
+            } else if (Math.abs(m) < 14 && Math.abs(n) < (wide * M) / 2 - 2)
               k = ((n % 8) + 8) % 8 < 4 && h > 0.05 ? as[2] : as[0]
           }
           if (marked(x, y) && h > 0.06) k = as[2]
           // A line on the right-hand lane, where the traffic waits.
-          for (const [a, b, u, v, wide] of lights) {
+          for (const [a, b, u, v, wide, all] of lights) {
             const m = (x - a * M) * u + (y - b * M) * v,
               n = (y - b * M) * u - (x - a * M) * v
-            if (Math.abs(m) < 2 && n > 2 && n < (wide * M) / 2 - 3) k = as[2]
+            if (
+              Math.abs(m) < 2 &&
+              n > (all ? 3 - (wide * M) / 2 : 2) &&
+              n < (wide * M) / 2 - 3
+            )
+              k = as[2]
           }
           for (const [a, b, u, v] of drains) {
             const m = (x - a * M) * u + (y - b * M) * v,
@@ -1826,6 +1881,14 @@ export class GameMap {
                   : Math.floor(m * 2 + 60) % 3
                     ? [38, 38, 44]
                     : [116, 116, 124]
+          }
+          // It gets darker on the way into a tunnel.
+          for (const t of mouths) {
+            const at = t.at(x, y)
+            if (!at || Math.abs(at.off) > t.half + 2) continue
+            const far = at.along < 0 ? -at.along : at.along - t.long
+            if (far > -2 && far < SHADE)
+              dusk *= 0.16 + 0.84 * Math.max(0, far / SHADE) ** 0.7
           }
           // What else lies on the street in winter is in streetsnow.ts.
           if (win && r > -5 && noise(x, y, 16, 51) > 0.45 + Math.abs(r) / 12)
@@ -2218,6 +2281,7 @@ export class GameMap {
         const o = ((j / gap) * n + i / gap) * 4,
           pale = Math.max(0, Math.min(1, high / 45))
         // Shade is a little blue.
+        light *= dusk
         D[o] = k[0] * light * (1 + pale * 0.16)
         D[o + 1] = k[1] * light * (1 + pale * 0.03)
         D[o + 2] = k[2] * (light < 1 ? light * 0.7 + 0.3 : light)
@@ -2457,6 +2521,7 @@ export class GameMap {
             'street_lamp',
             'waste_basket',
             'delineator',
+            'bollard',
             'hydrant_sign',
             'street_sign',
             'direction_sign',
@@ -3962,6 +4027,15 @@ export class GameMap {
   readonly forSwimmers: GameMap = Object.create(this, {
     blocked: { value: (x: number, y: number) => this.blocked(x, y, true) },
   }) as GameMap
+  /** Do all lanes of the street here lead the same way? */
+  private allOneWay(x: number, y: number) {
+    const lines = this.near(this.world.oneWays ?? [], x, y, 0, 0, M)
+    return lines.length > 0 && GameMap.along(lines, x, y)[0] < M
+  }
+  /** The streets that lead below the ground. */
+  get tunnels(): Tunnel[] {
+    return tunnelsOf(this.world)
+  }
   /** Is there the water of a lake, frozen or not, and no jetty over it? */
   private lake(x: number, y: number) {
     return (

@@ -18,6 +18,7 @@ SIGNS = {
     "priority": (19, 39, 18, True), "crossing": (19, 39, 6, True), "hydrant_sign": (11, 24, 8, True),
     "bus_stop": (19, 44, 3, True), "traffic_light": (13, 48, 5, True), "information": (28, 28, 8, False),
     **dict.fromkeys(("limit70", "limit50", "limit30", "no_stopping", "children", "walkers", "right_first", "stop_sign"), (19, 39, 18, True)),
+    "turn_right": (19, 39, 10, True), "turn_left": (19, 39, 10, True), "no_entry": (19, 39, 8, True), "one_way": (35, 33, 5, True), "one_way_left": (35, 33, 5, True), "tunnel_sign": (19, 39, 12, True),
     "slip_sign": (57, 40, 8, False), "closed_sign": (19, 39, 6, True), "works_sign": (19, 39, 6, True),
 }
 LAMP = (11, 38, 14, False)
@@ -26,7 +27,8 @@ LOOSE = ("place_sign", "information", "slip_sign", "closed_sign", "works_sign")
 PLANTS = ("tree", "spruce", "willow", "pollard", "ivy_tree", "blossom", "thuja")
 GARDEN = ("hedge", "fence", "white", "mesh", "low_wall", "pasture")
 # What is only for a paved road and not for the track or path that may be nearer
-ROAD_SIGNS = ("limit70", "limit50", "limit30", "priority", "right_first", "stop_sign", "give_way", "zone30", "children", "walkers")
+ROAD_SIGNS = ("limit70", "limit50", "limit30", "priority", "right_first", "stop_sign", "give_way", "zone30", "children", "walkers",
+              "turn_right", "turn_left", "no_entry", "one_way", "one_way_left", "tunnel_sign")
 TWO_POSTS = ("place_sign", "slip_sign", "information")
 # Where the game parks vehicles at the roadside (`frontend/src/vehicles/parked.ts`), and the room each needs
 PARKED = [(861.2, 803.6, 6.5), (870.8, 734.9, 4), (857, 860.7, 4), (869.7, 824, 7), (903, 734.3, 5), (1084, 1413.6, 7), (846, 780.6, 4),
