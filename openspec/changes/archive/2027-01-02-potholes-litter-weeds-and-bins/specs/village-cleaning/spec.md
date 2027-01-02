@@ -29,7 +29,7 @@ A vehicle that the player drives fast through a pothole SHALL lose speed.
 - **THEN** it bumps and the vehicle is slower
 
 ### Requirement: Tidying is a task
-Each kind SHALL be one task in the to-do list that says how many places there are and leads to the nearest.
+Each kind SHALL be one task in the to-do list that says how many places there are and leads to the nearest. As there is always something to tidy, the phone SHALL NOT announce it as new.
 
 #### Scenario: Go to the nearest
 - **WHEN** the player chooses "Hinführen" at "Schlaglöcher flicken"

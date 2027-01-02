@@ -10,6 +10,8 @@ export interface Task {
   text: string
   /** Where the player is led, in units; missing if it can be done anywhere. */
   at?: Spot
+  /** There is always some of it, so nobody is told that it has come up. */
+  always?: boolean
   /**
    * Gives up a job that the player has taken on. If it is there, the list has a
    * button for it.

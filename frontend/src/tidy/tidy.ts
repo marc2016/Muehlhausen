@@ -224,6 +224,7 @@ export class Tidy {
           title,
           text: `${list.length === 1 ? `Noch 1 ${one}` : `${list.length} ${many}`}${street ? `, am nächsten: ${street}` : ''}. ${how}`,
           at: { x: at.x, y: at.y },
+          always: true,
         },
       ]
     })
