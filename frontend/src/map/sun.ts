@@ -17,8 +17,11 @@ function summerTime(clock: Date): boolean {
   return +clock >= last(2, 2) && +clock < last(9, 3)
 }
 
-/** How high the sun stands over the village, in degrees; below 0 it has set. */
-export function sunHeight(clock: Date): number {
+/**
+ * How high the sun stands over the village, in degrees; below 0 it has set. And where:
+ * 90 degrees is the east, 180 the south and 270 the west.
+ */
+export function sunAt(clock: Date): { height: number; azimuth: number } {
   const start = Date.UTC(clock.getUTCFullYear(), 0, 1),
     hours = (+clock - start) / 36e5 - (summerTime(clock) ? 2 : 1),
     // The usual approximation, good to a few minutes.
@@ -26,13 +29,25 @@ export function sunHeight(clock: Date): number {
     early = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b),
     declination = 23.45 * Math.sin(b) * RAD,
     turn = (15 * (hours + early / 60 - 12) + EAST) * RAD
-  return (
-    Math.asin(
-      Math.sin(NORTH * RAD) * Math.sin(declination) +
-        Math.cos(NORTH * RAD) * Math.cos(declination) * Math.cos(turn),
-    ) / RAD
-  )
+  return {
+    height:
+      Math.asin(
+        Math.sin(NORTH * RAD) * Math.sin(declination) +
+          Math.cos(NORTH * RAD) * Math.cos(declination) * Math.cos(turn),
+      ) / RAD,
+    azimuth:
+      180 +
+      Math.atan2(
+        Math.sin(turn),
+        Math.cos(turn) * Math.sin(NORTH * RAD) -
+          Math.tan(declination) * Math.cos(NORTH * RAD),
+      ) /
+        RAD,
+  }
 }
+
+/** Only how high. */
+export const sunHeight = (clock: Date) => sunAt(clock).height
 
 /** The light under the open sky by the height of the sun, from the highest down. */
 const SKY: [height: number, light: Light][] = [

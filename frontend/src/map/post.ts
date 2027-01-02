@@ -1,3 +1,4 @@
+import { faded } from './cast'
 import type { KindName } from '../vehicles/kinds'
 import { type Air, FAIR, greeting } from './greetings'
 import { distance, type Drive } from '../vehicles/drive'
@@ -619,7 +620,7 @@ export class Delivery implements Car, Regular {
       pose = this.driving ? Math.floor(this.way / STEP) % driven.length : -1,
       key = `${pose},${heading}`
     let p = this.pictures.get(key)
-    if (!p)
+    if (!p || faded(p))
       this.pictures.set(
         key,
         (p = paint(pose < 0 ? empty : driven[pose], heading, tones)),

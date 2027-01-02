@@ -1,3 +1,4 @@
+import { faded } from '../map/cast'
 import { hash } from '../map/art'
 import type { Lamp } from '../map/darkness'
 import type { View } from '../map/life'
@@ -837,11 +838,11 @@ export class Highway {
       heading = headingOf(one),
       name = nameOf(driver, colour, heading),
       kept = this.pictures.get(name)
-    if (kept || performance.now() > until) return kept
+    if ((kept && !faded(kept)) || performance.now() > until) return kept
     if (this.begun && this.begun.name !== name && !this.finish(until))
-      return undefined
+      return kept
     if (!this.begun) {
-      if (!prepare(driver.model, until)) return undefined
+      if (!prepare(driver.model, until)) return kept
       const at = heading / FINE,
         tones = driver.colours[colour % driver.colours.length]
       this.begun = {
@@ -850,7 +851,7 @@ export class Highway {
         go: painting(driver.model, at, tones),
       }
     }
-    return this.finish(until)
+    return this.finish(until) ?? kept
   }
 
   /** Goes on with the picture that was begun. */

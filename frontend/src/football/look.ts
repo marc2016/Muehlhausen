@@ -1,3 +1,4 @@
+import { falling } from '../map/cast'
 import { type Canvas, type Ctx, disc, mk, outline, R } from '../map/art'
 import type { Item } from '../map/map'
 import { type Ball, heightOf } from './football'
@@ -84,7 +85,13 @@ export function ballItems(
     let shadow = shadows.get(ball)
     if (!shadow) shadows.set(ball, (shadow = {}))
     items.push(
-      { id: shadow, c: shade(), x: x - 3, y: y - 0.5, base: y - 0.2 },
+      {
+        id: shadow,
+        c: shade(),
+        x: x - 3 + falling().x * heightOf(ball),
+        y: y - 0.5 + falling().y * heightOf(ball),
+        base: y - 0.2,
+      },
       {
         id: ball,
         c: ballCanvas(Math.floor(ball.rolled / 5) % PATCHES.length),

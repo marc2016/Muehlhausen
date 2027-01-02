@@ -1,5 +1,6 @@
 import type { Stage } from '../marks/marks'
 import type { Canvas, SeasonName } from './art'
+import type { Cast } from './cast'
 import { CHUNK, type Flat, type GameMap, type World } from './map'
 import type { Surface } from './squares'
 import { standing } from './standing'
@@ -8,8 +9,8 @@ import type { Trading } from './weekly'
 /** From this step of the zoom on, what stands on the ground is drawn in large pieces. */
 export const WIDE = 4
 
-/** The ground itself, or what stands on it. */
-export type Layer = 'ground' | 'standing'
+/** The ground itself, the shadows on it, or what stands there. */
+export type Layer = 'ground' | 'shade' | 'standing'
 
 /** A square of the village at one step of the zoom. */
 export interface Piece {
@@ -32,7 +33,9 @@ export function paint(
   const span = spanOf(coarse)
   return layer === 'ground'
     ? map.ground(u * span, v * span, span, coarse)
-    : standing(map, u * span, v * span, span, coarse, still)
+    : layer === 'shade'
+      ? map.shade(u * span, v * span, span, coarse)
+      : standing(map, u * span, v * span, span, coarse, still)
 }
 
 /** How the village looks now. */
@@ -44,6 +47,8 @@ export interface Dress {
   lit: boolean
   /** The time by which they go on and off, see `GameMap.setNight`. */
   at?: number
+  /** Where the shadows fall; without it there are none. */
+  cast?: Cast
 }
 
 /** What has become of the trees that were felled, by their place in metres. */

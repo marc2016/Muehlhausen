@@ -1,3 +1,4 @@
+import { falling } from '../map/cast'
 import { type Canvas, type Ctx, disc, hash, mk, outline, R } from '../map/art'
 import type { Paint } from '../gear/effects'
 import type { Item } from '../map/map'
@@ -69,7 +70,13 @@ export function snowItems({ balls, splats }: Snowballs, view: View): Item[] {
     const c = ball(),
       s = shadow()
     items.push(
-      { id: below, c: s, x: x - s.w / 2, y: y - 1, base: y - 0.2 },
+      {
+        id: below,
+        c: s,
+        x: x - s.w / 2 + falling().x * heightOf(one),
+        y: y - 1 + falling().y * heightOf(one),
+        base: y - 0.2,
+      },
       {
         id: one,
         c,

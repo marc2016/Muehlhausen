@@ -1,3 +1,4 @@
+import { falling } from '../map/cast'
 import {
   type Canvas,
   hash,
@@ -304,10 +305,8 @@ const UP = 0,
 /** So many columns of a picture are drawn before the clock is looked at. */
 const COLUMNS = 6
 
-/** How far a shadow moves to the east and south per unit of height. */
-export const SHADOW = [0.35, 0.2]
 /** Only so much of the height of a vehicle throws a shadow, in units: it stays small. */
-const LOW = 12
+const LOW = 20
 
 /** A picture of a vehicle and where the middle of its ground is in it. */
 export interface Picture {
@@ -320,6 +319,8 @@ export interface Picture {
   faces?: [x: number, y: number][]
   /** So far down the screen its middle is seen from its place; see `lead`. */
   lead?: number
+  /** Where the sun was when its shadow was drawn, see `faded`. */
+  cast?: string
 }
 
 /**
@@ -414,15 +415,25 @@ function job(
     ].flatMap(({ figure, look, second }) =>
       figure ? [{ figure, look: look ?? stranger(colours, second) }] : [],
     ),
-    // So many steps of two half units a shadow goes up.
-    steps = Math.ceil(Math.min(nz / 2, above ? Infinity : LOW)),
-    halfW = Math.ceil((Math.abs(c) * nx + Math.abs(s) * ny) / 2) + 1,
+    // Without its shadow, the sun does not matter.
+    sun = falling(),
+    east = only === 'body' ? 0 : sun.x,
+    south = only === 'body' ? 0 : sun.y,
+    /** So many half units the top is that throws a shadow. */
+    peak = Math.min(nz, above ? Infinity : 2 * LOW),
+    // So many half units each step of a shadow goes up; a long one needs more of them.
+    rung = Math.min(2, 1.6 / Math.max(0.1, Math.hypot(east, south))),
+    steps = Math.ceil(peak / rung),
+    halfW =
+      Math.ceil((Math.abs(c) * nx + Math.abs(s) * ny) / 2) +
+      1 +
+      Math.ceil(peak * Math.abs(east)),
     halfN =
       Math.ceil((Math.abs(s) * nx + Math.abs(c) * ny) / 2) +
       1 +
-      Math.ceil(steps * 0.4),
+      Math.ceil(peak * Math.abs(south)),
     room = Math.max(0, ...people.map(({ figure }) => figure.z + TALL - nz)),
-    w = 2 * Math.ceil((2 * halfW + steps * 0.7) / 2),
+    w = 2 * halfW,
     h = 2 * Math.ceil((nz + room + 2 * halfN * deep) / 2),
     [body, g] = mk(w / 2, h / 2),
     id = g.createImageData(w, h),
@@ -501,18 +512,17 @@ function job(
     if (only === 'body') return
     for (let j = 0; j < h; j++) {
       const Y = halfN - (h - j - 0.5) / deep
-      // The shadow falls to the south-east, as those of the houses.
+      // The shadow falls away from the sun, as those of the houses.
       for (let n = 0; n < steps; n++) {
-        const x = X - 0.7 * n,
-          y = Y - 0.4 * n,
+        const up = Math.floor(n * rung),
+          x = X - east * up,
+          y = Y - south * up,
           u = Math.floor(x * c + y * s + nx / 2),
           v = Math.floor(y * c - x * s + ny / 2)
         if (u < 0 || v < 0 || u >= nx || v >= ny) continue
         const where = v * nx + u
         if (
-          above
-            ? 2 * n < grid.nz && cells[2 * n * layer + where]
-            : peaks[where] >= 2 * n
+          above ? up < grid.nz && cells[up * layer + where] : peaks[where] >= up
         ) {
           dark.data.set(DARK, (j * w + i) * 4)
           break
@@ -728,6 +738,7 @@ function job(
       rise: dy - 1 - Math.floor(top / 4 / w) / 2,
       faces: faces.map(([x, y]) => [x, y + 1 - dy]),
       lead: first,
+      cast: only === 'body' ? undefined : sun.key,
     }
   }
 }
@@ -742,9 +753,10 @@ export function trimmed(
     half =
       (Math.abs(Math.sin(turn)) * length + Math.abs(Math.cos(turn)) * width) /
       2,
-    top = Math.max(0, Math.floor(dy - half - height - 4)),
-    // The shadow reaches a bit further down.
-    bottom = Math.min(canvas.h, Math.ceil(dy + half + height * 0.5 + 4)),
+    // The shadow reaches a bit further.
+    long = height * Math.abs(falling().y),
+    top = Math.max(0, Math.floor(dy - half - Math.max(height, long) - 4)),
+    bottom = Math.min(canvas.h, Math.ceil(dy + half + long + 4)),
     [c, g] = mk(canvas.w, bottom - top)
   g.drawImage(canvas, 0, -top, canvas.w, canvas.h)
   return { ...rest, canvas: c, dx, dy: dy - top }

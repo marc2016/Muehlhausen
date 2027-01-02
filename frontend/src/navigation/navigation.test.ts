@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 
 import type { Spot } from '../map/footway'
 import { type GameMap, M } from '../map/map'
@@ -283,6 +283,23 @@ test('an errand shows its way until it is delivered, and again after a walk', ()
   expect(way.update(0.1, man, null)).toBeNull()
   expect(nav.route).toBeNull()
   expect(said).toHaveLength(1)
+})
+
+test('a goal that is gone is given up while the way to it is still looked for', () => {
+  const { nav, said } = guide(village()),
+    man: Traveller = { ...at(20, 20), means: 'foot', u: 0, v: 0 },
+    // A device on which the time for a frame is over at once.
+    clock = vi.spyOn(performance, 'now')
+  let now = 0
+  clock.mockImplementation(() => (now += 1000))
+  let car: Spot | null = at(80, 20)
+  nav.start('Bus', car, () => car)
+  nav.update(1, man)
+  car = null
+  for (let i = 0; i < 3; i++) nav.update(1, man)
+  clock.mockRestore()
+  expect(nav.goal).toBeNull()
+  expect(said).toEqual(['Bus ist nicht mehr da.'])
 })
 
 test('nobody is told to walk who can do it from the vehicle', () => {

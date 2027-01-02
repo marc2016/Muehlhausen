@@ -1,3 +1,4 @@
+import { faded } from './cast'
 import {
   headingOf,
   paint,
@@ -628,7 +629,7 @@ export class Service {
 
   private keep(name: string, draw: () => Picture) {
     let p = this.pictures.get(name)
-    if (!p) this.pictures.set(name, (p = draw()))
+    if (!p || faded(p)) this.pictures.set(name, (p = draw()))
     return p
   }
 }

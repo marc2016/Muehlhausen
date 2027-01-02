@@ -1,3 +1,4 @@
+import { faded } from './cast'
 import type { Drive } from '../vehicles/drive'
 import {
   HEADINGS,
@@ -1148,7 +1149,7 @@ export class Trains {
       kept = this.pictures.get(name),
       at = heading / FINE,
       p =
-        kept ??
+        (kept && !faded(kept) ? kept : undefined) ??
         trimmed(paintFromAbove(wagon.model, at, wagon.colours), wagon.model, at)
     // The one used last is at the end.
     this.pictures.delete(name)

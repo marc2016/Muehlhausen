@@ -846,8 +846,8 @@ function ramp(b: Building, sn: boolean, lit: boolean) {
 }
 
 /** So far a bend of the round end goes back, for a place from 0, where it begins, to 1. */
-const BEND = 130
-const back = (t: number) =>
+export const BEND = 130
+export const back = (t: number) =>
   BEND * 0.28 * (1 - Math.sqrt(Math.max(0, 1 - t * t)))
 
 /** The front of the round end, before it is bent. */
@@ -975,29 +975,6 @@ export function mallHouse(
     b.mall!.part
   ]
   return draw(b, sn, lit)
-}
-
-/** The shadow of the round pieces on the ground, which a rectangle would not fit. */
-export function roundShade(g: Ctx, b: Building) {
-  if (b.mall!.part === 'ramp') {
-    const wide = b.w * 4,
-      deep = ARRIVES - 2
-    for (let u = -wide; u < wide; u++) {
-      const low = deep * Math.sqrt(1 - (u / wide) ** 2)
-      g.fillRect(
-        b.x * 8 + wide + u + 10,
-        (b.y + b.h) * 8 - deep + low - 36,
-        1,
-        40,
-      )
-    }
-    return
-  }
-  const flat = (b.x + b.w) * 8 - BEND,
-    base = (b.y + b.h) * 8
-  g.fillRect(b.x * 8, base - 4, b.w * 8 - BEND + 10, 9)
-  for (let u = 0; u < BEND; u++)
-    g.fillRect(flat + u + 10, base - back(u / BEND) - 40, 1, 45)
 }
 
 /** What is lit at night: from the left and above the ground. */

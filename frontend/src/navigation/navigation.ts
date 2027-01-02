@@ -169,15 +169,18 @@ export class Navigation {
     }
   }
 
-  /** Looks for a new way once the goal has moved on. The old one stays meanwhile. */
+  /**
+   * Looks for a new way once the goal has moved on. The old one stays meanwhile. That the
+   * goal is gone counts at once: on a slow device a search goes on for many seconds.
+   */
   private chase() {
     const { goal, chased } = this
-    if (!goal || !chased || this.search || this.wait > 0) return
+    if (!goal || !chased || this.wait > 0) return
     const now = chased()
     if (!now) {
       this.stop()
       this.say(`${goal.name} ist nicht mehr da.`, false)
-    } else if (distance(now, goal) > MOVED) {
+    } else if (!this.search && distance(now, goal) > MOVED) {
       Object.assign(goal, landing(this.map, now) ?? { x: now.x, y: now.y })
       this.means = undefined
     }

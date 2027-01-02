@@ -14,7 +14,8 @@ import { reduce } from './reduce'
 
 let map: GameMap
 
-function wear({ season, advent, thaw, lit, at }: Dress) {
+function wear({ season, advent, thaw, lit, at, cast }: Dress) {
+  map.cast = cast
   if (season !== map.season || advent !== map.advent || thaw !== map.thaw)
     map.setSeason(season, advent, thaw)
   map.setNight(lit, lit, at)
@@ -22,8 +23,9 @@ function wear({ season, advent, thaw, lit, at }: Dress) {
 
 addEventListener('message', ({ data }: MessageEvent<Order>) => {
   if ('world' in data) {
-    const { season, advent, thaw } = data.dress
+    const { season, advent, thaw, cast } = data.dress
     map = new GameMap(data.world, data.images, season, advent, thaw)
+    map.cast = cast
   }
   if ('stages' in data) map.setStages(data.stages)
   if ('trading' in data) map.setMarket(data.trading)

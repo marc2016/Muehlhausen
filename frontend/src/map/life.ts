@@ -1053,6 +1053,7 @@ export class Life {
         y,
         // High in the air it is in front of the trees that it flies past.
         base: up > 10 ? c.y + up * 2 : c.y,
+        casts: c.swims || up > 40 ? undefined : up,
       },
     ]
     if (c.words) {

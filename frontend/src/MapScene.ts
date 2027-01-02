@@ -94,7 +94,6 @@ import {
   type Canvas,
   type Look,
   SEASONS,
-  shadow,
   shorter,
   TALL,
 } from './map/art'
@@ -102,6 +101,7 @@ import { freeSeat, type Seat as BenchSeat, seatAt, standUp } from './map/bench'
 import { type Moment, VillageClock } from './map/calendar'
 import { Deer } from './map/animals'
 import { bubble } from './map/creatures'
+import { Clouds, cloudiness } from './map/clouds'
 import { Darkness, type Lamp } from './map/darkness'
 import { type Brush, Fireworks } from './map/fireworks'
 import { type Action, createHud, type Hud } from './map/hud'
@@ -127,6 +127,18 @@ import {
 import { sheetOf, type Shows, type Sign } from './map/minimap'
 import { landing } from './map/village'
 import { type Layer, spanOf, type Piece, WIDE } from './map/paint'
+import {
+  type Cast,
+  clearness,
+  DULL,
+  falling,
+  shine,
+  sunCast,
+  OVERCAST,
+  SUNNY,
+} from './map/cast'
+import { shadeOf, upright } from './map/shade'
+import { sunAt } from './map/sun'
 import { Painter } from './map/painter'
 import { fall, fits, height, jump, jumping, type Walker } from './map/player'
 import { IceWalk } from './map/icewalk'
@@ -379,8 +391,15 @@ interface Laid extends Shown {
 const LEVELS: Record<Layer, [now: number, before: number]> = {
   ground: [-1, -2],
   // Above everything that lies on the ground, and below all who move.
+  // On the snow of the streets and on puddles, and all in one plane, or it would be darker
+  // where two meet.
+  shade: [-0.37, -0.37],
   standing: [-0.3, -0.35],
 }
+/** The shadows of people lie here. */
+const SHADED = -0.36
+/** When days are short, shadows still stay for so many milliseconds as they are. */
+const SUN_REST = 4000
 /** What flies is higher than this, and nothing on the ground hides it. */
 const AIR = 1e5
 /** From this step of the zoom on, whoever is at most so many units long is only a dot, */
@@ -540,7 +559,9 @@ export class MapScene extends Scene {
   /** Pictures of figures with a device in hand, by the one without. */
   private readonly holding = new WeakMap<Canvas, Map<string, Canvas>>()
   private figure!: Shown
-  private readonly shadow = shadow()
+  /** The shadows of people and animals, and what stands for that of each. */
+  private readonly shaded = new Map<object, Shown>()
+  private readonly shadowOf = new WeakMap<object, object>()
   private camping!: Camping
   /** What the player does on a bench. */
   private readonly pastime = new Pastime()
@@ -702,6 +723,7 @@ export class MapScene extends Scene {
   private lids: { tunnel: Underpass; image: GameObjects.Image }[] = []
   private flakes!: GameObjects.Graphics
   /** The far and the near drops of the rain, each one picture that repeats. */
+  private clouds!: Clouds
   private showers: GameObjects.TileSprite[] = []
   /** The strength and wind for which they were painted last. */
   private showered = ''
@@ -1248,6 +1270,7 @@ export class MapScene extends Scene {
     sound.play(() => this.clock.moment())
     // Above everything on the ground: the night and the lights in it.
     this.dark = new Darkness(this, 2e6)
+    this.clouds = new Clouds(this)
     this.tunnel = new TunnelView(this, this.store, this.map.tunnels)
     this.flakes = this.add.graphics().setDepth(2e6 + 0.5)
     this.showered = ''
@@ -1608,29 +1631,27 @@ export class MapScene extends Scene {
         crew.view(this.view, this.fleet.snowy),
       )
     meter.mark('Fahrzeuge')
-    this.drawMoving(
-      [
-        ...this.life.view(),
-        ...this.traffic.view(this.man),
-        ...this.buses.view(),
-        ...this.highway.view(this.view),
-        ...trains,
-        ...this.gates.view(this.view),
-        ...this.fireGate.view(this.view),
-        ...service,
-        ...this.clearing.view(this.fleet.snowy),
-        ...this.revellers.items(),
-        ...this.party.items(this.view),
-        ...this.stationLife.items(this.view, this.life.day.hour),
-        ...this.post.view(this.view),
-        // From further away they are too small to be told apart.
-        ...(this.coarse < WIDE ? this.garbage.view(this.view) : []),
-        ...this.crafts.view(this.clock.real() / 1000, this.view),
-        ...this.loans.view(this.man),
-        ...this.shadows(),
-      ],
-      this.living,
-    )
+    const moving = [
+      ...this.life.view(),
+      ...this.traffic.view(this.man),
+      ...this.buses.view(),
+      ...this.highway.view(this.view),
+      ...trains,
+      ...this.gates.view(this.view),
+      ...this.fireGate.view(this.view),
+      ...service,
+      ...this.clearing.view(this.fleet.snowy),
+      ...this.revellers.items().map(upright),
+      ...this.party.items(this.view).map(upright),
+      ...this.stationLife.items(this.view, this.life.day.hour).map(upright),
+      ...this.post.view(this.view),
+      // From further away they are too small to be told apart.
+      ...(this.coarse < WIDE ? this.garbage.view(this.view) : []),
+      ...this.crafts.view(this.clock.real() / 1000, this.view).map(upright),
+      ...this.loans.view(this.man),
+    ]
+    this.drawMoving(moving, this.living)
+    this.drawMoving(this.shadows(moving), this.shaded)
     this.drawCamps(time / 1000)
     this.drawMoving(
       this.coarse < TINY
@@ -1668,6 +1689,7 @@ export class MapScene extends Scene {
     this.drawMoving(this.eve.items(this.view), this.presents)
     this.drawSanta(delta)
     meter.mark('Tiere und Passanten')
+    this.followSun()
     this.drawGround(delta)
     this.streets?.draw(
       this.view,
@@ -3050,6 +3072,13 @@ export class MapScene extends Scene {
             .fillStyle(colour, alpha * strength)
             .fillRect(this.snap(x), this.snap(y), w * PX, h * PX)
     drift(weather, this.meant, delta / 1000)
+    // The start does not wait for them.
+    if (this.hidden === undefined && !this.later)
+      this.clouds.update(
+        cloudiness(this.moment.season, weather, sunAt(this.clock.now()).height),
+        view,
+        this.clock.real(),
+      )
     flakes.clear()
     wetGround.clear()
     this.drawSnow(seconds, grain)
@@ -3190,7 +3219,10 @@ export class MapScene extends Scene {
     const at = this.lightsAt,
       changed = this.map.setNight(night > 0.5, lit, at)
     const { season, advent, thaw } = moment
-    this.painter.wear({ season, advent, thaw, lit, at }, changed)
+    this.painter.wear(
+      { season, advent, thaw, lit, at, cast: this.shading },
+      changed,
+    )
     glow.clear()
     // By day the sparks would vanish in the bright snow if they only added light.
     glow.setBlendMode(night > 0.5 ? BlendModes.ADD : BlendModes.NORMAL)
@@ -5666,18 +5698,72 @@ export class MapScene extends Scene {
     )
   }
 
-  /** Under everybody who jumps. */
-  private shadows(): Item[] {
-    const all: Guest[] = [this.man, ...this.walkers.values()]
-    return all
-      .filter((one) => jumping(one) && !one.inside)
-      .map((man) => ({
-        id: man,
-        c: this.shadow,
-        x: man.x - 6,
-        y: man.y - 3,
-        base: man.y - 0.01,
-      }))
+  /** Where the shadows fall now, and how clear they are, from 0 to 1. */
+  private cast?: Cast
+  private clear = 0
+  private nextCast = 0
+  /** Whether those of vehicles and people fall like that too, or there is only a little shade. */
+  private sunny = false
+  private shading: Cast = DULL
+
+  /** The sun moves on. */
+  private followSun() {
+    const now = this.clock.now(),
+      at = performance.now()
+    this.clear = clearness(sunAt(now).height, this.weather.grey)
+    if (at >= this.nextCast) {
+      const cast = sunCast(now)
+      if (cast && cast.key !== this.cast?.key) {
+        this.cast = cast
+        this.nextCast = at + SUN_REST
+      }
+    }
+    // Passing clouds do not change them back and forth.
+    // Without sun there is still a little shade around the foot of everything.
+    this.sunny = this.clear > (this.sunny ? 0.25 : 0.4)
+    this.shading = (this.sunny && this.cast) || DULL
+    shine(this.shading)
+  }
+
+  /** The shadows of all who are on foot; `whole` says that y is the lower edge of the picture. */
+  private shadows(moving: Item[]): Item[] {
+    // In a wide view they are too small, and all houses are one picture there.
+    if (this.coarse >= WIDE) return []
+    const list: Item[] = [],
+      cast = falling(),
+      add = (
+        id: object,
+        picture: Canvas,
+        x: number,
+        y: number,
+        up: number,
+        whole = false,
+      ) => {
+        let own = this.shadowOf.get(id)
+        if (!own) this.shadowOf.set(id, (own = {}))
+        const { c, dx, dy, under } = shadeOf(picture, 1, cast)
+        list.push({
+          id: own,
+          c,
+          x: x + cast.x * up - dx,
+          y: y + cast.y * up - dy + 1 - (whole ? under : 0),
+          base: SHADED,
+        })
+      }
+    for (const { id, x, y, c, casts } of moving)
+      if (casts !== undefined)
+        add(id, c, x + c.w / 2, y + c.h + casts - 1, casts, true)
+    const all: [Guest, Shown | undefined][] = [
+      [this.man, this.figure],
+      ...[...this.walkers].map(([id, guest]): [Guest, Shown | undefined] => [
+        guest,
+        this.guests.get(id),
+      ]),
+    ]
+    for (const [man, shown] of all)
+      if (shown?.image.visible && !man.lift && !depthAt(this.map, man.x, man.y))
+        add(man, shown.canvas, man.x, man.y, height(man))
+    return list
   }
 
   /** What the maps show. */
@@ -6009,7 +6095,12 @@ export class MapScene extends Scene {
       first = Math.floor((map.left * M) / span),
       columns = Math.ceil((map.right * M) / span),
       rows = Math.ceil((map.H * M) / span),
-      layers: Layer[] = coarse < WIDE ? ['ground'] : ['ground', 'standing'],
+      layers: Layer[] = [
+        'ground',
+        // They come once the village is there.
+        ...(this.hidden === undefined ? (['shade'] as const) : []),
+        ...(coarse < WIDE ? [] : (['standing'] as const)),
+      ],
       all: Piece[] = [],
       far = ({ u, v }: Piece) =>
         Math.hypot((u + 0.5) * span - from.x, (v + 0.5) * span - from.y)
@@ -6051,6 +6142,7 @@ export class MapScene extends Scene {
     const missing: Piece[] = [],
       names = new Set<string>()
     let whole = true,
+      shady = true,
       added = 0
     const lay = (pieces: Piece[], most: number) => {
       let all = true
@@ -6062,7 +6154,8 @@ export class MapScene extends Scene {
         const canvas = painter.get(piece)
         if (!canvas) missing.push(piece)
         if (!canvas || added >= most) {
-          all = false
+          if (piece.layer === 'shade') shady = false
+          else all = false
           continue
         }
         added++
@@ -6078,6 +6171,15 @@ export class MapScene extends Scene {
       return all
     }
     whole = lay(within(view.x, view.y, view.w, view.h), 12)
+    // The shadows change all at once.
+    const shaded = shady,
+      turning =
+        !shaded &&
+        [...laid].some(
+          ([name, { piece }]) =>
+            piece.layer === 'shade' &&
+            (piece.coarse !== coarse || name !== painter.name(piece)),
+        )
     // What comes next, one at a time: a piece on every side, and further where the view goes.
     lay(
       within(
@@ -6099,10 +6201,19 @@ export class MapScene extends Scene {
         far = Math.max(2 * size, 256),
         old = piece.coarse !== coarse || name !== painter.name(piece)
       if (old) shown.image.setDepth(LEVELS[piece.layer][1])
+      if (piece.layer === 'shade')
+        shown.image
+          .setVisible(old || !turning)
+          .setAlpha(
+            Math.max(OVERCAST, this.clear * SUNNY) *
+              (this.moment.season === 'winter' ? 0.75 : 1),
+          )
       if (
         // The trees of a wide view go when each of them stands there by itself.
+        (old && piece.layer === 'shade' && shaded) ||
         (old &&
           whole &&
+          piece.layer !== 'shade' &&
           (coarse >= WIDE || piece.layer === 'ground' || this.placedAll)) ||
         x + size < view.x - far ||
         y + size < view.y - far ||

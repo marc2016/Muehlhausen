@@ -1,3 +1,4 @@
+import { faded } from '../map/cast'
 import type { Bale, Crop } from '../farm/fields'
 import type { SeasonName } from '../map/art'
 import { type GameMap, type Item, M } from '../map/map'
@@ -637,7 +638,7 @@ export class Cargo {
       if (!seen(x, y)) return []
       const key = `${ware},${turn},${!rank},${top ? snow : 0}`
       let picture = this.pictures.get(key)
-      if (!picture) {
+      if (!picture || faded(picture)) {
         const model = wareModel(ware)
         if (performance.now() > until || !prepare(model, until)) return []
         picture = paintFromAbove(

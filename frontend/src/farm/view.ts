@@ -1,3 +1,4 @@
+import { faded } from '../map/cast'
 import type { GameObjects, Scene } from 'phaser'
 
 import type { Canvas, SeasonName } from '../map/art'
@@ -124,7 +125,7 @@ export class FieldsView {
         HEADINGS
       const name = `${bale.crop}${heading}`
       let picture = this.pictures.get(name)
-      if (!picture)
+      if (!picture || faded(picture))
         this.pictures.set(
           name,
           (picture = paintFromAbove(BALES[bale.crop], heading, {})),

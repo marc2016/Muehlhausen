@@ -915,6 +915,8 @@ const BARRIERS: Record<string, number> = {
   station_fence: 14,
   guard_rail: 9,
 }
+/** How high a fence is, in units. */
+export const highOf = (kind: string) => BARRIERS[kind] ?? FENCES[kind] ?? 10
 export function barrier(
   kind: string,
   dx: number,

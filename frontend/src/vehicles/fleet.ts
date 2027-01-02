@@ -1,3 +1,4 @@
+import { falling } from '../map/cast'
 import { FLASHING, isSweeper } from './sweeper'
 import type { GameObjects, Scene } from 'phaser'
 
@@ -69,7 +70,6 @@ import {
   painting,
   type Picture,
   prepare,
-  SHADOW,
   shownAngle,
 } from './model'
 import {
@@ -298,6 +298,8 @@ const MOST = 8
 /** All vehicles on the map, and the one that the player drives. */
 /** So many pictures of vehicles are drawn at the same time; more are begun again. */
 const JOBS = 12
+/** The shadow of what flies stays nearer to it than that of a house as high. */
+const ALOFT = 0.6
 
 export class Fleet implements Ground {
   readonly vehicles: Vehicle[]
@@ -2507,8 +2509,8 @@ export class Fleet implements Ground {
       parts: Piece[] = [
         {
           picture: this.picture(v, 'shadow'),
-          x: v.x + SHADOW[0] * high,
-          y: v.y + SHADOW[1] * high,
+          x: v.x + falling().x * ALOFT * high,
+          y: v.y + falling().y * ALOFT * high,
           depth: depth - 0.02,
         },
         { picture: body, x: v.x, y: v.y - high, depth },
@@ -2518,8 +2520,8 @@ export class Fleet implements Ground {
     if (!runs)
       parts.push({
         picture: blades('shadow'),
-        x: rx + SHADOW[0] * top,
-        y: ry + SHADOW[1] * top,
+        x: rx + falling().x * ALOFT * top,
+        y: ry + falling().y * ALOFT * top,
         depth: depth - 0.01,
       })
     return parts
@@ -2868,7 +2870,7 @@ export class Fleet implements Ground {
           (v === this.driven ? this.worn : this.hired.get(v))),
       light = kind.blue && (v.blue ? this.phase : kind.blue.length - 1),
       snow = only === 'shadow' ? 0 : (this.snowOn?.(v) ?? 0),
-      key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''},${light},${only},${v.load?.car.colour ?? ''},${v.load?.car.blue ? this.phase : ''},${companion?.key ?? ''},${snow}`
+      key = `${v.kind},${name},${v.colour},${heading},${worn?.key ?? ''},${light},${only},${v.load?.car.colour ?? ''},${v.load?.car.blue ? this.phase : ''},${companion?.key ?? ''},${snow},${only === 'body' ? '' : falling().key}`
     const begin = () =>
       painting(
         model,
