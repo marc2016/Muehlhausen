@@ -12,6 +12,7 @@ from shapely.geometry import LineString, Point
 
 import build_map
 import bus_station
+import centre
 import cow_hall
 import estate
 import firehouse
@@ -114,6 +115,41 @@ class MapTest(unittest.TestCase):
         for x, y, inner, outer in parks.each("rounds"):
             self.assertFalse(gravel[int(y), int(x + LEFT)])
             self.assertTrue(gravel[int(y), int(x + LEFT + (inner + outer) / 2)])
+
+    def test_cars_of_unna_stand_in_bays(self):
+        whole = self.map["whole"]
+        world, asphalt = whole["world"], whole["edges"][:, :, 1] < 128
+        lines = {(x, y1) for x, _, _, y1 in world["bays"]}
+        ground = unary_union([g.buffer(1.5) for g in centre.car_parks()])
+        cars = [t for t in world["things"] if t[0] == "car" and ground.contains(Point(t[1:3]))]
+        self.assertGreater(len(cars), 200)
+        for _, x, y in cars:
+            foot = round(y + 0.45)
+            left = round(x - centre.BAY / 2, 2)
+            # Between two lines, and on asphalt, not on a lawn
+            self.assertTrue(any((left, f) in lines and (round(left + centre.BAY, 2), f) in lines for f in (foot, foot + 0.5, foot - 0.5)) or
+                            any(abs(lx - left) < 0.02 and 0.2 < ly - y < 0.8 for lx, ly in lines), (x, y))
+            self.assertTrue(asphalt[int(y - 2), int(x + LEFT)], (x, y))
+        # The large car parks that the data lack are there.
+        for ring_ in centre.plan()["car_parks"]:
+            self.assertGreater(sum(shapely.Polygon(ring_).contains(Point(t[1:3])) for t in cars), 5)
+        # The game stays fast: not many more cars than before.
+        self.assertLess(sum(t[0] == "car" for t in world["things"]), 900)
+
+    def test_the_old_town_of_unna_is_built_of_stone(self):
+        whole = self.map["whole"]
+        world, land = whole["world"], whole["land"]
+        names = world["land"]
+        west = world["west"]
+        inside, garden = centre.gardens(land, names, west)
+        green = np.isin(land, [names.index("grass"), names.index("meadow")])
+        self.assertFalse((inside & green & ~garden & ~centre.laid("grass", land, west)).any())
+        self.assertTrue((inside & green).any())
+        self.assertGreater((land == names.index("cobbles")).sum(), 20000)
+        stone = inside & np.isin(land, [names.index("paving"), names.index("cobbles")])
+        for kind, x, y, *_ in world["things"]:
+            if kind in centre.PLOT:
+                self.assertFalse(stone[int(y * 2), int((x + west) * 2)], (kind, x, y))
 
     def test_every_way_out_of_uelzen_and_unna_is_closed(self):
         world, asphalt = self.map["whole"]["world"], self.map["whole"]["edges"][:, :, 1] < 128

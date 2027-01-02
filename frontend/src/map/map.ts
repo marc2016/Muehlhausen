@@ -316,11 +316,12 @@ const BARE = new Set([
   'pitch',
   'soil',
   'paving',
+  'cobbles',
   'forecourt',
   'barn',
 ])
 /** What people have laid with a straight edge. */
-const STRAIGHT = new Set(['paving', 'forecourt', 'barn'])
+const STRAIGHT = new Set(['paving', 'cobbles', 'forecourt', 'barn'])
 
 /** How bright a slope is that rises by so much to the east and to the south over 16 metres. */
 export const slope = (across: number, down: number) =>
@@ -1576,6 +1577,28 @@ export class GameMap {
         : ['#b4afa4', '#beb9ae', '#98938a', '#d2b25c', '#a69f90'],
     )
     const ba = list(['#a39a8e', '#b5ac9f', '#877e74'])
+    // Cobbles of the lanes in an old town: stones of half a metre, the joints dark
+    const cob = list(
+        win
+          ? ['#d3dce8', '#e1e9f2', '#bcc8d8', '#a3b0c3', '#eaf0f7']
+          : ['#8d8983', '#98948d', '#7f7b76', '#67635f', '#a39f97'],
+      ),
+      cobbled = this.world.land.includes('cobbles'),
+      cobbleAt = (X: number, Y: number) => {
+        const row = Math.floor(Y / 8),
+          u = X + (row & 1) * 4,
+          m = hash((u / 8) | 0, row, 53)
+        return Y % 8 === 0 || u % 8 === 0
+          ? cob[3]
+          : m < 0.22
+            ? cob[2]
+            : m > 0.84
+              ? cob[4]
+              : m > 0.5
+                ? cob[1]
+                : cob[0]
+      }
+
     const forest = win
       ? G
       : list(
@@ -1849,8 +1872,17 @@ export class GameMap {
             sides =
               !big && edged.length > 0 && GameMap.along(edged, x, y)[0] < 44
           // Asphalt with its grit, and a gutter of small stones along the kerb.
-          k = h < 0.05 ? as[4] : h < 0.12 ? as[1] : h > 0.95 ? as[3] : as[0]
-          if (h > 0.992) k = gutter[0]
+          const stones = cobbled && cover(x, y) === 'cobbles'
+          k = stones
+            ? cobbleAt(X, Y)
+            : h < 0.05
+              ? as[4]
+              : h < 0.12
+                ? as[1]
+                : h > 0.95
+                  ? as[3]
+                  : as[0]
+          if (h > 0.992 && !stones) k = gutter[0]
           if (e < 1.5 && r > -2.5) {
             const across =
               Math.abs(above(Fr, 1) - r) > Math.abs(Fr[I + 1] - Fr[I])
@@ -2184,6 +2216,9 @@ export class GameMap {
               this.byre && y <= this.byre.y
                 ? byreFloor(this.byre, x, y)
                 : shedFloor(x - this.shed!.x, y - this.shed!.y)
+            swept = true
+          } else if (v === 'cobbles') {
+            k = cobbleAt(X, Y)
             swept = true
           } else if (v === 'paving') {
             // Small stones, laid in the pattern of bricks
@@ -2638,6 +2673,7 @@ export class GameMap {
         gravel: '#a39a8e',
         concrete: winter ? green[0] : '#b0aba0',
         paving: winter ? green[0] : '#b0aba0',
+        cobbles: winter ? green[0] : '#8d8983',
         forecourt: '#c3bcb0',
         barn: '#8b857c',
       },

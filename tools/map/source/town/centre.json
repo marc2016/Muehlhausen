@@ -1,0 +1,29 @@
+{
+ "about": "The inner city of Unna inside its ring, drawn by hand in metres on the map after the aerial images. `car_parks` are those that the data lack; `car_parks_out` are points in car parks of the data that are none. In wide paved yards trees stand at so many of the places in a grid: `trees`; the `squares` stay open. `share` of the bays hold a car, inside the `frame` around the ring and beyond it, where fewer cars keep the game fast. `left_out` are boxes that others build, where nothing changes. `gardens` are the places inside the old wall that are green in reality; every other lawn there is paved. `grass` and `paving` change what covers the ground. The lanes inside the wall are cobbled, and so far beyond it: `cobbles_beyond`. `cleared` are places that lose their things of these `kinds` (all, if none are named) and, with `barriers`, their fences. `pitches_out` are pitches that go.",
+ "share": [0.26, 0.035],
+ "frame": [-3130, 1280, -2250, 2000],
+ "left_out": [[-2352, 1670, -2225, 1790]],
+ "car_parks": [
+  [[-3098, 1412], [-3002, 1412], [-3002, 1476], [-3098, 1476]],
+  [[-3062, 1377], [-2968, 1377], [-2968, 1408], [-3062, 1408]],
+  [[-2948, 1366], [-2862, 1366], [-2862, 1400], [-2948, 1400]]
+ ],
+ "trees": 0.38,
+ "squares": [[-2565, 1665, -2485, 1740], [-2455, 1635, -2345, 1705], [-2470, 1290, -2380, 1360]],
+ "car_parks_out": [],
+ "gardens": [
+  [[-2745, 1395], [-2700, 1380], [-2672, 1400], [-2680, 1445], [-2700, 1475], [-2745, 1490], [-2760, 1465], [-2735, 1430]],
+  [[-2768, 1568], [-2735, 1560], [-2728, 1590], [-2760, 1598]],
+  [[-2395, 1700], [-2372, 1690], [-2362, 1715], [-2385, 1760], [-2408, 1775], [-2412, 1745]],
+  [[-2362, 1452], [-2332, 1452], [-2330, 1495], [-2360, 1495]],
+  [[-2500, 1850], [-2460, 1850], [-2440, 1895], [-2470, 1915], [-2520, 1900]],
+  [[-2455, 1595], [-2430, 1595], [-2430, 1620], [-2455, 1620]]
+ ],
+ "grass": [[[-2665, 1928], [-2583, 1928], [-2583, 1978], [-2665, 1978]]],
+ "paving": [[[-2890, 1594], [-2812, 1594], [-2812, 1634], [-2884, 1634]]],
+ "cobbles_beyond": 0,
+ "cleared": [{"ring": [[-2890, 1594], [-2810, 1594], [-2810, 1636], [-2886, 1636]], "kinds": ["trampoline", "gnome", "bush", "bird_house", "flowerbed", "hydrangea", "table", "bird_bath", "vegetables", "raised_bed", "windmill"], "barriers": true}],
+ "things": [["tree", -2832, 1606], ["tree", -2824, 1626], ["blossom", -2866, 1628], ["planter", -2851, 1598], ["planter", -2838, 1598]],
+ "barriers": [],
+ "pitches_out": [[-2650, 1945]]
+}
