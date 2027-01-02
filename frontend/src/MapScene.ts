@@ -119,7 +119,7 @@ import {
   M,
   type World,
 } from './map/map'
-import type { Shows, Sign } from './map/minimap'
+import { sheetOf, type Shows, type Sign } from './map/minimap'
 import { landing } from './map/village'
 import { type Layer, spanOf, type Piece, WIDE } from './map/paint'
 import { Painter } from './map/painter'
@@ -333,6 +333,7 @@ const TOWN_SHOPS: Partial<Record<number, string>> = {
   4: 'Im Eiscafé: An der Theke gibt es Eis, Kaffee und Kuchen. Was du bestellst, hast du gleich in der Hand.',
   5: 'In der Buchhandlung: Such dir ein Buch aus. Lesen kannst du es jederzeit in der Tasche.',
   6: 'Im Blumenladen: Aus einem Bund bindest du in der Tasche einen Strauß. Welche Blumen es gibt, hängt vom Monat ab.',
+  7: 'Im Restaurant: An der Theke bestellst du, was auf der Karte steht. Frühstück gibt es bis 12 Uhr.',
 }
 /** From so many units away the saw of somebody else is heard. */
 const FAR_SAW = 400
@@ -628,7 +629,7 @@ export class MapScene extends Scene {
   private shooting = false
   private stamina = new Stamina()
   private bar!: GameObjects.Graphics
-  private overview!: Shown
+  private overview?: Shown
   private keys!: Keys
   /** The part of the map in view, in units. */
   private view = { x: 0, y: 0, w: 0, h: 0 }
@@ -735,13 +736,7 @@ export class MapScene extends Scene {
     this.moment = this.clock.moment()
     this.meant = this.forecast()
     this.weather = { ...this.meant }
-    const world = files.world as World
-    // Parked cars can be driven, so they are not part of the map.
-    const still = {
-        ...world,
-        things: world.things.filter(([kind]) => kind !== 'car'),
-      },
-      images = files.ground
+    const { world, still, ground: images } = files
     this.map = new GameMap(
       still,
       images,
@@ -760,6 +755,7 @@ export class MapScene extends Scene {
     this.map.far = (i, coarse) => this.painter.building(i, coarse)
     const { start } = this.map.world
     this.man = { x: start.x * M, y: start.y * M, side: 0, step: 0 }
+    this.drawFirst()
     this.shoals = new Shoals(this.map)
     this.gear = new Gear({
       say: (text, what) => this.play.say(text, what),
@@ -945,7 +941,9 @@ export class MapScene extends Scene {
     this.foam = this.add.graphics().setDepth(-0.7)
     this.trail = this.add.graphics().setDepth(-0.3)
     this.puddles = new Puddles(this.map)
-    this.showOverview()
+    this.overview = undefined
+    // See `reveal`.
+    this.map.surveying = true
     this.undergrowth = new Undergrowth(
       this,
       this.store,
@@ -958,7 +956,6 @@ export class MapScene extends Scene {
       world.mainRoads,
       M,
     )
-    this.fleet.warm(this.man.x, this.man.y)
     this.fleet.cleared = (x, y) =>
       !!this.streets?.bareAt(x, y, this.coarse)?.(0, 0)
     this.fields = new Fields(this.map)
@@ -2628,7 +2625,6 @@ export class MapScene extends Scene {
     if (wintry(before.season)) this.melt()
     this.serve()
     this.undergrowth.clear()
-    this.hide(this.overview)
     this.showOverview()
     // The ground stays as it was until the new one is drawn.
     for (const shown of this.things.values()) this.hide(shown)
@@ -4915,6 +4911,10 @@ export class MapScene extends Scene {
         `Im Bahnhof: Die Tafel zeigt die nächsten Züge, am Schalter gibt es Auskunft. Hinaus geht es ${door.building.town ? 'auf den Vorplatz, der Bahnsteig liegt rechts vom Gebäude' : 'auf den Bahnsteig'}.`,
       )
     if (door.use) this.hud!.help(INSIDE[door.use])
+    if (door.building.town?.kind === 'gym')
+      this.hud!.help(
+        'In der Sporthalle: Hier wird trainiert. Auf dem Boden sind die Linien für Handball, Basketball und Volleyball.',
+      )
     const inTown = TOWN_SHOPS[door.building.shop ?? 0]
     if (door.building.shop === 3)
       this.hud!.help(
@@ -5776,14 +5776,59 @@ export class MapScene extends Scene {
     delete this.game.canvas.dataset.shown
   }
 
-  /** Lays out the pieces that the painter has finished, and asks for those that are missing. */
-  private drawGround(delta: number) {
-    const { view, map, painter, laid, coarse, drift, wide } = this,
+  /** Has the ground around the player drawn while everything else is still being made. */
+  private drawFirst() {
+    const { width, height } = this.scale
+    this.steps = zooms(width, height, pixelRatio())
+    this.step = Math.min(this.step, this.steps.length - 1)
+    const { coarse, size } = this.steps[this.step],
+      w = (width * coarse) / size / PX,
+      h = (height * coarse) / size / PX,
+      { x, y } = this.man
+    this.painter.want(
+      this.piecesIn(x - w / 2, y - RISE - h / 2, w, h, {
+        x,
+        y: y - RISE,
+      }),
+      Infinity,
+    )
+  }
+
+  /** The pieces of a part of the map, those nearest to a place first. */
+  private piecesIn(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    from: { x: number; y: number },
+  ) {
+    const { map, coarse } = this,
       span = spanOf(coarse),
       first = Math.floor((map.left * M) / span),
       columns = Math.ceil((map.right * M) / span),
       rows = Math.ceil((map.H * M) / span),
       layers: Layer[] = coarse < WIDE ? ['ground'] : ['ground', 'standing'],
+      all: Piece[] = [],
+      far = ({ u, v }: Piece) =>
+        Math.hypot((u + 0.5) * span - from.x, (v + 0.5) * span - from.y)
+    for (
+      let v = Math.max(0, Math.floor(y / span));
+      v < Math.min(rows, Math.ceil((y + h) / span));
+      v++
+    )
+      for (
+        let u = Math.max(first, Math.floor(x / span));
+        u < Math.min(columns, Math.ceil((x + w) / span));
+        u++
+      )
+        for (const layer of layers) all.push({ layer, u, v, coarse })
+    return all.sort((a, b) => far(a) - far(b))
+  }
+
+  /** Lays out the pieces that the painter has finished, and asks for those that are missing. */
+  private drawGround(delta: number) {
+    const { view, painter, laid, coarse, drift, wide } = this,
+      span = spanOf(coarse),
       middle = { x: view.x + view.w / 2, y: view.y + view.h / 2 },
       seconds = Math.max(0.001, delta / 1000),
       // A jump to another place is no movement.
@@ -5795,27 +5840,12 @@ export class MapScene extends Scene {
     drift.vy = pace(middle.y, drift.y, drift.vy)
     drift.x = middle.x
     drift.y = middle.y
-    /** The pieces of a part of the map, from the middle to the edges. */
-    const within = (x: number, y: number, w: number, h: number) => {
-      const all: Piece[] = [],
-        far = ({ u, v }: Piece) =>
-          Math.hypot(
-            (u + 0.5) * span - middle.x - drift.vx,
-            (v + 0.5) * span - middle.y - drift.vy,
-          )
-      for (
-        let v = Math.max(0, Math.floor(y / span));
-        v < Math.min(rows, Math.ceil((y + h) / span));
-        v++
-      )
-        for (
-          let u = Math.max(first, Math.floor(x / span));
-          u < Math.min(columns, Math.ceil((x + w) / span));
-          u++
-        )
-          for (const layer of layers) all.push({ layer, u, v, coarse })
-      return all.sort((a, b) => far(a) - far(b))
-    }
+    /** From the middle to the edges. */
+    const within = (x: number, y: number, w: number, h: number) =>
+      this.piecesIn(x, y, w, h, {
+        x: middle.x + drift.vx,
+        y: middle.y + drift.vy,
+      })
     const missing: Piece[] = [],
       names = new Set<string>()
     let whole = true,
@@ -5886,11 +5916,20 @@ export class MapScene extends Scene {
       ((whole && this.fleet.complete) ||
         performance.now() - this.hidden > PATIENCE)
     ) {
-      this.hidden = undefined
-      this.cameras.main.setVisible(true).fadeIn(200)
-      // For the browser test, which measures how long this takes.
-      this.game.canvas.dataset.shown = ''
+      this.reveal()
     }
+  }
+
+  /** The ground around the player is there. */
+  private reveal() {
+    this.hidden = undefined
+    this.cameras.main.setVisible(true).fadeIn(200)
+    // For the browser test, which measures how long this takes.
+    this.game.canvas.dataset.shown = ''
+    // The helpers would only slow down the start with what is not seen yet.
+    if (this.overview || this.map.sheet) return
+    this.showOverview()
+    this.fleet.warm(this.man.x, this.man.y)
   }
 
   /** Where in the view someone or something moves that a house or tree may hide. */
@@ -6133,14 +6172,22 @@ export class MapScene extends Scene {
 
   /** Seen for a moment where a wide view is not drawn yet. */
   private showOverview() {
-    const canvas = this.map.overview()
-    this.overview = this.show(
-      canvas,
-      this.map.left * M,
-      0,
-      this.store.take(canvas),
-    )
-    this.overview.image.setDepth(-3)
+    const { map } = this
+    map.surveying = true
+    // The start does not wait for it; the mini map is empty until then.
+    this.painter.survey(({ season, plain, sheet }) => {
+      const canvas = map.overview(plain)
+      if (this.overview) this.hide(this.overview)
+      this.overview = this.show(
+        canvas,
+        map.left * M,
+        0,
+        this.store.take(canvas),
+      )
+      this.overview.image.setDepth(-3)
+      map.sheet = { season, canvas: sheetOf(sheet) }
+      map.surveying = false
+    })
   }
 
   /** Draws a railway bridge as soon as one comes near it. */

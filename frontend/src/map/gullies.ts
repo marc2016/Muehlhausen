@@ -15,6 +15,10 @@ export const SLOT = 180
 const COVERS = 6
 /** A sweeper reaches as far to each side as this, in units. */
 const REACH = BRUSH.side + BRUSH.size
+/** On wide streets it drives closer to the kerb than its round. */
+const FAR = REACH + KERB - 1
+const squareOf = (x: number, y: number) =>
+  Math.floor(y / FAR) * 1e5 + Math.floor(x / FAR)
 /** No blocked gully is so near to a parked vehicle, which would be in the way. */
 const ROOM = 5 * M
 /** Seconds until a puddle is as large as it gets, and until it has run off. */
@@ -84,6 +88,7 @@ export class Gullies {
   private readonly parked: Place[]
   private readonly memory: Memory
   private readonly spots = new Map<number, Blockage | null>()
+  private points?: Map<number, number[]>
   /** When somebody has freed one here, in seconds. */
   private readonly ended = new Map<number, number>()
   /** For how many seconds brushes have been on it. */
@@ -255,6 +260,21 @@ export class Gullies {
     return spot
   }
 
+  /** The points of the round by squares of the map, as there are thousands of them. */
+  private get near() {
+    if (!this.points) {
+      const { round } = this.sweepers
+      this.points = new Map()
+      for (let i = 0; i < round.length; i++) {
+        const key = squareOf(round.x[i], round.y[i]),
+          there = this.points.get(key)
+        if (there) there.push(i)
+        else this.points.set(key, [i])
+      }
+    }
+    return this.points
+  }
+
   private find(n: number): Blockage | null {
     const { drains, manholes = [] } = this.map.world,
       round = hash(n, 1, 71) * COVERS < 1 && manholes.length > 0,
@@ -276,15 +296,16 @@ export class Gullies {
   private passed(x: number, y: number): number | null {
     const { round } = this.sweepers
     let best = -1,
-      // On wide streets it drives closer to the kerb than the round.
-      least = REACH + KERB - 1
-    for (let i = 0; i < round.length; i++) {
-      const dx = x - round.x[i],
-        dy = y - round.y[i]
-      if (Math.abs(dx) > least || Math.abs(dy) > least) continue
-      const far = Math.hypot(dx, dy)
-      if (far < least) [best, least] = [i, far]
-    }
+      least = FAR
+    for (const u of [-1, 0, 1])
+      for (const v of [-1, 0, 1])
+        for (const i of this.near.get(squareOf(x + u * FAR, y + v * FAR)) ??
+          []) {
+          const far = Math.hypot(x - round.x[i], y - round.y[i])
+          // Where it passes twice, the first time counts.
+          if (far < least || (far === least && i < best))
+            [best, least] = [i, far]
+        }
     if (best < 0) return null
     // They are ahead of the point on the round.
     return round.time[Math.max(0, best - Math.round(BRUSH.at / GAP))]

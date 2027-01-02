@@ -55,6 +55,12 @@ const SHOPS: Record<number, [from: number, to: number][]> = {
     [8, 15],
     [10, 12],
   ],
+  // Breakfast until the last beer
+  7: [
+    [8, 24],
+    [8, 24],
+    [8, 24],
+  ],
 }
 
 /** The same for the known buildings of Unna, by their signs; those without one are churches and a tower. */

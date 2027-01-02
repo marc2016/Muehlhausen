@@ -74,16 +74,6 @@ export function householdOf(door: number): Household {
   }
 }
 
-/** Is this one out of the village or somewhere in it? It changes every two hours. */
-export function isAway({ id, child }: Villager, day: Day): boolean {
-  const { work, school, share, hour, date } = day,
-    busy = child ? school : work,
-    part = busy ? 50 : Math.floor(hour / 2),
-    // Who is out at eleven in the evening comes home late.
-    chance = busy ? (child ? 0.95 : 0.6) : 0.35 * share
-  return hash(id, date * 64 + part, 632) < chance
-}
-
 /**
  * Does somebody in the building with this number sleep? Children go to bed earlier, and
  * the grown-ups when the last light goes out. Nobody sleeps while there is a party.
