@@ -1,7 +1,8 @@
-import { footway, Queue, sides, type Spot } from './footway'
+import { Queue, search, sides, type Spot } from './footway'
 import { type GameMap, M } from './map'
 import type { Corner } from './passers'
 import type { Activity } from './routine'
+import { type Scout, type Steps, whole } from './scout'
 
 /** Somewhere at a street, `along` units from one corner towards the next. */
 export interface Place {
@@ -38,6 +39,8 @@ const far = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y)
 
 /** Some houses are far from the street; the way is looked for only once. */
 const SEARCH = 14000
+/** To look for the places at both sides of a street costs as much as so many steps. */
+const SIDES = 80
 
 /** The point in the middle of the street. */
 const spotOf = ({ from, to, along }: Place): Spot => {
@@ -94,34 +97,41 @@ export class Ways {
    * one may be behind the house. Null if there is no way to any.
    */
   door(map: GameMap, door: Spot): Place | null {
-    let place = this.known.get(door)
-    if (place === undefined) {
-      place = null
-      const list = this.streets(door, 2 * REACH).flatMap(({ place }) => {
-          const { from, to } = place,
-            long = far(from, to) || 1,
-            u = (to.x - from.x) / long,
-            v = (to.y - from.y) / long
-          return sides(map, spotOf(place), u, v).map((spot) => ({
-            place,
-            spot,
-          }))
-        }),
-        path = footway(
-          map,
-          door,
-          list.map(({ spot }) => spot),
-          SEARCH,
-        ),
-        end = path?.at(-1)
-      if (path && end) {
-        const best = list.reduce((a, b) =>
-          far(b.spot, end) < far(a.spot, end) ? b : a,
-        )
-        place = { ...best.place, door, path }
-      }
-      this.known.set(door, place)
+    const known = this.known.get(door)
+    return known === undefined ? whole(this.leave(map, door)) : known
+  }
+
+  /** Has the place found bit by bit; later `door` knows it. */
+  ask(map: GameMap, door: Spot, scout: Scout) {
+    scout.look(this.leave(map, door), () => {})
+  }
+
+  private *leave(map: GameMap, door: Spot): Steps<Place | null> {
+    const list: { place: Place; spot: Spot }[] = []
+    for (const { place } of this.streets(door, 2 * REACH)) {
+      const { from, to } = place,
+        long = far(from, to) || 1,
+        u = (to.x - from.x) / long,
+        v = (to.y - from.y) / long
+      for (const spot of sides(map, spotOf(place), u, v))
+        list.push({ place, spot })
+      yield SIDES
     }
+    const path = yield* search(
+        map,
+        door,
+        list.map(({ spot }) => spot),
+        SEARCH,
+      ),
+      end = path?.at(-1)
+    let place: Place | null = null
+    if (path && end) {
+      const best = list.reduce((a, b) =>
+        far(b.spot, end) < far(a.spot, end) ? b : a,
+      )
+      place = { ...best.place, door, path }
+    }
+    this.known.set(door, place)
     return place
   }
 

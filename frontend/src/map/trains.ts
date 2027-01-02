@@ -160,6 +160,8 @@ const SQUARE = 256
 const FINE = 8
 /** A steam engine puffs each time it has come so far. */
 const PUFF = 56
+/** Its brakes are heard below this part of its speed. */
+const SQUEALS = 0.35
 /** Its smoke is made of small clouds so far apart, which last so many seconds. */
 const CLOUD = 13
 const DRIFT = 2.6
@@ -353,6 +355,16 @@ export interface Departure {
   seconds: number
 }
 
+/** A stop of a train at a station, the last one or the one of this moment. */
+export interface Call {
+  platform: Platform
+  to: string
+  /** So many seconds ago it came to a stop. */
+  since: number
+  /** The number of this stop since the beginning of time. */
+  round: number
+}
+
 /** The doors close so many seconds before a train leaves. */
 const SHUT = 0.5
 /** News of others may be so old that they are this far behind their place, in units. */
@@ -434,6 +446,8 @@ export class Trains {
   whistles: { x: number; y: number; steam: boolean }[] = []
   /** Where a steam engine puffs in this moment. */
   puffs: { x: number; y: number }[] = []
+  /** Where a train brakes hard in this moment, and where one has just come to a stand. */
+  brakes: { x: number; y: number; stands: boolean }[] = []
   private time = NaN
   private readonly map: GameMap
   private readonly tracks: Track[]
@@ -619,6 +633,29 @@ export class Trains {
       .sort((a, b) => a.seconds - b.seconds)
   }
 
+  /** The last stop of each train that stops at a station. */
+  calls(name: string): Call[] {
+    // Before the first update nobody knows the time.
+    if (Number.isNaN(this.time)) return []
+    return this.halts.flatMap((halts, line) =>
+      halts.flatMap((halt): Call[] => {
+        if (halt.name !== name) return []
+        const late = this.since(line) - halt.at,
+          since = late - Math.floor(late / PERIOD) * PERIOD
+        return [
+          {
+            platform: halt.platform,
+            to: this.goal(line, halt),
+            since,
+            round: Math.round(
+              (this.time - TIMETABLE[line].at - halt.at - since) / PERIOD,
+            ),
+          },
+        ]
+      }),
+    )
+  }
+
   /** The lines that take people along. `time` tells the seconds as for `update`. */
   lines(time: () => number): Route[] {
     let name = 0
@@ -777,6 +814,7 @@ export class Trains {
     this.time = time
     this.whistles = []
     this.puffs = []
+    this.brakes = []
     this.running = []
     for (const [i, { train: usual, at, steam }] of TIMETABLE.entries()) {
       if (!this.ways[i].length) continue
@@ -813,6 +851,14 @@ export class Trains {
         // After a pause, as inside a house, nothing is made up for.
         if (!last || passed > 1) continue
         const then = soon(WARNING)
+        for (const [limit, stands] of [
+          [SQUEALS, false],
+          [0.01, true],
+        ] as const)
+          if (stays && last.pace > limit && pace <= limit) {
+            const [x, y] = track.point(head - train.long / 2)
+            this.brakes.push({ x, y, stands })
+          }
         let whistle = this.crossings[n].some(
           (c) =>
             track.seen(c, then) > last.soon(WARNING) &&

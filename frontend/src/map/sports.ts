@@ -132,9 +132,16 @@ const SELLERS: Look[] = [
   },
 ]
 
-function awning(g: Ctx, x: number, y: number, w: number, sn: boolean) {
+export function awning(
+  g: Ctx,
+  x: number,
+  y: number,
+  w: number,
+  sn: boolean,
+  colour = GREEN,
+) {
   for (let i = 0; i < w; i += 5) {
-    const c = (i / 5) % 2 ? CREAM : GREEN
+    const c = (i / 5) % 2 ? CREAM : colour
     R(g, x + i, y, Math.min(5, w - i), 6, c)
     R(g, x + i + 0.5, y + 6, Math.min(4, w - i - 0.5), 1.5, c)
   }
@@ -142,7 +149,7 @@ function awning(g: Ctx, x: number, y: number, w: number, sn: boolean) {
 }
 
 /** A hatch in a wall of boards with somebody behind it. */
-function hatch(g: Ctx, w: number, h: number, who: Look) {
+export function hatch(g: Ctx, w: number, h: number, who: Look) {
   const c = person(who, 0, 0)
   R(g, 2, h - 32, w, 32, '#3a2c2a')
   g.drawImage(c, Math.round(2 + w / 2 - c.w / 2), h - 28, c.w, c.h)

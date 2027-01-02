@@ -3,10 +3,12 @@ import { expect, test } from 'vitest'
 import { Cat, Cow, Deer, Dog, Frog, homes, Horse, Mouse } from './animals'
 import { type Car, HEART } from './creatures'
 import { Life } from './life'
+import { footway, search } from './footway'
 import { FAIR } from './greetings'
 import { corners, Passer } from './passers'
 import { GameMap, M, type Thing, type World } from './map'
 import type { Walker } from './player'
+import { Scout } from './scout'
 
 const SIZE = 96
 
@@ -643,15 +645,49 @@ test('people cross at a corner and otherwise keep off the street', () => {
 test('passers-by wait their turn to look for a way', () => {
   const { map } = passer(),
     [from, to] = corners(map),
-    looks = { left: 0 },
-    one = new Passer(map, numbers(), from, to, 0, FAIR, looks),
+    scout = new Scout(0),
+    one = new Passer(map, numbers(), from, to, 0, FAIR, scout),
     { x } = one
   pass(one, 1)
   expect(one.x).toBe(x)
-  looks.left = 1
-  pass(one, 1)
+  scout.limit(100)
+  pass(one, 1, nobody, () => scout.next())
   expect(one.x).not.toBe(x)
-  expect(looks.left).toBe(0)
+})
+
+test('a long search goes on in the next pictures and finds the same way', () => {
+  const { map } = passer(),
+    [from, to] = corners(map),
+    at = { x: from.x, y: from.y + 30 },
+    goal = { x: to.x, y: to.y + 30 },
+    scout = new Scout(20)
+  let found: unknown,
+    pictures = 1
+  scout.look(search(map, at, [goal]), (way) => (found = way))
+  expect(scout.free).toBe(false)
+  while (found === undefined && pictures < 1000) {
+    scout.next()
+    pictures++
+  }
+  expect(pictures).toBeGreaterThan(3)
+  expect(found).toEqual(footway(map, at, [goal]))
+  scout.next()
+  expect(scout.free).toBe(true)
+})
+
+test('a passer-by who is sent elsewhere forgets the way that is looked for', () => {
+  const { map } = passer(),
+    [from, to] = corners(map),
+    scout = new Scout(5),
+    one = new Passer(map, numbers(), from, to, 0, FAIR, scout)
+  one.update(1 / 30, nobody)
+  const goal = { x: one.x + 24, y: one.y }
+  expect(one.send(goal, 'Moin!')).toBe(true)
+  for (let i = 0; i < 300; i++) {
+    scout.next()
+    one.update(1 / 30, nobody)
+  }
+  expect(one.state).toBe('there')
 })
 
 test('children are out by day and at home in the dark', () => {

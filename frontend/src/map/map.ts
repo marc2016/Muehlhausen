@@ -126,6 +126,7 @@ import {
   stationHouse,
   stationSign,
 } from './station'
+import { STATION_THINGS } from './stationThings'
 import { inside, lampsOf, stairs, type Underpass, wallsOf } from './underpass'
 import { Marked } from './marked'
 import {
@@ -281,6 +282,12 @@ export function slabAt(X: number, Y: number) {
 export const CHUNK = 128
 /** The railway is sorted into squares of this size. */
 const RAILS = 128
+/** So many milliseconds the looks of a thing are remembered in the furthest view. */
+const KEPT = 1000
+/** So many things at most. */
+const MANY = 3000
+/** Nothing that changes by itself is higher than this, in units. */
+const HIGHEST = 400
 /** The sides of the squares in which `covers` looks for things, in units. */
 const CELL = 256
 /** What a traffic light shows now: 0 is red, 1 red and yellow, 2 green, 3 yellow. */
@@ -578,14 +585,21 @@ export const CROPS: Record<string, string[]> = {
   furrow: ['#96673f', '#aa7b4e', '#7b5133'],
 }
 /** What stands on the map: a thing, a building or one piece of a fence. */
-type Placed =
-  | { base: number; t: Thing }
-  | { base: number; b: Building; i: number }
-  | { base: number; f: [string, number, number, number, number] }
-  | { base: number; hedge: Piece }
-  | { base: number; wall: WallPiece }
-  | { base: number; goal: Goal }
-  | { base: number; span: Span }
+type Placed = { base: number; frame?: Frame } & (
+  | { t: Thing }
+  | { b: Building; i: number }
+  | { f: [string, number, number, number, number] }
+  | { hedge: Piece }
+  | { wall: WallPiece }
+  | { goal: Goal }
+  | { span: Span }
+)
+/** Between which x and y something surely is; asked for thousands of things in a frame. */
+interface Frame {
+  x0: number
+  x1: number
+  top: number
+}
 
 /** One part of the side of a bridge, from one point to another in units. */
 type Rail = [ax: number, ay: number, bx: number, by: number]
@@ -655,6 +669,13 @@ function topOf(o: Placed) {
   return (
     o.base - (('t' in o && (YARD[o.t[0]]?.reach ?? REACH[o.t[0]])?.[1]) || 110)
   )
+}
+
+/** Worked out once for each thing, when it is first asked for. */
+function frameOf(o: Placed): Frame {
+  if (o.frame) return o.frame
+  const [x0, x1] = extent(o)
+  return (o.frame = { x0, x1, top: topOf(o) })
 }
 
 /** Does a frame touch the one from (x0, y0) to (x1, y1)? */
@@ -761,7 +782,8 @@ export class GameMap {
   sheet?: { season: SeasonName; canvas: HTMLCanvasElement }
   /** A helper draws it, so nobody here has to, see `Painter.survey`. */
   surveying = false
-  private readonly changing: Placed[] = []
+  /** What may change its picture by itself, by rows of `CELL`. */
+  private readonly changing = new Map<number, Placed[]>()
   /** So far below the view a building may stand and still reach into it, in units. */
   private deepest = 400
   /** Square metres that cannot be entered. */
@@ -841,6 +863,9 @@ export class GameMap {
   private decorated?: Thing[]
   /** Where decorations stand in the way, by square metres. */
   private readonly stoods = new Map<number, [kind: string, box: Ground][]>()
+
+  /** Water does not move, so that neighbouring pieces of one picture fit, see `standing`. */
+  still = false
 
   constructor(
     world: World,
@@ -1058,8 +1083,11 @@ export class GameMap {
         DECORATIONS[o.t[0]]?.turns ||
         FLOWING.has(o.t[0]) ||
         FLASHING.has(o.t[0]))
-    )
-      this.changing.push(o)
+    ) {
+      const there = this.changing.get(last)
+      if (there) there.push(o)
+      else this.changing.set(last, [o])
+    }
   }
   /** In the first winter it is worked out what the village puts up. */
   private putUp() {
@@ -1103,6 +1131,7 @@ export class GameMap {
     this.posters = this.postersDue = undefined
     this.sprites = new Map()
     this.small = new Map()
+    this.renew()
   }
 
   /** Are the windows of the houses lit? */
@@ -1140,6 +1169,7 @@ export class GameMap {
     if (switched) {
       this.sprites = new Map()
       this.small = new Map()
+      this.renew()
     }
     if (switched || !lit) return []
     const changed: number[] = []
@@ -2507,6 +2537,7 @@ export class GameMap {
             ...Object.keys(SIGNS),
             ...fineSigns,
             ...Object.keys(STATION),
+            ...Object.keys(STATION_THINGS),
             'station_sign',
             'platform_roof',
           ].includes(o.t[0])
@@ -2939,9 +2970,8 @@ export class GameMap {
     const key = Math.floor(y / M) * this.W + Math.floor(x / M)
     return this.solids.has(key) || this.tabled(x, y) || this.atPost(x, y)
   }
-  /** Tells for places in a part of the map whether they are on the railway. */
-  /** Is this place on the railway? For single places, quicker than `railsNear`. */
-  onRails(x: number, y: number): boolean {
+  /** The pieces of the railway that are less than 30 units away from a place, and some more. */
+  private railsAt(x: number, y: number): number[][] | undefined {
     if (!this.railSquares) {
       this.railSquares = new Map()
       const m = 30
@@ -2967,12 +2997,16 @@ export class GameMap {
           }
       }
     }
-    const segs = this.railSquares.get(
+    return this.railSquares.get(
       Math.floor(y / RAILS) * 1e4 + Math.floor(x / RAILS),
     )
-    return !!segs && GameMap.along(segs, x, y)[0] < 26
   }
   private railSquares: Map<number, number[][]> | null = null
+  /** Is this place on the railway? For single places, quicker than `railsNear`. */
+  onRails(x: number, y: number): boolean {
+    return this.railsFrom(x, y) < 26
+  }
+  /** Tells for places in a part of the map whether they are on the railway. */
   railsNear(x: number, y: number, w: number, h: number) {
     const rails = this.near(this.world.rails, x, y, w, h, 30)
     return (px: number, py: number) =>
@@ -2981,21 +3015,29 @@ export class GameMap {
 
   /** How far the nearest track of the railway is; beyond about 30 units just far. */
   railsFrom(x: number, y: number) {
-    const rails = this.near(this.world.rails, x, y, 1, 1, 30)
-    return rails.length ? GameMap.along(rails, x, y)[0] : Infinity
+    const rails = this.railsAt(x, y)
+    return rails ? GameMap.along(rails, x, y)[0] : Infinity
   }
 
   /** Is there a house nearby? Only there someone puts lights on a fir. */
   private inGarden(x: number, y: number) {
-    return this.world.buildings.some(
-      (b) =>
-        b.form === 'haus' &&
-        x > b.x - 9 &&
-        x < b.x + b.w + 9 &&
-        y > b.y - 6 &&
-        y < b.y + b.h + 9,
-    )
+    const key = y * 1e5 + x
+    let known = this.gardened.get(key)
+    if (known === undefined)
+      this.gardened.set(
+        key,
+        (known = this.world.buildings.some(
+          (b) =>
+            b.form === 'haus' &&
+            x > b.x - 9 &&
+            x < b.x + b.w + 9 &&
+            y > b.y - 6 &&
+            y < b.y + b.h + 9,
+        )),
+      )
+    return known
   }
+  private readonly gardened = new Map<number, boolean>()
   /** The lights in this part of the map; those of the windows only up close. */
   lamps(x: number, y: number, w: number, h: number, windows = false): Lamp[] {
     const out: Lamp[] = []
@@ -3251,6 +3293,7 @@ export class GameMap {
   }
   /** Its picture is not needed here any more. */
   forget(i: number) {
+    this.renew()
     this.sprites.delete(this.nameOf(i))
   }
   /** Asks for the large buildings near a part of the map before they are seen. */
@@ -3372,6 +3415,7 @@ export class GameMap {
     )
       return false
     this.walls = walls
+    this.renew()
     return true
   }
   /** The full picture of a tree, also when the map is seen from further away. */
@@ -3532,7 +3576,9 @@ export class GameMap {
     if (kind === 'spring') {
       // From afar one does not see the water move.
       const beat =
-          this.coarse > 1 ? 0 : Math.floor(performance.now() / BEAT) % BEATS,
+          this.coarse > 1 || this.still
+            ? 0
+            : Math.floor(performance.now() / BEAT) % BEATS,
         away = this.brookFrom(x * M, y * M - UP)
       return this.sprite(`spring${away},${beat}`, () =>
         spring(this.season, away, beat),
@@ -3540,7 +3586,9 @@ export class GameMap {
     }
     if (kind === 'plaza_fountain') {
       const beat =
-        this.coarse > 1 ? 0 : Math.floor(performance.now() / FLOW) % FLOWS
+        this.coarse > 1 || this.still
+          ? 0
+          : Math.floor(performance.now() / FLOW) % FLOWS
       return this.sprite(kind + beat, () => fountain(this.season, beat))
     }
     if (YARD[kind]) return this.sprite(kind, () => YARD[kind].draw(this.season))
@@ -3650,8 +3698,8 @@ export class GameMap {
   private stands(cx: number, cy: number, w: number, h: number): Item[] {
     const list: Item[] = []
     for (const o of this.between(cy - 10, cy + h + this.deepest)) {
-      const [x0, x1] = extent(o)
-      if (x1 < cx || x0 > cx + w || topOf(o) > cy + h) continue
+      const { x0, x1, top } = frameOf(o)
+      if (x1 < cx || x0 > cx + w || top > cy + h) continue
       list.push(this.item(o))
     }
     return list
@@ -3674,11 +3722,11 @@ export class GameMap {
       for (let r = row; r <= row + 1; r++)
         for (let c = Math.floor(x / CELL); c <= Math.floor((x + w) / CELL); c++)
           for (const o of this.cells.get(r * 1000 + c) ?? []) {
-            if (o.base <= base || topOf(o) > y + h) continue
-            const [x0, x1] = extent(o)
-            if (x1 < x || x0 > x + w || !this.shows(o)) continue
+            if (o.base <= base) continue
+            const { x0, x1, top: high } = frameOf(o)
+            if (high > y + h || x1 < x || x0 > x + w || !this.shows(o)) continue
             let item = seen.get(o)
-            if (!item) seen.set(o, (item = this.item(o)))
+            if (!item) seen.set(o, (item = this.kept(o)))
             if (item.late) {
               found.set(o, item)
               continue
@@ -3706,6 +3754,33 @@ export class GameMap {
     this.coarse = 1
     return [...found.values()]
   }
+  /**
+   * The same as `item`, remembered for a moment: for what stands in front of those who
+   * move it is asked ten times a second in the furthest view.
+   */
+  private kept(o: Placed): Item {
+    const { items, coarse } = this,
+      now = performance.now(),
+      known = items.get(o)
+    // The caller notes in it what is hidden.
+    if (known && known.coarse === coarse && known.until > now)
+      return { ...known.item }
+    const item = this.item(o)
+    if (item.late || item.changes) return item
+    if (items.size > MANY) items.clear()
+    // Not all of them in the same frame again.
+    const until = now + KEPT * (1 + hash(o.base, now, 5))
+    items.set(o, { item, coarse, until })
+    return { ...item }
+  }
+  private readonly items = new Map<
+    Placed,
+    { item: Item; coarse: number; until: number }
+  >()
+  /** Something looks different from now on. */
+  private renew() {
+    this.items.clear()
+  }
   /** What changes its picture in this part of the map, such as traffic lights. */
   lively(
     cx: number,
@@ -3717,19 +3792,18 @@ export class GameMap {
   ): Item[] {
     this.coarse = coarse
     this.until = until
-    const list = this.changing
-      .filter((o) => {
-        const [x0, x1] = extent(o)
-        return (
-          x1 > cx &&
-          x0 < cx + w &&
-          o.base > cy &&
-          topOf(o) < cy + h &&
-          this.shows(o) &&
-          this.changes(o)
-        )
-      })
-      .map((o) => this.item(o))
+    const list: Item[] = []
+    for (
+      let row = Math.floor(cy / CELL);
+      row <= Math.floor((cy + h + HIGHEST) / CELL);
+      row++
+    )
+      for (const o of this.changing.get(row) ?? []) {
+        if (o.base <= cy) continue
+        const { x0, x1, top } = frameOf(o)
+        if (x1 > cx && x0 < cx + w && top < cy + h)
+          if (this.shows(o) && this.changes(o)) list.push(this.item(o))
+      }
     this.coarse = 1
     return list
   }
@@ -3834,6 +3908,7 @@ export class GameMap {
   setStages(stages: ReadonlyMap<string, Stage>): [x: number, y: number][] {
     const before = this.stages
     this.stages = stages
+    this.renew()
     return [...new Set([...before.keys(), ...stages.keys()])]
       .filter((place) => before.get(place) !== stages.get(place))
       .map((place) => {

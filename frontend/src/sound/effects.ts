@@ -415,6 +415,42 @@ export const EFFECTS = {
       })
     }
   },
+  /** The brakes of a train: a high, thin squeal that falls a little. */
+  brakes: (kit) => {
+    const high = 2350 * vary(0.04)
+    for (const [times, volume, after] of [
+      [1, 0.05, 0],
+      [1.27, 0.035, 0.25],
+      [0.74, 0.03, 0.6],
+    ])
+      tone(kit, {
+        after,
+        long: 2.3 - after,
+        rise: 0.5,
+        volume,
+        type: 'triangle',
+        pitch: [1, 1.03, 0.99, 1.02, 0.93].map((by) => high * times * by),
+      })
+    hiss(kit, {
+      long: 2.4,
+      rise: 0.6,
+      volume: 0.14,
+      filter: 'bandpass',
+      hertz: [2600, 1500],
+      sharp: 2,
+    })
+  },
+  /** Before an announcement at a station: three tones of a bell, upwards. */
+  platformGong: (kit) => {
+    for (const [after, hertz] of [
+      [0, 523],
+      [0.4, 659],
+      [0.8, 784],
+    ]) {
+      tone(kit, { after, long: 1.1, volume: 0.2, pitch: [hertz] })
+      tone(kit, { after, long: 0.5, volume: 0.04, pitch: [hertz * 2.01] })
+    }
+  },
   /** One stroke of a steam engine. */
   puff: (kit) =>
     hiss(kit, {

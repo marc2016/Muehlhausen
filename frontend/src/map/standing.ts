@@ -26,7 +26,7 @@ function shrubsOn(map: GameMap, u: number, v: number) {
 /**
  * Draws all houses, trees, fences and shrubs of a square into one picture, for
  * views from so far away that thousands of them are seen at once. What changes
- * by itself is left out, see `GameMap.lively`.
+ * by itself is left out, see `GameMap.lively`, unless the picture shall stand `still`.
  */
 export function standing(
   map: GameMap,
@@ -34,12 +34,14 @@ export function standing(
   oy: number,
   span: number,
   coarse: number,
+  still = false,
 ): Canvas {
+  map.still = still
   const n = (span * PX) / coarse,
     [c, g] = raw(n, n),
     list = map
       .view(ox - REACH, oy - REACH, span + REACH * 2, span + REACH * 2, coarse)
-      .filter((item) => !item.changes)
+      .filter((item) => still || !item.changes)
   for (let v = Math.floor(oy / CHUNK); v * CHUNK < oy + span + REACH; v++)
     for (
       let u = Math.floor((ox - REACH) / CHUNK);
