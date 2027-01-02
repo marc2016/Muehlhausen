@@ -864,6 +864,9 @@ export class GameMap {
   /** Where decorations stand in the way, by square metres. */
   private readonly stoods = new Map<number, [kind: string, box: Ground][]>()
 
+  /** Water does not move, so that neighbouring pieces of one picture fit, see `standing`. */
+  still = false
+
   constructor(
     world: World,
     images: Surface | MapImages,
@@ -3576,7 +3579,9 @@ export class GameMap {
     if (kind === 'spring') {
       // From afar one does not see the water move.
       const beat =
-          this.coarse > 1 ? 0 : Math.floor(performance.now() / BEAT) % BEATS,
+          this.coarse > 1 || this.still
+            ? 0
+            : Math.floor(performance.now() / BEAT) % BEATS,
         away = this.brookFrom(x * M, y * M - UP)
       return this.sprite(`spring${away},${beat}`, () =>
         spring(this.season, away, beat),
@@ -3584,7 +3589,9 @@ export class GameMap {
     }
     if (kind === 'plaza_fountain') {
       const beat =
-        this.coarse > 1 ? 0 : Math.floor(performance.now() / FLOW) % FLOWS
+        this.coarse > 1 || this.still
+          ? 0
+          : Math.floor(performance.now() / FLOW) % FLOWS
       return this.sprite(kind + beat, () => fountain(this.season, beat))
     }
     if (YARD[kind]) return this.sprite(kind, () => YARD[kind].draw(this.season))
