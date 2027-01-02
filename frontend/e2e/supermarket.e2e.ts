@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, test } from '@playwright/test'
+import { expect, type Page, test } from '@playwright/test'
 
 import { listen, start } from './game'
 
@@ -7,10 +7,17 @@ const shoot = async (page: Page, name: string) => {
     await page.screenshot({ path: `${process.env.SHOT}-${name}.png` })
 }
 
-/** Holds a key until something is seen. */
-async function walk(page: Page, key: string, seen: Locator) {
+/**
+ * Holds a key until this text is seen. Asked in every frame: looking only once a second,
+ * as `expect` does after a while, one may have walked past a shelf already.
+ */
+async function walk(page: Page, key: string, text: string) {
   await page.keyboard.down(key)
-  await expect(seen).toBeVisible({ timeout: 15_000 })
+  await page.waitForFunction(
+    (wanted) => document.body.innerText.includes(wanted),
+    text,
+    { timeout: 30_000 },
+  )
   await page.keyboard.up(key)
   // The game has to see that the key was let go.
   await page.waitForTimeout(300)
@@ -33,25 +40,25 @@ test('the supermarket in Unna sells from its shelves and fresh juice at the pres
   )
   await start(page, '/?datum=2026-07-10T11:00&wetter=sonne')
   await shoot(page, 'aussen')
-  await walk(page, 'ArrowUp', page.getByText('Im Supermarkt:'))
+  await walk(page, 'ArrowUp', 'Im Supermarkt:')
   await shoot(page, 'innen')
 
   const phone = page.locator('.phone')
-  await walk(page, 'ArrowUp', button('Obst und Gemüse'))
+  await walk(page, 'ArrowUp', 'Obst und Gemüse')
   await button('Obst und Gemüse').click()
   await phone.getByRole('button', { name: 'Bananen' }).click()
   await expect(phone.locator('.shop-coins')).toHaveText('9')
   await shoot(page, 'regal')
   await page.locator('.phone-close').click()
 
-  await walk(page, 'ArrowUp', button('Saftpresse'))
+  await walk(page, 'ArrowUp', 'Saftpresse')
   await shoot(page, 'saftpresse')
   await button('Saftpresse').click()
   await phone.getByRole('button', { name: 'Orangensaft' }).click()
   await expect(phone.locator('.shop-coins')).toHaveText('7')
   await page.locator('.phone-close').click()
   // In front of the press the button is for buying; a few steps away it is for the glass.
-  await walk(page, 'ArrowDown', button('Trinken'))
+  await walk(page, 'ArrowDown', 'Trinken')
   await shoot(page, 'saft')
   expect(errors).toEqual([])
 })

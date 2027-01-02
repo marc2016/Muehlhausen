@@ -359,3 +359,10 @@ test('cargo stands on other cargo and is taken from above', () => {
   marks.add('lifted', 90, 50, 1)
   expect(marks.all().filter(({ kind }) => kind === 'lifted')).toHaveLength(2)
 })
+
+test('what was cleared stays clear while a player goes on for minutes', () => {
+  const marks = alone()
+  for (let i = 0; i < 500; i++) marks.add('cleared', i * 14, 0, ACROSS)
+  expect(marks.all()).toHaveLength(500)
+  expect(marks.near('cleared', 0, 0, 5)).toBeDefined()
+})
