@@ -941,6 +941,15 @@ All winter, with snow and without, movable outdoor furniture of gardens, inns an
 - **WHEN** a player sits down on a public bench in winter
 - **THEN** that works as in summer
 
+### Requirement: The station of Unna has covered platforms
+
+East of its station building Unna SHALL have two platforms with roofs through which one sees trains and people, one of them joined to a paved square in front of the station. No building SHALL stand on its through tracks, and gravel SHALL lie between the tracks there.
+
+#### Scenario: Walk to the train
+
+- **WHEN** a player walks from the Bahnhofstraße over the square
+- **THEN** they reach the platform without crossing a track, and see the train through the roof
+
 ### Requirement: Unna has its bus station
 Beside the railway station of Unna the map SHALL show the bus station: a long paved platform between the two ways of the buses, with a roof along it, benches and a clock, and a yard in the east where buses stand. People SHALL be able to walk on the platform and below the roof.
 
@@ -1000,3 +1009,17 @@ The fountain at the Rathausplatz SHALL have a large basin and two bowls, over wh
 
 - **WHEN** a player stands before the fountain in summer
 - **THEN** its water moves, and benches and flowers stand around it
+
+### Requirement: A tunnel leads to the platforms of Unna
+
+From the square in front of the station of Unna a tunnel for pedestrians SHALL lead below the tracks, with steps up to each platform. Railings SHALL close the platforms towards the square and the street. Whoever walks through the tunnel SHALL be seen in it.
+
+#### Scenario: Walk to the far platform
+
+- **WHEN** a player walks from the square into the tunnel and up the steps at its end
+- **THEN** they stand on the northern platform without having crossed a track
+
+#### Scenario: Try it from the street
+
+- **WHEN** a player walks from the square or the street straight towards a platform
+- **THEN** a railing stops them

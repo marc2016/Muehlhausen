@@ -248,6 +248,10 @@ function board(g: Ctx, x: number, y: number, name: string) {
   label(g, name, x + w / 2, y + 6.5, 7, '#2b2e38')
 }
 
+/** A board with a name on a wall, around `x`. */
+export const nameplate = (g: Ctx, x: number, y: number, name: string) =>
+  board(g, x - wideOf(name) / 2, y, name)
+
 /** How wide the canopy is, and how high its edge hangs. */
 const CANOPY = 176
 const EDGE = 43
@@ -304,6 +308,49 @@ export function canopy(sn: boolean, advent: boolean, name = NAME) {
     for (let x = 4; x < CANOPY - 2; x += 5)
       if (Math.abs(x - CANOPY / 2) > half + 2) bulb(g, x, 60 - EDGE, x % 10 < 5)
   return { c: outline(c, INK), dx: CANOPY / 2 + 1 }
+}
+
+/** A piece of roof over a platform: how wide, how deep, and how high it is. */
+const PANE = { wide: 76, deep: 26, high: 34 }
+
+/**
+ * A piece of the glass roof over a platform with its post. One looks through it
+ * at the train and the people below. It falls by `slope`, as the track does.
+ */
+export function platformRoof(sn: boolean, slope: number) {
+  const { wide, deep, high } = PANE,
+    half = Math.ceil((wide / 2) * Math.abs(slope)) + 1,
+    [c, g] = mk(wide, half * 2 + deep + high),
+    cx = wide / 2,
+    foot = half * 2 + deep + high,
+    // The rear edge of the glass at a place along it.
+    rear = (x: number) =>
+      foot - high - deep + Math.round((x - cx) * slope * 2) / 2
+  for (let x = 0; x < wide; x += 0.5) {
+    const y = rear(x)
+    R(g, x, y, 0.5, deep, sn ? 'rgba(244,248,252,.5)' : 'rgba(190,226,236,.26)')
+    // Steel between the panes, along both edges and in the middle.
+    if (x % 19 < 1) R(g, x, y, 0.5, deep, 'rgba(66,74,84,.75)')
+    R(g, x, y, 0.5, 1, '#6c757f')
+    R(g, x, y + deep / 2, 0.5, 1, '#59626c')
+    R(g, x, y + deep - 1.5, 0.5, 2.5, '#434b55')
+    R(g, x, y + deep - 1.5, 0.5, 0.5, sn ? '#fff' : '#9aa4ae')
+  }
+  const top = foot - high - deep / 2
+  R(g, cx - 1, top, 2.5, foot - top, '#434b55')
+  R(g, cx - 1, top, 0.5, foot - top, '#8a949e')
+  R(g, cx - 2, foot - 3, 4.5, 3, '#343b44')
+  for (const s of [-1, 1])
+    line(
+      g,
+      cx + s,
+      foot - high + 8,
+      cx + s * 9,
+      rear(cx + s * 9) + deep,
+      1,
+      '#434b55',
+    )
+  return { c, dx: cx }
 }
 
 /** The board with the name of the station, and its size. */
