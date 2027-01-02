@@ -359,7 +359,7 @@ export class Fleet implements Ground {
   /** The buses of the line; see `Buses`. */
   readonly buses: Vehicle[]
   /** What drives by timetable while nobody has taken it, by its name there. */
-  readonly regulars = regulars()
+  readonly regulars: Map<string, Vehicle>
   /** Where the others stand at first, and those that wait to be put back there. */
   private readonly starts = new Map<Vehicle, Motion>()
   private readonly lost = new Set<Vehicle>()
@@ -436,24 +436,34 @@ export class Fleet implements Ground {
     places: new Map<Vehicle, readonly [x: number, y: number, far: number]>(),
   }
 
-  constructor(scene: Scene, store: TextureStore, map: GameMap, world: World) {
+  /** Without a `lot` the vehicles of the village are there, else only those of the lot. */
+  constructor(
+    scene: Scene,
+    store: TextureStore,
+    map: GameMap,
+    world: World,
+    lot?: Vehicle[],
+  ) {
     this.scene = scene
     this.store = store
     this.map = map
     this.vehicles = []
     // The same ones have room in every season.
-    this.vehicles = parked(
-      {
-        blocked: (x, y) => this.blocked(x, y) || map.tabled(x, y),
-        road: (x, y) => this.road(x, y),
-      },
-      world,
-    )
-    this.spare = spare()
+    this.vehicles =
+      lot ??
+      parked(
+        {
+          blocked: (x, y) => this.blocked(x, y) || map.tabled(x, y),
+          road: (x, y) => this.road(x, y),
+        },
+        world,
+      )
+    this.spare = lot ? [] : spare()
     for (const v of this.vehicles) this.starts.set(v, { ...v })
-    this.berths = harbour(this, world as Shore)
+    this.berths = lot ? new Map() : harbour(this, world as Shore)
     this.vehicles.push(...this.berths.keys())
-    this.buses = lineBuses()
+    this.buses = lot ? [] : lineBuses()
+    this.regulars = lot ? new Map() : regulars()
     this.vehicles.push(...this.spare, ...this.buses, ...this.regulars.values())
     this.earth = [...(world.things ?? []), ...(world.works ?? [])].flatMap(
       ([kind, x, y]) =>
