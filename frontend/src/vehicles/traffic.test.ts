@@ -1,5 +1,5 @@
 import type { Scene } from 'phaser'
-import { expect, test, vi } from 'vitest'
+import { expect, onTestFinished, test, vi } from 'vitest'
 
 import { type GameMap, M, type World } from '../map/map'
 import { type Corner, corners } from '../map/passers'
@@ -329,31 +329,43 @@ const burst = (car: { x: number; y: number; angle: number }, far: number) => ({
   size: { length: 22, width: 18 },
 })
 
-test('cars from both sides get past a burst pipe', () => {
-  const { map, net, fleet, alight } = village()
-  let seed = 5
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
-    traffic = new Traffic(map, fleet, net, alight, random),
-    view = { x: 0, y: 0, w: SIZE * M, h: SIZE * M },
-    // In the middle of the right-hand lane of the northern side
-    hole = burst({ x: 50 * M, y: 25 * M + 16, angle: 0 }, 0)
-  const passed = new Set<object>(),
-    stood = new Map<object, number>()
-  let longest = 0
-  for (let i = 0; i < 240 * 30; i++) {
-    traffic.update(1 / 30, null, [], view, 5, undefined, [hole as never])
-    for (const car of traffic.cars) {
-      expect(distance(car, car.size, hole.x, hole.y)).toBeGreaterThan(0)
-      const left = car.speed ? 0 : (stood.get(car) ?? 0) + 1 / 30
-      stood.set(car, left)
-      longest = Math.max(longest, left)
-      if (Math.abs(car.x - hole.x) < 10 && Math.abs(car.y - hole.y) < 60)
-        passed.add(car)
+/** With some of these numbers one car stood there for minutes, half in the other lane. */
+test.each([1, 29, 72, 112])(
+  'cars from both sides get past a burst pipe (%i)',
+  (n) => {
+    // Which of the spare cars comes is drawn with this.
+    let drawn = (n * 7919567 + 12345677) % 2147483647
+    const draw = vi
+        .spyOn(Math, 'random')
+        .mockImplementation(
+          () => (drawn = (drawn * 48271) % 2147483647) / 2147483647,
+        ),
+      { map, net, fleet, alight } = village()
+    onTestFinished(() => draw.mockRestore())
+    let seed = 5
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647,
+      traffic = new Traffic(map, fleet, net, alight, random),
+      view = { x: 0, y: 0, w: SIZE * M, h: SIZE * M },
+      // In the middle of the right-hand lane of the northern side
+      hole = burst({ x: 50 * M, y: 25 * M + 16, angle: 0 }, 0)
+    const passed = new Set<object>(),
+      stood = new Map<object, number>()
+    let longest = 0
+    for (let i = 0; i < 240 * 30; i++) {
+      traffic.update(1 / 30, null, [], view, 5, undefined, [hole as never])
+      for (const car of traffic.cars) {
+        expect(distance(car, car.size, hole.x, hole.y)).toBeGreaterThan(0)
+        const left = car.speed ? 0 : (stood.get(car) ?? 0) + 1 / 30
+        stood.set(car, left)
+        longest = Math.max(longest, left)
+        if (Math.abs(car.x - hole.x) < 10 && Math.abs(car.y - hole.y) < 60)
+          passed.add(car)
+      }
     }
-  }
-  expect(passed.size).toBeGreaterThan(3)
-  expect(longest).toBeLessThan(40)
-})
+    expect(passed.size).toBeGreaterThan(3)
+    expect(longest).toBeLessThan(25)
+  },
+)
 
 test('cars of every kind go back when a pipe bursts right in front of them', () => {
   const view = { x: 0, y: 0, w: SIZE * M, h: SIZE * M },
