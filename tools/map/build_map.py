@@ -2919,6 +2919,7 @@ def assemble(home, beyond, downtown):
     numbered = len(world["buildings"])
     whole = join(downtown, whole, town.BEFORE, -west.GROWN)
     world = whole["world"]
+    oldtown.yard(world["things"], whole["land"], LAND, world["west"])
     mall.build(world)
     mall.pave(whole["edges"], whole["slabs"], world["west"], edge_field)
     OUT.mkdir(parents=True, exist_ok=True)
