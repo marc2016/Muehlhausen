@@ -7,6 +7,7 @@ import type { View } from './life'
 import { CHUNK, GameMap, M } from './map'
 import { GAP } from './rounds'
 import { spanOf } from './paint'
+import type { Steps } from './scout'
 import type { Service } from './service'
 import type { TextureStore } from './textures'
 import { PX } from './zoom'
@@ -79,7 +80,7 @@ const UNCLEARED = 0.62
 /** Milliseconds between two pictures of a piece, near a vehicle and elsewhere. */
 const QUICK = 50
 const IDLE = 2000
-/** Milliseconds of each picture for pieces that only change slowly. */
+/** Milliseconds of each picture for new pieces and for those that only change slowly. */
 const BUDGET = 3
 /** The blade is so far in front of the point on the round. */
 const BLADE = 37
@@ -115,7 +116,8 @@ export class StreetSnow {
   private readonly tiles = new Map<string, Tile | null>()
   /** Which points of the round are near each piece of ground. */
   private readonly near = new Map<string, number[]>()
-  private frame = 0
+  /** The pieces that are being worked out. */
+  private readonly begun = new Map<string, Steps<Tile | null>>()
   private readonly scene: Scene
   private readonly store: TextureStore
   private readonly map: GameMap
@@ -149,18 +151,19 @@ export class StreetSnow {
         }
   }
 
-  draw(view: View, coarse: number, fallen: Fallen, now: number) {
+  /** While the map is still `dark`, all that is in view is made at once. */
+  draw(view: View, coarse: number, fallen: Fallen, now: number, dark = false) {
     const until = performance.now() + BUDGET,
-      { map, tiles } = this,
+      { map, tiles, begun } = this,
       span = spanOf(coarse),
-      border = ++this.frame % 4 === 0 ? 1 : 0,
+      missing: [u: number, v: number][] = [],
       u0 = Math.floor(view.x / span),
       v0 = Math.floor(view.y / span),
       u1 = Math.ceil((view.x + view.w) / span),
       v1 = Math.ceil((view.y + view.h) / span)
-    let ahead = false
-    for (let v = v0 - border; v < v1 + border; v++)
-      for (let u = u0 - border; u < u1 + border; u++) {
+    let ahead: [u: number, v: number] | undefined
+    for (let v = v0 - 1; v <= v1; v++)
+      for (let u = u0 - 1; u <= u1; u++) {
         if (
           (u + 1) * span <= map.left * M ||
           v < 0 ||
@@ -169,15 +172,12 @@ export class StreetSnow {
         )
           continue
         const outside = u < u0 || v < v0 || u >= u1 || v >= v1,
-          key = `${u},${v},${coarse}`
-        let tile = tiles.get(key)
+          key = `${u},${v},${coarse}`,
+          tile = tiles.get(key)
         if (tile === undefined) {
+          if (!outside) missing.push([u, v])
           // Those beside the view are made ready one by one.
-          if (outside ? ahead : performance.now() > until && coarse > 1)
-            continue
-          if (outside) ahead = true
-          tiles.set(key, (tile = this.make(u, v, coarse)))
-          if (tile) this.paint(tile, fallen, now)
+          else if (!ahead || begun.has(key)) ahead = [u, v]
           continue
         }
         if (!tile || outside) continue
@@ -190,19 +190,47 @@ export class StreetSnow {
         )
           this.paint(tile, fallen, now)
       }
-    const far = 2 * span
-    for (const [key, tile] of tiles) {
-      const [u, v, c] = key.split(',').map(Number)
-      if (
-        c !== coarse ||
-        u * span < view.x - far ||
-        v * span < view.y - far ||
-        u * span > view.x + view.w + far ||
-        v * span > view.y + view.h + far
-      ) {
+    for (const [u, v] of missing)
+      this.goOn(u, v, coarse, fallen, now, dark ? Infinity : until)
+    if (ahead) this.goOn(...ahead, coarse, fallen, now, until)
+    const far = 2 * span,
+      away = (key: string) => {
+        const [u, v, c] = key.split(',').map(Number)
+        return (
+          c !== coarse ||
+          u * span < view.x - far ||
+          v * span < view.y - far ||
+          u * span > view.x + view.w + far ||
+          v * span > view.y + view.h + far
+        )
+      }
+    for (const key of begun.keys()) if (away(key)) begun.delete(key)
+    for (const [key, tile] of tiles)
+      if (away(key)) {
         if (tile) this.hide(tile)
         tiles.delete(key)
       }
+  }
+
+  /** Works on a piece that is not there yet, and shows it once it is ready. */
+  private goOn(
+    u: number,
+    v: number,
+    coarse: number,
+    fallen: Fallen,
+    now: number,
+    until: number,
+  ) {
+    const key = `${u},${v},${coarse}`
+    let steps = this.begun.get(key)
+    while (performance.now() < until) {
+      if (!steps) this.begun.set(key, (steps = this.make(u, v, coarse)))
+      const { done, value } = steps.next()
+      if (!done) continue
+      this.begun.delete(key)
+      this.tiles.set(key, value)
+      if (value) this.paint(value, fallen, now)
+      return
     }
   }
 
@@ -247,6 +275,7 @@ export class StreetSnow {
   clear() {
     for (const tile of this.tiles.values()) if (tile) this.hide(tile)
     this.tiles.clear()
+    this.begun.clear()
   }
 
   private hide({ image, canvas }: Tile) {
@@ -254,8 +283,8 @@ export class StreetSnow {
     this.store.release(canvas)
   }
 
-  /** Works out what does not change; null where there is no street. */
-  private make(u: number, v: number, coarse: number): Tile | null {
+  /** Works out what does not change, row by row; null where there is no street. */
+  private *make(u: number, v: number, coarse: number): Steps<Tile | null> {
     const { map } = this,
       span = spanOf(coarse),
       x0 = u * span,
@@ -268,7 +297,8 @@ export class StreetSnow {
       times = new Float32Array(side * side * PASSES).fill(NaN),
       rails = map.near(map.world.rails, x0, y0, span, span, 10)
     let any = false
-    for (let j = 0; j < side; j++)
+    for (let j = 0; j < side; j++) {
+      yield 1
       for (let i = 0; i < side; i++) {
         const x = x0 + (i + 0.5) * cell,
           y = y0 + (j + 0.5) * cell
@@ -299,7 +329,10 @@ export class StreetSnow {
             any = true
           }
       }
+    }
     if (!any) return null
+    // Painting it takes as long as some rows.
+    yield 1
     const [canvas] = raw(n, n)
     canvas.w = canvas.h = span
     const image = this.scene.add

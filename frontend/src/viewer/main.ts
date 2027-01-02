@@ -84,6 +84,7 @@ function square(u: number, v: number, coarse: number, missing: Piece[]) {
       u,
       v,
       coarse,
+      still: true,
     })),
     pictures = pieces.map((piece) => painter.get(piece))
   pictures.forEach((one, i) => one ?? missing.push(pieces[i]))

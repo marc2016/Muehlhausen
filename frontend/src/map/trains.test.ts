@@ -521,3 +521,14 @@ test('whoever stands beside the track is not in the train', () => {
   expect(t.carries(x, y)).toBe(true)
   expect(t.carries(x + 15, y + 15) && t.carries(x - 15, y + 15)).toBe(false)
 })
+
+test('a train brakes before it stands, and only where it stops', () => {
+  const t = trains(real),
+    heard: string[] = []
+  for (let s = 0; s < PERIOD; s += 0.05) {
+    t.update(START + s, null)
+    for (const { x, y, stands } of t.brakes)
+      if (t.station(x, y) === 'Unna') heard.push(stands ? 'stands' : 'brakes')
+  }
+  expect(heard).toEqual(['brakes', 'stands'])
+})
