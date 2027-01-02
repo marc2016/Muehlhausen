@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { beforeAll, expect, test } from 'vitest'
 
 import { binsOf } from './bins'
+import { FAIR } from './greetings'
 import { EARLY, Garbage, HAND, LATE, tipping, type Truck } from './garbage'
 import { GameMap, M, type World } from './map'
 import { png } from './png'
@@ -165,4 +166,15 @@ test('residents put the bins out and take them in again', () => {
   expect(live(time + 60, 600, view)).toBeGreaterThan(0)
   expect(shown()).toBeUndefined()
   expect(map.binsOut.has(bin.group!)).toBe(false)
+})
+
+test('the bins may also find their places later', () => {
+  const round = new Round(map, (long) => long / 60),
+    later = new Garbage(map, round, [], undefined, () => 0.5, FAIR, true)
+  expect([later.bins, later.collected, later.trucks]).toEqual([[], [], []])
+  let steps = 0
+  for (const _ of later.settling) steps++
+  expect(steps).toBeGreaterThan(100)
+  expect(later.collected).toEqual(garbage.collected)
+  expect(later.trucks.length).toBe(garbage.trucks.length)
 })

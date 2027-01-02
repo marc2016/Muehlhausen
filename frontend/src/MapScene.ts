@@ -29,6 +29,7 @@ import {
 } from './controls'
 import { meter } from './debug/meter'
 import { createDebug, type Debug } from './debug/panel'
+import { goOnTrial, trialPart } from './debug/trial'
 import { type Camp, POSES } from './camp/camp'
 import { isBeer, span, unfit } from './brew/beer'
 import { Brewing } from './brew/brewing'
@@ -188,6 +189,7 @@ import {
 } from './map/rain'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
+import type { Steps } from './map/scout'
 import { Service, SWEEPING } from './map/service'
 import { type Brush as Pen, Snow } from './map/snow'
 import { Stamina } from './map/stamina'
@@ -386,6 +388,8 @@ const SPECK = 24
 const SNACK = 30
 /** After so many milliseconds the village appears even if it is not drawn yet. */
 const PATIENCE = 2000
+/** Milliseconds of each picture after that for what was left for later, more where they take long. */
+const SETTLING = 4
 /** For so many milliseconds no more lights go on or off in the windows. */
 const LIGHTS_REST = 5000
 
@@ -505,6 +509,10 @@ export class MapScene extends Scene {
   private coordinates?: Coordinates
   /** An admin looks around, away from the character. */
   private look?: LookAround
+  /** What is still to be made once the village is seen. */
+  private later?: Steps<void>
+  /** Ends a measurement of the game. */
+  private stopTrial = () => {}
   private painter!: Painter
   /** The pieces of the ground and, in a wide view, of what stands on it. */
   private readonly laid = new Map<string, Laid>()
@@ -1013,7 +1021,13 @@ export class MapScene extends Scene {
     this.flow = this.add.graphics().setDepth(1.5e6)
     this.seeds = this.add.graphics().setDepth(-0.3)
     this.map.setNight(this.moment.night > 0.5, this.gloom > 0.5, this.lightsAt)
-    this.life = new Life(this.map, this.fleet, Math.random, this.play.doors)
+    this.life = new Life(
+      this.map,
+      this.fleet,
+      Math.random,
+      this.play.doors,
+      true,
+    )
     this.life.day = this.today()
     this.turnPosters()
     this.football = this.playFootball()
@@ -1173,8 +1187,9 @@ export class MapScene extends Scene {
       this.fleet.parkedAtFirst(),
       Math.random,
       this.life.air,
+      true,
     )
-    this.post.deliveries.push(...this.garbage.trucks)
+    this.later = this.settleIn()
     let warned = -Infinity
     this.gullies = new Gullies(this.map, this.sweepers, this.fleet.vehicles, {
       freed: () => this.play.game.gullies?.last ?? [],
@@ -1374,6 +1389,7 @@ export class MapScene extends Scene {
     this.knowCamps()
     this.knowTrees()
     this.showBridges()
+    this.goOnSettling(delta)
     this.settle()
     this.camping.update(Math.min(0.1, delta / 1000))
     this.brewing.update(Math.min(0.1, delta / 1000))
@@ -2525,7 +2541,18 @@ export class MapScene extends Scene {
       }),
       timePart(this.clock, () => (this.nextLook = 0)),
       this.debug.part,
+      trialPart,
     ])
+    this.stopTrial = goOnTrial(this.game, {
+      loading: () => this.hidden !== undefined,
+      rise: () => this.beginLook(),
+      look: (x, y, wide) => {
+        if (this.look) Object.assign(this.look, { x: x * M, y: y * M })
+        const step = wide ? this.steps.length - 1 : 0
+        if (this.step !== step) this.zoom(step - this.step)
+      },
+      memory: () => this.running(),
+    })
   }
 
   /** A tap on the village shows an admin the coordinates there. */
@@ -5912,6 +5939,22 @@ export class MapScene extends Scene {
     }
   }
 
+  /** What nobody misses in the first picture is made in the ones after it. */
+  private *settleIn(): Steps<void> {
+    yield* this.life.settle()
+    yield* this.garbage.settling
+    this.post.deliveries.push(...this.garbage.trucks)
+  }
+
+  /** Goes on with that for a little of each picture. */
+  private goOnSettling(delta: number) {
+    if (this.hidden !== undefined || !this.later) return
+    const until =
+      performance.now() + Math.max(SETTLING, Math.min(20, delta / 4))
+    do if (this.later.next().done) this.later = undefined
+    while (this.later && performance.now() < until)
+  }
+
   /** The ground around the player is there. */
   private reveal() {
     this.hidden = undefined
@@ -6300,6 +6343,7 @@ export class MapScene extends Scene {
       this.coordinates.remove()
       this.coordinates = undefined
     }
+    this.stopTrial()
     this.look?.remove()
     this.look = undefined
     this.dark.remove()

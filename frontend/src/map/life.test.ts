@@ -713,3 +713,29 @@ test('a child is not asked for help and greets in its own words', () => {
   expect(one.look()).toContain('child1')
   expect(new Passer(map, numbers(), from, to, 1).idle).toBe(true)
 })
+
+test('the animals may also move in later, bit by bit', () => {
+  const map = village({
+      things: Array.from({ length: 6 }, (_, i): Thing => ['tree', 40 + i, 60]),
+    }),
+    view = { x: 0, y: 0, w: SIZE * M, h: SIZE * M },
+    man = { x: -5000, y: -5000, side: 0 as const, step: 0 },
+    at = { x: 50 * M, y: 50 * M },
+    kinds = (life: Life) =>
+      life.creatures
+        .filter((c) => !(c instanceof Passer))
+        .map((c) => `${c.constructor.name} ${c.x} ${c.y}`)
+        .sort(),
+    now = new Life(map, map, () => 0.5),
+    later = new Life(map, map, () => 0.5, [], true)
+  for (const life of [now, later]) life.graze(7, at)
+  later.update(0, man, view)
+  expect(kinds(later)).toHaveLength(1)
+  let steps = 0
+  for (const _ of later.settle()) steps++
+  expect(steps).toBeGreaterThan(20)
+  now.update(0, man, view)
+  later.update(0, man, view)
+  expect(kinds(now).length).toBeGreaterThan(1)
+  expect(kinds(later)).toEqual(kinds(now))
+})

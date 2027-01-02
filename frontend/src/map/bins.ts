@@ -4,6 +4,7 @@ import { GRID, type Ring, type Stop } from './deliveries'
 import { doorsOf } from './houses'
 import { type GameMap, M } from './map'
 import { fits } from './player'
+import type { Steps } from './scout'
 import { UNNA } from './villages'
 
 interface Spot {
@@ -153,12 +154,12 @@ const free = (map: GameMap, x: number, y: number) =>
  * Where the bins are put out beside the way of the truck, always on its right, and where
  * it stops for each. Bins that it does not come near are left out.
  */
-export function collected(
+export function* collected(
   map: GameMap,
   lane: Ring,
   bins: readonly Bin[],
   parked: (x: number, y: number) => boolean = () => false,
-): Collected[] {
+): Steps<Collected[]> {
   const CELL = 128,
     cells = new Map<string, number[]>(),
     { points } = lane,
@@ -182,6 +183,7 @@ export function collected(
       ),
     out: Collected[] = []
   for (const bin of bins) {
+    yield 1
     const from = bin.door ?? bin.home,
       near: [far: number, i: number][] = [],
       steps = Math.ceil(REACH / CELL)
