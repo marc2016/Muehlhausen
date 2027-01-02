@@ -36,7 +36,7 @@ import { kitaHouse, kitaLights, track } from './kindergarten'
 import { PARISH_LIGHTS, parishHouse } from './parish'
 import { mallHouse, mallLights, type MallLook, roundShade } from './mall'
 import { marketHouse, type MarketLook, marketLights } from './market'
-import { townHouse, townLights, type TownLook } from './town'
+import { TOWN_THINGS, townHouse, townLights, type TownLook } from './town'
 import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
 import type { Lamp } from './darkness'
@@ -155,6 +155,7 @@ import { donkeyFountain, inBasin, rosette } from './donkeyFountain'
 import { FLOW, FLOWS, fountain } from './fountain'
 import { BEAT, BEATS, spring, UP } from './springs'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
+import { inTheWay, type MarketStall, type Trading } from './weekly'
 import { YARD } from './yards'
 import type { HighwayPlan } from '../vehicles/highway'
 import { TOILET_LIGHTS, toiletHouse } from './restareas'
@@ -174,6 +175,14 @@ import { isMovable } from '../vehicles/wares'
 /** Units per metre. */
 export const M = 8
 /** Half the width and the depth of what stops the player, in metres. */
+/** The stalls of the weekly market, and the shelf each sells from. */
+const STALLS: Record<string, MarketStall['shelf'] | undefined> = {
+  stall_fruit: 'harvest',
+  stall_flowers: 'flowers',
+}
+/** So far they reach to each side and back, in metres. */
+const STALL = TOWN_THINGS.stall_fruit.solid
+
 const SOLID: Record<string, [aside: number, deep: number]> = {
   car: [1.9, 3.6],
   table: [1.6, 1.2],
@@ -846,9 +855,14 @@ export class GameMap {
   cargo?: (x: number, y: number) => boolean
   /** The same of those who stop at a rest area. */
   guests?: (x: number, y: number) => boolean
+  /** The fountains that have a paving of their own. */
+  private readonly rosettes: Thing[] = []
   /** Where one can sit; camps bring more seats. */
   seats: readonly Seat[]
   private stalls: readonly Rect[] = []
+  /** The stalls of the weekly market that stand now, and the square metres they take. */
+  trading: Trading = new Set()
+  private traded: ReadonlySet<number> = new Set()
   private feastSeats: readonly Seat[] = []
   private readonly benches: readonly Seat[]
   /** Those on swings and the like */
@@ -991,8 +1005,14 @@ export class GameMap {
         for (const aside of [-4.5, -2.4])
           this.addPost((t[1] + aside) * M, t[2] * M)
       }
+      // They only take their place on market days, see `setMarket`.
+      if (STALLS[t[0]]) {
+        add({ t, base: t[2] * M }, t[2])
+        continue
+      }
       const less = STOWED[t[0]]?.solid
       const rim = t[0] === 'donkey_fountain'
+      if (rim) this.rosettes.push(t)
       if (rim) {
         // Only its octagon is in the way, not the corners around it.
         for (let j = Math.floor(t[2] - b); j < t[2]; j++)
@@ -1598,7 +1618,8 @@ export class GameMap {
           ? ['#d3dce8', '#e1e9f2', '#bcc8d8', '#a3b0c3', '#eaf0f7']
           : ['#8d8983', '#98948d', '#7f7b76', '#67635f', '#a39f97'],
       ),
-      cobbled = this.world.land.includes('cobbles'),
+      // Its number in the picture of the land, or -1 on a map without cobbles
+      cobbled = this.world.land.indexOf('cobbles'),
       // Weeds in the joints, in the tones of the weeds that grow to be pulled
       weed = list(['#5f7f2f', '#7a9a3c', '#4c6b2a']),
       plazas = (this.world.plazas ?? []).filter((box) =>
@@ -1611,28 +1632,29 @@ export class GameMap {
         ),
       )
     // The fountain whose paving reaches into this picture
-    const fountainHere = this.world.things.find(
-      ([kind, x, y]) =>
-        kind === 'donkey_fountain' &&
-        meets(
-          [x * M - 90, y * M - 90, x * M + 90, y * M + 60],
-          ox,
-          oy,
-          ox + span,
-          oy + span,
-        ),
+    const fountainHere = this.rosettes.find(([, x, y]) =>
+      meets(
+        [x * M - 90, y * M - 90, x * M + 90, y * M + 60],
+        ox,
+        oy,
+        ox + span,
+        oy + span,
+      ),
     )
-    // Where the stones were laid anew, and where weeds have taken hold
-    let Fp: Float32Array | null = null,
-      Fq: Float32Array | null = null
-    const relaid = () =>
-        at((Fp ??= field((x: number, y: number) => noise(x, y, 72, 57)))),
-      weedy = () =>
-        at((Fq ??= field((x: number, y: number) => noise(x, y, 19, 77)))),
+    // Where the ground was opened once the stones were laid anew, in patches of a few metres;
+    // weeds take hold in blotches. Both cost no field of their own, so that painting stays fast.
+    const relaid = (X: number, Y: number) =>
+        hash((X / 72) | 0, ((Y + (((X / 72) | 0) & 1) * 24) / 56) | 0, 57),
       /** A weed in a joint or a tuft beside it, or nothing. `much` is how readily it grows here. */
-      weedAt = (X: number, Y: number, joint: boolean, much: number) => {
+      weedAt = (
+        X: number,
+        Y: number,
+        joint: boolean,
+        much: number,
+        n = at(Fn),
+      ) => {
         if (win) return null
-        const q = (weedy() - 0.6) * much
+        const q = (n - 0.6) * much
         if (q <= 0) return null
         const m = joint
           ? hash(X >> 1, Y >> 1, 88) < q * 2.6
@@ -1659,9 +1681,10 @@ export class GameMap {
             (b) =>
               x >= b[0] * M && x < b[2] * M && y >= b[1] * M && y < b[3] * M,
           ),
-          lay = relaid(),
-          // Whole patches are a little darker or paler than the rest.
-          t = (lay - 0.5) * 0.5
+          lay = relaid(X, Y),
+          // Whole stretches are a little darker or paler than the rest, and so is a patch.
+          n = at(Fn),
+          t = (n - 0.5) * 0.4 + (lay > 0.86 || lay < 0.12 ? 0.12 : 0)
         let k: number[] | null
         if (fountainHere) {
           const [, u, v] = fountainHere
@@ -1691,10 +1714,10 @@ export class GameMap {
                 ? null
                 : stone(co, hash((w / 10) | 0, row, 47), t + 0.12)
           }
-          return k ?? weedAt(X, Y, true, 0.45) ?? co[2]
+          return k ?? weedAt(X, Y, true, 0.45, n) ?? co[2]
         }
-        if (lay > 0.68) k = herringbone(X, Y, co, t)
-        else if (lay < 0.27) {
+        if (lay > 0.86) k = herringbone(X, Y, co, t)
+        else if (lay < 0.12) {
           // Small setts where the ground was opened once
           const row = Math.floor(Y / 5),
             u = X + (row & 1) * 2
@@ -1710,8 +1733,8 @@ export class GameMap {
           k = Y % 5 === 0 || u % 10 === 0 ? null : stone(co, m, t)
         }
         return k
-          ? (weedAt(X, Y, false, 1) ?? k)
-          : (weedAt(X, Y, true, 1) ?? co[2])
+          ? (weedAt(X, Y, false, 1, n) ?? k)
+          : (weedAt(X, Y, true, 1, n) ?? co[2])
       },
       cobbleAt = (X: number, Y: number, much = 0.6) => {
         const row = Math.floor(Y / 8),
@@ -1719,7 +1742,7 @@ export class GameMap {
           u = X + (row & 1) * 4 + ((hash(row, 5, 51) * 4) | 0),
           n = (u / 8) | 0,
           long = hash(n >> 1, row, 52) < 0.16,
-          m = hash(long ? n >> 1 : n, row, 53) + (relaid() - 0.5) * 0.4
+          m = hash(long ? n >> 1 : n, row, 53) + (at(Fn) - 0.5) * 0.4
         return Y % 8 === 0 || (u % 8 === 0 && !(long && n & 1))
           ? (weedAt(X, Y, true, much) ?? cob[3])
           : m < 0.22
@@ -2004,7 +2027,13 @@ export class GameMap {
             sides =
               !big && edged.length > 0 && GameMap.along(edged, x, y)[0] < 44
           // Asphalt with its grit, and a gutter of small stones along the kerb.
-          const stones = cobbled && cover(x, y) === 'cobbles'
+          const stones =
+            cobbled >= 0 &&
+            pixelOf(
+              this.images.land,
+              Math.max(0, Math.min(W2 - 1, (x / 4 - this.left * 2) | 0)),
+              Math.min(H2 - 1, (y / 4) | 0),
+            ) === cobbled
           k = stones
             ? cobbleAt(X, Y, 0.3)
             : h < 0.05
@@ -4021,10 +4050,10 @@ export class GameMap {
     )
   }
   private shows(o: Placed) {
-    return (
-      !('t' in o) ||
-      (o.t[0] === 'christmas_tree' ? this.advent : inTime(o.t[0], this))
-    )
+    if (!('t' in o)) return true
+    const [kind, x, y] = o.t
+    if (STALLS[kind]) return this.trading.has(`${x},${y}`)
+    return kind === 'christmas_tree' ? this.advent : inTime(kind, this)
   }
   private item(o: Placed): Item {
     const at = (s: { c: Canvas }, x: number, y: number): Item => ({
@@ -4122,6 +4151,48 @@ export class GameMap {
     this.camps = camps
     this.seat()
   }
+  /**
+   * Sets up these stalls of the weekly market and takes the others down. Returns the
+   * places, in units, where the town looks different now.
+   */
+  setMarket(trading: Trading): [x: number, y: number][] {
+    const before = this.trading,
+      changed = this.marketStalls.filter(
+        ({ at }) => before.has(at) !== trading.has(at),
+      )
+    if (!changed.length) return []
+    this.trading = trading
+    this.traded = new Set(
+      this.marketStalls
+        .filter(({ at }) => trading.has(at))
+        .flatMap(({ x, y }) => {
+          const squares: number[] = []
+          for (let j = Math.floor(y / M - STALL[1]); j < y / M; j++)
+            for (
+              let i = Math.floor(x / M - STALL[0]);
+              i < x / M + STALL[0];
+              i++
+            )
+              squares.push(j * this.W + i)
+          return squares
+        }),
+    )
+    this.renew()
+    return changed.map(({ x, y }) => [x, y])
+  }
+  /** Is there room for this stall, with nobody of `those` and nothing else in its place? */
+  roomFor(
+    stall: MarketStall,
+    those: readonly { x: number; y: number }[],
+    taken: (x: number, y: number) => boolean,
+  ) {
+    const [half, deep] = [STALL[0] * M, STALL[1] * M]
+    if (those.some((one) => inTheWay(stall, [half, deep], one))) return false
+    for (let y = stall.y - deep; y < stall.y; y += M / 2)
+      for (let x = stall.x - half; x <= stall.x + half; x += M / 2)
+        if (this.blocked(x, y) || taken(x, y)) return false
+    return true
+  }
   /** What stands at a feast: where nobody can walk, and where one can sit. */
   setStands(solid: readonly Rect[], seats: readonly Seat[]) {
     this.stalls = solid
@@ -4211,21 +4282,15 @@ export class GameMap {
     return known
   }
   private readonly counters = new Map<string, { x: number; y: number } | null>()
-  /** The stalls of the weekly market in Unna: the middle of each, and the shelf it sells from. */
-  get marketStalls() {
+  /** All stalls of the weekly market in Unna, also while they are not there. */
+  get marketStalls(): readonly MarketStall[] {
     return (this.market ??= this.world.things.flatMap(([kind, x, y]) =>
-      kind === 'stall_fruit' || kind === 'stall_flowers'
-        ? [
-            {
-              x: x * M,
-              y: y * M,
-              shelf: kind === 'stall_fruit' ? 'harvest' : 'flowers',
-            } as const,
-          ]
+      STALLS[kind]
+        ? [{ at: `${x},${y}`, x: x * M, y: y * M, shelf: STALLS[kind] }]
         : [],
     ))
   }
-  private market?: { x: number; y: number; shelf: 'harvest' | 'flowers' }[]
+  private market?: readonly MarketStall[]
   /** The door at which pizza is sold. */
   get pizzeria(): { x: number; y: number } | null {
     const b = this.world.buildings.find((one) => one.pizzeria)
@@ -4347,6 +4412,7 @@ export class GameMap {
         j * this.W + i,
       ) ||
       (this.gateShut && this.garaged(x, y, false) && !this.garaged(x, y)) ||
+      this.traded.has(j * this.W + i) ||
       this.railed(x, y) ||
       this.atPost(x, y) ||
       this.atDecoration(x, y) ||

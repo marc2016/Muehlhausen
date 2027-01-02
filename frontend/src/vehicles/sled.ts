@@ -104,6 +104,8 @@ export function slide(
     ),
     go = (next: Motion) => {
       if (!hasRoom(land, next, SLED)) return false
+      if (land.bars?.([{ at, size: SLED }], [{ at: next, size: SLED }]))
+        return false
       Object.assign(at, next)
       return true
     },
