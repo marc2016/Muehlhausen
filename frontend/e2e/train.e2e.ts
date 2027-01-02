@@ -11,7 +11,7 @@ const world = JSON.parse(readFileSync('public/map/world.json', 'utf8')) as World
 const PLATFORM = { x: 8808, y: 8952 }
 
 /** The southern one, where the train to Unna stands. */
-const PLATFORM_SOUTH = { x: 8808, y: 9010 }
+const PLATFORM_SOUTH = { x: 8768, y: 9048 }
 
 /** The moment in milliseconds when a train to another station opens its doors there. */
 function arrival(to: string, place: typeof PLATFORM) {

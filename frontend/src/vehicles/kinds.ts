@@ -1,5 +1,5 @@
 import type { Crop, Job } from '../farm/fields'
-import { LACK } from '../map/art'
+import { type Canvas, LACK, type Look } from '../map/art'
 import { BICYCLE, bicycle, riding } from './bicycle'
 import { BUS, bus } from './bus'
 import { CAR, CAR_MODELS } from './car'
@@ -160,7 +160,7 @@ import {
 } from './lorry'
 import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
 import { SLED, sled, sledding } from './sled'
-import { ICESKATES, iceskates, leaping, sliding } from './iceskates'
+import { ICESKATES, iceskates, skater } from './iceskates'
 import { gliding, hopping, SKATES, skates } from './skates'
 import { SWEEPER, SWEEPER_LIGHTS, SWEEPER_TONES, SWEEPERS } from './sweeper'
 import {
@@ -197,6 +197,8 @@ export interface Kind {
   driven: Model[]
   /** The player sits or stands on it, not in it. */
   open?: true
+  /** Whoever wears it is drawn like this, as on foot, after so much of the way. */
+  figure?: (look: Look, heading: number, way: number) => Canvas
   /** There is no second seat, for somebody who rides along. */
   single?: true
   /** The pictures of a jump, if it can do one. */
@@ -915,8 +917,9 @@ export const KINDS = {
   iceskates: {
     size: ICESKATES,
     empty: iceskates,
-    driven: sliding,
-    jump: leaping,
+    driven: [iceskates],
+    jump: [iceskates],
+    figure: skater,
     open: true,
     colours: LACK.map(paint),
   },

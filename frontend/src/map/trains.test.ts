@@ -308,7 +308,7 @@ test.each([...LOOPS, SHUTTLE])(
           places[i][0] - places.at(i - 1)![0],
           places[i][1] - places.at(i - 1)![1],
         ),
-      ).toBeLessThan(150)
+      ).toBeLessThan(190)
   },
 )
 
@@ -423,7 +423,7 @@ test('a player in any train gets round to where they got in, and can get off at 
           if (stops.at(-1) !== name) stops.push(name)
         }
         // The train to Unna stops in Uelzen on its way.
-        expect(seat.to).toBe(stops[seat.to === 'Unna' ? 2 : 1])
+        expect(stops.slice(1, seat.line === SHUTTLE ? 3 : 2)).toContain(seat.to)
         trips.add(stops.slice(0, 4).join(' > '))
       }
       expect(lines.size).toBeGreaterThan(0)

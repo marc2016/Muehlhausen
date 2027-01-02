@@ -21,6 +21,7 @@ import {
   WALL,
 } from './map/interior'
 import { FarmShop } from './map/farmShop'
+import { Bookshop, Florist, IceParlour } from './map/marketShops'
 import { Shop } from './map/shop'
 import {
   BOARD,
@@ -160,6 +161,9 @@ function layout(visit: Visit) {
   if (building.brewery) return new Brewery()
   if (building.pub) return new Pub(0, building.pub === 2)
   if (building.shop === 3) return new FarmShop(shop.clock())
+  if (building.shop === 4) return new IceParlour(shop.clock())
+  if (building.shop === 5) return new Bookshop(shop.clock())
+  if (building.shop === 6) return new Florist(shop.clock())
   if (building.shop) return new Shop(shop.clock())
   if (building.look === 'cows') return new Stable()
   if (isStation(building)) return new StationHall()

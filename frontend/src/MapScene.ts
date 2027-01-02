@@ -323,6 +323,12 @@ const INSIDE = {
     'In den Umkleidekabinen: links und rechts die Kabinen für Heim und Gast, ganz rechts die Duschen.',
   barn: 'In der Scheune: Die Leiter in der Rückwand führt auf den Heuboden, einfach hineinlaufen.',
 }
+/** What there is in the shops at the market place of Unna, by their number. */
+const TOWN_SHOPS: Partial<Record<number, string>> = {
+  4: 'Im Eiscafé: An der Theke gibt es Eis, Kaffee und Kuchen. Was du bestellst, hast du gleich in der Hand.',
+  5: 'In der Buchhandlung: Such dir ein Buch aus. Lesen kannst du es jederzeit in der Tasche.',
+  6: 'Im Blumenladen: Aus einem Bund bindest du in der Tasche einen Strauß. Welche Blumen es gibt, hängt vom Monat ab.',
+}
 /** From so many units away the saw of somebody else is heard. */
 const FAR_SAW = 400
 /** What somebody in a group on New Year's Day has in hand. */
@@ -1441,7 +1447,8 @@ export class MapScene extends Scene {
       !this.atCocoaHut &&
       !this.atSports &&
       !this.atPizzeria &&
-      !this.atFeast
+      !this.atFeast &&
+      !this.atMarket
     )
       this.play.browse(null)
     choosing(this.man)
@@ -3468,6 +3475,13 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.play.browse(this.play.browsing ? null : stall),
       })
+    const market = this.atMarket
+    if (market && free() !== 'B')
+      list.push({
+        label: market === 'flowers' ? 'Blumen kaufen' : 'Obst kaufen',
+        button: free(),
+        run: () => this.play.browse(this.play.browsing ? null : market),
+      })
     if (this.atPizzeria && free() !== 'B')
       list.push({
         label: 'Pizza kaufen',
@@ -4488,6 +4502,11 @@ export class MapScene extends Scene {
     return stall === 'sweets' ? 'treats' : stall
   }
 
+  /** The shelf of the stall of the weekly market in front of which the player stands. */
+  private get atMarket() {
+    return this.map.marketStalls.find((stall) => this.before(stall, 2.8))?.shelf
+  }
+
   /** Does the player stand in front of a counter that reaches so many metres to each side? */
   private before(counter: { x: number; y: number } | null, half: number) {
     const { x, y } = this.man
@@ -4905,10 +4924,12 @@ export class MapScene extends Scene {
         `Im Bahnhof: Die Tafel zeigt die nächsten Züge, am Schalter gibt es Auskunft. Hinaus geht es ${door.building.town ? 'auf den Vorplatz, der Bahnsteig liegt rechts vom Gebäude' : 'auf den Bahnsteig'}.`,
       )
     if (door.use) this.hud!.help(INSIDE[door.use])
+    const inTown = TOWN_SHOPS[door.building.shop ?? 0]
     if (door.building.shop === 3)
       this.hud!.help(
         'Im Hofladen: In den Regalen liegt, was der Hof hergibt. An der Theke kannst du Gemüse, Eier und Milch verkaufen.',
       )
+    else if (inTown) this.hud!.help(inTown)
     else if (door.building.shop)
       this.hud!.help(
         `${door.building.shop === 2 ? 'In der Bäckerei' : 'Im Dorfladen'}: Geh zu einem Regal und drück ${matchMedia('(pointer: coarse)').matches ? 'A' : 'E'}. Gerade gibt es: ${this.play.season}.`,

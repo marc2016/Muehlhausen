@@ -1,4 +1,12 @@
 import { type Beer, BEER_NAMES, isBeer } from '../brew/beer'
+import { type BookName, BOOKS } from '../books/books'
+import {
+  addBunch,
+  type Bunch,
+  BUNCHES,
+  inSeason,
+  isBunch,
+} from '../flowers/flowers'
 import type { Game } from './game'
 import { sinceEaster } from '../map/calendar'
 import {
@@ -46,6 +54,11 @@ export const SHELVES = {
   /** On the sports ground. */
   kiosk: 'Kiosk am Sportplatz',
   tickets: 'Kartenverkauf',
+  /** In the shops at the market place of Unna. */
+  ice: 'Eistheke',
+  cafe: 'Kaffee und Kuchen',
+  books: 'Bücher',
+  flowers: 'Blumen',
 } as const
 export type Shelf = keyof typeof SHELVES
 
@@ -54,13 +67,45 @@ export const GEAR = {
   tent: 'Zelt',
   stove: 'Campingkocher',
   kettle: 'Braukessel',
-} as const
+  donkeyBook: BOOKS.donkeyBook.title,
+  trainBook: BOOKS.trainBook.title,
+  starBook: BOOKS.starBook.title,
+} as const satisfies Record<BookName, string> & Record<string, string>
 export type GearName = keyof typeof GEAR
 const isGear = (name: string): name is GearName => Object.hasOwn(GEAR, name)
 
 /** A rocket is a device of its own, see `rockets.ts`. */
 export type GoodName =
-  Exclude<Food, 'fish'> | GearName | Supply | 'rocket' | 'ticket'
+  Exclude<Food, 'fish'> | GearName | Supply | Bunch | 'rocket' | 'ticket'
+
+/** A bunch of flowers in paper: `f` and `F` are the colours of its flowers. */
+const bunch = (light: string, dark: string) =>
+  [
+    '..fF.fF...',
+    '.fyFfyFfF.',
+    'fFfFfFfyFF',
+    'fyFfyFfFfF',
+    '.gfFfFfFg.',
+    '.WwgwgwgW.',
+    '..WwwwwW..',
+    '...rrrr...',
+    '...wwWW...',
+    '...gGgG...',
+  ].map((row) => row.replace(/[fF]/g, (c) => (c === 'f' ? light : dark)))
+/** A book that stands with its face to the front. */
+const book = (light: string, dark: string) =>
+  [
+    '.ccccccc..',
+    'Cccccccc..',
+    'Cccyyycc..',
+    'Cccyyycc..',
+    'Cccccccc..',
+    'Ccyyyyyc..',
+    'Cccccccc..',
+    'Cccccccc..',
+    'CWWWWWWW..',
+    '.CCCCCCC..',
+  ].map((row) => row.replace(/[cC]/g, (c) => (c === 'c' ? light : dark)))
 
 /** The small pictures on the shelves, one letter per colour as in `things.ts`. */
 export const PIXELS: Record<GoodName | Beer | 'coin', string[]> = {
@@ -706,6 +751,89 @@ export const PIXELS: Record<GoodName | Beer | 'coin', string[]> = {
     '..bbbb....',
     '..ssss....',
   ],
+  tulips: bunch('r', 'R'),
+  daffodils: bunch('y', 'Y'),
+  marguerites: bunch('w', 'W'),
+  lavenders: bunch('P', 'L'),
+  sunflowers: bunch('y', 'o'),
+  dahlias: bunch('p', 'r'),
+  asters: bunch('p', 'P'),
+  christmasRoses: bunch('w', 'p'),
+  donkeyBook: book('r', 'R'),
+  trainBook: book('l', 'L'),
+  starBook: book('P', 'L'),
+  cone: [
+    '...ppp....',
+    '..pwpppw..',
+    '..ppppwww.',
+    '.nnnpwwwww',
+    '.nbnnnwwwW',
+    '..TtTtTtT.',
+    '...TtTtT..',
+    '...tTtT...',
+    '....Tt....',
+    '....T.....',
+  ],
+  sundae: [
+    '....r.....',
+    '...www.B..',
+    '..wwwwwB..',
+    '.ppwwwnnB.',
+    '.pppwnnnn.',
+    '.lppynnnl.',
+    '..lyyyyl..',
+    '...lyyl...',
+    '....ss....',
+    '..ssssss..',
+  ],
+  spaghettiIce: [
+    '...w.w....',
+    '..rrrrw...',
+    '.yrRrrry..',
+    '.ytyrytyy.',
+    'yytytytyty',
+    'ytyytyytyy',
+    'llllllllll',
+    '.lllllllL.',
+    '...ssss...',
+    '..ssssss..',
+  ],
+  coffee: [
+    '...l..l...',
+    '..l..l....',
+    '..........',
+    '.wwwwwww..',
+    'wnnbbnnwww',
+    'wwwwwwww.w',
+    'wwwwwwwWww',
+    '.wwwwwwW..',
+    'ssssssssss',
+    '.SSSSSSSS.',
+  ],
+  cherryCake: [
+    '.....rr...',
+    '...wwrrw..',
+    '..wwwwwww.',
+    '.wwwwwwwww',
+    'nnnnnnnnnn',
+    'wrwrrwrwrw',
+    'nnnnnnnnnn',
+    'wwrwrwrrwW',
+    'nnnnnnnnnn',
+    'ssssssssss',
+  ],
+  waffle: [
+    '....ww....',
+    '...wwwW...',
+    '.tTwwwWTt.',
+    'tBtBwWtBtT',
+    'tttttttttT',
+    'tBtBtBtBtT',
+    'tttttttttT',
+    '.BtBtBtBT.',
+    'ssssssssss',
+    '.SSSSSSSS.',
+  ],
   ticket: [
     '..........',
     'wwwwwwwlww',
@@ -790,6 +918,23 @@ export const GOODS: Record<GoodName, readonly [price: number, shelf: Shelf]> = {
   appleJuice: [1, 'larder'],
   iceCream: [2, 'dairy'],
   ticket: [3, 'tickets'],
+  cone: [1, 'ice'],
+  sundae: [3, 'ice'],
+  spaghettiIce: [3, 'ice'],
+  coffee: [2, 'cafe'],
+  cherryCake: [2, 'cafe'],
+  waffle: [2, 'cafe'],
+  donkeyBook: [5, 'books'],
+  trainBook: [5, 'books'],
+  starBook: [6, 'books'],
+  tulips: [3, 'flowers'],
+  daffodils: [3, 'flowers'],
+  marguerites: [3, 'flowers'],
+  lavenders: [3, 'flowers'],
+  sunflowers: [4, 'flowers'],
+  dahlias: [4, 'flowers'],
+  asters: [3, 'flowers'],
+  christmasRoses: [4, 'flowers'],
 }
 /** Is this day, a month and a day of it, between two others? The turn of the year may be too. */
 const between = (clock: Date, from: number, to: number) => {
@@ -812,7 +957,7 @@ const SEASONS: Partial<Record<GoodName, (clock: Date) => boolean>> = {
   pumpkins: (clock) => between(clock, 1001, 1031),
 }
 export const onSale = (name: GoodName, clock: Date) =>
-  SEASONS[name]?.(clock) ?? true
+  isBunch(name) ? inSeason(name, clock) : (SEASONS[name]?.(clock) ?? true)
 
 const cold = (clock: Date) => between(clock, 1101, 331)
 /** The stalls of the feasts also sell what there is elsewhere in the village. */
@@ -860,7 +1005,7 @@ export const goodsOn = (shelf: Shelf, clock: Date): GoodName[] =>
 
 /** Here it is handed over the counter, to be eaten or drunk at once. */
 export const isCounter = (shelf: Shelf) =>
-  shelf === 'lake' || shelf === 'pub' || shelf === 'taverna' || shelf in STALLS
+  ['lake', 'pub', 'taverna', 'ice', 'cafe'].includes(shelf) || shelf in STALLS
 
 /** What the village pays, in Taler. */
 export const PAY = {
@@ -981,6 +1126,7 @@ export function nameOf(name: GoodName): string {
   if (name === 'rocket') return 'Rakete'
   if (name === 'ticket') return 'Eintrittskarte'
   if (isSupply(name)) return SUPPLIES[name]
+  if (isBunch(name)) return BUNCHES[name][1]
   return isGear(name) ? GEAR[name] : FOODS[name]
 }
 
@@ -989,6 +1135,7 @@ export function countOf(game: Game, name: GoodName): number | undefined {
   if (name === 'rocket') return rocketsOf(game)
   if (name === 'ticket') return game.shop?.tickets ?? 0
   if (isSupply(name)) return game.supplies?.[name] ?? 0
+  if (isBunch(name)) return game.flowers?.[BUNCHES[name][0]] ?? 0
   return isFood(name) ? (game.pantry?.[name] ?? 0) : undefined
 }
 
@@ -1005,6 +1152,7 @@ export function buy(game: Game, name: GoodName): boolean {
   else if (name === 'ticket') shop.tickets = (shop.tickets ?? 0) + 1
   else if (isFood(name)) addFood(game, name)
   else if (isSupply(name)) addSupply(game, name)
+  else if (isBunch(name)) addBunch(game, name)
   else addRockets(game, 1)
   return true
 }

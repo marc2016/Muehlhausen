@@ -27,17 +27,13 @@ const boot: Boot = (x, z) => {
 const size = { length: 24, width: 22, height: 34 }
 
 /** One skate after the other pushes off to the back. */
-export const step = (
-  left: [number, number],
-  right: [number, number],
-  on: Boot = boot,
-): Model =>
+const step = (left: [number, number], right: [number, number]): Model =>
   ridden(
     size,
     (x, y, z) => {
       const b = Math.abs(y),
         [fx, fz] = y < 0 ? left : right
-      return b > 0.9 && b < 3.7 ? on(x - fx, z - fz) : undefined
+      return b > 0.9 && b < 3.7 ? boot(x - fx, z - fz) : undefined
     },
     {
       x: 0,

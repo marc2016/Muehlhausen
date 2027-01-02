@@ -1,4 +1,6 @@
 import { foodIcon } from '../camp/food'
+import { bouquetIcon } from '../flowers/bouquet'
+import { BUNCHES, isBunch, LEAST } from '../flowers/flowers'
 import { own } from '../avatar/own'
 import { isBeer } from '../brew/beer'
 import { copy } from '../gear/panel'
@@ -48,7 +50,9 @@ export interface ShopPanel {
 const image = (name: GoodName) =>
   isFood(name)
     ? copy(foodIcon(name), 2)
-    : copy(picture({ name, pixels: PIXELS[name] }), 2.6)
+    : isBunch(name)
+      ? copy(bouquetIcon(Array(LEAST).fill(BUNCHES[name][0])), 2)
+      : copy(picture({ name, pixels: PIXELS[name] }), 2.6)
 
 export function createShopPanel({
   game,
@@ -155,7 +159,7 @@ export function createShopPanel({
       order(name)
       return
     } else if (buy(name)) {
-      const count = countOf(game(), name)
+      const count = isBunch(name) ? 0 : countOf(game(), name)
       status.textContent = `${nameOf(name)} gekauft.${count ? ` Du hast ${count}.` : ''}`
     } else status.textContent = `Dir fehlen noch ${missing} Taler.`
     refresh()
@@ -175,7 +179,11 @@ export function createShopPanel({
             ? boughtAt(shelf).some((name) => countOf(game(), name))
               ? 'Antippen zum Verkaufen'
               : 'Der Hofladen kauft Gemüse, Eier und Milch. Bring gern etwas vorbei!'
-            : 'Antippen zum Kaufen'
+            : shelf === 'flowers'
+              ? 'Antippen zum Kaufen. Den Strauß bindest du in der Tasche.'
+              : shelf === 'books'
+                ? 'Antippen zum Kaufen. Lesen kannst du in der Tasche.'
+                : 'Antippen zum Kaufen'
     buttons.clear()
     for (const name of goodsOn(shelf, clock())) {
       const button = document.createElement('button'),
