@@ -25,8 +25,8 @@ class Marks {
         Map.entry("trunk", new Rule(Duration.ofMinutes(10), 10)),
         Map.entry("sawdust", new Rule(Duration.ofMinutes(10), 10)),
         Map.entry("hole", new Rule(Duration.ofMinutes(10), 5)),
-        Map.entry("cleared", new Rule(Duration.ofHours(2), 120)),
-        Map.entry("grit", new Rule(Duration.ofHours(2), 80)),
+        Map.entry("cleared", new Rule(Duration.ofHours(2), 600)),
+        Map.entry("grit", new Rule(Duration.ofHours(2), 400)),
         Map.entry("snowman", new Rule(Duration.ofHours(24), 3)),
         Map.entry("flower", new Rule(Duration.ofDays(7), 20)),
         Map.entry("tree", new Rule(Duration.ofDays(365), 20)),
@@ -40,7 +40,7 @@ class Marks {
         Map.entry("lifted", new Rule(Duration.ofHours(24), 60)));
     /** They leave the place where they start, so many may start in one. */
     private static final Set<String> DRIFTING = Set.of("toy", "lantern");
-    private static final int MOST = 2000;
+    private static final int MOST = 3000;
     /** Two marks of a kind that are closer than this are the same. */
     private static final double SAME = 4;
     /** What is planted closes the hole up to this far away. */
