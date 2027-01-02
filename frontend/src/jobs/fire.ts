@@ -8,6 +8,7 @@ import type { KindName } from '../vehicles/kinds'
 import { FLAMES, flames, FUEL, fuel, ladder, perch, Pictures, TOP } from './art'
 import type { Job, Trade } from './jobs'
 import { beside, close, distance, newId, type Village } from './places'
+import { seenAt } from '../vehicles/squash'
 
 const ENGINE: readonly KindName[] = ['fire']
 /** The hose is so long, and the ladder is carried as far. */
@@ -240,12 +241,9 @@ export function smallFire(village: Village, from: Spot): Job | null {
       const engine = close(village, ENGINE, man, HOSE)
       if (!village.walking() || !engine || !burns()) return
       if (distance(man, at) > AT_FIRE && !left) return
-      const back = engine.size.length / 2,
-        from = {
-          x: engine.x - Math.cos(engine.angle) * back,
-          y: engine.y - Math.sin(engine.angle) * back,
-        }
-      hose(from, man, paint)
+      const { length } = engine.size,
+        [x, y] = seenAt(engine, length, -length / 2, 0)
+      hose({ x, y }, man, paint)
       if (left > 0) jet(hand(), { x: at.x, y: at.y - TOP[what] }, time, paint)
     },
   }

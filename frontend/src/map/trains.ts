@@ -1,7 +1,7 @@
 import type { Drive } from '../vehicles/drive'
 import {
   HEADINGS,
-  paint,
+  paintFromAbove,
   type Picture,
   prepare,
   trimmed,
@@ -989,7 +989,8 @@ export class Trains {
       kept = this.pictures.get(name),
       at = heading / FINE,
       p =
-        kept ?? trimmed(paint(wagon.model, at, wagon.colours), wagon.model, at)
+        kept ??
+        trimmed(paintFromAbove(wagon.model, at, wagon.colours), wagon.model, at)
     // The one used last is at the end.
     this.pictures.delete(name)
     this.pictures.set(name, p)
