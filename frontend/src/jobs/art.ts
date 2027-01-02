@@ -2,6 +2,7 @@ import {
   type Canvas,
   type Ctx,
   disc,
+  half,
   hash,
   line,
   mk,
@@ -44,8 +45,8 @@ export const ladder = () =>
 /** What burns. None of it is a house. */
 export const FUEL = ['bin', 'bale', 'leaves'] as const
 export type Fuel = (typeof FUEL)[number]
-/** How high the flames begin above the ground. */
-export const TOP: Record<Fuel, number> = { bin: 17, bale: 11, leaves: 6 }
+/** How high the flames begin above the ground: in the bin, on the other two. */
+export const TOP: Record<Fuel, number> = { bin: 17, bale: 8, leaves: 5 }
 
 export const fuel = (what: Fuel, burnt: boolean) =>
   once(`${what}${burnt}`, 28, 24, (g) => {
@@ -54,11 +55,15 @@ export const fuel = (what: Fuel, burnt: boolean) =>
       R(g, 7, 6, 13, 16, '#4a5160')
       R(g, 17, 6, 3, 16, '#363c48')
       for (const x of [10, 13]) R(g, x, 9, 1, 10, '#5d6576')
-      R(g, 6, 5, 15, 2, '#2f62a8')
       R(g, 21, 5, 2, 9, '#5a9be0')
+      // The opening: the far rim, the glow inside and the near rim
+      R(g, 7, 3, 13, 1, '#2f62a8')
+      R(g, 6, 4, 15, 3, '#2f62a8')
+      R(g, 7, 4, 13, 3, burnt ? '#2b2a30' : '#7a2a1c')
+      R(g, 6, 7, 15, 1.5, '#4a84cc')
       R(g, 8, 21, 3, 2, '#23272f')
       R(g, 17, 21, 3, 2, '#23272f')
-      if (burnt) R(g, 7, 7, 13, 6, '#2b2a30')
+      if (burnt) R(g, 7, 8.5, 13, 5, '#2b2a30')
     } else if (what === 'bale') {
       R(g, 2, 9, 24, 13, burnt ? '#5a4632' : '#d9b45a')
       R(g, 2, 18, 24, 4, burnt ? '#40321f' : '#b08a38')
@@ -91,40 +96,97 @@ export const fuel = (what: Fuel, burnt: boolean) =>
     }
   })
 
-export const FLAMES = 6
-/** Flames that grow with `size`, from 1 to 4. */
-export const flames = (size: number, frame: number): Canvas => {
-  const key = `flames${size},${frame}`
+export const FLAMES = 12
+/** How wide the fire is, and of how many tongues. */
+const FIRE: Record<Fuel, { wide: number; tongues: number }> = {
+  bin: { wide: 12, tongues: 3 },
+  bale: { wide: 23, tongues: 5 },
+  leaves: { wide: 17, tongues: 4 },
+}
+/** How high the flames reach at `size`, from 1 to 4. */
+export const blaze = (size: number) => 8 + size * 5.5
+
+/**
+ * Flames that grow with `size`, from 1 to 4. The pictures follow each other
+ * without a jump. In the bin they end at its rim, elsewhere they lie on top.
+ */
+export const flames = (what: Fuel, size: number, frame: number): Canvas => {
+  const key = `flames${what}${size},${frame}`
   let c = drawn.get(key)
   if (c) return c
-  const h = 8 + size * 8,
-    w = 14 + size * 4,
-    g = ([c] = mk(w, h + 2))[0].getContext('2d')!
-  g.setTransform(2, 0, 0, 2, 0, 0)
-  for (const [tone, part, thin] of [
-    ['#d8481e', 1, 1],
-    ['#f0862a', 0.76, 0.76],
-    ['#ffc83a', 0.52, 0.52],
-    ['#fff3b0', 0.28, 0.3],
-  ] as const)
-    for (let n = 0; n < 3; n++) {
-      const middle = w / 2 + (n - 1) * w * 0.24,
-        tall =
-          h * part * (n === 1 ? 1 : 0.68) * (0.78 + 0.22 * hash(frame, n, size))
-      for (let y = 0; y < tall; y += 0.5) {
-        const up = y / tall,
-          half = w * 0.19 * thin * Math.sqrt(1 - up) * (1 + 0.5 * up),
-          sway = Math.sin(up * 4 + frame * 1.05 + n * 2) * up * 2.5
+  const high = blaze(size),
+    { wide, tongues } = FIRE[what],
+    broad = wide * (0.52 + size * 0.12),
+    w = wide + 16,
+    h = Math.ceil(high) + 8,
+    // The opening of the bin is half a pixel left of the middle.
+    middle = w / 2 - (what === 'bin' ? 0.5 : 0),
+    turn = (frame / FLAMES) * Math.PI * 2,
+    g = ([c] = mk(w, h))[0].getContext('2d')!
+  const list = Array.from({ length: tongues }, (_, n) => {
+    const aside = (n / (tongues - 1)) * 2 - 1
+    return {
+      aside,
+      x: middle + aside * broad * 0.33,
+      half: (broad / tongues) * (1.05 - 0.2 * Math.abs(aside)),
+      tall:
+        high *
+        (1 - 0.42 * Math.abs(aside) - 0.16 * (n % 2)) *
+        (0.88 + 0.12 * Math.sin(turn + n * 2.4)),
+      // A round lower edge, which hangs down in the middle
+      low: what === 'bin' ? 0 : 2.5 * Math.abs(aside),
+      n,
+    }
+  })
+  /** How hot it is there, from 0 at the edge to 1. */
+  const heat = (x: number, y: number) => {
+    let most = 0
+    for (const { aside, x: from, half: thick, tall, low, n } of list) {
+      const up = (y - low) / tall
+      if (up < 0 || up >= 1) continue
+      const sway =
+          Math.sin(up * 4.5 - turn + n * 1.9) * up * 2.2 - aside * up * 2,
+        round = what === 'bin' ? 1 : Math.min(1, 0.55 + (y - low) * 0.2),
+        part =
+          (x - from - sway) /
+          (thick * round * (1 - up) ** 0.75 * (1 + 1.3 * up))
+      if (Math.abs(part) < 1)
+        most = Math.max(most, (1 - part * part) * (1 - up) ** 0.8)
+    }
+    return most
+  }
+  for (let y = 0; y < high; y += 0.5)
+    for (let x = 0; x < w; x += 0.5) {
+      const hot = heat(x + 0.25, y)
+      if (hot > 0.02)
         R(
           g,
-          Math.round((middle + sway - half) * 2) / 2,
-          h - y,
-          Math.max(0.5, Math.round(half * 4) / 2),
+          x,
+          h - y - 0.5,
           0.5,
-          tone,
+          0.5,
+          hot > 0.78
+            ? '#fff3b0'
+            : hot > 0.45
+              ? '#ffc83a'
+              : hot > 0.18
+                ? '#f0862a'
+                : '#d8481e',
         )
-      }
     }
+  // Sparks that come loose and go out on their way up
+  for (let i = 0; i < size + 1; i++) {
+    const part = (frame / FLAMES + hash(i, 7)) % 1,
+      s = part < 0.6 ? 1 : 0.5
+    R(
+      g,
+      half(middle + (hash(i, 8) - 0.5) * broad + Math.sin(part * 5 + i) * 2),
+      half(h - high * (0.55 + part * 0.5) - 2),
+      s,
+      s,
+      part < 0.5 ? '#ffe88a' : '#f0862a',
+    )
+  }
   drawn.set(key, c)
   return c
 }
