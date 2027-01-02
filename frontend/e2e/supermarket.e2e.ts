@@ -36,22 +36,29 @@ test('the supermarket in Unna sells from its shelves and fresh juice at the pres
   await walk(page, 'ArrowUp', page.getByText('Im Supermarkt:'))
   await shoot(page, 'innen')
 
+  // Each way ends at something that stops the player, so that a slow machine cannot let them
+  // run past a shelf before its button is seen.
   const phone = page.locator('.phone')
-  await walk(page, 'ArrowUp', button('Obst und Gemüse'))
-  await button('Obst und Gemüse').click()
-  await phone.getByRole('button', { name: 'Bananen' }).click()
-  await expect(phone.locator('.shop-coins')).toHaveText('9')
-  await shoot(page, 'regal')
-  await page.locator('.phone-close').click()
-
   await walk(page, 'ArrowUp', button('Saftpresse'))
   await shoot(page, 'saftpresse')
   await button('Saftpresse').click()
   await phone.getByRole('button', { name: 'Orangensaft' }).click()
-  await expect(phone.locator('.shop-coins')).toHaveText('7')
+  await expect(phone.locator('.shop-coins')).toHaveText('8')
   await page.locator('.phone-close').click()
-  // In front of the press the button is for buying; a few steps away it is for the glass.
+
+  // One drinks outside, and then goes in again.
   await walk(page, 'ArrowDown', button('Trinken'))
   await shoot(page, 'saft')
+  await page.keyboard.down('ArrowUp')
+  await expect(button('Trinken')).toHaveCount(0, { timeout: 15_000 })
+  await page.keyboard.up('ArrowUp')
+  await page.waitForTimeout(300)
+
+  await walk(page, 'ArrowUp', button('Saftpresse'))
+  await walk(page, 'ArrowLeft', button('Backtheke'))
+  await button('Backtheke').click()
+  await phone.getByRole('button', { name: 'Brötchen' }).click()
+  await expect(phone.locator('.shop-coins')).toHaveText('7')
+  await shoot(page, 'regal')
   expect(errors).toEqual([])
 })
