@@ -9,6 +9,7 @@ export const NEAR_START: readonly KindName[] = [
   'estate',
   'tow',
   'sweeper',
+  'cleaner',
   'boxTrailer',
   'flatTrailer',
   'rampTrailer',
