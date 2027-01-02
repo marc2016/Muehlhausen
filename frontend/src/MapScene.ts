@@ -196,6 +196,8 @@ import { PrintsView } from './map/printsview'
 import { Fallen, StreetSnow } from './map/streetsnow'
 import { type Shared, TextureStore } from './map/textures'
 import { type Departure, type Seat, Trains } from './map/trains'
+import { tunnelled } from './map/tunnel'
+import { TunnelView } from './map/tunnelview'
 import { Highway } from './vehicles/highway'
 import { isBelow, LIFTED, type Underpass } from './map/underpass'
 import { Undergrowth } from './map/undergrowth'
@@ -261,7 +263,7 @@ import { bottleTasks, Chores, partyTasks } from './todo/chores'
 import { Todo } from './todo/todo'
 import type { Drive } from './vehicles/drive'
 import { controlsOf, COUPLING, verbFor } from './vehicles/buttons'
-import { Fleet, isWalked } from './vehicles/fleet'
+import { Fleet, heavy, isWalked } from './vehicles/fleet'
 import { ChristmasEve } from './christmas/eve'
 import { presentSpots, sleighPlace } from './christmas/places'
 import type { Vehicle } from './vehicles/parked'
@@ -421,6 +423,7 @@ export class MapScene extends Scene {
   private gates!: Gates
   private fireGate!: FireGate
   private traffic!: Traffic
+  private tunnel!: TunnelView
   private buses!: Buses
   private post!: Post
   private crafts!: Crafts
@@ -950,8 +953,11 @@ export class MapScene extends Scene {
     )
     this.fleet = new Fleet(this, this.store, this.map, world)
     this.guide = new Guide(
-      Object.values(world.streets).flat(),
-      world.mainRoads,
+      [
+        ...Object.values(world.streets).flat(),
+        ...(world.tunnels ?? []).map(({ line }) => line),
+      ],
+      [...world.mainRoads, ...(world.threeLanes ?? [])],
       M,
     )
     this.fleet.cleared = (x, y) =>
@@ -1191,6 +1197,7 @@ export class MapScene extends Scene {
     sound.play(() => this.clock.moment())
     // Above everything on the ground: the night and the lights in it.
     this.dark = new Darkness(this, 2e6)
+    this.tunnel = new TunnelView(this, this.store, this.map.tunnels)
     this.flakes = this.add.graphics().setDepth(2e6 + 0.5)
     this.showered = ''
     this.showers = this.rain.layers.map((_, i) => {
@@ -1533,6 +1540,14 @@ export class MapScene extends Scene {
     this.workFields(time, Math.min(0.1, delta / 1000))
     this.caps.update(this.fleet.all)
     this.fleet.draw(this.view, this.coarse, this.hidden !== undefined)
+    this.tunnel.update(
+      this.view,
+      this.spot,
+      this.fleet.down && !this.look,
+      !!this.fleet.ridden,
+      this.coarse,
+      Math.min(0.1, delta / 1000),
+    )
     // The pictures of the cars are drawn here when a train first comes into view.
     const trains = this.trains.view(this.view),
       service = this.crews.flatMap((crew) =>
@@ -2277,7 +2292,11 @@ export class MapScene extends Scene {
       },
     )
     this.garbage.update(this.clock.real() / 1000, now.getUTCHours(), this.view)
-    life.traffic = [...post.out, ...this.traffic.pushing, ...fleet.sliding]
+    life.traffic = [
+      ...post.out,
+      ...this.traffic.pushing,
+      ...fleet.sliding,
+    ].filter((v) => !heavy(v) || !tunnelled(this.map.tunnels, v.x, v.y))
   }
 
   /** Whoever greets a chimney sweep has luck for the rest of the day. */
@@ -2436,7 +2455,7 @@ export class MapScene extends Scene {
       x < view.x + view.w + AROUND &&
       y < view.y + view.h + AROUND
     for (const v of fleet.all) {
-      if (!near(v) || v.high || fleet.carried(v)) continue
+      if (!near(v) || v.high || fleet.carried(v) || fleet.sunk(v)) continue
       if (v === fleet.driven && fleet.jumping) continue
       const tyres = tyresOf(v.kind, KINDS[v.kind])
       if (tyres) prints.roll(v, v, tyres, ...fleet.seenAs(v))
@@ -3149,7 +3168,7 @@ export class MapScene extends Scene {
         driven.kind !== 'sled',
       feel = aid ? this.guide : undefined
     // The street leads whoever steers roughly along it.
-    if (aid && (x || y) && fleet.road(driven.x, driven.y))
+    if (aid && (x || y) && (fleet.down || fleet.road(driven.x, driven.y)))
       [x, y] = this.guide.along(driven.x, driven.y, x, y)
     if (steers) fleet.drive(steers.x, steers.y, seconds)
     else steer(fleet, this.keys, x, y, seconds, feel)
@@ -3977,6 +3996,8 @@ export class MapScene extends Scene {
       this.play.say(
         'Hier ist kein Land. Fahr ans Ufer oder an den Steg, um auszusteigen.',
       )
+    else if (this.fleet.down)
+      this.play.say('Im Tunnel kannst du nicht aussteigen. Fahr erst hinaus.')
     else if (this.fleet.chauffeured) this.chauffeurs.getOut()
     else this.fleet.stop()
   }
@@ -5541,8 +5562,17 @@ export class MapScene extends Scene {
       }))
   }
 
+  /** The name of the tunnel at this place, while the player is in it. */
+  private below(x: number, y: number): string | undefined {
+    return this.fleet.down
+      ? this.map.tunnels.find((t) => t.covers(x, y))?.name
+      : undefined
+  }
+
   /** The place next to a point, or else its street. */
   private whereabouts(x: number, y: number) {
+    const tunnel = this.below(x, y)
+    if (tunnel) return tunnel
     let near = NEXT_TO,
       name = ''
     for (const place of this.allPlaces()) {
@@ -5995,7 +6025,8 @@ export class MapScene extends Scene {
       this.decks.delete(id)
     }
     this.hud!.place(
-      map.called(this.spot.x, this.spot.y),
+      this.below(this.spot.x, this.spot.y) ??
+        map.called(this.spot.x, this.spot.y),
       map.height(this.spot.x, this.spot.y),
     )
   }
