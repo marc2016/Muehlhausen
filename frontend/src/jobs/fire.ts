@@ -5,7 +5,17 @@ import { SAID } from '../map/life'
 import { M } from '../map/map'
 import type { Spot } from '../play/spots'
 import type { KindName } from '../vehicles/kinds'
-import { FLAMES, flames, FUEL, fuel, ladder, perch, Pictures, TOP } from './art'
+import {
+  blaze,
+  FLAMES,
+  flames,
+  FUEL,
+  fuel,
+  ladder,
+  perch,
+  Pictures,
+  TOP,
+} from './art'
 import type { Job, Trade } from './jobs'
 import {
   beside,
@@ -209,9 +219,9 @@ export function smallFire(village: Village, from: Spot): Job | null {
         list.push(
           pictures.at(
             'flames',
-            flames(size, Math.floor(time * 9) % FLAMES),
+            flames(what, size, Math.floor(time * 12) % FLAMES),
             at.x,
-            at.y - TOP[what] + 4,
+            at.y - TOP[what] - 1,
             at.y + 0.1,
           ),
         )
@@ -229,7 +239,9 @@ export function smallFire(village: Village, from: Spot): Job | null {
           ]
         : [],
     paint(paint, time) {
-      smoke(at, TOP[what], burns() ? 1 : 0.5, time, paint)
+      const size = SPLASHES - splashes + (left > 0 ? 1 : 0),
+        top = TOP[what] + (size > 0 ? blaze(size) * 0.8 : 0)
+      smoke(at, top, size > 0 ? 1 : 0.5, time, paint)
       const engine = close(village, ENGINE, man, HOSE)
       if (!village.walking() || !engine || !burns()) return
       if (distance(man, at) > AT_FIRE && !left) return
@@ -251,16 +263,18 @@ function smoke(
 ) {
   for (let i = 0; i < 16; i++) {
     const part = (time * 0.22 + i / 16) % 1,
-      size = 4 + part * 11,
-      sway = Math.sin(part * 5 + i * 1.7) * 6 * part
-    paint(
-      Math.round(x + 14 * part + sway - size / 2),
-      Math.round(y - top - 20 - part * 62),
-      size,
-      size * 0.8,
-      i % 2 ? 0x6b6570 : 0x8f8a94,
-      0.62 * thick * (1 - part),
-    )
+      size = Math.round(4 + part * 9),
+      edge = size < 8 ? 1 : 2,
+      sway = Math.sin(part * 5 + i * 1.7) * 5 * part,
+      left = Math.round(x + 14 * part + sway - size / 2),
+      up = Math.round(y - top - part * 62 - size / 2),
+      tone = i % 2 ? 0x6b6570 : 0x8f8a94,
+      // It comes out of the flames bit by bit.
+      alpha = 0.55 * thick * Math.min(1, part * 6) * (1 - part)
+    // A round puff: its upper and lower edge are shorter.
+    paint(left + edge, up, size - 2 * edge, edge, tone, alpha)
+    paint(left, up + edge, size, size - 2 * edge, tone, alpha)
+    paint(left + edge, up + size - edge, size - 2 * edge, edge, tone, alpha)
   }
 }
 
