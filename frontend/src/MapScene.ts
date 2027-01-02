@@ -2439,7 +2439,7 @@ export class MapScene extends Scene {
       if (!near(v) || v.high || fleet.carried(v)) continue
       if (v === fleet.driven && fleet.jumping) continue
       const tyres = tyresOf(v.kind, KINDS[v.kind])
-      if (tyres) prints.roll(v, v, tyres)
+      if (tyres) prints.roll(v, v, tyres, ...fleet.seenAs(v))
     }
     for (const d of this.post.out)
       if (near(d)) {
