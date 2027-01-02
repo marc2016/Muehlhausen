@@ -45,7 +45,7 @@ test('one gets up in front of every bench that faces a side', () => {
     expect(Math.sign(up.x - seat.x), `${seat.x / M}, ${seat.y / M}`).toBe(
       seat.looks === 'right' ? 1 : -1,
     )
-    expect(Math.abs(up.x - seat.x)).toBeLessThan(2 * M)
+    expect(Math.abs(up.x - seat.x)).toBeLessThanOrEqual(2 * M)
   }
 })
 

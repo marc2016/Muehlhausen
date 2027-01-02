@@ -2928,6 +2928,7 @@ def assemble(home, beyond, downtown):
     whole = join(downtown, whole, town.BEFORE, -west.GROWN)
     world = whole["world"]
     world["beds"] = parks.beds()
+    oldtown.yard(world["things"], whole["land"], LAND, world["west"])
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()
     Image.fromarray(whole["land"]).save(OUT / "land.png", optimize=True)
