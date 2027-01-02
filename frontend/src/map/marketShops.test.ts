@@ -9,6 +9,7 @@ import { litAt } from './lights'
 import type { World } from './map'
 import { Bistro, bistroFullness } from './bistro'
 import { SportsHall, training } from './gym'
+import { Market } from './marketRoom'
 import { Bookshop, Florist, IceParlour } from './marketShops'
 import { fits } from './player'
 import type { Shop } from './shop'
@@ -20,6 +21,24 @@ const NOW = new Date('2027-01-10T12:00Z'),
     ['florist', new Florist(NOW), ['flowers']],
     ['restaurant', new Bistro(NOW), ['bistro']],
     ['sports hall', new SportsHall(NOW), []],
+    [
+      'supermarket',
+      new Market(NOW),
+      [
+        'bakery',
+        'juice',
+        'deli',
+        'hot',
+        'sushi',
+        'cooling',
+        'produce',
+        'season',
+        'staples',
+        'snacks',
+        'freezer',
+        'beverages',
+      ],
+    ],
   ] as const
 const world = JSON.parse(readFileSync('public/map/world.json', 'utf8')) as World
 
@@ -38,25 +57,30 @@ function walked(shop: Shop) {
 }
 
 test('four shops stand at the market place of Unna', () => {
-  const shops = world.buildings.filter((b) => (b.shop ?? 0) > 3)
+  const shops = world.buildings.filter((b) => b.shop! > 3 && b.shop! < 8)
   expect(shops.map((b) => b.shop).sort()).toEqual([4, 5, 6, 7])
   for (const b of shops)
     expect(Math.hypot(b.x + b.w / 2 + 2525, b.y + b.h - 1690)).toBeLessThan(45)
 })
 
-test.each(SHOPS)('every shelf of the %s can be reached', (_, shop, shelves) => {
-  const places = walked(shop)
-  expect(new Set(places.map(([x, y]) => shop.reach(x, y)))).toEqual(
-    new Set([null, ...shelves]),
-  )
-  expect(shop.reach(shop.door, shop.h - 1)).toBeNull()
-  // Nobody gets behind the counter, and out one gets.
-  if (shelves.length)
-    expect(
-      places.some(([x, y]) => Math.abs(x - shop.door) < 20 && y < 44),
-    ).toBe(false)
-  expect(places.some(([, y]) => y > shop.h + 6)).toBe(true)
-})
+test.each(SHOPS)(
+  'every shelf of the %s can be reached',
+  (name, shop, shelves) => {
+    const places = walked(shop),
+      // In the supermarket the counters stand further to the right.
+      counter = name === 'supermarket' ? 208 : shop.door
+    expect(new Set(places.map(([x, y]) => shop.reach(x, y)))).toEqual(
+      new Set([null, ...shelves]),
+    )
+    expect(shop.reach(shop.door, shop.h - 1)).toBeNull()
+    // Nobody gets behind the counter, and out one gets.
+    if (shelves.length)
+      expect(
+        places.some(([x, y]) => Math.abs(x - counter) < 20 && y < 44),
+      ).toBe(false)
+    expect(places.some(([, y]) => y > shop.h + 6)).toBe(true)
+  },
+)
 
 test.each(SHOPS)('nothing in the %s stands in something else', (_, shop) => {
   for (const a of shop.stands) {

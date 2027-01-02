@@ -35,6 +35,7 @@ import { painted, schoolHouse, schoolLights } from '../school/front'
 import { kitaHouse, kitaLights, track } from './kindergarten'
 import { PARISH_LIGHTS, parishHouse } from './parish'
 import { mallHouse, mallLights, type MallLook, roundShade } from './mall'
+import { marketHouse, type MarketLook, marketLights } from './market'
 import { townHouse, townLights, type TownLook } from './town'
 import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
@@ -404,6 +405,7 @@ export interface Building {
     | 'toilets'
     | 'town'
     | 'mall'
+    | 'market'
     | 'club'
     | 'changing'
   /** The corners of the run around a hen house, and where grain is strewn in it. */
@@ -413,6 +415,8 @@ export interface Building {
   town?: TownLook
   /** Which piece of the shopping centre of Unna this is. */
   mall?: MallLook
+  /** Which piece of the supermarket at the Ostring this is. */
+  market?: MarketLook
   /** The front and the roof of a hall on the industrial estate. */
   hall?: Hall
 }
@@ -452,6 +456,7 @@ const canEnter = (b: Building) => {
     look === 'fire' ||
     look === 'club' ||
     look === 'changing' ||
+    b.market?.part === 'hall' ||
     look === 'parish' ||
     (look === 'school' && !!door) ||
     (town?.kind === 'gym' && !!door) ||
@@ -3259,6 +3264,7 @@ export class GameMap {
     if (b.look === 'toilets') return TOILET_LIGHTS
     if (b.look === 'town') return townLights(b)
     if (b.look === 'mall') return mallLights(b)
+    if (b.look === 'market') return marketLights(b)
     if (b.look === 'shed') return SHED_LIGHTS
     if (b.look === 'byre') return byreLights(b)
     let all = this.windows.get(b)
@@ -3386,6 +3392,8 @@ export class GameMap {
         return townHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'mall')
         return mallHouse(b, this.season === 'winter', !!lit)
+      if (b.look === 'market')
+        return marketHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'toilets')
         return toiletHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'shed')

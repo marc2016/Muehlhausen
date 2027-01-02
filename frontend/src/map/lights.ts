@@ -61,6 +61,12 @@ const SHOPS: Record<number, [from: number, to: number][]> = {
     [8, 24],
     [8, 24],
   ],
+  // The supermarket, until the last till is counted
+  8: [
+    [6.5, 21.5],
+    [6.5, 21.5],
+    [0, 0],
+  ],
 }
 
 /** The same for the known buildings of Unna, by their signs; those without one are churches and a tower. */
@@ -99,6 +105,9 @@ function inUse(b: Building, id: number, clock: Date): boolean {
       const [, [from, to], everyDay] = times
       return (everyDay || week) && hour >= from && hour < to
     }
+    case 'market':
+      // Its shelters and the petrol station are lit all night.
+      return b.shop ? !free(clock) && hour >= 6.5 && hour < 21.5 : true
     case 'mall':
       // The car park in the shopping centre is open longer than the shops, on every day.
       return hour >= 6 && hour < 22
