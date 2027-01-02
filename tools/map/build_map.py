@@ -35,6 +35,7 @@ from shapely.ops import substring, unary_union
 import area_town as town
 import area_west as west
 import bus_station
+import cow_hall
 import estate
 import firehouse
 import henhouse
@@ -2595,6 +2596,8 @@ def moved(plan, by):
     """The plan of a station, which is drawn in metres on the whole map, for a part with another origin."""
     for p in plan["platforms"]:
         p["from"], p["to"] = p["from"] + by, p["to"] + by
+        if "roof_from" in p:
+            p["roof_from"] += by
     for name in ("building", "place"):  # In Unna the map has both already.
         if name in plan:
             plan[name]["x"] += by
@@ -2604,7 +2607,7 @@ def moved(plan, by):
         plan[name][0::2] = [x + by for x in plan[name][0::2]]
     for gate in plan["gates"]:
         gate[0], gate[4] = gate[0] + by, gate[4] + by
-    for name in ("ways", "forecourt", "fences"):
+    for name in ("ways", "forecourt", "fences", "station_fences"):
         plan[name] = [[[x + by, y] for x, y in way] for way in plan.get(name, [])]
     for t in plan["things"]:
         t[1] += by
@@ -2612,12 +2615,12 @@ def moved(plan, by):
 
 
 def platforms(plan, tracks):
-    """Each platform as the two ends of the middle of its track, its side of it and its depth."""
+    """Each platform as the two ends of the middle of its track, its side of it and its depth; an island has a 1 after that."""
     out = []
     for p in plan["platforms"]:
         line = LineString(tracks[p["track"]])
         ends = [line.intersection(LineString([(x, 0), (x, HEIGHT)])) for x in (p["from"], p["to"])]
-        out.append([*[round(v, 2) for q in ends for v in (q.x, q.y)], p.get("side", 1 if p["track"] == 1 else -1), p["depth"]])
+        out.append([*[round(v, 2) for q in ends for v in (q.x, q.y)], p.get("side", 1 if p["track"] == 1 else -1), p["depth"], *([1] if p.get("island") else [])])
     return out
 
 
@@ -2628,11 +2631,13 @@ ROOF = 9.5  # So many metres are between two posts of a roof over a platform, as
 def roofs(plan, built):
     """The glass roofs over the platforms that have one, a piece for each post, with the slope of the track."""
     out = []
-    for p, (x0, y0, x1, y1, side, depth) in zip(plan["platforms"], built):
+    for p, (x0, y0, x1, y1, side, *_) in zip(plan["platforms"], built):
         if "roof" in p:
             slope = (y1 - y0) / (x1 - x0)
-            for k in range(int((x1 - x0) / ROOF)):
-                x = x0 + ROOF * (k + 0.5)
+            # Where steps come up, the first post stands beyond them.
+            first = p.get("roof_from", x0 + ROOF / 2)
+            for k in range(int((x1 - first) / ROOF + 0.5)):
+                x = first + ROOF * k
                 out.append(["platform_roof", round(x, 2), round(y0 + slope * (x - x0) + side * p["roof"], 2), round(slope, 3)])
     return out
 
@@ -2660,7 +2665,7 @@ def open_station(plan, tracks, edges, slabs, buildings, barriers, places, things
         things[:] = [t for t in things if not (x0 < t[1] < x1 and y0 < t[2] < y1 and sidings.distance(Point(t[1], t[2])) < 3)]
     # What the renderer paints as a platform begins a little beside the track.
     decks = []
-    for x0, y0, x1, y1, side, depth in built:
+    for x0, y0, x1, y1, side, depth, *_ in built:
         near = 2.6 if side < 0 else 1.4
         decks.append(shapely.Polygon([(x0, y0 + side * near), (x1, y1 + side * near), (x1, y1 + side * (near + depth)), (x0, y0 + side * (near + depth))]))
     x0, y0, x1, y1 = built[0][:4]
@@ -2698,6 +2703,7 @@ def open_station(plan, tracks, edges, slabs, buildings, barriers, places, things
     things[:] = [t for t in things if t[0] not in LOW_PLANTS or not any(p.contains(Point(t[1], t[2])) for p in forecourt)]
     things += plan["things"] + roofs(plan, built)
     barriers += [["pipe_rail", line] for line in plan.get("fences", [])]
+    barriers += [["station_fence", line] for line in plan.get("station_fences", [])]
     things.sort(key=lambda t: (t[2], t[1]))
     if b:
         buildings.append(dict(b))
@@ -2992,6 +2998,8 @@ def assemble(home, beyond, downtown):
     kindergarten.cover(whole["land"][:, west.GROWN * 2:], LAND)
     machine_shed.build(world["buildings"], world["things"])
     machine_shed.pave(whole["land"][:, west.GROWN * 2:], LAND)
+    cow_hall.build(world["buildings"], world["things"])
+    cow_hall.pave(whole["land"][:, west.GROWN * 2:], LAND)
     rails = world["rails"]
     line = sorted((rails[i] for i in branch(rails)), key=lambda track: min(track, key=lambda q: q[1])[0])
     world["loops"], world["through"] = ways(rails, *rails[2:5], *line)

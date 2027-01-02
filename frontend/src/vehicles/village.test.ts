@@ -6,8 +6,9 @@ import { expect, test } from 'vitest'
 import { GameMap, M, type World } from '../map/map'
 import { grey, png } from '../map/png'
 import type { TextureStore } from '../map/textures'
+import { place } from './drive'
 import { Fleet } from './fleet'
-import type { KindName } from './kinds'
+import { type KindName, KINDS } from './kinds'
 
 const world = JSON.parse(
     readFileSync('public/map/world.json', 'utf8'),
@@ -81,6 +82,30 @@ test('everything that has a place of its own finds room on the real map', () => 
     1,
   )
   expect(count('combine')).toBe(4)
+})
+
+test('nothing stands under a parked vehicle and holds it there', () => {
+  const { vehicles } = new Fleet({} as Scene, {} as TextureStore, map, world),
+    held = vehicles.filter(({ size, x, y, angle, kind }) => {
+      // The boats lie in the water.
+      if (x < -9e5 || 'boat' in KINDS[kind]) return false
+      for (let a = -size.length / 2 + 2; a < size.length / 2; a += 3)
+        for (let b = -size.width / 2 + 2; b < size.width / 2; b += 3)
+          if (map.blocked(...place({ x, y, angle, speed: 0 }, a, b)))
+            return true
+      return false
+    })
+  expect(held).toEqual([])
+})
+
+test('the semi-trailer that is hitched at first drives off', () => {
+  const fleet = new Fleet({} as Scene, {} as TextureStore, map, world),
+    unit = fleet.vehicles.find((v) => v.kind === 'unit' && v.tows)!,
+    { x, y } = unit
+  expect(unit.tows!.kind).toBe('curtain')
+  fleet.enter(unit)
+  for (let i = 0; i < 90; i++) fleet.drive(0, 0, 1 / 30, { gas: 1, turn: 0 })
+  expect(Math.hypot(unit.x - x, unit.y - y)).toBeGreaterThan(15 * M)
 })
 
 test('no parked vehicle hides the vending machines', () => {

@@ -15,6 +15,7 @@ import { EDGE } from './furniture'
 import { label } from './houses'
 import { WALL } from './interior'
 import { BED, GATE, PITCH, RAILS, type Stable, type StableCow } from './stable'
+import { cowAhead, cowBehind } from './cowHallArt'
 
 /** Draws the cow barn from the inside. */
 
@@ -211,6 +212,10 @@ export function poseOf(cow: StableCow, time: number) {
   return 0
 }
 export function stableCow({ doing, coat, side }: StableCow, pose: number) {
+  if (doing === 'eating' && side % 3 === 0)
+    return side
+      ? cowBehind(COWS[coat], pose === 1)
+      : cowAhead(COWS[coat], pose === 1)
   return doing === 'lying'
     ? lyingCow(COWS[coat], side, pose === 1)
     : cow(COWS[coat], side, 0, pose === 1)

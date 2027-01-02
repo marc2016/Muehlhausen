@@ -4,7 +4,7 @@ import { listen, start } from './game'
 
 /** Beside the lorries in the industrial estate, in units */
 const PLACES = {
-  unit: { x: 2740, y: 14200 },
+  unit: { x: 2818, y: 13960 },
   dumper: { x: 3928, y: 12576 },
 }
 const game = (place: { x: number; y: number }) => ({

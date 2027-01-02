@@ -814,12 +814,15 @@ export class Traffic {
   }
 
   /** Has it been standing too near to something to get around it? */
-  private near({ stood, tries, free, meets, halt, asked, line, back }: Trip) {
+  private near(trip: Trip) {
+    const { car, stood, tries, free, meets, halt, asked, line, back } = trip
     return (
       back <= 0 &&
       stood > tries &&
       free <= STEP &&
-      !meets &&
+      // It may also have begun to swing out before it saw who comes. That one then
+      // waits for it, and the next ones too, so it gets back into its lane.
+      (!meets || this.trips.some((t) => t.car === meets && t.behind === car)) &&
       halt <= 0 &&
       asked === null &&
       !line?.holds

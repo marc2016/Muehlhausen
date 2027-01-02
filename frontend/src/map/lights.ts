@@ -87,6 +87,7 @@ function inUse(b: Building, id: number, clock: Date): boolean {
     case 'changing':
       return hour >= 8 && hour < 22
     case 'shed':
+    case 'byre':
       return hour >= 5 && hour < 22
     case 'town': {
       const { sign } = b.town!

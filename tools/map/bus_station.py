@@ -38,4 +38,5 @@ def build(world):
     ground = shapely.union_all([shapely.Polygon(plan[name]) for name in ("platform", "paved", "yard")])
     world["things"][:] = [t for t in world["things"] if t[0] in plan["keep"] or not ground.contains(Point(t[1:3]))] + plan["things"]
     world["things"].sort(key=lambda t: (t[2], t[1]))
-    world["barriers"][:] = [b for b in world["barriers"] if not LineString(b[1]).intersects(ground)]
+    # The fence of the railway stays: it runs along the rim of the yard.
+    world["barriers"][:] = [b for b in world["barriers"] if b[0] == "station_fence" or not LineString(b[1]).intersects(ground)]

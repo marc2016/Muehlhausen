@@ -345,15 +345,19 @@ export class StationLife {
       // The steps to this platform
       far = (y: number) =>
         Math.abs(y - StationLife.beside(platform, 0, 0).y / M),
-      [end, a, b] = [...tunnel.steps].sort((p, q) => far(p[1]) - far(q[1]))[0],
+      [end, a, b, fall = 0] = [...tunnel.steps].sort(
+        (p, q) => far(p[1]) - far(q[1]),
+      )[0],
       y = ((a + b) / 2) * M,
       half = ((x1 - x0) / 2) * M
     path = new Path([
       ...SQUARE.map(([x, y]) => ({ x: x * M, y: y * M })),
       { x: SQUARE.at(-1)![0] * M, y },
-      { x: end * M + 4, y },
+      // Up the steps, which lie along the platform
+      { x: tunnel.box[2] * M, y },
+      { x: end * M + 8, y: y + fall * M },
       // Onto the platform first, then along it
-      StationLife.beside(platform, -half + 52, BEHIND),
+      StationLife.beside(platform, -half + 60, BEHIND),
       StationLife.beside(platform, along, BEHIND),
     ])
     this.paths.set(key, path)
@@ -598,9 +602,15 @@ export class StationLife {
       words = this.words(call)
     for (const at of this.boards) {
       if (!inside(view, at, 90)) continue
-      const board = this.picture(`${track}${to}${when}${winter}`, () =>
-        trainBoard(winter, { track, to, when }),
-      )
+      // Each board names its own platform; where no train stops, it says so.
+      const shown =
+          at.track === track
+            ? { track, to, when }
+            : { track: at.track, to: 'KEIN ZUG', when: '' },
+        board = this.picture(
+          `${shown.track}${shown.to}${shown.when}${winter}`,
+          () => trainBoard(winter, shown),
+        )
       put(at, board)
       if (!words || at !== this.listener) continue
       const c: Canvas = this.picture(words, () => ({

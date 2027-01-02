@@ -12,6 +12,7 @@ from shapely.geometry import LineString, Point
 
 import build_map
 import bus_station
+import cow_hall
 import estate
 import firehouse
 import kindergarten
@@ -240,6 +241,23 @@ class MapTest(unittest.TestCase):
             self.assertLess(line.distance(Point(place["x"], place["y"])), 30)
         self.assertEqual(8, len(world["platforms"]))
 
+    def test_fences_keep_people_off_the_tracks_of_unna(self):
+        world = self.map["whole"]["world"]
+        at_square, island = world["platforms"][-2:]
+        self.assertGreaterEqual(at_square[5], 6)
+        self.assertEqual(1, island[6])
+        fences = unary_union([LineString(line) for kind, line in world["barriers"] if kind == "station_fence"])
+        # From the square and from the street a fence stands before the nearest track.
+        for x, y in ((-2330, 1232), (-2295, 1234), (-2260, 1250), (-2220, 1260)):
+            track = min((LineString(r) for r in world["rails"]), key=lambda r: r.distance(Point(x, y)))
+            way = LineString([(x, y), track.interpolate(track.project(Point(x, y)))])
+            self.assertTrue(way.intersects(fences), (x, y))
+        # Every siding of the station ends at a buffer stop.
+        stops = [Point(t[1], t[2] - 1.5) for t in world["things"] if t[0] == "buffer_stop"]
+        self.assertEqual(5, len(stops))
+        for stop in stops:
+            self.assertLess(min(Point(r[k]).distance(stop) for r in world["rails"] for k in (0, -1)), 0.5)
+
     def test_photographed_houses_in_uelzen_have_their_real_look(self):
         world = self.map["whole"]["world"]
         seen = build_map.json.loads((build_map.HERE / "source" / "west" / "fronts.json").read_text())
@@ -421,6 +439,21 @@ class MapTest(unittest.TestCase):
         self.assertEqual([], [t for t in world["things"] if way.contains(Point(t[1:3]))])
         self.assertEqual([], [line for _, line in world["barriers"] if LineString(line).intersects(way)])
         self.assertEqual(build_map.LAND.index("barn"), whole["land"][541, (LEFT + 1020) * 2])
+
+    def test_the_ways_to_both_gates_of_the_large_cowshed_are_free(self):
+        whole = self.map["whole"]
+        world = whole["world"]
+        plan = cow_hall.read()
+        [b] = [b for b in world["buildings"] if b.get("look") == "byre"]
+        self.assertEqual(b, world["buildings"][plan["building"]["number"]])
+        # The place that the owner marked on the map
+        self.assertTrue(b["x"] <= 1040.1 <= b["x"] + b["w"] and b["y"] <= 224.2 <= b["y"] + b["h"])
+        for left, top, right, bottom in plan["floors"]:
+            self.assertEqual(b["y"] + b["h"], bottom)
+            self.assertEqual(build_map.LAND.index("barn"), whole["land"][bottom * 2 - 1, (LEFT + left + 2) * 2])
+            way = shapely.box(left - 4, top, right + 4, bottom + 5)
+            self.assertEqual([], [t for t in world["things"] if way.contains(Point(t[1:3]))])
+            self.assertEqual([], [line for _, line in world["barriers"] if LineString(line).intersects(way)])
 
     def test_committed_map_is_up_to_date(self):
         self.assertEqual(self.committed, digest())
@@ -1010,7 +1043,7 @@ class MapTest(unittest.TestCase):
         world = self.map["world"]
         slabs = part("walks.png")
         paved = self.map["edges"][..., 1] < 128
-        for x0, y0, x1, y1, side, depth in world["platforms"]:
+        for x0, y0, x1, y1, side, depth, *_ in world["platforms"]:
             for t in (0.05, 0.5, 0.95):
                 x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + side * (2 + depth / 2)
                 self.assertLess(slabs[int(y), int(x)], 128)

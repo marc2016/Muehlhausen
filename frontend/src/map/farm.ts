@@ -196,7 +196,7 @@ function cowBarn(b: Building, sn: boolean) {
   return { c: outline(c), ov }
 }
 /** The head of a cow that looks at the viewer. */
-function head(g: Ctx, x: number, y: number, [m, d, p]: string[]) {
+export function head(g: Ctx, x: number, y: number, [m, d, p]: string[]) {
   R(g, x - 3, y + 3, 4, 2, d)
   R(g, x + 11, y + 3, 4, 2, d)
   R(g, x + 1, y, 10, 11, p)

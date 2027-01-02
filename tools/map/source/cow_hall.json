@@ -1,0 +1,14 @@
+{
+  "about": "The large cowshed in the north of the village, with a gate in the west and one in the east: both roofs, the yards, the silos and the hutches read from the aerial image, the front and the open bays at the gates invented. Metres of the map; the building by its number in world.json.",
+  "building": {"number": 32, "solar": 1},
+  "floors": [[1012, 225, 1017, 231], [1062, 225, 1067, 231]],
+  "clear": [[995, 188, 1012, 236], [1067, 190, 1077, 236], [1012, 231, 1067, 237]],
+  "things": [
+    ["feed_silo", 1009.6, 212], ["feed_silo", 1009.6, 216.4],
+    ["calf_hutch", 995.6, 208], ["calf_hutch", 999.4, 208],
+    ["calf_hutch", 995, 213], ["calf_hutch", 998.8, 213],
+    ["calf_hutch", 994.4, 218], ["calf_hutch", 998.2, 218],
+    ["wrapped_bales", 1070.4, 204], ["wrapped_bales", 1070.4, 207.6], ["straw_bales", 1070.6, 212.6],
+    ["water_tank", 1023, 233], ["pallets", 1052, 233]
+  ]
+}

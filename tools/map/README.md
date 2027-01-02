@@ -172,5 +172,12 @@ direction in which they are driven, the ways from the motorway to a parking plac
 `sports.py` fences the sports ground and gives its buildings their use from `source/sports.json`. It comes after everything else and
 appends the porch of the changing rooms, so that every other building keeps its number.
 
+## The large cowshed
+
+`cow_hall.py` gives the large hall in the north of the village its look, clears the ways to its two gates and sets out its
+yards, from `source/cow_hall.json`.
+
+## Openings in fences
+
 `openings.py` runs at the very end and cuts the gaps listed in `source/openings.json` into fences, hedges and garden walls.
 A fence stops the player everywhere, so a garden that it closes on all sides needs an entry there.

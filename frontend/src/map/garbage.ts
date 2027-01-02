@@ -24,6 +24,7 @@ import type { Walker } from './player'
 import { pose } from './poses'
 import { Courier, Delivery, type Trade } from './post'
 import { GAP, type Round } from './rounds'
+import { type Steps, whole } from './scout'
 import { dressed } from './wardrobe'
 
 interface Spot {
@@ -341,9 +342,9 @@ interface Cared {
  */
 export class Garbage {
   readonly trucks: Truck[] = []
-  readonly bins: readonly Bin[]
+  bins: readonly Bin[] = []
   /** The bins that are emptied, in the order of the round. */
-  readonly collected: readonly Collected[]
+  collected: readonly Collected[] = []
   private readonly numbers = new Map<Bin, number>()
   private readonly squares = new Map<string, Bin[]>()
   private readonly cared = new Map<Bin, Cared>()
@@ -353,6 +354,8 @@ export class Garbage {
   private readonly random: () => number
   private readonly air: Air
   private next = 0
+  /** What is left to do before the first round. */
+  readonly settling: Steps<void>
 
   constructor(
     map: GameMap,
@@ -361,13 +364,27 @@ export class Garbage {
     parked?: (x: number, y: number) => boolean,
     random: () => number = Math.random,
     air: Air = FAIR,
+    later = false,
   ) {
     this.map = map
     this.random = random
     this.air = air
-    this.bins = binsOf(map)
-    const lane = ringOf(round)
-    this.collected = lane.long ? collected(map, lane, this.bins, parked) : []
+    this.settling = this.begin(round, doors, parked)
+    if (!later) whole(this.settling)
+  }
+
+  /** Finds a place for every bin. Until it is done there are neither bins nor trucks. */
+  private *begin(
+    round: Round,
+    doors: readonly Spot[],
+    parked?: (x: number, y: number) => boolean,
+  ): Steps<void> {
+    const { map, random, air } = this,
+      bins = binsOf(map),
+      lane = ringOf(round)
+    yield 1
+    this.collected = lane.long ? yield* collected(map, lane, bins, parked) : []
+    this.bins = bins
     this.collected.forEach((bin, i) => this.numbers.set(bin, i))
     const put = new Map(this.collected.map((bin) => [bin.house, bin])),
       numbers = new Map(doors.map(({ x, y }, i) => [`${x},${y}`, i]))

@@ -14,6 +14,7 @@ import { type GameMap, M } from './map'
 import { sided } from './creatures'
 import { treeAt } from './flora'
 import type { Walker } from './player'
+import { type Steps, whole } from './scout'
 import { type Corner, inside } from './signs'
 import { EYE, type Point, Wild } from './wild'
 
@@ -468,15 +469,16 @@ export function squirrel(g: Ctx, pose: 'climb' | 'run' | 'leap' | 'sit') {
 }
 
 /** The places of one kind of animal: one in some squares of a grid, if it may live there. */
-function scatter(
+function* scatter(
   map: GameMap,
   size: number,
   share: number,
   seed: number,
   settle: (home: Point, r: number) => Home | null,
-): Home[] {
+): Steps<Home[]> {
   const homes: Home[] = []
-  for (let v = 0; v < map.H / size; v++)
+  for (let v = 0; v < map.H / size; v++) {
+    yield map.W / size
     for (let u = Math.floor(map.left / size); u < map.right / size; u++) {
       if (hash(u, v, seed) > share) continue
       const home = settle(
@@ -488,6 +490,7 @@ function scatter(
       )
       if (home) homes.push(home)
     }
+  }
   return homes
 }
 
@@ -500,10 +503,13 @@ const landing = (map: GameMap, { x, y }: Point) =>
 const TALL = ['oak', 'beech', 'chestnut', 'lime']
 
 /** All homes of wild animals. Who is there depends on the season and the time of day. */
-export function wildlife(map: GameMap): Home[] {
+export const wildlife = (map: GameMap): Home[] => whole(settling(map))
+
+/** The same, bit by bit: there are thousands of places to ask about. */
+export function* settling(map: GameMap): Steps<Home[]> {
   const { world } = map,
     // There are so many that each is asked about its place only when the player is near.
-    flocks = scatter(map, 18, 0.42, 131, (home, r) => ({
+    flocks = yield* scatter(map, 18, 0.42, 131, (home, r) => ({
       ...home,
       make: (random) =>
         landing(map, home)
@@ -520,7 +526,7 @@ export function wildlife(map: GameMap): Home[] {
             )
           : [],
     })),
-    storks = scatter(map, 50, 0.5, 191, (home) =>
+    storks = yield* scatter(map, 50, 0.5, 191, (home) =>
       map.cover(home.x, home.y) === 'meadow' && landing(map, home)
         ? {
             ...home,
@@ -531,7 +537,7 @@ export function wildlife(map: GameMap): Home[] {
           }
         : null,
     ),
-    shore = scatter(map, 9, 0.16, 201, (home) =>
+    shore = yield* scatter(map, 9, 0.16, 201, (home) =>
       map.edge(0, home.x, home.y) < 26 && landing(map, home)
         ? {
             ...home,
@@ -540,7 +546,7 @@ export function wildlife(map: GameMap): Home[] {
           }
         : null,
     ),
-    ducks = scatter(map, 5, 0.4, 141, (home) =>
+    ducks = yield* scatter(map, 5, 0.4, 141, (home) =>
       !map.deep(home.x, home.y) &&
       new Duck(map, zero, home, 0).allowed(home.x, home.y) &&
       map.toDeck(home.x, home.y) > 10
@@ -555,20 +561,20 @@ export function wildlife(map: GameMap): Home[] {
           }
         : null,
     ),
-    hares = scatter(map, 60, 0.45, 151, (home) =>
+    hares = yield* scatter(map, 60, 0.45, 151, (home) =>
       ['meadow', 'furrow', 'beet'].includes(map.cover(home.x, home.y)) &&
       new Hare(map, zero, home, 0).allowed(home.x, home.y)
         ? { ...home, make: (random) => [new Hare(map, random, home, 0)] }
         : null,
     ),
-    foxes = scatter(map, 90, 0.5, 211, (home) =>
+    foxes = yield* scatter(map, 90, 0.5, 211, (home) =>
       ['meadow', 'forest'].includes(map.cover(home.x, home.y)) &&
       !map.homely(home.x / M, home.y / M) &&
       new Fox(map, zero, home, 0).allowed(home.x, home.y)
         ? { ...home, make: (random) => [new Fox(map, random, home, 0)] }
         : null,
     ),
-    hedgehogs = scatter(map, 26, 0.5, 221, (home) =>
+    hedgehogs = yield* scatter(map, 26, 0.5, 221, (home) =>
       map.homely(home.x / M, home.y / M) && landing(map, home)
         ? {
             ...home,
@@ -580,7 +586,7 @@ export function wildlife(map: GameMap): Home[] {
           }
         : null,
     ),
-    buzzards = scatter(map, 70, 0.5, 231, (home) =>
+    buzzards = yield* scatter(map, 70, 0.5, 231, (home) =>
       map.homely(home.x / M, home.y / M)
         ? null
         : {
