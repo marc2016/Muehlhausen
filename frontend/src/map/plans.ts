@@ -29,6 +29,8 @@ export interface Trip {
   say?: [out: string[] | null, back: string[] | null]
   /** The work is in the village, such as in the shop. */
   near?: boolean
+  /** They go by train, if there is a station near their home. */
+  rail?: boolean
 }
 
 const DAY = 864e5
@@ -86,6 +88,10 @@ const EVENING: Trip['say'] = [
   ['Auf ein Bier zu den Nachbarn.', 'Heute is Doppelkopf!'],
   ['Schön wars!', 'Ab nach Hause!'],
 ]
+const TOWN: Trip['say'] = [
+  ['Ab inne Stadt, bummeln!', 'Ich fahr ma nach Unna.'],
+  ['Inne Stadt war wat los!', 'Schön gebummelt!'],
+]
 const PLAY: Trip['say'] = [
   ['Ich geh spielen!', 'Raus an die Luft!'],
   ['Muss nach Hause, gibt Abendbrot.'],
@@ -94,6 +100,9 @@ const FRIEND: Trip['say'] = [
   ['Ich geh zu nem Freund!', 'Bin verabredet!'],
   ['Muss nach Hause, gibt Abendbrot.'],
 ]
+
+/** So many of those who work elsewhere go there by train. */
+const BY_TRAIN = 0.4
 
 /** When the dog has to go out, and for how long at least. */
 const DOG_ROUNDS: [from: number, span: number][] = [
@@ -170,7 +179,9 @@ function make(door: number, date: number): Trip[][] {
     if (working)
       switch (jobs[i]) {
         case 'commuter':
-          at(6.25 + 2.75 * a, 6.25 + 2.75 * a + 8.5 + b)
+          at(6.25 + 2.75 * a, 6.25 + 2.75 * a + 8.5 + b, {
+            rail: always(i, 12) < BY_TRAIN,
+          })
           break
         case 'early':
           at(5.2 + 0.4 * a, 14.2 + 0.5 * b, { say: EARLY })
@@ -276,6 +287,21 @@ function make(door: number, date: number): Trip[][] {
     const a = today(i, 6),
       b = today(i, 7),
       c = today(i, 8)
+    // Now and then somebody who has the time goes to the shops in the town.
+    if (
+      !off &&
+      (saturday || jobs[i] === 'retired' || jobs[i] === 'home') &&
+      today(i, 13) < 0.25
+    ) {
+      const from = 9 + 5 * today(i, 14)
+      put(i, {
+        why: 'shop',
+        from,
+        to: from + 2.75 + today(i, 15),
+        say: TOWN,
+        rail: true,
+      })
+    }
     switch (jobs[i]) {
       case 'retired': {
         // In the morning or in the afternoon, whatever they are used to.
@@ -347,15 +373,15 @@ export function planOf({ id }: Pick<Villager, 'id'>, date: number): Trip[] {
 export const tripAt = (plan: Trip[], hour: number) =>
   plan.find(({ from, to }) => hour >= from && hour < to) ?? null
 
-/** So long, in hours, somebody is seen on the way to work and on the way back. */
+/** So long, in hours, somebody is seen on the way to work or the train, and back. */
 const ON_THE_WAY = 0.4
 
 /**
  * Where somebody is in a trip: on the way `out`, on the way `back`, or `away` at
- * work or at school, where nobody sees them.
+ * work, at school or in the town, where nobody sees them.
  */
 export function legOf(trip: Trip, hour: number): 'out' | 'away' | 'back' {
-  if (trip.why !== 'work')
+  if (trip.why !== 'work' && !trip.rail)
     return hour < (trip.from + trip.to) / 2 ? 'out' : 'back'
   return hour < trip.from + ON_THE_WAY
     ? 'out'

@@ -98,6 +98,11 @@ const DOINGS: Record<Activity, string[]> = {
   shop: ['Muss noch einkaufen.', 'Brauchse wat aussem Laden?'],
   visit: ['Bin zum Kaffee eingeladen!', 'Geh ma eben rüber.'],
 }
+const PLATFORM = [
+  'Hoffentlich is der pünktlich.',
+  'Der Zug kommt gleich.',
+  'Fährse auch mit?',
+]
 const TO_SCHOOL = ['Ab in die Schule!', 'Hab Mathe inner Ersten!']
 const SCHOOL_OUT = ['Endlich schulfrei!']
 const KNOCKED_OFF = ['Ab nach Hause!', 'So, Feierabend!']
@@ -253,6 +258,10 @@ export class Passer extends Creature {
   home = false
   /** Has gone in where they work, and stays there for hours. */
   away = false
+  /** Has come to the platform from which they take a train. */
+  boarding = false
+  /** Is on the last steps to the door of a train. */
+  leaving = false
   dog: LeashedDog | null = null
   /** The number of this one in the village, if they live behind a door of the map. */
   villager: number | null = null
@@ -396,6 +405,7 @@ export class Passer extends Creature {
     this.outing!.stops.shift()
     this.step = 0
     if (!door) this.pause = stop.stay
+    else if (this.outing!.rail && !this.outing!.back) return this.travel()
     else {
       this.gone = true
       if (!this.outing!.stops.length) {
@@ -408,6 +418,18 @@ export class Passer extends Creature {
     }
     if (this.outing!.stops.length) this.head()
     else this.giveUp()
+  }
+
+  /** Is on a platform, and waits for the train. */
+  travel() {
+    this.outing = {
+      why: 'visit',
+      stops: [],
+      rail: true,
+      words: [PLATFORM, null],
+    }
+    this.route = null
+    this.boarding = true
   }
 
   /** Begins somewhere on the way, with a word to the player. */
@@ -435,6 +457,16 @@ export class Passer extends Creature {
       this.seek([at], undefined, (way) => {
         this.way = way ?? [{ x: at.x, y: at.y }]
       })
+  }
+
+  /** Is this one on the way there, with nothing else to do before? */
+  headsFor(goal: Place) {
+    return this.outing?.stops[0]?.place === goal
+  }
+
+  /** Is this the place where this one waits, or to which they go? */
+  awaits({ x, y }: Spot) {
+    return this.place?.x === x && this.place.y === y
   }
 
   /** Is this one where it was to go? */
@@ -552,8 +584,9 @@ export class Passer extends Creature {
       { outing, kid } = this,
       child = kid !== null,
       // After the last stop but one they are on the way home.
-      homeward =
-        outing?.why === 'work'
+      homeward = outing?.rail
+        ? !!outing.back
+        : outing?.why === 'work'
           ? (outing.back ?? hour >= 12)
           : !!outing && outing.stops.length <= 1,
       usual =
