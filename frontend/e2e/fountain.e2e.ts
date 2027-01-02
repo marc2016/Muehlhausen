@@ -26,7 +26,7 @@ async function at(page: Page, x: number, y: number) {
 
 for (const [side, x, y] of [
   ['south', -2525, 1701.2],
-  ['west', -2531.6, 1698],
+  ['west', -2532, 1698],
 ] as const)
   test(`one can sit down at the fountain of Unna in the ${side}`, async ({
     page,
