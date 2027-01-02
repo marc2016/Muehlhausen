@@ -9,10 +9,13 @@ import { Painter } from '../map/painter'
 import { recall, remember } from '../storage'
 import { type Camera, coarseFor, inside, zoomed } from './camera'
 import { FAR, farName } from './far'
+import { PLACES } from './places'
 import { type Hint, type Point, Points } from './points'
 
 /** So many finished squares are kept. */
 const KEPT = 500
+/** So near the middle, in pixels, a tap is meant for the cross. */
+const CROSS = 30
 /** A finger that moves less than this many pixels taps. */
 const STILL = 8
 
@@ -50,8 +53,10 @@ let size = { w: innerWidth, h: innerHeight },
   drawn = ''
 
 const { start } = map.world,
-  [x, y, zoom] = (recall('viewer') ?? '').split(',').map(Number)
-let camera: Camera = zoom ? { x, y, zoom } : { x: start.x, y: start.y, zoom: 8 }
+  places = [...PLACES, { name: 'Mühlhausen', x: start.x, y: start.y, zoom: 6 }],
+  // Under a name of its own, so that it opens in Unna for those who know the old map.
+  [x, y, zoom] = (recall('viewer.town') ?? '').split(',').map(Number)
+let camera: Camera = zoom ? { x, y, zoom } : places[0]
 
 const points = new Points(() => showPoints())
 
@@ -214,7 +219,7 @@ function go(next: Camera) {
 function settle() {
   const { x, y, zoom } = camera
   street.textContent = called(x, y)
-  remember('viewer', [x, y, zoom].join())
+  remember('viewer.town', [x, y, zoom].join())
   points.look({
     x: Math.round(x * 10) / 10,
     y: Math.round(y * 10) / 10,
@@ -281,6 +286,7 @@ canvas.onpointerup = canvas.onpointercancel = ({ pointerId, type }) => {
   const at = fingers.get(pointerId)
   fingers.delete(pointerId)
   if (!at || fingers.size || moved >= STILL || type !== 'pointerup') return
+  if (Math.hypot(at.x - size.w / 2, at.y - size.h / 2) < CROSS) return keep()
   // A tap brings the spot below the cross.
   glide({
     x: camera.x + (at.x - size.w / 2) / camera.zoom,
@@ -343,6 +349,19 @@ function glide(to: { x: number; y: number }, nearer = camera.zoom) {
     if (t < 1) requestAnimationFrame(step)
   }
   requestAnimationFrame(step)
+}
+
+const jump = find<HTMLSelectElement>('#places')
+jump.append(...places.map(({ name }, i) => new Option(name, String(i))))
+jump.onchange = () => {
+  const to = places[Number(jump.value)]
+  // Shows "Orte" again, so that the same place can be chosen once more.
+  jump.value = ''
+  jump.blur()
+  // Across the map there is nothing to follow.
+  if (Math.hypot(to.x - camera.x, to.y - camera.y) * camera.zoom > 3 * size.w)
+    go(to)
+  else glide(to, to.zoom)
 }
 
 // ---- The points
@@ -430,7 +449,7 @@ function showPoints() {
   state.classList.toggle('apart', points.shared === false)
 }
 
-find('#cross').onclick = find('#keep').onclick = () =>
+const keep = () =>
   choose(
     points.add(
       Math.round(camera.x * 10) / 10,
@@ -438,6 +457,7 @@ find('#cross').onclick = find('#keep').onclick = () =>
       called(camera.x, camera.y),
     ),
   )
+find('#cross').onclick = find('#keep').onclick = keep
 let writes: ReturnType<typeof setTimeout>
 text.oninput = () => {
   clearTimeout(writes)

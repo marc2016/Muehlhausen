@@ -1,0 +1,68 @@
+import { expect, type Page, test } from '@playwright/test'
+
+import { listen, start } from './game'
+
+const shoot = async (page: Page, name: string) => {
+  if (process.env.SHOT)
+    await page.screenshot({ path: `${process.env.SHOT}-${name}.png` })
+}
+
+/** Starts at a place at the market of Unna, in metres, with ten Taler for each errand. */
+async function at(page: Page, x: number, y: number) {
+  await page.addInitScript(
+    (saved) => localStorage.setItem('muehlhausen.game', JSON.stringify(saved)),
+    {
+      revision: 0,
+      finds: [],
+      errands: { done: [1, 0, 0], active: null },
+      place: { x: x * 8, y: y * 8 },
+      device: null,
+    },
+  )
+  await start(
+    page,
+    `/?datum=${process.env.WHEN ?? '2026-07-10T14:00'}&wetter=sonne`,
+  )
+}
+
+/** Walks up until a button is there. */
+const until = async (page: Page, name: string) => {
+  const button = page.getByRole('button', { name })
+  await expect(async () => {
+    await page.keyboard.down('ArrowUp')
+    await page.waitForTimeout(700)
+    await page.keyboard.up('ArrowUp')
+    await expect(button).toBeVisible({ timeout: 1000 })
+  }).toPass({ timeout: 40_000 })
+  return button
+}
+
+test('one can buy a book in Unna and read it', async ({ page }) => {
+  const errors = listen(page)
+  await at(page, -2524.5, 1665)
+  await shoot(page, 'aussen')
+  await (await until(page, 'Bücher')).click()
+  await page.getByRole('button', { name: /Der Esel vom Brunnen/ }).click()
+  await expect(page.getByText('Der Esel vom Brunnen gekauft.')).toBeVisible()
+  await shoot(page, 'buecher')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('q')
+  await page.getByRole('button', { name: 'Der Esel vom Brunnen lesen' }).click()
+  await expect(page.getByText('Seite 1 von 4')).toBeVisible()
+  await shoot(page, 'lesen')
+  await page.getByRole('button', { name: 'Weiter' }).click()
+  await expect(page.getByText('Seite 2 von 4')).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('the stalls of the market sell flowers', async ({ page }) => {
+  const errors = listen(page)
+  await at(page, -2521, 1718)
+  await shoot(page, 'stand')
+  await (await until(page, 'Blumen kaufen')).click()
+  await page.getByRole('button', { name: /Bund Lavendel/ }).click()
+  await expect(page.getByText('Bund Lavendel gekauft.')).toBeVisible()
+  await expect(page.locator('.shop-coins')).toHaveText('7')
+  await shoot(page, 'blumen')
+  expect(errors).toEqual([])
+})

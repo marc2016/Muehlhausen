@@ -31,8 +31,16 @@ const world = JSON.parse(
   nobody = { x: -5000, y: -5000, side: 0 as const, step: 0 },
   at = (text: string) => new Date(`${text}Z`)
 
-test('people can go shopping in Mühlhausen, at the farm and in Uelzen', () => {
-  expect(shopDoors(map).map(({ x }) => x < 0)).toEqual([false, false, true])
+test('people can go shopping in Mühlhausen, at the farm, in Uelzen and in Unna', () => {
+  expect(shopDoors(map).map(({ x }) => x < 0)).toEqual([
+    // Mühlhausen and the farm, then Uelzen and the three in Unna
+    false,
+    false,
+    true,
+    true,
+    true,
+    true,
+  ])
 })
 
 /** Always the same numbers, so that a failure can be repeated. */

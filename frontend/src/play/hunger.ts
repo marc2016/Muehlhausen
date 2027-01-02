@@ -27,6 +27,10 @@ const MEALS: Partial<Record<Food, number>> = {
   bread: 2,
   cheese: 2,
   pretzel: 2,
+  sundae: 2,
+  spaghettiIce: 2,
+  cherryCake: 2,
+  waffle: 2,
 }
 /** The same for what is made at a camp. */
 const DISHES: Record<Dish, number> = {

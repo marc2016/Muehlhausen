@@ -1,6 +1,8 @@
+import type { Canvas, Look } from '../map/art'
+import { BOOTS, pose } from '../map/poses'
+import { sideOf } from './barrow'
 import type { Drive } from './drive'
-import { lifted } from './rider'
-import { type Boot, pair, step } from './skates'
+import { type Boot, pair } from './skates'
 
 /** For the frozen lake only; `Fleet` keeps them there. */
 export const ICESKATES: Drive = {
@@ -27,13 +29,23 @@ const boot: Boot = (x, z) => {
 
 export const iceskates = pair(boot)
 
-const still = step([0, 0], [0, 0], boot)
+const dressed = new WeakMap<Look, Look>()
+/** The same person in the white boots that the villagers wear on the lake. */
+function inBoots(look: Look): Look {
+  let skater = dressed.get(look)
+  if (!skater)
+    dressed.set(look, (skater = { ...look, shoe: BOOTS, boots: undefined }))
+  return skater
+}
 
-/** Longer strides than on wheels, with a glide in between */
-export const sliding = [
-  step([3, 0], [-6, 3], boot),
-  still,
-  step([-6, 3], [3, 0], boot),
-  still,
-]
-export const leaping = [2, 5, 7, 8, 7, 5, 2].map((by) => lifted(still, by))
+/** The same picture comes after so many units as for the villagers on the lake. */
+const STRIDE = 28
+/** How high a jump goes, in units. */
+const HIGH = 8
+
+/** Somebody on ice skates is the figure on foot, as the villagers are. */
+export const skater = (look: Look, heading: number, way: number): Canvas =>
+  pose(inBoots(look), sideOf(heading), Math.floor(way / STRIDE) % 4)
+
+/** How high the feet are in this part of a jump, from 0 to 1. */
+export const leap = (part: number) => 4 * HIGH * part * (1 - part)

@@ -1,5 +1,8 @@
 import { type Canvas, type Look, person } from './art'
 
+/** The colour of the boots that all skaters wear. */
+export const BOOTS = '#e8eef4'
+
 const drawn = new WeakMap<Look, Map<string, Canvas>>()
 
 /** Side `d` and step `f` of a figure, drawn once as long as its look is in use. */

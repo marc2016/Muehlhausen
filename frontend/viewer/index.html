@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dorfkarte zum Anschauen</title>
+    <title>Unna und Mühlhausen von oben</title>
     <meta
       name="claude:search"
-      content="Die Spielkarte von Mühlhausen und Uelzen ohne Figuren und Verkehr, zum gemeinsamen Anschauen. Man schiebt und zoomt die Karte unter einem Zielkreuz, liest die Koordinaten ab und merkt nummerierte Punkte mit kurzem Text, die Claude direkt auslesen kann. Pixelgrafik wie im Spiel, ähnlich einer Kartenansicht."
+      content="Die Spielkarte von Unna, Uelzen und Mühlhausen ohne Figuren und Verkehr, zum gemeinsamen Anschauen. Man schiebt und zoomt die Karte unter einem Zielkreuz, liest die Koordinaten ab und merkt nummerierte Punkte mit kurzem Text, die Claude direkt auslesen kann. Pixelgrafik wie im Spiel, ähnlich einer Kartenansicht."
     />
     <link rel="icon" type="image/png" href="/icon.png" />
     <script type="module" src="/main.ts"></script>
@@ -49,7 +49,12 @@
       <button id="further" type="button" aria-label="Weiter weg">−</button>
     </nav>
     <footer>
-      <button id="keep" type="button">Stelle merken</button>
+      <div>
+        <select id="places" aria-label="Zu einem Ort springen">
+          <option value="">Orte</option>
+        </select>
+        <button id="keep" type="button">Stelle merken</button>
+      </div>
       <p id="state" role="status">Verbindung wird aufgebaut ...</p>
       <small>
         ©

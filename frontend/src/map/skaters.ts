@@ -2,7 +2,7 @@ import type { Home } from './animals'
 import type { Canvas, Look } from './art'
 import { Creature } from './creatures'
 import { type GameMap, M } from './map'
-import { pose } from './poses'
+import { BOOTS, pose } from './poses'
 
 const LOOKS: Look[] = [
   ['#5fae45', '#fff3dc', '#f2b88c', '#4a2c1c', '#6e4630'],
@@ -21,7 +21,7 @@ const LOOKS: Look[] = [
   scarf: hat,
   gloves: hat,
   pants: ['#3a4a6a', '#4a4a52', '#5a4a3a'][i % 3],
-  shoe: '#e8eef4',
+  shoe: BOOTS,
 }))
 
 /** Units per second */

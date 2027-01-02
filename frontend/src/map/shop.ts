@@ -62,6 +62,7 @@ const FONT: Record<string, string> = {
   C: '111100100100111',
   D: '110101101101110',
   E: '111100110100111',
+  É: '111100110100111',
   F: '111100110100100',
   G: '111100101101111',
   H: '101101111101101',
@@ -115,6 +116,8 @@ export function text(
     ;[...f].forEach((b, i) => {
       if (b === '1') R(g, x + (i % n) * k, y + ((i / n) | 0) * k, k, k, c)
     })
+    // The accent needs the room above the letter.
+    if (l === 'É') R(g, x + 1.5 * k, y - 2 * k, k, k, c)
     x += (n + 1) * k
   }
 }

@@ -98,6 +98,8 @@ const ICONS: Record<string, string> = {
   'Kakao kaufen': 'cup',
   'Karte kaufen': 'coin',
   Kaufen: 'coin',
+  'Obst kaufen': 'coin',
+  'Blumen kaufen': 'coin',
   Kegeln: 'ball',
   Kippen: 'up',
   Klingeln: 'bell',
