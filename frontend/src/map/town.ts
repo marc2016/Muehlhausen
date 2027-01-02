@@ -15,6 +15,7 @@ import {
 } from './art'
 import { gymHouse, gymLights } from './gym'
 import { letters, widthOf } from './halls'
+import { fountain } from './fountain'
 import { facade } from './houses'
 import type { Building } from './map'
 import { edged } from './works'
@@ -671,6 +672,12 @@ const thing = (
 
 export const TOWN_THINGS = {
   donkey_fountain: thing([4, 3.2], [38, 70], donkey),
+  /** The one in front of the town hall. */
+  plaza_fountain: {
+    solid: [4.7, 4] as [number, number],
+    reach: [44, 82] as [number, number],
+    draw: (season: SeasonName) => fountain(season, 0),
+  },
   town_fountain: thing([3, 2.4], [30, 50], jet),
   parasol_red: thing([1.8, 1], [22, 46], parasol('#c8432f', WHITE)),
   parasol_green: thing([1.8, 1], [22, 46], parasol('#3f7a4a', '#f1e3bd')),

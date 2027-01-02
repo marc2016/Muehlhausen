@@ -15,6 +15,7 @@ import {
   treesAround,
   type Village,
 } from './places'
+import { seenAt } from '../vehicles/squash'
 
 const ENGINE: readonly KindName[] = ['fire']
 /** The hose is so long, and the ladder is carried as far. */
@@ -105,7 +106,9 @@ export function catInTree(village: Village, from: Spot): Job | null {
         ],
         sitting = phase === 'up' || phase === 'ladder'
       if (sitting) {
-        const c = perch(cat(coat, 0, 0, true), leaf, dark)
+        const c = pictures.keep(`perch${leaf}`, () =>
+          perch(cat(coat, 0, 0, true), leaf, dark),
+        )
         list.push(pictures.at('cat', c, x + 1, y - HIGH + 6, y + 1))
         if (time % 5 < 1.6)
           list.push(
@@ -116,14 +119,16 @@ export function catInTree(village: Village, from: Spot): Job | null {
         list.push(pictures.at('ladder', ladder(), x, y + 6, y + 6))
       if (phase === 'climbs') {
         const part = 1 - left / DOWN,
-          c = cat(coat, 3, Math.floor(time * 7) % 4, false)
+          f = Math.floor(time * 7) % 4,
+          c = pictures.keep(`climbs${f}`, () => cat(coat, 3, f, false))
         list.push(pictures.at('cat', c, x, y - HIGH + (HIGH + 9) * part, y + 7))
       }
       if (phase === 'safe') {
         // Not behind the player.
-        const beside = man.x < x ? 18 : -18
+        const beside = man.x < x ? 18 : -18,
+          c = pictures.keep('sits', () => cat(coat, 0, 0, true))
         list.push(
-          pictures.at('cat', cat(coat, 0, 0, true), x + beside, y + 13),
+          pictures.at('cat', c, x + beside, y + 13),
           pictures.at('words', bubble(HEART), x + beside, y - 5, SAID),
         )
       }
@@ -228,12 +233,9 @@ export function smallFire(village: Village, from: Spot): Job | null {
       const engine = close(village, ENGINE, man, HOSE)
       if (!village.walking() || !engine || !burns()) return
       if (distance(man, at) > AT_FIRE && !left) return
-      const back = engine.size.length / 2,
-        from = {
-          x: engine.x - Math.cos(engine.angle) * back,
-          y: engine.y - Math.sin(engine.angle) * back,
-        }
-      hose(from, man, paint)
+      const { length } = engine.size,
+        [x, y] = seenAt(engine, length, -length / 2, 0)
+      hose({ x, y }, man, paint)
       if (left > 0) jet(hand(), { x: at.x, y: at.y - TOP[what] }, time, paint)
     },
   }

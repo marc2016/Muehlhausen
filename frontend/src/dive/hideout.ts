@@ -1,6 +1,6 @@
 import { type Canvas, hash, raw } from '../map/art'
 import { type GameMap, type Item, M } from '../map/map'
-import { paint } from '../vehicles/model'
+import { paintFromAbove } from '../vehicles/model'
 import type { Tones } from '../vehicles/model'
 import { model } from '../vehicles/parts'
 import { Pixels } from './pixels'
@@ -249,7 +249,7 @@ export class Hideout {
       name = `sub${deep}${open}`
     let sub = this.painted.get(name)
     if (!sub) {
-      const { canvas, dx, dy } = paint(
+      const { canvas, dx, dy } = paintFromAbove(
         model(62, 24, 30, shape(deep, open)),
         HEADING,
         TONES,

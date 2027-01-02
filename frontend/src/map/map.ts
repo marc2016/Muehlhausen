@@ -25,6 +25,7 @@ import { inShed, machineShed, SHED_LIGHTS, shedFloor } from './machineshed'
 import { painted, schoolHouse, schoolLights } from '../school/front'
 import { kitaHouse, kitaLights, track } from './kindergarten'
 import { PARISH_LIGHTS, parishHouse } from './parish'
+import { mallHouse, mallLights, type MallLook, roundShade } from './mall'
 import { townHouse, townLights, type TownLook } from './town'
 import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
@@ -135,6 +136,7 @@ import { fineSign, fineSigns } from './finesigns'
 import { type Lit, litAt, same } from './lights'
 import { SIGNS } from './signs'
 import { CHANGING_LIGHTS, changingRooms, clubFront, MAST } from './sports'
+import { FLOW, FLOWS, fountain } from './fountain'
 import { BEAT, BEATS, spring, UP } from './springs'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
 import { YARD } from './yards'
@@ -155,6 +157,8 @@ import { isMovable } from '../vehicles/wares'
 // One metre is eight units of two pixels. The ground is drawn in chunks when they come into view.
 /** Units per metre. */
 export const M = 8
+/** Buildings are looked up by strips of the map of this width, in units. */
+const STRIP = 256
 /** All patterns of the ground repeat after so many pixels. */
 const PATTERNS = 95_760
 /** Asphalt and the slabs of pavements without snow. */
@@ -281,6 +285,7 @@ export interface Building {
     | 'shed'
     | 'toilets'
     | 'town'
+    | 'mall'
     | 'club'
     | 'changing'
   /** The corners of the run around a hen house, and where grain is strewn in it. */
@@ -288,6 +293,8 @@ export interface Building {
   grain?: Point
   /** What a well-known building of the town shows. */
   town?: TownLook
+  /** Which piece of the shopping centre of Unna this is. */
+  mall?: MallLook
   /** The front and the roof of a hall on the industrial estate. */
   hall?: Hall
 }
@@ -408,6 +415,8 @@ export interface World {
   /** White lines: from, to, half the width, and the length of a dash or 0. */
   marks?: [number, number, number, number, number, number][]
   streets: Record<string, Point[][]>
+  /** Flower beds in parks: a line in metres and half of their width. */
+  beds?: [ax: number, ay: number, bx: number, by: number, r: number][]
   /** Streets that are driven only from their first point to their last. */
   oneWays?: Point[][]
   /** Buildings with a name, such as the fire station; the point is below their front. */
@@ -481,6 +490,8 @@ const THIN = new Set([
  * for obstacles only every seven units or so.
  */
 const POST = { half: 3.3, up: 5, down: 2.1 }
+/** Their water moves. */
+const FLOWING = new Set(['spring', 'plaza_fountain'])
 /** So much of the water the northern bank hides, in units. */
 const BANK = 3.5
 /** So far beside a footbridge one does not fall into the water yet, in units. */
@@ -1004,7 +1015,7 @@ export class GameMap {
       't' in o &&
       (['traffic_light', 'christmas_tree', 'spruce'].includes(o.t[0]) ||
         DECORATIONS[o.t[0]]?.turns ||
-        o.t[0] === 'spring' ||
+        FLOWING.has(o.t[0]) ||
         FLASHING.has(o.t[0]))
     )
       this.changing.push(o)
@@ -2353,6 +2364,10 @@ export class GameMap {
       if ('b' in o) {
         const b = o.b
         g.fillStyle = '#1a2040'
+        if (b.mall?.part === 'entrance' || b.mall?.part === 'ramp') {
+          roundShade(g, b)
+          continue
+        }
         const t = b.form === 'haus' ? 7 + b.floors * 6 : 12,
           x1 = (b.x + b.w) * M,
           y0 = Math.max(b.y * M, o.base - 70)
@@ -2876,7 +2891,9 @@ export class GameMap {
           if (this.advent)
             for (const aside of CANOPY_LIGHTS)
               out.push({ x: at + aside, y: o.base - 43, size: 16 })
-        } else if (kind === 'beacon')
+        } else if (kind.startsWith('bus_roof'))
+          out.push({ x: at, y: o.base - 14, size: 84, strength: 0.8 })
+        else if (kind === 'beacon')
           out.push({ x: at, y: o.base - 23, size: 18, strength: 0.7 })
         else if (FLASHING.has(kind))
           out.push({ x: at, y: o.base - 26, size: 52, white: true })
@@ -2932,10 +2949,34 @@ export class GameMap {
     return seen
   }
 
+  /** The numbers of the buildings that reach into the same strip of the map as `x`. */
+  private strip(x: number): readonly number[] {
+    const { buildings } = this.world
+    if (this.stripsOf !== buildings) {
+      this.stripsOf = buildings
+      this.strips.clear()
+      buildings.forEach((b, i) => {
+        for (
+          let n = Math.floor((b.x * M - 4) / STRIP);
+          n <= ((b.x + b.w) * M + 4) / STRIP;
+          n++
+        ) {
+          const list = this.strips.get(n)
+          if (list) list.push(i)
+          else this.strips.set(n, [i])
+        }
+      })
+    }
+    return this.strips.get(Math.floor(x / STRIP)) ?? []
+  }
+  private stripsOf?: readonly Building[]
+  private readonly strips = new Map<number, number[]>()
+
   /** Whether a building in front of `foot` hides a place; all in units. */
   hides(x: number, y: number, foot: number) {
-    return this.world.buildings.some((b, i) => {
-      // Nearly all of them are ruled out by this.
+    const { buildings } = this.world
+    return this.strip(x).some((i) => {
+      const b = buildings[i]
       if (x <= b.x * M - 4 || x >= (b.x + b.w) * M + 4) return false
       const base = (b.y + b.h) * M
       return (
@@ -2985,6 +3026,7 @@ export class GameMap {
     if (b.look === 'parish') return PARISH_LIGHTS
     if (b.look === 'toilets') return TOILET_LIGHTS
     if (b.look === 'town') return townLights(b)
+    if (b.look === 'mall') return mallLights(b)
     if (b.look === 'shed') return SHED_LIGHTS
     let all = this.windows.get(b)
     if (!all) {
@@ -3108,6 +3150,8 @@ export class GameMap {
         return parishHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'town')
         return townHouse(b, this.season === 'winter', !!lit)
+      if (b.look === 'mall')
+        return mallHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'toilets')
         return toiletHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'shed')
@@ -3177,7 +3221,10 @@ export class GameMap {
       this.coarse = coarse
     }
   }
+  /** The groups of bins of which one stands at the street now, by their places. */
+  binsOut: ReadonlySet<string> = new Set()
   thing(kind: string, x: number, y: number, more?: string[] | string | number) {
+    if (kind.startsWith('bins') && this.binsOut.has(`${x},${y}`)) kind += '_out'
     const v = ((x * 7 + y) | 0) % 6,
       sn = this.season === 'winter',
       names: Record<string, string> = {
@@ -3326,6 +3373,11 @@ export class GameMap {
         spring(this.season, away, beat),
       )
     }
+    if (kind === 'plaza_fountain') {
+      const beat =
+        this.coarse > 1 ? 0 : Math.floor(performance.now() / FLOW) % FLOWS
+      return this.sprite(kind + beat, () => fountain(this.season, beat))
+    }
     if (YARD[kind]) return this.sprite(kind, () => YARD[kind].draw(this.season))
     const placed = SITE[kind] ?? SHORE[kind]
     if (placed) return this.sprite(kind, () => placed(this.season))
@@ -3369,8 +3421,12 @@ export class GameMap {
         return dress ? dress(c) : { c, dx: 6 }
       })
     }
-    if (kind === 'bench' && more === 'west')
-      return this.sprite('bench_west', () => ({ c: turnedBench(sn), dx: 5 }))
+    if (isTurned([kind, x, y, more]))
+      return this.sprite(`bench_${more}`, () => {
+        const c = turnedBench(sn, more === 'east')
+        // The middle of the seat is over the place, and the back beside it.
+        return { c, dx: more === 'east' ? c.w - 5 : 5 }
+      })
     return this.sprite(kind, () => {
       if (kind === 'bench') {
         const [c, g] = mk(30, 16)
@@ -3520,7 +3576,7 @@ export class GameMap {
       kind === 'traffic_light' ||
       kind === 'christmas_tree' ||
       !!DECORATIONS[kind]?.turns ||
-      kind === 'spring' ||
+      FLOWING.has(kind) ||
       FLASHING.has(kind) ||
       (kind === 'spruce' && this.advent && this.inGarden(x, y))
     )
@@ -3677,13 +3733,16 @@ export class GameMap {
   /** The middle of the counter where hot cocoa is sold, as long as the lake is frozen. */
   get cocoaHut(): { x: number; y: number } | null {
     if (!wintry(this.season) || !this.lakes.length) return null
-    const hut = this.world.things.find(([kind]) => kind === 'boat_hut')
-    return hut ? { x: hut[1] * M, y: hut[2] * M } : null
+    return this.first('boat_hut')
   }
   /** The middle of a counter on the sports ground: that of the kiosk or of the ticket booth. */
   sportsCounter(
     kind: 'sports_kiosk' | 'sports_booth',
   ): { x: number; y: number } | null {
+    return this.first(kind)
+  }
+  /** The place of the only thing of a kind. */
+  private first(kind: string): { x: number; y: number } | null {
     // Asked in every frame, and there are tens of thousands of things.
     let known = this.counters.get(kind)
     if (known === undefined) {

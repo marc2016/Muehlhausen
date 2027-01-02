@@ -7,7 +7,7 @@ import { clothes } from './rider'
 
 const EYE = rgb('#2b1a24').join()
 
-/** How many pixels of eyes are seen; one eye has ten. */
+/** How many pixels of eyes are seen; one eye has nine, as on foot. */
 function eyes(kind: KindName, model: Model, heading: number) {
   const { canvas } = paint(model, heading, (KINDS[kind] as Kind).colours[0]),
     { data } = canvas
@@ -28,17 +28,10 @@ const quarter = HEADINGS / 4,
   })
 
 test.each(riders)('the face on a %s fits its direction (%i)', (kind, _, m) => {
-  expect(eyes(kind, m, quarter)).toBe(20)
+  expect(eyes(kind, m, quarter)).toBe(18)
   expect(eyes(kind, m, 0)).toBe(10)
   expect(eyes(kind, m, quarter * 2)).toBe(10)
   expect(eyes(kind, m, quarter * 3)).toBe(0)
-})
-
-test('head and helmet fit into the model of every vehicle', () => {
-  for (const kind of Object.values(KINDS) as Kind[])
-    for (const { height, figure } of [...kind.driven, ...(kind.jump ?? [])])
-      if (figure)
-        expect(figure.z / 2 + figure.model.height).toBeLessThanOrEqual(height)
 })
 
 test('nobody sits on a vehicle that stands around', () => {

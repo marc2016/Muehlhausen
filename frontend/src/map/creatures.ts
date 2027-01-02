@@ -1,4 +1,4 @@
-import { type Canvas, type Ctx, disc, mk, outline, put, R } from './art'
+import { type Canvas, type Ctx, disc, mirrored, mk, outline, R } from './art'
 import type { GameMap } from './map'
 import { fits, type Side, type Walker } from './player'
 
@@ -35,12 +35,6 @@ export const MICE: Coat[] = [
 const EYE = '#2b1a24'
 const PINK = '#eba79a'
 
-const mirror = (c: Canvas) => {
-  const [m, g] = mk(c.w, c.h)
-  g.scale(-1, 1)
-  put(g, c, -c.w, 0)
-  return m
-}
 /** Two legs that swing against each other; `f` counts the pictures of a step. */
 const swing = (f: number) => (f === 1 ? 1 : f === 3 ? -1 : 0)
 
@@ -54,7 +48,7 @@ export const sided = (
   const [c, g] = mk(w, h)
   draw(g)
   const o = outline(c)
-  return side === 1 ? mirror(o) : o
+  return side === 1 ? mirrored(o) : o
 }
 
 export function cow([m, d, p]: Coat, side: Side, f: number, grazing: boolean) {

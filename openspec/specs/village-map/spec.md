@@ -341,10 +341,10 @@ In winter, bushes SHALL carry snow on top and show their leaves below it, so tha
 - **THEN** a bush shows green leaves under a cap of snow
 
 ### Requirement: Houses have bins and decorated gardens
-Most houses SHALL have bins beside them, and gardens SHALL be decorated with things such as gnomes, bird houses and ponds. Neither SHALL stand on streets, pavements, paths, drives or in front of doors. All players SHALL see the same things.
+Most houses SHALL have bins beside them, and gardens SHALL be decorated with things such as gnomes, bird houses and ponds. Neither SHALL stand on streets, pavements, paths, drives or in front of doors, except for bins that are put out at the kerb for the garbage truck. All players SHALL see the same things.
 
 #### Scenario: Walk along a street of the village
-- **WHEN** a player walks past the houses
+- **WHEN** a player walks past the houses while no garbage truck is due
 - **THEN** bins stand at most of them, and the pavement, the drives and the doors are free
 
 #### Scenario: Walk past a garden lantern at night
@@ -898,6 +898,25 @@ Market place, Stadtkirche, station, town hall, police station, hospital, Lindenb
 - **WHEN** a player chooses the police station of Unna on the large map
 - **THEN** the navigation leads there, and the building can be told by its look
 
+### Requirement: The shopping centre of Unna looks like one
+
+Beside the station of Unna the map SHALL show the shopping centre with several storeys: shops at the bottom, decks of a car park above them and cars on its roof. Where the drive ends in the north-west there SHALL be the way into the car park, and the round end in the east SHALL have the main entrance. In front of it there SHALL be paving instead of a meadow. No building SHALL get another number because of it.
+
+#### Scenario: Come from the pedestrian area
+
+- **WHEN** a player walks from the Bahnhofstraße to the eastern end of the centre
+- **THEN** they stand on a paved square in front of the main entrance, which a sign names
+
+#### Scenario: Drive up to the car park
+
+- **WHEN** a player drives from the Kantstraße up the drive along the centre
+- **THEN** the road is free as far as the gate of the car park, which a sign names
+
+#### Scenario: Find it on the map
+
+- **WHEN** a player looks for the shopping centre on the large map
+- **THEN** it is among the places, and the way leads to its main entrance
+
 ### Requirement: Outdoor furniture is put away in winter
 
 All winter, with snow and without, movable outdoor furniture of gardens, inns and the beach SHALL be stacked, folded up, pushed together or covered, and parasols SHALL be closed. Snow SHALL lie on it only while there is snow. Where it takes less room than in summer, players SHALL be able to walk there. Public benches SHALL stay usable.
@@ -922,6 +941,20 @@ All winter, with snow and without, movable outdoor furniture of gardens, inns an
 - **WHEN** a player sits down on a public bench in winter
 - **THEN** that works as in summer
 
+### Requirement: Unna has its bus station
+Beside the railway station of Unna the map SHALL show the bus station: a long paved platform between the two ways of the buses, with a roof along it, benches and a clock, and a yard in the east where buses stand. People SHALL be able to walk on the platform and below the roof.
+
+#### Scenario: Wait for the bus
+- **WHEN** the player stands on the platform of the bus station
+- **THEN** they see the roof, the sign of the stop "Bahnhof Unna" and people who wait there, and no meadow
+
+### Requirement: Roundabouts of Unna lead round
+The roundabouts at the Kantstraße and the Hammer Straße SHALL join the streets that end there, and all who drive by themselves SHALL go round them anticlockwise.
+
+#### Scenario: From the station to the Kreishaus
+- **WHEN** a bus comes from the south on the Kantstraße and goes to the Kreishaus
+- **THEN** it drives round the roundabout and on into the Friedrich-Ebert-Straße
+
 ### Requirement: Roofs of deep houses are not stretched
 
 No slope of tiles on a house SHALL be much deeper than on a house of usual size. A house that reaches further back SHALL have a second slope behind its ridge, a large block SHALL have slopes around a flat middle, and a long house with its gable to the street SHALL have a lower part behind its front roof. Large flat roofs SHALL carry domes of glass, vents or joints.
@@ -944,3 +977,26 @@ No tree or bush SHALL stand in front of the gates of the ambulance station, and 
 
 - **WHEN** a player drives an ambulance from a gate to the Bundesstraße
 - **THEN** nothing stands in the way
+
+### Requirement: The small parks of Unna invite to stay
+
+The park at the Morgenstraße SHALL have a flower bed with slabs around it, and benches on both sides that face the bed. The Stadtgarten SHALL have winding paths, a round place with a flower bed, trees in loose groups and benches beside its paths. The flowers SHALL follow the seasons. No bench SHALL stand on a street or out of reach.
+
+#### Scenario: Rest at the Morgenstraße
+
+- **WHEN** a player comes to the park at the Morgenstraße in summer
+- **THEN** they see flowers in the middle and benches in two rows beside them, and can sit down on each
+
+#### Scenario: Walk through the Stadtgarten
+
+- **WHEN** a player walks from the Bahnhofstraße through the Stadtgarten
+- **THEN** a path leads them by way of the round place to the Morgenstraße
+
+### Requirement: The fountain at the town hall of Unna plays
+
+The fountain at the Rathausplatz SHALL have a large basin and two bowls, over which water visibly runs. In winter with snow it SHALL stand still under ice and snow. Nobody SHALL be able to walk through it.
+
+#### Scenario: Stand before the fountain
+
+- **WHEN** a player stands before the fountain in summer
+- **THEN** its water moves, and benches and flowers stand around it

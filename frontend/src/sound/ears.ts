@@ -123,6 +123,7 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   lorry: 'deepHorn',
   dumper: 'deepHorn',
   unit: 'deepHorn',
+  garbage: 'deepHorn',
   taxi: 'horn',
   taxiVan: 'horn',
   kart: 'horn',
@@ -220,7 +221,7 @@ export class Ears {
     man: Walker,
     fleet: Driven,
     creatures: Creature[],
-    { season, night }: Moment,
+    { season, night }: Pick<Moment, 'season' | 'night'>,
     wet: Wet = DRY,
   ) {
     this.wet = wet.rain

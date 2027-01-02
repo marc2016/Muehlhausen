@@ -1,7 +1,7 @@
-import { type Canvas, mk, outline, R } from './art'
+import { type Canvas, mirrored, mk, outline, R } from './art'
 
-/** A bench that stands from north to south: the seat in the west, the back in the east. */
-export function turnedBench(snow: boolean): Canvas {
+/** A bench that stands from north to south and faces the west, or the east. */
+export function turnedBench(snow: boolean, east = false): Canvas {
   const [c, g] = mk(13, 40)
   // The legs, and the boards of the seat with gaps between them
   for (const y of [14, 33])
@@ -20,5 +20,5 @@ export function turnedBench(snow: boolean): Canvas {
   R(g, 10, 32, 2.5, 1, '#4a2a18')
   R(g, 10, 33, 2.5, 3, '#a87442')
   R(g, 10.5, 36, 1.5, 4, '#4a2a18')
-  return outline(c)
+  return east ? mirrored(outline(c)) : outline(c)
 }

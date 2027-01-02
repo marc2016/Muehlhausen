@@ -98,6 +98,7 @@ import {
   postBike,
   VAN_TONES,
 } from './delivery'
+import { GARBAGE, GARBAGE_TONES, garbageTruck } from './garbage'
 import { BEACONS, FIRE, fireEngine, FLASHES } from './fire'
 import {
   airy,
@@ -907,6 +908,12 @@ export const KINDS = {
     empty: parcelVan.empty,
     driven: [parcelVan.driven],
     colours: [VAN_TONES],
+  },
+  garbage: {
+    size: GARBAGE,
+    empty: garbageTruck.empty,
+    driven: [garbageTruck.driven],
+    colours: [GARBAGE_TONES],
   },
   postBike: {
     size: POST_BIKE,
