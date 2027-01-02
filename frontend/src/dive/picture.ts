@@ -344,18 +344,18 @@ export class Picture {
       high = SURFACE - view.y,
       day = winter ? ['#a8c4dc', '#dce8f0'] : ['#6ab8e8', '#c4e8f4']
     for (let v = 0; v < high; v += 6) {
-      const t = (v + view.y + 90) / 170
+      const t = max(-0.5, (v + view.y + 90) / 170)
       g.fillStyle = css(
         blend(blend(day[0], day[1], t), blend('#0e1434', '#26345e', t), night),
       )
       g.fillRect(0, v, view.w, 6)
     }
     if (night > 0.5)
-      for (let n = 0; n < 40; n++) {
+      for (let n = 0; n < 140; n++) {
         g.fillStyle = n % 5 ? '#c8d4f0' : '#ffffff'
         g.fillRect(
           floor(hash(n, 1, 7) * view.w),
-          floor(hash(n, 2, 7) * 90) - 60 - view.y,
+          floor(hash(n, 2, 7) * 400) - 370 - view.y,
           1,
           1,
         )

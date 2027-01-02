@@ -16,6 +16,7 @@ import {
   type Survey,
   type Walls,
 } from './paint'
+import type { Trading } from './weekly'
 
 /** So many bytes of finished pieces are kept for when the player comes back. */
 const KEPT = 40 * 1024 * 1024
@@ -82,7 +83,14 @@ export function prepare(world: World, images: Surface, dress: Dress) {
       worker.terminate()
       if (ready?.worker === worker) ready = undefined
     }
-    send(worker, { world, images, dress, stages: new Map(), walls: new Map() })
+    send(worker, {
+      world,
+      images,
+      dress,
+      stages: new Map(),
+      walls: new Map(),
+      trading: new Set(),
+    })
     ready = { worker, world, images }
   } catch {
     // Not every page may start one.
@@ -106,6 +114,7 @@ export class Painter {
   private busy = 0
   private stages: Stages = new Map()
   private walls: Walls = new Map()
+  private trading: Trading = new Set()
   /** How often the trees of a piece have changed. */
   private readonly changes = new Map<string, number>()
   /** The large buildings that a worker draws now, by the number of the order. */
@@ -181,6 +190,14 @@ export class Painter {
     this.stages = stages
     this.wanted = []
     for (const { worker } of this.helpers) send(worker, { stages })
+    this.touch(places)
+  }
+
+  /** Stalls of the weekly market came or went at these places, in units. */
+  trade(trading: Trading, places: [x: number, y: number][]) {
+    this.trading = trading
+    this.wanted = []
+    for (const { worker } of this.helpers) send(worker, { trading })
     this.touch(places)
   }
 
@@ -345,7 +362,7 @@ export class Painter {
   private hire() {
     if (typeof Worker === 'undefined') return
     try {
-      const { world, images, dress, stages, walls } = this,
+      const { world, images, dress, stages, walls, trading } = this,
         known =
           ready?.world === world && ready.images === images
             ? ready.worker
@@ -370,7 +387,8 @@ export class Painter {
         send(worker, { dress })
         send(worker, { stages })
         send(worker, { walls })
-      } else send(worker, { world, images, dress, stages, walls })
+        send(worker, { trading })
+      } else send(worker, { world, images, dress, stages, walls, trading })
       this.helpers.push(helper)
     } catch {
       // Not every page may start one.

@@ -28,6 +28,7 @@ addEventListener('message', ({ data }: MessageEvent<Order>) => {
     map.cast = cast
   }
   if ('stages' in data) map.setStages(data.stages)
+  if ('trading' in data) map.setMarket(data.trading)
   if ('walls' in data) map.repainted(data.walls)
   if ('dress' in data) return wear(data.dress)
   if ('survey' in data) {

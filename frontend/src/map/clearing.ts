@@ -22,6 +22,16 @@ interface Sheet {
   last: number
 }
 
+/** Where on its sheet a place is. West of the old edge of the map, x is below 0. */
+const squareOf = (x: number, y: number) => {
+  const u = Math.floor(x),
+    v = Math.floor(y)
+  return (
+    (v - Math.floor(v / CHUNK) * CHUNK) * CHUNK +
+    (u - Math.floor(u / CHUNK) * CHUNK)
+  )
+}
+
 /** The snow that players clear while they drive a plough themselves. */
 export class Clearing {
   private readonly sheets = new Map<string, Sheet>()
@@ -78,8 +88,7 @@ export class Clearing {
           this.sheets.set(key, sheet)
         }
         sheet.last = this.now
-        sheet.times[(Math.floor(y) % CHUNK) * CHUNK + (Math.floor(x) % CHUNK)] =
-          this.now - this.since
+        sheet.times[squareOf(x, y)] = this.now - this.since
       }
     }
   }
@@ -90,9 +99,7 @@ export class Clearing {
       `${Math.floor(x / CHUNK)},${Math.floor(y / CHUNK)}`,
     )
     if (!sheet) return Infinity
-    const at =
-      sheet.times[(Math.floor(y) % CHUNK) * CHUNK + (Math.floor(x) % CHUNK)]
-    return this.now - this.since - at
+    return this.now - this.since - sheet.times[squareOf(x, y)]
   }
 
   /** The ploughs that are being driven. */

@@ -39,7 +39,7 @@ import { kitaHouse, kitaLights, track } from './kindergarten'
 import { PARISH_LIGHTS, parishHouse } from './parish'
 import { mallHouse, mallLights, type MallLook } from './mall'
 import { marketHouse, type MarketLook, marketLights } from './market'
-import { townHouse, townLights, type TownLook } from './town'
+import { TOWN_THINGS, townHouse, townLights, type TownLook } from './town'
 import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
 import type { Lamp } from './darkness'
@@ -157,6 +157,7 @@ import { CHANGING_LIGHTS, changingRooms, clubFront, MAST } from './sports'
 import { FLOW, FLOWS, fountain } from './fountain'
 import { BEAT, BEATS, spring, UP } from './springs'
 import { FENCES, FLASHING, LARGE, WORKS } from './works'
+import { inTheWay, type MarketStall, type Trading } from './weekly'
 import { YARD } from './yards'
 import type { HighwayPlan } from '../vehicles/highway'
 import { TOILET_LIGHTS, toiletHouse } from './restareas'
@@ -176,6 +177,14 @@ import { isMovable } from '../vehicles/wares'
 /** Units per metre. */
 export const M = 8
 /** Half the width and the depth of what stops the player, in metres. */
+/** The stalls of the weekly market, and the shelf each sells from. */
+const STALLS: Record<string, MarketStall['shelf'] | undefined> = {
+  stall_fruit: 'harvest',
+  stall_flowers: 'flowers',
+}
+/** So far they reach to each side and back, in metres. */
+const STALL = TOWN_THINGS.stall_fruit.solid
+
 const SOLID: Record<string, [aside: number, deep: number]> = {
   car: [1.9, 3.6],
   table: [1.6, 1.2],
@@ -885,6 +894,9 @@ export class GameMap {
   /** Where one can sit; camps bring more seats. */
   seats: readonly Seat[]
   private stalls: readonly Rect[] = []
+  /** The stalls of the weekly market that stand now, and the square metres they take. */
+  trading: Trading = new Set()
+  private traded: ReadonlySet<number> = new Set()
   private feastSeats: readonly Seat[] = []
   private readonly benches: readonly Seat[]
   /** Those on swings and the like */
@@ -1026,6 +1038,11 @@ export class GameMap {
         block(t[1] + 1, t[2] - 3.8, 3.2, 1)
         for (const aside of [-4.5, -2.4])
           this.addPost((t[1] + aside) * M, t[2] * M)
+      }
+      // They only take their place on market days, see `setMarket`.
+      if (STALLS[t[0]]) {
+        add({ t, base: t[2] * M }, t[2])
+        continue
       }
       const less = STOWED[t[0]]?.solid
       if (THIN.has(t[0])) this.addPost(t[1] * M, t[2] * M)
@@ -3868,10 +3885,10 @@ export class GameMap {
     )
   }
   private shows(o: Placed) {
-    return (
-      !('t' in o) ||
-      (o.t[0] === 'christmas_tree' ? this.advent : inTime(o.t[0], this))
-    )
+    if (!('t' in o)) return true
+    const [kind, x, y] = o.t
+    if (STALLS[kind]) return this.trading.has(`${x},${y}`)
+    return kind === 'christmas_tree' ? this.advent : inTime(kind, this)
   }
   private item(o: Placed): Item {
     const at = (s: { c: Canvas }, x: number, y: number): Item => ({
@@ -3969,6 +3986,48 @@ export class GameMap {
     this.camps = camps
     this.seat()
   }
+  /**
+   * Sets up these stalls of the weekly market and takes the others down. Returns the
+   * places, in units, where the town looks different now.
+   */
+  setMarket(trading: Trading): [x: number, y: number][] {
+    const before = this.trading,
+      changed = this.marketStalls.filter(
+        ({ at }) => before.has(at) !== trading.has(at),
+      )
+    if (!changed.length) return []
+    this.trading = trading
+    this.traded = new Set(
+      this.marketStalls
+        .filter(({ at }) => trading.has(at))
+        .flatMap(({ x, y }) => {
+          const squares: number[] = []
+          for (let j = Math.floor(y / M - STALL[1]); j < y / M; j++)
+            for (
+              let i = Math.floor(x / M - STALL[0]);
+              i < x / M + STALL[0];
+              i++
+            )
+              squares.push(j * this.W + i)
+          return squares
+        }),
+    )
+    this.renew()
+    return changed.map(({ x, y }) => [x, y])
+  }
+  /** Is there room for this stall, with nobody of `those` and nothing else in its place? */
+  roomFor(
+    stall: MarketStall,
+    those: readonly { x: number; y: number }[],
+    taken: (x: number, y: number) => boolean,
+  ) {
+    const [half, deep] = [STALL[0] * M, STALL[1] * M]
+    if (those.some((one) => inTheWay(stall, [half, deep], one))) return false
+    for (let y = stall.y - deep; y < stall.y; y += M / 2)
+      for (let x = stall.x - half; x <= stall.x + half; x += M / 2)
+        if (this.blocked(x, y) || taken(x, y)) return false
+    return true
+  }
   /** What stands at a feast: where nobody can walk, and where one can sit. */
   setStands(solid: readonly Rect[], seats: readonly Seat[]) {
     this.stalls = solid
@@ -4058,21 +4117,15 @@ export class GameMap {
     return known
   }
   private readonly counters = new Map<string, { x: number; y: number } | null>()
-  /** The stalls of the weekly market in Unna: the middle of each, and the shelf it sells from. */
-  get marketStalls() {
+  /** All stalls of the weekly market in Unna, also while they are not there. */
+  get marketStalls(): readonly MarketStall[] {
     return (this.market ??= this.world.things.flatMap(([kind, x, y]) =>
-      kind === 'stall_fruit' || kind === 'stall_flowers'
-        ? [
-            {
-              x: x * M,
-              y: y * M,
-              shelf: kind === 'stall_fruit' ? 'harvest' : 'flowers',
-            } as const,
-          ]
+      STALLS[kind]
+        ? [{ at: `${x},${y}`, x: x * M, y: y * M, shelf: STALLS[kind] }]
         : [],
     ))
   }
-  private market?: { x: number; y: number; shelf: 'harvest' | 'flowers' }[]
+  private market?: readonly MarketStall[]
   /** The door at which pizza is sold. */
   get pizzeria(): { x: number; y: number } | null {
     const b = this.world.buildings.find((one) => one.pizzeria)
@@ -4194,6 +4247,7 @@ export class GameMap {
         j * this.W + i,
       ) ||
       (this.gateShut && this.garaged(x, y, false) && !this.garaged(x, y)) ||
+      this.traded.has(j * this.W + i) ||
       this.railed(x, y) ||
       this.atPost(x, y) ||
       this.atDecoration(x, y) ||

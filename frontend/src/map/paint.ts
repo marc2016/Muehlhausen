@@ -4,6 +4,7 @@ import type { Cast } from './cast'
 import { CHUNK, type Flat, type GameMap, type World } from './map'
 import type { Surface } from './squares'
 import { standing } from './standing'
+import type { Trading } from './weekly'
 
 /** From this step of the zoom on, what stands on the ground is drawn in large pieces. */
 export const WIDE = 4
@@ -64,7 +65,9 @@ export type Order =
       dress: Dress
       stages: Stages
       walls: Walls
+      trading: Trading
     }
+  | { trading: Trading }
   | { walls: Walls }
   | { stages: Stages }
   | { dress: Dress }

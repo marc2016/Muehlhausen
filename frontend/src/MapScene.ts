@@ -224,6 +224,7 @@ import {
   type Weather,
   weatherAt,
 } from './map/weather'
+import { standingAt } from './map/weekly'
 import { PX, type Zoom, zooms } from './map/zoom'
 import { fetchedMap, fetchMap } from './map/files'
 import { pixelRatio } from './screen'
@@ -971,6 +972,8 @@ export class MapScene extends Scene {
     })
     this.campsKnown = ''
     this.store = new TextureStore(this.textures)
+    // Whoever left the game on a seat still sits there, and the picture asks what kind it is.
+    this.playground = new Playground(this.map.playing)
     this.figure = this.show(this.picture(own.look, this.man), 0, 0)
     this.showBridges()
     this.current = this.add.graphics().setDepth(-0.5)
@@ -1275,7 +1278,6 @@ export class MapScene extends Scene {
     this.leashes = this.add.graphics()
     this.lines = this.add.graphics().setDepth(1.55e6)
     this.hangCables()
-    this.playground = new Playground(this.map.playing)
     this.grounds = groundsOf(
       // The playgrounds of the school and the kindergarten belong to their children.
       this.map.playing.filter(
@@ -2733,6 +2735,26 @@ export class MapScene extends Scene {
     )
   }
 
+  /** On market days the stalls of the weekly market come, and afterwards they go. */
+  private holdMarket() {
+    const { map, fleet, life, man, walkers } = this,
+      trading = standingAt(
+        this.clock.now(),
+        map.marketStalls,
+        map.trading,
+        (stall) =>
+          map.roomFor(
+            stall,
+            [man, ...life.creatures, ...walkers.values()],
+            (x, y) => fleet.taken(x, y),
+          ),
+      ),
+      changed = map.setMarket(trading)
+    if (!changed.length) return
+    this.painter.trade(trading, changed)
+    this.placed.next = 0
+  }
+
   /** The village changes with the date, also while someone plays. */
   private lookAtClock(at: number) {
     if (at < this.nextLook) return
@@ -2741,6 +2763,7 @@ export class MapScene extends Scene {
     this.moment = this.clock.moment()
     this.life.day = this.today()
     this.turnPosters()
+    this.holdMarket()
     if (this.occasion && Party.includes(this.occasion, this.man))
       visit(this.occasion)
     announce(this.occasion, (at) => this.leadTo(at))
@@ -4654,7 +4677,10 @@ export class MapScene extends Scene {
 
   /** The shelf of the stall of the weekly market in front of which the player stands. */
   private get atMarket() {
-    return this.map.marketStalls.find((stall) => this.before(stall, 2.8))?.shelf
+    const { marketStalls, trading } = this.map
+    return marketStalls.find(
+      (stall) => trading.has(stall.at) && this.before(stall, 2.8),
+    )?.shelf
   }
 
   /** Does the player stand in front of a counter that reaches so many metres to each side? */

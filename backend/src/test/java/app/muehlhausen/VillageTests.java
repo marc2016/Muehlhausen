@@ -363,6 +363,28 @@ class VillageTests {
     }
 
     @Test
+    void changesThatArriveTogetherAllCount() throws Exception {
+        Client anna = connect();
+        int id = anna.id();
+        anna.send(move(1000, 3000, 0));
+        anna.await(shows(id, 1000, 3000, 0));
+        for (int i = 0; i < 3; i++) {
+            anna.send(mark("cleared", 1, 1000 + 14 * i, 3000));
+        }
+        for (int i = 0; i < 3; i++) {
+            anna.await(marks("cleared", 1, 1000 + 14 * i, 3000));
+        }
+    }
+
+    @Test
+    void whatWasClearedStaysClear() {
+        Marks marks = new Marks(database);
+        for (int i = 0; i < 300; i++) {
+            assertThat(marks.add(account.id(), "cleared", 1, 14 * i, 8000).gone()).isEmpty();
+        }
+    }
+
+    @Test
     void theOldestMarkGivesWay() {
         Marks marks = new Marks(database);
         long first = marks.add(account.id(), "hole", 0, 5000, 5000).marks().getFirst().id();
