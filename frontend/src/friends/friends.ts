@@ -63,6 +63,7 @@ const DRIVES: Record<string, string> = {
   gritter: 'fährt Räumfahrzeug',
   smallGritter: 'fährt Räumfahrzeug',
   parcelVan: 'fährt Postauto',
+  garbage: 'fährt Müllwagen',
 }
 
 /** What somebody does who drives this. */
