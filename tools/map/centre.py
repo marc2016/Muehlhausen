@@ -17,7 +17,7 @@ from shapely.geometry import LineString, Point, Polygon, shape
 
 HERE = Path(__file__).parent / "source" / "town"
 LEFT = -area_town.BEFORE  # The rasters of the town begin here.
-BAY, DEEP, LANE = 3, 5, 6  # metres: width and depth of a bay, and the lane between two rows
+BAY, DEEP, LANE = 4, 5.8, 6  # metres: width and depth of a bay, and the lane between two rows
 # What a garden has and a paved yard has not
 GARDEN = {"gnome", "bird_house", "windmill", "bird_bath", "sundial", "table", "fire_bowl", "water_butt", "vegetables", "rose_arch", "sandpit",
           "garden_bench", "garden_shed", "raised_bed", "flowerbed", "canopy_swing", "hammock", "laundry", "barbecue", "pool", "pond", "swing",

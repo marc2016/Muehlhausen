@@ -1607,7 +1607,8 @@ export class GameMap {
           ? ['#d3dce8', '#e1e9f2', '#bcc8d8', '#a3b0c3', '#eaf0f7']
           : ['#8d8983', '#98948d', '#7f7b76', '#67635f', '#a39f97'],
       ),
-      cobbled = this.world.land.includes('cobbles'),
+      // Its number in the picture of the land, or -1 on a map without cobbles
+      cobbled = this.world.land.indexOf('cobbles'),
       // Weeds in the joints, in the tones of the weeds that grow to be pulled
       weed = list(['#5f7f2f', '#7a9a3c', '#4c6b2a']),
       plazas = (this.world.plazas ?? []).filter((box) =>
@@ -1619,17 +1620,20 @@ export class GameMap {
           oy + span,
         ),
       )
-    // Where the stones were laid anew, and where weeds have taken hold
-    let Fp: Float32Array | null = null,
-      Fq: Float32Array | null = null
-    const relaid = () =>
-        at((Fp ??= field((x: number, y: number) => noise(x, y, 72, 57)))),
-      weedy = () =>
-        at((Fq ??= field((x: number, y: number) => noise(x, y, 19, 77)))),
+    // Where the ground was opened once the stones were laid anew, in patches of a few metres;
+    // weeds take hold in blotches. Both cost no field of their own, so that painting stays fast.
+    const relaid = (X: number, Y: number) =>
+        hash((X / 72) | 0, ((Y + (((X / 72) | 0) & 1) * 24) / 56) | 0, 57),
       /** A weed in a joint or a tuft beside it, or nothing. `much` is how readily it grows here. */
-      weedAt = (X: number, Y: number, joint: boolean, much: number) => {
+      weedAt = (
+        X: number,
+        Y: number,
+        joint: boolean,
+        much: number,
+        n = at(Fn),
+      ) => {
         if (win) return null
-        const q = (weedy() - 0.6) * much
+        const q = (n - 0.6) * much
         if (q <= 0) return null
         const m = joint
           ? hash(X >> 1, Y >> 1, 88) < q * 2.6
@@ -1656,9 +1660,10 @@ export class GameMap {
             (b) =>
               x >= b[0] * M && x < b[2] * M && y >= b[1] * M && y < b[3] * M,
           ),
-          lay = relaid(),
-          // Whole patches are a little darker or paler than the rest.
-          t = (lay - 0.5) * 0.5
+          lay = relaid(X, Y),
+          // Whole stretches are a little darker or paler than the rest, and so is a patch.
+          n = at(Fn),
+          t = (n - 0.5) * 0.4 + (lay > 0.86 || lay < 0.12 ? 0.12 : 0)
         let k: number[] | null
         if (place) {
           // A square: fields of herringbone between bands of dark setts
@@ -1683,10 +1688,10 @@ export class GameMap {
                 ? null
                 : stone(co, hash((w / 10) | 0, row, 47), t + 0.12)
           }
-          return k ?? weedAt(X, Y, true, 0.45) ?? co[2]
+          return k ?? weedAt(X, Y, true, 0.45, n) ?? co[2]
         }
-        if (lay > 0.68) k = herringbone(X, Y, co, t)
-        else if (lay < 0.27) {
+        if (lay > 0.86) k = herringbone(X, Y, co, t)
+        else if (lay < 0.12) {
           // Small setts where the ground was opened once
           const row = Math.floor(Y / 5),
             u = X + (row & 1) * 2
@@ -1702,8 +1707,8 @@ export class GameMap {
           k = Y % 5 === 0 || u % 10 === 0 ? null : stone(co, m, t)
         }
         return k
-          ? (weedAt(X, Y, false, 1) ?? k)
-          : (weedAt(X, Y, true, 1) ?? co[2])
+          ? (weedAt(X, Y, false, 1, n) ?? k)
+          : (weedAt(X, Y, true, 1, n) ?? co[2])
       },
       cobbleAt = (X: number, Y: number, much = 0.6) => {
         const row = Math.floor(Y / 8),
@@ -1711,7 +1716,7 @@ export class GameMap {
           u = X + (row & 1) * 4 + ((hash(row, 5, 51) * 4) | 0),
           n = (u / 8) | 0,
           long = hash(n >> 1, row, 52) < 0.16,
-          m = hash(long ? n >> 1 : n, row, 53) + (relaid() - 0.5) * 0.4
+          m = hash(long ? n >> 1 : n, row, 53) + (at(Fn) - 0.5) * 0.4
         return Y % 8 === 0 || (u % 8 === 0 && !(long && n & 1))
           ? (weedAt(X, Y, true, much) ?? cob[3])
           : m < 0.22
@@ -1996,7 +2001,13 @@ export class GameMap {
             sides =
               !big && edged.length > 0 && GameMap.along(edged, x, y)[0] < 44
           // Asphalt with its grit, and a gutter of small stones along the kerb.
-          const stones = cobbled && cover(x, y) === 'cobbles'
+          const stones =
+            cobbled >= 0 &&
+            pixelOf(
+              this.images.land,
+              Math.max(0, Math.min(W2 - 1, (x / 4 - this.left * 2) | 0)),
+              Math.min(H2 - 1, (y / 4) | 0),
+            ) === cobbled
           k = stones
             ? cobbleAt(X, Y, 0.3)
             : h < 0.05
