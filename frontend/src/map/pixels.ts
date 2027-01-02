@@ -209,10 +209,20 @@ export class PixelContext {
     const { width, height } = this.canvas,
       covered = new Uint16Array(width * height),
       [r, g, b, a] = colourOf(this.fillStyle)
+    // Most shapes cover a small part of the picture.
+    let first = height,
+      last = 0,
+      left = width,
+      right = 0
     for (const shape of this.path) {
-      const ys = shape.map((p) => p[1]),
+      const xs = shape.map((p) => p[0]),
+        ys = shape.map((p) => p[1]),
         top = Math.max(0, Math.floor(Math.min(...ys))),
         bottom = Math.min(height, Math.ceil(Math.max(...ys)))
+      first = Math.min(first, top)
+      last = Math.max(last, bottom)
+      left = Math.min(left, Math.max(0, Math.floor(Math.min(...xs))))
+      right = Math.max(right, Math.min(width, Math.ceil(Math.max(...xs))))
       for (let n = top * FINE; n < bottom * FINE; n++) {
         const y = (n + 0.5) / FINE,
           row = Math.floor(n / FINE) * width,
@@ -233,11 +243,13 @@ export class PixelContext {
               1 << ((n % FINE) * FINE + (m % FINE))
       }
     }
-    for (let i = 0; i < covered.length; i++) {
-      let n = 0
-      for (let bits = covered[i]; bits; bits &= bits - 1) n++
-      if (n) this.blend(i * 4, r, g, b, (a * this.globalAlpha * n) / FINE ** 2)
-    }
+    for (let y = first; y < last; y++)
+      for (let i = y * width + left; i < y * width + right; i++) {
+        let n = 0
+        for (let bits = covered[i]; bits; bits &= bits - 1) n++
+        if (n)
+          this.blend(i * 4, r, g, b, (a * this.globalAlpha * n) / FINE ** 2)
+      }
   }
 
   createImageData(width: number, height: number): Pixels {

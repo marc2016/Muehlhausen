@@ -9,7 +9,7 @@ import { png } from './png'
 import { Post } from './post'
 import { Round } from './rounds'
 
-let map: GameMap, net: Corner[], roads: Roads
+let map: GameMap, net: readonly Corner[], roads: Roads
 beforeAll(() => {
   const world = JSON.parse(
     readFileSync('public/map/world.json', 'utf8'),

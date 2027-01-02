@@ -1,6 +1,6 @@
 import { AROUND, Queue } from '../map/footway'
 import { type GameMap, M } from '../map/map'
-import { type Corner, corners } from '../map/passers'
+import { type Corner, joined } from '../map/passers'
 import { Roads, type Spot } from '../vehicles/roads'
 import type { Place } from '../vehicles/traffic'
 import type { Streets } from './way'
@@ -116,7 +116,7 @@ function across(
 /** All ways outside the town, without the main road, which may only be crossed. */
 export function country(map: GameMap): Country {
   const { world } = map,
-    roads = new Roads(map, corners(map, world.fieldWays)),
+    roads = new Roads(map, joined(map, world.fieldWays)),
     key = (x: number, y: number) => `${Math.round(x)},${Math.round(y)}`,
     main = new Set(
       world.mainRoads.flatMap((line) =>

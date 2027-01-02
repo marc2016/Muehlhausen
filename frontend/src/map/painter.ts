@@ -1,5 +1,6 @@
 import { type Canvas, raw } from './art'
 import { type GameMap, M, type World } from './map'
+import { overview } from './minimap'
 import type { Surface } from './squares'
 import {
   type Dress,
@@ -11,6 +12,7 @@ import {
   type Piece,
   spanOf,
   type Stages,
+  type Survey,
   type Walls,
 } from './paint'
 
@@ -22,6 +24,9 @@ const ASKED = 2
 const MANY = 40
 /** It goes after so many milliseconds without work, because it needs a map of its own. */
 const IDLE = 20_000
+
+/** So many milliseconds the overview waits for a worker that is always busy. */
+const WAITS = 5000
 
 /** So far a tree and its shade reach to the sides, and a tree upwards, in units. */
 const ASIDE = 64
@@ -35,6 +40,52 @@ const send = (worker: Worker, order: Order) => worker.postMessage(order)
 interface Helper {
   worker: Worker
   asked: Map<number, { name: string; piece: Piece }>
+}
+
+const hire = () =>
+  new Worker(new URL('./paint.worker.ts', import.meta.url), { type: 'module' })
+
+/** A worker that has begun while the map is still on its way. */
+let early: Worker | undefined
+
+/**
+ * Starts the helper at once: one that is made just before the map opens begins only
+ * after that, because the page is busy, and the village stays dark until then.
+ */
+export function standBy() {
+  if (typeof Worker === 'undefined') return
+  try {
+    early = hire()
+  } catch {
+    // Not every page may start one.
+  }
+}
+
+/** That one, or another if it has work already. */
+function fresh() {
+  const worker = early ?? hire()
+  early = undefined
+  return worker
+}
+
+/** A worker that knows this map already. */
+let ready: { worker: Worker; world: World; images: Surface } | undefined
+
+/** Has a worker learn the map while the title is shown. */
+export function prepare(world: World, images: Surface, dress: Dress) {
+  if (typeof Worker === 'undefined') return
+  try {
+    const worker = fresh()
+    worker.onerror = (event) => {
+      event.preventDefault()
+      worker.terminate()
+      if (ready?.worker === worker) ready = undefined
+    }
+    send(worker, { world, images, dress, stages: new Map(), walls: new Map() })
+    ready = { worker, world, images }
+  } catch {
+    // Not every page may start one.
+  }
 }
 
 /**
@@ -62,6 +113,10 @@ export class Painter {
     { key: string; building: number; coarse: number; dressed: number }
   >()
   private readonly asking = new Set<string>()
+  /** Who wants the overview, since when, and whether a worker draws it now. */
+  private surveyor?: (survey: Survey) => void
+  private asked = 0
+  private surveyed = false
   /** How often the village has changed its looks. */
   private dressed = 0
 
@@ -192,12 +247,16 @@ export class Painter {
     return canvas
   }
 
-  /** Asks for these pieces, the most urgent first; what was wanted before is forgotten. */
-  want(pieces: Piece[]) {
+  /**
+   * Asks for these pieces, the most urgent first; what was wanted before is forgotten.
+   * Each worker gets at most so many of them at once.
+   */
+  want(pieces: Piece[], most = ASKED) {
     this.wanted = pieces
-    if (this.helpers.length) return this.share()
-    const [first] = pieces
-    if (first) this.keep(this.name(first), paint(this.map, first))
+    if (this.helpers.length) this.share(most)
+    else if (pieces[0])
+      this.keep(this.name(pieces[0]), paint(this.map, pieces[0]))
+    this.lookDown()
   }
 
   /** What the finished pieces take of the memory. */
@@ -235,6 +294,38 @@ export class Painter {
     return true
   }
 
+  /**
+   * Has the whole village drawn from above as soon as the pieces around the player are
+   * finished, because that takes longer than all of them. Who asked before is forgotten.
+   */
+  survey(done: (survey: Survey) => void) {
+    this.surveyor = done
+    this.asked = performance.now()
+    this.surveyed = false
+  }
+
+  private lookDown() {
+    if (!this.surveyor || this.surveyed) return
+    const [helper] = this.helpers,
+      busy = this.wanted.length || this.halls.size || helper?.asked.size
+    if (busy && performance.now() - this.asked < WAITS) return
+    this.surveyed = true
+    if (helper) return send(helper.worker, { survey: true })
+    const { map } = this
+    this.look({
+      season: map.season,
+      plain: map.plain(),
+      sheet: overview(map),
+    })
+  }
+
+  private look(survey: Survey) {
+    // By now it may be another season, for which there is another answer.
+    if (survey.season !== this.dress.season) return
+    this.surveyor?.(survey)
+    this.surveyor = undefined
+  }
+
   close() {
     for (const { worker } of this.helpers) worker.terminate()
     this.helpers = []
@@ -243,19 +334,32 @@ export class Painter {
   private hire() {
     if (typeof Worker === 'undefined') return
     try {
-      const worker = new Worker(new URL('./paint.worker.ts', import.meta.url), {
-          type: 'module',
-        }),
+      const { world, images, dress, stages, walls } = this,
+        known =
+          ready?.world === world && ready.images === images
+            ? ready.worker
+            : undefined
+      if (known) ready = undefined
+      const worker = known ?? fresh(),
         helper: Helper = { worker, asked: new Map() }
-      worker.onmessage = ({ data }: MessageEvent<Painted | PaintedBuilding>) =>
-        'building' in data ? this.hall(data) : this.receive(helper, data)
+      worker.onmessage = ({
+        data,
+      }: MessageEvent<Painted | PaintedBuilding | Survey>) =>
+        'plain' in data
+          ? this.look(data)
+          : 'building' in data
+            ? this.hall(data)
+            : this.receive(helper, data)
       worker.onerror = (event) => {
         // The game goes on without it.
         event.preventDefault()
         this.dismiss(helper)
       }
-      const { world, images, dress, stages, walls } = this
-      send(worker, { world, images, dress, stages, walls })
+      if (known) {
+        send(worker, { dress })
+        send(worker, { stages })
+        send(worker, { walls })
+      } else send(worker, { world, images, dress, stages, walls })
       this.helpers.push(helper)
     } catch {
       // Not every page may start one.
@@ -264,13 +368,14 @@ export class Painter {
 
   private dismiss(helper: Helper) {
     helper.worker.terminate()
+    if (helper === this.helpers[0]) this.surveyed = false
     this.helpers = this.helpers.filter((each) => each !== helper)
     // What it was asked for is asked for again, or drawn by the map.
     this.halls.clear()
     this.asking.clear()
   }
 
-  private share() {
+  private share(most: number) {
     const now = performance.now(),
       second = this.helpers[1]
     if (this.wanted.length > MANY) this.busy = now
@@ -278,15 +383,15 @@ export class Painter {
       this.hire()
     if (second && now - this.busy > IDLE && !second.asked.size)
       this.dismiss(second)
-    this.ask()
+    this.ask(most)
   }
 
-  private ask() {
+  private ask(most = ASKED) {
     const { helpers } = this,
       asked = new Set(
         helpers.flatMap((h) => [...h.asked.values()].map(({ name }) => name)),
       )
-    for (let turn = 0; turn < ASKED; turn++)
+    for (let turn = 0; turn < most; turn++)
       for (const helper of helpers) {
         if (helper.asked.size > turn) continue
         const piece = this.next(asked, helper === helpers[1])

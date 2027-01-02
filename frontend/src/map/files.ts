@@ -1,12 +1,15 @@
+import type { World } from './map'
 import { edgeSquares, type Surface, landSquares, walkSquares } from './squares'
-import { sizeOf, unpack } from './unpack'
+import { channels, sizeOf, unpack } from './unpack'
 
 /** The pictures of the map that are fetched with it. */
 export const IMAGES = ['land', 'edges', 'walks', 'height'] as const
 
 /** The map as it comes from the server, its pictures as numbers in squares. */
 export interface MapFiles {
-  world: unknown
+  world: World
+  /** The same without parked cars: they can be driven, so they are not part of the map. */
+  still: World
   ground: Surface
 }
 
@@ -24,8 +27,11 @@ export async function fetchGround(addresses: string[]): Promise<Surface> {
     ),
     packed = async <T>(
       file: ArrayBuffer,
-      pack: (all: Uint8ClampedArray, w: number, h: number) => T,
-    ) => pack(await unpack(file), ...sizeOf(file))
+      pack: (all: Uint8ClampedArray, w: number, h: number, size: number) => T,
+    ) => {
+      const [all, size] = await channels(file)
+      return pack(all, ...sizeOf(file), size)
+    }
   return {
     land: await packed(land, landSquares),
     edges: await packed(edges, edgeSquares),
@@ -69,11 +75,15 @@ async function fetchAll(): Promise<MapFiles> {
     answer = await fetch('map/world.json')
   if (!answer.ok) throw new Error(`map/world.json: ${answer.status}`)
   const [world, ground] = await Promise.all([
-    answer.json() as Promise<unknown>,
+    answer.json() as Promise<World>,
     // Without the helper the game does the same work itself.
     helped(addresses).catch(() => fetchGround(addresses)),
   ])
-  return { world, ground }
+  const still = {
+    ...world,
+    things: world.things.filter(([kind]) => kind !== 'car'),
+  }
+  return { world, still, ground }
 }
 
 /**
