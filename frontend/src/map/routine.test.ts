@@ -144,7 +144,7 @@ test('people leave their houses, shop and go in at home', () => {
     cameHome = 0,
     bought = 0
   // What a few people do in some minutes is chance, so look at several mornings.
-  for (const seed of MORNINGS) {
+  for (const seed of [...MORNINGS, 6, 7, 8, 9, 10]) {
     const { people, inView, run } = around(
         655,
         612,
