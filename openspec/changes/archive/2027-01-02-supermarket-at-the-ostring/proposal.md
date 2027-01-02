@@ -16,8 +16,8 @@ At the Ostring in Unna there is a large supermarket with a car park on its roof.
 
 ### Assumptions (not confirmed by the owner)
 
-- The name "Rivi" was spoken on the phone and may be spelled differently. The sign shows an invented basket and no real logo.
-- Plan and roof follow the aerial image. The front and where things stand inside are invented; that the counters, the bakery, the juice press and the self-service tills exist is known from the web pages of the real market.
+- The sign shows an invented basket and no real logo. The name "Riwi" is from the owner.
+- Plan and roof follow the aerial image; the glass roof, yellow doors, tall sign, tiles and fruit stand follow photos on the web page of the real market. Where things stand inside is invented.
 - The door is always open, and goods from other shops cost the same here.
 - One cannot drive up the ramp, and the petrol station is only to look at.
 

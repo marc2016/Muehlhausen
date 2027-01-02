@@ -1,5 +1,5 @@
 {
-  "note": "The supermarket at the Ostring in metres on the map, after the map data and the aerial image; its name and its front are invented. `buildings` are the fourteen pieces that the map data gave this place, in their order and each named by a point inside it, so that no house gets another number: the hall with the car park on its roof, the ramp up to it, the roof over the petrol pumps, the red house at the street, and small shelters. `clear` is where nothing made up may stand, `asphalt` the yards, `paved` the pavement before the entrance. `bays` are rows of parking bays: from x and y, how many, and in which of them a car stands.",
+  "note": "The supermarket at the Ostring in metres on the map, after the map data and the aerial image; its name and its front are invented. `buildings` are the fourteen pieces that the map data gave this place, in their order and each named by a point inside it, so that no house gets another number: the hall with the car park on its roof, the ramp up to it, the roof over the petrol pumps, the red house at the street, the tall sign, and small shelters. `clear` is where nothing made up may stand, `asphalt` the yards, `paved` the pavement before the entrance. `bays` are rows of parking bays: from x and y, how many, and in which of them a car stands.",
   "buildings": [
     { "in": [-2339, 1757], "x": -2346, "y": 1738, "w": 10, "h": 19, "red": { "ridge": "front", "floors": 2 } },
     { "in": [-2332, 1735], "x": -2336, "y": 1745, "w": 9, "h": 10, "red": { "ridge": "side", "floors": 2, "wing": 1 } },
@@ -12,7 +12,7 @@
     { "in": [-2341, 1730], "x": -2287, "y": 1756, "w": 8, "h": 2, "market": { "part": "trolleys" } },
     { "in": [-2347, 1739], "x": -2324, "y": 1707, "w": 7, "h": 3, "market": { "part": "parcels" } },
     { "in": [-2338, 1717], "x": -2313, "y": 1708, "w": 8, "h": 2, "market": { "part": "bikes" } },
-    { "in": [-2308, 1747], "x": -2257, "y": 1713, "w": 8, "h": 2, "market": { "part": "trolleys" } },
+    { "in": [-2308, 1747], "x": -2263, "y": 1761, "w": 6, "h": 1, "market": { "part": "tower" } },
     { "in": [-2321, 1747], "x": -2262, "y": 1741, "w": 8, "h": 2, "market": { "part": "bikes" } },
     { "in": [-2310, 1753.5], "x": -2285, "y": 1704, "w": 6, "h": 3, "market": { "part": "bins" } }
   ],
@@ -20,7 +20,8 @@
     [-2347, 1704, -2326, 1759],
     [-2327, 1704, -2263, 1778],
     [-2320, 1690, -2280, 1706],
-    [-2266, 1706, -2242, 1762]
+    [-2266, 1706, -2242, 1762],
+    [-2264, 1755, -2253, 1768]
   ],
   "keep": ["street_lamp", "letterbox"],
   "asphalt": [

@@ -27,14 +27,23 @@ import { row } from './shop'
 
 // The supermarket at the Ostring in Unna. The hall with the car park around its upper storey, the
 // red rims, the glass roofs over the walkways and the roof of the petrol station follow the aerial
-// image. Its name and its signs are invented, and the front is what such markets look like.
+// image. The glass roof along the front, the yellow doors, the crates at the wall and the tall sign
+// are as in the real one. Its name and its signs are invented.
 
 export interface MarketLook {
   /**
    * `hall`: the market with the car park on its roof. `ramp`: the way up. `pumps`: the petrol station
-   * below its roof. The others are small shelters around the yard.
+   * below its roof. `tower`: the tall sign. The others are small shelters around the yard.
    */
-  part: 'hall' | 'ramp' | 'pumps' | 'trolleys' | 'bikes' | 'bins' | 'parcels'
+  part:
+    | 'hall'
+    | 'ramp'
+    | 'pumps'
+    | 'tower'
+    | 'trolleys'
+    | 'bikes'
+    | 'bins'
+    | 'parcels'
 }
 
 /** The front of the hall, and of the storey on its roof, in units. */
@@ -46,6 +55,7 @@ const INK = '#2e2a26',
   WHITE = '#f8f7f2',
   STEEL = '#3d4350',
   RED = ['#7a211d', '#a82f28', '#c9493c'],
+  YELLOW = '#f2c14a',
   GLOW = '#fff0bd'
 
 /** A strip with the name on it; x is its middle. */
@@ -209,19 +219,19 @@ function hall(b: Building, sn: boolean, lit: boolean) {
     R(g, u + 200 + i * 4, 191, 2, 38, sn ? WHITE : '#f4f2ea')
   for (const a of [24, 176, 330]) roofLamp(g, x + a, top - 38, sn, lit)
   tub(g, x + w - 32, 176, sn)
-  // The front: pale boards below a red rim, windows on both sides of the entrance
+  // The front: a band of grey sheet metal between red lines, and a pale wall below it
   const wall = ['#efe9da', '#e2dac6', '#cfc6b0']
   R(g, x, top, w, WALL, wall[0])
-  for (let a = 0; a < w; a += 8) R(g, x + a, top, 0.5, WALL, wall[1])
-  R(g, x, top, w, 7, RED[1])
-  R(g, x, top, w, 1.5, sn ? SNOW : RED[2])
-  R(g, x, top + 7, w, 1.5, 'rgba(50,30,20,.35)')
+  R(g, x, top, w, 15, '#aab0b8')
+  for (let v = 2; v < 14; v += 2) R(g, x, top + v, w, 0.5, '#8a919c')
+  R(g, x, top, w, 2, sn ? SNOW : RED[2])
+  R(g, x, top + 14, w, 1, RED[1])
   R(g, x, H - 6, w, 6, '#8d8b88')
   R(g, x, H - 6, w, 0.5, '#b0aea8')
   const m = x + b.door![0] * 8
   for (const [from, to, first] of [
-    [x + 12, m - 62, 0],
-    [m + 62, x + w - 46, 1],
+    [x + 12, m - 54, 0],
+    [m + 54, m + 88, 1],
   ]) {
     const n = Math.round((to - from) / 34),
       step = (to - from) / n
@@ -237,36 +247,84 @@ function hall(b: Building, sn: boolean, lit: boolean) {
       R(g, a + step - 13, H - 18.5, 6, 1, RED[1])
     }
   }
+  // Beside the drinks their crates are stacked at the wall, below posters with prices.
+  for (let i = 0; i < 4; i++) {
+    const a = m + 92 + i * 17
+    R(g, a + 3, H - 27, 8, 9, RED[1])
+    R(g, a + 4, H - 26, 6, 4, WHITE)
+    R(g, a + 4, H - 21, 6, 1.5, WHITE)
+  }
+  for (let i = 0; i < 5; i++)
+    for (let v = 0; v < 2 + (i % 2); v++) {
+      const a = m + 91 + i * 13,
+        y = H - 7 - v * 6.5
+      R(g, a, y, 12.5, 6.5, INK)
+      R(
+        g,
+        a + 0.5,
+        y + 0.5,
+        11.5,
+        5.5,
+        ['#2f62a8', '#3c7a34', '#a8542a', '#6fae7a'][(i >> 1) % 4],
+      )
+      R(g, a + 0.5, y + 0.5, 11.5, 1, 'rgba(255,255,255,.4)')
+      R(g, a + 4, y + 2.5, 4.5, 1.5, INK)
+    }
   // Goods come in at the eastern end.
   R(g, x + w - 36, H - 27, 28, 27, STEEL)
   for (let v = 0; v < 24; v += 4) {
     R(g, x + w - 34, H - 25 + v, 24, 3.5, '#b9bec4')
     R(g, x + w - 34, H - 25 + v, 24, 0.5, '#e4e7ea')
   }
-  // The entrance: a porch of glass with sliding doors
-  R(g, m - 50, H - 34, 100, 34, wall[2])
-  R(g, m - 46, H - 30, 92, 30, STEEL)
+  // The entrance: sliding doors of glass in yellow frames
+  R(g, m - 48, H - 30, 96, 30, '#b9862a')
+  R(g, m - 47, H - 29, 94, 29, YELLOW)
   for (let i = 0; i < 6; i++) {
     const a = m - 44.5 + i * 15,
       door = i === 2 || i === 3
-    R(g, a, H - 28, 14, 28, lit ? '#ffd98a' : '#8fc0cf')
-    R(g, a, H - 28, 14, 12, lit ? GLOW : '#c9e8ee')
+    R(g, a, H - 25, 14, 25, lit ? '#ffd98a' : '#8fc0cf')
+    R(g, a, H - 25, 14, 10, lit ? GLOW : '#c9e8ee')
     R(g, a, H - 9, 14, 9, lit ? '#fff6da' : '#ffe6ae')
-    line(g, a + 3, H - 6, a + 10, H - 24, 0.5, 'rgba(255,255,255,.9)')
+    line(g, a + 3, H - 6, a + 10, H - 22, 0.5, 'rgba(255,255,255,.9)')
     if (door) {
       R(g, a, H - 14, 14, 1, WHITE)
       R(g, i === 2 ? a + 12 : a + 1, H - 15, 1, 5, STEEL)
-    } else R(g, a, H - 19, 14, 2.5, RED[1])
+    } else R(g, a, H - 17, 14, 2.5, RED[1])
   }
-  R(g, m - 54, H - 37, 108, 5, RED[1])
-  R(g, m - 54, H - 37, 108, 1.5, sn ? SNOW : RED[2])
-  R(g, m - 54, H - 32, 108, 1.5, 'rgba(40,20,20,.35)')
+  // Flowers in buckets beside the doors
+  for (const d of [-64, 50])
+    for (let i = 0; i < 3; i++) {
+      R(g, m + d + i * 5, H - 5, 4, 5, '#4f6a58')
+      disc(g, m + d + i * 5 + 2, H - 7, 2, 2, '#4f8a3a')
+      disc(
+        g,
+        m + d + i * 5 + 2,
+        H - 8.5,
+        1.5,
+        1.5,
+        [RED[2], YELLOW, '#e88ab4'][i],
+      )
+    }
+  // Along the whole front a roof of glass on steel posts
+  R(g, x, H - 27, w, 2, 'rgba(30,30,40,.3)')
+  for (let a = 1; a < w - 1; a += 12) {
+    R(g, x + a, H - 33, 11, 5, sn ? SNOW : '#b9dbe0')
+    R(g, x + a, H - 33, 11, 1.5, sn ? WHITE : '#e4f4f6')
+  }
+  R(g, x, H - 34, w, 1, '#dfe3e8')
+  R(g, x, H - 28.5, w, 1.5, '#dfe3e8')
+  R(g, x, H - 27, w, 0.5, '#8a919c')
+  for (let a = 4; a < w; a += 68) {
+    if (Math.abs(x + a - m) < 50) continue
+    R(g, x + a, H - 27, 2, 27, '#e4e7ea')
+    R(g, x + a + 1.5, H - 27, 0.5, 27, '#8a919c')
+  }
   R(g, m - 16, H - 1.5, 32, 1.5, '#4a4d55')
   // The name stands above the edge of the roof.
   for (const a of [-36, 34]) R(g, m + a, top - 6, 2, 8, STEEL)
-  board(g, 'RIVI', m, top - 30, 2.5, lit, true)
-  board(g, 'BACKSTUBE', x + 62, top + 9, 1, lit)
-  board(g, 'GETRÄNKE', x + w - 92, top + 9, 1, lit)
+  board(g, 'RIWI', m, top - 30, 2.5, lit, true)
+  board(g, 'BACKSTUBE', x + 62, top + 2, 1, lit)
+  board(g, 'GETRÄNKE', m + 122, top + 2, 1, lit)
   R(g, x, H - 1, w, 1, 'rgba(40,30,30,.5)')
   return { c: outline(c, INK), ov: OVER }
 }
@@ -358,6 +416,56 @@ function pumps(b: Building, sn: boolean, lit: boolean) {
   return { c: outline(c, INK), ov: OVER }
 }
 
+/** The tall sign at the yard: a frame of white steel with the names of what there is. */
+function tower(b: Building, sn: boolean, lit: boolean) {
+  const w = b.w * 8,
+    H = 108,
+    [c, g] = mk(w + OVER * 2, H),
+    x = OVER,
+    half = w / 2
+  for (const a of [3, w - 8]) {
+    R(g, x + a, 20, 5, H - 20, 'rgba(120,128,140,.35)')
+    for (const d of [0, 4]) R(g, x + a + d, 20, 1.5, H - 20, '#f4f5f7')
+    for (let y = 24; y < H - 6; y += 8) {
+      line(g, x + a + 1, y, x + a + 4, y + 4, 0.5, '#dfe3e8')
+      line(g, x + a + 4, y + 4, x + a + 1, y + 8, 0.5, '#dfe3e8')
+    }
+    R(g, x + a - 1, H - 4, 8, 4, '#8d8b88')
+  }
+  disc(g, x + half, 15, half + 3, 14, INK)
+  disc(g, x + half, 15, half + 2, 13, YELLOW)
+  disc(g, x + half, 15, half - 2, 9.5, RED[1])
+  if (sn) R(g, x + half - 12, 1.5, 24, 2, SNOW)
+  letters(
+    g,
+    'RIWI',
+    Math.round(x + half - widthOf('RIWI', 1) / 2),
+    11.5,
+    1,
+    lit ? GLOW : WHITE,
+  )
+  for (const [i, [name, tone, ink]] of (
+    [
+      ['BROT', '#8a5a34', WHITE],
+      ['SAFT', YELLOW, INK],
+      ['TANKEN', RED[1], WHITE],
+    ] as const
+  ).entries()) {
+    const y = 32 + i * 13
+    R(g, x + 1, y, w - 2, 12, INK)
+    R(g, x + 2, y + 1, w - 4, 10, tone)
+    letters(
+      g,
+      name,
+      Math.round(x + half - widthOf(name, 1) / 2),
+      y + 2.5,
+      1,
+      lit && ink === WHITE ? GLOW : ink,
+    )
+  }
+  return { c: outline(c, INK), ov: OVER }
+}
+
 /** A trolley from the side. */
 function trolley(g: Ctx, x: number, y: number) {
   R(g, x, y - 13, 3, 1.5, RED[1])
@@ -444,6 +552,7 @@ export function marketHouse(
   if (part === 'hall') return hall(b, sn, lit)
   if (part === 'ramp') return ramp(b, sn)
   if (part === 'pumps') return pumps(b, sn, lit)
+  if (part === 'tower') return tower(b, sn, lit)
   return shelter(b, part, sn, lit)
 }
 
@@ -461,6 +570,9 @@ export function marketLights(b: Building): [number, number][] {
       break
     case 'ramp':
       out.push([w / 2, 50])
+      break
+    case 'tower':
+      out.push([w / 2, 90])
       break
     default:
       out.push([w / 2, 20])

@@ -20,7 +20,7 @@ const world = JSON.parse(
   hall = pieces.find((b) => b.market!.part === 'hall')!
 
 test('the supermarket has its hall, the ramp to the roof and the petrol station', () => {
-  for (const part of ['hall', 'ramp', 'pumps'])
+  for (const part of ['hall', 'ramp', 'pumps', 'tower'])
     expect(pieces.filter((b) => b.market!.part === part)).toHaveLength(1)
   expect(world.buildings.filter((b) => b.shop === 8)).toEqual([hall])
 })
@@ -30,7 +30,9 @@ test('each piece can be drawn and hides nothing far north of it', () => {
     for (const on of [false, true]) {
       const { c } = marketHouse(b, on, on)
       expect(c.w).toBeGreaterThanOrEqual(b.w * M)
-      expect(c.h).toBeLessThan((b.h + 10) * M)
+      // Only the tall sign reaches higher, and it is narrow.
+      const over = b.market!.part === 'tower' ? 13 : 10
+      expect(c.h).toBeLessThan((b.h + over) * M)
       for (const [x] of marketLights(b)) expect(x).toBeLessThan(b.w * M)
     }
 })

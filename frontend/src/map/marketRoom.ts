@@ -7,8 +7,6 @@ import {
   line,
   type Look,
   noise,
-  outline,
-  mk,
   person,
   put,
   R,
@@ -17,7 +15,6 @@ import { drawn, keeper, plant, room, STEEL } from './marketShops'
 import {
   baskets,
   clock,
-  crates,
   LINE,
   row,
   Shop,
@@ -29,8 +26,9 @@ import {
 
 /**
  * The supermarket at the Ostring from inside. That it has counters for meat, cheese, hot food and
- * sushi, a bakery, a press for oranges and tills for oneself is as in the real one; where they
- * stand, who works there and the name are invented.
+ * sushi, a bakery, a press for oranges and tills for oneself is as in the real one, and so are the
+ * tiles at the counters, the cobbles below the fruit, its black crates and the dark green shelves.
+ * Where things stand, who works there and the name are invented.
  */
 
 const RED = ['#7a211d', '#a82f28', '#c9493c'],
@@ -53,7 +51,8 @@ const gondola = (w: number, top: string, boards: GoodName[][]) =>
     R(g, 0, 0, w, 7, RED[1])
     R(g, 0, 0, w, 1, RED[2])
     text(g, top, Math.round((w - wide(top)) / 2), 1.5, CREAM)
-    R(g, 2, 8, w - 4, 26, '#5d626c')
+    R(g, 2, 8, w - 4, 26, '#2f4a3a')
+    R(g, 2, 8, w - 4, 2, '#243a2e')
     boards.forEach((goods, i) => {
       const y = 19 + i * 13
       row(g, goods, 3, y, w - 6)
@@ -151,10 +150,13 @@ const counter = (w: number, tone: string, draw: (g: Ctx) => void) =>
       line(g, x, 18, x + 7, 7, 0.5, 'rgba(255,255,255,.9)')
     R(g, 0, 19, w, 1, STEEL[0])
     R(g, 0, 20, w, 12, tone)
-    for (let x = 0; x < w; x += 6) R(g, x, 20, 0.5, 12, 'rgba(0,0,0,.18)')
+    // Tiles below a green edge
+    R(g, 0, 20, w, 2, '#4f7a52')
+    for (let x = 0; x < w; x += 8) R(g, x, 22, 0.5, 10, 'rgba(0,0,0,.2)')
+    R(g, 0, 22, w, 0.5, 'rgba(255,255,255,.35)')
     R(g, 0, 32, w, 2, DARK)
   })
-const deli = counter(98, RED[1], (g) => {
+const deli = counter(98, '#e0a08c', (g) => {
   row(g, ['sausages'], 2, 18, 44, 6.5)
   // Hams, and cheeses whole and cut
   for (const x of [8, 20, 32]) {
@@ -218,12 +220,29 @@ const press = drawn(22, 42, (g) => {
   R(g, 0, 40, 22, 2, DARK)
 })
 
-/** Fruit and vegetables in crates on a stand. */
-const fruit = (goods: GoodName[]) => () => {
-  const [c, g] = mk(goods.length * 17 - 1, 24)
-  crates(g, goods, 16)
-  return outline(c, LINE)
-}
+/** Fruit and vegetables in black crates, on two steps of a stand of grey slats. */
+const fruit = (goods: GoodName[]) =>
+  drawn(68, 44, (g) => {
+    R(g, 0, 8, 68, 36, '#5b5751')
+    for (let y = 30; y < 43; y += 3) {
+      R(g, 0, y, 68, 2, '#8a857c')
+      R(g, 0, y, 68, 0.5, '#a8a298')
+    }
+    for (const [v, list] of [goods, [...goods.slice(2), ...goods]].entries())
+      for (let i = 0; i < 4; i++) {
+        const x = 1 + i * 16.5,
+          y = 16 + v * 13,
+          name = list[i]
+        R(g, x, y - 7, 16, 8, '#1f2024')
+        row(g, [name], x + 1, y - 3, 14, 6)
+        row(g, [name], x + 1, y, 14, 6.5)
+        R(g, x, y - 1, 16, 3.5, '#2b2d33')
+        R(g, x, y - 1, 16, 0.5, '#565a64')
+        R(g, x + 4, y - 0.5, 8, 2.5, CREAM)
+        R(g, x + 5, y + 0.5, 5, 0.5, RED[1])
+      }
+    R(g, 0, 42, 68, 2, DARK)
+  })
 
 /** Crates with bottles on top of each other. */
 const bottles = (w: number, tones: readonly string[]) =>
@@ -515,12 +534,13 @@ export class Market extends Shop {
       wall: (x, y) =>
         y > 62 ? RED[1] : hash(x, y, 5) < 0.05 ? '#efe6d2' : '#f8f2e4',
       floor: (x, y) => {
-        // Boards below the fruit, large tiles elsewhere
+        // Grey cobbles below the fruit, large tiles elsewhere
         if (x < 160 && y > 80 && y < 340) {
-          const v = Math.floor(y / 10),
-            u = x + Math.floor(hash(v, 2, 9) * 60)
-          if (y % 10 === 0 || u % 60 === 0) return '#9a7048'
-          return hash(Math.floor(u / 60), v, 31) < 0.5 ? '#c09468' : '#caa076'
+          const v = Math.floor(y / 9),
+            u = x + (v % 2) * 5,
+            k = hash(Math.floor(u / 10), v, 31)
+          if (y % 9 === 0 || u % 10 === 0) return '#77736b'
+          return k < 0.3 ? '#98938a' : k < 0.7 ? '#a39e94' : '#aea99f'
         }
         if (x % 32 === 0 || y % 32 === 0) return '#bcbfc2'
         return noise(x, y, 11, 3) > 0.78 ? '#dcdedd' : '#eae9e4'
@@ -535,10 +555,14 @@ export class Market extends Shop {
           const c = sign(name, tone)
           put(g, c, Math.round(x - c.w / 2), -38)
         }
-        // Tiles behind the counters, with hooks and lamps
-        for (let x = 98; x < 318; x += 6)
+        // Pale tiles behind the counters with a blue border, and hams on hooks
+        for (let x = 98; x < 318; x += 6) {
           for (const y of [-22, -16, -10])
-            R(g, x, y, 5.5, 5.5, hash(x, y, 7) < 0.2 ? '#dfe9ea' : '#f4f8f8')
+            R(g, x, y, 5.5, 5.5, hash(x, y, 7) < 0.3 ? '#f4d6b4' : '#fae4c6')
+          R(g, x, -26, 6, 3.5, '#eef3fa')
+          disc(g, x + 3, -24.5, 1.5, 1, '#5f86c9')
+          R(g, x, -26, 6, 0.5, '#5f86c9')
+        }
         for (const x of [120, 150, 180]) {
           R(g, x, -22, 1, 3, STEEL[0])
           disc(g, x + 0.5, -15, 2.5, 4, '#c9605a')
