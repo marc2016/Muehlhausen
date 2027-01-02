@@ -1,6 +1,9 @@
 import { type Look, rgb, SCALE } from '../map/art'
 import type { Figure, Model, Tones } from './model'
 
+/** From the feet to the hips of somebody who stands as on foot, in units. */
+export const LEGS = 6
+
 /** How somebody sits or stands on a vehicle. */
 export interface Pose {
   /** Where the hips are. */
