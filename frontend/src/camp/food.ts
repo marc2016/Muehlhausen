@@ -628,6 +628,108 @@ const FOOD: Record<Food, Draw> = {
     disc(g, 7.5, 3, 3, 2.7, WHITE)
     R(g, 6, 1.5, 1.5, 0.5, '#fff')
   },
+  cone: (g) => {
+    for (let y = 7.5; y < 15.5; y += 0.5) {
+      const half = 4 - (y - 7.5) * 0.47
+      R(g, 7.5 - half, y, half * 2, 0.5, y % 2 ? '#c98f58' : '#e8b878')
+    }
+    disc(g, 5, 6, 3, 2.5, '#9ccf7a')
+    disc(g, 10, 6, 3, 2.5, '#f2a0b4')
+    disc(g, 7.5, 3.2, 3, 2.7, '#fbe6a8')
+    R(g, 6, 1.5, 1.5, 0.5, '#fff')
+  },
+  sundae: (g) => {
+    line(g, 11, 6, 14, 0.5, 1.5, '#c98f58')
+    disc(g, 4.5, 6, 2.8, 2.5, '#f2a0b4')
+    disc(g, 10, 6, 2.8, 2.5, '#8a5230')
+    disc(g, 7.3, 4.5, 3, 2.7, WHITE)
+    disc(g, 7.5, 1.8, 1.2, 1.2, RED)
+    for (let y = 7; y < 12; y += 0.5) {
+      const half = 5.5 - (y - 7) * 0.9
+      R(g, 7.5 - half, y, half * 2, 0.5, '#b9dcea')
+      R(g, 7.5 - half, y, 1, 0.5, '#eef8fc')
+    }
+    R(g, 7, 12, 1.5, 2, '#9cc4d6')
+    R(g, 4.5, 14, 6.5, 1, '#9cc4d6')
+  },
+  spaghettiIce: (g) => {
+    for (let i = 0; i < 26; i++) {
+      const x = 2 + ((i * 3.7) % 10),
+        y = 5 + ((i * 1.9) % 4)
+      R(g, x, y, 2.5, 0.5, i % 2 ? '#fbe6a8' : '#e9c878')
+      R(g, x + 2, y, 0.5, 1.5, '#fff3cc')
+    }
+    disc(g, 7.5, 4.5, 4, 2, RED)
+    R(g, 5, 4, 1.5, 0.5, '#f0705a')
+    for (const [x, y] of [
+      [6, 2.5],
+      [8, 3],
+      [9.5, 4],
+      [7, 4.5],
+    ])
+      R(g, x, y, 1.5, 0.5, WHITE)
+    disc(g, 7.5, 10.5, 7, 2, '#b9dcea')
+    for (let y = 10.5; y < 14; y += 0.5) {
+      const half = 7 - (y - 10) * 1.2
+      R(g, 7.5 - half, y, half * 2, 0.5, '#9cc4d6')
+    }
+    R(g, 4.5, 14, 6.5, 1, '#7fb0c6')
+  },
+  coffee: (g) => {
+    disc(g, 7, 13.5, 7, 1.8, '#c3c9d2')
+    R(g, 11, 7.5, 3, 1, WHITE)
+    R(g, 13, 7.5, 1, 4, WHITE)
+    R(g, 11, 10.5, 3, 1, WHITE)
+    for (let y = 6.5; y < 13.5; y += 0.5) {
+      const half = 5 - Math.max(0, y - 10) * 0.7
+      R(g, 6.5 - half, y, half * 2, 0.5, WHITE)
+      R(g, 6.5 + half - 1, y, 1, 0.5, '#d8cfbc')
+    }
+    disc(g, 6.5, 6.5, 5, 1.6, '#e9dfcc')
+    disc(g, 6.5, 6.5, 4, 1.1, '#5a3420')
+    R(g, 5, 6, 2, 0.5, '#a87442')
+    for (const x of [4, 7.5]) {
+      R(g, x, 2.5, 1, 1.5, '#cfe0ec')
+      R(g, x + 1, 1, 1, 1.5, '#cfe0ec')
+    }
+  },
+  cherryCake: (g) => {
+    plate(g)
+    poly(
+      g,
+      [
+        [2, 7],
+        [12, 4],
+        [14, 7],
+        [14, 11],
+        [3, 11],
+      ],
+      '#5a3420',
+    )
+    R(g, 3, 8, 11, 1, WHITE)
+    for (let x = 3.5; x < 13; x += 2.5) R(g, x, 9, 1.5, 1, RED)
+    poly(
+      g,
+      [
+        [2, 7],
+        [11, 3],
+        [14, 7],
+      ],
+      WHITE,
+    )
+    disc(g, 10.5, 3.5, 1.4, 1.4, RED)
+    R(g, 10, 2.8, 0.5, 0.5, '#ffb0a0')
+  },
+  waffle: (g) => {
+    plate(g)
+    disc(g, 7.5, 8.5, 6, 3.5, '#b8742e')
+    disc(g, 7.5, 8, 6, 3.5, '#e0a24c')
+    for (let x = 3; x < 12; x += 2.5)
+      for (let y = 6; y < 11; y += 2) R(g, x, y, 1.5, 1, '#b8742e')
+    disc(g, 7.5, 6, 2.8, 1.8, WHITE)
+    disc(g, 7.5, 4.5, 1.8, 1.5, '#fff')
+    disc(g, 10.5, 7.5, 1, 1, RED)
+  },
 }
 /** A pizza from above, a little flat, with something on it. */
 function pizza(g: Ctx, on: [x: number, y: number, colour: string][]) {

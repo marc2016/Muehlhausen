@@ -42,6 +42,40 @@ const NUMBERS = Object.keys(FLOWERS) as FlowerName[]
 
 export type Picked = Partial<Record<FlowerName, number>>
 
+/** The bunches that the florist sells: the flower in it, and the months in which it is sold. */
+export const BUNCHES = {
+  tulips: ['tulip', 'Bund Tulpen', [12, 5]],
+  daffodils: ['daffodil', 'Bund Narzissen', [2, 4]],
+  marguerites: ['marguerite', 'Bund Margeriten', [5, 9]],
+  lavenders: ['lavender', 'Bund Lavendel', [6, 8]],
+  sunflowers: ['sunflower', 'Bund Sonnenblumen', [7, 10]],
+  dahlias: ['dahlia', 'Bund Dahlien', [8, 10]],
+  asters: ['aster', 'Bund Astern', [9, 11]],
+  christmasRoses: ['christmasrose', 'Bund Christrosen', [11, 2]],
+} as const satisfies Record<
+  string,
+  readonly [FlowerName, string, readonly [from: number, to: number]]
+>
+export type Bunch = keyof typeof BUNCHES
+export const isBunch = (name: string): name is Bunch =>
+  Object.hasOwn(BUNCHES, name)
+
+/** Is a bunch sold in this month? */
+export function inSeason(bunch: Bunch, clock: Date): boolean {
+  const [, , [from, to]] = BUNCHES[bunch],
+    month = clock.getUTCMonth() + 1
+  return from <= to
+    ? month >= from && month <= to
+    : month >= from || month <= to
+}
+
+/** Puts the flowers of a bunch to those that were picked: enough for a bouquet. */
+export function addBunch(game: Game, bunch: Bunch) {
+  const flowers = (game.flowers ??= {}),
+    [name] = BUNCHES[bunch]
+  flowers[name] = (flowers[name] ?? 0) + LEAST
+}
+
 /** So many flowers make a bouquet. */
 export const LEAST = 5
 export const MOST = 12
