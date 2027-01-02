@@ -1,5 +1,7 @@
 import type { Motion } from '../vehicles/drive'
 import { place, wrap } from '../vehicles/drive'
+import { headingOf, shownAngle } from '../vehicles/model'
+import { lead, NEAR, tilt } from '../vehicles/squash'
 import type { Tyres } from '../vehicles/tyres'
 import { CHUNK, type GameMap } from './map'
 import { PX } from './zoom'
@@ -19,6 +21,11 @@ const LEAP = 60
 const STRIDE = 9
 /** Samples are so many units apart, so that no pixel is missed. */
 const FINE = 0.4
+/** So far something rolls until its tracks follow its picture, in units: the picture
+ * turns in steps, and the tracks must not have any. */
+const SOFT = 8
+/** From the side tyres are flat; their tracks are at least so high, in units. */
+const THICK = 0.5
 /** So many sheets are kept; those pressed longest ago go first. */
 const MOST = 120
 
@@ -52,6 +59,17 @@ type Land = Pick<
   'paved' | 'walk' | 'water' | 'dirt' | 'cover' | 'railsFrom'
 >
 
+interface Roll {
+  x: number
+  y: number
+  angle: number
+  /** How far it has rolled. */
+  way: number
+  /** How much further its picture is turned. */
+  off: number
+  shift: number
+}
+
 interface Step {
   x: number
   y: number
@@ -64,10 +82,7 @@ interface Step {
 export class Prints {
   readonly sheets = new Map<string, Sheet>()
   private readonly map: Land
-  private readonly wheels = new WeakMap<
-    object,
-    { x: number; y: number; angle: number; way: number }
-  >()
+  private readonly wheels = new WeakMap<object, Roll>()
   private readonly feet = new WeakMap<object, Step>()
   /** How much depth prints have lost since the beginning, and the seconds since. */
   private lost = 0
@@ -105,11 +120,26 @@ export class Prints {
     if (this.sheet === sheet) this.sheet = null
   }
 
-  /** Something on wheels is here now. Call it for every picture. */
-  roll(who: object, at: Motion, { aside, wide, axles, lugs, smooth }: Tyres) {
-    const last = this.wheels.get(who)
+  /**
+   * Something on wheels is here now. Call it for every picture. `shown` is the angle
+   * at which it is drawn, and `shift` how far down the screen from its place.
+   *
+   * Vehicles are drawn flat, so the tracks begin where the tyres are seen and not where
+   * they would be from above. Only the last axle leaves tracks: in a flat picture that
+   * points askew, those of the others would be beside them.
+   */
+  roll(
+    who: object,
+    at: Motion,
+    tyres: Tyres,
+    shown = shownAngle(headingOf(at)),
+    shift = 0,
+  ) {
+    const last = this.wheels.get(who),
+      off = wrap(shown - at.angle)
     if (!last) {
-      this.wheels.set(who, { x: at.x, y: at.y, angle: at.angle, way: 0 })
+      const { x, y, angle } = at
+      this.wheels.set(who, { x, y, angle, way: 0, off, shift })
       return
     }
     const dx = at.x - last.x,
@@ -118,38 +148,46 @@ export class Prints {
       turn = wrap(at.angle - last.angle)
     // Short ways add up until the next picture.
     if (far < 0.4 && Math.abs(turn) < 0.03) return
-    const ahead = dx * Math.cos(at.angle) + dy * Math.sin(at.angle) < 0 ? -1 : 1
+    const ahead =
+        dx * Math.cos(at.angle) + dy * Math.sin(at.angle) < 0 ? -1 : 1,
+      near = far > LEAP ? 1 : 1 - Math.exp(-far / SOFT),
+      more = (off - last.off) * near,
+      moved = (shift - last.shift) * near
     if (far <= LEAP) {
-      const reach = Math.max(...axles.map(Math.abs), ...aside.map(Math.abs)),
-        steps = Math.ceil((far + Math.abs(turn) * reach) / FINE),
-        // The last tyre over a place leaves its pattern there.
-        final = ahead > 0 ? Math.min(...axles) : Math.max(...axles),
+      const { axles, lugs, smooth } = tyres,
+        { at: axle, aside, wide } = axles.at(ahead > 0 ? -1 : 0)!,
+        reach = Math.abs(axle) + Math.max(...aside.map(Math.abs)),
+        steps = Math.ceil(
+          (far + Math.abs(turn + more) * reach + Math.abs(moved)) / FINE,
+        ),
         spot = { ...at }
       for (let i = 1; i <= steps; i++) {
         const part = i / steps,
-          way = last.way + ahead * far * part
+          // Counted along the way, so that the pattern goes on in the next picture.
+          row = last.way + ahead * far * part + 1e4
         spot.x = last.x + dx * part
-        spot.y = last.y + dy * part
-        spot.angle = last.angle + turn * part
-        for (const axle of axles)
-          for (const middle of aside)
-            for (let b = -wide / 2; b <= wide / 2; b += FINE) {
-              // Counted along the way, so that all axles leave the same pattern.
-              const row = way + axle + 1e4,
-                rib = smooth
-                  ? false
-                  : lugs
-                    ? (row + Math.abs(b) * 1.2) % 4 < 1.8
-                    : row % 3 < 1 || (wide > 2 && Math.abs(b) < 0.3)
-              const [x, y] = place(spot, axle, middle + b)
-              this.press(x, y, rib ? RIB : DEEP, axle === final)
-            }
+        spot.y = last.y + dy * part + last.shift + moved * part
+        spot.angle = last.angle + turn * part + last.off + more * part
+        for (const middle of aside)
+          for (let b = -wide / 2; b <= wide / 2; b += FINE) {
+            const rib = smooth
+                ? false
+                : lugs
+                  ? (row + Math.abs(b) * 1.2) % 4 < 1.8
+                  : row % 3 < 1 || (wide > 2 && Math.abs(b) < 0.3),
+              [x, y] = seenOn(spot, tyres, axle, middle + b),
+              deep = rib ? RIB : DEEP
+            this.press(x, y, deep, true)
+            this.press(x, y - THICK, deep, true)
+          }
       }
     }
     last.x = at.x
     last.y = at.y
     last.angle = at.angle
     last.way += ahead * far
+    last.off += more
+    last.shift += moved
   }
 
   /** Somebody on foot is here now; `air` while they jump. */
@@ -253,6 +291,22 @@ export class Prints {
         oldest = sheet
     if (oldest) this.remove(oldest)
   }
+}
+
+/** Where a tyre of a vehicle is seen on the ground, see `paint` and `seenAt`. */
+export function seenOn(
+  at: Motion,
+  { length, body }: Pick<Tyres, 'length' | 'body'>,
+  along: number,
+  across: number,
+): [x: number, y: number] {
+  const s = Math.sin(at.angle),
+    [x, y] = place(at, along, across),
+    middle = body * s
+  return [
+    x,
+    at.y + lead(length, s) + middle * NEAR + (y - at.y - middle) * tilt(s),
+  ]
 }
 
 const nameOf = (x: number, y: number) => `${x},${y}`

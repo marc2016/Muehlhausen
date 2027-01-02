@@ -672,6 +672,12 @@ test('sorted by place the same is in the way as when all are asked', () => {
     for (let a = x - 90; a <= x + 90; a += 3)
       for (let b = y - 90; b <= y + 90; b += 3)
         expect(sorted.blocked(a, b)).toBe(fleet.blocked(a, b))
+  // The same for the player on foot.
+  const step = fleet.stepping()
+  for (const { x, y } of fleet.vehicles)
+    for (let a = x - 90; a <= x + 90; a += 3)
+      for (let b = y - 90; b <= y + 90; b += 3)
+        expect(step.blocked(a, b)).toBe(fleet.afoot.blocked(a, b))
 })
 
 const MODELS: KindName[] = [

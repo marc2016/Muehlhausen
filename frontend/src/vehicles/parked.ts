@@ -8,6 +8,7 @@ import {
   distance,
   type Drive,
   follow,
+  GAP,
   type Ground,
   hasRoom,
   type Motion,
@@ -114,8 +115,8 @@ const LORRIES: [KindName, number, number, number, number][] = [
   ['dumper', 26, 1671, 0, 1],
   ['unit', 339.8, 1746, DOWN, 1],
   ['container', 339.8, 1800, DOWN, 0],
-  ['tank', 339.8, 1830, DOWN, 0],
-  ['timber', 339.8, 1860, DOWN, 0],
+  ['tank', 339.8, 1838, DOWN, 0],
+  ['timber', 339.8, 1866, DOWN, 0],
 ]
 
 /** Where taxis wait, in metres: at the station and in the Heerener Straße. */
@@ -174,6 +175,22 @@ const apart = (a: Vehicle, b: Vehicle) => {
     (rim(a, a.size).every(([x, y]) => distance(b, b.size, x, y) > 3) &&
       rim(b, b.size).every(([x, y]) => distance(a, a.size, x, y) > 3))
   )
+}
+
+/** Is there nothing under it either, such as a lamp that would hold it in its place? */
+function clear(ground: Ground, v: Vehicle) {
+  const { length, width } = v.size,
+    n = Math.ceil(length / GAP),
+    m = Math.ceil(width / GAP)
+  for (let i = 1; i < n; i++)
+    for (let j = 1; j < m; j++)
+      if (
+        ground.blocked(
+          ...place(v, (i / n - 0.5) * length, (j / m - 0.5) * width),
+        )
+      )
+        return false
+  return true
 }
 
 /** Where cars of the villagers are while they are not on the map. */
@@ -304,7 +321,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   ): Vehicle | undefined => {
     const { size } = KINDS[kind],
       v: Vehicle = { kind, size, x, y, angle, speed: 0, colour }
-    if (!hasRoom(ground, v, v.size)) return undefined
+    if (!hasRoom(ground, v, v.size) || !clear(ground, v)) return undefined
     // The next train would push it away.
     if (tracks.some((track) => track.locate(x, y).far < size.length / 2 + 14))
       return undefined
@@ -393,13 +410,16 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       const kind = luck < 0.5 ? 'tipper' : 'bales',
         colour = luck < 0.25 ? 1 : 0,
         left = (x + w * 0.3) * M
-      // In front of a barn stand a tractor and, hitched or beside it, a trailer.
-      const tractor = add('tractor', left, front + 26, 0, ((luck * 30) % 3) | 0)
+      // In front of a barn stand a tractor and, hitched or beside it, a trailer; a
+      // bit further on if there is a tree.
+      const at = (x: number) =>
+          add('tractor', x, front + 26, 0, ((luck * 30) % 3) | 0),
+        tractor = at(left) ?? at(left + 3 * M)
       if (!tractor) continue
       const trailer: Vehicle = {
         kind,
         size: KINDS[kind].size,
-        x: left - 60,
+        x: tractor.x - 60,
         y: tractor.y,
         angle: 0,
         speed: 0,
@@ -411,7 +431,7 @@ export function parked(ground: Ground, world: World): Vehicle[] {
       })
       tractor.tows =
         luck < 0.4 ? add(kind, behind.x, behind.y, 0, colour) : undefined
-      if (!tractor.tows) add(kind, left + 70, front + 30, 0, colour)
+      if (!tractor.tows) add(kind, tractor.x + 70, front + 30, 0, colour)
     }
   }
   // On the farm beside the horses stand the trailers for them: two behind cars, the
@@ -482,12 +502,13 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   add('camper', 874.5 * M, 782 * M, 0, 1)
   for (const [kind, x, y, angle, colour] of LORRIES)
     add(kind, x * M, y * M, angle, colour)
-  // One tractor unit already has its trailer, which overlaps it.
-  const unit = add('unit', 339.8 * M, 1776 * M, DOWN, 0)
+  // One tractor unit already has its trailer, which overlaps it. It stands across
+  // the street from the others, where nothing is in front of it.
+  const unit = add('unit', 355 * M, 1746 * M, -DOWN, 0)
   if (unit) {
     all.pop()
     const behind = unit.size.hitch! - KINDS.curtain.size.eye!,
-      trailer = add('curtain', ...place(unit, behind, 0), DOWN, 0)
+      trailer = add('curtain', ...place(unit, behind, 0), unit.angle, 0)
     all.push(unit)
     unit.tows = trailer
   }

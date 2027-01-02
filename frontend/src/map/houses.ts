@@ -868,6 +868,7 @@ const BARRIERS: Record<string, number> = {
   pasture: 12,
   handrail: 10,
   pipe_rail: 10,
+  station_fence: 14,
   guard_rail: 9,
 }
 export function barrier(
@@ -949,6 +950,17 @@ export function barrier(
         R(g, x, y - 10, 1.5, 11, '#868d95')
         R(g, x, y - 10, 0.5, 11, '#c9ced3')
       }
+    } else if (kind === 'station_fence') {
+      // Green bars between two rails, as they stand around the grounds of a railway
+      const t = flat ? 1 : 1.5
+      R(g, x, y - 12, t, 1, sn ? '#fff' : '#3f7a56')
+      R(g, x, y - 2.5, t, 1, '#2b5a3e')
+      if (i % 2 === 0) R(g, x, y - 13, 0.5, 13, '#356b4a')
+      if (i % 12 === 0 || i === n) {
+        R(g, x, y - 14, 1.5, 15, '#24493a')
+        R(g, x, y - 14, 0.5, 15, '#4f8f68')
+        R(g, x, y - 14.5, 1.5, 0.5, sn ? '#fff' : '#5fa078')
+      }
     } else if (kind === 'guard_rail') {
       if (i % 16 === 0) R(g, x, y - 6, 1.5, 7, '#6f757c')
       R(g, x, y - 8, 1, 3, sn ? '#eef3f9' : '#c3c8cd')
@@ -964,6 +976,7 @@ export function barrier(
         'pasture',
         'handrail',
         'pipe_rail',
+        'station_fence',
         'guard_rail',
         'site_fence',
         'sports_fence',

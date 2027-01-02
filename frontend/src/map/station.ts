@@ -106,7 +106,8 @@ function arch(
   R(g, cx - r - 2.5, foot + 1.5, w + 5, 0.5, SAND[0])
 }
 
-function clock(g: Ctx, x: number, y: number, r: number) {
+/** A round clock. Without the time of day, in hours, it shows four o’clock. */
+export function clock(g: Ctx, x: number, y: number, r: number, hours?: number) {
   disc(g, x, y, r + 1, r + 1, '#2b2e38')
   disc(g, x, y, r, r, '#fffdf4')
   for (let i = 0; i < 12; i++) {
@@ -119,6 +120,24 @@ function clock(g: Ctx, x: number, y: number, r: number) {
       0.5,
       '#2b2e38',
     )
+  }
+  if (hours !== undefined) {
+    for (const [turn, long, thick] of [
+      [hours / 12, r * 0.5, 1],
+      [hours % 1, r - 1.5, 0.5],
+    ]) {
+      const a = (turn - 0.25) * Math.PI * 2
+      line(
+        g,
+        x + 0.25,
+        y,
+        x + 0.25 + Math.cos(a) * long,
+        y + Math.sin(a) * long,
+        thick,
+        '#1c1c28',
+      )
+    }
+    return
   }
   line(g, x + 0.25, y, x + 0.25, y - r + 2, 0.5, '#1c1c28')
   line(g, x + 0.25, y, x + r * 0.5, y + r * 0.3, 0.5, '#1c1c28')
@@ -399,6 +418,20 @@ export const STATION: Record<string, Draw> = {
     R(g, 14, 5, 9, 1, '#e8c896')
     return [26, 20]
   },
+  /** The end of a siding: a red and white beam across the track on two struts of old rail. */
+  buffer_stop(g, _, sn) {
+    for (const y of [5, 19]) {
+      R(g, 6, y, 9, 2, '#6b4a36')
+      R(g, 6, y, 9, 0.5, '#9a7458')
+      R(g, 3, y - 3, 4, 6, '#4a3a30')
+    }
+    R(g, 2, 1, 5, 24, INK)
+    for (let y = 2; y < 24; y += 4)
+      R(g, 3, y, 3, 4, (y / 2) % 4 ? '#c8402e' : '#f1ede2')
+    R(g, 3, 2, 0.5, 22, 'rgba(255,255,255,.3)')
+    if (sn) R(g, 2, 0, 5, 1.5, '#fff')
+    return [16, 26]
+  },
 }
 
 /** The middle of its track from end to end in metres, its side and its depth. */
@@ -430,7 +463,7 @@ export function onPlatform(
  * the gap beside the track.
  */
 export function platformAt(
-  [x0, y0, x1, y1, side, depth]: Platform,
+  [x0, y0, x1, y1, side, depth, island]: Platform,
   x: number,
   y: number,
   winter: boolean,
@@ -450,7 +483,12 @@ export function platformAt(
   if (v >= deep + high) return rgb('#5f544c')
   if (v >= deep)
     return rgb(v < deep + 0.5 ? '#6c6660' : x % 5 < 0.5 ? '#6f3a2c' : '#8f4d3a')
-  const e = side < 0 ? deep - v - 0.5 : v,
+  // An island has a track on both sides, and so two edges.
+  const e = island
+      ? Math.min(deep - v - 0.5, v)
+      : side < 0
+        ? deep - v - 0.5
+        : v,
     row = Math.floor(v / 4),
     i = x + (row % 2) * 4,
     k = hash(Math.floor(i / 8), row, 7)

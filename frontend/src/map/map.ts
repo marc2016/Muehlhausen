@@ -135,6 +135,7 @@ import {
   stationHouse,
   stationSign,
 } from './station'
+import { STATION_THINGS } from './stationThings'
 import { inside, lampsOf, stairs, type Underpass, wallsOf } from './underpass'
 import { Marked } from './marked'
 import {
@@ -147,6 +148,7 @@ import {
 import { fineSign, fineSigns } from './finesigns'
 import { type Lit, litAt, same } from './lights'
 import { SIGNS } from './signs'
+import { type Tunnel, tunnelsOf } from './tunnel'
 import { CHANGING_LIGHTS, changingRooms, clubFront, MAST } from './sports'
 import { FLOW, FLOWS, fountain } from './fountain'
 import { BEAT, BEATS, spring, UP } from './springs'
@@ -241,6 +243,7 @@ const SOLID: Record<string, [aside: number, deep: number]> = {
   beach_chair: [1.2, 1],
   station_sign: [3.2, 0.4],
   luggage_cart: [1.6, 0.8],
+  buffer_stop: [1, 2.6],
   fallen_tree: [5, 1.6],
   fallen_tree_down: [0.9, 9],
   pizza_table: [2, 1],
@@ -289,6 +292,12 @@ export function slabAt(X: number, Y: number) {
 export const CHUNK = 128
 /** The railway is sorted into squares of this size. */
 const RAILS = 128
+/** So many milliseconds the looks of a thing are remembered in the furthest view. */
+const KEPT = 1000
+/** So many things at most. */
+const MANY = 3000
+/** Nothing that changes by itself is higher than this, in units. */
+const HIGHEST = 400
 /** The sides of the squares in which `covers` looks for things, in units. */
 const CELL = 256
 /** What a traffic light shows now: 0 is red, 1 red and yellow, 2 green, 3 yellow. */
@@ -504,6 +513,8 @@ export interface World {
     y1: number,
     side: number,
     depth: number,
+    /** 1 if a track runs along both of its sides. */
+    island?: number,
   ][]
   /**
    * Gates of level crossings: the post, the way (1 east, -1 west, 2 south), the length
@@ -540,8 +551,14 @@ export interface World {
   beds?: [ax: number, ay: number, bx: number, by: number, r: number][]
   /** Streets that are driven only from their first point to their last. */
   oneWays?: Point[][]
+  /** The pieces of large streets with three lanes, all in the same direction. */
+  threeLanes?: Point[][]
+  /** Streets below the ground: the line from the entrance to the exit, half the width, and
+   * how far from its ends nobody can walk above it, in metres. */
+  tunnels?: { name: string; line: Point[]; half: number; lid: number }[]
   /** Buildings with a name, such as the fire station; the point is below their front. */
   places: { name: string; x: number; y: number }[]
+  /** The sixth number is 1 where it belongs to traffic lights and has no stripes. */
   zebras: number[][]
   lights: number[][]
   drains: number[][]
@@ -581,14 +598,21 @@ export const CROPS: Record<string, string[]> = {
   furrow: ['#96673f', '#aa7b4e', '#7b5133'],
 }
 /** What stands on the map: a thing, a building or one piece of a fence. */
-type Placed =
-  | { base: number; t: Thing }
-  | { base: number; b: Building; i: number }
-  | { base: number; f: [string, number, number, number, number] }
-  | { base: number; hedge: Piece }
-  | { base: number; wall: WallPiece }
-  | { base: number; goal: Goal }
-  | { base: number; span: Span }
+type Placed = { base: number; frame?: Frame } & (
+  | { t: Thing }
+  | { b: Building; i: number }
+  | { f: [string, number, number, number, number] }
+  | { hedge: Piece }
+  | { wall: WallPiece }
+  | { goal: Goal }
+  | { span: Span }
+)
+/** Between which x and y something surely is; asked for thousands of things in a frame. */
+interface Frame {
+  x0: number
+  x1: number
+  top: number
+}
 
 /** One part of the side of a bridge, from one point to another in units. */
 type Rail = [ax: number, ay: number, bx: number, by: number]
@@ -602,6 +626,7 @@ const THIN = new Set([
   'hydrant_sign',
   'traffic_light',
   'delineator',
+  'bollard',
   'wooden_pole',
   ...Object.keys(SIGNS),
   ...fineSigns,
@@ -617,6 +642,10 @@ const FLOWING = new Set(['spring', 'plaza_fountain'])
 const BANK = 3.5
 /** So far beside a footbridge one does not fall into the water yet, in units. */
 const DECK = 3
+/** So far from the middle the lines between three lanes are, in units. */
+const THIRD = 13.3
+/** So far in front of a tunnel it gets darker, in units. */
+const SHADE = 44
 
 function distanceTo([ax, ay, bx, by]: Rail, x: number, y: number) {
   const u = bx - ax,
@@ -653,6 +682,13 @@ function topOf(o: Placed) {
   return (
     o.base - (('t' in o && (YARD[o.t[0]]?.reach ?? REACH[o.t[0]])?.[1]) || 110)
   )
+}
+
+/** Worked out once for each thing, when it is first asked for. */
+function frameOf(o: Placed): Frame {
+  if (o.frame) return o.frame
+  const [x0, x1] = extent(o)
+  return (o.frame = { x0, x1, top: topOf(o) })
 }
 
 /** Does a frame touch the one from (x0, y0) to (x1, y1)? */
@@ -759,7 +795,8 @@ export class GameMap {
   sheet?: { season: SeasonName; canvas: HTMLCanvasElement }
   /** A helper draws it, so nobody here has to, see `Painter.survey`. */
   surveying = false
-  private readonly changing: Placed[] = []
+  /** What may change its picture by itself, by rows of `CELL`. */
+  private readonly changing = new Map<number, Placed[]>()
   /** So far below the view a building may stand and still reach into it, in units. */
   private deepest = 400
   /** Square metres that cannot be entered. */
@@ -841,6 +878,9 @@ export class GameMap {
   private decorated?: Thing[]
   /** Where decorations stand in the way, by square metres. */
   private readonly stoods = new Map<number, [kind: string, box: Ground][]>()
+
+  /** Water does not move, so that neighbouring pieces of one picture fit, see `standing`. */
+  still = false
 
   constructor(
     world: World,
@@ -1014,9 +1054,14 @@ export class GameMap {
             )
           // A square metre on both sides would close a narrow bridge.
           if (
-            ['handrail', 'pipe_rail', 'parapet', 'culvert', 'pencils'].includes(
-              kind,
-            ) ||
+            [
+              'handrail',
+              'pipe_rail',
+              'station_fence',
+              'parapet',
+              'culvert',
+              'pencils',
+            ].includes(kind) ||
             kind in FENCES
           )
             this.addRail([x, y, x + dx, y + dy])
@@ -1065,8 +1110,11 @@ export class GameMap {
         DECORATIONS[o.t[0]]?.turns ||
         FLOWING.has(o.t[0]) ||
         FLASHING.has(o.t[0]))
-    )
-      this.changing.push(o)
+    ) {
+      const there = this.changing.get(last)
+      if (there) there.push(o)
+      else this.changing.set(last, [o])
+    }
   }
   /** In the first winter it is worked out what the village puts up. */
   private putUp() {
@@ -1110,6 +1158,7 @@ export class GameMap {
     this.posters = this.postersDue = undefined
     this.sprites = new Map()
     this.small = new Map()
+    this.renew()
   }
 
   /** Are the windows of the houses lit? */
@@ -1147,6 +1196,7 @@ export class GameMap {
     if (switched) {
       this.sprites = new Map()
       this.small = new Map()
+      this.renew()
     }
     if (switched || !lit) return []
     const changed: number[] = []
@@ -1553,6 +1603,15 @@ export class GameMap {
       )
     const rails = this.near(this.world.rails, ox, oy, span, span, 30),
       main = this.near(this.world.mainRoads, ox, oy, span, span, 60),
+      three = this.near(this.world.threeLanes ?? [], ox, oy, span, span, 60),
+      mouths = this.tunnels.flatMap((t) =>
+        t.box.left < ox + span &&
+        t.box.right > ox &&
+        t.box.top < oy + span &&
+        t.box.bottom > oy
+          ? [t]
+          : [],
+      ),
       through = this.near(this.world.throughRoads, ox, oy, span, span, 60),
       edged = this.near(this.world.edged ?? [], ox, oy, span, span, 60),
       tarred = (this.world.tarred ?? [])
@@ -1606,7 +1665,10 @@ export class GameMap {
             Math.abs(z[1] * M - oy - span / 2) < span / 2 + m,
         ),
       zebras = close(this.world.zebras, 80),
-      lights = close(this.world.lights, 80),
+      lights = close(this.world.lights, 80).map(
+        ([a, b, u, v, wide]) =>
+          [a, b, u, v, wide, this.allOneWay(a * M, b * M)] as const,
+      ),
       drains = close(this.world.drains, 8),
       fields = this.world.pitches.filter(
         (f) =>
@@ -1711,7 +1773,8 @@ export class GameMap {
           : null,
       grown = rgb('#3f8a35'),
       petals = list(S.fl ?? ['#a583dc', '#e0701c', '#c85a78', '#ffc020']),
-      soil = list(['#604833', '#7a5f44', '#47341f'])
+      soil = list(['#604833', '#7a5f44', '#47341f']),
+      ivy = list(['#1f4a2c', '#2b5f35', '#3a7a40', '#5a9a4c'])
     for (let j = 0; j < N; j += gap)
       for (let i = 0; i < N; i += gap) {
         const x = ox + i / 2,
@@ -1723,6 +1786,7 @@ export class GameMap {
           fy = (j / 2 + TOP) / cell
         let k = null,
           light = 1,
+          dusk = 1,
           high = 0,
           swept = false
         I = (fy | 0) * NX + (fx | 0)
@@ -1767,10 +1831,24 @@ export class GameMap {
           else if (w < 3 && rd < 13)
             k = d < 10 ? rgb(h < 0.2 ? '#4a4038' : '#5b5048') : rgb('#76806a')
         }
+        // Ivy grows above both ends of a tunnel.
+        if (!k)
+          for (const t of mouths) {
+            const at = t.at(x, y)
+            if (!at || Math.abs(at.off) > t.half + 4) continue
+            const far = Math.min(at.along, t.long - at.along)
+            if (far < 0 || far > t.lid) continue
+            const leaf = hash(X >> 2, (Y + ((X >> 2) % 2) * 2) >> 2, 88),
+              vein = (X + Y) % 4 === 0
+            k = win
+              ? G[leaf < 0.3 ? 2 : vein ? 0 : 1]
+              : ivy[leaf < 0.2 ? 0 : leaf > 0.85 ? 3 : vein ? 1 : 2]
+          }
         if (!k && r < 0) {
           const [md, mt] = main.length ? GameMap.along(main, x, y) : [99, 0],
             [td, tt] = through.length ? GameMap.along(through, x, y) : [99, 0],
-            big = md < 48,
+            [hd, ht] = three.length ? GameMap.along(three, x, y) : [99, 0],
+            big = md < 48 || hd < 48,
             sides =
               !big && edged.length > 0 && GameMap.along(edged, x, y)[0] < 44
           // Asphalt with its grit, and a gutter of small stones along the kerb.
@@ -1786,25 +1864,40 @@ export class GameMap {
                   ? gutter[1]
                   : gutter[0]
           } else if (r > -1) k = as[3]
-          if ((big || sides) && r > -6 && r < -4.7 && h > 0.04) k = as[2]
+          // A third lane ends with its line, or that would go around the corner.
+          const beside = sides || md < 48 || hd < 42
+          if (beside && r > -6 && r < -4.7 && h > 0.04) k = as[2]
           if (
             (md < 1 || (td < 0.75 && !big && !sides)) &&
             (big ? mt : tt) % (big ? 72 : 48) < (big ? 40 : 24) &&
             h > 0.06
           )
             k = as[2]
-          for (const [a, b, u, v, wide] of zebras) {
+          // Two lines part three lanes.
+          if (Math.abs(hd - THIRD) < 1 && ht % 72 < 40 && h > 0.06) k = as[2]
+          for (const [a, b, u, v, wide, ford] of zebras) {
             const m = (x - a * M) * u + (y - b * M) * v,
               n = (y - b * M) * u - (x - a * M) * v
-            if (Math.abs(m) < 14 && Math.abs(n) < (wide * M) / 2 - 2)
+            // At traffic lights two broken lines show where to walk.
+            if (ford) {
+              if (Math.abs(m) >= 15 || Math.abs(n) >= (wide * M) / 2 - 1)
+                continue
+              const line = Math.abs(m) > 13 && ((n % 8) + 8) % 8 < 4
+              k = line && h > 0.05 ? as[2] : as[h < 0.1 ? 1 : 0]
+            } else if (Math.abs(m) < 14 && Math.abs(n) < (wide * M) / 2 - 2)
               k = ((n % 8) + 8) % 8 < 4 && h > 0.05 ? as[2] : as[0]
           }
           if (marked(x, y) && h > 0.06) k = as[2]
           // A line on the right-hand lane, where the traffic waits.
-          for (const [a, b, u, v, wide] of lights) {
+          for (const [a, b, u, v, wide, all] of lights) {
             const m = (x - a * M) * u + (y - b * M) * v,
               n = (y - b * M) * u - (x - a * M) * v
-            if (Math.abs(m) < 2 && n > 2 && n < (wide * M) / 2 - 3) k = as[2]
+            if (
+              Math.abs(m) < 2 &&
+              n > (all ? 3 - (wide * M) / 2 : 2) &&
+              n < (wide * M) / 2 - 3
+            )
+              k = as[2]
           }
           for (const [a, b, u, v] of drains) {
             const m = (x - a * M) * u + (y - b * M) * v,
@@ -1816,6 +1909,14 @@ export class GameMap {
                   : Math.floor(m * 2 + 60) % 3
                     ? [38, 38, 44]
                     : [116, 116, 124]
+          }
+          // It gets darker on the way into a tunnel.
+          for (const t of mouths) {
+            const at = t.at(x, y)
+            if (!at || Math.abs(at.off) > t.half + 2) continue
+            const far = at.along < 0 ? -at.along : at.along - t.long
+            if (far > -2 && far < SHADE)
+              dusk *= 0.16 + 0.84 * Math.max(0, far / SHADE) ** 0.7
           }
           // What else lies on the street in winter is in streetsnow.ts.
           if (win && r > -5 && noise(x, y, 16, 51) > 0.45 + Math.abs(r) / 12)
@@ -2211,6 +2312,7 @@ export class GameMap {
         const o = ((j / gap) * n + i / gap) * 4,
           pale = Math.max(0, Math.min(1, high / 45))
         // Shade is a little blue.
+        light *= dusk
         D[o] = k[0] * light * (1 + pale * 0.16)
         D[o + 1] = k[1] * light * (1 + pale * 0.03)
         D[o + 2] = k[2] * (light < 1 ? light * 0.7 + 0.3 : light)
@@ -2450,6 +2552,7 @@ export class GameMap {
             'street_lamp',
             'waste_basket',
             'delineator',
+            'bollard',
             'hydrant_sign',
             'street_sign',
             'direction_sign',
@@ -2464,6 +2567,7 @@ export class GameMap {
             ...Object.keys(SIGNS),
             ...fineSigns,
             ...Object.keys(STATION),
+            ...Object.keys(STATION_THINGS),
             'station_sign',
             'platform_roof',
           ].includes(o.t[0])
@@ -2896,9 +3000,8 @@ export class GameMap {
     const key = Math.floor(y / M) * this.W + Math.floor(x / M)
     return this.solids.has(key) || this.tabled(x, y) || this.atPost(x, y)
   }
-  /** Tells for places in a part of the map whether they are on the railway. */
-  /** Is this place on the railway? For single places, quicker than `railsNear`. */
-  onRails(x: number, y: number): boolean {
+  /** The pieces of the railway that are less than 30 units away from a place, and some more. */
+  private railsAt(x: number, y: number): number[][] | undefined {
     if (!this.railSquares) {
       this.railSquares = new Map()
       const m = 30
@@ -2924,12 +3027,16 @@ export class GameMap {
           }
       }
     }
-    const segs = this.railSquares.get(
+    return this.railSquares.get(
       Math.floor(y / RAILS) * 1e4 + Math.floor(x / RAILS),
     )
-    return !!segs && GameMap.along(segs, x, y)[0] < 26
   }
   private railSquares: Map<number, number[][]> | null = null
+  /** Is this place on the railway? For single places, quicker than `railsNear`. */
+  onRails(x: number, y: number): boolean {
+    return this.railsFrom(x, y) < 26
+  }
+  /** Tells for places in a part of the map whether they are on the railway. */
   railsNear(x: number, y: number, w: number, h: number) {
     const rails = this.near(this.world.rails, x, y, w, h, 30)
     return (px: number, py: number) =>
@@ -2938,21 +3045,29 @@ export class GameMap {
 
   /** How far the nearest track of the railway is; beyond about 30 units just far. */
   railsFrom(x: number, y: number) {
-    const rails = this.near(this.world.rails, x, y, 1, 1, 30)
-    return rails.length ? GameMap.along(rails, x, y)[0] : Infinity
+    const rails = this.railsAt(x, y)
+    return rails ? GameMap.along(rails, x, y)[0] : Infinity
   }
 
   /** Is there a house nearby? Only there someone puts lights on a fir. */
   private inGarden(x: number, y: number) {
-    return this.world.buildings.some(
-      (b) =>
-        b.form === 'haus' &&
-        x > b.x - 9 &&
-        x < b.x + b.w + 9 &&
-        y > b.y - 6 &&
-        y < b.y + b.h + 9,
-    )
+    const key = y * 1e5 + x
+    let known = this.gardened.get(key)
+    if (known === undefined)
+      this.gardened.set(
+        key,
+        (known = this.world.buildings.some(
+          (b) =>
+            b.form === 'haus' &&
+            x > b.x - 9 &&
+            x < b.x + b.w + 9 &&
+            y > b.y - 6 &&
+            y < b.y + b.h + 9,
+        )),
+      )
+    return known
   }
+  private readonly gardened = new Map<number, boolean>()
   /** The lights in this part of the map; those of the windows only up close. */
   lamps(x: number, y: number, w: number, h: number, windows = false): Lamp[] {
     const out: Lamp[] = []
@@ -3209,6 +3324,7 @@ export class GameMap {
   }
   /** Its picture is not needed here any more. */
   forget(i: number) {
+    this.renew()
     this.sprites.delete(this.nameOf(i))
   }
   /** Asks for the large buildings near a part of the map before they are seen. */
@@ -3331,6 +3447,7 @@ export class GameMap {
     )
       return false
     this.walls = walls
+    this.renew()
     return true
   }
   /** The full picture of a tree, also when the map is seen from further away. */
@@ -3491,7 +3608,9 @@ export class GameMap {
     if (kind === 'spring') {
       // From afar one does not see the water move.
       const beat =
-          this.coarse > 1 ? 0 : Math.floor(performance.now() / BEAT) % BEATS,
+          this.coarse > 1 || this.still
+            ? 0
+            : Math.floor(performance.now() / BEAT) % BEATS,
         away = this.brookFrom(x * M, y * M - UP)
       return this.sprite(`spring${away},${beat}`, () =>
         spring(this.season, away, beat),
@@ -3499,7 +3618,9 @@ export class GameMap {
     }
     if (kind === 'plaza_fountain') {
       const beat =
-        this.coarse > 1 ? 0 : Math.floor(performance.now() / FLOW) % FLOWS
+        this.coarse > 1 || this.still
+          ? 0
+          : Math.floor(performance.now() / FLOW) % FLOWS
       return this.sprite(kind + beat, () => fountain(this.season, beat))
     }
     if (YARD[kind]) return this.sprite(kind, () => YARD[kind].draw(this.season))
@@ -3609,8 +3730,8 @@ export class GameMap {
   private stands(cx: number, cy: number, w: number, h: number): Item[] {
     const list: Item[] = []
     for (const o of this.between(cy - 10, cy + h + this.deepest)) {
-      const [x0, x1] = extent(o)
-      if (x1 < cx || x0 > cx + w || topOf(o) > cy + h) continue
+      const { x0, x1, top } = frameOf(o)
+      if (x1 < cx || x0 > cx + w || top > cy + h) continue
       list.push(this.item(o))
     }
     return list
@@ -3633,11 +3754,11 @@ export class GameMap {
       for (let r = row; r <= row + 1; r++)
         for (let c = Math.floor(x / CELL); c <= Math.floor((x + w) / CELL); c++)
           for (const o of this.cells.get(r * 1000 + c) ?? []) {
-            if (o.base <= base || topOf(o) > y + h) continue
-            const [x0, x1] = extent(o)
-            if (x1 < x || x0 > x + w || !this.shows(o)) continue
+            if (o.base <= base) continue
+            const { x0, x1, top: high } = frameOf(o)
+            if (high > y + h || x1 < x || x0 > x + w || !this.shows(o)) continue
             let item = seen.get(o)
-            if (!item) seen.set(o, (item = this.item(o)))
+            if (!item) seen.set(o, (item = this.kept(o)))
             if (item.late) {
               found.set(o, item)
               continue
@@ -3665,6 +3786,33 @@ export class GameMap {
     this.coarse = 1
     return [...found.values()]
   }
+  /**
+   * The same as `item`, remembered for a moment: for what stands in front of those who
+   * move it is asked ten times a second in the furthest view.
+   */
+  private kept(o: Placed): Item {
+    const { items, coarse } = this,
+      now = performance.now(),
+      known = items.get(o)
+    // The caller notes in it what is hidden.
+    if (known && known.coarse === coarse && known.until > now)
+      return { ...known.item }
+    const item = this.item(o)
+    if (item.late || item.changes) return item
+    if (items.size > MANY) items.clear()
+    // Not all of them in the same frame again.
+    const until = now + KEPT * (1 + hash(o.base, now, 5))
+    items.set(o, { item, coarse, until })
+    return { ...item }
+  }
+  private readonly items = new Map<
+    Placed,
+    { item: Item; coarse: number; until: number }
+  >()
+  /** Something looks different from now on. */
+  private renew() {
+    this.items.clear()
+  }
   /** What changes its picture in this part of the map, such as traffic lights. */
   lively(
     cx: number,
@@ -3676,19 +3824,18 @@ export class GameMap {
   ): Item[] {
     this.coarse = coarse
     this.until = until
-    const list = this.changing
-      .filter((o) => {
-        const [x0, x1] = extent(o)
-        return (
-          x1 > cx &&
-          x0 < cx + w &&
-          o.base > cy &&
-          topOf(o) < cy + h &&
-          this.shows(o) &&
-          this.changes(o)
-        )
-      })
-      .map((o) => this.item(o))
+    const list: Item[] = []
+    for (
+      let row = Math.floor(cy / CELL);
+      row <= Math.floor((cy + h + HIGHEST) / CELL);
+      row++
+    )
+      for (const o of this.changing.get(row) ?? []) {
+        if (o.base <= cy) continue
+        const { x0, x1, top } = frameOf(o)
+        if (x1 > cx && x0 < cx + w && top < cy + h)
+          if (this.shows(o) && this.changes(o)) list.push(this.item(o))
+      }
     this.coarse = 1
     return list
   }
@@ -3793,6 +3940,7 @@ export class GameMap {
   setStages(stages: ReadonlyMap<string, Stage>): [x: number, y: number][] {
     const before = this.stages
     this.stages = stages
+    this.renew()
     return [...new Set([...before.keys(), ...stages.keys()])]
       .filter((place) => before.get(place) !== stages.get(place))
       .map((place) => {
@@ -3917,6 +4065,15 @@ export class GameMap {
   readonly forSwimmers: GameMap = Object.create(this, {
     blocked: { value: (x: number, y: number) => this.blocked(x, y, true) },
   }) as GameMap
+  /** Do all lanes of the street here lead the same way? */
+  private allOneWay(x: number, y: number) {
+    const lines = this.near(this.world.oneWays ?? [], x, y, 0, 0, M)
+    return lines.length > 0 && GameMap.along(lines, x, y)[0] < M
+  }
+  /** The streets that lead below the ground. */
+  get tunnels(): Tunnel[] {
+    return tunnelsOf(this.world)
+  }
   /** Is there the water of a lake, frozen or not, and no jetty over it? */
   private lake(x: number, y: number) {
     return (

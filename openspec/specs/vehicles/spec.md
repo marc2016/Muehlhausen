@@ -768,6 +768,20 @@ A police car and a police bus SHALL stand at the police station of Unna, and two
 - **WHEN** a player comes to the ambulance station
 - **THEN** two ambulances and the doctor's car stand in front of its gates and can be driven away
 
+### Requirement: Driving through a tunnel
+
+The player SHALL be able to drive through the tunnel with everything that is heavier than a bicycle. Meanwhile they SHALL see its street, its walls, its lamps and the other vehicles in it, while the town above goes dark, and the display SHALL name the tunnel. They SHALL NOT get out there. On foot, on a bicycle and the like they SHALL stay on the square above.
+
+#### Scenario: Drive in
+
+- **WHEN** the player drives a car down the ramp into the tunnel
+- **THEN** the tunnel appears around the car, and the town comes back as soon as the car is out at the other end
+
+#### Scenario: Try to get out
+
+- **WHEN** the player brakes in the tunnel and wants to get out
+- **THEN** they stay in the car
+
 ### Requirement: Vehicles look flat and turn softly
 
 All vehicles SHALL be drawn in flat colours and hardly from above, as the people and houses are, and SHALL still be shown in 32 directions. This SHALL go for the vehicles of players, traffic, post, winter service and motorway. Trains SHALL be seen from above as their tracks are. A vehicle that points up or down the screen SHALL be drawn with its front where it is on the map, and what it pulls, carries or is pulled by SHALL be drawn close to it.
@@ -795,3 +809,12 @@ A vehicle that stands around SHALL stop the player, on foot and at the wheel, on
 
 - **WHEN** a lorry stands pointing down the screen and the player walks by above its picture
 - **THEN** nothing invisible stops them
+
+### Requirement: Parked vehicles can drive off
+
+No vehicle SHALL be parked where a lamp, a tree or anything else stands under it.
+
+#### Scenario: Drive off with the hitched semi-trailer
+
+- **WHEN** the player gets into the tractor unit that has its trailer at the start of the game and drives ahead
+- **THEN** it drives off, and the trailer follows

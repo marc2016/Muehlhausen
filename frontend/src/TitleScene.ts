@@ -11,6 +11,7 @@ import { mustAsk, openGate } from './account/gate'
 import { isReminded, session, whoPlays } from './account/account'
 import { openBuilder } from './avatar/builder'
 import { dress } from './avatar/own'
+import { onTrial } from './debug/trial'
 import { fetchServerInfo, serverStatusText } from './server'
 import { pixelRatio, safeArea } from './screen'
 import { sound } from './sound/sound'
@@ -156,6 +157,8 @@ export class TitleScene extends Scene {
       }
     }
     this.input.on('pointerup', play)
+    // Nobody has to tap while the game measures itself.
+    if (onTrial()) void play()
     // Sent back from the game: the form says why.
     if (isReminded())
       void player.then((state) => {

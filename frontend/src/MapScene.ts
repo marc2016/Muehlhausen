@@ -29,6 +29,7 @@ import {
 } from './controls'
 import { meter } from './debug/meter'
 import { createDebug, type Debug } from './debug/panel'
+import { goOnTrial, trialPart } from './debug/trial'
 import { type Camp, POSES } from './camp/camp'
 import { isBeer, span, unfit } from './brew/beer'
 import { Brewing } from './brew/brewing'
@@ -188,6 +189,7 @@ import {
 } from './map/rain'
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
+import type { Steps } from './map/scout'
 import { Service, SWEEPING } from './map/service'
 import { type Brush as Pen, Snow } from './map/snow'
 import { Stamina } from './map/stamina'
@@ -195,7 +197,10 @@ import { Ground, groundAt, Prints } from './map/prints'
 import { PrintsView } from './map/printsview'
 import { Fallen, StreetSnow } from './map/streetsnow'
 import { type Shared, TextureStore } from './map/textures'
+import { StationLife } from './map/stationLife'
 import { type Departure, type Seat, Trains } from './map/trains'
+import { tunnelled } from './map/tunnel'
+import { TunnelView } from './map/tunnelview'
 import { Highway } from './vehicles/highway'
 import { isBelow, LIFTED, type Underpass } from './map/underpass'
 import { Undergrowth } from './map/undergrowth'
@@ -261,7 +266,7 @@ import { bottleTasks, Chores, partyTasks } from './todo/chores'
 import { Todo } from './todo/todo'
 import type { Drive } from './vehicles/drive'
 import { controlsOf, COUPLING, verbFor } from './vehicles/buttons'
-import { Fleet, isWalked } from './vehicles/fleet'
+import { Fleet, heavy, isWalked } from './vehicles/fleet'
 import { ChristmasEve } from './christmas/eve'
 import { presentSpots, sleighPlace } from './christmas/places'
 import type { Vehicle } from './vehicles/parked'
@@ -384,6 +389,8 @@ const SPECK = 24
 const SNACK = 30
 /** After so many milliseconds the village appears even if it is not drawn yet. */
 const PATIENCE = 2000
+/** Milliseconds of each picture after that for what was left for later, more where they take long. */
+const SETTLING = 4
 /** For so many milliseconds no more lights go on or off in the windows. */
 const LIGHTS_REST = 5000
 
@@ -411,6 +418,7 @@ export class MapScene extends Scene {
   private store!: TextureStore
   private fleet!: Fleet
   private trains!: Trains
+  private stationLife!: StationLife
   private highway!: Highway
   /** Who drives above the player and is seen through. */
   private faded: object[] = []
@@ -421,6 +429,7 @@ export class MapScene extends Scene {
   private gates!: Gates
   private fireGate!: FireGate
   private traffic!: Traffic
+  private tunnel!: TunnelView
   private buses!: Buses
   private post!: Post
   private crafts!: Crafts
@@ -502,6 +511,10 @@ export class MapScene extends Scene {
   private coordinates?: Coordinates
   /** An admin looks around, away from the character. */
   private look?: LookAround
+  /** What is still to be made once the village is seen. */
+  private later?: Steps<void>
+  /** Ends a measurement of the game. */
+  private stopTrial = () => {}
   private painter!: Painter
   /** The pieces of the ground and, in a wide view, of what stands on it. */
   private readonly laid = new Map<string, Laid>()
@@ -950,8 +963,11 @@ export class MapScene extends Scene {
     )
     this.fleet = new Fleet(this, this.store, this.map, world)
     this.guide = new Guide(
-      Object.values(world.streets).flat(),
-      world.mainRoads,
+      [
+        ...Object.values(world.streets).flat(),
+        ...(world.tunnels ?? []).map(({ line }) => line),
+      ],
+      [...world.mainRoads, ...(world.threeLanes ?? [])],
       M,
     )
     this.fleet.cleared = (x, y) =>
@@ -1007,7 +1023,13 @@ export class MapScene extends Scene {
     this.flow = this.add.graphics().setDepth(1.5e6)
     this.seeds = this.add.graphics().setDepth(-0.3)
     this.map.setNight(this.moment.night > 0.5, this.gloom > 0.5, this.lightsAt)
-    this.life = new Life(this.map, this.fleet, Math.random, this.play.doors)
+    this.life = new Life(
+      this.map,
+      this.fleet,
+      Math.random,
+      this.play.doors,
+      true,
+    )
     this.life.day = this.today()
     this.turnPosters()
     this.football = this.playFootball()
@@ -1058,6 +1080,11 @@ export class MapScene extends Scene {
       harvest: this.harvest,
     })
     this.trains = new Trains(this.map)
+    this.stationLife = new StationLife(
+      this.map,
+      this.trains,
+      () => this.moment.season,
+    )
     this.highway = new Highway(this.map, (time) => {
       const hour = this.clock.at(time * 1000).getUTCHours()
       return hour < 5 || hour > 22 ? 0.35 : hour < 6 || hour > 20 ? 0.65 : 1
@@ -1167,8 +1194,9 @@ export class MapScene extends Scene {
       this.fleet.parkedAtFirst(),
       Math.random,
       this.life.air,
+      true,
     )
-    this.post.deliveries.push(...this.garbage.trucks)
+    this.later = this.settleIn()
     let warned = -Infinity
     this.gullies = new Gullies(this.map, this.sweepers, this.fleet.vehicles, {
       freed: () => this.play.game.gullies?.last ?? [],
@@ -1191,6 +1219,7 @@ export class MapScene extends Scene {
     sound.play(() => this.clock.moment())
     // Above everything on the ground: the night and the lights in it.
     this.dark = new Darkness(this, 2e6)
+    this.tunnel = new TunnelView(this, this.store, this.map.tunnels)
     this.flakes = this.add.graphics().setDepth(2e6 + 0.5)
     this.showered = ''
     this.showers = this.rain.layers.map((_, i) => {
@@ -1367,6 +1396,7 @@ export class MapScene extends Scene {
     this.knowCamps()
     this.knowTrees()
     this.showBridges()
+    this.goOnSettling(delta)
     this.settle()
     this.camping.update(Math.min(0.1, delta / 1000))
     this.brewing.update(Math.min(0.1, delta / 1000))
@@ -1435,6 +1465,7 @@ export class MapScene extends Scene {
       !this.play.ordering &&
       !this.atCocoaHut &&
       !this.atSports &&
+      !this.atTunnelKiosk &&
       !this.atPizzeria &&
       !this.atFeast &&
       !this.atMarket
@@ -1534,6 +1565,14 @@ export class MapScene extends Scene {
     this.workFields(time, Math.min(0.1, delta / 1000))
     this.caps.update(this.fleet.all)
     this.fleet.draw(this.view, this.coarse, this.hidden !== undefined)
+    this.tunnel.update(
+      this.view,
+      this.spot,
+      this.fleet.down && !this.look,
+      !!this.fleet.ridden,
+      this.coarse,
+      Math.min(0.1, delta / 1000),
+    )
     // The pictures of the cars are drawn here when a train first comes into view.
     const trains = this.trains.view(this.view),
       service = this.crews.flatMap((crew) =>
@@ -1553,6 +1592,7 @@ export class MapScene extends Scene {
         ...this.clearing.view(this.fleet.snowy),
         ...this.revellers.items(),
         ...this.party.items(this.view),
+        ...this.stationLife.items(this.view, this.life.day.hour),
         ...this.post.view(this.view),
         // From further away they are too small to be told apart.
         ...(this.coarse < WIDE ? this.garbage.view(this.view) : []),
@@ -1595,7 +1635,13 @@ export class MapScene extends Scene {
     this.drawSanta(delta)
     meter.mark('Tiere und Passanten')
     this.drawGround(delta)
-    this.streets?.draw(this.view, this.coarse, this.fallen, time)
+    this.streets?.draw(
+      this.view,
+      this.coarse,
+      this.fallen,
+      time,
+      this.hidden !== undefined,
+    )
     this.drawPrints(time, Math.min(0.1, delta / 1000))
     this.drawCleared(time)
     meter.mark('Boden')
@@ -1800,6 +1846,7 @@ export class MapScene extends Scene {
       ...this.celebrants(seconds),
       ...this.pupils(seconds),
       ...this.feasting(seconds),
+      ...this.runStation(seconds),
     ]
     traffic.update(
       seconds,
@@ -2278,7 +2325,11 @@ export class MapScene extends Scene {
       },
     )
     this.garbage.update(this.clock.real() / 1000, now.getUTCHours(), this.view)
-    life.traffic = [...post.out, ...this.traffic.pushing, ...fleet.sliding]
+    life.traffic = [
+      ...post.out,
+      ...this.traffic.pushing,
+      ...fleet.sliding,
+    ].filter((v) => !heavy(v) || !tunnelled(this.map.tunnels, v.x, v.y))
   }
 
   /** Whoever greets a chimney sweep has luck for the rest of the day. */
@@ -2371,6 +2422,28 @@ export class MapScene extends Scene {
     return party.people
   }
 
+  /** Who travels by train from Unna, and what is announced there. */
+  private runStation(seconds: number) {
+    const { stationLife, man } = this
+    stationLife.update(
+      seconds,
+      this.view,
+      man,
+      this.life.day.share,
+      this.coarse,
+    )
+    for (const { effect, speech, x, y } of stationLife.heard) {
+      const far = Math.hypot(x - man.x, y - man.y),
+        volume = Math.max(0, 1 - far / 560)
+      if (effect) {
+        sound.prepare()
+        sound.effect(effect, 0.9 * volume, (x - man.x) / 560)
+      }
+      if (speech) sound.speak(speech, volume)
+    }
+    return stationLife.out
+  }
+
   /** Who clears the pavement now; the player hears those close by. */
   private neighbours() {
     const { residents, man } = this
@@ -2437,10 +2510,10 @@ export class MapScene extends Scene {
       x < view.x + view.w + AROUND &&
       y < view.y + view.h + AROUND
     for (const v of fleet.all) {
-      if (!near(v) || v.high || fleet.carried(v)) continue
+      if (!near(v) || v.high || fleet.carried(v) || fleet.sunk(v)) continue
       if (v === fleet.driven && fleet.jumping) continue
       const tyres = tyresOf(v.kind, KINDS[v.kind])
-      if (tyres) prints.roll(v, v, tyres)
+      if (tyres) prints.roll(v, v, tyres, ...fleet.seenAs(v))
     }
     for (const d of this.post.out)
       if (near(d)) {
@@ -2501,7 +2574,18 @@ export class MapScene extends Scene {
       }),
       timePart(this.clock, () => (this.nextLook = 0)),
       this.debug.part,
+      trialPart,
     ])
+    this.stopTrial = goOnTrial(this.game, {
+      loading: () => this.hidden !== undefined,
+      rise: () => this.beginLook(),
+      look: (x, y, wide) => {
+        if (this.look) Object.assign(this.look, { x: x * M, y: y * M })
+        const step = wide ? this.steps.length - 1 : 0
+        if (this.step !== step) this.zoom(step - this.step)
+      },
+      memory: () => this.running(),
+    })
   }
 
   /** A tap on the village shows an admin the coordinates there. */
@@ -2826,6 +2910,7 @@ export class MapScene extends Scene {
     }
     lamps.push(...this.fireworks.lamps(), ...this.eve.lamps(view))
     lamps.push(...this.revellers.lamps(), ...this.party.lamps())
+    lamps.push(...this.stationLife.lamps())
     // From far away the lanterns beside them are enough.
     if (this.coarse <= 2)
       for (const who of this.revellers.out)
@@ -3150,7 +3235,7 @@ export class MapScene extends Scene {
         driven.kind !== 'sled',
       feel = aid ? this.guide : undefined
     // The street leads whoever steers roughly along it.
-    if (aid && (x || y) && fleet.road(driven.x, driven.y))
+    if (aid && (x || y) && (fleet.down || fleet.road(driven.x, driven.y)))
       [x, y] = this.guide.along(driven.x, driven.y, x, y)
     if (steers) fleet.drive(steers.x, steers.y, seconds)
     else steer(fleet, this.keys, x, y, seconds, feel)
@@ -3168,7 +3253,7 @@ export class MapScene extends Scene {
     const { fleet, man } = this,
       swam = this.swimming,
       // A horse does not go into the water.
-      ground = this.horses.leading ? fleet : fleet.afoot
+      ground = this.horses.leading ? fleet.sorted() : fleet.stepping()
     walk(ground, man, x, y, seconds, swam ? pace * SLOW : pace)
     if (this.swimming === swam) return
     if (!swam) {
@@ -3421,6 +3506,12 @@ export class MapScene extends Scene {
         label: sports === 'tickets' ? 'Karte kaufen' : 'Kaufen',
         button: free(),
         run: () => this.play.browse(this.play.browsing ? null : sports),
+      })
+    if (this.atTunnelKiosk && free() !== 'B')
+      list.push({
+        label: 'Kaufen',
+        button: free(),
+        run: () => this.play.browse(this.play.browsing ? null : 'tunnel'),
       })
     const stall = this.atFeast
     if (stall && free() !== 'B')
@@ -3978,6 +4069,8 @@ export class MapScene extends Scene {
       this.play.say(
         'Hier ist kein Land. Fahr ans Ufer oder an den Steg, um auszusteigen.',
       )
+    else if (this.fleet.down)
+      this.play.say('Im Tunnel kannst du nicht aussteigen. Fahr erst hinaus.')
     else if (this.fleet.chauffeured) this.chauffeurs.getOut()
     else this.fleet.stop()
   }
@@ -4407,6 +4500,11 @@ export class MapScene extends Scene {
   /** Does the player stand at the counter of the hut that sells hot cocoa? */
   private get atCocoaHut() {
     return this.before(this.map.cocoaHut, 2.6)
+  }
+
+  /** Does the player stand at the kiosk below the station of Unna? */
+  private get atTunnelKiosk() {
+    return this.before(this.stationLife.counter, 2.2)
   }
 
   /** The shelf at which the player stands on the sports ground. */
@@ -5562,8 +5660,17 @@ export class MapScene extends Scene {
       }))
   }
 
+  /** The name of the tunnel at this place, while the player is in it. */
+  private below(x: number, y: number): string | undefined {
+    return this.fleet.down
+      ? this.map.tunnels.find((t) => t.covers(x, y))?.name
+      : undefined
+  }
+
   /** The place next to a point, or else its street. */
   private whereabouts(x: number, y: number) {
+    const tunnel = this.below(x, y)
+    if (tunnel) return tunnel
     let near = NEXT_TO,
       name = ''
     for (const place of this.allPlaces()) {
@@ -5897,6 +6004,22 @@ export class MapScene extends Scene {
     }
   }
 
+  /** What nobody misses in the first picture is made in the ones after it. */
+  private *settleIn(): Steps<void> {
+    yield* this.life.settle()
+    yield* this.garbage.settling
+    this.post.deliveries.push(...this.garbage.trucks)
+  }
+
+  /** Goes on with that for a little of each picture. */
+  private goOnSettling(delta: number) {
+    if (this.hidden !== undefined || !this.later) return
+    const until =
+      performance.now() + Math.max(SETTLING, Math.min(20, delta / 4))
+    do if (this.later.next().done) this.later = undefined
+    while (this.later && performance.now() < until)
+  }
+
   /** The ground around the player is there. */
   private reveal() {
     this.hidden = undefined
@@ -6016,7 +6139,8 @@ export class MapScene extends Scene {
       this.decks.delete(id)
     }
     this.hud!.place(
-      map.called(this.spot.x, this.spot.y),
+      this.below(this.spot.x, this.spot.y) ??
+        map.called(this.spot.x, this.spot.y),
       map.height(this.spot.x, this.spot.y),
     )
   }
@@ -6284,6 +6408,7 @@ export class MapScene extends Scene {
       this.coordinates.remove()
       this.coordinates = undefined
     }
+    this.stopTrial()
     this.look?.remove()
     this.look = undefined
     this.dark.remove()

@@ -73,7 +73,13 @@ async function work() {
         if (x >= map.right || y >= map.H) continue
         for (const layer of ['ground', 'standing'] as const)
           g.drawImage(
-            await paint({ layer, u: x / span, v: y / span, coarse }),
+            await paint({
+              layer,
+              u: x / span,
+              v: y / span,
+              coarse,
+              still: true,
+            }),
             i * span * FAR.fine,
             j * span * FAR.fine,
           )

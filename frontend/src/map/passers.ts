@@ -3,7 +3,7 @@ import { withBag } from './bag'
 import { childDressed } from './children'
 import { type Car, Creature } from './creatures'
 import { open } from './closures'
-import { footway, sides, type Spot } from './footway'
+import { footway, search, sides, type Spot } from './footway'
 import { type Air, FAIR, greeting, hourOf } from './greetings'
 import type { LeashedDog } from './leash'
 import { type GameMap, M, type Point } from './map'
@@ -11,6 +11,7 @@ import type { Outing, Place, Ways } from './outings'
 import { type Side, SPEED, type Walker, walk } from './player'
 import { pose } from './poses'
 import type { Activity } from './routine'
+import { Scout } from './scout'
 import { sheltered, type Umbrella, UMBRELLAS } from './umbrella'
 import { dressed } from './wardrobe'
 
@@ -110,6 +111,8 @@ export interface Corner {
   /** People go here: there is a house nearby and it is not at the rim of the map. */
   lively: boolean
   next: Corner[]
+  /** The same through a tunnel, for cars only. */
+  below?: Corner[]
 }
 
 /** So near to a house, in metres, people are on the street. */
@@ -172,6 +175,13 @@ export function joined(map: GameMap, more: Point[][] = []): Corner[] {
         a.next.push(b)
         b.next.push(a)
       }
+  // Only cars use the ways below the ground.
+  for (const { line } of map.world.tunnels ?? [])
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]].map(corner)
+      ;(a.below ??= []).push(b)
+      ;(b.below ??= []).push(a)
+    }
   return [...net.values()]
 }
 
@@ -180,6 +190,8 @@ const AHEAD = 20 * M
 
 /** Whoever has something to do looks harder for the way there. */
 const SEARCH = 14000
+/** The middle of the street is so close that a longer search would find none either. */
+const CLOSE = 1000
 
 /** The number of a child in `CHILDREN`. */
 export interface Kid {
@@ -210,8 +222,10 @@ export class Passer extends Creature {
   /** Seconds until this one greets again. */
   private shy = 0
   private readonly sky: Air
-  /** How many ways may still be looked for in this picture, by all together. */
-  private readonly looks: { left: number }
+  /** Looks for the ways of all together. */
+  private readonly scout: Scout
+  /** The search for a way that is not over yet, and how it was before it. */
+  private asked: { undo?: Partial<Passer> } | null = null
   /** How often no way was found from here. */
   private failed = 0
   /** Put on before leaving the house, so it stays on after the rain. */
@@ -250,7 +264,7 @@ export class Passer extends Creature {
     to: Corner,
     person: number | Look | Kid,
     air: Air = FAIR,
-    looks = { left: Infinity },
+    scout = new Scout(),
   ) {
     super(map, random, 0, 0)
     this.from = from
@@ -259,7 +273,7 @@ export class Passer extends Creature {
     this.kid = typeof person === 'object' && 'kid' in person ? person.kid : null
     this.uniform = typeof person === 'number' || 'kid' in person ? null : person
     this.sky = air
-    this.looks = looks
+    this.scout = scout
     // Dark clouds are a warning too.
     this.raincoat = (air.rain > 0 || air.grey > 0.4) && random() < 0.35
     this.umbrella =
@@ -277,8 +291,31 @@ export class Passer extends Creature {
 
   /** Can this one get to the street, or is it behind the fence of a garden? */
   free() {
-    this.looks.left--
-    return footway(this.map, this, [this.middle()]) !== null
+    this.scout.rest()
+    return footway(this.map, this, [this.middle()], CLOSE) !== null
+  }
+
+  /** Has a way looked for; until it is found, this one waits. */
+  private seek(
+    goals: Spot[],
+    tries: number | undefined,
+    found: (way: Spot[] | null) => void,
+    undo?: object,
+  ) {
+    const { x, y } = this,
+      asked = (this.asked = { undo })
+    this.scout.look(search(this.map, { x, y }, goals, tries), (way) => {
+      // Something else may have come up.
+      if (this.asked !== asked) return
+      this.asked = null
+      found(way)
+    })
+  }
+
+  /** The way that is looked for is no longer wanted. */
+  private forget() {
+    Object.assign(this, this.asked?.undo)
+    this.asked = null
   }
 
   /**
@@ -327,6 +364,7 @@ export class Passer extends Creature {
 
   /** Goes on with the outing from wherever this one is now. */
   private resume() {
+    this.forget()
     const place = this.outing && this.ways?.near(this)
     this.way = []
     this.stuck = this.failed = 0
@@ -345,14 +383,14 @@ export class Passer extends Creature {
     const stop = this.outing!.stops[0],
       { door, path } = stop.place
     if (door && this.distance(door) >= (this.entering ? 14 : 3)) {
-      this.looks.left--
       // If something stands on the usual way, the second time another one is found.
-      const known = this.entering || !path ? null : path,
-        way = footway(this.map, this, [known?.at(-1) ?? door])
-      if (!way) return this.giveUp()
-      if (known) way.push(...known.toReversed())
-      this.entering = true
-      this.way = [...way, { x: door.x, y: door.y }]
+      const known = this.entering || !path ? null : path
+      this.seek([known?.at(-1) ?? door], undefined, (way) => {
+        if (!way) return this.giveUp()
+        if (known) way.push(...known.toReversed())
+        this.entering = true
+        this.way = [...way, { x: door.x, y: door.y }]
+      })
       return
     }
     this.outing!.stops.shift()
@@ -390,10 +428,13 @@ export class Passer extends Creature {
     const { place } = this
     if (place?.x === at.x && place.y === at.y) return
     this.place = { x: at.x, y: at.y, side, straight }
-    this.way = straight
-      ? [at]
-      : (footway(this.map, this, [at]) ?? [{ x: at.x, y: at.y }])
+    this.forget()
+    this.way = straight ? [at] : []
     this.stuck = 0
+    if (!straight)
+      this.seek([at], undefined, (way) => {
+        this.way = way ?? [{ x: at.x, y: at.y }]
+      })
   }
 
   /** Is this one where it was to go? */
@@ -415,6 +456,10 @@ export class Passer extends Creature {
     if (this.arrived) {
       this.step = 0
       this.side = place.side
+      return
+    }
+    if (this.asked) {
+      this.step = 0
       return
     }
     const goal = this.way[0] ?? place,
@@ -449,9 +494,10 @@ export class Passer extends Creature {
 
   /** Goes to a place, with a word about it. False if there is no way. */
   send(to: Spot, words: string): boolean {
-    this.looks.left--
+    this.scout.rest()
     const way = footway(this.map, this, [to], SEARCH)
     if (!way) return false
+    this.forget()
     this.errand = to
     this.state = 'walks'
     this.way = [...way, to]
@@ -463,6 +509,7 @@ export class Passer extends Creature {
 
   /** What was to be done there is no longer needed. */
   release() {
+    this.forget()
     this.errand = null
     this.way = []
     this.stuck = 0
@@ -562,6 +609,8 @@ export class Passer extends Creature {
     }
     const [goal] = this.way
     if (!goal) {
+      // Until the way is found, which takes a few pictures at most.
+      if (this.asked) return
       if (!this.errand) return this.advance()
       this.state = this.distance(this.errand) < 12 ? 'there' : 'lost'
       this.step = 0
@@ -604,26 +653,29 @@ export class Passer extends Creature {
    * way, the next pictures try a nearer goal and then the middle of the street.
    */
   private advance() {
-    if (this.looks.left <= 0) return
+    if (!this.scout.free) return
     if (this.route && !this.route.length && this.along >= this.last)
       return this.reach()
-    this.looks.left--
     const { from, to, along, failed } = this,
-      route = this.route && [...this.route]
+      route = this.route && [...this.route],
+      before = { from, to, along, route }
     this.further(failed ? AHEAD / 3 : AHEAD)
-    const goals = failed < 2 ? this.goals() : [this.middle()]
-    this.way = footway(this.map, this, goals) ?? []
-    if (this.way.length) {
-      this.failed = 0
-      return
-    }
-    Object.assign(this, { from, to, along, route })
-    this.failed++
-    if (this.failed < 3) return
-    // Searching all the time would slow down the game.
-    this.failed = 0
-    this.pause = 1
-    this.back()
+    const goals = failed < 2 ? this.goals() : [this.middle()],
+      found = (way: Spot[] | null) => {
+        this.way = way ?? []
+        if (this.way.length) {
+          this.failed = 0
+          return
+        }
+        Object.assign(this, before)
+        this.failed++
+        if (this.failed < 3) return
+        // Searching all the time would slow down the game.
+        this.failed = 0
+        this.pause = 1
+        this.back()
+      }
+    this.seek(goals, undefined, found, before)
   }
 
   /** Moves the goal along the streets. */

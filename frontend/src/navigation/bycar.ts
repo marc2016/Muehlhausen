@@ -2,7 +2,8 @@ import { Queue, type Spot } from '../map/footway'
 import { type GameMap, M } from '../map/map'
 import { wrongWay } from '../map/oneways'
 import type { Corner } from '../map/passers'
-import type { Roads } from '../vehicles/roads'
+import { forDrivers } from '../map/tunnel'
+import { type Roads, ways } from '../vehicles/roads'
 
 /** To turn round is worth a detour of so many units. */
 const TURN = 60 * M
@@ -30,7 +31,7 @@ const distance = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.y - b.y)
 function* near(roads: Roads, net: readonly Corner[], at: Spot): Generator<On> {
   for (const a of net) {
     if (!roads.inside(a)) continue
-    for (const b of a.next) {
+    for (const b of ways(a)) {
       if (!roads.inside(b)) continue
       const u = b.x - a.x,
         v = b.y - a.y,
@@ -83,6 +84,7 @@ export function byCar(
   goal: Spot,
   { u, v }: { u: number; v: number },
 ): Spot[] | null {
+  map = forDrivers(map)
   let start: On | undefined
   for (const on of near(roads, net, from))
     if (!start || on.far < start.far) start = on
@@ -112,7 +114,7 @@ export function byCar(
     const c = keys[top[1]]
     if (done.has(c)) continue
     done.add(c)
-    for (const to of c.next)
+    for (const to of ways(c))
       if (roads.inside(to))
         reach(to, cost.get(c)! + distance(c, to) * price(map, c, to), c)
   }

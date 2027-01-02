@@ -20,6 +20,7 @@ import henhouse
 import machine_shed
 import oldtown
 import parks
+import ring
 import playground
 import restareas
 import school
@@ -58,6 +59,39 @@ class MapTest(unittest.TestCase):
         # Streets lead across the old border, and nothing there closes them.
         self.assertTrue(any(min(x for x, _ in line) < -100 and max(x for x, _ in line) > 100 for line in whole["streets"]["Uelzener Dorfstraße"]))
         self.assertEqual([], [c for c in whole["closures"] if abs(c[0]) < 40 and 40 < c[1] < HEIGHT - 40])
+
+    def test_the_ring_of_unna_is_one_way_and_leads_below_the_town_hall(self):
+        world = self.map["whole"]["world"]
+        (tunnel,) = world["tunnels"]
+        line = LineString(tunnel["line"])
+        # It begins and ends where the ramps do, and is driven to the west like they are.
+        ramps = world["streets"]["Ringtunnel"]
+        for end in (tunnel["line"][0], tunnel["line"][-1]):
+            self.assertTrue(any(end in (ramp[0], ramp[-1]) for ramp in ramps), end)
+        self.assertGreater(tunnel["line"][0][0], tunnel["line"][-1][0])
+        self.assertIn(tunnel["line"], world["oneWays"])
+        # The pieces of the ring follow each other from one to the next all around the old town.
+        starts = {tuple(piece[0]) for piece in world["oneWays"]}
+        ring_ = [piece for piece in world["oneWays"] if piece[0][0] < -2100]
+        self.assertGreater(sum(tuple(piece[-1]) in starts for piece in ring_), 0.9 * len(ring_))
+        self.assertGreater(sum(LineString(piece).length for piece in world["threeLanes"]), 400)
+        # Two houses stand above it, and nothing above the entrances.
+        above = {b["town"]["sign"] for b in world["buildings"] if "sign" in (b.get("town") or {}) and shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]).intersects(line.buffer(tunnel["half"]))}
+        self.assertEqual({"RATHAUS", "ALTE POST"}, above)
+        lids = ring.lids(line, tunnel["half"])
+        self.assertFalse([b for b in world["buildings"] if shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]).intersects(lids)])
+        self.assertFalse([t for t in world["things"] if lids.contains(Point(t[1], t[2]))])
+
+    def test_lights_in_unna_need_no_zebra_crossing(self):
+        world = self.map["whole"]["world"]
+        lights = [light for light in world["lights"] if light[0] < -2000]
+        self.assertGreater(len(lights), 20)
+        for kind, x, y, *_ in world["things"]:
+            if kind == "information" and x < -2000:
+                self.assertFalse(ring.signalled(x, y, lights), (x, y))
+        for x, y, _, _, _, *ford in world["zebras"]:
+            if x < -2000:
+                self.assertEqual(bool(ford), ring.signalled(x, y, lights), (x, y))
 
     def test_the_parks_of_unna_are_furnished(self):
         whole = self.map["whole"]
@@ -205,6 +239,23 @@ class MapTest(unittest.TestCase):
         for line in map(LineString, world["rails"][:2]):
             self.assertLess(line.distance(Point(place["x"], place["y"])), 30)
         self.assertEqual(8, len(world["platforms"]))
+
+    def test_fences_keep_people_off_the_tracks_of_unna(self):
+        world = self.map["whole"]["world"]
+        at_square, island = world["platforms"][-2:]
+        self.assertGreaterEqual(at_square[5], 6)
+        self.assertEqual(1, island[6])
+        fences = unary_union([LineString(line) for kind, line in world["barriers"] if kind == "station_fence"])
+        # From the square and from the street a fence stands before the nearest track.
+        for x, y in ((-2330, 1232), (-2295, 1234), (-2260, 1250), (-2220, 1260)):
+            track = min((LineString(r) for r in world["rails"]), key=lambda r: r.distance(Point(x, y)))
+            way = LineString([(x, y), track.interpolate(track.project(Point(x, y)))])
+            self.assertTrue(way.intersects(fences), (x, y))
+        # Every siding of the station ends at a buffer stop.
+        stops = [Point(t[1], t[2] - 1.5) for t in world["things"] if t[0] == "buffer_stop"]
+        self.assertEqual(5, len(stops))
+        for stop in stops:
+            self.assertLess(min(Point(r[k]).distance(stop) for r in world["rails"] for k in (0, -1)), 0.5)
 
     def test_photographed_houses_in_uelzen_have_their_real_look(self):
         world = self.map["whole"]["world"]
@@ -986,7 +1037,7 @@ class MapTest(unittest.TestCase):
         world = self.map["world"]
         slabs = part("walks.png")
         paved = self.map["edges"][..., 1] < 128
-        for x0, y0, x1, y1, side, depth in world["platforms"]:
+        for x0, y0, x1, y1, side, depth, *_ in world["platforms"]:
             for t in (0.05, 0.5, 0.95):
                 x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + side * (2 + depth / 2)
                 self.assertLess(slabs[int(y), int(x)], 128)
