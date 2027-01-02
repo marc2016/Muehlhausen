@@ -173,12 +173,38 @@ class MapTest(unittest.TestCase):
         for x, y in ((-2696, 1165), (-1889, 1265), (-2480, 1185), (-2836, 1160)):
             self.assertTrue(any(a <= x <= b and c <= y <= d for a, b, c, d in bridges), (x, y))
 
+    def test_a_train_turns_round_in_unna(self):
+        world = self.map["whole"]["world"]
+        rails = shapely.union_all([LineString(line) for line in world["rails"]]).buffer(0.1)
+        there, back = map(LineString, world["shuttle"])
+        self.assertEqual(there.coords[0], back.coords[-1])
+        self.assertEqual(there.coords[-1], back.coords[0])
+        middles = [Point((p[0] + p[2]) / 2, (p[1] + p[3]) / 2) for p in world["platforms"]]
+        houses = [shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]) for b in world["buildings"]]
+        for line in (there, back):
+            self.assertTrue(rails.contains(line))
+            self.assertTrue(line.is_simple)
+            self.assertEqual(3, len([q for q in middles if line.distance(q) < 0.3]))
+            self.assertGreater(min(line.distance(h) for h in houses), 3)
+            for a, b, c in zip(line.coords, line.coords[1:], line.coords[2:]):
+                turn = math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0])
+                self.assertLess(abs((turn + math.pi) % math.tau - math.pi), math.radians(6), b)
+        # The platform is paved, free and joined to the street.
+        slabs = self.map["whole"]["slabs"]
+        x0, y0, x1, y1, side, depth = world["platforms"][-2]
+        for t in (0.05, 0.3, 0.7, 0.95):
+            x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + side * (2 + depth / 2)
+            self.assertLess(slabs[int(y), int(x + LEFT)], 128)
+            self.assertFalse(any(h.distance(Point(x, y)) < 1 for h in houses))
+        for y in range(1227, 1239):
+            self.assertLess(slabs[y, int(-2302 + LEFT)], 128, y)
+
     def test_trains_stop_in_uelzen(self):
         world = self.map["whole"]["world"]
         place = next(p for p in world["places"] if p["name"] == "Bahnhof Uelzen")
         for line in map(LineString, world["rails"][:2]):
             self.assertLess(line.distance(Point(place["x"], place["y"])), 30)
-        self.assertEqual(6, len(world["platforms"]))
+        self.assertEqual(8, len(world["platforms"]))
 
     def test_photographed_houses_in_uelzen_have_their_real_look(self):
         world = self.map["whole"]["world"]

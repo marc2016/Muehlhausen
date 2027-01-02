@@ -1,0 +1,114 @@
+{
+  "note": "The platforms of Unna, east of the station building, drawn by hand in metres on the map. The building and its place come from town.json. The data have roofs over the real platforms, which would be houses on the tracks: in the box `without` they are taken out. A `roof` is the distance of its posts from the track; `forecourt` is paved, and between the tracks lies `gravel`. `underpass` is the tunnel for pedestrians: the outer sides of its walls from x, y to x, y, and its steps up to the platforms, each from the eastern side of the tunnel to x, from y to y. `fences` close the platforms and the tracks towards the square, so that one gets there only through the tunnel; how the tunnel looks and where its steps are is invented.",
+  "platforms": [
+    { "track": 1, "from": -2306, "to": -2249, "depth": 3.5, "roof": 4.6 },
+    { "track": 0, "from": -2306, "to": -2249, "depth": 4, "roof": 4.8 }
+  ],
+  "without": [-2347, 1215, -2215, 1240],
+  "square": [-2346, 1229.5, -2285, 1239.5],
+  "ways": [
+    [
+      [-2346, 1237.4],
+      [-2300, 1237.4]
+    ]
+  ],
+  "underpass": {
+    "box": [-2315, 1207, -2306, 1228],
+    "steps": [
+      [-2302, 1209.4, 1212.3],
+      [-2302, 1222.5, 1225.2]
+    ],
+    "name": "Gleise"
+  },
+  "fences": [
+    [
+      [-2346, 1222],
+      [-2315, 1224.5]
+    ],
+    [
+      [-2306, 1225.4],
+      [-2249, 1232.9],
+      [-2249, 1229.6]
+    ],
+    [
+      [-2306, 1222.4],
+      [-2302, 1222.4]
+    ],
+    [
+      [-2306, 1212.4],
+      [-2302, 1212.4]
+    ],
+    [
+      [-2306, 1208.8],
+      [-2249, 1216.4],
+      [-2249, 1219.8]
+    ]
+  ],
+  "forecourt": [
+    [
+      [-2400, 1228],
+      [-2346, 1228],
+      [-2346, 1221.5],
+      [-2316, 1221.5],
+      [-2308, 1225],
+      [-2285, 1229],
+      [-2285, 1239.5],
+      [-2308, 1240.5],
+      [-2308, 1262],
+      [-2400, 1240.5]
+    ]
+  ],
+  "gravel": [
+    [
+      [-2480, 1166],
+      [-2440, 1161],
+      [-2320, 1173],
+      [-2250, 1186],
+      [-2170, 1195],
+      [-2170, 1262],
+      [-2200, 1259],
+      [-2240, 1251],
+      [-2262, 1244],
+      [-2283, 1237],
+      [-2308, 1226],
+      [-2346, 1221],
+      [-2400, 1211],
+      [-2480, 1201]
+    ]
+  ],
+  "bus_bays": [],
+  "road": [-2307, 1240.5, -2292, 1245],
+  "gates": [],
+  "things": [
+    ["station_sign", -2297, 1226.5, "Unna"],
+    ["station_sign", -2259, 1231.6, "Unna"],
+    ["station_clock", -2279, 1227.5],
+    ["bench", -2291, 1226.2],
+    ["bench", -2272, 1228.8],
+    ["luggage_cart", -2254, 1231.1],
+    ["waste_basket", -2287.5, 1226.7],
+    ["station_sign", -2294, 1214.2, "Unna"],
+    ["station_sign", -2262, 1218.4, "Unna"],
+    ["bench", -2284, 1214.1],
+    ["bench", -2270, 1216.0],
+    ["bench", -2298, 1231.6],
+    ["bench", -2320, 1231.6],
+    ["waste_basket", -2317, 1231.6],
+    ["bicycle_parking", -2296, 1236.6],
+    ["street_lamp", -2324, 1232],
+    ["street_lamp", -2288, 1236],
+    ["planter", -2303.5, 1232],
+    ["planter", -2317, 1236],
+    ["planter", -2389, 1236.8],
+    ["planter", -2376, 1236.8],
+    ["planter", -2364, 1236.8],
+    ["planter", -2351, 1236.8],
+    ["street_lamp", -2344, 1238],
+    ["bench", -2340, 1231.6],
+    ["bench", -2332, 1231.6],
+    ["tree", -2342, 1229],
+    ["tree", -2330, 1229],
+    ["bench", -2326, 1244],
+    ["planter", -2316, 1244.5]
+  ]
+}

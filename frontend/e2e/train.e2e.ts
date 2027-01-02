@@ -10,12 +10,15 @@ const world = JSON.parse(readFileSync('public/map/world.json', 'utf8')) as World
 /** On the platform of the station Mühlhausen, before its door. */
 const PLATFORM = { x: 8808, y: 8952 }
 
+/** The southern one, where the train to Unna stands. */
+const PLATFORM_SOUTH = { x: 8768, y: 9048 }
+
 /** The moment in milliseconds when a train to another station opens its doors there. */
-function arrival(to: string) {
+function arrival(to: string, place: typeof PLATFORM) {
   const trains = new Trains({ world } as GameMap)
   for (let s = 240_000; ; s += 0.5) {
     trains.update(s, null)
-    if (trains.boards(PLATFORM)?.to === to) return s * 1000
+    if (trains.boards(place)?.to === to) return s * 1000
   }
 }
 
@@ -25,6 +28,7 @@ async function wait(
   seconds: number,
   place = PLATFORM,
   to = 'Mühlhausen Nord',
+  platform = place === PLATFORM_SOUTH ? place : PLATFORM,
 ) {
   await page.addInitScript(
     ([at, game]) => {
@@ -36,7 +40,7 @@ async function wait(
         localStorage.setItem('muehlhausen.game', JSON.stringify(game))
     },
     [
-      arrival(to) - seconds * 1000,
+      arrival(to, platform) - seconds * 1000,
       {
         revision: 0,
         finds: [],
@@ -107,6 +111,37 @@ test('the large loop leads by way of Uelzen back to Mühlhausen', async ({
   }
   await out.click()
   await expect(into).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('a train goes to Unna, turns round there and comes back', async ({
+  page,
+}) => {
+  const errors = listen(page)
+  await wait(page, 5, PLATFORM_SOUTH, 'Unna')
+  const into = page.getByRole('button', { name: 'Einsteigen' }),
+    out = page.getByRole('button', { name: 'Aussteigen' })
+  await into.click({ timeout: 60_000 })
+  for (const stop of ['Uelzen', 'Unna']) {
+    const here = page.getByText(`Bahnhof ${stop}. Hier kannst du aussteigen.`)
+    for (let i = 0; i < 60 && !(await here.isVisible()); i++) {
+      await skip(page, 3)
+      await page.waitForTimeout(400)
+    }
+    await expect(here).toBeVisible()
+    await expect(out).toBeVisible()
+  }
+  await shot(page, 'unna-train')
+  await out.click()
+  await expect(into).toBeVisible()
+  await shot(page, 'unna')
+  await into.click()
+  const back = page.getByText('Nächster Halt: Uelzen.')
+  for (let i = 0; i < 20 && !(await back.isVisible()); i++) {
+    await skip(page, 2)
+    await page.waitForTimeout(400)
+  }
+  await expect(back).toBeVisible()
   expect(errors).toEqual([])
 })
 

@@ -40,7 +40,7 @@ import { FEET } from './gear/look'
 import { SHELVES, type Shelf } from './play/goods'
 import { bubble, dog, DOGS, HEART } from './map/creatures'
 import type { Action } from './map/hud'
-import type { Building } from './map/map'
+import { type Building, isStation } from './map/map'
 import { type Occupant, Occupants } from './map/occupants'
 import { Motorhome, type Spot } from './map/motorhome'
 import {
@@ -190,7 +190,7 @@ function layout(visit: Visit) {
   if (building.shop) return new Shop(shop.clock())
   if (building.look === 'cows') return new Stable()
   if (building.look === 'byre') return new CowHall()
-  if (building.look === 'station') return new StationHall()
+  if (isStation(building)) return new StationHall()
   if (building.look === 'school') return new School()
   return storeysOf(building, id, door, { children: company?.children, use })
 }
