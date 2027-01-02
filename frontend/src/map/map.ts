@@ -397,6 +397,8 @@ export interface World {
     y1: number,
     side: number,
     depth: number,
+    /** 1 if a track runs along both of its sides. */
+    island?: number,
   ][]
   /**
    * Gates of level crossings: the post, the way (1 east, -1 west, 2 south), the length
@@ -986,9 +988,14 @@ export class GameMap {
             )
           // A square metre on both sides would close a narrow bridge.
           if (
-            ['handrail', 'pipe_rail', 'parapet', 'culvert', 'pencils'].includes(
-              kind,
-            ) ||
+            [
+              'handrail',
+              'pipe_rail',
+              'station_fence',
+              'parapet',
+              'culvert',
+              'pencils',
+            ].includes(kind) ||
             kind in FENCES
           )
             this.addRail([x, y, x + dx, y + dy])
@@ -3433,7 +3440,10 @@ export class GameMap {
         canopy(sn, this.advent, more as string | undefined),
       )
     if (kind === 'platform_roof')
-      return this.sprite(kind + more, () => platformRoof(sn, Number(more)))
+      return this.sprite(kind + more, () => {
+        const [slope, deep] = `${more}`.split(':').map(Number)
+        return platformRoof(sn, slope!, deep)
+      })
     if (kind === 'station_sign')
       return this.sprite(kind + (more ?? ''), () => {
         const [c, g] = mk(120, 40),
@@ -3739,6 +3749,7 @@ export class GameMap {
             // The name of a bus stop is not written on it, that of a station is.
             typeof names === 'string' &&
               k !== 'bench' &&
+              k !== 'platform_roof' &&
               !k.startsWith('station')
               ? undefined
               : names,

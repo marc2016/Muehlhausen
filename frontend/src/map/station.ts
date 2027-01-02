@@ -336,8 +336,8 @@ const PANE = { wide: 76, deep: 26, high: 34 }
  * A piece of the glass roof over a platform with its post. One looks through it
  * at the train and the people below. It falls by `slope`, as the track does.
  */
-export function platformRoof(sn: boolean, slope: number) {
-  const { wide, deep, high } = PANE,
+export function platformRoof(sn: boolean, slope: number, deep = PANE.deep) {
+  const { wide, high } = PANE,
     half = Math.ceil((wide / 2) * Math.abs(slope)) + 1,
     [c, g] = mk(wide, half * 2 + deep + high),
     cx = wide / 2,
@@ -449,7 +449,7 @@ export function onPlatform(
  * the gap beside the track.
  */
 export function platformAt(
-  [x0, y0, x1, y1, side, depth]: Platform,
+  [x0, y0, x1, y1, side, depth, island]: Platform,
   x: number,
   y: number,
   winter: boolean,
@@ -469,7 +469,12 @@ export function platformAt(
   if (v >= deep + high) return rgb('#5f544c')
   if (v >= deep)
     return rgb(v < deep + 0.5 ? '#6c6660' : x % 5 < 0.5 ? '#6f3a2c' : '#8f4d3a')
-  const e = side < 0 ? deep - v - 0.5 : v,
+  // An island has a track on both sides, and so two edges.
+  const e = island
+      ? Math.min(deep - v - 0.5, v)
+      : side < 0
+        ? deep - v - 0.5
+        : v,
     row = Math.floor(v / 4),
     i = x + (row % 2) * 4,
     k = hash(Math.floor(i / 8), row, 7)
