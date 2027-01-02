@@ -100,6 +100,7 @@ import { freeSeat, type Seat as BenchSeat, seatAt, standUp } from './map/bench'
 import { type Moment, VillageClock } from './map/calendar'
 import { Deer } from './map/animals'
 import { bubble } from './map/creatures'
+import { Clouds, cloudiness } from './map/clouds'
 import { Darkness, type Lamp } from './map/darkness'
 import { type Brush, Fireworks } from './map/fireworks'
 import { type Action, createHud, type Hud } from './map/hud'
@@ -717,6 +718,7 @@ export class MapScene extends Scene {
   private lids: { tunnel: Underpass; image: GameObjects.Image }[] = []
   private flakes!: GameObjects.Graphics
   /** The far and the near drops of the rain, each one picture that repeats. */
+  private clouds!: Clouds
   private showers: GameObjects.TileSprite[] = []
   /** The strength and wind for which they were painted last. */
   private showered = ''
@@ -1255,6 +1257,7 @@ export class MapScene extends Scene {
     sound.play(() => this.clock.moment())
     // Above everything on the ground: the night and the lights in it.
     this.dark = new Darkness(this, 2e6)
+    this.clouds = new Clouds(this)
     this.tunnel = new TunnelView(this, this.store, this.map.tunnels)
     this.flakes = this.add.graphics().setDepth(2e6 + 0.5)
     this.showered = ''
@@ -3032,6 +3035,13 @@ export class MapScene extends Scene {
             .fillStyle(colour, alpha * strength)
             .fillRect(this.snap(x), this.snap(y), w * PX, h * PX)
     drift(weather, this.meant, delta / 1000)
+    // The start does not wait for them.
+    if (this.hidden === undefined && !this.later)
+      this.clouds.update(
+        cloudiness(this.moment.season, weather, sunAt(this.clock.now()).height),
+        view,
+        this.clock.real(),
+      )
     flakes.clear()
     wetGround.clear()
     this.drawSnow(seconds, grain)
