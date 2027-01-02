@@ -8,6 +8,9 @@ const HALF = 2.5 * M
 const STEP = M / 2
 /** How far from the centre line cars drive, at the least and at the most. */
 const LANES = [9, 18]
+/** The same of the outer one of three lanes, and where a one-way street has two. */
+const OUTER = 26
+const TWO = 16
 /** So near to a closure a street ends because of it. */
 const CLOSED = 12 * M
 /** Half the width of a track that a single car can use, and of that car. */
@@ -18,6 +21,10 @@ export interface Spot {
   x: number
   y: number
 }
+
+/** Where one can drive from a corner. */
+export const ways = (c: Corner): readonly Corner[] =>
+  c.below ? [...c.next, ...c.below] : c.next
 
 /** The part of the net of streets where cars can drive round without an end. */
 export class Roads {
@@ -34,17 +41,19 @@ export class Roads {
   private readonly lanes = new Map<Corner, Map<Corner, number>>()
   private readonly tracks = new Map<Corner, Map<Corner, boolean>>()
 
-  constructor(map: GameMap, net: Corner[]) {
+  constructor(ground: GameMap, net: Corner[]) {
+    // Here only cars drive, which also go through the tunnel.
+    const map = ground.forDrivers
     this.map = map
     for (const c of net)
       this.next.set(
         c,
-        c.next.filter((to) => this.wide(c, to) && !wrongWay(map, c, to)),
+        ways(c).filter((to) => this.wide(c, to) && !wrongWay(map, c, to)),
       )
     for (const c of net)
       this.open.set(
         c,
-        c.next.filter(
+        ways(c).filter(
           (to) =>
             !wrongWay(map, c, to) &&
             (this.next.get(c)!.includes(to) || this.narrow(c, to)),
@@ -54,7 +63,7 @@ export class Roads {
       if (
         this.inside(c) &&
         this.next.get(c)!.length === 1 &&
-        c.next.length === 1 &&
+        ways(c).length === 1 &&
         map.world.closures?.some(
           ([x, y]) => Math.hypot(x * M - c.x, y * M - c.y) < CLOSED,
         )
@@ -105,6 +114,27 @@ export class Roads {
     return this.lanes.get(a)?.get(b) ?? LANES[0]
   }
 
+  /** Are there two lanes or more from a to b, and none back? */
+  twofold(a: Corner, b: Corner) {
+    return this.lane(a, b) >= TWO && wrongWay(this.map, b, a)
+  }
+
+  private onThree({ x, y }: Spot) {
+    return !!this.map.world.threeLanes?.some((line) =>
+      line.some(([bx, by], i) => {
+        if (!i) return false
+        const ax = line[i - 1][0] * M,
+          ay = line[i - 1][1] * M,
+          u = bx * M - ax,
+          v = by * M - ay,
+          t = ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1)
+        return (
+          t >= 0 && t <= 1 && Math.hypot(ax + u * t - x, ay + v * t - y) < M
+        )
+      }),
+    )
+  }
+
   /** Is it only for whoever has to go there? */
   narrow(a: Corner, b: Corner) {
     let known = this.tracks.get(a)
@@ -151,7 +181,10 @@ export class Roads {
     // One narrow place, such as on a crossing of the railway, does no harm.
     const half = halves[Math.floor(halves.length * 0.15)]
     if (half < HALF || halves[0] < 0) return false
-    const lane = Math.max(LANES[0], Math.min(LANES[1], half * 0.45))
+    const middle = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+      lane = this.onThree(middle)
+        ? Math.min(OUTER, half - LANES[0])
+        : Math.max(LANES[0], Math.min(LANES[1], half * 0.45))
     if (!this.lanes.has(a)) this.lanes.set(a, new Map())
     this.lanes.get(a)!.set(b, lane)
     return true
@@ -190,6 +223,8 @@ export class Way {
   private readonly fixed?: (corner: number) => Corner | undefined
   /** So many corners are behind the car, and the last of them. */
   passed = 0
+  /** Does it keep to the left-hand lane where there are several in its direction? */
+  private readonly left: boolean
   private readonly behind: Corner[] = []
 
   constructor(
@@ -203,6 +238,8 @@ export class Way {
     this.roads = roads
     this.random = random
     this.fixed = fixed
+    // Buses stop on the right.
+    this.left = !fixed && random() < 0.5
     this.nodes = [from, to]
     this.at = along
   }
@@ -301,7 +338,9 @@ export class Way {
     return {
       x: -(b.y - a.y) / long,
       y: (b.x - a.x) / long,
-      lane: this.roads.lane(a, b),
+      lane:
+        this.roads.lane(a, b) *
+        (this.left && this.roads.twofold(a, b) ? -1 : 1),
     }
   }
 

@@ -5,7 +5,7 @@ import { type GameMap, type Item, lightOf, M } from '../map/map'
 import { type Corner, PEOPLE } from '../map/passers'
 import { dressed } from '../map/wardrobe'
 import { distance, type Ground, hasRoom } from './drive'
-import type { Fleet } from './fleet'
+import { type Fleet, heavy } from './fleet'
 import { carry } from './haul'
 import type { Vehicle } from './parked'
 import { clothes } from './rider'
@@ -235,7 +235,8 @@ export class Traffic {
     random: () => number = Math.random,
     helpers?: Helpers,
   ) {
-    this.map = map
+    // Cars are down in the tunnel where others walk above it.
+    this.map = map.forDrivers
     this.fleet = fleet
     this.alight = alight
     this.random = random
@@ -273,7 +274,11 @@ export class Traffic {
     this.post = post
     this.honks = []
     const { fleet } = this,
-      beings = man ? [{ x: man.x, y: man.y, player: true }, ...others] : others
+      all = man ? [{ x: man.x, y: man.y, player: true }, ...others] : others,
+      // Those on the square above the tunnel are not on the street.
+      beings = this.map.tunnels.length
+        ? all.filter(({ x, y }) => !this.map.tunnelled(x, y))
+        : all
     this.request.left -= seconds
     // Another player may have taken the car.
     this.trips = this.trips.filter((trip) => {
@@ -355,7 +360,11 @@ export class Traffic {
       reach = car.size.width / 2 + 3,
       near = this.fleet.vehicles.filter(
         (v) =>
-          !own(car, v) && close(car, v, 200) && !v.high && !this.fleet.moved(v),
+          !own(car, v) &&
+          close(car, v, 200) &&
+          !v.high &&
+          !this.above(v) &&
+          !this.fleet.moved(v),
       )
     if (!near.length) return null
     for (let k = 0; k < SIGHT; k++) {
@@ -555,7 +564,9 @@ export class Traffic {
   /** Everyone who hears the whistle stops. Returns how many do. */
   whistle({ x, y }: Spot): number {
     const heard = this.trips.filter(
-      ({ car }) => Math.hypot(car.x - x, car.y - y) < HEARD,
+      ({ car }) =>
+        Math.hypot(car.x - x, car.y - y) < HEARD &&
+        !this.map.tunnelled(car.x, car.y),
     )
     for (const trip of heard) trip.halt = HALT
     return heard.length
@@ -693,7 +704,7 @@ export class Traffic {
   /** All that stands around it, such as for a way out of a yard. */
   obstacles(car: Vehicle): (x: number, y: number) => boolean {
     const near = this.fleet.vehicles.filter(
-      (v) => !own(car, v) && !v.high && close(car, v, ROUND),
+      (v) => !own(car, v) && !v.high && !this.above(v) && close(car, v, ROUND),
     )
     return (x, y) =>
       this.map.blocked(x, y) ||
@@ -706,7 +717,10 @@ export class Traffic {
   private others(car: Vehicle, x: number, y: number) {
     return this.fleet.vehicles.some(
       (v) =>
-        !own(car, v) && close(car, v, 260) && distance(v, v.size, x, y) <= 0,
+        !own(car, v) &&
+        close(car, v, 260) &&
+        !this.above(v) &&
+        distance(v, v.size, x, y) <= 0,
     )
   }
 
@@ -846,6 +860,7 @@ export class Traffic {
         (v) =>
           !own(car, v) &&
           close(car, v, 200) &&
+          !this.above(v) &&
           tail.some(({ x, y }) => distance(v, v.size, x, y) <= 2),
       )
     car.speed = 0
@@ -950,7 +965,12 @@ export class Traffic {
     }
     for (const list of [fleet.all, this.post])
       for (const v of list)
-        if (close(car, v, 260) && !own(car, v) && !this.moves(trip, v))
+        if (
+          close(car, v, 260) &&
+          !own(car, v) &&
+          !this.above(v) &&
+          !this.moves(trip, v)
+        )
           still.push(v)
     // No point of a vehicle is further from its middle than this.
     const round = still.map((v) => (v.size.length + v.size.width) / 2),
@@ -1074,6 +1094,11 @@ export class Traffic {
     return null
   }
 
+  /** Is it on the square above the tunnel, where no car ever is? */
+  private above(v: Car) {
+    return !heavy(v) && this.map.tunnelled(v.x, v.y)
+  }
+
   /** Is it on its way, or does it only stand there? */
   private moves(trip: Trip, v: Car | Vehicle) {
     const { fleet } = this
@@ -1094,6 +1119,7 @@ export class Traffic {
           close(car, v, 400) &&
           !own(car, v) &&
           !('high' in v && v.high) &&
+          !this.above(v) &&
           this.moves(trip, v)
         )
           out.push(v)

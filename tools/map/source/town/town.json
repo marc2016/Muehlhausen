@@ -11,7 +11,7 @@
   {"osm": "w27620155", "name": "Katharinenkirche", "size": [48, 20], "wall": "rot", "town": {"kind": "church", "stone": "brick"}},
   {"osm": "w97639205", "name": "Eulenturm", "size": [8, 7], "wall": "sand", "town": {"kind": "tower"}},
   {"osm": "w28629668", "name": "Bahnhof Unna", "size": [46, 14], "wall": "rot", "town": {"kind": "hall", "storeys": 2, "sign": "BAHNHOF UNNA", "accent": "#2f4f8f", "old": 1}},
-  {"osm": "w27610091", "name": "Rathaus Unna", "size": [54, 26], "wall": "sand", "town": {"kind": "hall", "storeys": 4, "sign": "RATHAUS", "accent": "#7a2a2a"}},
+  {"osm": "w27610091", "name": "Rathaus Unna", "at": [-2422, 1290], "size": [54, 26], "wall": "sand", "town": {"kind": "hall", "storeys": 4, "sign": "RATHAUS", "accent": "#7a2a2a"}},
   {"osm": "w247229471", "name": "Polizeiwache Unna", "size": [26, 16], "wall": "weiss", "town": {"kind": "hall", "storeys": 3, "sign": "POLIZEI", "accent": "#1f4f9f"}},
   {"osm": "w27378035", "name": "Krankenhaus Unna", "size": [88, 30], "wall": "weiss", "town": {"kind": "hall", "storeys": 5, "sign": "KLINIKUM", "accent": "#3f6f8f", "cross": 1}},
   {"osm": "w87278419", "name": "Lindenbrauerei", "size": [38, 24], "wall": "rot", "town": {"kind": "hall", "storeys": 3, "sign": "LINDENBRAUEREI", "accent": "#3f5a3a", "chimney": 1, "old": 1}},
@@ -24,7 +24,7 @@
   {"osm": "w27291381", "name": "Schulzentrum Nord", "size": [80, 30], "wall": "sand", "town": {"kind": "hall", "storeys": 3, "sign": "SCHULZENTRUM", "accent": "#3f7a5a"}},
   {"osm": "w1370819553", "name": "Grundschule am Hertinger Tor", "size": [70, 26], "wall": "rot", "town": {"kind": "hall", "storeys": 2, "sign": "GRUNDSCHULE", "accent": "#c87a2a"}},
   {"osm": "w36919893", "name": "Sporthalle", "size": [48, 26], "wall": "weiss", "town": {"kind": "hall", "storeys": 2, "sign": "SPORTHALLE", "accent": "#2f6f9f"}},
-  {"osm": "w95182049", "name": "Alte Post", "size": [28, 16], "wall": "rot", "town": {"kind": "hall", "storeys": 3, "sign": "ALTE POST", "accent": "#3d4350", "old": 1}},
+  {"osm": "w95182049", "name": "Alte Post", "at": [-2500, 1293], "size": [28, 16], "wall": "rot", "town": {"kind": "hall", "storeys": 3, "sign": "ALTE POST", "accent": "#3d4350", "old": 1}},
   {"osm": null, "name": "Rettungswache", "size": [56, 18], "wall": "weiss", "town": {"kind": "rescue", "sign": "RETTUNGSWACHE"}, "at": [-1313, 1795]}
  ],
  "things": [

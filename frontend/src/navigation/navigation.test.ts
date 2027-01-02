@@ -63,6 +63,9 @@ const village = (walls: (x: number, y: number) => boolean = () => false) =>
     get forSwimmers() {
       return this
     },
+    get forDrivers() {
+      return this
+    },
     blocked: (x: number, y: number) =>
       x < 0 ||
       y < 0 ||

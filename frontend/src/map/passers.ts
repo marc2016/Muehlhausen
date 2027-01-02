@@ -110,6 +110,8 @@ export interface Corner {
   /** People go here: there is a house nearby and it is not at the rim of the map. */
   lively: boolean
   next: Corner[]
+  /** The same through a tunnel, for cars only. */
+  below?: Corner[]
 }
 
 /** So near to a house, in metres, people are on the street. */
@@ -163,6 +165,13 @@ export function corners(map: GameMap, more: Point[][] = []): Corner[] {
         a.next.push(b)
         b.next.push(a)
       }
+  // Only cars use the ways below the ground.
+  for (const { line } of map.world.tunnels ?? [])
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]].map(corner)
+      ;(a.below ??= []).push(b)
+      ;(b.below ??= []).push(a)
+    }
   return [...net.values()]
 }
 
