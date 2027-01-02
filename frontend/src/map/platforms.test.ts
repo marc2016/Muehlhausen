@@ -72,9 +72,8 @@ test('there is a way from the street to each platform, and not over the track', 
     expect(w.trains.at(beside(platform, 0, 20)) ?? stand.station).toBe(
       stand.station,
     )
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 300 && !w.platforms['ready'](stand); i++) {
       w.life.update(0.05, nobody, w.view)
-      w.platforms['ready'](stand)
     }
     expect(stand.entry).not.toBeNull()
     for (const p of stand.entry!.path!) expect(onSide(platform, p)).toBe(true)

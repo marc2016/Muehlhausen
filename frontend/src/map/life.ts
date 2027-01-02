@@ -1,6 +1,6 @@
 import { type Air, FAIR } from './greetings'
 import { Animal, Deer, type Home, Horse, homes } from './animals'
-import type { Spot } from './footway'
+import { search, type Spot } from './footway'
 import { type Canvas, hash, type Look } from './art'
 import { fewer } from './crowd'
 import { beneath } from './beneath'
@@ -495,16 +495,22 @@ export class Life {
     return this.passer(from, next, person)
   }
 
-  /** May somebody look for a way in this picture? Then nobody else does. */
-  look(): boolean {
-    if (this.looks.left <= 0) return false
-    this.looks.left--
-    return true
+  /**
+   * The place at the street that is reached first from a place beside it, which has to be
+   * the same object each time. Undefined until it is found, some pictures later.
+   */
+  way(from: Spot): Place | null | undefined {
+    const { ways, scout } = this
+    if (ways.knows(from)) return ways.door(this.map, from)
+    if (scout.free) ways.ask(this.map, from, scout)
+    return undefined
   }
 
-  /** The place at the street that is reached first from a place beside it. */
-  way(from: Spot): Place | null {
-    return this.ways.door(this.map, from)
+  /** Looks for the way between two places nearby; false if others do so just now. */
+  trail(from: Spot, to: Spot, done: (way: Spot[] | null) => void): boolean {
+    if (!this.scout.free) return false
+    this.scout.look(search(this.map, from, [to]), done)
+    return true
   }
 
   /** Those who have come to a platform; from now on they are on foot no longer. */
@@ -519,7 +525,7 @@ export class Life {
    * `here`, behind these doors, takes the train now, or else a guest. Does nothing if nobody can.
    */
   depart(goal: Place, view: View, here: readonly number[]) {
-    if (this.looks.left <= 0) return
+    if (!this.scout.free) return
     // One after the other
     if (this.passers.some((p) => p.headsFor(goal))) return
     const start = this.net.filter((c) => {
@@ -568,12 +574,16 @@ export class Life {
     return p
   }
 
-  /** Somebody gets out of a train: one who lives `here` and goes home, or a guest. */
-  arrive(place: Place, here: readonly number[]) {
+  /**
+   * Somebody gets out of a train: one who lives `here` and goes home, or a guest. False
+   * as long as the way to their door is looked for.
+   */
+  arrive(place: Place, here: readonly number[]): boolean {
     const one = this.rider(here, 'back'),
-      home = one && this.ways.door(this.map, this.doors[doorOf(one.who.id)]),
-      p = this.passer(place.from, place.to, home ? one.who.who : this.grown()),
-      why = home ? one.trip.why : 'visit'
+      home = one && this.way(this.doors[doorOf(one.who.id)])
+    if (home === undefined) return false
+    const why = home ? one!.trip.why : 'visit',
+      p = this.passer(place.from, place.to, home ? one!.who.who : this.grown())
     let goal = home
     if (!goal) {
       const near = (c: Corner) => {
@@ -582,14 +592,14 @@ export class Life {
         },
         lively = this.corners.filter(near),
         list = lively.length ? lively : this.net.filter(near)
-      if (!list.length) return
+      if (!list.length) return true
       const from = this.pick(list)
       goal = { from, to: from.next[0], along: 0 }
     }
     if (home) {
-      p.villager = one.who.id
+      p.villager = one!.who.id
       // Whoever has got out does not do so again.
-      this.back.set(one.who.id, this.day.date * 24 + this.day.hour)
+      this.back.set(one!.who.id, this.day.date * 24 + this.day.hour)
     }
     if (
       p.leave(
@@ -606,6 +616,7 @@ export class Life {
       )
     )
       this.passers.push(p)
+    return true
   }
 
   /** Does one of those who live `here` come home by train now? */

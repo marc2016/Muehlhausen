@@ -1,5 +1,5 @@
 import { hash } from './art'
-import { footway, roomy, type Spot } from './footway'
+import { roomy, type Spot } from './footway'
 import type { Life, View } from './life'
 import { type GameMap, M } from './map'
 import type { Place } from './outings'
@@ -46,6 +46,8 @@ const EVERY = 4
 interface Stand {
   station: string
   platform: Platform
+  /** Where people may come onto it. */
+  ends: Spot[]
   /** How many of its ends have been looked at, and the better one. */
   tried: number
   entry: Place | null
@@ -106,6 +108,7 @@ export class Platforms {
         ? {
             station,
             platform,
+            ends: ENDS.map((along) => beside(platform, along, BEHIND)),
             tried: 0,
             entry: null,
             spots: [],
@@ -161,16 +164,15 @@ export class Platforms {
   private ready(stand: Stand): boolean {
     const { platform, tried } = stand
     if (tried >= ENDS.length) return true
-    if (!this.life.look()) return false
-    if (!tried)
+    if (!stand.spots.length)
       stand.spots = PLACES.flatMap(
         (along) =>
           [BEHIND + 2, BEHIND, BEHIND + 6]
             .map((off) => beside(platform, along, off))
             .find(({ x, y }) => roomy(this.map, x, y)) ?? [],
       ).slice(0, ROOM)
-    const end = beside(platform, ENDS[tried], BEHIND),
-      place = this.life.way(end)
+    const place = this.life.way(stand.ends[tried])
+    if (place === undefined) return false
     stand.tried++
     // Nobody is to cross the track on the way.
     if (
@@ -331,11 +333,10 @@ export class Platforms {
     if (
       stand.out < stand.many &&
       since >= FIRST + stand.out * NEXT &&
-      this.life.look()
-    ) {
+      since < SHUT &&
       this.alight(stand, (round + stand.out * 2 + 1) % DOORS.length)
+    )
       stand.out++
-    }
     if (since < OPEN) return
     for (const p of waiting) {
       if (!p.leaving && since < SHUT - 4) {
@@ -352,16 +353,21 @@ export class Platforms {
     stand.waiting = waiting.filter((p) => !p.gone)
   }
 
-  /** Somebody gets out at a door and goes home, or to whoever they visit. */
-  private alight(stand: Stand, number: number) {
+  /**
+   * Somebody gets out at a door and goes home, or to whoever they visit. False as long
+   * as their way is looked for.
+   */
+  private alight(stand: Stand, number: number): boolean {
     const { platform, entry, ways } = stand,
       door = beside(platform, DOORS[number], EDGE),
-      step = beside(platform, DOORS[number], BEHIND + 2)
-    let way = ways.get(number)
-    if (way === undefined)
-      ways.set(number, (way = footway(this.map, step, [entry!.door!])))
-    if (!way) return
-    this.life.arrive(
+      step = beside(platform, DOORS[number], BEHIND + 2),
+      way = ways.get(number)
+    if (way === undefined) {
+      this.life.trail(step, entry!.door!, (found) => ways.set(number, found))
+      return false
+    }
+    if (!way) return true
+    return this.life.arrive(
       { ...entry!, door, path: [step, ...way, ...entry!.path!] },
       this.homes(stand),
     )
