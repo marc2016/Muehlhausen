@@ -9,7 +9,9 @@ import {
   outline,
   put,
   R,
+  snowHeap,
 } from '../map/art'
+import { text, textWidth } from '../map/signs'
 import type { Item } from '../map/map'
 import type { Thing } from '../play/things'
 
@@ -309,3 +311,124 @@ export const perch = (cat: Canvas, leaf: string, dark: string): Canvas => {
   }
   return c
 }
+
+/** A warning triangle behind a broken car. */
+export const triangle = () =>
+  once('triangle', 13, 13, (g) => {
+    for (let y = 0; y < 11; y++)
+      R(g, 6 - y * 0.55, y, 1 + y * 1.1, 1, '#e03a2a')
+    for (let y = 4; y < 9; y++) R(g, 6.5 - (y - 3) / 2, y, y - 3, 1, '#fff6ee')
+    R(g, 1, 11, 11, 1.5, '#4a4f5a')
+  })
+
+/** Pictures without an outline, as what lies flat on the ground or is in the air. */
+const plainly = (key: string, w: number, h: number, draw: (g: Ctx) => void) => {
+  let c = drawn.get(key)
+  if (!c) {
+    const [d, g] = mk(w, h)
+    draw(g)
+    drawn.set(key, (c = d))
+  }
+  return c
+}
+
+/** A small cloud of steam, `size` from 2 to 7. */
+export const smoke = (size: number) =>
+  plainly(`smoke${size}`, 16, 16, (g) => {
+    disc(g, 8, 8, size, size, 'rgba(214,218,226,.8)')
+    disc(g, 7, 7, size * 0.6, size * 0.6, 'rgba(244,246,250,.85)')
+  })
+
+export const mud = () =>
+  plainly('mud', 60, 28, (g) => {
+    disc(g, 30, 14, 29, 13, '#7a5636')
+    disc(g, 26, 14, 23, 10, '#64442a')
+    disc(g, 38, 16, 15, 6, '#5a3b24')
+    for (let i = 0; i < 40; i++) {
+      const turn = hash(i, 3) * 6.3,
+        far = hash(i, 5)
+      R(
+        g,
+        Math.round(30 + Math.cos(turn) * far * 26),
+        Math.round(14 + Math.sin(turn) * far * 11),
+        2,
+        0.5,
+        i % 2 ? '#8f6a46' : '#4a2f1c',
+      )
+    }
+  })
+
+/** What hangs above the yard where cars are mended. */
+export const workshopSign = () => {
+  const words = 'WERKSTATT',
+    w = Math.ceil(textWidth(words)) + 8
+  return once('workshop', w, 11, (g) => {
+    R(g, 0, 0, w, 11, '#2f4a7a')
+    R(g, 0, 9.5, w, 1.5, '#22365c')
+    text(g, words, w / 2, 3.5, '#fff6e0')
+  })
+}
+
+/** The teddy that somebody has left in the bus. */
+export const teddy = () =>
+  once('teddy', 13, 15, (g) => {
+    const fur = '#b9814a',
+      dark = '#8f5e32',
+      light = '#e6c08e',
+      black = '#2a1c16'
+    for (const x of [3.5, 9.5]) disc(g, x, 2.5, 2, 2, dark)
+    disc(g, 6.5, 11, 4, 4, fur)
+    for (const x of [2.3, 10.7]) disc(g, x, 10, 1.6, 2, dark)
+    disc(g, 6.5, 5, 4, 4, fur)
+    disc(g, 6.5, 6.3, 2, 1.5, light)
+    for (const x of [4.5, 7.5]) R(g, x, 4, 1, 1, black)
+    R(g, 6, 5.5, 1, 1, black)
+    disc(g, 6.5, 11.5, 2, 2, light)
+    R(g, 4, 8.5, 5, 1, '#d8432f')
+  })
+
+/** A smooth place on a street; once salted only wet spots are left of it. */
+export const glaze = (salted: boolean) =>
+  plainly(`glaze${salted}`, 46, 26, (g) => {
+    if (!salted) {
+      disc(g, 23, 13, 22, 12, 'rgba(150,200,236,.95)')
+      disc(g, 21, 12, 18, 9, 'rgba(190,226,250,.95)')
+      for (let i = 0; i < 4; i++)
+        for (let k = 0; k < 6; k++)
+          R(g, 11 + i * 7 + k, 17 - k, 1.5, 0.5, '#ffffff')
+      return
+    }
+    for (let i = 0; i < 70; i++) {
+      const turn = hash(i, 7) * 6.3,
+        far = Math.sqrt(hash(i, 8))
+      R(
+        g,
+        Math.round(23 + Math.cos(turn) * far * 21),
+        Math.round(13 + Math.sin(turn) * far * 11),
+        1,
+        0.5,
+        i % 4 ? '#f4f8fc' : '#e8b84a',
+      )
+    }
+  })
+
+/** Snow that lies on a street, to be cleared; one of four shapes. */
+export const lumps = (shape: number) =>
+  plainly(`lumps${shape}`, 34, 20, (g) =>
+    snowHeap(
+      g,
+      34,
+      20,
+      [
+        [10 + shape, 9, 8, 3 + (shape % 2)],
+        [23, 13 - shape, 9, 4],
+      ],
+      shape + 3,
+    ),
+  )
+
+/** A heap of snow across a street, lower after each push; `left` is 1 to 3. */
+export const drift = (left: number) =>
+  plainly(`drift${left}`, 44, 36, (g) =>
+    snowHeap(g, 44, 36, [[22, 30, 12 + left * 2.5, 5 + left * 6]], left + 11),
+  )
