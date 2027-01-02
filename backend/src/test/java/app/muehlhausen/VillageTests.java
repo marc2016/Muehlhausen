@@ -392,6 +392,14 @@ class VillageTests {
     }
 
     @Test
+    void whatWasTidiedCanBeTidiedAgain() {
+        Marks marks = new Marks(database);
+        long first = marks.add(account.id(), "tidied", 3, 7900, 7000).marks().getFirst().id();
+        // A bin gets full again, so the newest time counts.
+        assertThat(marks.add(account.id(), "tidied", 3, 7900, 7000).gone()).containsExactly(first);
+    }
+
+    @Test
     void cargoIsStackedAndTakenFromAbove() {
         Marks marks = new Marks(database);
         assertThat(marks.add(account.id(), "cargo", 3, 7700, 7000).marks()).hasSize(1);

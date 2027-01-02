@@ -2,6 +2,7 @@ import { type Canvas, type Ctx, disc, mk, outline, R } from './art'
 import type { Lamp } from './darkness'
 import type { View } from './life'
 import { type GameMap, type Item, M } from './map'
+import type { Parked } from '../vehicles/drive'
 
 /** So many seconds a gate takes to close. */
 const SWING = 1.4
@@ -10,6 +11,10 @@ const STEPS = 12
 const HIGH = 44
 /** Where the gate turns, above the ground. */
 const PIVOT = 15
+/** From here on an arm is too low for a vehicle. */
+const LOW = 0.5
+/** Vehicles stop so far before the arm. */
+const ROOM = 3
 
 interface Gate {
   id: object
@@ -59,6 +64,32 @@ export class Gates {
       )
   }
 
+  /**
+   * Is a closed gate in the way of a vehicle, given with all that hangs on it
+   * before and after a move? Only from outside: who is between the gates when they
+   * close gets off the track, and so does who has an arm come down on them.
+   */
+  stops(from: Parked[], to: Parked[]): boolean {
+    return this.list.some((gate) => {
+      if (gate.down < LOW) return false
+      const reach = gate.long + 400
+      if (
+        Math.abs(from[0].at.x - gate.x) > reach ||
+        Math.abs(from[0].at.y - gate.y) > reach
+      )
+        return false
+      return (
+        to.some((part, i) =>
+          under(
+            gate,
+            part,
+            Math.hypot(part.at.x - from[i].at.x, part.at.y - from[i].at.y),
+          ),
+        ) && !from.some((part) => inside(gate, part) || under(gate, part))
+      )
+    })
+  }
+
   view(view: View): Item[] {
     return this.list
       .filter(
@@ -101,6 +132,45 @@ export class Gates {
     }
     return c
   }
+}
+
+/** The ground under the end of a closed arm. */
+const tip = ({ x, y, way, long }: Gate): [number, number] =>
+  way === 2 ? [x, y + long] : [x + way * long, y]
+
+/** Is it on the side of the gate where the track is? */
+function inside(gate: Gate, { at }: Parked) {
+  const { x, y, way, middle } = gate
+  return way === 2
+    ? (at.x - x) * (middle[0] - x) > 0
+    : (at.y - y) * (middle[1] - y) > 0
+}
+
+/** Is the vehicle under the arm? One that has come `far` may have jumped over it. */
+function under(gate: Gate, { at, size }: Parked, far = 0) {
+  const c = Math.cos(at.angle),
+    s = Math.sin(at.angle),
+    // Both ends of the arm as the vehicle sees them
+    [[a, b], [u, v]] = [[gate.x, gate.y], tip(gate)].map(([x, y]) => [
+      (x - at.x) * c + (y - at.y) * s,
+      (y - at.y) * c - (x - at.x) * s,
+    ])
+  let first = 0,
+    last = 1
+  for (const [p, q, half] of [
+    [a, u, Math.max(size.length / 2, far) + ROOM],
+    [b, v, size.width / 2 + ROOM],
+  ]) {
+    if (Math.abs(q - p) < 1e-6) {
+      if (Math.abs(p) > half) return false
+      continue
+    }
+    const one = (-half - p) / (q - p),
+      two = (half - p) / (q - p)
+    first = Math.max(first, Math.min(one, two))
+    last = Math.min(last, Math.max(one, two))
+  }
+  return first <= last
 }
 
 /** So far an arm to the south reaches below the foot of its post. */

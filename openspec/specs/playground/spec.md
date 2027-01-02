@@ -42,3 +42,12 @@ Besides the one at the Uelzener Hellweg there SHALL be a playground at the Mühl
 
 - **WHEN** a player enters through the gap in the fence at the Dreishofstraße
 - **THEN** a slide on sand, little horses, swings and benches stand on the lawn
+
+### Requirement: Playing is kept
+
+Whoever loads a game that was left on a piece of a playground SHALL still be on it.
+
+#### Scenario: Reload the page on a swing
+
+- **WHEN** a player sits on a swing and loads the page again
+- **THEN** the game starts and the character sits on the same swing
