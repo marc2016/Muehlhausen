@@ -314,7 +314,7 @@ export class Traffic {
       if (trip.stood < 2 || trip.halt > 0 || trip.asked !== null) continue
       // At a red light or in a queue nothing has to be moved.
       const v = trip.free < 6 && this.obstacle(trip)
-      if (!v || v === this.reserved) continue
+      if (!v || v === this.reserved || fleet.kept.has(v)) continue
       const jam = jams.get(v)
       if (jam) jam.calm = 0
       else jams.set(v, { since: 0, calm: 0, helper: null, coming: 0 })
@@ -383,7 +383,8 @@ export class Traffic {
   /** Somebody drives on with a car that stands somewhere, if there is a street. */
   takeOver(car: Vehicle, person: number | Look): boolean {
     const { roads } = this
-    const best = this.nearest(car, roads.next)
+    // Out of a dead end, too, where nobody drives otherwise.
+    const best = this.nearest(car, roads.next) ?? this.nearest(car, roads.open)
     if (!best) return false
     const { a, b, along } = best,
       way = new Way(roads, a, b, along, this.random)
