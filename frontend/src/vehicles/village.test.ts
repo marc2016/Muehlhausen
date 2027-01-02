@@ -39,9 +39,9 @@ test('everything that has a place of its own finds room on the real map', () => 
       'baler',
       'taxi',
       'taxiVan',
+      ...(['police', 'policeVan', 'doctor'] as const),
     ],
     once: KindName[] = [
-      ...(['police', 'policeVan', 'ambulance', 'doctor'] as const),
       ...(['policeHelicopter', 'rescueHelicopter'] as const),
       ...(['chopper', 'beet', 'plough'] as const),
       ...(['harrow', 'drill', 'sprayer', 'slurry', 'spreader'] as const),
@@ -59,6 +59,8 @@ test('everything that has a place of its own finds room on the real map', () => 
   // One is near the start and one at the lake.
   for (const kind of ['smallBoatTrailer', 'largeBoatTrailer'] as const)
     expect(count(kind), kind).toBe(2)
+  // One in the village and two at their station in Unna.
+  expect(count('ambulance')).toBe(3)
   expect(count('forklift')).toBe(7)
   expect(count('heavyForklift')).toBe(4)
   expect(count('palletJack')).toBe(3)

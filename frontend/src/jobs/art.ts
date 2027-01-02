@@ -146,6 +146,54 @@ export const lead = (w: number, h: number, left: boolean) =>
     line(g, left ? w : 0, 0, left ? 0 : w, h, 0.5, '#8a2a20')
   })
 
+/** The bag of the ambulance service. */
+export const medicineBag = () =>
+  once('medicineBag', 15, 12, (g) => {
+    R(g, 5, 0, 5, 1, '#3d4350')
+    R(g, 4, 0, 1, 3, '#3d4350')
+    R(g, 10, 0, 1, 3, '#3d4350')
+    R(g, 0, 3, 15, 9, '#e8641e')
+    R(g, 0, 10, 15, 2, '#b8470f')
+    R(g, 0, 6.5, 15, 1, '#f4ead0')
+    R(g, 6.5, 4, 2, 6, '#ffffff')
+    R(g, 4.5, 6, 6, 2, '#ffffff')
+  })
+
+/** What a patient has got so far. */
+export type Care = 'ice' | 'bandage' | 'water' | 'sling'
+
+const patients = new WeakMap<Canvas, Map<Care, Canvas>>()
+/** Somebody who sits on the ground, seen from the front, with what they got. */
+export function cared(figure: Canvas, care?: Care): Canvas {
+  if (!care) return figure
+  let known = patients.get(figure)
+  if (!known) patients.set(figure, (known = new Map()))
+  let c = known.get(care)
+  if (c) return c
+  const g = ([c] = mk(figure.w, figure.h))[0].getContext('2d')!
+  g.setTransform(2, 0, 0, 2, 0, 0)
+  put(g, figure, 0, 0)
+  const low = figure.h
+  if (care === 'ice') {
+    R(g, 4, low - 5.5, 5, 2.5, '#5a9be0')
+    R(g, 4, low - 5.5, 5, 1, '#bfe2ff')
+  } else if (care === 'bandage') {
+    R(g, 4, low - 5.5, 5, 3.5, '#ffffff')
+    for (const y of [4.5, 3]) R(g, 4, low - y, 5, 0.5, '#c9c2b4')
+  } else if (care === 'water') {
+    R(g, 13.5, low - 9.5, 3, 4.5, '#e8f6ff')
+    R(g, 13.5, low - 8, 3, 3, '#5a9be0')
+  } else {
+    // The arm rests in a white cloth that hangs from the neck.
+    R(g, 5, low - 9, 9, 3.5, '#ffffff')
+    R(g, 5, low - 6, 9, 0.5, '#c9c2b4')
+    for (let i = 0; i < 4; i++)
+      R(g, 5 + i * 0.5, low - 9.5 - i, 1.5, 1, '#ffffff')
+  }
+  known.set(care, c)
+  return c
+}
+
 export const PURSE: Thing = {
   name: 'Geldbörse',
   pixels: [

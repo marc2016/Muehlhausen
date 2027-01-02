@@ -2926,6 +2926,7 @@ def assemble(home, beyond, downtown):
     bus_station.pave(whole["land"], LAND, town.BEFORE)
     station = whole["slabs"][:, :town.GROWN]
     station[:] = np.minimum(station, edge_field([(shapely.transform(g, lambda c: c + [town.BEFORE, 0]), half) for g, half in bus_station.slabs()])[:, :town.GROWN])
+    oldtown.yard(world["things"], whole["land"], LAND, world["west"])
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()
     Image.fromarray(whole["land"]).save(OUT / "land.png", optimize=True)

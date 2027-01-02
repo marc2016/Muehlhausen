@@ -150,3 +150,15 @@ def rows(houses, shut, streets):
         full[top:top + b, left:left + a] = True
         out.append((left, top, np.ones((b, a), bool), p))
     return out, lost
+
+
+def yard(things, land, names, left):
+    """Keeps the yard of the ambulance station free and leads a drive to the street; `land` begins `left` metres west of the origin."""
+    clear, drive = (shapely.Polygon(plan()["yard"][name]) for name in ("clear", "drive"))
+    free = shapely.union_all([clear, drive.buffer(1)])
+    things[:] = [t for t in things if not free.contains(shapely.Point(t[1], t[2]))]
+    x0, y0, x1, y1 = (int(v) for v in drive.bounds)
+    for y in range(y0 * 2, y1 * 2 + 2):
+        for x in range(x0 * 2, x1 * 2 + 2):
+            if drive.contains(shapely.Point(x / 2 + 0.25, y / 2 + 0.25)):
+                land[y, x + left * 2] = names.index("paving")
