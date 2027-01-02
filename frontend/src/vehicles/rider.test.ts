@@ -21,14 +21,7 @@ function eyes(kind: KindName, model: Model, heading: number) {
 
 const quarter = HEADINGS / 4,
   riders = (
-    [
-      'bicycle',
-      'skateboard',
-      'skates',
-      'iceskates',
-      'postBike',
-      'sled',
-    ] as const
+    ['bicycle', 'skateboard', 'skates', 'postBike', 'sled'] as const
   ).flatMap((kind) => {
     const { driven, jump = [] }: Kind = KINDS[kind]
     return [...driven, ...jump].map((model, i) => [kind, i, model] as const)

@@ -39,6 +39,8 @@ EU-DEM, SRTM.</sub>
   the hen house.
 - **Grow your own vegetables.** Sow, water and harvest a patch of your own, and sell what you
   have in the farm shop, which also has bread, cheese, fruit and ice cream.
+- **Go shopping in Unna.** At the market place there are an ice cream parlour, a bookshop with books
+  to read, a florist and the stalls of the weekly market.
 - **Take the horses along.** Lead them into a horse trailer and out again on another meadow.
 - **Load a trailer.** Cars pull open trailers for firewood, pumpkins, a go-kart or bicycles.
 - **Push a wheelbarrow.** Load it with firewood or pumpkins and tip it out somewhere else, take

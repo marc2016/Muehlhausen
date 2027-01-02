@@ -83,6 +83,8 @@ test('every good has its place and a picture with rows of one width', () => {
     expect(goods.length).toBeGreaterThan(0)
     expect(goods.length).toBeLessThan(4)
     for (const name of goods) seasonal.add(name)
+    for (const name of goodsOn('flowers', new Date(Date.UTC(2026, 0, 1 + day))))
+      seasonal.add(name)
   }
   // The stalls of the feasts also sell what there is in the shops.
   expect([...new Set([...always, ...seasonal])].sort()).toEqual(

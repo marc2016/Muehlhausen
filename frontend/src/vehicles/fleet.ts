@@ -3,7 +3,7 @@ import type { GameObjects, Scene } from 'phaser'
 import type { Working } from '../farm/fields'
 import { bakeAhead } from './ahead'
 import { Album } from './album'
-import { type Canvas, hash, type Look, mk } from '../map/art'
+import { type Canvas, hash, type Look, mk, shadow } from '../map/art'
 import type { Car } from '../map/creatures'
 import type { Lamp } from '../map/darkness'
 import { type GameMap, M, type World } from '../map/map'
@@ -46,6 +46,7 @@ import {
 } from './haul'
 import { canLand, climb, fly, pad, ROTOR, rotor } from './helicopter'
 import { pusher, type Pusher, WOODEN } from './barrow'
+import { leap } from './iceskates'
 import { slide, type Slopes } from './sled'
 import { sleighPicture, sleighPose, sleighShadow } from './sleigh'
 import { HORSES } from '../map/creatures'
@@ -141,6 +142,8 @@ const gentle = ({ size, tows, raised }: Vehicle): Drive =>
 const craftOf = (v: Vehicle) => (KINDS[v.kind] as Kind).flies
 const flies = (v: Vehicle) => !!craftOf(v)
 const isDrawn = (v: Vehicle) => !!(KINDS[v.kind] as Kind).drawn
+/** How whoever wears it is drawn; see `Kind`. */
+const figureOf = (v: Vehicle) => (KINDS[v.kind] as Kind).figure
 const hasBlue = (v: Vehicle) => !!(KINDS[v.kind] as Kind).blue
 
 /** What is pushed on foot; see `Kind`. */
@@ -2094,7 +2097,13 @@ export class Fleet implements Ground {
    * closest first, so that they are there when it turns.
    */
   private foresee(v: Vehicle) {
-    if (isDrawn(v) || isWalked(v) || this.cargo.has(v) || this.stowed.has(v))
+    if (
+      isDrawn(v) ||
+      isWalked(v) ||
+      figureOf(v) ||
+      this.cargo.has(v) ||
+      this.stowed.has(v)
+    )
       return
     const at = headingOf(v),
       team = teamOf(v),
@@ -2194,6 +2203,8 @@ export class Fleet implements Ground {
       return [{ picture: this.picture(v), x: v.x, y, depth }]
     }
     if (isWalked(v)) return this.pushing(v)
+    const skating = figureOf(v) && this.skating(v)
+    if (skating) return skating
     if (v.size.plate) return this.coupled(v)
     if (teamOf(v)) return this.harnessed(v, teamOf(v)!)
     if (!flies(v)) {
@@ -2388,6 +2399,31 @@ export class Fleet implements Ground {
             : Math.max(depth, v.y) + 0.05,
       },
     ]
+  }
+
+  /** On ice skates somebody looks as on foot, with a shadow below a jump. */
+  private skating(v: Vehicle): Piece[] | undefined {
+    const lent = this.lent.get(v),
+      own = v === this.driven,
+      look = (lent?.clothes ?? (own ? this.worn : undefined))?.look
+    if (!look) return undefined
+    const { x, y } = v,
+      goes = Math.abs(lent?.pace ?? v.speed) > 4,
+      high = own && this.air ? leap(1 - this.air / JUMP) : 0,
+      way = goes ? (lent?.way ?? this.way) : 0,
+      canvas = figureOf(v)!(look, headingOf(v), way),
+      dy = canvas.h - 1,
+      man = { canvas, dx: canvas.w / 2, dy, rise: dy },
+      parts: Piece[] = [{ picture: man, x, y: y - high, depth: y }]
+    if (high) {
+      const below = this.keep('skater,shadow', () => ({
+        canvas: shadow(),
+        dx: 6,
+        dy: 3,
+      }))
+      parts.unshift({ picture: below, x, y, depth: y - 0.01 })
+    }
+    return parts
   }
 
   /** The sleigh is seen from the side, whatever way it goes. */
