@@ -53,11 +53,11 @@ const INK = '#2e2a26',
     '#7a2f4a',
   ]
 
-const paintOf = (x: number, y: number) =>
+export const paintOf = (x: number, y: number) =>
   PAINT[Math.floor(hash(x, y, 61) * PAINT.length)]
 
 /** A pane with its frame. */
-function pane(
+export function pane(
   g: Ctx,
   x: number,
   y: number,
@@ -74,7 +74,7 @@ function pane(
 }
 
 /** A car in its bay on the roof, from above: one sees its back or, turned round, its front. */
-function parked(
+export function parked(
   g: Ctx,
   x: number,
   y: number,
@@ -106,14 +106,21 @@ function parked(
 }
 
 /** An arrow on the ground that points to the east or the west. */
-function arrow(g: Ctx, x: number, y: number, way: 1 | -1, tone: string) {
+export function arrow(g: Ctx, x: number, y: number, way: 1 | -1, tone: string) {
   R(g, x - 9, y - 0.5, 18, 1.5, tone)
   for (let i = 0; i < 4; i += 0.5)
     R(g, x + way * (9 - i), y - i, 1, 2 * i + 1, tone)
 }
 
 /** The concrete of a roof with the wall around it. */
-function slab(g: Ctx, x: number, y: number, w: number, h: number, sn: boolean) {
+export function slab(
+  g: Ctx,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  sn: boolean,
+) {
   pixels(g, x, y, w, h, (X: number, Y: number) => {
     const k = hash(X, Y, 27)
     if (sn) return k < 0.1 ? '#dbe6f2' : '#eef4fa'
@@ -152,7 +159,14 @@ const TAR = '#6b6e74',
   TAR_SNOW = '#c6d2e0'
 
 /** A lane between the bays, with the line in its middle. */
-function lane(g: Ctx, x: number, y: number, w: number, h: number, sn: boolean) {
+export function lane(
+  g: Ctx,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  sn: boolean,
+) {
   pixels(g, x, y, w, h, (X: number, Y: number) => {
     const k = hash(X, Y, 33)
     if (sn) return k < 0.15 ? '#b4c2d3' : TAR_SNOW
@@ -161,7 +175,13 @@ function lane(g: Ctx, x: number, y: number, w: number, h: number, sn: boolean) {
 }
 
 /** A lamp on the roof with two arms. */
-function roofLamp(g: Ctx, x: number, y: number, sn: boolean, lit: boolean) {
+export function roofLamp(
+  g: Ctx,
+  x: number,
+  y: number,
+  sn: boolean,
+  lit: boolean,
+) {
   if (lit) disc(g, x, y + 4, 22, 11, 'rgba(255,232,160,.3)')
   disc(g, x + 1, y + 1, 4, 1.5, 'rgba(20,20,30,.3)')
   R(g, x - 0.5, y - 26, 2, 27, STEEL)
@@ -173,7 +193,7 @@ function roofLamp(g: Ctx, x: number, y: number, sn: boolean, lit: boolean) {
 }
 
 /** A tub with a small tree. */
-function tub(g: Ctx, x: number, y: number, sn: boolean) {
+export function tub(g: Ctx, x: number, y: number, sn: boolean) {
   R(g, x, y, 18, 8, '#8a5a3a')
   R(g, x, y, 18, 1.5, '#b07a50')
   for (let i = 0; i < 26; i++) {
@@ -401,7 +421,7 @@ function wheel(g: Ctx, cx: number, cy: number, r: number, tone: string) {
 }
 
 /** A white P on blue. */
-function parkingSign(g: Ctx, x: number, y: number, dot: number) {
+export function parkingSign(g: Ctx, x: number, y: number, dot: number) {
   R(g, x - 1, y - 1, dot * 9 + 2, dot * 11 + 2, WHITE)
   R(g, x, y, dot * 9, dot * 11, BLUE)
   letters(g, 'P', x + dot * 2, y + dot * 2, dot, WHITE)

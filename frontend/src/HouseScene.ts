@@ -23,6 +23,7 @@ import {
 import { FarmShop } from './map/farmShop'
 import { Bistro } from './map/bistro'
 import { SportsHall } from './map/gym'
+import { Market } from './map/marketRoom'
 import { Bookshop, Florist, IceParlour } from './map/marketShops'
 import { Shop } from './map/shop'
 import {
@@ -186,6 +187,7 @@ function layout(visit: Visit) {
   if (building.shop === 5) return new Bookshop(shop.clock())
   if (building.shop === 6) return new Florist(shop.clock())
   if (building.shop === 7) return new Bistro(shop.clock())
+  if (building.shop === 8) return new Market(shop.clock())
   if (building.town?.kind === 'gym') return new SportsHall(shop.clock())
   if (building.shop) return new Shop(shop.clock())
   if (building.look === 'cows') return new Stable()
