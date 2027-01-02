@@ -106,7 +106,8 @@ function arch(
   R(g, cx - r - 2.5, foot + 1.5, w + 5, 0.5, SAND[0])
 }
 
-function clock(g: Ctx, x: number, y: number, r: number) {
+/** A round clock. Without the time of day, in hours, it shows four o’clock. */
+export function clock(g: Ctx, x: number, y: number, r: number, hours?: number) {
   disc(g, x, y, r + 1, r + 1, '#2b2e38')
   disc(g, x, y, r, r, '#fffdf4')
   for (let i = 0; i < 12; i++) {
@@ -119,6 +120,24 @@ function clock(g: Ctx, x: number, y: number, r: number) {
       0.5,
       '#2b2e38',
     )
+  }
+  if (hours !== undefined) {
+    for (const [turn, long, thick] of [
+      [hours / 12, r * 0.5, 1],
+      [hours % 1, r - 1.5, 0.5],
+    ]) {
+      const a = (turn - 0.25) * Math.PI * 2
+      line(
+        g,
+        x + 0.25,
+        y,
+        x + 0.25 + Math.cos(a) * long,
+        y + Math.sin(a) * long,
+        thick,
+        '#1c1c28',
+      )
+    }
+    return
   }
   line(g, x + 0.25, y, x + 0.25, y - r + 2, 0.5, '#1c1c28')
   line(g, x + 0.25, y, x + r * 0.5, y + r * 0.3, 0.5, '#1c1c28')
