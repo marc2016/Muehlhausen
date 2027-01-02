@@ -13,7 +13,8 @@ test('the phone shows where trains and buses stop, and leads there', async ({
   }
   await open()
   const app = page.getByRole('dialog', { name: 'Fahrplan' })
-  await expect(app.locator('.timetable-stop')).toHaveCount(3)
+  // Mühlhausen, Mühlhausen Nord, Uelzen and Unna
+  await expect(app.locator('.timetable-stop')).toHaveCount(4)
   await expect(app.locator('.timetable-time').first()).toHaveText(
     /^(\d:\d\d|hält jetzt)$/,
   )

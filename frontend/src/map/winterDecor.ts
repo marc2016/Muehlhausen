@@ -389,6 +389,15 @@ export function decorate(map: GameMap): Thing[] {
     doorsOf(b).map((at): [number, number] => [b.x * M + at, (b.y + b.h) * M]),
   )
   for (const [x, y] of doors) take([x - 9, y - 2, x + 9, y + 22])
+  // There are thousands, so they are looked up by strips of the map.
+  const STRIP = 256,
+    strips = new Map<number, [number, number][]>()
+  for (const door of doors) {
+    const strip = Math.floor(door[0] / STRIP),
+      list = strips.get(strip)
+    if (list) list.push(door)
+    else strips.set(strip, [door])
+  }
 
   const inside = (x: number, y: number) =>
     x >= map.left && x < map.right && y >= 0 && y < map.H
@@ -488,11 +497,18 @@ export function decorate(map: GameMap): Thing[] {
     if (!group) return
     const wide = (b.w + 12) >> 1,
       start = Math.floor(hash(b.y, b.x, 539) * wide),
-      near = doors.filter(
-        ([x, y]) =>
-          Math.abs(x / M - b.x - b.w / 2) < b.w / 2 + 20 &&
-          Math.abs(y / M - b.y - b.h) < 24,
-      )
+      near: [number, number][] = []
+    for (
+      let strip = Math.floor(((b.x - 20) * M) / STRIP);
+      strip <= ((b.x + b.w + 20) * M) / STRIP;
+      strip++
+    )
+      for (const door of strips.get(strip) ?? [])
+        if (
+          Math.abs(door[0] / M - b.x - b.w / 2) < b.w / 2 + 20 &&
+          Math.abs(door[1] / M - b.y - b.h) < 24
+        )
+          near.push(door)
     for (let down = 3; down <= 11; down += 2)
       for (let i = 0; i < wide; i++) {
         const x = b.x - 6 + 2 * ((start + i) % wide),

@@ -139,7 +139,7 @@ The player SHALL be able to hitch a trailer that stands behind the tractor and t
 
 ### Requirement: Player rides bicycles and skateboards
 
-The game SHALL have bicycles, skateboards and inline skates that the player gets on and off like a vehicle, and the player SHALL stay visible on them. On streets all SHALL be faster than sprinting and slower than a car. A bicycle SHALL stand ready at every station.
+The game SHALL have bicycles, skateboards and inline skates that the player gets on and off like a vehicle, and the player SHALL stay visible on them. On streets all SHALL be faster than sprinting and slower than a car. A bicycle SHALL stand ready at every bicycle rack of the map.
 
 #### Scenario: Ride a bicycle
 
@@ -156,10 +156,10 @@ The game SHALL have bicycles, skateboards and inline skates that the player gets
 - **WHEN** the player chooses the opposite direction on a bicycle
 - **THEN** it turns around instead of going backwards
 
-#### Scenario: Ride on from a station
+#### Scenario: Take a bicycle from a rack
 
-- **WHEN** the player comes to the bicycle rack of one of the three stations when the game starts
-- **THEN** a bicycle stands beside it that the player can get on and ride away
+- **WHEN** the player comes to a bicycle rack, such as the one of a station, when the game starts
+- **THEN** a bicycle stands at it that the player can get on and ride away, and none is only drawn
 
 ### Requirement: Skateboard can jump
 

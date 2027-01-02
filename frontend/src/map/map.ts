@@ -25,6 +25,7 @@ import { inShed, machineShed, SHED_LIGHTS, shedFloor } from './machineshed'
 import { painted, schoolHouse, schoolLights } from '../school/front'
 import { kitaHouse, kitaLights, track } from './kindergarten'
 import { PARISH_LIGHTS, parishHouse } from './parish'
+import { mallHouse, mallLights, type MallLook, roundShade } from './mall'
 import { townHouse, townLights, type TownLook } from './town'
 import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
@@ -117,12 +118,15 @@ import { STOWED, stowed, stowedAt } from './stowed'
 import {
   canopy,
   CANOPY_LIGHTS,
+  nameplate,
   platformAt,
+  platformRoof,
   STATION,
   STATION_WINDOWS,
   stationHouse,
   stationSign,
 } from './station'
+import { inside, lampsOf, stairs, type Underpass, wallsOf } from './underpass'
 import { Marked } from './marked'
 import {
   type Notice,
@@ -157,6 +161,104 @@ import { isMovable } from '../vehicles/wares'
 // One metre is eight units of two pixels. The ground is drawn in chunks when they come into view.
 /** Units per metre. */
 export const M = 8
+/** Half the width and the depth of what stops the player, in metres. */
+const SOLID: Record<string, [aside: number, deep: number]> = {
+  car: [1.9, 3.6],
+  table: [1.6, 1.2],
+  trampoline: [2, 1.6],
+  garden_shed: [2, 2],
+  woodpile: [1.8, 1],
+  laundry: [2.4, 0.5],
+  swing: [2.2, 0.8],
+  place_sign: [2.8, 0.5],
+  pool: [2.7, 2.6],
+  pool_square: [2.1, 6],
+  cabinet: [1.1, 0.6],
+  mine_cart: [1.2, 0.9],
+  pillar: [1.6, 1.4],
+  solar_panel: [3, 1.6],
+  communication_tower: [1.4, 1.2],
+  bins: [2, 0.6],
+  bin_shed: [2, 0.8],
+  bins_three: [1.5, 0.6],
+  bins_two: [1, 0.6],
+  pond: [2.2, 1.8],
+  garden_bench: [1.4, 0.6],
+  canopy_swing: [2, 1.2],
+  fire_bowl: [0.9, 0.7],
+  bench: [1.8, 0.6],
+  wooden_shelter: [2.8, 1],
+  village_board: [2.6, 0.5],
+  crates: [2, 1.2],
+  barrels: [2.6, 1],
+  barrel_table: [0.8, 0.7],
+  beer_table: [2.1, 1.6],
+  taverna_table: [2.1, 1.2],
+  taverna_parasol: [2.1, 1.2],
+  taverna_olive: [0.8, 0.8],
+  shop_board: [0.8, 0.6],
+  feed_silo: [1.4, 1.4],
+  calf_hutch: [1, 1.2],
+  water_tank: [1.2, 1],
+  milk_cans: [1, 0.6],
+  pallets: [1.4, 1],
+  kennel: [1.2, 1],
+  hen_house: [5.6, 1.6],
+  hen_perch: [2.6, 0.8],
+  hen_feeder: [0.6, 0.5],
+  hen_water: [0.6, 0.5],
+  trough: [1.8, 0.8],
+  hay_rack: [1.8, 1],
+  beacon: [0.6, 0.6],
+  pipes: [2, 1.2],
+  police_barrier: [2.2, 0.8],
+  digger: [2.6, 3],
+  loader: [3.6, 3],
+  police_along: [2.7, 2],
+  police_across: [1.2, 5],
+  sand_heap: [3.4, 1.6],
+  earth_heap: [2.7, 1.2],
+  site_office: [3.9, 1.6],
+  site_board: [7, 0.6],
+  shell_house: [7.8, 8],
+  scaffold_house: [8.6, 9],
+  foundation: [6.8, 7],
+  crane: [2.2, 1.8],
+  loo: [1.1, 1.2],
+  mixer: [1.4, 1],
+  bricks: [1.6, 1],
+  boat_hut: [4.4, 3],
+  lake_board: [3.2, 0.5],
+  slip_sign: [2.8, 0.5],
+  beach_chair: [1.2, 1],
+  station_sign: [3.2, 0.4],
+  luggage_cart: [1.6, 0.8],
+  fallen_tree: [5, 1.6],
+  fallen_tree_down: [0.9, 9],
+  pizza_table: [2, 1],
+}
+/** One walks through these. */
+const SOFT = new Set([
+  'reeds',
+  'bush',
+  'flowerbed',
+  'vegetables',
+  'hydrangea',
+  'spring',
+  'iris',
+  'butterbur',
+  'fern',
+  'planter',
+  'gnome',
+  'windmill',
+  'lantern',
+  'rose_arch',
+  'hammock',
+  'station_canopy',
+  'hen_gate',
+])
+/** Buildings are looked up by strips of the map of this width, in units. */
+const STRIP = 256
 /** All patterns of the ground repeat after so many pixels. */
 const PATTERNS = 95_760
 /** Asphalt and the slabs of pavements without snow. */
@@ -256,7 +358,8 @@ export interface Building {
   back?: number
   /**
    * A shop is in here: 1 is the village shop, 2 the bakery in Uelzen, 3 the farm shop. At the
-   * market place of Unna, 4 is the ice cream parlour, 5 the bookshop and 6 the florist.
+   * market place of Unna, 4 is the ice cream parlour, 5 the bookshop, 6 the florist and 7 the
+   * large restaurant.
    */
   shop?: number
   /** Pizza is sold at the door, and brought from here. */
@@ -282,6 +385,7 @@ export interface Building {
     | 'shed'
     | 'toilets'
     | 'town'
+    | 'mall'
     | 'club'
     | 'changing'
   /** The corners of the run around a hen house, and where grain is strewn in it. */
@@ -289,6 +393,8 @@ export interface Building {
   grain?: Point
   /** What a well-known building of the town shows. */
   town?: TownLook
+  /** Which piece of the shopping centre of Unna this is. */
+  mall?: MallLook
   /** The front and the roof of a hall on the industrial estate. */
   hall?: Hall
 }
@@ -314,17 +420,26 @@ const flickers = (x: number, time: number) =>
     ? hash(Math.floor(time * 11), x, 5) < 0.55
     : hash(Math.floor(time / 4), x, 4) < 0.35
 
+/** A station with its hall: those of the villages, and the one of the town. */
+export const isStation = ({ look, town }: Building) =>
+  look === 'station' || !!town?.sign?.startsWith('BAHNHOF')
+
 /** Homes, the shop, the stable of the cows, the stations and the barns have rooms. */
-const canEnter = ({ form, look, wing, pizzeria, door }: Building) =>
-  (form === 'haus' && !pizzeria && !look) ||
-  look === 'cows' ||
-  look === 'station' ||
-  look === 'fire' ||
-  look === 'club' ||
-  look === 'changing' ||
-  look === 'parish' ||
-  (look === 'school' && !!door) ||
-  (form === 'scheune' && !look && !wing)
+const canEnter = (b: Building) => {
+  const { form, look, wing, pizzeria, door, town } = b
+  return (
+    (form === 'haus' && !pizzeria && !look) ||
+    look === 'cows' ||
+    isStation(b) ||
+    look === 'fire' ||
+    look === 'club' ||
+    look === 'changing' ||
+    look === 'parish' ||
+    (look === 'school' && !!door) ||
+    (town?.kind === 'gym' && !!door) ||
+    (form === 'scheune' && !look && !wing)
+  )
+}
 
 /** The named buildings that are open, and what they are for. */
 const OPEN: [RegExp, Use][] = [
@@ -368,6 +483,10 @@ export interface World {
   /** The ways from Hamm to the east end of the main line, and from there to Hamm. */
   through?: Point[][]
   railBridges: RailBridge[]
+  /** Tunnels to platforms, each below one of these bridges. */
+  underpasses?: Underpass[]
+  /** The way of the train between Unna and Mühlhausen, there and back. It turns round at both ends. */
+  shuttle?: Point[][]
   /** The middle of its track from end to end, its side of it and its depth. */
   platforms?: [
     x0: number,
@@ -605,6 +724,13 @@ const LARGE_GROUND = 200
 const isHouse = (b: Building) =>
   !b.look && b.form !== 'garage' && b.form !== 'halle' && !hasGate(b)
 
+/** A picture of the whole map, four bytes for each pixel. */
+export interface Flat {
+  w: number
+  h: number
+  data: Uint8ClampedArray<ArrayBuffer>
+}
+
 export class GameMap {
   readonly world: World
   /** The size in metres. */
@@ -631,6 +757,10 @@ export class GameMap {
   private readonly rows = new Map<number, Placed[]>()
   /** The same things by squares, see `covers`. */
   private readonly cells = new Map<number, Placed[]>()
+  /** The picture for the mini map and the map of the village, once a helper has drawn it. */
+  sheet?: { season: SeasonName; canvas: HTMLCanvasElement }
+  /** A helper draws it, so nobody here has to, see `Painter.survey`. */
+  surveying = false
   private readonly changing: Placed[] = []
   /** So far below the view a building may stand and still reach into it, in units. */
   private deepest = 400
@@ -694,6 +824,8 @@ export class GameMap {
   /** Street lamps that flicker, by their place in units. */
   broken: ReadonlySet<string> = new Set()
   private until = Infinity
+  /** The tunnel to the platforms in which the player is, as they see into it. */
+  lifted: Underpass | null = null
   /** The railway bridges that are drawn already, by their number. */
   private readonly decks = new Set<number>()
   private lanes?: Map<number, Lane[]>
@@ -774,14 +906,13 @@ export class GameMap {
       for (let j = Math.floor(y); j < y + h; j++)
         for (let i = Math.floor(x); i < x + w; i++) solids.add(j * this.W + i)
     }
-    const garages = world.buildings.filter((b) => b.form === 'garage')
+    const garages = world.buildings.filter((b) => b.form === 'garage'),
+      rows = new Map<number, Building[]>()
+    for (const b of garages) rows.set(b.y, [...(rows.get(b.y) ?? []), b])
     for (const b of garages)
-      b.rear = garages.some(
-        (front) =>
-          front.y === b.y + b.h &&
-          front.x <= b.x &&
-          front.x + front.w >= b.x + b.w,
-      )
+      b.rear = !!rows
+        .get(b.y + b.h)
+        ?.some((front) => front.x <= b.x && front.x + front.w >= b.x + b.w)
     world.buildings.forEach((b, i) => {
       block(b.x, b.y, b.w, b.h)
       this.deepest = Math.max(this.deepest, b.h * M + 60)
@@ -800,81 +931,7 @@ export class GameMap {
       if (isMovable(t[0])) continue
       const [a, b] = (YARD[t[0]]?.solid ??
         (isTurned(t) ? [0.6, LENGTH] : undefined) ??
-        {
-          car: [1.9, 3.6],
-          table: [1.6, 1.2],
-          trampoline: [2, 1.6],
-          garden_shed: [2, 2],
-          woodpile: [1.8, 1],
-          laundry: [2.4, 0.5],
-          swing: [2.2, 0.8],
-          place_sign: [2.8, 0.5],
-          pool: [2.7, 2.6],
-          pool_square: [2.1, 6],
-          cabinet: [1.1, 0.6],
-          mine_cart: [1.2, 0.9],
-          pillar: [1.6, 1.4],
-          solar_panel: [3, 1.6],
-          communication_tower: [1.4, 1.2],
-          bins: [2, 0.6],
-          bin_shed: [2, 0.8],
-          bins_three: [1.5, 0.6],
-          bins_two: [1, 0.6],
-          pond: [2.2, 1.8],
-          garden_bench: [1.4, 0.6],
-          canopy_swing: [2, 1.2],
-          fire_bowl: [0.9, 0.7],
-          bench: [1.8, 0.6],
-          wooden_shelter: [2.8, 1],
-          village_board: [2.6, 0.5],
-          crates: [2, 1.2],
-          barrels: [2.6, 1],
-          barrel_table: [0.8, 0.7],
-          beer_table: [2.1, 1.6],
-          taverna_table: [2.1, 1.2],
-          taverna_parasol: [2.1, 1.2],
-          taverna_olive: [0.8, 0.8],
-          shop_board: [0.8, 0.6],
-          feed_silo: [1.4, 1.4],
-          calf_hutch: [1, 1.2],
-          water_tank: [1.2, 1],
-          milk_cans: [1, 0.6],
-          pallets: [1.4, 1],
-          kennel: [1.2, 1],
-          hen_house: [5.6, 1.6],
-          hen_perch: [2.6, 0.8],
-          hen_feeder: [0.6, 0.5],
-          hen_water: [0.6, 0.5],
-          trough: [1.8, 0.8],
-          hay_rack: [1.8, 1],
-          beacon: [0.6, 0.6],
-          pipes: [2, 1.2],
-          police_barrier: [2.2, 0.8],
-          digger: [2.6, 3],
-          loader: [3.6, 3],
-          police_along: [2.7, 2],
-          police_across: [1.2, 5],
-          sand_heap: [3.4, 1.6],
-          earth_heap: [2.7, 1.2],
-          site_office: [3.9, 1.6],
-          site_board: [7, 0.6],
-          shell_house: [7.8, 8],
-          scaffold_house: [8.6, 9],
-          foundation: [6.8, 7],
-          crane: [2.2, 1.8],
-          loo: [1.1, 1.2],
-          mixer: [1.4, 1],
-          bricks: [1.6, 1],
-          boat_hut: [4.4, 3],
-          lake_board: [3.2, 0.5],
-          slip_sign: [2.8, 0.5],
-          beach_chair: [1.2, 1],
-          station_sign: [3.2, 0.4],
-          luggage_cart: [1.6, 0.8],
-          fallen_tree: [5, 1.6],
-          fallen_tree_down: [0.9, 9],
-          pizza_table: [2, 1],
-        }[t[0]]) || [0.3, 0.6]
+        SOLID[t[0]]) || [0.3, 0.6]
       if (t[0] === 'spring') {
         // The ledge beside the pool and the posts of the board
         block(t[1] + 1, t[2] - 3.8, 3.2, 1)
@@ -888,28 +945,7 @@ export class GameMap {
         block(t[1] - a, t[2] - b, a * 2, b, summer)
         if (less)
           block(t[1] - less[0], t[2] - less[1], less[0] * 2, less[1], winter)
-      } else if (
-        ![
-          'reeds',
-          'bush',
-          'flowerbed',
-          'vegetables',
-          'hydrangea',
-          'spring',
-          'iris',
-          'butterbur',
-          'fern',
-          'planter',
-          'gnome',
-          'windmill',
-          'lantern',
-          'rose_arch',
-          'hammock',
-          'station_canopy',
-          'hen_gate',
-        ].includes(t[0])
-      )
-        block(t[1] - a, t[2] - b, a * 2, b)
+      } else if (!SOFT.has(t[0])) block(t[1] - a, t[2] - b, a * 2, b)
       // Who sits on a turned bench is in front of it.
       const foot = t[2] - (isTurned(t) ? LENGTH : 0)
       add({ t, base: foot * M }, foot)
@@ -974,7 +1010,9 @@ export class GameMap {
             )
           // A square metre on both sides would close a narrow bridge.
           if (
-            ['handrail', 'parapet', 'culvert', 'pencils'].includes(kind) ||
+            ['handrail', 'pipe_rail', 'parapet', 'culvert', 'pencils'].includes(
+              kind,
+            ) ||
             kind in FENCES
           )
             this.addRail([x, y, x + dx, y + dy])
@@ -984,6 +1022,8 @@ export class GameMap {
             )
         }
       }
+    for (const tunnel of world.underpasses ?? [])
+      for (const wall of wallsOf(tunnel)) this.addRail(wall)
     const hedges = world.barriers
       .filter(([kind, l]) => kind === 'hedge' && l.length > 1)
       .map(([, l]) => cut(l))
@@ -2420,6 +2460,10 @@ export class GameMap {
       if ('b' in o) {
         const b = o.b
         g.fillStyle = '#1a2040'
+        if (b.mall?.part === 'entrance' || b.mall?.part === 'ramp') {
+          roundShade(g, b)
+          continue
+        }
         const t = b.form === 'haus' ? 7 + b.floors * 6 : 12,
           x1 = (b.x + b.w) * M,
           y0 = Math.max(b.y * M, o.base - 70)
@@ -2467,6 +2511,7 @@ export class GameMap {
             ...fineSigns,
             ...Object.keys(STATION),
             'station_sign',
+            'platform_roof',
           ].includes(o.t[0])
         if (isTurned(o.t))
           disc(g, (o.t[1] * M) | 0, (o.base + 15) | 0, 9, 17, '#1a2040')
@@ -2524,11 +2569,10 @@ export class GameMap {
     }
   }
   /** The whole map in plain colours, a pixel for every second metre. */
-  overview(): Canvas {
+  plain(): Flat {
     const w = this.W / 2,
       h = this.H / 2,
-      [c, g] = raw(w, h),
-      id = g.createImageData(w, h),
+      data = new Uint8ClampedArray(w * h * 4),
       { g: green, path } = SEASONS[this.season],
       winter = this.season === 'winter',
       plain: Record<string, string> = {
@@ -2551,8 +2595,7 @@ export class GameMap {
       } = this.images,
       street = [103, 101, 109],
       earth = rgb(path[0]),
-      blue = [63, 143, 196],
-      { data } = id
+      blue = [63, 143, 196]
     // Millions of pixels, so nothing is put into lists here.
     for (let y = 0, o = 0; y < h; y++)
       for (let x = 0; x < w; x++, o += 4) {
@@ -2569,7 +2612,12 @@ export class GameMap {
         data[o + 2] = k[2]
         data[o + 3] = 255
       }
-    g.putImageData(id, 0, 0)
+    return { w, h, data }
+  }
+  /** The same as a picture, with what spans the streets and the rails. */
+  overview({ w, h, data } = this.plain()): Canvas {
+    const [c, g] = raw(w, h)
+    g.putImageData(new ImageData(data, w, h), 0, 0)
     g.strokeStyle = '#67656d'
     g.lineWidth = 6
     for (const line of (this.world.viaducts ?? []).flat()) {
@@ -2665,6 +2713,58 @@ export class GameMap {
     return null
   }
 
+  /** A tunnel to platforms: the lid with the tracks on it, what is below it, and its steps. */
+  private underpass(tunnel: Underpass): Item[] {
+    const [x0, y0, x1, y1] = tunnel.box.map((n) => n * M),
+      [w, h] = [x1 - x0, y1 - y0],
+      // A wall with the name on it, and below it the dark way in
+      FRONT = 16,
+      MOUTH = 18,
+      WING = 12,
+      [c, g] = mk(w, h + WING + 1),
+      segs = this.near(this.world.rails, x0, y0, w, h, 60),
+      top = h - FRONT - MOUTH
+    for (let i = 0; i < w; i += 0.5) {
+      for (let j = 0; j < top; j += 0.5) {
+        const [d, t] = GameMap.along(segs, x0 + i, y0 + j),
+          k = hash(x0 + i, (y0 + j) * 2, 32)
+        R(
+          g,
+          i,
+          j,
+          0.5,
+          0.5,
+          GameMap.rail(d, t) ||
+            (k < 0.25 ? '#877e74' : k < 0.5 ? '#b5ac9f' : '#a39a8e'),
+        )
+      }
+      const side = Math.min(i, w - 0.5 - i),
+        down = side < 10 ? FRONT + MOUTH + Math.min(WING, side * 1.2) : FRONT
+      for (let m = 0; m < down; m += 0.5)
+        R(g, i, top + m, 0.5, 0.5, concrete(x0 + i, m, FRONT))
+      // The further in, the darker it is.
+      for (let m = down; m < FRONT + MOUTH; m += 0.5) {
+        const dark = 0.9 - ((m - FRONT) / MOUTH) * 0.6
+        R(g, i, top + m, 0.5, 0.5, `rgba(30,30,38,${dark.toFixed(2)})`)
+      }
+      R(g, i, top, 0.5, 2, this.season === 'winter' ? '#ffffff' : '#d3d2cb')
+      R(g, i, top - 0.5, 0.5, 0.5, '#2f2c2a')
+      R(g, i, top + down, 0.5, 0.5, '#2f2c2a')
+    }
+    nameplate(g, w / 2, top + 3, tunnel.name)
+    return [
+      { id: tunnel, c, x: x0, y: y0, base: 1e6 },
+      { id: {}, c: inside(tunnel), x: x0, y: y0, base: -0.25 },
+      ...tunnel.steps.map((s) => ({
+        id: {},
+        c: stairs(tunnel, s),
+        x: x1,
+        y: s[1] * M,
+        base: -0.25,
+      })),
+    ]
+  }
+
   /* The railway bridge, drawn above cars and people */
   bridge(near: number, reach: number) {
     const out: Item[] = []
@@ -2673,6 +2773,14 @@ export class GameMap {
       if (this.decks.has(n) || near < a * M - reach || near > b * M + reach)
         continue
       this.decks.add(n)
+      const tunnel = (this.world.underpasses ?? []).find(
+        ({ box }) =>
+          box[0] < b && box[2] > a && box[1] < south! && box[3] > north!,
+      )
+      if (tunnel) {
+        out.push(...this.underpass(tunnel))
+        continue
+      }
       const lines = north === undefined ? this.through : this.world.rails,
         x0 = a * M,
         // Its eastern wall stands beyond the pavement.
@@ -2894,6 +3002,8 @@ export class GameMap {
   /** The lights in this part of the map; those of the windows only up close. */
   lamps(x: number, y: number, w: number, h: number, windows = false): Lamp[] {
     const out: Lamp[] = []
+    for (const at of this.lifted ? lampsOf(this.lifted) : [])
+      out.push({ ...at, size: 90, strength: 0.9 })
     for (const o of this.between(y, y + h))
       if ('b' in o) {
         const { b, i } = o,
@@ -2931,6 +3041,9 @@ export class GameMap {
         } else if (kind === 'station_lamp') {
           out.push({ x: at, y: o.base - 40, size: 24 })
           out.push({ x: at, y: o.base - 4, size: 100, strength: 0.85 })
+        } else if (kind === 'platform_roof') {
+          out.push({ x: at, y: o.base - 30, size: 22, white: true })
+          out.push({ x: at, y: o.base - 8, size: 90, strength: 0.8 })
         } else if (kind === 'yard_lamp') {
           out.push({ x: at, y: o.base - 62, size: 30 })
           out.push({ x: at, y: o.base - 4, size: 130, strength: 0.8 })
@@ -3002,10 +3115,34 @@ export class GameMap {
     return seen
   }
 
+  /** The numbers of the buildings that reach into the same strip of the map as `x`. */
+  private strip(x: number): readonly number[] {
+    const { buildings } = this.world
+    if (this.stripsOf !== buildings) {
+      this.stripsOf = buildings
+      this.strips.clear()
+      buildings.forEach((b, i) => {
+        for (
+          let n = Math.floor((b.x * M - 4) / STRIP);
+          n <= ((b.x + b.w) * M + 4) / STRIP;
+          n++
+        ) {
+          const list = this.strips.get(n)
+          if (list) list.push(i)
+          else this.strips.set(n, [i])
+        }
+      })
+    }
+    return this.strips.get(Math.floor(x / STRIP)) ?? []
+  }
+  private stripsOf?: readonly Building[]
+  private readonly strips = new Map<number, number[]>()
+
   /** Whether a building in front of `foot` hides a place; all in units. */
   hides(x: number, y: number, foot: number) {
-    return this.world.buildings.some((b, i) => {
-      // Nearly all of them are ruled out by this.
+    const { buildings } = this.world
+    return this.strip(x).some((i) => {
+      const b = buildings[i]
       if (x <= b.x * M - 4 || x >= (b.x + b.w) * M + 4) return false
       const base = (b.y + b.h) * M
       return (
@@ -3055,6 +3192,7 @@ export class GameMap {
     if (b.look === 'parish') return PARISH_LIGHTS
     if (b.look === 'toilets') return TOILET_LIGHTS
     if (b.look === 'town') return townLights(b)
+    if (b.look === 'mall') return mallLights(b)
     if (b.look === 'shed') return SHED_LIGHTS
     let all = this.windows.get(b)
     if (!all) {
@@ -3178,6 +3316,8 @@ export class GameMap {
         return parishHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'town')
         return townHouse(b, this.season === 'winter', !!lit)
+      if (b.look === 'mall')
+        return mallHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'toilets')
         return toiletHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'shed')
@@ -3247,7 +3387,10 @@ export class GameMap {
       this.coarse = coarse
     }
   }
+  /** The groups of bins of which one stands at the street now, by their places. */
+  binsOut: ReadonlySet<string> = new Set()
   thing(kind: string, x: number, y: number, more?: string[] | string | number) {
+    if (kind.startsWith('bins') && this.binsOut.has(`${x},${y}`)) kind += '_out'
     const v = ((x * 7 + y) | 0) % 6,
       sn = this.season === 'winter',
       names: Record<string, string> = {
@@ -3368,6 +3511,8 @@ export class GameMap {
       return this.sprite(kind + (more ?? ''), () =>
         canopy(sn, this.advent, more as string | undefined),
       )
+    if (kind === 'platform_roof')
+      return this.sprite(kind + more, () => platformRoof(sn, Number(more)))
     if (kind === 'station_sign')
       return this.sprite(kind + (more ?? ''), () => {
         const [c, g] = mk(120, 40),
@@ -3756,13 +3901,16 @@ export class GameMap {
   /** The middle of the counter where hot cocoa is sold, as long as the lake is frozen. */
   get cocoaHut(): { x: number; y: number } | null {
     if (!wintry(this.season) || !this.lakes.length) return null
-    const hut = this.world.things.find(([kind]) => kind === 'boat_hut')
-    return hut ? { x: hut[1] * M, y: hut[2] * M } : null
+    return this.first('boat_hut')
   }
   /** The middle of a counter on the sports ground: that of the kiosk or of the ticket booth. */
   sportsCounter(
     kind: 'sports_kiosk' | 'sports_booth',
   ): { x: number; y: number } | null {
+    return this.first(kind)
+  }
+  /** The place of the only thing of a kind. */
+  private first(kind: string): { x: number; y: number } | null {
     // Asked in every frame, and there are tens of thousands of things.
     let known = this.counters.get(kind)
     if (known === undefined) {
@@ -3960,7 +4108,7 @@ export class GameMap {
           : b.form === 'scheune' && !b.brewery && !b.pub
             ? 'barn'
             : undefined
-      if (!named || use || b.look === 'station' || b.look === 'school')
+      if (!named || use || isStation(b) || b.look === 'school')
         return { building: b, id: i, door, ...(use && { use }) }
     }
     return null

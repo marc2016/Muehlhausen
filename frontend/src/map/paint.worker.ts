@@ -1,10 +1,12 @@
 import { GameMap } from './map'
+import { overview } from './minimap'
 import {
   type Dress,
   type Order,
   paint,
   type Painted,
   type PaintedBuilding,
+  type Survey,
 } from './paint'
 import { reduce } from './reduce'
 
@@ -26,6 +28,16 @@ addEventListener('message', ({ data }: MessageEvent<Order>) => {
   if ('stages' in data) map.setStages(data.stages)
   if ('walls' in data) map.repainted(data.walls)
   if ('dress' in data) return wear(data.dress)
+  if ('survey' in data) {
+    const answer: Survey = {
+      season: map.season,
+      plain: map.plain(),
+      sheet: overview(map),
+    }
+    return postMessage(answer, {
+      transfer: [answer.plain.data.buffer, answer.sheet.data.buffer],
+    })
+  }
   if ('building' in data) {
     const { id, building, coarse } = data,
       { c: whole, ov } = map.building(map.world.buildings[building], building),

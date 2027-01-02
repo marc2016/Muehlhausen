@@ -114,24 +114,39 @@ export interface Piece {
 /** The distance between two clumps along the hedge, in units. */
 const STEP = 2.5
 
+/** Ends of hedges that are closer than this meet, in units. */
+const NEAR = 14
+
 /** Hedges whose ends meet, in units, are one plant of one kind. */
 function together(lines: Point[][]) {
   const group = lines.map((_, i) => i),
     root = (i: number): number => (group[i] === i ? i : root(group[i])),
-    ends = lines.map((l) => [l[0], l[l.length - 1]])
-  for (let i = 0; i < lines.length; i++)
-    for (let j = 0; j < i; j++)
+    ends = lines.map((l) => [l[0], l[l.length - 1]]),
+    // There are thousands of hedges, so only those with an end close by are compared.
+    squares = new Map<string, number[]>(),
+    square = (n: number) => Math.floor(n / NEAR)
+  for (let i = 0; i < lines.length; i++) {
+    const close = new Set<number>()
+    for (const [x, y] of ends[i])
+      for (const u of [-1, 0, 1])
+        for (const v of [-1, 0, 1])
+          for (const j of squares.get(`${square(x) + u},${square(y) + v}`) ??
+            [])
+            close.add(j)
+    for (const [x, y] of ends[i]) {
+      const key = `${square(x)},${square(y)}`,
+        there = squares.get(key)
+      if (there) there.push(i)
+      else squares.set(key, [i])
+    }
+    for (const j of [...close].sort((a, b) => a - b))
       if (
         ends[i].some((a) =>
-          ends[j].some(
-            (b) =>
-              // Nearly all are far away, and this is quicker to tell.
-              Math.abs(a[0] - b[0]) < 14 &&
-              Math.hypot(a[0] - b[0], a[1] - b[1]) < 14,
-          ),
+          ends[j].some((b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < NEAR),
         )
       )
         group[root(i)] = root(j)
+  }
   return lines.map((_, i) => root(i))
 }
 

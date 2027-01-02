@@ -74,7 +74,7 @@ export class Loans {
   private readonly pictures = new Map<string, ReturnType<typeof bubble>>()
   private readonly said = [{}, {}]
   private readonly fleet: Fleet
-  private readonly net: Corner[]
+  private readonly net: readonly Corner[]
   private readonly alight: Alight
   private readonly random: () => number
   private readonly returning?: Returning
@@ -86,7 +86,7 @@ export class Loans {
 
   constructor(
     fleet: Fleet,
-    net: Corner[],
+    net: readonly Corner[],
     alight: Alight,
     random: () => number = Math.random,
     returning?: Returning,

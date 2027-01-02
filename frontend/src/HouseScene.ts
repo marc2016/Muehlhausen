@@ -6,7 +6,7 @@ import { own } from './avatar/own'
 import { type Cellar, type Stage, Taproom } from './brew/taproom'
 import { sleepPart } from './camp/art'
 import type { Camping } from './camp/camping'
-import { type Canvas, shadow } from './map/art'
+import { type Canvas, shadow, person } from './map/art'
 import { Brewery } from './map/brewery'
 import { Pub } from './map/pub'
 import { breweryShell } from './map/breweryArt'
@@ -21,6 +21,8 @@ import {
   WALL,
 } from './map/interior'
 import { FarmShop } from './map/farmShop'
+import { Bistro } from './map/bistro'
+import { SportsHall } from './map/gym'
 import { Bookshop, Florist, IceParlour } from './map/marketShops'
 import { Shop } from './map/shop'
 import {
@@ -38,7 +40,7 @@ import { FEET } from './gear/look'
 import { SHELVES, type Shelf } from './play/goods'
 import { bubble, dog, DOGS, HEART } from './map/creatures'
 import type { Action } from './map/hud'
-import type { Building } from './map/map'
+import { type Building, isStation } from './map/map'
 import { type Occupant, Occupants } from './map/occupants'
 import { Motorhome, type Spot } from './map/motorhome'
 import {
@@ -164,9 +166,11 @@ function layout(visit: Visit) {
   if (building.shop === 4) return new IceParlour(shop.clock())
   if (building.shop === 5) return new Bookshop(shop.clock())
   if (building.shop === 6) return new Florist(shop.clock())
+  if (building.shop === 7) return new Bistro(shop.clock())
+  if (building.town?.kind === 'gym') return new SportsHall(shop.clock())
   if (building.shop) return new Shop(shop.clock())
   if (building.look === 'cows') return new Stable()
-  if (building.look === 'station') return new StationHall()
+  if (isStation(building)) return new StationHall()
   if (building.look === 'school') return new School()
   return storeysOf(building, id, door, { children: company?.children, use })
 }
@@ -341,6 +345,11 @@ export class HouseScene extends Scene {
     for (const stand of shop.stands) {
       const c = stand.draw()
       this.show(c, stand.x, stand.y - c.h + 1, stand.y)
+    }
+    for (const { look, seat } of shop.folk()) {
+      const c = person(look, seat.side, 0, seat.sits)
+      // In front of the chair
+      this.show(c, seat.x - c.w / 2, seat.y + 1 - c.h, seat.y + 0.5)
     }
   }
 

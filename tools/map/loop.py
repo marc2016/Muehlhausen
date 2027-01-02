@@ -161,6 +161,38 @@ def ways(rails, single, inner, outer, down, up):
     return [small, large, other], [closed([down[0]], down, part(south, down[-1], south[-1])), closed([north[0]], part(north, north[0], up[0]), up)]
 
 
+def switch(a, b, start, end):
+    """A track that leads from one of two tracks side by side to the other, between two places along x."""
+    def at(line, x):
+        (ax, ay), (bx, by) = piece(line, x)
+        return ay + (x - ax) * (by - ay) / (bx - ax)
+
+    count = math.ceil(abs(end - start) / 4)
+    out = []
+    for t in np.arange(count + 1) / count:
+        x, over = start + (end - start) * t, t * t * (3 - 2 * t)
+        out.append([round(float(x), 2), round(float(at(a, x) * (1 - over) + at(b, x) * over), 2)])
+    return out
+
+
+def shuttle(north, south):
+    """The way of the train between Unna and Mühlhausen: to the east, and back to the west. Returns it with its two switches.
+
+    At both ends it stands on the southern track, turns round and goes back the other way. So it leaves
+    Mühlhausen over a switch to the northern track, and another one leads it back before Unna.
+    """
+    p = plan()["shuttle"]
+    (west, east), (out, over), (back, home) = p["ends"], *p["switches"]
+    first, last = switch(south, north, out, over), switch(north, south, back, home)
+
+    def place(line, x):
+        return LineString(line).intersection(LineString([(x, 0), (x, 1e4)])).coords[0]
+
+    way = [part(south, place(south, east), first[0]), first, part(north, first[-1], last[0]), last, part(south, last[-1], place(south, west))]
+    line = [q for run in way for q in run]
+    return [part(south, place(south, west), place(south, east)), [q for i, q in enumerate(line) if not i or math.dist(q, line[i - 1]) > 0.1]], [first, last]
+
+
 def clear(new, things, barriers, *spots):
     """Takes everything out of the way of the new track; `spots` are lists of places in the streets."""
     line = LineString(new)

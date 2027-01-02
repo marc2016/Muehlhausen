@@ -40,6 +40,7 @@ import firehouse
 import henhouse
 import kindergarten
 import machine_shed
+import mall
 import oldtown
 import parks
 import playground
@@ -56,7 +57,7 @@ from closures import close
 from halls import aprons, raise_halls
 from join import join
 from kerbside import off_the_pavement
-from loop import between, clear, gates_of, lay, lay_west, uncover, ways
+from loop import between, clear, gates_of, lay, lay_west, shuttle, uncover, ways
 from signs import PARKED, to_the_roadside, unlit
 
 UELZEN, TOWN = PART == "west", PART == "town"
@@ -643,9 +644,18 @@ def furnish_town(buildings, things):
                      and all(abs(o[1] - t[1] - dx) > 4.5 or abs(o[2] - t[2] - dy) > 3 for o in new[:n]))
     places = shapely.STRtree([Point(x, y) for _, x, y in new])
     things[:] = [t for t in things if not len(places.query(Point(t[1], t[2]), "dwithin", 4))] + new
-    for number, x, y in plan["shops"]:
+
+    def house_at(x, y):
         x += BEFORE
-        house = next(b for b in buildings if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"])
+        return next(b for b in buildings if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"])
+
+    for look in plan["looks"]:
+        house = house_at(*look["at"])
+        for key in ("back", "doors", "balcony", "solar"):
+            house.pop(key, None)
+        house |= {k: v for k, v in look.items() if k != "at"}
+    for number, x, y in plan["shops"]:
+        house = house_at(x, y)
         for key in ("back", "doors", "balcony"):
             house.pop(key, None)
         house |= {"shop": number, "door": [house["w"] / 2]}
@@ -2570,27 +2580,31 @@ def stork_nest(ground, taken, things, barriers, start):
             return
 
 
-STATIONS = ("station", "station_north") if HOME else ("station_uelzen",) if UELZEN else ()
+STATIONS = ("station", "station_north") if HOME else ("station_uelzen",) if UELZEN else ("station_unna",)
 
 
 @lru_cache
 def station(name="station"):
-    """A station that was drawn by hand: the one at the level crossing, the one in the north or the one in Uelzen."""
+    """A station that was drawn by hand: the one at the level crossing, the one in the north, the one in Uelzen or the one in Unna."""
     plan = json.loads((HERE / "source" / f"{name}.json").read_text())
-    return plan if HOME else moved(plan, west.GROWN)
+    return plan if HOME else moved(plan, BEFORE)
 
 
 def moved(plan, by):
     """The plan of a station, which is drawn in metres on the whole map, for a part with another origin."""
     for p in plan["platforms"]:
         p["from"], p["to"] = p["from"] + by, p["to"] + by
-    plan["building"]["x"] += by
-    plan["place"]["x"] += by
-    for name in ("square", "road"):
+    for name in ("building", "place"):  # In Unna the map has both already.
+        if name in plan:
+            plan[name]["x"] += by
+    for name in ("square", "road", "without"):
+        if name not in plan:
+            continue
         plan[name][0::2] = [x + by for x in plan[name][0::2]]
     for gate in plan["gates"]:
         gate[0], gate[4] = gate[0] + by, gate[4] + by
-    plan["ways"] = [[[x + by, y] for x, y in way] for way in plan.get("ways", [])]
+    for name in ("ways", "forecourt", "fences"):
+        plan[name] = [[[x + by, y] for x, y in way] for way in plan.get(name, [])]
     for t in plan["things"]:
         t[1] += by
     return plan
@@ -2606,9 +2620,43 @@ def platforms(plan, tracks):
     return out
 
 
+LOW_PLANTS = ("bush", "box", "thuja", "hydrangea", "flowerbed", "fern", "blossom")
+ROOF = 9.5  # So many metres are between two posts of a roof over a platform, as in frontend/src/map/station.ts.
+
+
+def roofs(plan, built):
+    """The glass roofs over the platforms that have one, a piece for each post, with the slope of the track."""
+    out = []
+    for p, (x0, y0, x1, y1, side, depth) in zip(plan["platforms"], built):
+        if "roof" in p:
+            slope = (y1 - y0) / (x1 - x0)
+            for k in range(int((x1 - x0) / ROOF)):
+                x = x0 + ROOF * (k + 0.5)
+                out.append(["platform_roof", round(x, 2), round(y0 + slope * (x - x0) + side * p["roof"], 2), round(slope, 3)])
+    return out
+
+
+def gravel(land):
+    """Around the station of Unna there is gravel between the tracks, not grass. `land` is that of the whole map."""
+    for ring in json.loads((HERE / "source" / "station_unna.json").read_text())["gravel"]:
+        img = Image.new("1", land.shape[::-1])
+        ImageDraw.Draw(img).polygon([((x + town.BEFORE) * 2, y * 2) for x, y in ring], fill=1)
+        land[np.array(img)] = LAND.index("gravel")
+
+
+def underpass():
+    """The tunnel to the platforms of Unna, in metres on the whole map."""
+    return json.loads((HERE / "source" / "station_unna.json").read_text())["underpass"]
+
+
 def open_station(plan, tracks, edges, slabs, buildings, barriers, places, things):
     """Put a station on the finished map, so that nothing else in the village moves."""
     built = platforms(plan, tracks)
+    if "without" in plan:
+        x0, y0, x1, y1 = plan["without"]
+        buildings[:] = [b for b in buildings if not (x0 < b["x"] and b["x"] + b["w"] < x1 and y0 < b["y"] and b["y"] + b["h"] < y1)]
+        sidings = unary_union([LineString(t) for t in tracks])
+        things[:] = [t for t in things if not (x0 < t[1] < x1 and y0 < t[2] < y1 and sidings.distance(Point(t[1], t[2])) < 3)]
     # What the renderer paints as a platform begins a little beside the track.
     decks = []
     for x0, y0, x1, y1, side, depth in built:
@@ -2617,16 +2665,19 @@ def open_station(plan, tracks, edges, slabs, buildings, barriers, places, things
     x0, y0, x1, y1 = built[0][:4]
     # The square ends where the bed of the railway begins, also between the platform and the street.
     fall = (y1 - y0) / (x1 - x0)
-    bed = shapely.Polygon([(x0 - 40, 0), (x1 + 40, 0), (x1 + 40, y1 + 40 * fall - 3), (x0 - 40, y0 - 40 * fall - 3)])
+    south = built[0][4] > 0  # There the square lies south of the tracks, otherwise north of them.
+    rim, beside = (HEIGHT, 3) if south else (0, -3)
+    bed = shapely.Polygon([(x0 - 40, rim), (x1 + 40, rim), (x1 + 40, y1 + 40 * fall + beside), (x0 - 40, y0 - 40 * fall + beside)])
     square = shapely.box(*plan["square"]).intersection(bed)
     road = shapely.box(*plan["road"])
     paved = [(square, 0)] + [(LineString(w), 1.5) for w in plan.get("ways", [])] + [(shapely.box(*b), 0) for b in plan["bus_bays"]] + [(d, 0) for d in decks]
-    slabs[:] = np.minimum(slabs, edge_field(paved))
+    forecourt = [shapely.Polygon(ring) for ring in plan.get("forecourt", [])]
+    slabs[:] = np.minimum(slabs, edge_field(paved + [(p, 0) for p in forecourt]))
     edges[..., 1] = np.minimum(edges[..., 1], edge_field([(road, 0)]))
 
     # The wall against the noise makes room for the southern platform.
-    wall, south, moved = plan.get("wall"), LineString(tracks[1]), []
-    line = [(x, south.intersection(LineString([(x, 0), (x, HEIGHT)])).y) for x in range(wall["from"], wall["to"])] if wall else []
+    wall, track, moved = plan.get("wall"), LineString(tracks[1]), []
+    line = [(x, track.intersection(LineString([(x, 0), (x, HEIGHT)])).y) for x in range(wall["from"], wall["to"])] if wall else []
     for kind, run in barriers if wall else ():
         if kind == "noise":
             for q in run:
@@ -2635,17 +2686,21 @@ def open_station(plan, tracks, edges, slabs, buildings, barriers, places, things
                     if 0 < q[1] - y < wall["beside"]:
                         q[1] = round(max(q[1], y + min(wall["beside"], 4.2 + (q[0] - wall["from"]) / 2)), 1)
                         moved.append(tuple(q))
-    b = plan["building"]
-    house = box_of(b["x"], b["y"], b["w"], b["h"])
-    area = unary_union([g.buffer(room + 0.8) for g, room in paved] + [road.buffer(1), house.buffer(1), *([LineString(moved).buffer(1)] if moved else [])]
+    b = plan.get("building")
+    house = [box_of(b["x"], b["y"], b["w"], b["h"]).buffer(1)] if b else []
+    area = unary_union([g.buffer(room + 0.8) for g, room in paved] + [road.buffer(1), *house, *([LineString(moved).buffer(1)] if moved else [])]
                        # Trees in front would hide the station.
-                       + [shapely.box(plan["square"][0], b["y"] - 9, plan["square"][2], plan["square"][3]).intersection(bed)]
+                       + [shapely.box(plan["square"][0], b["y"] - 9 if b else plan["square"][1], plan["square"][2], plan["square"][3]).intersection(bed)]
                        + [Point(t[1], t[2]).buffer(1.5) for t in plan["things"]])
     things[:] = [t for t in things if not area.contains(Point(t[1], t[2]))]
-    things += plan["things"]
+    # Trees may stand on a paved forecourt, flower beds may not.
+    things[:] = [t for t in things if t[0] not in LOW_PLANTS or not any(p.contains(Point(t[1], t[2])) for p in forecourt)]
+    things += plan["things"] + roofs(plan, built)
+    barriers += [["pipe_rail", line] for line in plan.get("fences", [])]
     things.sort(key=lambda t: (t[2], t[1]))
-    buildings.append(dict(b))
-    places.append(plan["place"])
+    if b:
+        buildings.append(dict(b))
+        places.append(plan["place"])
     return built
 
 
@@ -2798,6 +2853,7 @@ def build_part():
     tracks = sorted(tracks, key=lambda t: abs(t[0][0] - t[-1][0]) < WIDTH)  # through tracks first
     if TOWN:
         tracks = railway.through(tracks, town.GROWN, oldtown.plan()["tracks"])
+        tracks = [t for t in tracks if not railway.passes(t, oldtown.moved(oldtown.plan()["tracks_left_out"]))]
     if HOME:
         single, *double = new = lay(*tracks[:2])
         tracks[2:2] = new
@@ -2953,12 +3009,20 @@ def assemble(home, beyond, downtown):
     numbered = len(world["buildings"])
     whole = join(downtown, whole, town.BEFORE, -west.GROWN)
     world = whole["world"]
+    # It runs through all parts, so it waits for the last one.
+    world["shuttle"], switches = shuttle(*world["rails"][:2])
+    world["rails"] += switches
+    gravel(whole["land"])
+    world["underpasses"] = [underpass()]
+    oldtown.pave(whole["land"], LAND, town.BEFORE)
     bus_station.build(world)
     bus_station.pave(whole["land"], LAND, town.BEFORE)
     station = whole["slabs"][:, :town.GROWN]
     station[:] = np.minimum(station, edge_field([(shapely.transform(g, lambda c: c + [town.BEFORE, 0]), half) for g, half in bus_station.slabs()])[:, :town.GROWN])
     world["beds"] = parks.beds()
     oldtown.yard(world["things"], whole["land"], LAND, world["west"])
+    mall.build(world)
+    mall.pave(whole["edges"], whole["slabs"], world["west"], edge_field)
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()
     Image.fromarray(whole["land"]).save(OUT / "land.png", optimize=True)

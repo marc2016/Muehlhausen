@@ -239,13 +239,17 @@ function lawnAt(map: GameMap, door: Spot): { from: Spot; to: Spot } | null {
 /** The bushes beside which a gardener can stand, and the way from the stop to them. */
 export function bushSites(map: GameMap, stops: readonly Stop[]): Site[] {
   const bushes = map.world.things.filter(
-    ([kind]) => kind === 'bush' || kind === 'hydrangea',
-  )
+      ([kind]) => kind === 'bush' || kind === 'hydrangea',
+    ),
+    // Thousands of bushes are compared with hundreds of doors: plain numbers are quicker.
+    xs = Float64Array.from(bushes, ([, x]) => x * M),
+    ys = Float64Array.from(bushes, ([, , y]) => y * M)
   return stops.flatMap((stop) => {
     const door = stop.to
-    for (const [, bx, by] of bushes) {
-      const at = { x: bx * M, y: by * M }
-      if (Math.abs(at.x - door.x) > 90 || Math.abs(at.y - door.y) > 70) continue
+    for (let n = 0; n < xs.length; n++) {
+      if (Math.abs(xs[n] - door.x) > 90 || Math.abs(ys[n] - door.y) > 70)
+        continue
+      const at = { x: xs[n], y: ys[n] }
       for (const way of [-1, 1] as const) {
         const stands = { x: at.x + way * 17, y: at.y + 2 }
         if (!straight(map, door, stands)) continue
@@ -271,11 +275,12 @@ const FRONT = 34
 
 /** Street lamps that can be reached from the lane. */
 export function lampSites(map: GameMap, lane: Lane, grid: number): Site[] {
+  const nearest = nearestOf(lane)
   return map.world.things.flatMap(([kind, tx, ty]) => {
     if (kind !== 'street_lamp') return []
     const at = { x: tx * M, y: ty * M },
       to = { x: at.x + 9, y: at.y + 4 },
-      i = nearest(lane, to, LAMP)
+      i = nearest(to, LAMP)
     if (i < 0) return []
     const far = (i * grid - SHORT + lane.long) % lane.long,
       from = before(lane, far)
@@ -300,17 +305,24 @@ function before(lane: Lane, far: number): Spot {
   return { x: x + c * FRONT - s * 6, y: y + s * FRONT + c * 6 }
 }
 
-function nearest({ points }: Lane, to: Spot, most: number) {
-  let least = most,
-    i = -1
-  for (let k = 0; k < points.length; k += 2) {
-    const dx = points[k].x - to.x,
-      dy = points[k].y - to.y
-    if (Math.abs(dx) >= least || Math.abs(dy) >= least) continue
-    const far = Math.hypot(dx, dy)
-    if (far < least) [least, i] = [far, k]
+/** Finds the number of the nearest point of the lane, or -1 if none is closer than `most`. */
+function nearestOf({ points }: Lane) {
+  // Every lamp is compared with every second point: plain numbers are quicker.
+  const half = points.filter((_, k) => k % 2 === 0),
+    xs = Float64Array.from(half, ({ x }) => x),
+    ys = Float64Array.from(half, ({ y }) => y)
+  return ({ x, y }: Spot, most: number) => {
+    let least = most,
+      i = -1
+    for (let k = 0; k < xs.length; k++) {
+      const dx = xs[k] - x,
+        dy = ys[k] - y
+      if (Math.abs(dx) >= least || Math.abs(dy) >= least) continue
+      const far = Math.hypot(dx, dy)
+      if (far < least) [least, i] = [far, k * 2]
+    }
+    return i
   }
-  return i
 }
 
 /** A burst pipe is so far in front of the van. */

@@ -54,6 +54,7 @@ import { sleighPicture, sleighPose, sleighShadow } from './sleigh'
 import { HORSES } from '../map/creatures'
 import type { Fork } from './forklift'
 import { type Kind, type KindName, KINDS } from './kinds'
+import { deckWith } from './shapes'
 import { wareTones } from './wares'
 import { type Clothes, clothes } from './rider'
 import { secondTones, withCompanion } from './companion'
@@ -267,8 +268,11 @@ const OWN = 0.7
 const FORESEEN = 3
 /** ... of which so many for those that nobody sees yet ... */
 const UNSEEN = 2
-/** ... and while the map is still dark, so that nobody sees it stop. */
-const LOADING = 40
+/**
+ * ... and while the map is still dark, so that nobody sees it stop. With less, everything
+ * else in the game would be done again and again before the village can be seen.
+ */
+const LOADING = 400
 /** So far outside the view, in units, vehicles get ready to be drawn. */
 const AHEAD = 800
 
@@ -371,7 +375,7 @@ export class Fleet implements Ground {
   /** The buses of the line; see `Buses`. */
   readonly buses: Vehicle[]
   /** What drives by timetable while nobody has taken it, by its name there. */
-  readonly regulars = regulars()
+  readonly regulars: Map<string, Vehicle>
   /** Where the others stand at first, and those that wait to be put back there. */
   private readonly starts = new Map<Vehicle, Motion>()
   private readonly lost = new Set<Vehicle>()
@@ -455,7 +459,14 @@ export class Fleet implements Ground {
     places: new Map<Vehicle, readonly [x: number, y: number, far: number]>(),
   }
 
-  constructor(scene: Scene, store: TextureStore, map: GameMap, world: World) {
+  /** Without a `lot` the vehicles of the village are there, else only those of the lot. */
+  constructor(
+    scene: Scene,
+    store: TextureStore,
+    map: GameMap,
+    world: World,
+    lot?: Vehicle[],
+  ) {
     this.scene = scene
     this.store = store
     this.map = map
@@ -463,21 +474,24 @@ export class Fleet implements Ground {
     this.tunnels = tunnelsOf(world)
     this.vehicles = []
     // The same ones have room in every season.
-    this.vehicles = parked(
-      {
-        blocked: (x, y) =>
-          this.blocked(x, y) ||
-          map.tabled(x, y) ||
-          tunnelled(this.tunnels, x, y),
-        road: (x, y) => this.road(x, y),
-      },
-      world,
-    )
-    this.spare = spare()
+    this.vehicles =
+      lot ??
+      parked(
+        {
+          blocked: (x, y) =>
+            this.blocked(x, y) ||
+            map.tabled(x, y) ||
+            tunnelled(this.tunnels, x, y),
+          road: (x, y) => this.road(x, y),
+        },
+        world,
+      )
+    this.spare = lot ? [] : spare()
     for (const v of this.vehicles) this.starts.set(v, { ...v })
-    this.berths = harbour(this, world as Shore)
+    this.berths = lot ? new Map() : harbour(this, world as Shore)
     this.vehicles.push(...this.berths.keys())
-    this.buses = lineBuses()
+    this.buses = lot ? [] : lineBuses()
+    this.regulars = lot ? new Map() : regulars()
     this.vehicles.push(...this.spare, ...this.buses, ...this.regulars.values())
     this.earth = [...(world.things ?? []), ...(world.works ?? [])].flatMap(
       ([kind, x, y]) =>
@@ -2145,7 +2159,8 @@ export class Fleet implements Ground {
     for (const v of this.packed.splice(0)) this.show(v, [], coarse)
     const start = performance.now(),
       budget = loading
-        ? LOADING
+        ? // At first the shapes that the helper has worked out meanwhile still have to arrive.
+          this.drawnAt && LOADING
         : Math.max(BUDGET, Math.min(LONGEST, (start - this.drawnAt) * SHARE)),
       whole = start + budget
     this.drawnAt = start
@@ -2862,14 +2877,19 @@ export class Fleet implements Ground {
       return ['stored', kind.boat.stored]
     if (kind.tips) return this.tipped(v, kind.tips, own || !!lent || hired)
     if (kind.bed) return this.truck(v, own || !!lent || hired)
-    if (kind.pushed)
-      return this.piled(v, (piles) =>
-        kind.pushed!.model(piles, v.colour === WOODEN),
+    if (kind.pushed) {
+      const { model, bare } = kind.pushed,
+        wooden = v.colour === WOODEN
+      return this.piled(
+        v,
+        (piles) => model(piles, wooden),
+        wooden ? bare : empty,
       )
+    }
     if (kind.fork) return this.lifting(v, kind.fork, own || !!lent)
     if (kind.horses) return this.stable(v, kind.horses.model)
-    if (kind.piles) return this.piled(v, kind.piles.model)
-    if (kind.deck) return this.decked(v, kind.deck)
+    if (kind.piles) return this.piled(v, kind.piles.model, empty)
+    if (kind.deck) return this.decked(v)
     if (kind.harvest) return this.heaped(v, kind.harvest.model)
     const sled = this.snowy && kind.team?.sled,
       used = own || !!lent || hired
@@ -2912,9 +2932,12 @@ export class Fleet implements Ground {
   private piled(
     { kind, colour, piles = [] }: Vehicle,
     build: NonNullable<Kind['piles']>['model'],
+    bare: Model,
   ): [string, Model] {
-    const name = piles.join(),
-      key = `${kind},${kind === 'barrow' && colour === WOODEN},${name}`
+    const name = piles.join()
+    // The helper knows this one, so the game does not have to work it out.
+    if (!piles.length) return [name, bare]
+    const key = `${kind},${kind === 'barrow' && colour === WOODEN},${name}`
     let model = this.shapes.get(key)
     if (!model) this.shapes.set(key, (model = build(piles)))
     return [name, model]
@@ -2925,11 +2948,12 @@ export class Fleet implements Ground {
     { kind, harvest }: Vehicle,
     build: NonNullable<Kind['harvest']>['model'],
   ): [string, Model] {
-    const name = harvest?.step ? `${harvest.crop}${harvest.step}` : '',
+    if (!harvest?.step) return ['', KINDS[kind].empty]
+    const name = `${harvest.crop}${harvest.step}`,
       key = `${kind},${name}`
     let model = this.shapes.get(key)
     if (!model)
-      this.shapes.set(key, (model = build(harvest?.step ?? 0, harvest?.crop)))
+      this.shapes.set(key, (model = build(harvest.step, harvest.crop)))
     return [name, model]
   }
 
@@ -2941,30 +2965,20 @@ export class Fleet implements Ground {
   }
 
   /** A trailer with the vehicles on it. */
-  private decked(
-    v: Vehicle,
-    build: NonNullable<Kind['deck']>,
-  ): [string, Model] {
+  private decked(v: Vehicle): [string, Model] {
     const on = this.ridersOn(v),
       open = !!v.open,
       { frozen } = this,
       key = `${v.kind},${open},${frozen},${on.map(([{ kind }, { slot }]) => kind + slot).join()}`
-    let model = this.shapes.get(key)
-    if (!model) {
-      const riders = on.map(([{ kind }, { slot }]) => ({
-        shape: this.shapeOn(kind),
-        slot,
-        own: (KINDS[kind] as Kind).colours[0],
-      }))
-      this.shapes.set(key, (model = build(riders, open)))
-    }
-    return [`${key},${on.map(([{ colour }]) => colour).join()}`, model]
-  }
-
-  /** What a vehicle looks like on a trailer; a boat shows its keel there. */
-  private shapeOn(kind: Vehicle['kind']): Model {
-    const { empty, boat }: Kind = KINDS[kind]
-    return boat ? (this.frozen ? boat.covered : boat.dry) : empty
+    return [
+      `${key},${on.map(([{ colour }]) => colour).join()}`,
+      deckWith(
+        v.kind,
+        on.map(([{ kind }, { slot }]) => ({ kind, slot })),
+        open,
+        frozen,
+      ),
+    ]
   }
 
   /** A horse trailer with those horses that are in it. */
@@ -2973,8 +2987,9 @@ export class Fleet implements Ground {
     build: NonNullable<Kind['horses']>['model'],
   ): [string, Model] {
     const coats = horses.map((id) => id % HORSES.length),
-      name = `${coats.join('')},${open}`,
-      key = `${kind},${name}`
+      name = `${coats.join('')},${open}`
+    if (!coats.length && !open) return [name, KINDS[kind].empty]
+    const key = `${kind},${name}`
     let model = this.shapes.get(key)
     if (!model) this.shapes.set(key, (model = build(coats, open)))
     return [name, model]
@@ -2989,7 +3004,9 @@ export class Fleet implements Ground {
     const up = Math.ceil(raised * TIP_STEPS) / TIP_STEPS,
       left = Math.ceil(soil * SOIL_STEPS) / SOIL_STEPS,
       name = `${driven ? 'driven' : 'empty'},${up},${left}`,
-      key = `${kind},${name}`
+      key = `${kind},${name}`,
+      { empty, driven: used } = KINDS[kind]
+    if (!up && left === 1) return [name, driven ? used[0] : empty]
     let model = this.shapes.get(key)
     if (!model) this.shapes.set(key, (model = build(driven, up, left)))
     return [name, model]
@@ -3001,6 +3018,8 @@ export class Fleet implements Ground {
       out = step / STEPS,
       on = load && aboard(load) ? load : undefined,
       name = `${driven},${step},${on ? `${on.car.kind},${on.turned}` : ''}`
+    if (!step && !on)
+      return [name, driven ? KINDS.tow.driven[0] : KINDS.tow.empty]
     let model = this.shapes.get(name)
     if (!model) {
       model = towTruck(driven, out)

@@ -44,7 +44,8 @@ their note says otherwise. The data of the west lie in `source/west/`, and these
 Inside the old town wall `oldtown.py` lays paving and lets houses stand close together; a house may reach a little over
 a lane there. `source/town/town.json`, written by hand in metres on the map, holds the line of that wall, the
 `landmarks` with a look of their own, the fountains, stalls and trees of the squares, the `places` for the navigation
-and the buildings that are left out. The fronts, the signs and the stalls are made up.
+and the buildings that are left out. `looks` gives a building of the data a look of its own without changing its number,
+and `paving` lays ground that the data lack. The fronts, the signs and the stalls are made up.
 
 Its `roads` give names to streets that have none in the data, such as the roundabouts, without which nobody drives there, and list
 the one-way streets; `bus_stops` renames stops or leaves them out. `bus_station.py` puts up the bus station from
@@ -54,11 +55,16 @@ the one-way streets; `bus_stops` renames stops or leaves them out. `bus_station.
 the winding ones that take their place, round places, flower beds and what stands there. `parks.py` puts them in place after
 everything has been planted, so that nothing else moves.
 
+`mall.py` gives the shopping centre beside the station its look from `source/town/mall.json`, and lays its yard and the
+square in front of it. It runs last of all, as the ramp into its car park is one more building.
+
 `railway.py` leads the two through tracks of Uelzen on to the western rim along the tracks of the data. Where streets
 pass below them, `railBridges` in `world.json` has an entry. Streams run in pipes below the railway.
 
-Trains do not stop in the town yet, and post, winter service and errands stay in the villages (`UNNA` in
-`frontend/src/map/villages.ts`).
+`source/station_unna.json` holds the platforms of the town with their roofs, the paved square and the gravel between the
+tracks. Its `underpass` is the tunnel that leads to the platforms, and `fences` keep everybody else off them.
+`shuttle` in `source/loop.json` is the way of the train between Unna and Mühlhausen with its two switches.
+Post, winter service and errands stay in the villages (`UNNA` in `frontend/src/map/villages.ts`).
 
 ## Licence of the data
 

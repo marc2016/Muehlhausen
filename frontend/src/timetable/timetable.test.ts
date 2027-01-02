@@ -4,6 +4,7 @@ import { expect, test } from 'vitest'
 
 import { type GameMap, M, type World } from '../map/map'
 import { PERIOD, STAND, Trains } from '../map/trains'
+import { PASSENGER } from '../vehicles/train'
 import type { Line, Spot } from './lines'
 import { byName, exact, roughly, wayOf } from './panel'
 import { partOf, plain, planOf, shifted, WIDE } from './plan'
@@ -18,10 +19,7 @@ test('every station of the villages can be reached, and the times are those of i
   expect([...names].sort()).toEqual(
     world.places
       .flatMap(({ name }) =>
-        // No train stops in Unna yet.
-        name.startsWith('Bahnhof ') && name !== 'Bahnhof Unna'
-          ? [name.slice('Bahnhof '.length)]
-          : [],
+        name.startsWith('Bahnhof ') ? [name.slice('Bahnhof '.length)] : [],
       )
       .sort(),
   )
@@ -46,7 +44,9 @@ test('a train in the plan is where the train on the map is', () => {
   for (let s = 0; s < PERIOD; s += 3) {
     time = PERIOD * 100 + s
     trains.update(time, null)
-    const rides = trains.running.filter(({ track }) => track.round)
+    const rides = trains.running.filter(
+      ({ train }) => train.wagons === PASSENGER,
+    )
     lines.forEach((line, n) => {
       const { on, here, seconds } = line.now(),
         [{ leg, part }] = on,
@@ -63,7 +63,7 @@ test('a train in the plan is where the train on the map is', () => {
 
 test('the plan keeps the lines apart, connected and on the paper', () => {
   const { high, stops, ways } = planOf(lines)
-  expect(stops).toHaveLength(3)
+  expect(stops).toHaveLength(4)
   for (const legs of ways)
     legs.forEach((leg, i) => {
       expect(leg.at(-1)).toEqual(legs[(i + 1) % legs.length][0])

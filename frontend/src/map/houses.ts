@@ -3,6 +3,7 @@ import { pizzaTable, pizzeriaFront } from './pizzeria'
 import { barrelTable, beerTable } from './pubArt'
 import { TERRACE } from './tavernaArt'
 import { farmFront, farmSign } from './farmShop'
+import { bistroFront } from './bistroArt'
 import { bookFront, flowerFront, iceFront } from './marketShops'
 import { bakeryFront, crates, pavementBoard, shopFront } from './shop'
 import type { Building, Goal } from './map'
@@ -586,9 +587,21 @@ export function house(
     for (let f = 1; f < b.floors; f++)
       R(g, ov, H - 5 - f * 23 + 1, w, 1, BRICK[b.wall]![0])
   if (b.shop)
-    [shopFront, bakeryFront, farmFront, iceFront, bookFront, flowerFront][
-      b.shop - 1
-    ](g, ov, H - 1, frontOf(b), typeof night === 'boolean' ? night : night[0])
+    [
+      shopFront,
+      bakeryFront,
+      farmFront,
+      iceFront,
+      bookFront,
+      flowerFront,
+      bistroFront,
+    ][b.shop - 1](
+      g,
+      ov,
+      H - 1,
+      frontOf(b),
+      typeof night === 'boolean' ? night : night[0],
+    )
   for (const [i, d] of b.shop ? [] : doors.entries()) {
     const x = ov + Math.round(d)
     if (b.back) terraceDoor(g, x, H - 1, sn)
@@ -1463,12 +1476,6 @@ export const PROPS: Record<string, Draw> = {
       R(g, i * 9 + 5, 4, 1, 10, '#8a8f98')
       R(g, i * 9, 3, 6, 1, '#c4c8d0')
     }
-    disc(g, 6, 11, 4, 4, '#26242c')
-    disc(g, 18, 11, 4, 4, '#26242c')
-    disc(g, 6, 11, 2, 2, '#c4c8d0')
-    disc(g, 18, 11, 2, 2, '#c4c8d0')
-    line(g, 6, 10, 12, 5, 2, '#d2432f')
-    line(g, 12, 5, 18, 10, 2, '#d2432f')
     return [36, 16]
   },
   gate(g: Ctx) {

@@ -502,16 +502,24 @@ const TALL = ['oak', 'beech', 'chestnut', 'lime']
 /** All homes of wild animals. Who is there depends on the season and the time of day. */
 export function wildlife(map: GameMap): Home[] {
   const { world } = map,
-    flocks = scatter(map, 18, 0.42, 131, (home, r) => {
-      if (!landing(map, home)) return null
-      const cover = map.cover(home.x, home.y),
-        homely = map.homely(home.x / M, home.y / M)
-      return {
-        ...home,
-        make: (random) =>
-          flock(map, random, home, birdAt(cover, homely, map.season, r)),
-      }
-    }),
+    // There are so many that each is asked about its place only when the player is near.
+    flocks = scatter(map, 18, 0.42, 131, (home, r) => ({
+      ...home,
+      make: (random) =>
+        landing(map, home)
+          ? flock(
+              map,
+              random,
+              home,
+              birdAt(
+                map.cover(home.x, home.y),
+                map.homely(home.x / M, home.y / M),
+                map.season,
+                r,
+              ),
+            )
+          : [],
+    })),
     storks = scatter(map, 50, 0.5, 191, (home) =>
       map.cover(home.x, home.y) === 'meadow' && landing(map, home)
         ? {
@@ -700,7 +708,6 @@ export function wildlife(map: GameMap): Home[] {
     })
   }
   return [
-    ...flocks,
     ...storks,
     ...shore,
     ...ducks,
@@ -709,5 +716,6 @@ export function wildlife(map: GameMap): Home[] {
     ...hedgehogs,
     ...buzzards,
     ...others,
+    ...flocks,
   ]
 }

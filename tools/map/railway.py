@@ -8,6 +8,8 @@ import heapq
 import math
 from itertools import permutations
 
+from shapely.geometry import LineString, Point
+
 BEND = 0.35  # A train does not turn more than so much from one piece to the next, in radians.
 
 
@@ -51,6 +53,11 @@ def through(pieces, seam, rows):
     lines = [[q for n, (_, p) in enumerate(way) for q in p[n > 0:]] for way in best[1:]]
     used = {k for way in best[1:] for k, _ in way}
     return [lines[0], lines[1][::-1], *(p for i, p in enumerate(pieces) if i not in used)]
+
+
+def passes(line, spots):
+    """Whether a track lies at one of these places."""
+    return any(LineString(line).distance(Point(q)) < 0.5 for q in spots)
 
 
 def height(line, x):

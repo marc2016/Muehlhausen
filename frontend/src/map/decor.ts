@@ -1,4 +1,14 @@
-import { type Ctx, disc, hash, line, mix, R } from './art'
+import {
+  type Canvas,
+  type Ctx,
+  disc,
+  hash,
+  line,
+  mix,
+  mk,
+  outline,
+  R,
+} from './art'
 import type { Draw } from './houses'
 
 // Pixel art of what people put into their gardens and beside their houses.
@@ -11,10 +21,12 @@ const BINS = [
   ['#4a4e55', '#3f8a45'],
 ]
 
+/** Without a number its place is empty. */
 const bins =
-  (which: number[]): Draw =>
+  (which: (number | null)[]): Draw =>
   (g, _, sn) => {
     which.forEach((n, i) => {
+      if (n === null) return
       const [c, l] = BINS[n],
         x = i * 8
       R(g, x, 4, 7, 12, c)
@@ -34,6 +46,19 @@ const bins =
     return [which.length * 8, 17]
   }
 
+const LONE = new Map<string, Canvas>()
+/** A single bin for residual waste or, with a yellow lid, for packaging. */
+export function lone(yellow: boolean, snow: boolean): Canvas {
+  const key = `${yellow}${snow}`
+  let c = LONE.get(key)
+  if (!c) {
+    const [d, g] = mk(8, 17)
+    bins([yellow ? 2 : 0])(g, undefined as never, snow)
+    LONE.set(key, (c = outline(d, '#2f2a20')))
+  }
+  return c
+}
+
 /** A pot with earth and something that suits the season */
 function pot(g: Ctx, x: number, foot: number, clay: string) {
   R(g, x, foot - 6, 8, 1.5, mix(clay, '#ffffff', 0.25))
@@ -46,6 +71,10 @@ export const DECOR: Record<string, Draw> = {
   bins: bins([0, 1, 2, 3]),
   bins_three: bins([0, 1, 3]),
   bins_two: bins([2, 1]),
+  // The same while the first one stands at the street
+  bins_out: bins([null, 1, 2, 3]),
+  bins_three_out: bins([null, 1, 3]),
+  bins_two_out: bins([null, 1]),
   /** A wooden shed for the bins, with a green roof */
   bin_shed(g, _, sn) {
     R(g, 0, 4, 32, 15, '#8a5c36')

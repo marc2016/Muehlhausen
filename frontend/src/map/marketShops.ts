@@ -25,10 +25,10 @@ import { clock, LINE, row, Shop, sign, type Stand, text, wide } from './shop'
  * fronts, rooms and keepers are invented.
  */
 
-const SHADE = 'rgba(30,18,30,.22)',
-  CREAM = '#fff8ea',
+export const CREAM = '#fff8ea',
   OAK = ['#6a4428', '#8a5a34', '#a87442', '#c08a52'],
-  STEEL = ['#8a919c', '#b9c0c9', '#e4e8ee'],
+  STEEL = ['#8a919c', '#b9c0c9', '#e4e8ee']
+const SHADE = 'rgba(30,18,30,.22)',
   SPINES = ['#c8432f', '#2f5a8f', '#3f7549', '#d8a53a', '#7a4a8c', '#e9dfc8']
 
 /** The flowers that are on sale in this season. */
@@ -67,7 +67,7 @@ interface Front {
 }
 
 /** Draws a front; the arguments after the first are those of `shopFront`. */
-const front =
+export const front =
   (style: Front) =>
   (g: Ctx, x: number, y: number, w: number, night: boolean) => {
     const m = x + w / 2,
@@ -185,7 +185,7 @@ interface Shell {
 }
 
 /** An empty room with its door in the front, laid out as the one of a home in `furniture.ts`. */
-function room({ w, h, door, stands }: Shop, it: Shell): Canvas {
+export function room({ w, h, door, stands }: Shop, it: Shell): Canvas {
   const [c, g] = mk(w + EDGE * 2, EDGE + WALL + h + 12)
   R(g, 0, 0, c.w, EDGE + WALL + h + EDGE, '#4b3a3c')
   R(g, 0, 0, c.w, 1, '#6a5454')
@@ -224,7 +224,7 @@ const drawn = (w: number, h: number, draw: (g: Ctx) => void) => () => {
 }
 
 /** A plant in a pot, as high as somebody. */
-const plant = drawn(14, 28, (g) => {
+export const plant = drawn(14, 28, (g) => {
   R(g, 3, 20, 8, 8, '#b5623c')
   R(g, 2, 19, 10, 2, '#cf7a50')
   for (const [x, y] of [
@@ -308,7 +308,7 @@ const cafeTable = (good: 'sundae' | 'coffee' | 'spaghettiIce') =>
     row(g, [good], 14.5, 10.5, 5, 5)
   })
 
-const keeper = (look: Look) => () => person(look, 0, 0)
+export const keeper = (look: Look) => () => person(look, 0, 0)
 
 export class IceParlour extends Shop {
   override readonly w = 176

@@ -14,6 +14,7 @@ import {
   place,
   rim,
 } from './drive'
+import { TRUCKS } from './garbage'
 import { BUSES } from './line'
 import type { Load } from './haul'
 import { type Kind, type KindName, KINDS } from './kinds'
@@ -145,22 +146,35 @@ const BARROWS: [number, number, number, number][] = [
   [1148, 2042, 0, 2],
 ]
 
-/** Bicycles beside the racks of the stations: Mühlhausen Nord, Mühlhausen, Uelzen. */
-const AT_STATIONS: [x: number, y: number, colour: number][] = [
-  [700.2, 124.8, 1],
-  [1122.6, 1108.8, 0],
-  [-94.2, 1284.4, 2],
+/**
+ * Where a bicycle stands at a rack, from there in units: in front of the hoops, where
+ * one sees it from the side, else beside or behind them.
+ */
+const AT_RACK: Place[] = [
+  ...[5, 9, 13].flatMap((y) =>
+    [0, -8, 8, -16, 16].map((x): Place => [x, y, 0]),
+  ),
+  [-26, 0, DOWN],
+  [26, 0, DOWN],
+  [-12, 9, DOWN],
+  [0, -9, 0],
 ]
 
 /** A position in units and a direction. */
 type Place = [x: number, y: number, angle: number]
 
 const reach = ({ size }: Vehicle) => (size.length + size.width) / 2
-const apart = (a: Vehicle, b: Vehicle) =>
+const apart = (a: Vehicle, b: Vehicle) => {
   // Most are far from each other, which is seen without measuring.
-  Math.hypot(a.x - b.x, a.y - b.y) > reach(a) + reach(b) + 3 ||
-  (rim(a, a.size).every(([x, y]) => distance(b, b.size, x, y) > 3) &&
-    rim(b, b.size).every(([x, y]) => distance(a, a.size, x, y) > 3))
+  const far = reach(a) + reach(b) + 3
+  return (
+    Math.abs(a.x - b.x) > far ||
+    Math.abs(a.y - b.y) > far ||
+    Math.hypot(a.x - b.x, a.y - b.y) > far ||
+    (rim(a, a.size).every(([x, y]) => distance(b, b.size, x, y) > 3) &&
+      rim(b, b.size).every(([x, y]) => distance(a, a.size, x, y) > 3))
+  )
+}
 
 /** Where cars of the villagers are while they are not on the map. */
 export const AWAY = -1e6
@@ -241,6 +255,7 @@ export const regulars = (): Map<string, Vehicle> =>
         ['sweeper0', 'sweeper'],
         ['sweeper1', 'sweeper'],
         ...Array.from({ length: 4 }, (_, i) => [`craft${i}`, 'van']),
+        ...Array.from({ length: TRUCKS }, (_, i) => [`garbage${i}`, 'garbage']),
       ] as [string, KindName][]
     ).map(([id, kind], i) => [
       id,
@@ -520,8 +535,13 @@ export function parked(ground: Ground, world: World): Vehicle[] {
         DOWN,
         i === 1 ? 1 : 0,
       )
-  for (const [x, y, colour] of AT_STATIONS)
-    add('bicycle', x * M, y * M, DOWN + 0.35, colour)
+  for (const [kind, x, y] of world.things)
+    if (kind === 'bicycle_parking') {
+      const colour = Math.floor(hash(x, y, 97) * 3)
+      AT_RACK.some(([dx, dy, angle]) =>
+        add('bicycle', x * M + dx, y * M + dy, angle, colour),
+      )
+    }
   for (const [kind, x, y] of STATIONS) add(kind, x * M, y * M, DOWN, 0)
   // At the rest areas of the motorway they stand slantwise.
   for (const [x, y, angle] of world.highway?.cars ?? [])

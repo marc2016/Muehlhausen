@@ -42,7 +42,7 @@ export class Roads {
   private readonly lanes = new Map<Corner, Map<Corner, number>>()
   private readonly tracks = new Map<Corner, Map<Corner, boolean>>()
 
-  constructor(ground: GameMap, net: Corner[]) {
+  constructor(ground: GameMap, net: readonly Corner[]) {
     // Here only cars drive, which also go through the tunnel.
     const map = forDrivers(ground)
     this.map = map

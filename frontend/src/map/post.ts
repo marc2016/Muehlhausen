@@ -27,6 +27,7 @@ import type { Lamp } from './darkness'
 import {
   type Doing,
   Lane,
+  type Ring,
   spaced,
   type Stop,
   stopsOn,
@@ -56,9 +57,10 @@ const PATIENCE = 1.2
 const WAYS = [-26, -34, 26]
 const SWERVE = 34
 /**
- * Two of the post that wait for each other: after so many seconds the bicycle
- * squeezes past, for which it has so long.
+ * Two that wait for each other so close together: after so many seconds the later one
+ * in the list, such as the bicycle, squeezes past, for which it has so long.
  */
+const TOUCH = 150
 const STUCK = 6
 const SQUEEZE = 3
 /** A foot of the pedals after so many units. */
@@ -255,15 +257,15 @@ export class Delivery implements Car, Regular {
   /** Is it out at all? */
   out = false
   /** What it is heard with in this moment. */
-  heard: 'horn' | 'bell' | 'carDoor' | null = null
+  heard: 'horn' | 'bell' | 'carDoor' | 'couple' | null = null
   words = ''
   /** Its own place in the timetable, behind the real one if it was held up. */
   protected clock = NaN
   /** The real one at the last update. */
-  private due = NaN
+  protected due = NaN
   protected far = 0
   protected driving = false
-  private way = 0
+  protected way = 0
   /** How far it is beside its lane, and wants to be. */
   private aside = 0
   private wish = 0
@@ -274,10 +276,10 @@ export class Delivery implements Car, Regular {
   halt = 0
   private taken = false
   protected readonly map: GameMap
-  readonly lane: Lane
+  readonly lane: Ring
   /** The doors on its round. */
   readonly stops: readonly Stop[]
-  private readonly pictures = new Map<string, Picture>()
+  protected readonly pictures = new Map<string, Picture>()
   private readonly said = {}
   private readonly left = new Map<Stop, object>()
   private load?: Canvas
@@ -285,7 +287,7 @@ export class Delivery implements Car, Regular {
   constructor(
     map: GameMap,
     trade: Trade,
-    lane: Lane,
+    lane: Ring,
     stops: Stop[],
     random: () => number,
     air: Air,
@@ -523,9 +525,17 @@ export class Delivery implements Car, Regular {
     return closed(...at(size.length / 2 + 34)) && !closed(...at(0))
   }
 
-  /** Does it push past the other one, which will not get out of the way? */
-  passes(seconds: number, other: Delivery) {
-    if (this.held > STUCK && other.held > 0) this.squeeze = SQUEEZE
+  /** Does it push past one of these, which will not get out of the way? */
+  passes(seconds: number, others: readonly Delivery[]) {
+    if (
+      this.held > STUCK &&
+      others.some(
+        (other) =>
+          other.held > 0 &&
+          Math.hypot(other.x - this.x, other.y - this.y) < TOUCH,
+      )
+    )
+      this.squeeze = SQUEEZE
     else this.squeeze -= seconds
     return this.squeeze > 0
   }
@@ -564,9 +574,9 @@ export class Delivery implements Car, Regular {
       items: Item[] = []
     if (!this.out) return items
     const far = outside(view, this),
-      until = performance.now() + 2,
+      // Drawing it for the first time takes long, so that begins before it is seen.
+      until = performance.now() + (far <= 0 ? 4 : far < 250 ? 2 : 0.5),
       { empty, driven } = trade
-    // Drawing it for the first time takes long, so that begins before it is seen.
     if (
       far < 800 &&
       [empty, ...driven].every((model) => prepare(model, until)) &&
@@ -603,7 +613,7 @@ export class Delivery implements Car, Regular {
     return items
   }
 
-  private picture() {
+  protected picture() {
     const heading = headingOf(this),
       { empty, driven, tones } = this.trade,
       pose = this.driving ? Math.floor(this.way / STEP) % driven.length : -1,
@@ -663,12 +673,10 @@ export class Post {
     view: View,
     around: Around,
   ) {
-    const [van, bike] = this.deliveries,
-      squeezes = !!bike && bike.passes(seconds, van)
-    for (const d of this.deliveries) {
-      const others = this.deliveries.filter(
-        (other) => other !== d && !(d === bike && squeezes),
-      )
+    for (const [i, d] of this.deliveries.entries()) {
+      const before = this.deliveries.slice(0, i),
+        later = this.deliveries.slice(i + 1),
+        others = d.passes(seconds, before) ? later : [...before, ...later]
       d.update(seconds, time, d.opens(hour), view, {
         ...around,
         taken: (x, y) =>
