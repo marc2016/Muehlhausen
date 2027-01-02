@@ -32,7 +32,7 @@ test('everything that has a place of its own finds room on the real map', () => 
       vehicles.filter((v) => v.kind === kind && !buses.includes(v)).length,
     // What stands in the way is left out without a word.
     twice: KindName[] = [
-      ...(['tow', 'bus', 'fire', 'lorry', 'dumper', 'unit'] as const),
+      ...(['tow', 'fire', 'lorry', 'dumper', 'unit'] as const),
       'landau',
       'giant',
       'telehandler',
@@ -54,6 +54,8 @@ test('everything that has a place of its own finds room on the real map', () => 
     ]
   for (const kind of twice) expect(count(kind), kind).toBe(2)
   for (const kind of once) expect(count(kind), kind).toBe(1)
+  // Two of them are at the bus station in Unna.
+  expect(count('bus')).toBe(4)
   // One is near the start and one at the lake.
   for (const kind of ['smallBoatTrailer', 'largeBoatTrailer'] as const)
     expect(count(kind), kind).toBe(2)

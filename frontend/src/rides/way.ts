@@ -112,19 +112,26 @@ export function journey(
   return { way, end: stopAt(roads, side, way.length) }
 }
 
-/** The corners from which a vehicle can drive on for ever. */
+/** The corners from which a vehicle can drive on for ever, wherever it comes from. */
 function loops(net: Streets, all: Iterable<Corner>): Set<Corner> {
-  const left = new Set<Corner>(),
-    ends: Corner[] = [],
-    ways = (c: Corner) => net.from(c).filter((to) => left.has(to))
-  for (const c of all) left.add(c)
-  for (const c of left) if (ways(c).length < 2) ends.push(c)
-  for (let c = ends.pop(); c; c = ends.pop()) {
-    if (!left.has(c)) continue
-    const next = ways(c)
-    left.delete(c)
-    for (const to of next) if (ways(to).length < 2) ends.push(to)
-  }
+  const left = new Set<Corner>(all),
+    into = new Map<Corner, Corner[]>(),
+    ways = (c: Corner) => net.from(c).filter((to) => left.has(to)),
+    // The only way on must not be the one that it came by.
+    ends = (c: Corner) => {
+      const [on, other] = ways(c)
+      return !other && (!on || net.from(on).includes(c))
+    }
+  for (const c of left)
+    for (const to of net.from(c)) {
+      const from = into.get(to)
+      if (from) from.push(c)
+      else into.set(to, [c])
+    }
+  const gone = [...left].filter(ends)
+  for (let c = gone.pop(); c; c = gone.pop())
+    // Without it, those who came by here may have no way on either.
+    if (left.delete(c)) gone.push(...(into.get(c) ?? []).filter(ends))
   return left
 }
 

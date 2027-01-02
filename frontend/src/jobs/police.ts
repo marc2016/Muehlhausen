@@ -95,6 +95,8 @@ function bring(
 export function lostDog(village: Village, from: Spot): Job | null {
   const { man, random } = village,
     coat = DOGS[Math.floor(random() * DOGS.length)],
+    draw = (pictures: Pictures, side: Side, f: number) =>
+      pictures.keep(`${side}${f}`, () => dog(coat, side, f)),
     /** On the lead it keeps a little behind the player. */
     pet = { x: man.x, y: man.y, side: 0 as Side, step: 0 }
   let bark = 0
@@ -139,10 +141,14 @@ export function lostDog(village: Village, from: Spot): Job | null {
       items(pictures, phase, at, time) {
         if (phase === 'found') {
           if (!village.walking()) return []
-          const c = dog(coat, pet.side, Math.floor(pet.step) % 4)
+          const c = draw(pictures, pet.side, Math.floor(pet.step) % 4)
           return [pictures.at('dog', c, pet.x, pet.y)]
         }
-        const c = dog(coat, time % 6 < 3 ? 2 : 1, Math.floor(time * 5) % 2),
+        const c = draw(
+            pictures,
+            time % 6 < 3 ? 2 : 1,
+            Math.floor(time * 5) % 2,
+          ),
           x = phase === 'home' ? at.x + 14 : at.x,
           y = phase === 'home' ? at.y + 6 : at.y,
           words =

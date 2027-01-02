@@ -232,6 +232,16 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     roll: 0.08,
     rollAt: 500,
   },
+  garbage: {
+    ...TRUCK,
+    idle: 22,
+    full: 70,
+    beat: 0.45,
+    volume: 0.17,
+    dull: 500,
+    roll: 0.08,
+    rollAt: 500,
+  },
   dumper: {
     ...TRUCK,
     idle: 21,

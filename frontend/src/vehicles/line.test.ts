@@ -72,3 +72,60 @@ test('each line has places of its own in both directions', () => {
   ])
   expect([...two].filter((n) => three.has(n))).toEqual([])
 })
+
+test('two lines join the town of Unna with the villages', () => {
+  for (const ways of names('4'))
+    expect(ways).toEqual(
+      expect.arrayContaining([
+        'Bahnhof',
+        'Bahnhof Unna',
+        'CKU Unna Mitte',
+        'Lindenbrauerei',
+        'Markt / Ostring',
+      ]),
+    )
+  const [round, ...others] = names('5')
+  expect(others).toEqual([])
+  expect(round).toEqual(
+    expect.arrayContaining([
+      'Bahnübergang',
+      'Bahnhof Unna',
+      'Kreishaus',
+      'Kurpark',
+    ]),
+  )
+  // Only at the two stations people find more than one line.
+  const four = new Set(names('4').flat())
+  expect([...four].filter((n) => round.includes(n))).toEqual(['Bahnhof Unna'])
+})
+
+test('buses drive round the old town of Unna anticlockwise only', () => {
+  const ring = [
+      [-2299, 1567, 0, -1],
+      [-2371, 1291, -1, 0],
+      [-2780, 1267, -1, 0],
+      [-2601, 1983, 1, 0],
+      [-2360, 1740, 0, -1],
+    ],
+    passed = new Set<number>()
+  for (const line of LINES)
+    for (const via of line.ways) {
+      const way = route(roads, via)
+      way.forEach((a, i) => {
+        const b = way[(i + 1) % way.length],
+          long = Math.hypot(b.x - a.x, b.y - a.y) || 1,
+          u = (b.x - a.x) / long,
+          v = (b.y - a.y) / long
+        ring.forEach(([x, y, p, q], n) => {
+          const dx = x * M - a.x,
+            dy = y * M - a.y,
+            along = dx * u + dy * v
+          if (along < 0 || along > long || Math.abs(dy * u - dx * v) > 6 * M)
+            return
+          expect(u * p + v * q, `${line.name} at ${x}, ${y}`).toBeGreaterThan(0)
+          passed.add(n)
+        })
+      })
+    }
+  expect(passed.size).toBe(ring.length)
+})

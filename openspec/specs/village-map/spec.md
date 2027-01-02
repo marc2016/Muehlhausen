@@ -341,10 +341,10 @@ In winter, bushes SHALL carry snow on top and show their leaves below it, so tha
 - **THEN** a bush shows green leaves under a cap of snow
 
 ### Requirement: Houses have bins and decorated gardens
-Most houses SHALL have bins beside them, and gardens SHALL be decorated with things such as gnomes, bird houses and ponds. Neither SHALL stand on streets, pavements, paths, drives or in front of doors. All players SHALL see the same things.
+Most houses SHALL have bins beside them, and gardens SHALL be decorated with things such as gnomes, bird houses and ponds. Neither SHALL stand on streets, pavements, paths, drives or in front of doors, except for bins that are put out at the kerb for the garbage truck. All players SHALL see the same things.
 
 #### Scenario: Walk along a street of the village
-- **WHEN** a player walks past the houses
+- **WHEN** a player walks past the houses while no garbage truck is due
 - **THEN** bins stand at most of them, and the pavement, the drives and the doors are free
 
 #### Scenario: Walk past a garden lantern at night
@@ -930,6 +930,20 @@ East of its station building Unna SHALL have two platforms with roofs through wh
 
 - **WHEN** a player walks from the Bahnhofstraße over the square
 - **THEN** they reach the platform without crossing a track, and see the train through the roof
+
+### Requirement: Unna has its bus station
+Beside the railway station of Unna the map SHALL show the bus station: a long paved platform between the two ways of the buses, with a roof along it, benches and a clock, and a yard in the east where buses stand. People SHALL be able to walk on the platform and below the roof.
+
+#### Scenario: Wait for the bus
+- **WHEN** the player stands on the platform of the bus station
+- **THEN** they see the roof, the sign of the stop "Bahnhof Unna" and people who wait there, and no meadow
+
+### Requirement: Roundabouts of Unna lead round
+The roundabouts at the Kantstraße and the Hammer Straße SHALL join the streets that end there, and all who drive by themselves SHALL go round them anticlockwise.
+
+#### Scenario: From the station to the Kreishaus
+- **WHEN** a bus comes from the south on the Kantstraße and goes to the Kreishaus
+- **THEN** it drives round the roundabout and on into the Friedrich-Ebert-Straße
 
 ### Requirement: Roofs of deep houses are not stretched
 
