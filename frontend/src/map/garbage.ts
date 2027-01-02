@@ -1,3 +1,4 @@
+import { faded } from './cast'
 import {
   GARBAGE,
   GARBAGE_TONES,
@@ -223,7 +224,7 @@ export class Truck extends Delivery {
     const heading = headingOf(this),
       key = `lift${step},${heading}`
     let p = this.pictures.get(key)
-    if (!p)
+    if (!p || faded(p))
       this.pictures.set(key, (p = paint(model, heading, this.trade.tones)))
     return p
   }

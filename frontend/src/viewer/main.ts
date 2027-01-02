@@ -1,3 +1,4 @@
+import { AFTERNOON, SUNNY } from '../map/cast'
 import '@fontsource/press-start-2p'
 import './style.css'
 
@@ -52,6 +53,14 @@ let size = { w: innerWidth, h: innerHeight },
   hint: Hint | undefined,
   drawn = ''
 
+painter.wear({
+  season: 'sommer',
+  advent: false,
+  thaw: false,
+  lit: false,
+  cast: AFTERNOON,
+})
+
 const { start } = map.world,
   places = [...PLACES, { name: 'Mühlhausen', x: start.x, y: start.y, zoom: 6 }],
   // Under a name of its own, so that it opens in Unna for those who know the old map.
@@ -79,7 +88,7 @@ function square(u: number, v: number, coarse: number, missing: Piece[]) {
     squares.set(key, kept)
     return
   }
-  const pieces = (['ground', 'standing'] as const).map((layer) => ({
+  const pieces = (['ground', 'shade', 'standing'] as const).map((layer) => ({
       layer,
       u,
       v,
@@ -88,10 +97,14 @@ function square(u: number, v: number, coarse: number, missing: Piece[]) {
     })),
     pictures = pieces.map((piece) => painter.get(piece))
   pictures.forEach((one, i) => one ?? missing.push(pieces[i]))
-  const [ground, standing] = pictures
-  if (!ground || !standing) return
+  const [ground, shade, standing] = pictures
+  if (!ground || !shade || !standing) return
   const [picture, pen] = raw(ground.width, ground.height)
   pen.drawImage(ground, 0, 0)
+  pen.globalAlpha = SUNNY
+  pen.imageSmoothingEnabled = false
+  pen.drawImage(shade, 0, 0, ground.width, ground.height)
+  pen.globalAlpha = 1
   pen.drawImage(standing, 0, 0)
   squares.set(key, { picture, coarse, u, v })
   if (squares.size > KEPT) squares.delete(squares.keys().next().value!)

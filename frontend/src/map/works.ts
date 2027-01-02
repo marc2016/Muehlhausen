@@ -130,7 +130,7 @@ function machine(
   colours: Record<string, Tones>,
   half: number,
 ): Big {
-  const p = paint(model, heading, colours),
+  const p = paint(model, heading, colours, 'body'),
     // Its place is its southern side, so that others pass behind it.
     h = Math.min(p.canvas.h, p.dy + p.lead! + half * 0.5),
     [c, g] = mk(p.canvas.w, h)

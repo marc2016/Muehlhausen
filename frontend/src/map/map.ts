@@ -1,3 +1,6 @@
+import type { Cast } from './cast'
+import { LONGEST, Shade } from './shade'
+import { shadeOfBuilding, shadeOfFence } from './bulk'
 import { furnish } from './roofs'
 import { breweryFront } from './breweryArt'
 import { pubFront } from './pubArt'
@@ -619,6 +622,41 @@ interface Frame {
   top: number
 }
 
+const TREES = new Set([
+  'tree',
+  'spruce',
+  'blossom',
+  'fruit',
+  'willow',
+  'pollard',
+  'ivy_tree',
+])
+/** What is about as deep as it is wide. */
+const ROUND = new Set([...TREES, 'bush', 'thuja', 'hydrangea', 'boulder'])
+/** What lies level with the ground or is so low that it throws no shadow. */
+const LEVEL = new Set([
+  'flowerbed',
+  'vegetables',
+  'pond',
+  'pool',
+  'pool_square',
+  'reeds',
+  'iris',
+  'butterbur',
+  'fern',
+  'sandpit',
+  'raised_bed',
+  'kita_sandpit',
+  'kita_mud',
+  'kita_beds',
+  'patch_sign',
+  'foundation',
+  'spring',
+  // Their roofs hang in the air, and their posts are thin.
+  'station_canopy',
+  'light_arch',
+])
+
 /** One part of the side of a bridge, from one point to another in units. */
 type Rail = [ax: number, ay: number, bx: number, by: number]
 /** So far from its line the side of a bridge stops everyone, in units. */
@@ -749,6 +787,8 @@ export interface Item {
   changes?: boolean
   /** Can one stand below it? Then it turns transparent, so that one sees oneself. */
   below?: (x: number, y: number) => boolean
+  /** Somebody who throws a shadow: how wide and high, and how far above the ground. */
+  casts?: { wide: number; high: number; up: number }
 }
 
 /** Stands for a picture that is not drawn yet. */
@@ -2485,8 +2525,8 @@ export class GameMap {
           }
         }
       }
-    // Shadows of what stands here.
-    g.globalAlpha = 0.22
+    // A little shade right beside what stands here; the sun throws the rest, see `shade`.
+    g.globalAlpha = 0.16
     // One path for all hedges, so that the shade is even where pieces meet.
     g.fillStyle = '#1a2040'
     g.beginPath()
@@ -2519,20 +2559,9 @@ export class GameMap {
       if ('b' in o) {
         const b = o.b
         g.fillStyle = '#1a2040'
-        if (b.mall?.part === 'entrance' || b.mall?.part === 'ramp') {
+        if (b.mall?.part === 'entrance' || b.mall?.part === 'ramp')
           roundShade(g, b)
-          continue
-        }
-        const t = b.form === 'haus' ? 7 + b.floors * 6 : 12,
-          x1 = (b.x + b.w) * M,
-          y0 = Math.max(b.y * M, o.base - 70)
-        g.fillRect(b.x * M, o.base - 4, b.w * M, 7)
-        g.beginPath()
-        g.moveTo(x1, y0)
-        g.lineTo(x1 + t, y0 + t * 0.7)
-        g.lineTo(x1 + t, o.base + 3 - t * 0.1)
-        g.lineTo(x1, o.base + 3)
-        g.fill()
+        else g.fillRect(b.x * M, o.base - 4, b.w * M, 7)
       } else if (
         [
           'flowerbed',
@@ -2588,6 +2617,78 @@ export class GameMap {
     }
     g.restore()
     return c
+  }
+  /** Where the shadows fall. */
+  cast?: Cast
+  /**
+   * The shadows on a square of ground, as the sun stands now. They are a picture of their
+   * own, so that the ground need not be drawn again when the sun moves on or hides.
+   */
+  shade(ox: number, oy: number, span: number, coarse = 1): Canvas {
+    const shade = new Shade(ox, oy, span, span * Math.min(1, 2 / coarse)),
+      { cast } = this
+    if (!cast) return shade.picture(span)
+    const near = LONGEST + 30
+    for (const o of this.between(oy - near, oy + span + near + this.deepest)) {
+      const { x0, x1, top } = frameOf(o)
+      if (x1 < ox - near || x0 > ox + span + near || top > oy + span + near)
+        continue
+      if ('b' in o) shadeOfBuilding(shade, o.b, cast)
+      else if ('f' in o) {
+        const [kind, x, y, dx, dy] = o.f
+        // Far away fences are too thin.
+        if (coarse <= 2) shadeOfFence(shade, kind, [x, y], [dx, dy], cast)
+      } else if ('hedge' in o) {
+        for (const { x, y, r, low } of o.hedge.own)
+          if (low)
+            for (const up of [0, 0.8, 1.6, 2.4])
+              shade.disc(
+                x + cast.x * r * up,
+                y + cast.y * r * up,
+                r * (1 - up * 0.08),
+                r * 0.6,
+              )
+      } else if ('wall' in o)
+        shade.upright(o.wall.from, o.wall.to, o.wall.wall.kind.high, cast, 3)
+      else if ('t' in o) this.shadeThing(shade, o, cast, coarse)
+    }
+    return shade.picture(span)
+  }
+  private shadeThing(
+    shade: Shade,
+    o: Placed & { t: Thing },
+    cast: Cast,
+    coarse: number,
+  ) {
+    const [kind, x] = o.t,
+      tree = TREES.has(kind)
+    if (LEVEL.has(kind) || (coarse >= 4 && !tree)) return
+    if (coarse >= 4) {
+      // From so far away all crowns look alike.
+      if (this.stage(o.t[1], o.t[2])) return
+      for (const up of [18, 30, 42])
+        shade.disc(x * M + cast.x * up, o.base + cast.y * up, 17, 11)
+      return
+    }
+    const { c, x: left } = this.item(o),
+      foot = x * M - left,
+      deep = tree
+        ? 0
+        : Math.min(
+            c.h * 0.6,
+            ((YARD[kind]?.solid ?? SOLID[kind])?.[1] ?? 0.4) * M,
+          ),
+      bare =
+        tree && wintry(this.season) && !['spruce', 'ivy_tree'].includes(kind)
+    shade.thing(
+      c,
+      x * M,
+      o.base,
+      foot,
+      deep,
+      bare ? 'bare' : ROUND.has(kind) ? 'round' : 'upright',
+      cast,
+    )
   }
   /** Leaves in autumn and petals in spring lie below the trees. */
   private litter(g: Ctx, ox: number, oy: number) {

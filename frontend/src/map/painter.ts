@@ -1,6 +1,7 @@
 import { type Canvas, raw } from './art'
 import { type GameMap, M, type World } from './map'
 import { overview } from './minimap'
+import { LONGEST } from './shade'
 import type { Surface } from './squares'
 import {
   type Dress,
@@ -146,7 +147,15 @@ export class Painter {
         dress.advent === advent &&
         dress.thaw === thaw &&
         dress.lit === lit
-    if (alike && dress.at === at) return
+    // The pieces with shadows have the sun in their names.
+    this.map.cast = dress.cast
+    if (alike && dress.at === at) {
+      if (dress.cast?.key !== this.dress.cast?.key) {
+        this.dress = dress
+        for (const { worker } of this.helpers) send(worker, { dress })
+      }
+      return
+    }
     this.dress = dress
     for (const { worker } of this.helpers) send(worker, { dress })
     if (alike) {
@@ -202,18 +211,19 @@ export class Painter {
   /** What is drawn of these places has to be drawn again. */
   private touch(
     places: [x: number, y: number][],
-    layers: readonly Layer[] = ['ground', 'standing'],
+    layers: readonly Layer[] = ['ground', 'shade', 'standing'],
   ) {
     const touched = new Set<string>()
     for (const [x, y] of places)
       for (const coarse of [1, 2, 4, 8, 16])
         for (const layer of layers) {
           const span = spanOf(coarse),
-            top = y - (layer === 'ground' ? ASIDE : TALL)
-          for (let v = Math.floor(top / span); v * span <= y + ASIDE; v++)
+            aside = layer === 'shade' ? LONGEST + ASIDE : ASIDE,
+            top = y - (layer === 'standing' ? TALL : aside)
+          for (let v = Math.floor(top / span); v * span <= y + aside; v++)
             for (
-              let u = Math.floor((x - ASIDE) / span);
-              u * span <= x + ASIDE;
+              let u = Math.floor((x - aside) / span);
+              u * span <= x + aside;
               u++
             )
               touched.add(placeOf({ layer, u, v, coarse }))
@@ -225,13 +235,14 @@ export class Painter {
   /** What tells a piece as it looks now from all others. */
   name(piece: Piece) {
     const place = placeOf(piece),
-      { season, advent, thaw, lit } = this.dress
+      { season, advent, thaw, lit, cast } = this.dress
     return [
       place,
       season,
       advent,
       piece.layer === 'ground' && thaw,
       piece.layer === 'standing' && lit,
+      piece.layer === 'shade' && cast?.key,
       this.changes.get(place) ?? 0,
     ].join()
   }

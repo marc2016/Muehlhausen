@@ -846,8 +846,8 @@ function ramp(b: Building, sn: boolean, lit: boolean) {
 }
 
 /** So far a bend of the round end goes back, for a place from 0, where it begins, to 1. */
-const BEND = 130
-const back = (t: number) =>
+export const BEND = 130
+export const back = (t: number) =>
   BEND * 0.28 * (1 - Math.sqrt(Math.max(0, 1 - t * t)))
 
 /** The front of the round end, before it is bent. */

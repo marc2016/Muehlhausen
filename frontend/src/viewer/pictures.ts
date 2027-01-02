@@ -1,3 +1,4 @@
+import { AFTERNOON, SUNNY } from '../map/cast'
 import { raw } from '../map/art'
 import { fetchMap } from '../map/files'
 import { GameMap, M, type World } from '../map/map'
@@ -38,7 +39,13 @@ async function work() {
     order: Order = {
       world,
       images,
-      dress: { season: 'sommer', advent: false, thaw: false, lit: false },
+      dress: {
+        season: 'sommer',
+        advent: false,
+        thaw: false,
+        lit: false,
+        cast: AFTERNOON,
+      },
       stages: new Map(),
       walls: new Map(),
     }
@@ -71,7 +78,8 @@ async function work() {
         const x = map.left + u * FAR.span + i * span,
           y = v * FAR.span + j * span
         if (x >= map.right || y >= map.H) continue
-        for (const layer of ['ground', 'standing'] as const)
+        for (const layer of ['ground', 'shade', 'standing'] as const) {
+          g.globalAlpha = layer === 'shade' ? SUNNY : 1
           g.drawImage(
             await paint({
               layer,
@@ -82,7 +90,10 @@ async function work() {
             }),
             i * span * FAR.fine,
             j * span * FAR.fine,
+            span * FAR.fine,
+            span * FAR.fine,
           )
+        }
       }
     await keep(farName(u, v), square)
     const small = FAR.span * FAR.plain
