@@ -98,6 +98,7 @@ import {
   postBike,
   VAN_TONES,
 } from './delivery'
+import { cleaner, CLEANER, CLEANER_LIGHT, CLEANER_TONES } from './cleaner'
 import { GARBAGE, GARBAGE_TONES, garbageTruck } from './garbage'
 import { BEACONS, FIRE, fireEngine, FLASHES } from './fire'
 import {
@@ -163,7 +164,15 @@ import { jumping, SKATEBOARD, skateboard, skating } from './skateboard'
 import { SLED, sled, sledding } from './sled'
 import { ICESKATES, iceskates, skater } from './iceskates'
 import { gliding, hopping, SKATES, skates } from './skates'
-import { SWEEPER, SWEEPER_LIGHTS, SWEEPER_TONES, SWEEPERS } from './sweeper'
+import {
+  SMALL_SWEEPER,
+  SMALL_SWEEPER_LIGHTS,
+  SMALL_SWEEPERS,
+  SWEEPER,
+  SWEEPER_LIGHTS,
+  SWEEPER_TONES,
+  SWEEPERS,
+} from './sweeper'
 import {
   BOX_PLACES,
   BOX_TRAILER,
@@ -905,6 +914,12 @@ export const KINDS = {
     amber: SWEEPER_LIGHTS,
     colours: [SWEEPER_TONES],
   },
+  smallSweeper: {
+    size: SMALL_SWEEPER,
+    ...SMALL_SWEEPERS,
+    amber: SMALL_SWEEPER_LIGHTS,
+    colours: [SWEEPER_TONES],
+  },
   parcelVan: {
     size: PARCEL_VAN,
     empty: parcelVan.empty,
@@ -916,6 +931,13 @@ export const KINDS = {
     empty: garbageTruck.empty,
     driven: [garbageTruck.driven],
     colours: [GARBAGE_TONES],
+  },
+  cleaner: {
+    size: CLEANER,
+    empty: cleaner.empty,
+    driven: [cleaner.driven],
+    amber: CLEANER_LIGHT,
+    colours: [CLEANER_TONES],
   },
   postBike: {
     size: POST_BIKE,

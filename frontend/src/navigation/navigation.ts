@@ -99,12 +99,13 @@ export class Navigation {
 
   /**
    * Leads the player to the free place nearest to a point. `chased` tells where
-   * the goal is now, if it can move.
+   * the goal is now, if it can move. `seated`: nobody has to get out for it.
    */
-  start(name: string, to: Spot, chased?: () => Spot | null) {
+  start(name: string, to: Spot, chased?: () => Spot | null, seated = false) {
     this.stop()
     this.chased = chased
     this.goal = { name, ...(landing(this.map, to) ?? { x: to.x, y: to.y }) }
+    this.told = seated
   }
 
   stop() {

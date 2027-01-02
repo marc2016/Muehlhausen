@@ -24,6 +24,8 @@ export interface Job {
   state(): 'open' | 'done' | 'gone'
   /** From so far away it can be done; otherwise right at the place. */
   reach?: number
+  /** It is done from the vehicle, so nobody is told to walk the rest. */
+  seated?: boolean
   /** Said when it is done. */
   thanks?: string
   /** Call it for every frame while the job runs and a moment longer. */

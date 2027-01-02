@@ -28,6 +28,7 @@ const DRIVES: Record<string, string> = {
   giant: 'fährt Traktor',
   beet: 'fährt Rübenroder',
   sweeper: 'fährt Kehrmaschine',
+  smallSweeper: 'fährt Kehrmaschine',
   horseVan: 'fährt Pferdetransporter',
   chopper: 'fährt Feldhäcksler',
   telehandler: 'fährt Teleskoplader',
@@ -64,6 +65,7 @@ const DRIVES: Record<string, string> = {
   smallGritter: 'fährt Räumfahrzeug',
   parcelVan: 'fährt Postauto',
   garbage: 'fährt Müllwagen',
+  cleaner: 'fährt Stadtreinigung',
 }
 
 /** What somebody does who drives this. */
