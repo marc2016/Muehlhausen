@@ -25,6 +25,7 @@ import { inShed, machineShed, SHED_LIGHTS, shedFloor } from './machineshed'
 import { painted, schoolHouse, schoolLights } from '../school/front'
 import { kitaHouse, kitaLights, track } from './kindergarten'
 import { PARISH_LIGHTS, parishHouse } from './parish'
+import { mallHouse, mallLights, type MallLook, roundShade } from './mall'
 import { townHouse, townLights, type TownLook } from './town'
 import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
@@ -260,7 +261,8 @@ export interface Building {
   back?: number
   /**
    * A shop is in here: 1 is the village shop, 2 the bakery in Uelzen, 3 the farm shop. At the
-   * market place of Unna, 4 is the ice cream parlour, 5 the bookshop and 6 the florist.
+   * market place of Unna, 4 is the ice cream parlour, 5 the bookshop, 6 the florist and 7 the
+   * large restaurant.
    */
   shop?: number
   /** Pizza is sold at the door, and brought from here. */
@@ -286,6 +288,7 @@ export interface Building {
     | 'shed'
     | 'toilets'
     | 'town'
+    | 'mall'
     | 'club'
     | 'changing'
   /** The corners of the run around a hen house, and where grain is strewn in it. */
@@ -293,6 +296,8 @@ export interface Building {
   grain?: Point
   /** What a well-known building of the town shows. */
   town?: TownLook
+  /** Which piece of the shopping centre of Unna this is. */
+  mall?: MallLook
   /** The front and the roof of a hall on the industrial estate. */
   hall?: Hall
 }
@@ -318,13 +323,13 @@ const flickers = (x: number, time: number) =>
     ? hash(Math.floor(time * 11), x, 5) < 0.55
     : hash(Math.floor(time / 4), x, 4) < 0.35
 
-/** Homes, the shop, the stable of the cows, the stations and the barns have rooms. */
 /** A station with its hall: those of the villages, and the one of the town. */
 export const isStation = ({ look, town }: Building) =>
   look === 'station' || !!town?.sign?.startsWith('BAHNHOF')
 
+/** Homes, the shop, the stable of the cows, the stations and the barns have rooms. */
 const canEnter = (b: Building) => {
-  const { form, look, wing, pizzeria, door } = b
+  const { form, look, wing, pizzeria, door, town } = b
   return (
     (form === 'haus' && !pizzeria && !look) ||
     look === 'cows' ||
@@ -334,6 +339,7 @@ const canEnter = (b: Building) => {
     look === 'changing' ||
     look === 'parish' ||
     (look === 'school' && !!door) ||
+    (town?.kind === 'gym' && !!door) ||
     (form === 'scheune' && !look && !wing)
   )
 }
@@ -2379,6 +2385,10 @@ export class GameMap {
       if ('b' in o) {
         const b = o.b
         g.fillStyle = '#1a2040'
+        if (b.mall?.part === 'entrance' || b.mall?.part === 'ramp') {
+          roundShade(g, b)
+          continue
+        }
         const t = b.form === 'haus' ? 7 + b.floors * 6 : 12,
           x1 = (b.x + b.w) * M,
           y0 = Math.max(b.y * M, o.base - 70)
@@ -3103,6 +3113,7 @@ export class GameMap {
     if (b.look === 'parish') return PARISH_LIGHTS
     if (b.look === 'toilets') return TOILET_LIGHTS
     if (b.look === 'town') return townLights(b)
+    if (b.look === 'mall') return mallLights(b)
     if (b.look === 'shed') return SHED_LIGHTS
     let all = this.windows.get(b)
     if (!all) {
@@ -3226,6 +3237,8 @@ export class GameMap {
         return parishHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'town')
         return townHouse(b, this.season === 'winter', !!lit)
+      if (b.look === 'mall')
+        return mallHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'toilets')
         return toiletHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'shed')

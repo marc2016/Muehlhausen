@@ -40,6 +40,7 @@ import firehouse
 import henhouse
 import kindergarten
 import machine_shed
+import mall
 import oldtown
 import parks
 import playground
@@ -642,9 +643,18 @@ def furnish_town(buildings, things):
                      and all(abs(o[1] - t[1] - dx) > 4.5 or abs(o[2] - t[2] - dy) > 3 for o in new[:n]))
     places = shapely.STRtree([Point(x, y) for _, x, y in new])
     things[:] = [t for t in things if not len(places.query(Point(t[1], t[2]), "dwithin", 4))] + new
-    for number, x, y in plan["shops"]:
+
+    def house_at(x, y):
         x += BEFORE
-        house = next(b for b in buildings if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"])
+        return next(b for b in buildings if b["x"] <= x < b["x"] + b["w"] and b["y"] <= y < b["y"] + b["h"])
+
+    for look in plan["looks"]:
+        house = house_at(*look["at"])
+        for key in ("back", "doors", "balcony", "solar"):
+            house.pop(key, None)
+        house |= {k: v for k, v in look.items() if k != "at"}
+    for number, x, y in plan["shops"]:
+        house = house_at(x, y)
         for key in ("back", "doors", "balcony"):
             house.pop(key, None)
         house |= {"shop": number, "door": [house["w"] / 2]}
@@ -2982,12 +2992,15 @@ def assemble(home, beyond, downtown):
     world["rails"] += switches
     gravel(whole["land"])
     world["underpasses"] = [underpass()]
+    oldtown.pave(whole["land"], LAND, town.BEFORE)
     bus_station.build(world)
     bus_station.pave(whole["land"], LAND, town.BEFORE)
     station = whole["slabs"][:, :town.GROWN]
     station[:] = np.minimum(station, edge_field([(shapely.transform(g, lambda c: c + [town.BEFORE, 0]), half) for g, half in bus_station.slabs()])[:, :town.GROWN])
     world["beds"] = parks.beds()
     oldtown.yard(world["things"], whole["land"], LAND, world["west"])
+    mall.build(world)
+    mall.pave(whole["edges"], whole["slabs"], world["west"], edge_field)
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()
     Image.fromarray(whole["land"]).save(OUT / "land.png", optimize=True)
