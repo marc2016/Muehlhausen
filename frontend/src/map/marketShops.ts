@@ -217,7 +217,7 @@ export function room({ w, h, door, stands }: Shop, it: Shell): Canvas {
 }
 
 /** A picture with an outline, of a size without it. */
-const drawn = (w: number, h: number, draw: (g: Ctx) => void) => () => {
+export const drawn = (w: number, h: number, draw: (g: Ctx) => void) => () => {
   const [c, g] = mk(w, h)
   draw(g)
   return outline(c, LINE)

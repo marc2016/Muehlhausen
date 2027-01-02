@@ -726,6 +726,139 @@ const FOOD: Record<Food, Draw> = {
     }
     R(g, 4.5, 14, 6.5, 1, '#b9c0c8')
   },
+  bananas: (g) => {
+    for (const [dx, dy, tone] of [
+      [3, 1.5, '#d9a520'],
+      [1.5, 0.5, '#f0c030'],
+      [0, 0, YELLOW],
+    ] as const)
+      for (let i = 0; i <= 22; i++) {
+        const a = 0.25 + (i / 22) * 1.75,
+          r = 1.8 * Math.sin((i / 22) * Math.PI) + 0.4
+        disc(
+          g,
+          3 + dx + Math.cos(a) * 8,
+          3 + dy + Math.sin(a) * 7.5,
+          r,
+          r,
+          tone,
+        )
+      }
+    R(g, 11, 2.5, 3, 2.5, WOOD)
+  },
+  yoghurt: (g) => {
+    for (let y = 4; y < 14.5; y += 0.5) {
+      const half = 5.5 - (y - 4) * 0.13
+      R(g, 7.5 - half, y, half * 2, 0.5, WHITE)
+      R(g, 7.5 + half - 1.5, y, 1.5, 0.5, '#d9d2c2')
+    }
+    R(g, 1.5, 2.5, 12, 2, STEEL)
+    R(g, 1.5, 2.5, 12, 0.5, '#eef1f5')
+    R(g, 2.5, 7, 10, 4.5, '#f2a9c0')
+    disc(g, 6, 9, 1.7, 1.7, RED)
+    disc(g, 9.5, 9.5, 1.4, 1.4, RED)
+    R(g, 5.5, 7, 1.5, 0.5, GREEN)
+  },
+  muesli: (g) => {
+    R(g, 2, 1, 11, 14, '#f08a3c')
+    R(g, 11.5, 1, 1.5, 14, '#c9642a')
+    R(g, 2, 1, 11, 1, '#f8b070')
+    R(g, 3, 3, 8, 2, WHITE)
+    for (let y = 8; y < 12; y += 0.5) {
+      const half = 4 - (y - 8) * 0.5
+      R(g, 7 - half, y, half * 2, 0.5, WHITE)
+    }
+    R(g, 3.5, 7, 7, 1, '#e8c890')
+    for (const x of [4, 6.5, 9]) R(g, x, 6.5, 1, 1, x === 6.5 ? RED : WOOD)
+  },
+  crisps: (g) => {
+    R(g, 2, 1.5, 11, 13, RED)
+    R(g, 11, 2.5, 2, 11, '#a02e24')
+    for (const y of [1, 14])
+      for (let x = 2; x < 13; x += 1) R(g, x, y, 0.5, 1, STEEL)
+    R(g, 3, 4, 8, 2, WHITE)
+    disc(g, 6, 9.5, 2.5, 1.8, YELLOW)
+    disc(g, 9, 11, 2.2, 1.5, '#e8b030')
+    R(g, 5, 9, 1, 0.5, '#fff3b0')
+  },
+  gummies: (g) => {
+    R(g, 2, 1.5, 11, 13, '#e88ab4')
+    R(g, 11, 2.5, 2, 11, '#c9608f')
+    for (const y of [1, 14])
+      for (let x = 2; x < 13; x += 1) R(g, x, y, 0.5, 1, '#c9608f')
+    R(g, 3, 3.5, 8, 2, WHITE)
+    for (const [x, y, c] of [
+      [4.5, 8.5, RED],
+      [8.5, 8, GREEN],
+      [4.5, 12, YELLOW],
+      [8.5, 11.5, BLUE],
+    ] as const) {
+      disc(g, x, y, 1.4, 1.4, c)
+      R(g, x - 0.5, y - 1, 0.5, 0.5, '#fff')
+    }
+  },
+  frozenPizza: (g) => {
+    R(g, 1, 1, 14, 14, GREEN)
+    R(g, 1, 1, 14, 1, '#9ad070')
+    R(g, 1, 13.5, 14, 1.5, '#3c7a34')
+    R(g, 2, 2.5, 7, 1.5, WHITE)
+    disc(g, 8, 9, 5, 4, '#dda050')
+    disc(g, 8, 9, 4, 3, YELLOW)
+    for (const [x, y] of [
+      [6, 7.5],
+      [9, 8],
+      [7, 10],
+    ])
+      R(g, x, y, 1.5, 1.5, RED)
+    R(g, 12, 2.5, 0.5, 2.5, WHITE)
+    R(g, 11, 3.5, 2.5, 0.5, WHITE)
+  },
+  icePop: (g) => {
+    R(g, 6.5, 10, 2, 5, '#e8c890')
+    R(g, 8, 10, 0.5, 5, '#b98a54')
+    for (const [y, h, tone, dark] of [
+      [1.5, 3.5, RED, '#a02e24'],
+      [5, 3, YELLOW, '#c9942a'],
+      [8, 3, GREEN, '#3c7a34'],
+    ] as const) {
+      R(g, 4, y, 7, h, tone)
+      R(g, 9.5, y, 1.5, h, dark)
+    }
+    R(g, 4.5, 1, 6, 0.5, RED)
+    R(g, 5, 2.5, 1, 7, 'rgba(255,255,255,.5)')
+  },
+  sushi: (g) => {
+    R(g, 0.5, 12.5, 14.5, 2, INK)
+    for (const [x, tone] of [
+      [0.5, '#f08a3c'],
+      [8, RED],
+    ] as const) {
+      R(g, x, 9, 6.5, 3.5, WHITE)
+      R(g, x - 0.5, 7.5, 7.5, 2, tone)
+      for (const u of [1, 3.5]) R(g, x + u, 7.5, 0.5, 2, '#ffd9c0')
+    }
+    for (const [x, tone] of [
+      [4, GREEN],
+      [11, '#f08a3c'],
+    ] as const) {
+      disc(g, x, 4, 3, 2.8, '#2a3a30')
+      disc(g, x, 3.8, 2.3, 2, WHITE)
+      disc(g, x, 3.8, 1, 0.9, tone)
+    }
+  },
+  orangeJuice: (g) => {
+    line(g, 7, 7, 10.5, 0.5, 1, RED)
+    for (let y = 4; y < 14.5; y += 0.5) {
+      const half = 4.5 - (y - 4) * 0.12
+      R(g, 6.5 - half, y, half * 2, 0.5, y < 5.5 ? '#dff0f6' : '#f6a030')
+      R(g, 6.5 + half - 1, y, 1, 0.5, y < 5.5 ? '#b9dcea' : '#d97a1c')
+    }
+    R(g, 3.5, 6.5, 1, 6, '#ffd08a')
+    disc(g, 11.5, 5, 3, 3, '#f08a3c')
+    disc(g, 11.5, 5, 2.3, 2.3, '#ffc060')
+    R(g, 11, 3, 0.5, 4, WHITE)
+    R(g, 9.5, 5, 4, 0.5, WHITE)
+  },
   coffee: (g) => {
     disc(g, 7, 13.5, 7, 1.8, '#c3c9d2')
     R(g, 11, 7.5, 3, 1, WHITE)
@@ -975,6 +1108,18 @@ const DISH: Record<Dish, Draw> = {
     mallow(g, 3.5, 2.5)
     mallow(g, 6.5, 3)
     for (const x of [4, 6.5]) R(g, x, 9, 1, 1, WHITE)
+  },
+  panPizza: (g) => {
+    disc(g, 6.5, 9.5, 6.5, 5, INK)
+    R(g, 12, 6.5, 4, 1.5, WOOD)
+    disc(g, 6.5, 9, 5, 3.6, '#dda050')
+    disc(g, 6.5, 9, 4, 2.7, YELLOW)
+    for (const [x, y] of [
+      [4, 8],
+      [7.5, 7.5],
+      [6, 10],
+    ])
+      R(g, x, y, 1.5, 1, RED)
   },
   friedFish: (g) => {
     plate(g)

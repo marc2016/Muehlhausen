@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import { listen, start } from './game'
 
-test('the hidden submarine comes up, dives and brings back a find', async ({
+test('the hidden submarine looks out of the ice, dives and brings back a find', async ({
   page,
 }) => {
   const errors = listen(page)
@@ -12,13 +12,12 @@ test('the hidden submarine comes up, dives and brings back a find', async ({
       revision: 0,
       finds: [],
       errands: { done: [1, 0, 0], active: null },
-      // On the ice in the west of the island, beside the periscope
+      // On the ice in the west of the island, beside the hole
       place: { x: 13230, y: 15240 },
       device: null,
     },
   )
-  await start(page, '/?datum=2027-01-10T14:00&wetter=sonne&schnee=keiner', 9)
-  await page.getByRole('button', { name: 'Auftauchen' }).click()
+  await start(page, '/?datum=2027-01-10T14:00&wetter=schnee&schnee=liegt', 9)
   await page.getByRole('button', { name: 'Einsteigen' }).click()
   const log = page.getByRole('button', { name: 'Fundbuch' })
   await expect(log).toHaveText('Fundbuch 0/22')

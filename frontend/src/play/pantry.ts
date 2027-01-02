@@ -63,6 +63,15 @@ export const FOODS = {
   breakfast: 'Großes Frühstück',
   burger: 'Burger',
   bowlPasta: 'Nudeln mit Tomatensoße',
+  bananas: 'Bananen',
+  yoghurt: 'Joghurt',
+  muesli: 'Müsli',
+  crisps: 'Chips',
+  gummies: 'Fruchtgummi',
+  frozenPizza: 'Tiefkühlpizza',
+  icePop: 'Eis am Stiel',
+  sushi: 'Sushi',
+  orangeJuice: 'Frischer Orangensaft',
 } as const
 export type Food = keyof typeof FOODS
 export type Pantry = Partial<Record<Food, number>>
@@ -117,6 +126,14 @@ export const SNACKS: Partial<Record<Food, string>> = {
   breakfast: 'Frühstück',
   burger: 'Burger',
   bowlPasta: 'Nudeln',
+  bananas: 'Banane',
+  yoghurt: 'Joghurt',
+  muesli: 'Müsli',
+  crisps: 'Chips',
+  gummies: 'Fruchtgummi',
+  icePop: 'Eis am Stiel',
+  sushi: 'Sushi',
+  orangeJuice: 'Orangensaft',
 }
 /** What is taken in hand, though not to eat it: deer come to it. */
 export const FEED = 'feed' satisfies Food
@@ -133,6 +150,7 @@ export const DRINKS: readonly Food[] = [
   'frappe',
   'appleJuice',
   'coffee',
+  'orangeJuice',
 ]
 
 export function addFood(game: Game, food: Food, count = 1) {

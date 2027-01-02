@@ -19,12 +19,14 @@ const TONES: Record<string, Tones> = {
   dark: ['#4a3430', '#3a2622', '#2a1a18'],
   glow: ['#fff3b8', '#ffe07a', '#f2b84a'],
   steel: ['#e4e7ec', '#b9bec8', '#747a88'],
+  snow: ['#ffffff', '#eef5fb', '#c4d6e6'],
   dome: ['#d8f6fa', '#9adcea', '#66b4cc'],
 }
 
 /** Its shape from above, in units; `sink` is how much of it is below the water. */
 const shape =
-  (sink: number, open: boolean) => (x: number, y: number, up: number) => {
+  (sink: number, open: boolean, snow = false) =>
+  (x: number, y: number, up: number) => {
     const z = up + sink,
       b = abs(y),
       wide = 10.5,
@@ -43,6 +45,7 @@ const shape =
     const t = hypot(x + 2, y)
     if (t < 7.2 && z > 8 && z < 19) {
       if (open && t < 5 && z > 11) return undefined
+      if (snow && !open && t < 6.2 && z > 17) return 'snow'
       if (z > 17.8) return 'rim'
       if (open && t < 5.6) return 'dark'
       return abs(z - 14.5) < 2 && (b < 2 || abs(x + 2) < 2) ? 'glow' : 'brass'
@@ -81,6 +84,8 @@ const shape =
 const HEADING = 31
 /** So deep it lies when only the periscope looks out. */
 const DOWN = 19
+/** In winter it does not hide so deep: its tower looks out of the ice. */
+const FROZEN = 10
 /** It comes up in so many pictures. */
 const STEPS = 7
 
@@ -120,26 +125,51 @@ function ripple(r: number, turn: number) {
   return sized(p.canvas())
 }
 
-/** The hole that stays open in the ice. */
+/** Half the width and height of the hole in the ice, in units. */
+const HOLE = { a: 31, b: 19 }
+
+/** The small hole that stays open in the ice, with broken floes around it. */
 function hole() {
-  const p = new Pixels(190, 100)
+  const a = HOLE.a * 2,
+    b = HOLE.b * 2,
+    w = a * 2 + 36,
+    h = b * 2 + 28,
+    p = new Pixels(w, h)
+  const edge = (x: number, y: number) =>
+    hypot(x / a, y / b) + (hash((x + 200) >> 3, (y + 200) >> 3, 5) - 0.5) * 0.14
   p.disc(
-    95,
-    50,
-    92,
+    w / 2,
+    h / 2,
+    w / 2 - 1,
     (x, y) => {
-      const d =
-        hypot(x / 92, y / 47) +
-        (hash((x + 200) >> 3, (y + 200) >> 3, 5) - 0.5) * 0.12
-      if (d > 0.97) return undefined
-      if (d > 0.88) return '#f4fafd'
-      if (d > 0.83) return y < 0 ? '#7fb4cc' : '#cfeaf4'
-      return d > 0.74 || (y + 60) % 13 === (x >> 5) % 13 ? '#3f86a0' : '#2c6a86'
+      const d = edge(x, y)
+      // Slush and snow pushed up around the hole
+      if (d > 1.17) return undefined
+      if (d > 1.1) return '#c4dbe8'
+      if (d > 0.97) return '#f8fcff'
+      // The ice is thick, which shows at the far side.
+      if (y < 0 && edge(x, y - 7) > 0.97)
+        return edge(x, y - 4) > 0.97 ? '#a4d0e2' : '#6ba6c0'
+      if (d > 0.9) return '#3f86a0'
+      return (y + 60) % 13 === (x >> 5) % 13 ? '#3f86a0' : '#20566f'
     },
-    47,
+    h / 2 - 1,
   )
+  for (const [x, y, r] of FLOES) {
+    p.disc(w / 2 + x, h / 2 + y + 2, r, () => '#7fb4cc', r * 0.5)
+    p.disc(w / 2 + x, h / 2 + y, r, () => '#eef7fb', r * 0.5)
+  }
   return sized(p.canvas())
 }
+
+/** Pieces of ice that swim in the hole: where, in pixels from its middle, and how large. */
+const FLOES: readonly (readonly [number, number, number])[] = [
+  [-46, 5, 7],
+  [-36, 16, 4],
+  [44, 14, 8],
+  [29, 23, 4],
+  [48, -4, 4],
+]
 
 interface Man {
   x: number
@@ -157,6 +187,8 @@ export class Hideout {
   /** From 0, hidden, to 1, up with an open hatch. */
   private up = 0
   private wanted = false
+  /** Does somebody stand beside it? Then the hatch is open in winter too. */
+  private near = false
 
   constructor(map: Pick<GameMap, 'ice' | 'swimmable'>) {
     this.there = map.ice(this.x, this.y) || map.swimmable(this.x, this.y)
@@ -167,9 +199,15 @@ export class Hideout {
   }
 
   /** What can be done here; from a boat one reaches it from further away. */
-  deeds(man: Man, boat: boolean, enter: () => void, rise: () => void) {
+  deeds(
+    man: Man,
+    boat: boolean,
+    winter: boolean,
+    enter: () => void,
+    rise: () => void,
+  ) {
     if (!this.reaches(man, boat ? 84 : 62)) return []
-    if (this.up >= 1) return [{ label: 'Einsteigen', run: enter }]
+    if (winter || this.up >= 1) return [{ label: 'Einsteigen', run: enter }]
     if (this.wanted) return []
     return [
       {
@@ -184,7 +222,7 @@ export class Hideout {
 
   /** Nobody on foot walks over the hole in the ice, or swims through the submarine. */
   private keepOff(man: Man, winter: boolean) {
-    const [a, b] = winter ? [50, 28] : [37, 20],
+    const [a, b] = winter ? [HOLE.a + 6, HOLE.b + 5] : [37, 20],
       dx = man.x - this.x,
       dy = man.y - this.y,
       part = hypot(dx / a, dy / b)
@@ -197,6 +235,7 @@ export class Hideout {
   update(seconds: number, man: Man, afoot: boolean, winter: boolean) {
     if (this.there && afoot && (winter || this.up > 0.3))
       this.keepOff(man, winter)
+    this.near = this.reaches(man, 62)
     if (this.wanted && !this.reaches(man, 260)) this.wanted = false
     this.up = max(
       0,
@@ -220,6 +259,7 @@ export class Hideout {
     view: { x: number; y: number; w: number; h: number },
     time: number,
     winter: boolean,
+    snow: boolean,
   ): Item[] {
     const { x, y } = this
     if (
@@ -233,24 +273,23 @@ export class Hideout {
     const all: Item[] = [],
       step = Math.round(this.up * STEPS),
       turn = Math.floor(time * 2) % 4,
+      wide = winter ? 38 : step > 2 ? 70 : 16,
       flat = (name: string, c: Canvas, base: number) =>
         all.push(this.item(name, c, x - c.w / 2, y - c.h / 2, base))
     if (winter) flat('hole', this.once('hole', hole), -0.4)
-    if (step < STEPS) flat('shadow', this.once('shadow', shadow), -0.35)
+    else if (step < STEPS) flat('shadow', this.once('shadow', shadow), -0.35)
     flat(
       'ripple',
-      this.once(`ripple${step > 2}${turn}`, () =>
-        ripple(step > 2 ? 70 : 16, turn),
-      ),
+      this.once(`ripple${wide}${turn}`, () => ripple(wide, turn)),
       -0.3,
     )
-    const deep = Math.round(DOWN * (1 - step / STEPS)),
-      open = step === STEPS,
-      name = `sub${deep}${open}`
+    const deep = winter ? FROZEN : Math.round(DOWN * (1 - step / STEPS)),
+      open = winter ? this.near : step === STEPS,
+      name = `sub${deep}${open}${snow}`
     let sub = this.painted.get(name)
     if (!sub) {
       const { canvas, dx, dy } = paintFromAbove(
-        model(62, 24, 30, shape(deep, open)),
+        model(62, 24, 30, shape(deep, open, snow)),
         HEADING,
         TONES,
       )
@@ -258,7 +297,7 @@ export class Hideout {
     }
     all.push(this.item('sub', sub.canvas, x - sub.dx, y - sub.dy, y + 4))
     for (const [n, [u, v, high]] of REEDS.entries()) {
-      const it = this.reed(high, n % 3)
+      const it = this.reed(high, n % 3, winter)
       all.push(
         this.item(`reed${n}`, it.c, x + u - it.x / 2, y + v - it.y / 2, y + v),
       )
@@ -271,11 +310,11 @@ export class Hideout {
     { canvas: Canvas; dx: number; dy: number }
   >()
   private readonly reeds = new Map<string, Drawn>()
-  private reed(high: number, s: number) {
-    const name = `${high}${s}`
+  private reed(high: number, s: number, winter: boolean) {
+    const name = `${high}${s}${winter}`
     let it = this.reeds.get(name)
     if (!it) {
-      it = reed(high, s)
+      it = reed(high, s, winter)
       sized(it.c)
       this.reeds.set(name, it)
     }

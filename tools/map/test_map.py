@@ -17,6 +17,7 @@ import cow_hall
 import estate
 import firehouse
 import kindergarten
+import market
 import henhouse
 import machine_shed
 import oldtown
@@ -666,6 +667,18 @@ class MapTest(unittest.TestCase):
         self.assertEqual([], more)
         self.assertTrue(1.4 < gap.length < 2.2)
         self.assertLess(gap.distance(Point([t[1:3] for t in plan["things"] if t[0] == "hen_gate"][0])), 0.3)
+
+    def test_supermarket_keeps_the_numbers_of_the_houses(self):
+        world, plan = self.map["whole"]["world"], market.read()
+        first = next(i for i, b in enumerate(world["buildings"]) if b.get("look") == "market")
+        hall = plan["buildings"].index(next(p for p in plan["buildings"] if p.get("shop")))
+        own = world["buildings"][first - hall:first - hall + len(plan["buildings"])]
+        self.assertEqual([[p[k] for k in "xywh"] for p in plan["buildings"]], [[b[k] for k in "xywh"] for b in own])
+        self.assertEqual([8], [b["shop"] for b in own if b.get("shop")])
+        boxes = shapely.union_all([market.box(b) for b in own])
+        self.assertEqual([], [t for t in world["things"] if boxes.contains(Point(t[1:3]))])
+        others = [b for b in world["buildings"] if b not in own]
+        self.assertEqual([], [b for b in others if market.box(b).intersection(boxes).area > 0])
 
     def test_vending_machines_do_not_hide_each_other(self):
         machines = [t for t in self.map["world"]["things"] if t[0] == "vending_machine"]

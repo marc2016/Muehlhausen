@@ -26,7 +26,7 @@ test('the shops have an open door', () => {
       readFileSync('public/map/world.json', 'utf8'),
     ) as World,
     shops = world.buildings.filter((b) => b.shop)
-  expect(shops.map((b) => b.shop)).toEqual([3, 1, 2, 7, 5, 4, 6])
+  expect(shops.map((b) => b.shop)).toEqual([3, 1, 2, 7, 5, 4, 6, 8])
   for (const b of shops) {
     expect(b.back).toBeUndefined()
     expect(doorsOf(b)).toHaveLength(1)
@@ -76,6 +76,16 @@ test('every shelf can be reached, and nobody gets behind the counter', () => {
             'cafe',
             'books',
             'flowers',
+            // In the supermarket of Unna
+            'produce',
+            'cooling',
+            'deli',
+            'staples',
+            'snacks',
+            'freezer',
+            'beverages',
+            'sushi',
+            'juice',
             ...Object.keys(STALLS),
           ].includes(name),
       ),

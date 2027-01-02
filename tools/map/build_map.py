@@ -43,6 +43,7 @@ import henhouse
 import kindergarten
 import machine_shed
 import mall
+import market
 import oldtown
 import openings
 import parks
@@ -3033,6 +3034,8 @@ def assemble(home, beyond, downtown):
     oldtown.yard(world["things"], whole["land"], LAND, world["west"])
     mall.build(world)
     mall.pave(whole["edges"], whole["slabs"], world["west"], edge_field)
+    market.build(world)
+    market.pave(whole["edges"], whole["slabs"], world["west"], edge_field)
     openings.build(world["barriers"])
     centre.build(world, whole, LAND, ROADS, edge_field)
     OUT.mkdir(parents=True, exist_ok=True)

@@ -62,6 +62,17 @@ export const SHELVES = {
   books: 'Bücher',
   flowers: 'Blumen',
   bistro: 'Speisekarte',
+  /** In the supermarket at the Ostring. */
+  produce: 'Obst und Gemüse',
+  cooling: 'Kühlregal',
+  deli: 'Fleisch, Wurst und Käse',
+  staples: 'Vorräte und Frühstück',
+  snacks: 'Süßes und Knabberzeug',
+  freezer: 'Tiefkühltruhe',
+  beverages: 'Getränkemarkt',
+  hot: 'Heiße Theke',
+  sushi: 'Sushi-Theke',
+  juice: 'Saftpresse',
 } as const
 export type Shelf = keyof typeof SHELVES
 
@@ -881,6 +892,113 @@ export const PIXELS: Record<GoodName | Beer | 'coin', string[]> = {
     'wYYYYYwlww',
     'WWWWWWWLWW',
   ],
+  bananas: [
+    '.....bb...',
+    '....byyb..',
+    '...yyyyY..',
+    '..yyyyYyY.',
+    '.yyyyYyyY.',
+    '.yyyYyyyY.',
+    'yyyYYyyY..',
+    'yyY.yyyY..',
+    'yY..yyY...',
+    '.b..bb....',
+  ],
+  yoghurt: [
+    'SssssssssS',
+    '.wwwwwwwW.',
+    '.wpppppwW.',
+    '.wprrppwW.',
+    '.wpprrpwW.',
+    '.wpppppwW.',
+    '..wwwwwW..',
+    '..wwwwwW..',
+    '..WWWWWW..',
+  ],
+  muesli: [
+    'ooooooooY.',
+    'owwwwwwoY.',
+    'ooooooooY.',
+    'ooogggooY.',
+    'oowwwwwoY.',
+    'owtbtbtwY.',
+    'owbttbtwY.',
+    'oowwwwwoY.',
+    'ooooooooY.',
+    'YYYYYYYYY.',
+  ],
+  crisps: [
+    'SsSsSsSsS.',
+    'rrrrrrrrR.',
+    'rwwwwwwrR.',
+    'rrwwwwrrR.',
+    'rryyyyrrR.',
+    'ryyYyyyrR.',
+    'ryyyyYyrR.',
+    'rryyyyrrR.',
+    'rrrrrrrrR.',
+    'SsSsSsSsS.',
+  ],
+  gummies: [
+    'PpPpPpPpP.',
+    'pppppppppP',
+    'pwwwwwwwpP',
+    'pprrpggppP',
+    'pprrpggppP',
+    'ppppppppPP',
+    'ppyypllppP',
+    'ppyypllppP',
+    'pppppppppP',
+    'PPPPPPPPPP',
+  ],
+  orangeJuice: [
+    '...r......',
+    '..r.......',
+    '.wrwwww...',
+    '.loooolw..',
+    '.loooolwo.',
+    '.loooolooo',
+    '.loooolwo.',
+    '.loooolw..',
+    '.lllllL...',
+    '..LLLLL...',
+  ],
+  sushi: [
+    '..........',
+    '.rr...oo..',
+    'rrrrroooo.',
+    'rwrrrowoo.',
+    'wwwwwwwwww',
+    '.wwwkkwww.',
+    '.kkk..kkk.',
+    'kwwwkkwwwk',
+    'kwrwkkwowk',
+    '.kkk..kkk.',
+  ],
+  icePop: [
+    '..rrrr....',
+    '.rprrrr...',
+    '.rprrrr...',
+    '.rprrrr...',
+    '.yyyyyy...',
+    '.yyyyyy...',
+    '.gggggg...',
+    '.gggggg...',
+    '...tT.....',
+    '...tT.....',
+  ],
+  frozenPizza: [
+    'gggggggggG',
+    'gwwwwwwwwG',
+    'gwyyyyyywG',
+    'gyyryyryyG',
+    'gyryyryyyG',
+    'gyyyryyryG',
+    'gwyryyyywG',
+    'gwwyyyywwG',
+    'gggggggggG',
+    'GGGGGGGGGG',
+  ],
   coin: [
     '..yyyyy..',
     '.yYYYYYy.',
@@ -964,6 +1082,15 @@ export const GOODS: Record<GoodName, readonly [price: number, shelf: Shelf]> = {
   breakfast: [4, 'bistro'],
   burger: [4, 'bistro'],
   bowlPasta: [4, 'bistro'],
+  bananas: [1, 'produce'],
+  yoghurt: [1, 'cooling'],
+  muesli: [3, 'staples'],
+  crisps: [2, 'snacks'],
+  gummies: [1, 'snacks'],
+  frozenPizza: [3, 'freezer'],
+  icePop: [1, 'freezer'],
+  sushi: [4, 'sushi'],
+  orangeJuice: [2, 'juice'],
   donkeyBook: [5, 'books'],
   trainBook: [5, 'books'],
   starBook: [6, 'books'],
@@ -1019,6 +1146,7 @@ export const STALLS: Partial<Record<Shelf, (clock: Date) => GoodName[]>> = {
     'lemonade',
     cold(clock) ? 'hotCocoa' : 'wheatBeer',
   ],
+  hot: () => ['schnitzel', 'bratwurst', 'fries'],
   tunnel: () => [
     'coffee',
     'hotCocoa',
@@ -1060,15 +1188,36 @@ const FARM: Partial<Record<Shelf, (clock: Date) => GoodName[]>> = {
   larder: () => ['bread', 'buns', 'flour', 'appleJuice'],
 }
 
+/** The supermarket also has much of what there is elsewhere, at the same prices. */
+const MARKET: Partial<Record<Shelf, (clock: Date) => GoodName[]>> = {
+  produce: (clock) => [
+    'apples',
+    'bananas',
+    'tomatoes',
+    'carrots',
+    'lettuce',
+    'potatoes',
+    ...(['strawberries', 'plums', 'pumpkins'] as const).filter((name) =>
+      onSale(name, clock),
+    ),
+  ],
+  cooling: () => ['milk', 'yoghurt', 'eggs', 'lemonade'],
+  deli: () => ['sausages', 'cheese'],
+  staples: () => ['muesli', 'pasta', 'flour', 'ravioli', 'cocoa'],
+  snacks: () => ['crisps', 'gummies', 'chocolate', 'biscuits', 'marshmallows'],
+  beverages: () => ['lemonade', 'appleJuice', 'maltBeer', 'lager', 'wheatBeer'],
+}
+
 export const goodsOn = (shelf: Shelf, clock: Date): GoodName[] =>
-  (STALLS[shelf] ?? FARM[shelf])?.(clock) ??
+  (STALLS[shelf] ?? FARM[shelf] ?? MARKET[shelf])?.(clock) ??
   (Object.keys(GOODS) as GoodName[]).filter(
     (name) => GOODS[name][1] === shelf && onSale(name, clock),
   )
 
 /** Here it is handed over the counter, to be eaten or drunk at once. */
 export const isCounter = (shelf: Shelf) =>
-  ['lake', 'pub', 'taverna', 'ice', 'cafe'].includes(shelf) || shelf in STALLS
+  ['lake', 'pub', 'taverna', 'ice', 'cafe', 'sushi', 'juice'].includes(shelf) ||
+  shelf in STALLS
 
 /** What the village pays, in Taler. */
 export const PAY = {

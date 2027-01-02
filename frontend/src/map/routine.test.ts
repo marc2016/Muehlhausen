@@ -33,9 +33,10 @@ const world = JSON.parse(
 
 test('people can go shopping in Mühlhausen, at the farm, in Uelzen and in Unna', () => {
   expect(shopDoors(map).map(({ x }) => x < 0)).toEqual([
-    // Mühlhausen and the farm, then Uelzen and the four in Unna
+    // Mühlhausen and the farm, then Uelzen and the five in Unna
     false,
     false,
+    true,
     true,
     true,
     true,

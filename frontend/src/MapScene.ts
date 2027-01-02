@@ -336,12 +336,13 @@ const INSIDE = {
     'In den Umkleidekabinen: links und rechts die Kabinen für Heim und Gast, ganz rechts die Duschen.',
   barn: 'In der Scheune: Die Leiter in der Rückwand führt auf den Heuboden, einfach hineinlaufen.',
 }
-/** What there is in the shops at the market place of Unna, by their number. */
+/** What there is in the shops of Unna, by their number. */
 const TOWN_SHOPS: Partial<Record<number, string>> = {
   4: 'Im Eiscafé: An der Theke gibt es Eis, Kaffee und Kuchen. Was du bestellst, hast du gleich in der Hand.',
   5: 'In der Buchhandlung: Such dir ein Buch aus. Lesen kannst du es jederzeit in der Tasche.',
   6: 'Im Blumenladen: Aus einem Bund bindest du in der Tasche einen Strauß. Welche Blumen es gibt, hängt vom Monat ab.',
   7: 'Im Restaurant: An der Theke bestellst du, was auf der Karte steht. Frühstück gibt es bis 12 Uhr.',
+  8: 'Im Supermarkt: Nimm dir aus den Regalen, was du brauchst. An den Theken hast du Heißes, Sushi und Saft gleich in der Hand.',
 }
 /** From so many units away the saw of somebody else is heard. */
 const FAR_SAW = 400
@@ -1618,7 +1619,12 @@ export class MapScene extends Scene {
     this.drawMoving(this.sleepers(), this.snores)
     this.drawMoving(
       this.coarse < TINY
-        ? this.hideout.items(this.view, time / 1000, wintry(this.moment.season))
+        ? this.hideout.items(
+            this.view,
+            time / 1000,
+            wintry(this.moment.season),
+            this.moment.season === 'winter',
+          )
         : [],
       this.hideoutShown,
     )
@@ -3422,6 +3428,7 @@ export class MapScene extends Scene {
       for (const deed of this.hideout.deeds(
         man,
         boat,
+        wintry(this.moment.season),
         () => this.dive(),
         () => sound.effect('bubble'),
       ))

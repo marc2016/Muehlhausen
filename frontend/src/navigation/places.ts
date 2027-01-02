@@ -85,6 +85,7 @@ const SHOPS: Record<number, string> = {
   5: 'Buchhandlung am Markt',
   6: 'Blumenladen am Markt',
   7: 'Café Sonderausgabe',
+  8: 'Supermarkt Riwi',
 }
 const PITCHES: Record<string, string> = {
   soccer: 'Fußballplatz',

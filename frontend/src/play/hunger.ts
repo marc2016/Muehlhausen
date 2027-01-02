@@ -34,6 +34,8 @@ const MEALS: Partial<Record<Food, number>> = {
   spaghettiIce: 2,
   cherryCake: 2,
   waffle: 2,
+  muesli: 2,
+  sushi: 3,
 }
 /** The same for what is made at a camp. */
 const DISHES: Record<Dish, number> = {
@@ -49,6 +51,7 @@ const DISHES: Record<Dish, number> = {
   hotCocoa: 0.5,
   vegetableSoup: 4,
   friedFish: 4,
+  panPizza: 4,
 }
 
 export const fills = (food: Food) =>
