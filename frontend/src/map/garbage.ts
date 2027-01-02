@@ -8,6 +8,7 @@ import {
   TRUCKS,
 } from '../vehicles/garbage'
 import { headingOf, paint, prepare } from '../vehicles/model'
+import { seenAt } from '../vehicles/squash'
 import { hash, type Canvas, type SeasonName } from './art'
 import { type Bin, binsOf, type Collected, collected, standing } from './bins'
 import { Creature } from './creatures'
@@ -190,10 +191,8 @@ export class Truck extends Delivery {
     if (arrived && this.luck() < 0.25) courier.tell(this.trade.words, 2.4)
     if (!walk!.door) return
     const { x, y, angle } = this.lane.at(far),
-      lift = {
-        x: x - Math.cos(angle) * LIFT,
-        y: y - Math.sin(angle) * LIFT,
-      },
+      [u, v] = seenAt({ x, y, angle, speed: 0 }, GARBAGE.length, -LIFT, 0),
+      lift = { x: u, y: v },
       { part, step } = tipping(walk!.stays),
       spot = mix(bin.kerb, lift, part)
     this.at = { bin, spot, step }

@@ -1,3 +1,5 @@
+import { GARBAGE } from '../vehicles/garbage'
+import { seenAt } from '../vehicles/squash'
 import { GRID, type Ring, type Stop } from './deliveries'
 import { doorsOf } from './houses'
 import { type GameMap, M } from './map'
@@ -242,10 +244,13 @@ function halt(
     s = Math.sin(angle)
   for (let along = -TRACKS; along <= TRACKS; along += 10)
     if (map.onRails(x + c * along, y + s * along)) return null
-  const from = {
-      x: x - c * STEP.back - s * STEP.side,
-      y: y - s * STEP.back + c * STEP.side,
-    },
+  const [u, v] = seenAt(
+      { x, y, angle, speed: 0 },
+      GARBAGE.length,
+      -STEP.back,
+      STEP.side,
+    ),
+    from = { x: u, y: v },
     long = Math.hypot(from.x - kerb.x, from.y - kerb.y) || 1,
     // On the side of the truck, one step in front of the bin.
     to = {
