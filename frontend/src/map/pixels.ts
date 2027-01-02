@@ -260,11 +260,16 @@ export class PixelContext {
     if (!x && !y && w === width && h === height)
       return { width, height, data: data.slice() }
     const part = this.createImageData(w, h)
-    for (let j = Math.max(0, -y); j < h && y + j < height; j++)
-      for (let i = Math.max(0, -x); i < w && x + i < width; i++) {
-        const o = ((y + j) * width + x + i) * 4
-        part.data.set(data.subarray(o, o + 4), (j * w + i) * 4)
-      }
+    const left = Math.max(0, -x),
+      right = Math.min(w, width - x)
+    if (right <= left) return part
+    for (let j = Math.max(0, -y); j < h && y + j < height; j++) {
+      const o = ((y + j) * width + x) * 4
+      part.data.set(
+        data.subarray(o + left * 4, o + right * 4),
+        (j * w + left) * 4,
+      )
+    }
     return part
   }
   putImageData(from: Pixels, x: number, y: number) {
