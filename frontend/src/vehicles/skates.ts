@@ -1,6 +1,6 @@
 import type { Drive } from './drive'
 import type { Model } from './model'
-import { lifted, ridden } from './rider'
+import { LEGS, lifted, ridden } from './rider'
 
 /** Faster than a sprint, but only on hard ground; a little nimbler than a skateboard. */
 export const SKATES: Drive = {
@@ -18,13 +18,13 @@ export type Boot = (x: number, z: number) => string | undefined
 /** On a row of wheels */
 const boot: Boot = (x, z) => {
   if (z < 0 || x < -2.4 || x > 3.6) return undefined
-  if (z < 1.8) return ((x + 2.4) % 2) - 1 < 0.5 ? 'wheel' : 'black'
-  if (z < 2.6) return 'black'
-  if (z < 4.6) return 'paint'
-  return z < 7.4 && x < 1.4 ? (z > 6.6 ? 'white' : 'paint') : undefined
+  if (z < 1.5) return ((x + 2.4) % 2) - 1 < 0.5 ? 'wheel' : 'black'
+  if (z < 2) return 'black'
+  if (z < 3.6) return 'paint'
+  return z < 5 && x < 1.4 ? (z > 4.4 ? 'white' : 'paint') : undefined
 }
 
-const size = { length: 24, width: 22, height: 34 }
+const size = { length: 24, width: 22, height: 30 }
 
 /** One skate after the other pushes off to the back. */
 const step = (left: [number, number], right: [number, number]): Model =>
@@ -33,14 +33,16 @@ const step = (left: [number, number], right: [number, number]): Model =>
     (x, y, z) => {
       const b = Math.abs(y),
         [fx, fz] = y < 0 ? left : right
-      return b > 0.9 && b < 3.7 ? boot(x - fx, z - fz) : undefined
+      // As wide as the feet, which would stick out of it
+      return b > 0.8 && b < 4.4 ? boot(x - fx, z - fz) : undefined
     },
     {
       x: 0,
-      z: 12.5,
+      // The legs are as long as on foot, only the wheels are added.
+      z: LEGS + 2,
       feet: [
-        [left[0], left[1] + 4],
-        [right[0], right[1] + 4],
+        [left[0], left[1] + 1.6],
+        [right[0], right[1] + 1.6],
       ],
     },
   )
@@ -60,9 +62,9 @@ export const skates = pair(boot)
 const still = step([0, 0], [0, 0])
 
 export const gliding = [
-  step([2, 0], [-5, 2.5]),
+  step([2, 0], [-4, 1.5]),
   still,
-  step([-5, 2.5], [2, 0]),
+  step([-4, 1.5], [2, 0]),
   still,
 ]
 /** The way up and down of a jump. */

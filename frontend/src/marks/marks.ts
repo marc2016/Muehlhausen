@@ -27,6 +27,8 @@ const RULES = {
   /** What a forklift has set down, and what it has taken from its first place. */
   cargo: { life: 24 * HOUR, most: 40 },
   lifted: { life: 24 * HOUR, most: 60 },
+  /** A mended pothole, a place without litter or weeds, or an emptied bin. */
+  tidied: { life: 6 * HOUR, most: 120 },
 } as const
 export type MarkKind = keyof typeof RULES
 /** They leave the place where they start. */
@@ -43,6 +45,7 @@ const levelOf = (kind: MarkKind, sort: number) =>
       : 0
 
 export const SAME = 4
+export const TIDY = 'tidied' satisfies MarkKind
 export const HOLE = 16
 
 /** Something a player has changed in the village. */
@@ -166,7 +169,11 @@ export class Marks {
         ? { ...planted, again: true, id: this.next--, born: this.now() }
         : { id: this.next--, kind, sort, x, y, born: this.now() }
     if (planted) marks.delete(planted.id)
-    else if (
+    // A bin gets full again, so the newest time counts.
+    else if (kind === TIDY) {
+      for (const m of here)
+        if (m.kind === kind && near(m, x, y, SAME)) marks.delete(m.id)
+    } else if (
       !DRIFTING.includes(kind) &&
       here.some(
         (m) =>

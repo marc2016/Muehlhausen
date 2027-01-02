@@ -37,7 +37,8 @@ class Marks {
         Map.entry("heap", new Rule(Duration.ofHours(24), 20)),
         Map.entry("raked", new Rule(Duration.ofHours(24), 60)),
         Map.entry("cargo", new Rule(Duration.ofHours(24), 40)),
-        Map.entry("lifted", new Rule(Duration.ofHours(24), 60)));
+        Map.entry("lifted", new Rule(Duration.ofHours(24), 60)),
+        Map.entry("tidied", new Rule(Duration.ofHours(6), 120)));
     /** They leave the place where they start, so many may start in one. */
     private static final Set<String> DRIFTING = Set.of("toy", "lantern");
     private static final int MOST = 3000;
@@ -131,7 +132,10 @@ class Marks {
                 return replace(account, "tree", planted.sort(), planted.x(), planted.y(), now, gone);
             }
         }
-        if (!DRIFTING.contains(kind) && here.stream().anyMatch(mark -> mark.kind().equals(made) && mark.near(x, y, SAME)
+        if (kind.equals("tidied")) {
+            // A bin gets full again, so the newest time counts.
+            here.stream().filter(mark -> mark.kind().equals(made) && mark.near(x, y, SAME)).forEach(gone::add);
+        } else if (!DRIFTING.contains(kind) && here.stream().anyMatch(mark -> mark.kind().equals(made) && mark.near(x, y, SAME)
             && level(kind, mark.sort()) == level(kind, sort))) {
             return null;
         }
