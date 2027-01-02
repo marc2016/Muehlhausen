@@ -13,6 +13,7 @@ import {
   R,
   type SeasonName,
 } from './art'
+import { gymHouse, gymLights } from './gym'
 import { letters, widthOf } from './halls'
 import { facade } from './houses'
 import type { Building } from './map'
@@ -24,7 +25,7 @@ import { edged } from './works'
 
 /** How a large building of the town looks. */
 export interface TownLook {
-  kind: 'church' | 'tower' | 'hall' | 'rescue'
+  kind: 'church' | 'tower' | 'hall' | 'rescue' | 'gym'
   /** What stands above the entrance. */
   sign?: string
   storeys?: number
@@ -470,7 +471,9 @@ export function townHouse(
   sn: boolean,
   lit: boolean,
 ): { c: Canvas; ov: number } {
-  const draw = { church, tower: wallTower, hall, rescue }[b.town!.kind]
+  const draw = { church, tower: wallTower, hall, rescue, gym: gymHouse }[
+    b.town!.kind
+  ]
   return draw(b, sn, lit)
 }
 
@@ -479,6 +482,7 @@ export function townLights(b: Building): [number, number][] {
   const w = b.w * 8,
     out: [number, number][] = []
   if (b.town?.kind === 'tower') return [[w / 2, 20]]
+  if (b.town?.kind === 'gym') return gymLights(b)
   for (let x = 24; x < w - 10; x += 48) out.push([x, 22])
   return out
 }

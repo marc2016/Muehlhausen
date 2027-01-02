@@ -75,7 +75,8 @@ test('what a saved game holds of the shop is checked', () => {
 test('every good has its place and a picture with rows of one width', () => {
   const always = (Object.keys(SHELVES) as Shelf[])
       .filter((shelf) => shelf !== 'season')
-      .flatMap((shelf) => goodsOn(shelf, new Date('2027-02-01Z'))),
+      // At nine in the morning, when there is breakfast
+      .flatMap((shelf) => goodsOn(shelf, new Date('2027-02-01T09:00Z'))),
     seasonal = new Set<string>()
   for (let day = 0; day < 1500; day++) {
     const goods = goodsOn('season', new Date(Date.UTC(2026, 0, 1 + day)))

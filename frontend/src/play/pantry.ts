@@ -60,6 +60,9 @@ export const FOODS = {
   coffee: 'Kaffee',
   cherryCake: 'Kirschkuchen',
   waffle: 'Waffel mit Sahne',
+  breakfast: 'Großes Frühstück',
+  burger: 'Burger',
+  bowlPasta: 'Nudeln mit Tomatensoße',
 } as const
 export type Food = keyof typeof FOODS
 export type Pantry = Partial<Record<Food, number>>
@@ -111,6 +114,9 @@ export const SNACKS: Partial<Record<Food, string>> = {
   coffee: 'Kaffee',
   cherryCake: 'Kirschkuchen',
   waffle: 'Waffel',
+  breakfast: 'Frühstück',
+  burger: 'Burger',
+  bowlPasta: 'Nudeln',
 }
 /** What is taken in hand, though not to eat it: deer come to it. */
 export const FEED = 'feed' satisfies Food

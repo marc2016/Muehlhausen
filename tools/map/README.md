@@ -44,7 +44,8 @@ their note says otherwise. The data of the west lie in `source/west/`, and these
 Inside the old town wall `oldtown.py` lays paving and lets houses stand close together; a house may reach a little over
 a lane there. `source/town/town.json`, written by hand in metres on the map, holds the line of that wall, the
 `landmarks` with a look of their own, the fountains, stalls and trees of the squares, the `places` for the navigation
-and the buildings that are left out. The fronts, the signs and the stalls are made up.
+and the buildings that are left out. `looks` gives a building of the data a look of its own without changing its number,
+and `paving` lays ground that the data lack. The fronts, the signs and the stalls are made up.
 
 `railway.py` leads the two through tracks of Uelzen on to the western rim along the tracks of the data. Where streets
 pass below them, `railBridges` in `world.json` has an entry. Streams run in pipes below the railway.

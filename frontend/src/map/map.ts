@@ -253,7 +253,8 @@ export interface Building {
   back?: number
   /**
    * A shop is in here: 1 is the village shop, 2 the bakery in Uelzen, 3 the farm shop. At the
-   * market place of Unna, 4 is the ice cream parlour, 5 the bookshop and 6 the florist.
+   * market place of Unna, 4 is the ice cream parlour, 5 the bookshop, 6 the florist and 7 the
+   * large restaurant.
    */
   shop?: number
   /** Pizza is sold at the door, and brought from here. */
@@ -312,7 +313,7 @@ const flickers = (x: number, time: number) =>
     : hash(Math.floor(time / 4), x, 4) < 0.35
 
 /** Homes, the shop, the stable of the cows, the stations and the barns have rooms. */
-const canEnter = ({ form, look, wing, pizzeria, door }: Building) =>
+const canEnter = ({ form, look, wing, pizzeria, door, town }: Building) =>
   (form === 'haus' && !pizzeria && !look) ||
   look === 'cows' ||
   look === 'station' ||
@@ -321,6 +322,7 @@ const canEnter = ({ form, look, wing, pizzeria, door }: Building) =>
   look === 'changing' ||
   look === 'parish' ||
   (look === 'school' && !!door) ||
+  (town?.kind === 'gym' && !!door) ||
   (form === 'scheune' && !look && !wing)
 
 /** The named buildings that are open, and what they are for. */

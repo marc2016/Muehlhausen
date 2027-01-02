@@ -66,3 +66,33 @@ test('the stalls of the market sell flowers', async ({ page }) => {
   await shoot(page, 'blumen')
   expect(errors).toEqual([])
 })
+
+test('the large restaurant serves a burger', async ({ page }) => {
+  const errors = listen(page)
+  await at(page, -2509, 1670)
+  await shoot(page, 'restaurant')
+  await (await until(page, 'Speisekarte')).click()
+  await shoot(page, 'karte')
+  await expect(page.getByRole('button', { name: /Frühstück/ })).toHaveCount(0)
+  await page.getByRole('button', { name: /Burger/ }).click()
+  await expect(page.locator('.shop-coins')).toHaveText('6')
+  await shoot(page, 'burger')
+  expect(errors).toEqual([])
+})
+
+test('one can walk into the sports hall of Unna', async ({ page }) => {
+  const errors = listen(page)
+  await at(page, -2135.5, 1821)
+  await shoot(page, 'sporthalle')
+  await expect(async () => {
+    await page.keyboard.down('ArrowUp')
+    await page.waitForTimeout(500)
+    await page.keyboard.up('ArrowUp')
+    await expect(page.getByText('In der Sporthalle:')).toBeVisible({
+      timeout: 1000,
+    })
+  }).toPass({ timeout: 40_000 })
+  await page.waitForTimeout(500)
+  await shoot(page, 'halle-innen')
+  expect(errors).toEqual([])
+})

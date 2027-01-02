@@ -85,7 +85,7 @@ class MapTest(unittest.TestCase):
     def test_landmarks_of_unna_stand_where_the_map_has_them(self):
         world, plan = self.map["whole"]["world"], oldtown.plan()
         built = [b for b in world["buildings"] if b.get("town")]
-        self.assertEqual(len(plan["landmarks"]), len(built))
+        self.assertEqual(len(plan["landmarks"]) + len(plan["looks"]), len(built))
         names = {p["name"]: p for p in world["places"]}
         for mark in plan["landmarks"]:
             place = names[mark["name"]]
