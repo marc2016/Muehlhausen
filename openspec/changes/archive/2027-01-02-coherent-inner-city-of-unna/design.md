@@ -15,3 +15,7 @@ The town is built by `tools/map/build_map.py` from the map data, with plans draw
 
 - More cars: bounded by the share, checked by counting before and after.
 - Streets must stay usable by car: the tests of the map check it.
+
+## After the first look
+
+The user asked for irregular paving, a pattern on it, some weeds and waste baskets. The painter draws all of the paving of the game with patches of herringbone and of small setts, chosen by a slow noise, and with weeds in joints where a second noise is high. The squares named in `centre.json` go into `world.plazas`, where the painter lays fields between bands. Weeds that grow and are pulled, and the emptying of the baskets, are tasks of another change; the baskets are plain `waste_basket` things, so that it finds each by its place.

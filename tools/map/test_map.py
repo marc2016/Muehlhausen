@@ -152,6 +152,22 @@ class MapTest(unittest.TestCase):
             if kind in centre.PLOT:
                 self.assertFalse(stone[int(y * 2), int((x + west) * 2)], (kind, x, y))
 
+    def test_waste_baskets_stand_in_the_inner_city_of_unna(self):
+        whole = self.map["whole"]
+        world, land, asphalt = whole["world"], whole["land"], whole["edges"][:, :, 1]
+        west = world["west"]
+        x0, y0, x1, y1 = centre.plan()["frame"]
+        baskets = [(x, y) for kind, x, y, *_ in world["things"] if kind == "waste_basket" and x0 < x < x1 and y0 < y < y1]
+        self.assertGreater(len(baskets), 60)
+        self.assertLess(len(baskets), 140)
+        # Each is a thing of its own, at a place of its own.
+        self.assertEqual(len(set(baskets)), len(baskets))
+        new = [q for q in baskets if land[int(q[1] * 2), int((q[0] + west) * 2)] == world["land"].index("paving")]
+        self.assertGreater(len(new), 60)
+        for x, y in new:
+            self.assertGreaterEqual(asphalt[int(y), int(x + west)], 128, (x, y))
+        self.assertEqual(world["plazas"], centre.plan()["squares"])
+
     def test_every_way_out_of_uelzen_and_unna_is_closed(self):
         world, asphalt = self.map["whole"]["world"], self.map["whole"]["edges"][:, :, 1] < 128
         rim = LineString([(0, 0), (-LEFT, 0), (-LEFT, HEIGHT), (0, HEIGHT)])

@@ -189,6 +189,57 @@ def pave(world, land, names, asphalt):
                 things.append([luck.choice(("tree", "tree", "blossom", "planter")), round(q.x, 1), round(q.y, 1)])
 
 
+def bins(world, land, names, asphalt, widths, used):
+    """Waste baskets for the inner city: beside benches, around the squares, along the lanes and at the car parks."""
+    west, things = world["west"], world["things"]
+    x0, y0, x1, y1 = plan()["frame"]
+    frame = shapely.box(x0, y0, x1, y1)
+    houses = shapely.union_all([shapely.box(b["x"] - 1, b["y"] - 7, b["x"] + b["w"] + 1, b["y"] + b["h"] + 1.5) for b in world["buildings"]
+                                if x0 - 40 < b["x"] < x1 + 40 and y0 - 40 < b["y"] < y1 + 40])
+    shapely.prepare(houses)
+    fences = shapely.STRtree([LineString(b[1]) for b in world["barriers"]])
+    lines = shapely.STRtree([LineString([l[:2], l[2:]]) for l in world.get("bays", [])] or [Point(0, 0)])
+    stone = np.isin(land, [names.index("paving")])
+    placed = [Point(t[1:3]) for t in things if t[0] == "waste_basket"]
+
+    def put(x, y, apart):
+        q = Point(round(x, 1), round(y, 1))
+        i, j = int(q.y * 2), int((q.x + west) * 2)
+        if not frame.contains(q) or left_out(q) or houses.contains(q) or not stone[i - 1:i + 2, j - 1:j + 2].all() \
+                or asphalt[int(q.y) - 1:int(q.y) + 2, int(q.x + west) - 1:int(q.x + west) + 2].min() < 128 \
+                or len(fences.query(q, "dwithin", 0.8)) or len(lines.query(q, "dwithin", 1.2)) \
+                or any(q.distance(p) < apart for p in placed) \
+                or any(abs(t[1] - q.x) < 1.6 and abs(t[2] - q.y) < 1.6 for t in things):
+            return False
+        placed.append(q)
+        things.append(["waste_basket", q.x, q.y])
+        return True
+
+    every = plan()["bins"]
+    for t in [t for t in things if t[0] == "bench"]:
+        # Beside the bench and never in front of it: one that faces a side has its ends up and down.
+        dx, dy = (0, 2.6) if len(t) > 3 else (2.4, 0)
+        put(t[1] + dx, t[2] + dy, every["bench"]) or put(t[1] - dx, t[2] - dy, every["bench"])
+    for a, b, c, d in plan()["squares"]:
+        rim = shapely.box(a + 3, b + 3, c - 3, d - 3).exterior
+        for along in np.arange(0, rim.length, every["square"]):
+            q = rim.interpolate(along)
+            put(q.x, q.y, every["square"] * 0.7)
+    for park in used:
+        rim = park.buffer(2.5).exterior
+        any(put(q.x, q.y, every["lane"] * 0.5) for q in (rim.interpolate(along) for along in np.arange(0, rim.length, 2.0)))
+    for g, p in features("segment"):
+        if p["subtype"] != "road" or p["class"] not in widths or not frame.intersects(g):
+            continue
+        for line in getattr(g, "geoms", [g]):
+            for side in (1, -1):
+                kerb = line.parallel_offset(widths[p["class"]][1] / 2 + 1.3, "left" if side > 0 else "right")
+                for part in getattr(kerb, "geoms", [kerb]):
+                    for along in np.arange(every["lane"] / 2, part.length, every["lane"]):
+                        q = part.interpolate(along)
+                        put(q.x, q.y, every["lane"] * 0.8)
+
+
 def tidy(world):
     """Clears what the plan clears and puts up what it adds."""
     things, barriers = world["things"], world["barriers"]
@@ -213,8 +264,10 @@ def build(world, whole, names, widths, edge_field):
     x = world["west"] + LEFT
     pave(world, whole["land"], names, whole["edges"][..., 1])
     used = park_cars(world, widths)
-    world["things"].sort(key=lambda t: (t[2], t[1]))
     # Asphalt for the car parks that had none: in the old town one parks on the paving where no row of bays fits.
     new = edge_field([(shapely.transform(g, lambda at: at - [LEFT, 0]), 0) for g in used])
     part = whole["edges"][:, x:x + new.shape[1], 1]
     part[:] = np.minimum(part, new)
+    bins(world, whole["land"], names, whole["edges"][..., 1], widths, used)
+    world["plazas"] = plan()["squares"]
+    world["things"].sort(key=lambda t: (t[2], t[1]))

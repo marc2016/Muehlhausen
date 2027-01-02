@@ -1099,3 +1099,12 @@ Inside the old wall of Unna the yards between the houses SHALL be paved, but for
 
 - **WHEN** a player walks from the market into a side lane
 - **THEN** the lane is cobbled, and the yards beside it are paved, with trees and planters
+
+### Requirement: Paving is not all alike
+
+Paved ground and cobbles SHALL show irregularities: patches where the stones are laid in another pattern or are of another tone, and sparse weeds in the joints, but none in winter. The squares of the inner city of Unna SHALL show a pattern in their paving: fields between bands of dark setts. Waste baskets SHALL stand in the inner city of Unna beside benches, around the squares, along the lanes and at the car parks, each as a thing of its own on the map.
+
+#### Scenario: Cross the market of Unna
+
+- **WHEN** a player crosses the market of Unna in summer
+- **THEN** they see bands of dark stones that divide the paving into fields, a little green in some joints, and a waste basket beside a bench

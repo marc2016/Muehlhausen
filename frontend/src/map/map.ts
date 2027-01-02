@@ -550,6 +550,8 @@ export interface World {
   tarred?: [number, Point[]][]
   /** Traffic islands with beds and a passage between them. */
   islands?: Island[]
+  /** Squares whose paving has a pattern: boxes in metres. */
+  plazas?: [number, number, number, number][]
   /** White lines: from, to, half the width, and the length of a dash or 0. */
   marks?: [number, number, number, number, number, number][]
   streets: Record<string, Point[][]>
@@ -1589,12 +1591,112 @@ export class GameMap {
           : ['#8d8983', '#98948d', '#7f7b76', '#67635f', '#a39f97'],
       ),
       cobbled = this.world.land.includes('cobbles'),
-      cobbleAt = (X: number, Y: number) => {
+      // Weeds in the joints, in the tones of the weeds that grow to be pulled
+      weed = list(['#5f7f2f', '#7a9a3c', '#4c6b2a']),
+      plazas = (this.world.plazas ?? []).filter((box) =>
+        meets(
+          [box[0] * M, box[1] * M, box[2] * M, box[3] * M],
+          ox,
+          oy,
+          ox + span,
+          oy + span,
+        ),
+      )
+    // Where the stones were laid anew, and where weeds have taken hold
+    let Fp: Float32Array | null = null,
+      Fq: Float32Array | null = null
+    const relaid = () =>
+        at((Fp ??= field((x: number, y: number) => noise(x, y, 72, 57)))),
+      weedy = () =>
+        at((Fq ??= field((x: number, y: number) => noise(x, y, 19, 77)))),
+      /** A weed in a joint or a tuft beside it, or nothing. `much` is how readily it grows here. */
+      weedAt = (X: number, Y: number, joint: boolean, much: number) => {
+        if (win) return null
+        const q = (weedy() - 0.6) * much
+        if (q <= 0) return null
+        const m = joint
+          ? hash(X >> 1, Y >> 1, 88) < q * 2.6
+          : hash((X / 3) | 0, (Y / 3) | 0, 89) < q * 0.5
+        return m ? weed[(hash(X, Y, 90) * 3) | 0] : null
+      },
+      // One stone among its neighbours: some darker, some paler, a few sunk or new
+      stone = (c: number[][], m: number, t: number) =>
+        m < 0.025 ? c[2] : m + t < 0.2 ? c[4] : m + t > 0.75 ? c[1] : c[0],
+      /** Stones of two to one in herringbone, five pixels the short way. */
+      herringbone = (X: number, Y: number, c: number[][], t: number) => {
+        const cx = (X / 5) | 0,
+          cy = (Y / 5) | 0,
+          k = (((cx - cy) % 4) + 4) % 4
+        if ((X % 5 === 0 && k !== 1) || (Y % 5 === 0 && k !== 2)) return null
+        return stone(
+          c,
+          hash(k === 1 ? cx - 1 : cx, k === 2 ? cy - 1 : cy, 48 + (k >> 1)),
+          t,
+        )
+      },
+      pavingAt = (X: number, Y: number, x: number, y: number) => {
+        const place = plazas.find(
+            (b) =>
+              x >= b[0] * M && x < b[2] * M && y >= b[1] * M && y < b[3] * M,
+          ),
+          lay = relaid(),
+          // Whole patches are a little darker or paler than the rest.
+          t = (lay - 0.5) * 0.5
+        let k: number[] | null
+        if (place) {
+          // A square: fields of herringbone between bands of dark setts
+          const u = Math.round((x - place[0] * M) * 2),
+            v = Math.round((y - place[1] * M) * 2),
+            a = u % 128,
+            b = v % 128
+          if (a < 8 || b < 8) {
+            const along = a < 8 && b >= 8 ? v : u,
+              across = a < 8 && b >= 8 ? a : b
+            k =
+              across % 4 === 0 || (along + ((across >> 2) & 1) * 3) % 6 === 0
+                ? null
+                : cob[hash((along / 6) | 0, across >> 2, 54) < 0.3 ? 2 : 0]
+          } else if ((((u / 128) | 0) + ((v / 128) | 0)) & 1)
+            k = herringbone(u, v, co, t)
+          else {
+            const row = Math.floor(v / 5),
+              w = u + (row & 1) * 5
+            k =
+              v % 5 === 0 || w % 10 === 0
+                ? null
+                : stone(co, hash((w / 10) | 0, row, 47), t + 0.12)
+          }
+          return k ?? weedAt(X, Y, true, 0.45) ?? co[2]
+        }
+        if (lay > 0.68) k = herringbone(X, Y, co, t)
+        else if (lay < 0.27) {
+          // Small setts where the ground was opened once
+          const row = Math.floor(Y / 5),
+            u = X + (row & 1) * 2
+          k =
+            Y % 5 === 0 || u % 5 === 0
+              ? null
+              : stone(co, hash((u / 5) | 0, row, 49), t)
+        } else {
+          // Small stones, laid in the pattern of bricks; no row begins quite where the last did
+          const row = Math.floor(Y / 5),
+            u = X + (row & 1) * 5 + ((hash(row, 3, 50) * 3) | 0),
+            m = hash((u / 10) | 0, row, 47)
+          k = Y % 5 === 0 || u % 10 === 0 ? null : stone(co, m, t)
+        }
+        return k
+          ? (weedAt(X, Y, false, 1) ?? k)
+          : (weedAt(X, Y, true, 1) ?? co[2])
+      },
+      cobbleAt = (X: number, Y: number, much = 0.6) => {
         const row = Math.floor(Y / 8),
-          u = X + (row & 1) * 4,
-          m = hash((u / 8) | 0, row, 53)
-        return Y % 8 === 0 || u % 8 === 0
-          ? cob[3]
+          // The rows wander, and now and then a stone is as long as two.
+          u = X + (row & 1) * 4 + ((hash(row, 5, 51) * 4) | 0),
+          n = (u / 8) | 0,
+          long = hash(n >> 1, row, 52) < 0.16,
+          m = hash(long ? n >> 1 : n, row, 53) + (relaid() - 0.5) * 0.4
+        return Y % 8 === 0 || (u % 8 === 0 && !(long && n & 1))
+          ? (weedAt(X, Y, true, much) ?? cob[3])
           : m < 0.22
             ? cob[2]
             : m > 0.84
@@ -1879,7 +1981,7 @@ export class GameMap {
           // Asphalt with its grit, and a gutter of small stones along the kerb.
           const stones = cobbled && cover(x, y) === 'cobbles'
           k = stones
-            ? cobbleAt(X, Y)
+            ? cobbleAt(X, Y, 0.3)
             : h < 0.05
               ? as[4]
               : h < 0.12
@@ -2226,18 +2328,7 @@ export class GameMap {
             k = cobbleAt(X, Y)
             swept = true
           } else if (v === 'paving') {
-            // Small stones, laid in the pattern of bricks
-            const row = Math.floor(Y / 5),
-              u = X + (row & 1) * 5,
-              m = hash((u / 10) | 0, row, 47)
-            k =
-              Y % 5 === 0 || u % 10 === 0
-                ? co[2]
-                : m < 0.2
-                  ? co[4]
-                  : m > 0.75
-                    ? co[1]
-                    : co[0]
+            k = pavingAt(X, Y, x, y)
           } else if (v === 'gravel') {
             const m = hash(X >> 1, Y >> 1, 32)
             k = m < 0.12 ? ba[2] : h < 0.22 ? ba[1] : ba[0]
