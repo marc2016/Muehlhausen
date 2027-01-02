@@ -959,14 +959,20 @@ export const lily = (s: number) => {
   return { c: p.canvas(), x, y }
 }
 
-export const reed = (high: number, s: number) =>
+export const reed = (high: number, s: number, winter = false) =>
   standing(
     40,
     high + 12,
     (p, x, y) => {
       const lean = (hash(s, 4) - 0.5) * 5
-      p.line(x, y, x - lean * 1.6 - 3, y - high * 0.7, '#4f8a30')
-      p.line(x, y, x + lean, y - high, '#6d9a3c')
+      p.line(
+        x,
+        y,
+        x - lean * 1.6 - 3,
+        y - high * 0.7,
+        winter ? '#8a7048' : '#4f8a30',
+      )
+      p.line(x, y, x + lean, y - high, winter ? '#a88a58' : '#6d9a3c')
       p.rect(round(x + lean) - 1, y - high - 6, 3, 8, '#7a4a2a')
       p.set(x + lean, y - high - 7, '#d8b070')
     },

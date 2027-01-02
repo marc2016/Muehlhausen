@@ -11,12 +11,14 @@ test('it comes up when asked and hides again when nobody is there', () => {
   const hideout = new Hideout(lake),
     man = { x: hideout.x - 45, y: hideout.y },
     labels = () =>
-      hideout.deeds(man, false, nothing, nothing).map(({ label }) => label),
+      hideout
+        .deeds(man, false, false, nothing, nothing)
+        .map(({ label }) => label),
     wait = () => {
       for (let n = 0; n < 40; n++) hideout.update(0.05, man, true, false)
     }
   expect(labels()).toEqual(['Auftauchen'])
-  hideout.deeds(man, false, nothing, nothing)[0].run()
+  hideout.deeds(man, false, false, nothing, nothing)[0].run()
   expect(labels()).toEqual([])
   wait()
   expect(labels()).toEqual(['Einsteigen'])
@@ -32,7 +34,22 @@ test('nobody walks over the hole in the ice', () => {
     man = { x: hideout.x, y: hideout.y }
   hideout.update(0.05, man, true, true)
   expect(Math.hypot(man.x - hideout.x, man.y - hideout.y)).toBeGreaterThan(25)
-  expect(hideout.deeds(man, false, nothing, nothing)).toHaveLength(1)
+})
+
+test('in the ice one gets in at once', () => {
+  const hideout = new Hideout({ ...lake, ice: () => true }),
+    man = { x: hideout.x, y: hideout.y },
+    labels = () =>
+      hideout.deeds(man, false, true, nothing, nothing).map((d) => d.label)
+  // From wherever one stands at the edge of the hole
+  for (let turn = 0; turn < 12; turn++) {
+    man.x = hideout.x + Math.cos(turn) * 3
+    man.y = hideout.y + Math.sin(turn) * 3
+    hideout.update(0.05, man, true, true)
+    expect(labels()).toEqual(['Einsteigen'])
+  }
+  man.x -= 400
+  expect(labels()).toEqual([])
 })
 
 test('finds of two devices are all kept', () => {
