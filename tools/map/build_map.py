@@ -2962,6 +2962,7 @@ def assemble(home, beyond, downtown):
     world["shuttle"], switches = shuttle(*world["rails"][:2])
     world["rails"] += switches
     gravel(whole["land"])
+    oldtown.yard(world["things"], whole["land"], LAND, world["west"])
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()
     Image.fromarray(whole["land"]).save(OUT / "land.png", optimize=True)

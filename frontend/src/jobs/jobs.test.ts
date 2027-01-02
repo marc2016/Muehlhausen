@@ -9,6 +9,7 @@ import type { Vehicle } from '../vehicles/parked'
 import { catInTree, fireBrigade, smallFire } from './fire'
 import { type Job, Jobs } from './jobs'
 import type { Village } from './places'
+import { ambulances, firstAid, toHospital } from './rescue'
 import { lostDog, lostPurse, loudMusic, police } from './police'
 
 /** Meadows with a street eight metres wide from west to east, and trees beside it. */
@@ -201,6 +202,55 @@ test('ringing the bell ends the loud music', () => {
   Object.assign(man, music.at)
   music.deed!()!.run()
   expect(music.state()).toBe('done')
+})
+
+test('a patient is treated step by step with the ambulance nearby', () => {
+  const { around, man, engine, said } = village(),
+    job = firstAid(around, man)!
+  Object.assign(engine, { kind: 'ambulance' })
+  expect(job.deed!()).toBeUndefined()
+  Object.assign(man, job.at)
+  job.deed!()!.run()
+  expect(said[0]).toContain('näher')
+  // The doctor's car does as well.
+  Object.assign(engine, { kind: 'doctor', x: job.at.x, y: 4000 })
+  for (let step = 0; step < 3; step++) {
+    expect(job.state()).toBe('open')
+    job.deed!()!.run()
+    for (let i = 0; i < 12; i++) job.update!(0.1)
+  }
+  expect(job.state()).toBe('done')
+  expect(PAY.jobs[ambulances(around).name]).toBe(10)
+})
+
+test('a patient rides to the hospital, if it is near enough', () => {
+  const { around, man, engine, said } = village(),
+    { world } = around.map
+  Object.assign(engine, { kind: 'ambulance' })
+  const at = (x: number) =>
+    Object.assign(world, { places: [{ name: 'Krankenhaus Unna', x, y: 480 }] })
+  at(5000)
+  expect(toHospital(around, man)).toBeNull()
+  at(1900)
+  const job = toHospital(around, man)!,
+    found = { ...job.at }
+  Object.assign(man, found)
+  Object.assign(engine, { x: found.x, y: 4000 })
+  for (let step = 0; step < 3; step++) {
+    job.deed!()!.run()
+    for (let i = 0; i < 12; i++) job.update!(0.1)
+  }
+  expect(job.at).not.toEqual(found)
+  expect(job.text).toContain('Klinikum')
+  expect(job.deed!()).toBeUndefined()
+  // Whoever walks there has left the patient behind.
+  Object.assign(man, { x: job.at.x, y: job.at.y + 40 })
+  job.deed!()!.run()
+  expect(said.at(-1)).toContain('näher')
+  expect(job.state()).toBe('open')
+  Object.assign(engine, { x: job.at.x, y: job.at.y + 100 })
+  job.deed!()!.run()
+  expect(job.state()).toBe('done')
 })
 
 test('jobs take turns, each with an id of its own', () => {
