@@ -180,15 +180,27 @@ export function outline(c: Canvas, col = '#3a2118') {
       col[0] === '#'
         ? [...rgb(col), 255]
         : col.match(/[\d.]+/g)!.map((v, i) => (i === 3 ? +v * 255 : +v)),
-    a = (x: number, y: number) =>
-      x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] > 40
-  for (let y = -1; y <= h; y++)
-    for (let x = -1; x <= w; x++)
+    // Written out, because it runs for every picture: what is solid, with an empty border.
+    S = w + 4,
+    solid = new Uint8Array(S * (h + 4)),
+    D = id.data
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (d[(y * w + x) * 4 + 3] > 40) solid[(y + 2) * S + x + 2] = 1
+  for (let y = 1; y < h + 3; y++)
+    for (let x = 1; x < w + 3; x++) {
+      const i = y * S + x
       if (
-        !a(x, y) &&
-        (a(x - 1, y) || a(x + 1, y) || a(x, y - 1) || a(x, y + 1))
+        solid[i] ||
+        !(solid[i - 1] | solid[i + 1] | solid[i - S] | solid[i + S])
       )
-        id.data.set(k, ((y + 2) * W + x + 2) * 4)
+        continue
+      const o = (y * W + x) * 4
+      D[o] = k[0]
+      D[o + 1] = k[1]
+      D[o + 2] = k[2]
+      D[o + 3] = k[3]
+    }
   q.putImageData(id, 0, 0)
   g.drawImage(t, 0, 0, o.w, o.h)
   put(g, c, 1, 1)

@@ -1,5 +1,6 @@
 import { type GameMap, M } from './map'
 import { fits, type Obstacles } from './player'
+import { type Steps, whole } from './scout'
 
 /** A point of the map in units. */
 export interface Spot {
@@ -85,10 +86,14 @@ export function roomy(map: Obstacles, x: number, y: number) {
   return true
 }
 
+/** So many places are looked at on the straight way between two others. */
+const stepsOf = (a: Spot, b: Spot) =>
+  Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 3))
+
 /** What the straight way between two places costs, or infinity if it is blocked. */
 export function straight(map: GameMap, a: Spot, b: Spot) {
   const long = Math.hypot(b.x - a.x, b.y - a.y),
-    n = Math.max(1, Math.ceil(long / 3))
+    n = stepsOf(a, b)
   let sum = 0
   for (let i = 1; i <= n; i++) {
     const x = a.x + ((b.x - a.x) * i) / n,
@@ -144,12 +149,20 @@ export class Queue {
  * pavement and crosses streets where they are narrow or have a zebra crossing.
  * Null if there is none nearby.
  */
-export function footway(
+export const footway = (
   map: GameMap,
   from: Spot,
   goals: Spot[],
   tries = TRIES,
-): Spot[] | null {
+): Spot[] | null => whole(search(map, from, goals, tries))
+
+/** The same bit by bit. Each place where it is looked whether there is room costs 1. */
+export function* search(
+  map: GameMap,
+  from: Spot,
+  goals: Spot[],
+  tries = TRIES,
+): Steps<Spot[] | null> {
   const wide = Math.ceil((map.W * M) / GRID) + 1,
     first = Math.floor((map.left * M) / GRID),
     cell = (p: Spot) => [
@@ -161,8 +174,12 @@ export function footway(
       y: Math.floor(key / wide) * GRID,
     }),
     ends = goals.map(cell),
-    left = (i: number, j: number) =>
-      Math.min(...ends.map(([a, b]) => Math.hypot(a - i, b - j))),
+    left = (i: number, j: number) => {
+      let least = Infinity
+      for (const [a, b] of ends)
+        least = Math.min(least, Math.hypot(a - i, b - j))
+      return least
+    },
     open = new Queue(),
     cost = new Map<number, number>(),
     before = new Map<number, number>(),
@@ -179,6 +196,14 @@ export function footway(
       return p
     },
     [i0, j0] = cell(from)
+  let asked = 0
+  /** What has been spent since the last time. */
+  const spent = () => {
+    const more = prices.size - asked
+    asked = prices.size
+    // Also where all is known, it takes a little.
+    return more + 0.1
+  }
   if (!goals.length) return null
   // Between two fences the nearest point of the grid may have no room.
   for (let b = j0 - 2; b <= j0 + 2; b++)
@@ -190,6 +215,7 @@ export function footway(
       open.push(far * VERGE + left(a, b) * HASTE, key)
     }
   for (let n = 0; n < tries; n++) {
+    yield spent()
     const next = open.pop()
     if (!next) return null
     const key = next[1]
@@ -201,7 +227,7 @@ export function footway(
       const way = [spot(key)]
       for (let k = before.get(key); k !== undefined; k = before.get(k))
         way.unshift(spot(k))
-      return smooth(map, [from, ...way])
+      return yield* smooth(map, [from, ...way])
     }
     for (const { dx, dy, long } of AROUND) {
       const a = i + dx,
@@ -222,12 +248,13 @@ export function footway(
 }
 
 /** Leaves out the points between which the straight way is as good. */
-function smooth(map: GameMap, way: Spot[]): Spot[] {
+function* smooth(map: GameMap, way: Spot[]): Steps<Spot[]> {
   const out: Spot[] = []
   for (let i = 0; i < way.length - 1;) {
     let to = i + 1,
       sum = 0
     for (let k = i + 1; k < way.length; k++) {
+      yield stepsOf(way[k - 1], way[k]) + stepsOf(way[i], way[k])
       sum += straight(map, way[k - 1], way[k])
       if (k > i + 1 && !(straight(map, way[i], way[k]) - sum < 0.01)) break
       to = k

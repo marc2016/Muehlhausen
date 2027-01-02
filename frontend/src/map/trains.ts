@@ -160,6 +160,8 @@ const SQUARE = 256
 const FINE = 8
 /** A steam engine puffs each time it has come so far. */
 const PUFF = 56
+/** Its brakes are heard below this part of its speed. */
+const SQUEALS = 0.35
 /** Its smoke is made of small clouds so far apart, which last so many seconds. */
 const CLOUD = 13
 const DRIFT = 2.6
@@ -444,6 +446,8 @@ export class Trains {
   whistles: { x: number; y: number; steam: boolean }[] = []
   /** Where a steam engine puffs in this moment. */
   puffs: { x: number; y: number }[] = []
+  /** Where a train brakes hard in this moment, and where one has just come to a stand. */
+  brakes: { x: number; y: number; stands: boolean }[] = []
   private time = NaN
   private readonly map: GameMap
   private readonly tracks: Track[]
@@ -810,6 +814,7 @@ export class Trains {
     this.time = time
     this.whistles = []
     this.puffs = []
+    this.brakes = []
     this.running = []
     for (const [i, { train: usual, at, steam }] of TIMETABLE.entries()) {
       if (!this.ways[i].length) continue
@@ -846,6 +851,14 @@ export class Trains {
         // After a pause, as inside a house, nothing is made up for.
         if (!last || passed > 1) continue
         const then = soon(WARNING)
+        for (const [limit, stands] of [
+          [SQUEALS, false],
+          [0.01, true],
+        ] as const)
+          if (stays && last.pace > limit && pace <= limit) {
+            const [x, y] = track.point(head - train.long / 2)
+            this.brakes.push({ x, y, stands })
+          }
         let whistle = this.crossings[n].some(
           (c) =>
             track.seen(c, then) > last.soon(WARNING) &&

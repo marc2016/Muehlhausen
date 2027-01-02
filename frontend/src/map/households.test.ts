@@ -75,7 +75,8 @@ test('whoever is out is not at home, and whoever has come home is', () => {
   let met = 0,
     home = 0,
     last: Passer[] = []
-  for (let i = 0; i < 300 * 15; i++) {
+  // Long enough that more than a few come home, whatever the chance numbers are.
+  for (let i = 0; i < 500 * 15; i++) {
     life.update(1 / 15, { ...nobody }, view)
     const now = life.creatures.filter((c): c is Passer => c instanceof Passer)
     for (const p of now) {

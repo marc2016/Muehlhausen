@@ -17,16 +17,21 @@ export interface Piece {
   u: number
   v: number
   coarse: number
+  /** Shows also what changes by itself, as in one moment; the game draws that on its own. */
+  still?: boolean
 }
 
 /** The side of a piece in units: wide views need fewer, larger ones. */
 export const spanOf = (coarse: number) => CHUNK * Math.max(1, coarse / 2)
 
-export function paint(map: GameMap, { layer, u, v, coarse }: Piece): Canvas {
+export function paint(
+  map: GameMap,
+  { layer, u, v, coarse, still }: Piece,
+): Canvas {
   const span = spanOf(coarse)
   return layer === 'ground'
     ? map.ground(u * span, v * span, span, coarse)
-    : standing(map, u * span, v * span, span, coarse)
+    : standing(map, u * span, v * span, span, coarse, still)
 }
 
 /** How the village looks now. */

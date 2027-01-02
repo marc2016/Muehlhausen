@@ -216,9 +216,10 @@ test('when it gets late everybody goes home, and nobody vanishes in view', () =>
   expect(people().length).toBe(0)
 }, 60_000)
 
-test('at most one of them looks for a way in each frame', () => {
+test('looking for ways takes only a little of each frame', () => {
   const { life, run } = around(655, 612, dayOf(at('2026-07-08T16:30'))),
-    { looks } = life as unknown as { looks: { left: number } }
+    { scout } = life as unknown as { scout: { left: number } }
   run(1)
-  run(60, () => expect(looks.left).toBeGreaterThanOrEqual(-1))
+  // Less than this much more than the 400 places that a frame may cost.
+  run(60, () => expect(scout.left).toBeGreaterThan(-400))
 }, 60_000)
