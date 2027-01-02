@@ -7,13 +7,19 @@ const shoot = async (page: Page, name: string) => {
     await page.screenshot({ path: `${process.env.SHOT}-${name}.png` })
 }
 
-/** Holds a key until something is seen. */
+/**
+ * Walks step by step until something is seen. Whoever holds the key walks past a shelf on
+ * a slow machine before the test has seen its button.
+ */
 async function walk(page: Page, key: string, seen: Locator) {
-  await page.keyboard.down(key)
-  await expect(seen).toBeVisible({ timeout: 15_000 })
-  await page.keyboard.up(key)
-  // The game has to see that the key was let go.
-  await page.waitForTimeout(300)
+  await expect(async () => {
+    await page.keyboard.down(key)
+    await page.waitForTimeout(150)
+    await page.keyboard.up(key)
+    // The game has to see that the key was let go.
+    await page.waitForTimeout(250)
+    expect(await seen.isVisible()).toBe(true)
+  }).toPass({ timeout: 40_000, intervals: [0] })
 }
 
 test('the supermarket in Unna sells from its shelves and fresh juice at the press', async ({
