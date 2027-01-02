@@ -133,11 +133,12 @@ const BARROWS: [number, number, number, number][] = [
   [1148, 2042, 0, 2],
 ]
 
-/** Bicycles beside the racks of the stations: Mühlhausen Nord, Mühlhausen, Uelzen. */
+/** Bicycles beside the racks of the stations: Mühlhausen Nord, Mühlhausen, Uelzen, Unna. */
 const AT_STATIONS: [x: number, y: number, colour: number][] = [
   [700.2, 124.8, 1],
   [1122.6, 1108.8, 0],
   [-94.2, 1284.4, 2],
+  [-2292, 1237.6, 1],
 ]
 
 /** A position in units and a direction. */

@@ -35,4 +35,8 @@ test('a bicycle stands beside the rack of every station', () => {
       ),
     ).toHaveLength(1)
   }
+  // In Unna the rack stands beside the platform, away from the building.
+  expect(
+    bicycles.filter((v) => Math.hypot(v.x / M + 2292, v.y / M - 1237.6) < 1),
+  ).toHaveLength(1)
 })

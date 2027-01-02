@@ -49,6 +49,8 @@ const START = PERIOD * 100,
 
 /** Small loop, large loop, large loop the other way, as in the timetable. */
 const LOOPS = [0, 1, 2]
+/** The train between Unna and Mühlhausen. */
+const SHUTTLE = 7
 
 test('trains come and go in both directions, and others never leave the map', () => {
   const t = trains(real),
@@ -58,22 +60,25 @@ test('trains come and go in both directions, and others never leave the map', ()
     const round = t.running.filter(({ track }) => track.round)
     // Those that take players along are always there.
     expect(round).toHaveLength(LOOPS.length)
+    expect(
+      t.running.filter(({ key }) => key.startsWith(`${SHUTTLE},`)),
+    ).toHaveLength(1)
     for (const { key, track, train } of t.running) {
       const line = key.split(',')[0],
         kind = [PASSENGER, FREIGHT, STEAM].indexOf(train.wagons)
-      expect(kind === 0).toBe(track.round)
+      expect(kind === 0).toBe(track.round || line === `${SHUTTLE}`)
       ways.set(line, (ways.get(line) ?? new Set()).add(`${kind}`))
     }
   }
   expect([...ways.values()].map((kinds) => [...kinds].sort().join())).toEqual(
     expect.arrayContaining(['0', '1', '1,2']),
   )
-  expect(ways.size).toBe(7)
+  expect(ways.size).toBe(8)
 })
 
 test('the loops run on the rails and stay on the map', () => {
   const rails = real.rails.map((line) => new Track(line))
-  for (const line of [...real.loops!, ...real.through!])
+  for (const line of [...real.loops!, ...real.through!, ...real.shuttle!])
     for (const [x, y] of line)
       expect(
         Math.min(...rails.map((r) => r.locate(x * M, y * M).far)),
@@ -213,14 +218,14 @@ test('a stop is reached smoothly, and its inverse tells the times', () => {
   expect(run.time(12000) - 12000 / 240).toBeCloseTo(2 * (STAND + 6))
 })
 
-test('the trains of the loops stop with their middle at every platform', () => {
+test('the regional trains stop with their middle at every platform', () => {
   const t = trains(real),
     stood = new Map<string, number>()
   for (let s = 0; s < PERIOD; s += 0.5) {
     t.update(START + s, nobody)
     for (const { key, track, head, train, pace } of t.running) {
       if (pace > 0.001) continue
-      expect(track.round).toBe(true)
+      expect(train.wagons).toBe(PASSENGER)
       const [x, y] = track.point(head - train.long / 2).map((v) => v / M),
         place = real.platforms!.findIndex(
           ([a, b, c, d]) => Math.hypot((a + c) / 2 - x, (b + d) / 2 - y) < 0.2,
@@ -230,8 +235,9 @@ test('the trains of the loops stop with their middle at every platform', () => {
       stood.set(stop, (stood.get(stop) ?? 0) + 0.5)
     }
   }
-  // Two stations on the small loop, three on the large one in each direction
-  expect(stood.size).toBe(8)
+  // Two stations on the small loop, three on the large one in each direction,
+  // and both platforms in Uelzen and one each at the ends on the way to Unna
+  expect(stood.size).toBe(12)
   for (const long of stood.values())
     expect(Math.abs(long - STAND)).toBeLessThan(1.1)
 })
@@ -283,24 +289,28 @@ test('the gates of every crossing are down before a train is there', () => {
   }
 })
 
-test.each(LOOPS)('train %i is where it was after one period', (line) => {
-  const t = trains(real),
-    places: [number, number][] = []
-  for (let s = 0; s <= PERIOD; s += 0.5) {
-    t.update(START + s, nobody)
-    const { track, head } = t.running.find(
-      ({ key }) => key.split(',')[0] === `${line}`,
-    )!
-    places.push(track.point(head))
-  }
-  for (let i = 0; i < places.length; i++)
-    expect(
-      Math.hypot(
-        places[i][0] - places.at(i - 1)![0],
-        places[i][1] - places.at(i - 1)![1],
-      ),
-    ).toBeLessThan(150)
-})
+test.each([...LOOPS, SHUTTLE])(
+  'train %i is where it was after one period',
+  (line) => {
+    const t = trains(real),
+      places: [number, number][] = []
+    for (let s = 0; s <= PERIOD; s += 0.5) {
+      t.update(START + s, nobody)
+      const { track, head, train } = t.running.find(
+        ({ key }) => key.split(',')[0] === `${line}`,
+      )!
+      // The middle, as the train to Unna changes its front where it turns round.
+      places.push(track.point(head - train.long / 2))
+    }
+    for (let i = 0; i < places.length; i++)
+      expect(
+        Math.hypot(
+          places[i][0] - places.at(i - 1)![0],
+          places[i][1] - places.at(i - 1)![1],
+        ),
+      ).toBeLessThan(150)
+  },
+)
 
 test('trains keep apart wherever their tracks meet or cross', () => {
   const t = trains(real),
@@ -376,6 +386,7 @@ const PLATFORMS = {
     { x: -77 * M, y: 1295 * M },
     { x: -77 * M, y: 1305 * M },
   ],
+  Unna: [{ x: -2277 * M, y: 1227 * M }],
   'Mühlhausen Nord': [
     { x: 717 * M, y: 132 * M },
     { x: 717 * M, y: 144 * M },
@@ -402,7 +413,7 @@ test('a player in any train gets round to where they got in, and can get off at 
           const at = t.ride(seat),
             { name, open } = t.stop(seat)
           expect(t.carries(at.x, at.y)).toBe(true)
-          expect(Math.hypot(at.x - last.x, at.y - last.y)).toBeLessThan(90)
+          expect(Math.hypot(at.x - last.x, at.y - last.y)).toBeLessThan(95)
           last = at
           if (!open) {
             expect(t.exit(seat, always)).toBeNull()
@@ -411,7 +422,8 @@ test('a player in any train gets round to where they got in, and can get off at 
           expect(t.at(t.exit(seat, always)!)).toBe(name)
           if (stops.at(-1) !== name) stops.push(name)
         }
-        expect(stops[1]).toBe(seat.to)
+        // The train to Unna stops in Uelzen on its way.
+        expect(seat.to).toBe(stops[seat.to === 'Unna' ? 2 : 1])
         trips.add(stops.slice(0, 4).join(' > '))
       }
       expect(lines.size).toBeGreaterThan(0)
@@ -421,8 +433,44 @@ test('a player in any train gets round to where they got in, and can get off at 
       'Mühlhausen > Uelzen > Mühlhausen Nord > Mühlhausen',
       'Mühlhausen > Mühlhausen Nord > Uelzen > Mühlhausen',
       'Mühlhausen > Mühlhausen Nord > Mühlhausen',
+      'Mühlhausen > Uelzen > Unna > Uelzen',
+      'Unna > Uelzen > Mühlhausen > Uelzen',
     ]),
   )
+})
+
+test('the train to Unna turns round without a jerk, and everyone keeps their place', () => {
+  const t = trains(real),
+    shuttle = () => t.running.find(({ key }) => key.startsWith(`${SHUTTLE},`))!,
+    man = PLATFORMS.Unna[0]
+  let last: { key: string; from: number; to: number } | undefined,
+    seat: ReturnType<Trains['boards']> = null,
+    there = 0,
+    turns = 0
+  for (let s = 0; s < 2 * PERIOD; s += 0.1) {
+    t.update(START + s, nobody)
+    const { key, track, head, train } = shuttle(),
+      [front] = track.point(head),
+      [back] = track.point(head - train.long),
+      now = { key, from: Math.min(front, back), to: Math.max(front, back) }
+    if (last) {
+      // Both ends are where they were, whichever of them is the front.
+      expect(Math.abs(now.from - last.from)).toBeLessThan(42)
+      expect(Math.abs(now.to - last.to)).toBeLessThan(42)
+      if (last.key !== key) turns++
+    }
+    last = now
+    const before: typeof seat = seat
+    seat ??= t.boards(man)
+    if (!seat) continue
+    const { x } = t.ride(seat)
+    if (!before) there = x
+    // Whoever gets in before the turn sits at the same place after it.
+    if (t.stop(seat).name === 'Unna' && t.stop(seat).open)
+      expect(Math.abs(x - there)).toBeLessThan(1)
+  }
+  expect(turns).toBe(4)
+  expect(seat).not.toBeNull()
 })
 
 test('the board counts down to the trains that leave', () => {
@@ -443,8 +491,15 @@ test('the board counts down to the trains that leave', () => {
       'Mühlhausen Nord',
       'Mühlhausen Nord',
       'Uelzen',
+      'Unna',
     ])
-    expect(to('Uelzen')).toEqual(['Mühlhausen', 'Mühlhausen Nord'])
+    expect(to('Uelzen')).toEqual([
+      'Mühlhausen',
+      'Mühlhausen',
+      'Mühlhausen Nord',
+      'Unna',
+    ])
+    expect(to('Unna')).toEqual(['Mühlhausen'])
     // From one station to the next nobody waits much longer than half a period.
     const north = t
         .departures('Mühlhausen')
@@ -462,7 +517,7 @@ test('the board counts down to the trains that leave', () => {
 test('whoever stands beside the track is not in the train', () => {
   const t = trains(real)
   t.update(START + 30, nobody)
-  const { x, y } = t.ride({ line: 0, behind: 180 })
+  const { x, y } = t.ride({ line: 0, behind: 180, turns: 0 })
   expect(t.carries(x, y)).toBe(true)
   expect(t.carries(x + 15, y + 15) && t.carries(x - 15, y + 15)).toBe(false)
 })

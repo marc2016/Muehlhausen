@@ -117,6 +117,7 @@ import {
   canopy,
   CANOPY_LIGHTS,
   platformAt,
+  platformRoof,
   STATION,
   STATION_WINDOWS,
   stationHouse,
@@ -309,16 +310,24 @@ const flickers = (x: number, time: number) =>
     : hash(Math.floor(time / 4), x, 4) < 0.35
 
 /** Homes, the shop, the stable of the cows, the stations and the barns have rooms. */
-const canEnter = ({ form, look, wing, pizzeria, door }: Building) =>
-  (form === 'haus' && !pizzeria && !look) ||
-  look === 'cows' ||
-  look === 'station' ||
-  look === 'fire' ||
-  look === 'club' ||
-  look === 'changing' ||
-  look === 'parish' ||
-  (look === 'school' && !!door) ||
-  (form === 'scheune' && !look && !wing)
+/** A station with its hall: those of the villages, and the one of the town. */
+export const isStation = ({ look, town }: Building) =>
+  look === 'station' || !!town?.sign?.startsWith('BAHNHOF')
+
+const canEnter = (b: Building) => {
+  const { form, look, wing, pizzeria, door } = b
+  return (
+    (form === 'haus' && !pizzeria && !look) ||
+    look === 'cows' ||
+    isStation(b) ||
+    look === 'fire' ||
+    look === 'club' ||
+    look === 'changing' ||
+    look === 'parish' ||
+    (look === 'school' && !!door) ||
+    (form === 'scheune' && !look && !wing)
+  )
+}
 
 /** The named buildings that are open, and what they are for. */
 const OPEN: [RegExp, Use][] = [
@@ -362,6 +371,8 @@ export interface World {
   /** The ways from Hamm to the east end of the main line, and from there to Hamm. */
   through?: Point[][]
   railBridges: RailBridge[]
+  /** The way of the train between Unna and Mühlhausen, there and back. It turns round at both ends. */
+  shuttle?: Point[][]
   /** The middle of its track from end to end, its side of it and its depth. */
   platforms?: [
     x0: number,
@@ -2393,6 +2404,7 @@ export class GameMap {
             ...fineSigns,
             ...Object.keys(STATION),
             'station_sign',
+            'platform_roof',
           ].includes(o.t[0])
         if (isTurned(o.t))
           disc(g, (o.t[1] * M) | 0, (o.base + 15) | 0, 9, 17, '#1a2040')
@@ -2857,6 +2869,9 @@ export class GameMap {
         } else if (kind === 'station_lamp') {
           out.push({ x: at, y: o.base - 40, size: 24 })
           out.push({ x: at, y: o.base - 4, size: 100, strength: 0.85 })
+        } else if (kind === 'platform_roof') {
+          out.push({ x: at, y: o.base - 30, size: 22, white: true })
+          out.push({ x: at, y: o.base - 8, size: 90, strength: 0.8 })
         } else if (kind === 'yard_lamp') {
           out.push({ x: at, y: o.base - 62, size: 30 })
           out.push({ x: at, y: o.base - 4, size: 130, strength: 0.8 })
@@ -3292,6 +3307,8 @@ export class GameMap {
       return this.sprite(kind + (more ?? ''), () =>
         canopy(sn, this.advent, more as string | undefined),
       )
+    if (kind === 'platform_roof')
+      return this.sprite(kind + more, () => platformRoof(sn, Number(more)))
     if (kind === 'station_sign')
       return this.sprite(kind + (more ?? ''), () => {
         const [c, g] = mk(120, 40),
@@ -3851,7 +3868,7 @@ export class GameMap {
           : b.form === 'scheune' && !b.brewery && !b.pub
             ? 'barn'
             : undefined
-      if (!named || use || b.look === 'station' || b.look === 'school')
+      if (!named || use || isStation(b) || b.look === 'school')
         return { building: b, id: i, door, ...(use && { use }) }
     }
     return null

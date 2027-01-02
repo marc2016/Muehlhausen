@@ -109,7 +109,14 @@ import { minuteOf } from './map/lights'
 import { FireGate } from './map/firehouse'
 import { Gates } from './map/gates'
 import { Gullies } from './map/gullies'
-import { type Building, GameMap, type Item, M, type World } from './map/map'
+import {
+  type Building,
+  GameMap,
+  isStation,
+  type Item,
+  M,
+  type World,
+} from './map/map'
 import type { Shows, Sign } from './map/minimap'
 import { landing } from './map/village'
 import { type Layer, spanOf, type Piece, WIDE } from './map/paint'
@@ -4893,9 +4900,9 @@ export class MapScene extends Scene {
       this.hud!.help(
         'In der Kneipe: Am Tresen gibt es etwas zu trinken und zu essen. Die Treppe links hinten führt hinunter zur Kegelbahn.',
       )
-    if (door.building.look === 'station')
+    if (isStation(door.building))
       this.hud!.help(
-        'Im Bahnhof: Die Tafel zeigt die nächsten Züge, am Schalter gibt es Auskunft. Hinaus geht es auf den Bahnsteig.',
+        `Im Bahnhof: Die Tafel zeigt die nächsten Züge, am Schalter gibt es Auskunft. Hinaus geht es ${door.building.town ? 'auf den Vorplatz, der Bahnsteig liegt rechts vom Gebäude' : 'auf den Bahnsteig'}.`,
       )
     if (door.use) this.hud!.help(INSIDE[door.use])
     if (door.building.shop === 3)

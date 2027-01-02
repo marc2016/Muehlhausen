@@ -101,11 +101,15 @@ const SMALL = 2,
   LARGE = 3,
   BACK = 4,
   FROM_HAMM = 5,
-  TO_HAMM = 6
+  TO_HAMM = 6,
+  // The way of one train: from Unna to Mühlhausen, and back.
+  TO_VILLAGE = 7,
+  TO_UNNA = 8
 
 interface Line {
   train: Train
-  track: number
+  /** Its track. With several it runs along one after the other, and turns round at the end of each. */
+  track: number | number[]
   /** When it starts, in seconds after the timetable begins. */
   at: number
   /** In one of `SELDOM` periods, this one, the steam train comes instead. */
@@ -114,20 +118,22 @@ interface Line {
 const SELDOM = 4
 /**
  * When which train starts on which track. The regional trains take players
- * along, so they never leave the map: each goes round a loop once per period.
+ * along, so they never leave the map: each goes round a loop once per period,
+ * or to Unna and back.
  * The others come in from outside and leave again.
  * The times keep all trains more than half a minute apart wherever their tracks
  * meet or cross; the tests check this.
  */
 const TIMETABLE: Line[] = [
   { train: REGIO, track: SMALL, at: 0 },
-  { train: REGIO, track: LARGE, at: 168 },
-  { train: REGIO, track: BACK, at: 72 },
-  { train: GOODS, track: 0, at: 206, steam: 1 },
+  { train: REGIO, track: LARGE, at: 190 },
+  { train: REGIO, track: BACK, at: 87 },
+  { train: GOODS, track: 0, at: 1, steam: 1 },
   // It comes from Unna now, so much earlier that it is in Mühlhausen at the same time as before.
   { train: GOODS, track: 1, at: -15, steam: 3 },
   { train: GOODS, track: FROM_HAMM, at: 206 },
-  { train: GOODS, track: TO_HAMM, at: 86 },
+  { train: GOODS, track: TO_HAMM, at: 94 },
+  { train: REGIO, track: [TO_VILLAGE, TO_UNNA], at: 125 },
 ]
 
 /** Half the width of a wagon, and what stays free beside it. */
@@ -264,7 +270,7 @@ export class Track {
   }
 }
 
-/** How fast a train gets round a loop within one period, with its stops. */
+/** How fast a train gets so far within one period, with its stops. */
 export function pace(long: number, stops: number): number {
   const left = PERIOD - stops * STAND
   return stops
@@ -302,26 +308,46 @@ interface Running {
   warned: boolean
 }
 
+/**
+ * A part of the way of a train, on one track. Where the next part begins it
+ * turns round: what was its end is now its front.
+ */
+interface Leg {
+  track: Track
+  /** The number of this track. */
+  n: number
+  run: Run
+  /** It begins so many seconds after the start of the train, and `run` after so many. */
+  from: number
+  skip: number
+}
+
 /** Where a train of the timetable stops. */
 interface Halt {
   /** The station, without the word for it. */
   name: string
   platform: Platform
+  /** The track on which it leaves. */
+  track: Track
   /** Its front stands there, along the track, */
   head: number
   /** from then on, in seconds after the start of the train. */
   at: number
+  /** So far it is from here to the next stop. */
+  far: number
 }
 
 /** A place in a train: which of the timetable, and so far behind its front. */
 export interface Seat {
   readonly line: number
   readonly behind: number
+  /** How often the train had turned round when somebody took this seat. */
+  readonly turns: number
 }
 
 /** A train that leaves a station. */
 export interface Departure {
-  /** Where it stops next. */
+  /** Where it stops next, or where it turns round after that. */
   to: string
   /** So many seconds from now. */
   seconds: number
@@ -413,8 +439,8 @@ export class Trains {
   private readonly tracks: Track[]
   /** Where streets cross each track on the level, along it. */
   private readonly crossings: number[][]
-  /** How each train of the timetable gets along. */
-  private readonly runs: Run[]
+  /** How each train of the timetable gets along, part by part. */
+  private readonly ways: Leg[][]
   /** Where each of them stops. */
   private readonly halts: Halt[][]
   private readonly pictures = new Map<string, Picture>()
@@ -424,44 +450,86 @@ export class Trains {
   constructor(map: GameMap) {
     this.map = map
     // The two through tracks come first; the sidings have no trains.
-    const { rails, loops = [], through = [] } = map.world
+    const { rails, loops = [], through = [], shuttle = [] } = map.world
     this.tracks = [
       ...rails.slice(0, SMALL).map((line) => new Track(line)),
       ...loops.map((line) => new Track(line, true)),
-      ...through.map((line) => new Track(line)),
+      ...[...through, ...shuttle].map((line) => new Track(line)),
     ]
     this.crossings = this.tracks.map((track) => this.crossed(track))
-    this.runs = []
+    this.ways = []
     this.halts = []
     for (const { train, track: n } of TIMETABLE) {
-      const track = this.tracks[n],
-        // The middle of the train stops at the middle of each platform of its track.
-        halts = !track?.round
-          ? []
-          : (map.world.platforms ?? [])
-              .map((platform) => {
-                const [x0, y0, x1, y1] = platform,
-                  x = ((x0 + x1) / 2) * M,
-                  y = ((y0 + y1) / 2) * M
-                return { platform, x, y, ...track.locate(x, y) }
-              })
-              .filter(({ far }) => far < M)
-              .map(({ platform, x, y, at }) => ({
-                platform,
-                name: this.station(x, y),
-                head: at + train.long / 2,
-              }))
-              .sort((a, b) => a.head - b.head),
-        run = new Run(
-          track?.round ? pace(track.long, halts.length) : train.speed,
-          halts.map(({ head }) => head),
-        )
-      this.runs.push(run)
-      this.halts.push(
-        // At the stop itself `time` tells when it leaves.
-        halts.map((h) => ({ ...h, at: run.time(h.head) - STAND })),
-      )
+      const turns = Array.isArray(n),
+        parts = (turns ? n : [n])
+          .filter((n) => this.tracks[n])
+          .map((n) => {
+            const track = this.tracks[n]
+            return {
+              n,
+              track,
+              stops: turns || track.round ? this.stops(track, train) : [],
+            }
+          }),
+        // The last stop of a part is the first one of the next.
+        ways = parts.map(({ track, stops }) =>
+          turns ? stops.at(-1)!.head - stops[0].head : track.long,
+        ),
+        count = parts.reduce(
+          (sum, { stops }) => sum + stops.length - (turns ? 1 : 0),
+          0,
+        ),
+        speed =
+          turns || parts[0]?.track.round
+            ? pace(
+                ways.reduce((sum, way) => sum + way, 0),
+                count,
+              )
+            : train.speed,
+        legs: Leg[] = [],
+        halts: Halt[] = []
+      // It turns round in the middle of the time that it stands.
+      let from = turns ? STAND / 2 : 0
+      for (const { n, track, stops } of parts) {
+        const run = new Run(
+            speed,
+            stops.map(({ head }) => head),
+          ),
+          // At the stop itself `time` tells when it leaves.
+          skip = turns ? run.time(stops[0].head) - STAND / 2 : 0
+        legs.push({ n, track, run, from, skip })
+        stops.slice(0, turns ? -1 : undefined).forEach((stop, i) => {
+          const next = stops[i + 1]?.head ?? stops[0].head + track.long
+          halts.push({
+            ...stop,
+            track,
+            at: from - skip + run.time(stop.head) - STAND,
+            far: next - stop.head,
+          })
+        })
+        if (turns) from += run.time(stops.at(-1)!.head) - STAND / 2 - skip
+      }
+      this.ways.push(legs)
+      this.halts.push(halts)
     }
+  }
+
+  /** Where a train stops on a track: its middle at the middle of each platform. */
+  private stops(track: Track, train: Train) {
+    return (this.map.world.platforms ?? [])
+      .map((platform) => {
+        const [x0, y0, x1, y1] = platform,
+          x = ((x0 + x1) / 2) * M,
+          y = ((y0 + y1) / 2) * M
+        return { platform, x, y, ...track.locate(x, y) }
+      })
+      .filter(({ far }) => far < M)
+      .map(({ platform, x, y, at }) => ({
+        platform,
+        name: this.station(x, y),
+        head: at + train.long / 2,
+      }))
+      .sort((a, b) => a.head - b.head)
   }
 
   /** The name of the nearest station. */
@@ -483,10 +551,46 @@ export class Trains {
     return all - Math.floor(all / PERIOD) * PERIOD
   }
 
+  /**
+   * On which part of its way a train of the timetable is so many seconds after
+   * its start, and for how long in the time of that part's `run`.
+   */
+  private place(line: number, since: number) {
+    const legs = this.ways[line],
+      leg = legs.findLast(({ from }) => from <= since),
+      // Before the first part begins, it still stands at the end of the last one.
+      { from, skip } = leg ?? legs.at(-1)!
+    return {
+      leg: leg ?? legs.at(-1)!,
+      seconds: skip + since - from + (leg ? 0 : PERIOD),
+    }
+  }
+
+  /** How often a train of the timetable has turned round. */
+  private turns(line: number): number {
+    const legs = this.ways[line],
+      since = this.since(line)
+    if (legs.length < 2) return 0
+    const round = Math.round((this.time - TIMETABLE[line].at - since) / PERIOD)
+    return round * legs.length + legs.filter(({ from }) => from <= since).length
+  }
+
   /** The station where a train of the timetable stops after this one. */
   private after(line: number, halt: Halt): string {
     const halts = this.halts[line]
     return halts[(halts.indexOf(halt) + 1) % halts.length].name
+  }
+
+  /** Where a train goes from a station: to the next one, or to the end of its line. */
+  private goal(line: number, halt: Halt): string {
+    const { length } = this.ways[line]
+    if (length < 2) return this.after(line, halt)
+    const halts = this.halts[line],
+      // It turns round where its track ends.
+      turn = halts.findIndex(
+        ({ track }, i) => i > halts.indexOf(halt) && track !== halt.track,
+      )
+    return halts[Math.max(0, turn)].name
   }
 
   /** The station at whose platform somebody stands. */
@@ -506,7 +610,7 @@ export class Trains {
           const left = halt.at + STAND - this.since(line)
           return [
             {
-              to: this.after(line, halt),
+              to: this.goal(line, halt),
               seconds: left > 0 ? left : left + PERIOD,
             },
           ]
@@ -519,15 +623,9 @@ export class Trains {
   lines(time: () => number): Route[] {
     let name = 0
     return this.halts.flatMap((halts, line): Route[] => {
-      const track = this.tracks[TIMETABLE[line].track]
-      if (!halts.length || !track.round) return []
+      if (!halts.length) return []
       const half = TIMETABLE[line].train.long / 2,
-        // So far it is from a stop to the next one, or once round.
-        far = (i: number) =>
-          i + 1 < halts.length
-            ? halts[i + 1].head - halts[i].head
-            : halts[0].head + track.long - halts[i].head,
-        spot = (at: number) => {
+        spot = (track: Track, at: number) => {
           const [x, y] = track.point(at)
           return { x, y }
         }
@@ -535,30 +633,36 @@ export class Trains {
       return [
         {
           name: `${name}`,
-          stops: halts.map(({ name, head }) => ({
+          returns: this.ways[line].length > 1,
+          stops: halts.map(({ name, track, head }) => ({
             name,
-            ...spot(head - half),
+            ...spot(track, head - half),
           })),
-          legs: halts.map(({ head }, i) => {
-            const steps = Math.ceil(far(i) / (8 * M))
+          legs: halts.map(({ track, head, far }) => {
+            const steps = Math.ceil(far / (8 * M))
             return Array.from({ length: steps + 1 }, (_, n) =>
-              spot(head - half + (far(i) * n) / steps),
+              spot(track, head - half + (far * n) / steps),
             )
           }),
           now: () => {
             const since = this.since(line, time()),
-              head = this.runs[line].head(since),
+              { leg: way, seconds } = this.place(line, since),
               // Before its first stop it has come from the last one.
-              last = halts.findLastIndex((halt) => halt.head <= head),
+              last = halts.findLastIndex(({ at }) => at <= since),
               leg = last < 0 ? halts.length - 1 : last,
-              gone = head - halts[leg].head + (last < 0 ? track.long : 0)
+              { track, head, far } = halts[leg],
+              // Where it turns round it stands at the end of another track first.
+              gone =
+                way.track === track
+                  ? way.run.head(seconds) - head + (last < 0 ? track.long : 0)
+                  : 0
             return {
               seconds: halts.map(({ at }) => {
                 const left = at + STAND - since
                 return left > 0 ? left : left + PERIOD
               }),
               here: halts.map(({ at }) => since >= at && since < at + STAND),
-              on: [{ leg, part: Math.min(1, gone / far(leg)) }],
+              on: [{ leg, part: Math.max(0, Math.min(1, gone / far)) }],
             }
           },
         },
@@ -575,13 +679,19 @@ export class Trains {
           !onPlatform(halt.platform, man.x, man.y)
         )
           continue
-        const { train, track: n } = TIMETABLE[line],
-          behind = halt.head - this.tracks[n].locate(man.x, man.y).at
+        const { train } = TIMETABLE[line],
+          { leg, seconds } = this.place(line, this.since(line)),
+          behind = leg.run.head(seconds) - leg.track.locate(man.x, man.y).at
         if (behind < 0 || behind > train.long) continue
         let from = 0
         for (const { long } of train.wagons) {
           if (behind <= from + long)
-            return { line, behind: from + long / 2, to: this.after(line, halt) }
+            return {
+              line,
+              behind: from + long / 2,
+              turns: this.turns(line),
+              to: this.goal(line, halt),
+            }
           from += long
         }
       }
@@ -594,11 +704,16 @@ export class Trains {
   }
 
   /** Where somebody in a train is now, and how fast it goes in units per second. */
-  ride({ line, behind }: Seat) {
-    const track = this.tracks[TIMETABLE[line].track],
-      run = this.runs[line],
-      since = this.since(line),
-      at = run.head(since) - behind,
+  ride({ line, behind, turns }: Seat) {
+    const {
+        leg: { track, run },
+        seconds,
+      } = this.place(line, this.since(line)),
+      // After an odd number of turns the front is the other end.
+      back = (this.turns(line) - turns) % 2,
+      at =
+        run.head(seconds) -
+        (back ? TIMETABLE[line].train.long - behind : behind),
       // As the wagons are placed: between the bogies, also in curves.
       reach = REGIO.wagons[0].long / 2 - BOGIE,
       [a, b] = track.point(at + reach),
@@ -606,7 +721,7 @@ export class Trains {
     return {
       x: (a + c) / 2,
       y: (b + d) / 2,
-      speed: (run.head(since + 0.05) - run.head(since - 0.05)) / 0.1,
+      speed: (run.head(seconds + 0.05) - run.head(seconds - 0.05)) / 0.1,
     }
   }
 
@@ -663,23 +778,24 @@ export class Trains {
     this.whistles = []
     this.puffs = []
     this.running = []
-    for (const [
-      i,
-      { train: usual, track: n, at, steam },
-    ] of TIMETABLE.entries()) {
-      const track = this.tracks[n]
-      if (!track) continue
-      const now = Math.floor((time - at) / PERIOD)
+    for (const [i, { train: usual, at, steam }] of TIMETABLE.entries()) {
+      if (!this.ways[i].length) continue
+      const now = Math.floor((time - at) / PERIOD),
+        stays = this.halts[i].length > 0
       // A train from one end of the map to the other may still be on its way when the next one starts.
-      for (const round of track.round ? [now] : [now - 1, now]) {
-        const since = time - at - round * PERIOD,
+      for (const round of stays ? [now] : [now - 1, now]) {
+        const {
+            leg: { n, track, run: way },
+            seconds: since,
+          } = this.place(i, time - at - round * PERIOD),
           train = round % SELDOM === steam ? NOSTALGIC : usual,
-          soon = (seconds: number) => this.runs[i].head(since + seconds),
+          soon = (seconds: number) => way.head(since + seconds),
           head = soon(0)
         if (!track.round && head - train.long > track.long) continue
-        const key = `${i},${round}`,
+        // At each turn another end goes ahead, so the wagons are others.
+        const key = `${i},${this.ways[i].length > 1 ? this.turns(i) : round}`,
           last = before.get(key),
-          pace = (soon(0.05) - soon(-0.05)) / 0.1 / this.runs[i].speed,
+          pace = (soon(0.05) - soon(-0.05)) / 0.1 / way.speed,
           [x, y] = track.point(head),
           run: Running = {
             key,
@@ -745,16 +861,13 @@ export class Trains {
     this.crossings.forEach((list, n) => {
       for (const c of list) {
         const [x, y] = this.tracks[n].point(c),
-          busy = TIMETABLE.flatMap(
-            ({ at, train, track }, i): [number, number][] =>
-              track === n
-                ? [
-                    [
-                      at + this.runs[i].time(c) - LEEWAY,
-                      at + this.runs[i].time(c + train.long) + LEEWAY,
-                    ],
-                  ]
-                : [],
+          busy = TIMETABLE.flatMap(({ at, train }, i): [number, number][] =>
+            this.ways[i]
+              .filter((leg) => leg.n === n)
+              .map(({ run, from, skip }) => [
+                at + from - skip + run.time(c) - LEEWAY,
+                at + from - skip + run.time(c + train.long) + LEEWAY,
+              ]),
           ),
           // The other track of the same crossing
           same = out.find((o) => Math.hypot(o.x - x, o.y - y) < 12 * M)

@@ -1,8 +1,9 @@
 {
   "places": [["Markt Unna", -2525, 1706], ["Kurpark Königsborn", -2892, 445], ["Freibad Bornekamp", -2530.5, 2113], ["Nicolaihaus", -2402.5, 1640]],
   "left_out": ["w98389672@2"],
+  "tracks_left_out": [[-2320, 1223.4]],
   "tracks": [1313.9, 1317.9],
- "note": "`left_out` are buildings that stand on a pavement. The town of Unna, drawn by hand in metres on the map. `wall` is the line of the old town wall, inside the ring of streets. `landmarks` get their own look: `osm` is the building that each replaces, `at` the middle of its plan if it is moved, `size` its width and depth; what their fronts look like is invented. `things` stand on the squares after the aerial image; the stalls of the market are invented.",
+ "note": "`left_out` are buildings that stand on a pavement. `tracks_left_out` names a place on each siding that the map does without: the one where the platform is. The town of Unna, drawn by hand in metres on the map. `wall` is the line of the old town wall, inside the ring of streets. `landmarks` get their own look: `osm` is the building that each replaces, `at` the middle of its plan if it is moved, `size` its width and depth; what their fronts look like is invented. `things` stand on the squares after the aerial image; the stalls of the market are invented.",
  "wall": [[-2797, 1721], [-2797, 1624], [-2795, 1577], [-2766, 1474], [-2664, 1362], [-2659, 1341], [-2526, 1347], [-2449, 1354], [-2380, 1380], [-2330, 1440], [-2322, 1560], [-2322, 1626], [-2346, 1701], [-2414, 1828], [-2452, 1900], [-2476, 1925], [-2570, 1936], [-2667, 1926], [-2695, 1913], [-2722, 1858], [-2732, 1751], [-2737, 1724]],
  "market": [-2525, 1701],
  "landmarks": [
