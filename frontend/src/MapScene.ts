@@ -127,15 +127,8 @@ import { sheetOf, type Shows, type Sign } from './map/minimap'
 import { landing } from './map/village'
 import { type Layer, spanOf, type Piece, WIDE } from './map/paint'
 import { Painter } from './map/painter'
-import {
-  fall,
-  fits,
-  height,
-  jump,
-  jumping,
-  type Walker,
-  walk,
-} from './map/player'
+import { fall, fits, height, jump, jumping, type Walker } from './map/player'
+import { IceWalk } from './map/icewalk'
 import { FELLABLE } from './marks/kinds'
 import { Marks, stageAt, type Stage } from './marks/marks'
 import { choosing } from './camp/panel'
@@ -3273,6 +3266,8 @@ export class MapScene extends Scene {
   private move(x: number, y: number, seconds: number, pace: number) {
     const { fleet, man } = this
     fall(man, seconds)
+    if (this.trip || this.camping.asleep || this.sitting || fleet.ridden)
+      this.iceWalk.stop()
     if (this.trip) return
     if (this.camping.asleep) {
       const still = Math.hypot(x, y) < 0.15
@@ -3316,13 +3311,23 @@ export class MapScene extends Scene {
     return pedalled(this.fleet, this.keys)
   }
 
-  /** Walks, or swims in the lake. */
+  private readonly iceWalk = new IceWalk()
+
+  /** Walks, glides a little on ice, or swims in the lake. */
   private go(x: number, y: number, seconds: number, pace: number) {
     const { fleet, man } = this,
       swam = this.swimming,
       // A horse does not go into the water.
       ground = this.horses.leading ? fleet.sorted() : fleet.stepping()
-    walk(ground, man, x, y, seconds, swam ? pace * SLOW : pace)
+    this.iceWalk.walk(
+      ground,
+      this.map.ice(man.x, man.y),
+      man,
+      x,
+      y,
+      seconds,
+      swam ? pace * SLOW : pace,
+    )
     if (this.swimming === swam) return
     if (!swam) {
       // Nobody jumps out of the water, and what is in the hand goes into the bag.

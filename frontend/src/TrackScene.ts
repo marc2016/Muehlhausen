@@ -4,12 +4,13 @@ import { own } from './avatar/own'
 import { direction, held, type Keys, walkKeys } from './controls'
 import type { Canvas } from './map/art'
 import { Glide } from './map/glide'
+import { IceWalk } from './map/icewalk'
 import type { Action } from './map/hud'
 import { type GameMap, type Item, M } from './map/map'
 import type { Piece } from './map/paint'
 import { spanOf } from './map/paint'
 import { Painter } from './map/painter'
-import { fall, height, jump, jumping, walk, type Walker } from './map/player'
+import { fall, height, jump, jumping, type Walker } from './map/player'
 import { pose } from './map/poses'
 import { reduce } from './map/reduce'
 import { depthAt, SLOW, swimmer } from './map/swim'
@@ -196,10 +197,16 @@ export class TrackScene extends Scene {
     trial.goOn()
   }
 
+  private readonly iceWalk = new IceWalk()
+
   private move(x: number, y: number, seconds: number, pace: number) {
     const { fleet, man } = this
     fall(man, seconds)
-    if (!fleet.driven) return walk(fleet.afoot, man, x, y, seconds, pace)
+    if (!fleet.driven) {
+      const icy = this.map.ice(man.x, man.y)
+      return this.iceWalk.walk(fleet.afoot, icy, man, x, y, seconds, pace)
+    }
+    this.iceWalk.stop()
     steer(fleet, this.keys, x, y, seconds)
     if (fleet.leave(man)) return
     ;({ x: man.x, y: man.y } = fleet.driven)
