@@ -9,6 +9,7 @@ import { POEM_BOARD } from './poemBoard'
 import { POWER } from './power'
 import { SPORTS_THINGS } from './sports'
 import { REST_THINGS } from './restareas'
+import { STATION_THINGS } from './stationThings'
 import { TOWN_THINGS } from './town'
 import { type Big, edged } from './works'
 
@@ -367,6 +368,7 @@ export const YARD: Record<string, YardThing> = {
   ...REST_THINGS,
   ...POEM_BOARD,
   ...SPORTS_THINGS,
+  ...STATION_THINGS,
   ...Object.fromEntries(tinted),
   /** Two containers high and three deep */
   container_stack: {

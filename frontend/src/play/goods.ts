@@ -54,6 +54,8 @@ export const SHELVES = {
   /** On the sports ground. */
   kiosk: 'Kiosk am Sportplatz',
   tickets: 'Kartenverkauf',
+  /** In the tunnel below the station of Unna. */
+  tunnel: 'Kiosk im Bahnhof',
   /** In the shops at the market place of Unna. */
   ice: 'Eistheke',
   cafe: 'Kaffee und Kuchen',
@@ -1016,6 +1018,14 @@ export const STALLS: Partial<Record<Shelf, (clock: Date) => GoodName[]>> = {
     'chocolate',
     'lemonade',
     cold(clock) ? 'hotCocoa' : 'wheatBeer',
+  ],
+  tunnel: () => [
+    'coffee',
+    'hotCocoa',
+    'pretzel',
+    'cherryCake',
+    'chocolate',
+    'lemonade',
   ],
   // The large restaurant in Unna serves breakfast until noon, like the real ones of its kind.
   bistro: (clock) => [

@@ -126,6 +126,7 @@ import {
   stationHouse,
   stationSign,
 } from './station'
+import { STATION_THINGS } from './stationThings'
 import { inside, lampsOf, stairs, type Underpass, wallsOf } from './underpass'
 import { Marked } from './marked'
 import {
@@ -2510,6 +2511,7 @@ export class GameMap {
             ...Object.keys(SIGNS),
             ...fineSigns,
             ...Object.keys(STATION),
+            ...Object.keys(STATION_THINGS),
             'station_sign',
             'platform_roof',
           ].includes(o.t[0])
