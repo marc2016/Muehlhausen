@@ -1219,6 +1219,11 @@ export interface Gable {
   tor?: boolean
   /** Hangs along the roof at Christmas. */
   lights?: (g: Ctx, W: number, edge: (x: number) => number) => void
+  /** What the years have done to the wall, before its doors are painted, and to the roof. */
+  worn?: {
+    wall: (g: Ctx, x: number, y: number, w: number, h: number) => void
+    roof: (g: Ctx, W: number, h: number, fall: number) => void
+  }
 }
 export function giebel(o: Gable) {
   const { w, wh, D, season } = o,
@@ -1241,6 +1246,7 @@ export function giebel(o: Gable) {
     line(g, cx - 16, top, cx - 31, top - 18, 2, BEAM)
     line(g, cx + 14, top, cx + 29, top - 18, 2, BEAM)
   }
+  o.worn?.wall(g, ov, D, w, H - D)
   R(g, ov, H - 5, w, 5, '#8b957c')
   for (let i = 0; i < w; i += 9) R(g, ov + i, H - 5, 1, 5, '#66705a')
   if (o.tor) {
@@ -1268,6 +1274,7 @@ export function giebel(o: Gable) {
       ? rpix(x < cx ? x : W - x, y - b + D * 4, x < cx ? p : dk)
       : null
   })
+  if (!sn) o.worn?.roof(g, W, D, sl)
   for (let x = 0; x < W; x += 1) {
     const Y = yr(x)
     R(g, x, Y, 1, 1, sn ? '#fff' : '#e9c48b')

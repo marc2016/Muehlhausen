@@ -51,7 +51,9 @@ import {
   ageOf,
   atTheFoot,
   climbing,
+  repainted,
   wornFlat,
+  wornGable,
   wornRoof,
   wornWall,
 } from './wear'
@@ -564,8 +566,10 @@ export function house(
   }
   R(g, ov, H - 5, w, 5, BRICK[b.wall] ? '#6f6a66' : '#8d8b88')
   R(g, ov, H - 5, w, 1, '#a5a29c')
-  const age = ageOf(id),
+  const age = b.painted ? repainted(ageOf(id)) : ageOf(id),
     doors = doorsOf(b),
+    /** Where the chimney leaves the roof */
+    stack = chimney && { x: chimney.x + 4.5, y: chimney.y + 15 },
     sills = windowsOf(b, id).map(({ f, x, wide }) => ({
       x: ov + x - (wide >> 1) - 2,
       y: H - 25 - f * 23,
@@ -682,21 +686,7 @@ export function house(
       }
     }
     gableRoof(g, 0, W, plan.front, ridge, p)
-    if (!sn)
-      wornRoof(
-        g,
-        0,
-        ridge,
-        W,
-        plan.front + Math.ceil(cx * 0.68),
-        id,
-        age,
-        (x, y) => {
-          const v = y - Math.abs(x + 0.25 - cx) * 0.68
-          return v >= 0 && v < plan.front ? plan.front - v : null
-        },
-        chimney && { x: chimney.x + 4.5, y: chimney.y + 15 },
-      )
+    if (!sn) wornGable(g, W, plan.front, ridge, 0.68, id, age, stack)
     for (let x = 0; x < W; x += 0.5) {
       const Y = half(top + D + Math.abs(x + 0.25 - cx) * 0.68)
       R(g, x, Y, 0.5, 2, sn ? '#fff' : '#e8e4da')
@@ -760,18 +750,7 @@ export function house(
         R(g, W - inset - 2, ridge + y, 2, 1, p[3])
       }
     }
-    if (!sn)
-      wornRoof(
-        g,
-        0,
-        ridge,
-        W,
-        F,
-        id,
-        age,
-        (_, y) => F - y,
-        chimney && { x: chimney.x + 4.5, y: chimney.y + 15 },
-      )
+    if (!sn) wornRoof(g, 0, ridge, W, F, id, age, (_, y) => F - y, stack)
     R(g, hip, ridge, W - hip * 2, 2, p[2])
     R(g, hip, ridge + 1.5, W - hip * 2, 0.5, p[0])
     for (let x = hip; x < W - hip; x += 3) R(g, x, ridge, 0.5, 2, p[0])

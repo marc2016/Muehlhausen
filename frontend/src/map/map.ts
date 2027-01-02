@@ -30,7 +30,7 @@ import {
   cowHall,
   inByre,
 } from './byre'
-import { ageOf, wornFlat, wornWall, WEAR } from './wear'
+import { ageOf, wornFlat, wornGable, wornWall } from './wear'
 import { inShed, machineShed, SHED_LIGHTS, shedFloor } from './machineshed'
 import { painted, schoolHouse, schoolLights } from '../school/front'
 import { kitaHouse, kitaLights, track } from './kindergarten'
@@ -369,6 +369,8 @@ export interface Building {
   h: number
   form: string
   wall: string
+  /** Somebody in the village has painted it anew. */
+  painted?: true
   /** What the front is made of above the ground floor, if it is not `wall`. */
   upper?: string
   /** What the gable above the eaves is made of, if it is not the wall below. */
@@ -1999,6 +2001,8 @@ export class GameMap {
               ? G[leaf < 0.3 ? 2 : vein ? 0 : 1]
               : ivy[leaf < 0.2 ? 0 : leaf > 0.85 ? 3 : vein ? 1 : 2]
           }
+        // Rails, jetties and platforms lie above the street and its kerb.
+        const laid = k !== null
         if (!k && r < 0) {
           const [md, mt] = main.length ? GameMap.along(main, x, y) : [99, 0],
             [td, tt] = through.length ? GameMap.along(through, x, y) : [99, 0],
@@ -2108,7 +2112,7 @@ export class GameMap {
                     : kerb[0]
         }
         // Weeds in the joint between the street and its kerb, in blotches
-        if (WEAR.much && !win && r > -3.5 && r < 4 && coarse === 1) {
+        if (!laid && !win && r > -3.5 && r < 4 && coarse === 1) {
           const b = Math.floor(Y / 7),
             dX = (Fr[I + 1] - Fr[I]) / cell / 2,
             dY = (Fr[I + NX] - Fr[I]) / cell / 2
@@ -2116,7 +2120,7 @@ export class GameMap {
             for (let n = 0; n < 2; n++) {
               const a = Math.floor(X / 7) + n,
                 u = hash(a, b + m, 951)
-              if (u > 0.55 * WEAR.much) continue
+              if (u > 0.55) continue
               const foot = (b + m) * 7 + ((hash(a, b + m, 952) * 5) | 0),
                 mid = a * 7 + ((hash(a, b + m, 953) * 5) | 0),
                 dx = X - mid,
@@ -3551,7 +3555,10 @@ export class GameMap {
   }
   building(built: Building, i: number): { c: Canvas; ov: number } {
     const wall = this.walls.get(i) ?? built.wall,
-      b = wall === built.wall ? built : { ...built, wall },
+      b =
+        wall === built.wall
+          ? built
+          : { ...built, wall, painted: true as const },
       key = `b${i}${wall}`
     if (
       this.far &&
@@ -3609,9 +3616,15 @@ export class GameMap {
         return shed(b, w, h, solid, sn, this.chainOf(b, i), i)
       if (!isHouse(b)) {
         const gh = Math.round(w * 0.36),
-          lights = this.chainOf(b, i)
+          lights = this.chainOf(b, i),
+          age = ageOf(i, true)
         const c = giebel({
           ...o,
+          worn: {
+            wall: (g, x, y, w, h) =>
+              wornWall(g, x, y, w, h, i, age, mat ? 'brick' : 'other', []),
+            roof: (g, W, D, fall) => wornGable(g, W, D, 0, fall, i, age),
+          },
           lights: lights && ((g, W, edge) => chain(g, lights, 1, W - 1, edge)),
           wh: 42,
           D: Math.max(30, Math.min(150, h - gh - 8)),
@@ -3627,7 +3640,7 @@ export class GameMap {
   }
   /** What a house would look like with other walls. */
   housePainted(i: number, wall: string) {
-    const b = { ...this.world.buildings[i], wall }
+    const b = { ...this.world.buildings[i], wall, painted: true as const }
     return house(
       b,
       i,
