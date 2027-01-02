@@ -1,3 +1,4 @@
+import type { Guest } from '../pub/guests'
 import { type GoodName, goodsOn, PIXELS, type Shelf } from '../play/goods'
 import { picture } from '../play/things'
 import {
@@ -590,6 +591,11 @@ export class Shop {
     },
     { x: 150, y: 112, w: 22, d: 9, draw: parcels },
   ]
+
+  /** Who sits there at this time; whoever it is stops nobody, as their chairs do. */
+  folk(): Guest[] {
+    return []
+  }
 
   /** The empty room. */
   shell(night: boolean): Canvas {

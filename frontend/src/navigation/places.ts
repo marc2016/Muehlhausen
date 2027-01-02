@@ -84,6 +84,7 @@ const SHOPS: Record<number, string> = {
   4: 'Eiscafé am Markt',
   5: 'Buchhandlung am Markt',
   6: 'Blumenladen am Markt',
+  7: 'Café Sonderausgabe',
 }
 const PITCHES: Record<string, string> = {
   soccer: 'Fußballplatz',
@@ -126,6 +127,9 @@ export function placesOf(map: GameMap): Place[] {
   for (const b of world.buildings)
     if (b.look === 'school' && b.door)
       add('school', 'Osterfeldschule', b.x + b.door[0], b.y + b.h + 1)
+  for (const b of world.buildings)
+    if (b.town?.kind === 'gym' && b.door)
+      add('sport', 'Dreifachturnhalle', b.x + b.door[0], b.y + b.h + 1)
   for (const { name, x, y } of world.places)
     if (!DULL.test(name)) add(kindOf(name), name, x, y + 1)
   for (const [kind, x, y, more] of world.things) {

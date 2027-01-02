@@ -26,7 +26,7 @@ test('the shops have an open door', () => {
       readFileSync('public/map/world.json', 'utf8'),
     ) as World,
     shops = world.buildings.filter((b) => b.shop)
-  expect(shops.map((b) => b.shop)).toEqual([3, 1, 2, 4, 5, 6])
+  expect(shops.map((b) => b.shop)).toEqual([3, 1, 2, 7, 5, 4, 6])
   for (const b of shops) {
     expect(b.back).toBeUndefined()
     expect(doorsOf(b)).toHaveLength(1)

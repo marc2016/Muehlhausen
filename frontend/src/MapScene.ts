@@ -324,6 +324,7 @@ const TOWN_SHOPS: Partial<Record<number, string>> = {
   4: 'Im Eiscafé: An der Theke gibt es Eis, Kaffee und Kuchen. Was du bestellst, hast du gleich in der Hand.',
   5: 'In der Buchhandlung: Such dir ein Buch aus. Lesen kannst du es jederzeit in der Tasche.',
   6: 'Im Blumenladen: Aus einem Bund bindest du in der Tasche einen Strauß. Welche Blumen es gibt, hängt vom Monat ab.',
+  7: 'Im Restaurant: An der Theke bestellst du, was auf der Karte steht. Frühstück gibt es bis 12 Uhr.',
 }
 /** From so many units away the saw of somebody else is heard. */
 const FAR_SAW = 400
@@ -4855,6 +4856,10 @@ export class MapScene extends Scene {
         'Im Bahnhof: Die Tafel zeigt die nächsten Züge, am Schalter gibt es Auskunft. Hinaus geht es auf den Bahnsteig.',
       )
     if (door.use) this.hud!.help(INSIDE[door.use])
+    if (door.building.town?.kind === 'gym')
+      this.hud!.help(
+        'In der Sporthalle: Hier wird trainiert. Auf dem Boden sind die Linien für Handball, Basketball und Volleyball.',
+      )
     const inTown = TOWN_SHOPS[door.building.shop ?? 0]
     if (door.building.shop === 3)
       this.hud!.help(
