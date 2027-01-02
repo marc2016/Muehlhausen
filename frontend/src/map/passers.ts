@@ -228,6 +228,8 @@ export class Passer extends Creature {
   late = false
   /** Has gone in at home and does not come out again. */
   home = false
+  /** Has gone in where they work, and stays there for hours. */
+  away = false
   dog: LeashedDog | null = null
   /** The number of this one in the village, if they live behind a door of the map. */
   villager: number | null = null
@@ -350,7 +352,8 @@ export class Passer extends Creature {
     else {
       this.gone = true
       if (!this.outing!.stops.length) {
-        this.home = true
+        if (this.outing!.away) this.away = true
+        else this.home = true
         return
       }
       this.indoors = stop.stay
@@ -492,22 +495,28 @@ export class Passer extends Creature {
     const hour = hourOf(this.sky),
       { outing, kid } = this,
       child = kid !== null,
-      own =
+      // After the last stop but one they are on the way home.
+      homeward =
+        outing?.why === 'work'
+          ? (outing.back ?? hour >= 12)
+          : !!outing && outing.stops.length <= 1,
+      usual =
         !outing || (child && outing.why !== 'work')
           ? null
           : outing.why === 'dog'
             ? DOINGS.dog
-            : outing.stops.length > 1 || outing.why === 'work'
-              ? hour < 12 || outing.why !== 'work'
+            : !homeward
+              ? child
+                ? TO_SCHOOL
+                : DOINGS[outing.why]
+              : outing.why === 'work'
                 ? child
-                  ? TO_SCHOOL
-                  : DOINGS[outing.why]
-                : child
                   ? SCHOOL_OUT
                   : KNOCKED_OFF
-              : this.bag
-                ? SHOPPED
-                : HOMEWARD
+                : this.bag
+                  ? SHOPPED
+                  : HOMEWARD,
+      own = outing?.words?.[homeward ? 1 : 0] ?? usual
     return greeting(this.sky, this.random, { child, own })
   }
 

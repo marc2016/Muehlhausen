@@ -23,6 +23,12 @@ export interface Stop {
 export interface Outing {
   why: Activity
   stops: Stop[]
+  /** What they say about it on the way there, and on the way home. */
+  words?: [out: string[] | null, back: string[] | null]
+  /** They are on the way home from the start. */
+  back?: boolean
+  /** The last stop is where they work, not their home. */
+  away?: boolean
 }
 
 /** So far from its street a house may be. */
