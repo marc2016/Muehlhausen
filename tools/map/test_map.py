@@ -18,6 +18,7 @@ import kindergarten
 import henhouse
 import machine_shed
 import oldtown
+import openings
 import parks
 import playground
 import restareas
@@ -645,6 +646,11 @@ class MapTest(unittest.TestCase):
         lines = [LineString(line) for _, line in self.map["world"]["barriers"]]
         tree = shapely.STRtree(lines)
         self.assertEqual([], [line.wkt for i, line in enumerate(lines) for j in tree.query(line) if i < j and line.crosses(lines[j])])
+
+    def test_openings_are_free(self):
+        lines = [LineString(line) for kind, line in self.map["whole"]["world"]["barriers"] if kind in openings.KINDS]
+        for x, y, r in openings.read():
+            self.assertEqual([], [line.wkt for line in lines if line.distance(Point(x, y)) < r - 0.2], (x, y))
 
     def test_traffic_lights_take_turns(self):
         lights = [t for t in self.map["world"]["things"] if t[0] == "traffic_light"]

@@ -42,6 +42,7 @@ import kindergarten
 import machine_shed
 import mall
 import oldtown
+import openings
 import parks
 import playground
 import railway
@@ -3001,6 +3002,7 @@ def assemble(home, beyond, downtown):
     oldtown.yard(world["things"], whole["land"], LAND, world["west"])
     mall.build(world)
     mall.pave(whole["edges"], whole["slabs"], world["west"], edge_field)
+    openings.build(world["barriers"])
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()
     Image.fromarray(whole["land"]).save(OUT / "land.png", optimize=True)
