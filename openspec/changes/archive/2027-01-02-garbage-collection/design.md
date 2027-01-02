@@ -19,3 +19,7 @@ Somebody is only sent out for a bin in view, and at most one way is looked for a
 ## Left out
 
 The map seen from far away is painted in a worker that always shows the bins at the house. At that zoom a bin is about a pixel.
+
+## Making room in the time budget
+
+The speed check was already close to its limits on `main`. Winter decorations now look up doors and buildings by strips of the map, which makes creating the map in winter about a third faster with the same result, and the cocoa hut is no longer searched for in every frame. The model of a truck far away is prepared with less time in each frame.

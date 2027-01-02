@@ -572,9 +572,9 @@ export class Delivery implements Car, Regular {
       items: Item[] = []
     if (!this.out) return items
     const far = outside(view, this),
-      until = performance.now() + 2,
+      // Drawing it for the first time takes long, so that begins before it is seen.
+      until = performance.now() + (far < 250 ? 2 : 0.5),
       { empty, driven } = trade
-    // Drawing it for the first time takes long, so that begins before it is seen.
     if (
       far < 800 &&
       [empty, ...driven].every((model) => prepare(model, until)) &&
