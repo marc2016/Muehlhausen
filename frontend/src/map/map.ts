@@ -3805,32 +3805,6 @@ export class GameMap {
   get tunnels(): Tunnel[] {
     return tunnelsOf(this.world)
   }
-  /** Is there a tunnel below this place? */
-  tunnelled(x: number, y: number) {
-    return this.tunnels.some((t) => t.covers(x, y))
-  }
-  /** The same map for cars and all that is heavy: above a tunnel they are down in it. */
-  readonly forDrivers: GameMap = Object.create(this, {
-    blocked: {
-      value: (x: number, y: number) => {
-        for (const t of this.tunnels) {
-          const there = t.inside(x, y)
-          if (there) return there === 'wall'
-        }
-        return this.blocked(x, y)
-      },
-    },
-    edge: {
-      value: (ch: 0 | 1 | 2, x: number, y: number) => {
-        for (const t of this.tunnels) {
-          const at = ch && t.inside(x, y) && t.at(x, y)
-          // Like the edge of a street, whose middle is furthest inside.
-          if (at) return ch === 1 ? Math.abs(at.off) - t.half : 99
-        }
-        return this.edge(ch, x, y)
-      },
-    },
-  }) as GameMap
   /** Is there the water of a lake, frozen or not, and no jetty over it? */
   private lake(x: number, y: number) {
     return (

@@ -10,7 +10,7 @@ import { GameMap, M, type World } from './map'
 import { corners } from './passers'
 import { fits } from './player'
 import { grey, png } from './png'
-import { Tunnel } from './tunnel'
+import { forDrivers, Tunnel } from './tunnel'
 import { lefts, stretch } from './tunnelview'
 
 const world = JSON.parse(
@@ -101,7 +101,7 @@ test('the ring leads once around the old town, against the clock', () => {
 
 test('a car finds its way through the tunnel on both lanes, and a walker above it', () => {
   const size = KINDS.car.size as Drive,
-    below = map.forDrivers,
+    below = forDrivers(map),
     ground = {
       blocked: (x: number, y: number) => below.blocked(x, y),
       road: (x: number, y: number) => below.edge(1, x, y) < 4,

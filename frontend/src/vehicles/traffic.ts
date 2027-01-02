@@ -5,6 +5,7 @@ import { type GameMap, type Item, lightOf, M } from '../map/map'
 import { type Corner, PEOPLE } from '../map/passers'
 import { dressed } from '../map/wardrobe'
 import { distance, type Ground, hasRoom } from './drive'
+import { forDrivers, type Tunnel, tunnelled, tunnelsOf } from '../map/tunnel'
 import { type Fleet, heavy } from './fleet'
 import { carry } from './haul'
 import type { Vehicle } from './parked'
@@ -217,6 +218,7 @@ export class Traffic {
   private post: Car[] = []
   private readonly pictures = new Map<string, ReturnType<typeof bubble>>()
   private readonly map: GameMap
+  private readonly tunnels: readonly Tunnel[]
   private readonly fleet: Fleet
   private readonly alight: Alight
   private readonly random: () => number
@@ -236,7 +238,8 @@ export class Traffic {
     helpers?: Helpers,
   ) {
     // Cars are down in the tunnel where others walk above it.
-    this.map = map.forDrivers
+    this.map = forDrivers(map)
+    this.tunnels = tunnelsOf(map.world)
     this.fleet = fleet
     this.alight = alight
     this.random = random
@@ -276,8 +279,8 @@ export class Traffic {
     const { fleet } = this,
       all = man ? [{ x: man.x, y: man.y, player: true }, ...others] : others,
       // Those on the square above the tunnel are not on the street.
-      beings = this.map.tunnels.length
-        ? all.filter(({ x, y }) => !this.map.tunnelled(x, y))
+      beings = this.tunnels.length
+        ? all.filter(({ x, y }) => !tunnelled(this.tunnels, x, y))
         : all
     this.request.left -= seconds
     // Another player may have taken the car.
@@ -566,7 +569,7 @@ export class Traffic {
     const heard = this.trips.filter(
       ({ car }) =>
         Math.hypot(car.x - x, car.y - y) < HEARD &&
-        !this.map.tunnelled(car.x, car.y),
+        !tunnelled(this.tunnels, car.x, car.y),
     )
     for (const trip of heard) trip.halt = HALT
     return heard.length
@@ -1096,7 +1099,7 @@ export class Traffic {
 
   /** Is it on the square above the tunnel, where no car ever is? */
   private above(v: Car) {
-    return !heavy(v) && this.map.tunnelled(v.x, v.y)
+    return !heavy(v) && tunnelled(this.tunnels, v.x, v.y)
   }
 
   /** Is it on its way, or does it only stand there? */

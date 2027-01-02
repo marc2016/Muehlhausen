@@ -2,6 +2,7 @@ import { Queue, type Spot } from '../map/footway'
 import { type GameMap, M } from '../map/map'
 import { wrongWay } from '../map/oneways'
 import type { Corner } from '../map/passers'
+import { forDrivers } from '../map/tunnel'
 import { type Roads, ways } from '../vehicles/roads'
 
 /** To turn round is worth a detour of so many units. */
@@ -83,7 +84,7 @@ export function byCar(
   goal: Spot,
   { u, v }: { u: number; v: number },
 ): Spot[] | null {
-  map = map.forDrivers
+  map = forDrivers(map)
   let start: On | undefined
   for (const on of near(roads, net, from))
     if (!start || on.far < start.far) start = on

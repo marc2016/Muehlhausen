@@ -1,6 +1,7 @@
 import { type GameMap, M } from '../map/map'
 import { wrongWay } from '../map/oneways'
 import type { Corner } from '../map/passers'
+import { forDrivers } from '../map/tunnel'
 
 /** Cars need so much street on both sides of the centre line, in units. */
 const HALF = 2.5 * M
@@ -43,7 +44,7 @@ export class Roads {
 
   constructor(ground: GameMap, net: Corner[]) {
     // Here only cars drive, which also go through the tunnel.
-    const map = ground.forDrivers
+    const map = forDrivers(ground)
     this.map = map
     for (const c of net)
       this.next.set(

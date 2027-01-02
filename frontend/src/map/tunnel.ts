@@ -1,4 +1,4 @@
-import type { World } from './map'
+import type { GameMap, World } from './map'
 
 // The street below the town hall. There is no second map for it: in the strip above the
 // tunnel whoever walks or rides something light is always up on the square, and whatever
@@ -156,4 +156,40 @@ export function tunnelsOf(world: World): Tunnel[] {
   if (!list)
     known.set(world, (list = (world.tunnels ?? []).map((t) => new Tunnel(t))))
   return list
+}
+
+/** Is there one of these tunnels below a place? */
+export const tunnelled = (tunnels: readonly Tunnel[], x: number, y: number) =>
+  tunnels.some((t) => t.covers(x, y))
+
+const drivers = new WeakMap<GameMap, GameMap>()
+/** The same map for cars and all that is heavy: above a tunnel they are down in it. */
+export function forDrivers(map: GameMap, { tunnels }: World = map.world) {
+  if (!tunnels?.length) return map
+  let same = drivers.get(map)
+  if (same) return same
+  const all = tunnelsOf(map.world)
+  same = Object.create(map, {
+    blocked: {
+      value: (x: number, y: number) => {
+        for (const t of all) {
+          const there = t.inside(x, y)
+          if (there) return there === 'wall'
+        }
+        return map.blocked(x, y)
+      },
+    },
+    edge: {
+      value: (ch: 0 | 1 | 2, x: number, y: number) => {
+        for (const t of all) {
+          const at = ch && t.inside(x, y) && t.at(x, y)
+          // Like the edge of a street, whose middle is furthest inside.
+          if (at) return ch === 1 ? Math.abs(at.off) - t.half : 99
+        }
+        return map.edge(ch, x, y)
+      },
+    },
+  }) as GameMap
+  drivers.set(map, same)
+  return same
 }

@@ -73,8 +73,8 @@ class MapTest(unittest.TestCase):
         self.assertGreater(sum(tuple(piece[-1]) in starts for piece in ring_), 0.9 * len(ring_))
         self.assertGreater(sum(LineString(piece).length for piece in world["threeLanes"]), 400)
         # Two houses stand above it, and nothing above the entrances.
-        above = {b.get("sign") or b.get("name") for b in world["buildings"] if shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]).intersects(line)}
-        self.assertGreaterEqual(len(above), 2, above)
+        above = {b["town"]["sign"] for b in world["buildings"] if "sign" in (b.get("town") or {}) and shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]).intersects(line.buffer(tunnel["half"]))}
+        self.assertEqual({"RATHAUS", "ALTE POST"}, above)
         lids = ring.lids(line, tunnel["half"])
         self.assertFalse([b for b in world["buildings"] if shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]).intersects(lids)])
         self.assertFalse([t for t in world["things"] if lids.contains(Point(t[1], t[2]))])
@@ -84,8 +84,8 @@ class MapTest(unittest.TestCase):
         lights = [light for light in world["lights"] if light[0] < -2000]
         self.assertGreater(len(lights), 20)
         for kind, x, y, *_ in world["things"]:
-            if kind in ("crossing", "information") and x < -2000:
-                self.assertFalse(ring.signalled(x, y, [light for light in lights]) and kind == "crossing", (kind, x, y))
+            if kind == "information" and x < -2000:
+                self.assertFalse(ring.signalled(x, y, lights), (x, y))
         for x, y, _, _, _, *ford in world["zebras"]:
             if x < -2000:
                 self.assertEqual(bool(ford), ring.signalled(x, y, lights), (x, y))

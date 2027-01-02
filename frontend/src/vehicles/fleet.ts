@@ -13,6 +13,7 @@ import type { Ride } from '../online/connection'
 import type { Guest } from '../online/others'
 import { reduce } from '../map/reduce'
 import type { TextureStore } from '../map/textures'
+import { forDrivers, type Tunnel, tunnelled, tunnelsOf } from '../map/tunnel'
 import { DOWN } from '../map/tunnelview'
 import { PX } from '../map/zoom'
 import {
@@ -423,6 +424,9 @@ export class Fleet implements Ground {
   private readonly scene: Scene
   private readonly store: TextureStore
   private readonly map: GameMap
+  /** The map as it is for what is heavy, and the tunnels in it. */
+  private readonly streets: GameMap
+  private readonly tunnels: readonly Tunnel[]
 
   /** The vehicles by squares, and where each was when it was put there, see `sorted`. */
   private readonly squares = {
@@ -434,12 +438,16 @@ export class Fleet implements Ground {
     this.scene = scene
     this.store = store
     this.map = map
+    this.streets = forDrivers(map, world)
+    this.tunnels = tunnelsOf(world)
     this.vehicles = []
     // The same ones have room in every season.
     this.vehicles = parked(
       {
         blocked: (x, y) =>
-          this.blocked(x, y) || map.tabled(x, y) || map.tunnelled(x, y),
+          this.blocked(x, y) ||
+          map.tabled(x, y) ||
+          tunnelled(this.tunnels, x, y),
         road: (x, y) => this.road(x, y),
       },
       world,
@@ -543,20 +551,19 @@ export class Fleet implements Ground {
   /** The same for what is heavy, which is down in the tunnel where others are above it. */
   readonly below: Ground = {
     blocked: (x, y) =>
-      this.map.tunnelled(x, y)
-        ? this.map.forDrivers.blocked(x, y) ||
-          this.occupied(this.vehicles, x, y, true)
+      tunnelled(this.tunnels, x, y)
+        ? this.streets.blocked(x, y) || this.occupied(this.vehicles, x, y, true)
         : // In front of the tunnel there is a wall only for those who walk.
           this.slips(x, y) ||
-          this.map.forDrivers.blocked(x, y) ||
+          this.streets.blocked(x, y) ||
           this.stands(this.vehicles, x, y),
-    road: (x, y) => this.road(x, y) || this.map.forDrivers.edge(1, x, y) < 4,
+    road: (x, y) => this.road(x, y) || this.streets.edge(1, x, y) < 4,
     shove: (at, next, size) => this.shove(at, next, size),
   }
 
   /** Is it in a tunnel? */
   sunk(v: Vehicle) {
-    return heavy(v) && this.map.tunnelled(v.x, v.y)
+    return heavy(v) && tunnelled(this.tunnels, v.x, v.y)
   }
 
   /** Vehicles stay off the ice, and ice skates stay on it. A sled goes anywhere. */
@@ -597,7 +604,7 @@ export class Fleet implements Ground {
         !this.lent.has(v) &&
         !this.carried(v) &&
         !this.beneath(v, x, y) &&
-        (heavy(v) === down || !this.map.tunnelled(x, y)),
+        (heavy(v) === down || !tunnelled(this.tunnels, x, y)),
     )
   }
 
@@ -1673,7 +1680,7 @@ export class Fleet implements Ground {
           !own.has(v) &&
           !hanging.has(v) &&
           !this.lent.has(v) &&
-          (heavy(v) || !this.map.tunnelled(v.x, v.y)) &&
+          (heavy(v) || !tunnelled(this.tunnels, v.x, v.y)) &&
           Math.abs(v.x - next.x) + Math.abs(v.y - next.y) < 400,
       ),
       // A helicopter or a boat on land stays where it is.
@@ -1691,7 +1698,7 @@ export class Fleet implements Ground {
           }),
       ),
       blocked = (x: number, y: number) =>
-        this.map.forDrivers.blocked(x, y) ||
+        this.streets.blocked(x, y) ||
         this.map.ice(x, y) ||
         !!this.others?.covers(x, y) ||
         still.some((v) => covers(v, v.size, x, y))
@@ -1749,7 +1756,7 @@ export class Fleet implements Ground {
       const all = [v, v.tows, v.load?.car].filter((one) => !!one),
         // Its own old place does not count as taken.
         ground: Ground = {
-          blocked: (x, y) => this.map.forDrivers.blocked(x, y),
+          blocked: (x, y) => this.streets.blocked(x, y),
           road: () => true,
         },
         way = trains.aside(all, seconds, (dx, dy) =>
@@ -1818,7 +1825,7 @@ export class Fleet implements Ground {
       others: Ground = {
         road: () => false,
         blocked: (x, y) =>
-          this.map.forDrivers.blocked(x, y) ||
+          this.streets.blocked(x, y) ||
           this.vehicles.some(
             (v) =>
               v !== truck &&
@@ -2202,7 +2209,7 @@ export class Fleet implements Ground {
   /** What shows of a vehicle that is going into a tunnel, for whoever is not in there. */
   private outside(v: Vehicle): [number, number] | null {
     if (this.down || !heavy(v)) return null
-    for (const t of this.map.tunnels) {
+    for (const t of this.tunnels) {
       const shows = t.outside(v.x, v.y, v.size.length)
       if (shows) return shows
     }
@@ -2250,8 +2257,7 @@ export class Fleet implements Ground {
   private parts(v: Vehicle): Part[] {
     // Nobody sees what is in the tunnel from above, and so its picture can wait.
     const sunk = this.sunk(v)
-    if (sunk && !this.down && !this.map.tunnels.some((t) => t.shows(v)))
-      return []
+    if (sunk && !this.down && !this.tunnels.some((t) => t.shows(v))) return []
     const pieces = this.pieces(v),
       up = sunk && this.down ? DOWN : 0,
       ready = pieces

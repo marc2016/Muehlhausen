@@ -187,6 +187,7 @@ import { PrintsView } from './map/printsview'
 import { Fallen, StreetSnow } from './map/streetsnow'
 import { type Shared, TextureStore } from './map/textures'
 import { type Departure, type Seat, Trains } from './map/trains'
+import { tunnelled } from './map/tunnel'
 import { TunnelView } from './map/tunnelview'
 import { Highway } from './vehicles/highway'
 import { Undergrowth } from './map/undergrowth'
@@ -966,8 +967,11 @@ export class MapScene extends Scene {
     )
     this.fleet = new Fleet(this, this.store, this.map, world)
     this.guide = new Guide(
-      Object.values(world.streets).flat(),
-      world.mainRoads,
+      [
+        ...Object.values(world.streets).flat(),
+        ...(world.tunnels ?? []).map(({ line }) => line),
+      ],
+      [...world.mainRoads, ...(world.threeLanes ?? [])],
       M,
     )
     this.fleet.warm(this.man.x, this.man.y)
@@ -2288,7 +2292,7 @@ export class MapScene extends Scene {
       ...post.out,
       ...this.traffic.pushing,
       ...fleet.sliding,
-    ].filter((v) => !heavy(v) || !this.map.tunnelled(v.x, v.y))
+    ].filter((v) => !heavy(v) || !tunnelled(this.map.tunnels, v.x, v.y))
   }
 
   /** Whoever greets a chimney sweep has luck for the rest of the day. */
@@ -3160,7 +3164,7 @@ export class MapScene extends Scene {
         driven.kind !== 'sled',
       feel = aid ? this.guide : undefined
     // The street leads whoever steers roughly along it.
-    if (aid && (x || y) && fleet.road(driven.x, driven.y))
+    if (aid && (x || y) && (fleet.down || fleet.road(driven.x, driven.y)))
       [x, y] = this.guide.along(driven.x, driven.y, x, y)
     if (driven.kind === 'sled' && held.brake)
       fleet.drive(0, 0, seconds, { gas: -1, turn: 0 })
