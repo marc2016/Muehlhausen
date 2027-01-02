@@ -723,6 +723,9 @@ function frogs(map: GameMap): Home[] {
         x: (u + hash(u, v, 95)) * 3 * M,
         y: (v + hash(u, v, 96)) * 3 * M,
       }
+      // Nearly all are far from any water, which is quick to tell.
+      const water = map.edge(0, home.x, home.y)
+      if (water <= 1 || water >= 14) continue
       if (new Frog(map, () => 0, home, 0).allowed(home.x, home.y))
         homes.push({
           ...home,
@@ -735,11 +738,12 @@ function frogs(map: GameMap): Home[] {
 /** How many families of deer there are, and how far they are apart, in units. */
 const FAMILIES = 2
 const APART = 300 * M
+/** So wide are the rings around the start in which places for them are looked for. */
+const RING = 100 * M
 
 /** Families of deer in the open beside woods, those nearest to the start first. */
 function families(map: GameMap, herds: Home[]): Home[] {
   const { buildings } = map.world,
-    places: Point[] = [],
     ring = (x: number, y: number, far: number) =>
       Array.from({ length: 8 }, (_, i) => ({
         x: x + Math.cos((i * Math.PI) / 4) * far * M,
@@ -765,18 +769,14 @@ function families(map: GameMap, herds: Home[]): Home[] {
       map.edge(0, x, y) > 10 &&
       map.edge(1, x, y) > 25 &&
       room(map, x, y, 10)
-  // What is quick to tell comes first; the rest is only asked about the nearest places.
-  let cover: string
+  // Small maps, as in the tests, have no woods.
+  if (!map.world.land?.includes('forest')) return []
+  // The places by their distance from the start, so that only the nearest are asked about.
+  const rings: Point[][] = []
   for (let v = 40; v < map.H - 40; v += 8)
     for (let u = map.left + 40; u < map.right - 40; u += 8) {
-      const x = u * M,
-        y = v * M
-      if (
-        (cover = map.cover(x, y)) &&
-        (cover === 'meadow' || cover === 'grass') &&
-        woods(x, y)
-      )
-        places.push({ x, y })
+      const place = { x: u * M, y: v * M }
+      ;(rings[Math.floor(fromStart(map, place) / RING)] ??= []).push(place)
     }
   const homes: Home[] = [],
     lonely = ({ x, y }: Point) =>
@@ -788,9 +788,19 @@ function families(map: GameMap, herds: Home[]): Home[] {
             Math.max(b.y - y / M, y / M - b.y - b.h, 0),
           ) > 40,
       ),
-    steps = new Map(places.map((place) => [place, fromStart(map, place)]))
-  places.sort((a, b) => steps.get(a)! - steps.get(b)!)
-  for (const place of places) {
+    /** The places of a ring at the edge of a wood, the nearest first. */
+    near = (ring: Point[]) => {
+      const places = ring.filter(({ x, y }) => {
+          const cover = map.cover(x, y)
+          return (cover === 'meadow' || cover === 'grass') && woods(x, y)
+        }),
+        steps = new Map(places.map((place) => [place, fromStart(map, place)]))
+      return places.sort((a, b) => steps.get(a)! - steps.get(b)!)
+    },
+    all = (function* () {
+      for (const ring of rings) if (ring) yield* near(ring)
+    })()
+  for (const place of all) {
     if (homes.length === FAMILIES) break
     if (
       homes.some((h) => Math.hypot(h.x - place.x, h.y - place.y) < APART) ||

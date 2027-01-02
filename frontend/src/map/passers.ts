@@ -115,8 +115,17 @@ export interface Corner {
 /** So near to a house, in metres, people are on the street. */
 const NEIGHBOURS = 35
 
+const nets = new WeakMap<GameMap, readonly Corner[]>()
+
+/** The net of the streets of a map. All who ask get the same one, so nobody may change it. */
+export function corners(map: GameMap): readonly Corner[] {
+  let net = nets.get(map)
+  if (!net) nets.set(map, (net = joined(map)))
+  return net
+}
+
 /** Joins the centre lines of the streets, and of `more`; lines that meet share a point. */
-export function corners(map: GameMap, more: Point[][] = []): Corner[] {
+export function joined(map: GameMap, more: Point[][] = []): Corner[] {
   const net = new Map<string, Corner>(),
     // The middles of the houses by squares of the map, as there are thousands of them.
     houses = new Map<string, [number, number][]>(),

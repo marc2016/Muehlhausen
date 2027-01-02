@@ -160,6 +160,102 @@ import { isMovable } from '../vehicles/wares'
 // One metre is eight units of two pixels. The ground is drawn in chunks when they come into view.
 /** Units per metre. */
 export const M = 8
+/** Half the width and the depth of what stops the player, in metres. */
+const SOLID: Record<string, [aside: number, deep: number]> = {
+  car: [1.9, 3.6],
+  table: [1.6, 1.2],
+  trampoline: [2, 1.6],
+  garden_shed: [2, 2],
+  woodpile: [1.8, 1],
+  laundry: [2.4, 0.5],
+  swing: [2.2, 0.8],
+  place_sign: [2.8, 0.5],
+  pool: [2.7, 2.6],
+  pool_square: [2.1, 6],
+  cabinet: [1.1, 0.6],
+  mine_cart: [1.2, 0.9],
+  pillar: [1.6, 1.4],
+  solar_panel: [3, 1.6],
+  communication_tower: [1.4, 1.2],
+  bins: [2, 0.6],
+  bin_shed: [2, 0.8],
+  bins_three: [1.5, 0.6],
+  bins_two: [1, 0.6],
+  pond: [2.2, 1.8],
+  garden_bench: [1.4, 0.6],
+  canopy_swing: [2, 1.2],
+  fire_bowl: [0.9, 0.7],
+  bench: [1.8, 0.6],
+  wooden_shelter: [2.8, 1],
+  village_board: [2.6, 0.5],
+  crates: [2, 1.2],
+  barrels: [2.6, 1],
+  barrel_table: [0.8, 0.7],
+  beer_table: [2.1, 1.6],
+  taverna_table: [2.1, 1.2],
+  taverna_parasol: [2.1, 1.2],
+  taverna_olive: [0.8, 0.8],
+  shop_board: [0.8, 0.6],
+  feed_silo: [1.4, 1.4],
+  calf_hutch: [1, 1.2],
+  water_tank: [1.2, 1],
+  milk_cans: [1, 0.6],
+  pallets: [1.4, 1],
+  kennel: [1.2, 1],
+  hen_house: [5.6, 1.6],
+  hen_perch: [2.6, 0.8],
+  hen_feeder: [0.6, 0.5],
+  hen_water: [0.6, 0.5],
+  trough: [1.8, 0.8],
+  hay_rack: [1.8, 1],
+  beacon: [0.6, 0.6],
+  pipes: [2, 1.2],
+  police_barrier: [2.2, 0.8],
+  digger: [2.6, 3],
+  loader: [3.6, 3],
+  police_along: [2.7, 2],
+  police_across: [1.2, 5],
+  sand_heap: [3.4, 1.6],
+  earth_heap: [2.7, 1.2],
+  site_office: [3.9, 1.6],
+  site_board: [7, 0.6],
+  shell_house: [7.8, 8],
+  scaffold_house: [8.6, 9],
+  foundation: [6.8, 7],
+  crane: [2.2, 1.8],
+  loo: [1.1, 1.2],
+  mixer: [1.4, 1],
+  bricks: [1.6, 1],
+  boat_hut: [4.4, 3],
+  lake_board: [3.2, 0.5],
+  slip_sign: [2.8, 0.5],
+  beach_chair: [1.2, 1],
+  station_sign: [3.2, 0.4],
+  luggage_cart: [1.6, 0.8],
+  fallen_tree: [5, 1.6],
+  fallen_tree_down: [0.9, 9],
+  pizza_table: [2, 1],
+}
+/** One walks through these. */
+const SOFT = new Set([
+  'reeds',
+  'bush',
+  'flowerbed',
+  'vegetables',
+  'hydrangea',
+  'spring',
+  'iris',
+  'butterbur',
+  'fern',
+  'planter',
+  'gnome',
+  'windmill',
+  'lantern',
+  'rose_arch',
+  'hammock',
+  'station_canopy',
+  'hen_gate',
+])
 /** Buildings are looked up by strips of the map of this width, in units. */
 const STRIP = 256
 /** All patterns of the ground repeat after so many pixels. */
@@ -616,6 +712,13 @@ const LARGE_GROUND = 200
 const isHouse = (b: Building) =>
   !b.look && b.form !== 'garage' && b.form !== 'halle' && !hasGate(b)
 
+/** A picture of the whole map, four bytes for each pixel. */
+export interface Flat {
+  w: number
+  h: number
+  data: Uint8ClampedArray<ArrayBuffer>
+}
+
 export class GameMap {
   readonly world: World
   /** The size in metres. */
@@ -642,6 +745,10 @@ export class GameMap {
   private readonly rows = new Map<number, Placed[]>()
   /** The same things by squares, see `covers`. */
   private readonly cells = new Map<number, Placed[]>()
+  /** The picture for the mini map and the map of the village, once a helper has drawn it. */
+  sheet?: { season: SeasonName; canvas: HTMLCanvasElement }
+  /** A helper draws it, so nobody here has to, see `Painter.survey`. */
+  surveying = false
   private readonly changing: Placed[] = []
   /** So far below the view a building may stand and still reach into it, in units. */
   private deepest = 400
@@ -787,14 +894,13 @@ export class GameMap {
       for (let j = Math.floor(y); j < y + h; j++)
         for (let i = Math.floor(x); i < x + w; i++) solids.add(j * this.W + i)
     }
-    const garages = world.buildings.filter((b) => b.form === 'garage')
+    const garages = world.buildings.filter((b) => b.form === 'garage'),
+      rows = new Map<number, Building[]>()
+    for (const b of garages) rows.set(b.y, [...(rows.get(b.y) ?? []), b])
     for (const b of garages)
-      b.rear = garages.some(
-        (front) =>
-          front.y === b.y + b.h &&
-          front.x <= b.x &&
-          front.x + front.w >= b.x + b.w,
-      )
+      b.rear = !!rows
+        .get(b.y + b.h)
+        ?.some((front) => front.x <= b.x && front.x + front.w >= b.x + b.w)
     world.buildings.forEach((b, i) => {
       block(b.x, b.y, b.w, b.h)
       this.deepest = Math.max(this.deepest, b.h * M + 60)
@@ -813,81 +919,7 @@ export class GameMap {
       if (isMovable(t[0])) continue
       const [a, b] = (YARD[t[0]]?.solid ??
         (isTurned(t) ? [0.6, LENGTH] : undefined) ??
-        {
-          car: [1.9, 3.6],
-          table: [1.6, 1.2],
-          trampoline: [2, 1.6],
-          garden_shed: [2, 2],
-          woodpile: [1.8, 1],
-          laundry: [2.4, 0.5],
-          swing: [2.2, 0.8],
-          place_sign: [2.8, 0.5],
-          pool: [2.7, 2.6],
-          pool_square: [2.1, 6],
-          cabinet: [1.1, 0.6],
-          mine_cart: [1.2, 0.9],
-          pillar: [1.6, 1.4],
-          solar_panel: [3, 1.6],
-          communication_tower: [1.4, 1.2],
-          bins: [2, 0.6],
-          bin_shed: [2, 0.8],
-          bins_three: [1.5, 0.6],
-          bins_two: [1, 0.6],
-          pond: [2.2, 1.8],
-          garden_bench: [1.4, 0.6],
-          canopy_swing: [2, 1.2],
-          fire_bowl: [0.9, 0.7],
-          bench: [1.8, 0.6],
-          wooden_shelter: [2.8, 1],
-          village_board: [2.6, 0.5],
-          crates: [2, 1.2],
-          barrels: [2.6, 1],
-          barrel_table: [0.8, 0.7],
-          beer_table: [2.1, 1.6],
-          taverna_table: [2.1, 1.2],
-          taverna_parasol: [2.1, 1.2],
-          taverna_olive: [0.8, 0.8],
-          shop_board: [0.8, 0.6],
-          feed_silo: [1.4, 1.4],
-          calf_hutch: [1, 1.2],
-          water_tank: [1.2, 1],
-          milk_cans: [1, 0.6],
-          pallets: [1.4, 1],
-          kennel: [1.2, 1],
-          hen_house: [5.6, 1.6],
-          hen_perch: [2.6, 0.8],
-          hen_feeder: [0.6, 0.5],
-          hen_water: [0.6, 0.5],
-          trough: [1.8, 0.8],
-          hay_rack: [1.8, 1],
-          beacon: [0.6, 0.6],
-          pipes: [2, 1.2],
-          police_barrier: [2.2, 0.8],
-          digger: [2.6, 3],
-          loader: [3.6, 3],
-          police_along: [2.7, 2],
-          police_across: [1.2, 5],
-          sand_heap: [3.4, 1.6],
-          earth_heap: [2.7, 1.2],
-          site_office: [3.9, 1.6],
-          site_board: [7, 0.6],
-          shell_house: [7.8, 8],
-          scaffold_house: [8.6, 9],
-          foundation: [6.8, 7],
-          crane: [2.2, 1.8],
-          loo: [1.1, 1.2],
-          mixer: [1.4, 1],
-          bricks: [1.6, 1],
-          boat_hut: [4.4, 3],
-          lake_board: [3.2, 0.5],
-          slip_sign: [2.8, 0.5],
-          beach_chair: [1.2, 1],
-          station_sign: [3.2, 0.4],
-          luggage_cart: [1.6, 0.8],
-          fallen_tree: [5, 1.6],
-          fallen_tree_down: [0.9, 9],
-          pizza_table: [2, 1],
-        }[t[0]]) || [0.3, 0.6]
+        SOLID[t[0]]) || [0.3, 0.6]
       if (t[0] === 'spring') {
         // The ledge beside the pool and the posts of the board
         block(t[1] + 1, t[2] - 3.8, 3.2, 1)
@@ -901,28 +933,7 @@ export class GameMap {
         block(t[1] - a, t[2] - b, a * 2, b, summer)
         if (less)
           block(t[1] - less[0], t[2] - less[1], less[0] * 2, less[1], winter)
-      } else if (
-        ![
-          'reeds',
-          'bush',
-          'flowerbed',
-          'vegetables',
-          'hydrangea',
-          'spring',
-          'iris',
-          'butterbur',
-          'fern',
-          'planter',
-          'gnome',
-          'windmill',
-          'lantern',
-          'rose_arch',
-          'hammock',
-          'station_canopy',
-          'hen_gate',
-        ].includes(t[0])
-      )
-        block(t[1] - a, t[2] - b, a * 2, b)
+      } else if (!SOFT.has(t[0])) block(t[1] - a, t[2] - b, a * 2, b)
       // Who sits on a turned bench is in front of it.
       const foot = t[2] - (isTurned(t) ? LENGTH : 0)
       add({ t, base: foot * M }, foot)
@@ -2493,11 +2504,10 @@ export class GameMap {
     }
   }
   /** The whole map in plain colours, a pixel for every second metre. */
-  overview(): Canvas {
+  plain(): Flat {
     const w = this.W / 2,
       h = this.H / 2,
-      [c, g] = raw(w, h),
-      id = g.createImageData(w, h),
+      data = new Uint8ClampedArray(w * h * 4),
       { g: green, path } = SEASONS[this.season],
       winter = this.season === 'winter',
       plain: Record<string, string> = {
@@ -2520,8 +2530,7 @@ export class GameMap {
       } = this.images,
       street = [103, 101, 109],
       earth = rgb(path[0]),
-      blue = [63, 143, 196],
-      { data } = id
+      blue = [63, 143, 196]
     // Millions of pixels, so nothing is put into lists here.
     for (let y = 0, o = 0; y < h; y++)
       for (let x = 0; x < w; x++, o += 4) {
@@ -2538,7 +2547,12 @@ export class GameMap {
         data[o + 2] = k[2]
         data[o + 3] = 255
       }
-    g.putImageData(id, 0, 0)
+    return { w, h, data }
+  }
+  /** The same as a picture, with what spans the streets and the rails. */
+  overview({ w, h, data } = this.plain()): Canvas {
+    const [c, g] = raw(w, h)
+    g.putImageData(new ImageData(data, w, h), 0, 0)
     g.strokeStyle = '#67656d'
     g.lineWidth = 6
     for (const line of (this.world.viaducts ?? []).flat()) {

@@ -230,7 +230,7 @@ export class Traffic {
   constructor(
     map: GameMap,
     fleet: Fleet,
-    net: Corner[],
+    net: readonly Corner[],
     alight: Alight,
     random: () => number = Math.random,
     helpers?: Helpers,

@@ -2,7 +2,7 @@ import { rgb, SEASONS } from './art'
 import type { Ride } from '../navigation/filter'
 import { badge, BADGE, type Place } from '../navigation/places'
 import { stack } from '../online/names'
-import { CROPS, fallow, type GameMap, M, slope } from './map'
+import { CROPS, fallow, type Flat, type GameMap, M, slope } from './map'
 
 /** Metres for one pixel of the overview. */
 export const SCALE = 2
@@ -51,7 +51,7 @@ export interface Shows {
 }
 
 /** The whole village from above, four bytes for each pixel. */
-export function overview(map: GameMap) {
+export function overview(map: GameMap): Flat {
   const { world, season } = map,
     { g, path } = SEASONS[season],
     snow = season === 'winter',
@@ -159,13 +159,23 @@ export function overview(map: GameMap) {
   return { w, h, data }
 }
 
-/** The whole village as a picture. */
-export function picture(map: GameMap): HTMLCanvasElement {
-  const { w, h, data } = overview(map),
-    canvas = document.createElement('canvas')
+/** Such an overview as a picture. */
+export function sheetOf({ w, h, data }: Flat): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
   canvas.getContext('2d')!.putImageData(new ImageData(data, w, h), 0, 0)
+  return canvas
+}
+
+/** The whole village as a picture of one's own; drawn here only if no helper has done it. */
+export function picture(map: GameMap): HTMLCanvasElement {
+  const { sheet, season } = map
+  if (sheet?.season !== season) return sheetOf(overview(map))
+  const canvas = document.createElement('canvas')
+  canvas.width = sheet.canvas.width
+  canvas.height = sheet.canvas.height
+  canvas.getContext('2d')!.drawImage(sheet.canvas, 0, 0)
   return canvas
 }
 
@@ -387,9 +397,13 @@ export class MiniMap {
   show(map: GameMap, x: number, y: number, shows: Shows) {
     const { canvas } = this
     if (this.drawn !== map.season) {
-      this.whole = picture(map)
-      this.drawn = map.season
-      this.seen = ''
+      const { sheet, season } = map,
+        ready = sheet?.season === season
+      if (ready || !map.surveying) {
+        this.whole = ready ? sheet.canvas : picture(map)
+        this.drawn = season
+        this.seen = ''
+      } else if (!this.drawn) return
     }
     // One pixel of the overview for each pixel of the page.
     const { whole } = this,
