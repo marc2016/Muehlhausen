@@ -949,6 +949,8 @@ export class MapScene extends Scene {
     })
     this.campsKnown = ''
     this.store = new TextureStore(this.textures)
+    // Whoever left the game on a seat still sits there, and the picture asks what kind it is.
+    this.playground = new Playground(this.map.playing)
     this.figure = this.show(this.picture(own.look, this.man), 0, 0)
     this.showBridges()
     this.current = this.add.graphics().setDepth(-0.5)
@@ -1252,7 +1254,6 @@ export class MapScene extends Scene {
     this.leashes = this.add.graphics()
     this.lines = this.add.graphics().setDepth(1.55e6)
     this.hangCables()
-    this.playground = new Playground(this.map.playing)
     this.grounds = groundsOf(
       // The playgrounds of the school and the kindergarten belong to their children.
       this.map.playing.filter(
