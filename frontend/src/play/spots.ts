@@ -37,6 +37,8 @@ export function besideStreets(
   near: number,
   wide: number,
   suits: (spot: Spot) => boolean,
+  /** In the town of Unna instead of the villages. */
+  town = false,
 ): (n: number) => Spot | undefined {
   const parts: { ax: number; ay: number; bx: number; by: number }[] = [],
     ends: number[] = []
@@ -46,7 +48,7 @@ export function besideStreets(
       for (let i = 1; i < line.length; i++) {
         const [ax, ay] = line[i - 1],
           [bx, by] = line[i]
-        if (Math.min(ax, bx) < UNNA) continue
+        if (Math.min(ax, bx) < UNNA !== town) continue
         parts.push({ ax, ay, bx, by })
         ends.push((length += Math.hypot(bx - ax, by - ay)))
       }
@@ -102,13 +104,24 @@ export interface Door extends Spot {
   street: string
 }
 
-/** The doors of all homes at a street with a name. */
-export function homes(map: GameMap): Door[] {
+/** The doors of all homes of the villages at a street with a name. */
+export const homes = (map: GameMap): Door[] =>
+  doorsWhere(map, ({ x }) => x >= UNNA)
+
+/** The same in the town of Unna, up to so many units from a place. */
+export const townHomes = (map: GameMap, from: Spot, most: number): Door[] =>
+  doorsWhere(
+    map,
+    ({ x, y }) =>
+      x < UNNA && Math.hypot(x * M - from.x, y * M - from.y) < most + 40 * M,
+  )
+
+function doorsWhere(map: GameMap, suits: (house: Spot) => boolean): Door[] {
   const doors: Door[] = []
   for (const b of map.world.buildings) {
     if (
       b.form !== 'haus' ||
-      b.x < UNNA ||
+      !suits(b) ||
       b.pizzeria ||
       map.world.places.some(
         (p) => p.x >= b.x && p.x <= b.x + b.w && Math.abs(p.y - b.y - b.h) <= 1,

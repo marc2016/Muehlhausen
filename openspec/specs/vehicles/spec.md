@@ -613,3 +613,12 @@ Whoever sits in a vehicle with windows SHALL be seen behind the glass as the fig
 
 - **WHEN** a player drives a car in the dark
 - **THEN** the character behind the glass is lit
+
+### Requirement: Emergency vehicles stand at their stations in Unna
+
+A police car and a police bus SHALL stand at the police station of Unna, and two ambulances and an emergency doctor's car in front of the ambulance station. They SHALL leave the streets free.
+
+#### Scenario: Visit the ambulance station
+
+- **WHEN** a player comes to the ambulance station
+- **THEN** two ambulances and the doctor's car stand in front of its gates and can be driven away
