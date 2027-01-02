@@ -6,6 +6,7 @@ import { Album } from './album'
 import { type Canvas, hash, type Look, mk, shadow } from '../map/art'
 import type { Car } from '../map/creatures'
 import type { Lamp } from '../map/darkness'
+import type { Gates } from '../map/gates'
 import { type GameMap, M, type World } from '../map/map'
 import type { Part as Moved } from '../map/trains'
 import { fits, type Obstacles, type Walker } from '../map/player'
@@ -401,10 +402,15 @@ export class Fleet implements Ground {
   private readonly berths: Map<Vehicle, Berthed>
   /** Is there no snow at a place on a street? Without it all streets are clear. */
   cleared?: (x: number, y: number) => boolean
+  /** The gates of the level crossings, which stop vehicles while they are closed. */
+  gates?: Pick<Gates, 'stops'>
+  readonly bars: NonNullable<Ground['bars']> = (from, to) =>
+    !!this.gates?.stops(from, to)
   /** What sleds slide on. */
   private readonly slopes: Slopes = {
     blocked: (x, y) => this.blocked(x, y),
     road: (x, y) => this.road(x, y),
+    bars: this.bars,
     height: (x, y) => this.map.height(x, y),
     ice: (x, y) => this.map.ice(x, y),
     bare: (x, y) =>
@@ -559,6 +565,7 @@ export class Fleet implements Ground {
         this.slips(x, y) || this.shut(near(x, y), x, y, false, stands),
       road: (x, y) => this.road(x, y),
       shove: (at, next, size) => this.shove(at, next, size),
+      bars: this.bars,
     }
   }
 
@@ -617,6 +624,7 @@ export class Fleet implements Ground {
           this.crowded(this.vehicles, x, y, stands),
     road: (x, y) => this.road(x, y) || this.streets.edge(1, x, y) < 4,
     shove: (at, next, size) => this.shove(at, next, size),
+    bars: this.bars,
   }
 
   /** Is it in a tunnel? */
@@ -1784,6 +1792,15 @@ export class Fleet implements Ground {
       blocked,
     )
     if (!found) return 0
+    // Nor is anything pushed through a closed gate.
+    for (const [{ parts }, spots] of found.moves)
+      if (
+        this.bars(
+          parts,
+          parts.map(({ size }, i) => ({ at: spots[i], size })),
+        )
+      )
+        return 0
     for (const [body, spots] of found.moves)
       groups.get(body)!.forEach((v, i) => {
         Object.assign(v, spots[i], { speed: 0 })

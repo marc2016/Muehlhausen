@@ -1097,6 +1097,7 @@ export class MapScene extends Scene {
       return hour < 5 || hour > 22 ? 0.35 : hour < 6 || hour > 20 ? 0.65 : 1
     })
     this.gates = new Gates(this.map)
+    this.fleet.gates = this.gates
     this.fireGate = new FireGate(this.map)
     this.traffic = new Traffic(
       this.map,
