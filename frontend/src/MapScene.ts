@@ -200,6 +200,7 @@ import { Ground, groundAt, Prints } from './map/prints'
 import { PrintsView } from './map/printsview'
 import { Fallen, StreetSnow } from './map/streetsnow'
 import { type Shared, TextureStore } from './map/textures'
+import { Platforms } from './map/platforms'
 import { StationLife } from './map/stationLife'
 import { type Departure, type Seat, Trains } from './map/trains'
 import { tunnelled } from './map/tunnel'
@@ -421,6 +422,7 @@ export class MapScene extends Scene {
   private store!: TextureStore
   private fleet!: Fleet
   private trains!: Trains
+  private platforms!: Platforms
   private stationLife!: StationLife
   private highway!: Highway
   /** Who drives above the player and is seen through. */
@@ -1083,6 +1085,7 @@ export class MapScene extends Scene {
       harvest: this.harvest,
     })
     this.trains = new Trains(this.map)
+    this.platforms = new Platforms(this.map, this.trains, this.life)
     this.stationLife = new StationLife(
       this.map,
       this.trains,
@@ -1863,9 +1866,11 @@ export class MapScene extends Scene {
       if (gear?.on && heldOf(gear.held) === 'whistle') this.halt({ x, y })
     }
     this.buses.update(seconds, this.view)
+    this.platforms.update(seconds, this.view)
     life.visitors = [
       ...this.post.couriers,
       ...this.buses.waiting,
+      ...this.platforms.waiting,
       ...this.neighbours(),
       ...this.garbage.people,
       ...this.celebrants(seconds),

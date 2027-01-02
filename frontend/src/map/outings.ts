@@ -12,6 +12,8 @@ export interface Place {
   /** The door there, if it is a house, and the way from it to the side of the street. */
   door?: Spot
   path?: Spot[]
+  /** Instead of a door there is a platform. */
+  platform?: boolean
 }
 
 /** Where somebody goes, and for how many seconds. */
@@ -30,6 +32,8 @@ export interface Outing {
   back?: boolean
   /** The last stop is where they work, not their home. */
   away?: boolean
+  /** They take the train, or have come with it. */
+  rail?: boolean
 }
 
 /** So far from its street a house may be. */
