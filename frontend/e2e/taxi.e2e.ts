@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 
-import { listen, start } from './game'
+import { listen, start, startAt } from './game'
 
 /** On the pavement beside the taxi in the Heerener Straße, in units. */
 const BESIDE = { x: 6988, y: 5888 }
@@ -13,6 +13,7 @@ const shot = (page: Page, name: string) =>
 test('a taxi takes the player to a place on the map', async ({ page }) => {
   test.setTimeout(240_000)
   const errors = listen(page)
+  await startAt(page, '2027-01-02T12:00:00Z')
   await page.addInitScript((place) => {
     localStorage.setItem(
       'muehlhausen.game',
