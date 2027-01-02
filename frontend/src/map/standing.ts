@@ -58,6 +58,15 @@ export function standing(
           base: p.y,
         })
       }
+  // Railway bridges are pictures of their own in the game; one that stands still holds them.
+  if (still)
+    for (const d of map.decksIn(
+      ox - REACH,
+      oy - REACH,
+      span + REACH * 2,
+      span + REACH * 2,
+    ))
+      list.push({ ...d, c: reduce(d.c, coarse) })
   list.sort((a, b) => a.base - b.base)
   for (const { c: picture, x, y } of list)
     // On the same pixels as a picture that stands there by itself.

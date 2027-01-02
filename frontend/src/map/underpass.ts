@@ -12,6 +12,8 @@ export interface Underpass {
   box: [x0: number, y0: number, x1: number, y1: number]
   steps: Steps[]
   name: string
+  /** Open in the north too: a way below the tracks and not one to platforms. */
+  through?: boolean
 }
 /** How thick the walls at the sides are, and how high the one in the north looks, in units. */
 const SIDE = 10
@@ -20,13 +22,12 @@ const HIGH = 16
 export const LIFTED = 0.12
 
 /** Lines that nobody gets past, as [ax, ay, bx, by] in units. */
-export function wallsOf({ box, steps }: Underpass) {
+export function wallsOf({ box, steps, through }: Underpass) {
   const [x0, y0, x1, y1] = box.map((n) => n * M),
-    [left, right, top] = [x0 + SIDE - 2, x1 - SIDE + 2, y0 + HIGH + 2],
-    out: [number, number, number, number][] = [
-      [left, top, left, y1],
-      [left, top, right, top],
-    ]
+    [left, right] = [x0 + SIDE - 2, x1 - SIDE + 2],
+    top = through ? y0 : y0 + HIGH + 2,
+    out: [number, number, number, number][] = [[left, top, left, y1]]
+  if (!through) out.push([left, top, right, top])
   let from = top
   for (const [x, a, b, fall = 0] of [...steps].sort((p, q) => p[1] - q[1])) {
     if (a * M > from) out.push([right, from, right, a * M])
@@ -39,18 +40,24 @@ export function wallsOf({ box, steps }: Underpass) {
 }
 
 /** Is someone in the tunnel, or on the way into it? */
-export const isBelow = ({ box }: Underpass, x: number, y: number) =>
-  x > box[0] * M && x < box[2] * M && y > box[1] * M && y < box[3] * M + 6
+export const isBelow = ({ box, through }: Underpass, x: number, y: number) =>
+  x > box[0] * M &&
+  x < box[2] * M &&
+  y > box[1] * M - (through ? 6 : 0) &&
+  y < box[3] * M + 6
 
 /** From lamp to lamp along the western wall, in units. */
-const lampRows = (high: number) => {
+const lampRows = (high: number, through = false) => {
   const out: number[] = []
-  for (let y = HIGH + 14; y < high - 10; y += 34) out.push(y)
+  for (let y = through ? 14 : HIGH + 14; y < high - 10; y += 34) out.push(y)
   return out
 }
 /** Where the lamps shine at night, in units. */
-export const lampsOf = ({ box: [x0, y0, , y1] }: Underpass) =>
-  lampRows((y1 - y0) * M).map((y) => ({ x: x0 * M + 30, y: y0 * M + y + 5 }))
+export const lampsOf = ({ box: [x0, y0, , y1], through }: Underpass) =>
+  lampRows((y1 - y0) * M, through).map((y) => ({
+    x: x0 * M + 30,
+    y: y0 * M + y + 5,
+  }))
 
 const TILES = ['#d9d5c6', '#cdc8b8', '#c2bdac'],
   FLOOR = ['#a9a59b', '#9f9b91', '#b2aea4'],
@@ -59,8 +66,14 @@ const TILES = ['#d9d5c6', '#cdc8b8', '#c2bdac'],
   BAND = '#3c6e8f',
   LAMP = '#fff3c4'
 
+const floor = (x: number, y: number) => {
+  if ((x * 2) % 24 === 0 || (y * 2) % 24 === 0) return JOINT
+  const n = hash(x * 2, y * 2, 72)
+  return FLOOR[n < 0.12 ? 1 : n > 0.9 ? 2 : 0]
+}
+
 /** What one sees as soon as the lid is off: tiles, lamps and the floor. */
-export function inside({ box, steps }: Underpass): Canvas {
+export function inside({ box, steps, through }: Underpass): Canvas {
   const [x0, y0, x1, y1] = box.map((n) => n * M),
     [w, h] = [x1 - x0, y1 - y0],
     [c, g] = mk(w, h),
@@ -71,6 +84,13 @@ export function inside({ box, steps }: Underpass): Canvas {
       let k
       const wall = x < SIDE || (x >= w - SIDE && !open(y))
       if (wall) k = x < 1 || x >= w - 1 ? '#2f2c2a' : TOP
+      else if (through && (x < SIDE + 3 || x >= w - SIDE - 3))
+        // Tiles along the foot of both walls, with the band of the station's tunnel
+        k =
+          Math.abs(x - w / 2) > w / 2 - SIDE - 1
+            ? BAND
+            : TILES[(y * 2) % 8 === 0 ? 2 : 0]
+      else if (through) k = floor(x, y)
       else if (y < 3) k = TOP
       else if (y < HIGH)
         k =
@@ -79,15 +99,11 @@ export function inside({ box, steps }: Underpass): Canvas {
             : (y * 2) % 8 === 0 || (x * 2) % 12 === 0
               ? TILES[2]
               : TILES[hash(x >> 2, y >> 2, 71) < 0.3 ? 1 : 0]
-      else if ((x * 2) % 24 === 0 || (y * 2) % 24 === 0) k = JOINT
-      else {
-        const n = hash(x * 2, y * 2, 72)
-        k = FLOOR[n < 0.12 ? 1 : n > 0.9 ? 2 : 0]
-      }
+      else k = floor(x, y)
       R(g, x, y, 0.5, 0.5, k)
     }
   // Lamps along the western wall, each with its light on the floor
-  for (const y of lampRows(h)) {
+  for (const y of lampRows(h, through)) {
     for (let r = 20; r > 0; r -= 4) {
       g.fillStyle = 'rgba(255,240,180,.06)'
       g.beginPath()
