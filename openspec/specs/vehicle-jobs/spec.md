@@ -68,13 +68,16 @@ The driver of a police car SHALL be offered to bring home a dog that ran away, t
 - **THEN** it follows them, rides along in the car, and the game leads to the door of its home
 
 ### Requirement: Jobs on the fields
+
 Whoever drives a tractor or a harvester SHALL be offered jobs that suit it: ploughing, sowing, mowing and fetching bales with a tractor, reaping with a harvester. Without the right machine the player SHALL first be led to one. The job SHALL tell how much is done.
 
 #### Scenario: Plough a field
+
 - **WHEN** a player takes on the job to plough without a plough
 - **THEN** they are led to a plough, then to a field, and the job is done once enough is ploughed
 
 #### Scenario: Nothing to reap
+
 - **WHEN** no ripe crop stands within reach
 - **THEN** no job to reap is offered
 
@@ -102,6 +105,7 @@ The driver of a van SHALL be offered to mend a fence, a street lamp, a roof or a
 Something for the fire brigade, the police and the craftspeople SHALL happen in the village also when nobody drives their vehicles. Whoever gets into such a vehicle SHALL be offered this place first, unless somebody was called already.
 
 #### Scenario: Drive to the fire oneself
+
 - **WHEN** a bin burns in the village and the player gets into a fire engine
 - **THEN** the button offers this fire as a job
 
