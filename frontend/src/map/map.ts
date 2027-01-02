@@ -3007,7 +3007,7 @@ export class GameMap {
   }
 
   /** A tunnel to platforms: the lid with the tracks on it, what is below it, and its steps. */
-  private underpass(tunnel: Underpass): Item[] {
+  private underpass(tunnel: Underpass, still = false): Item[] {
     const [x0, y0, x1, y1] = tunnel.box.map((n) => n * M),
       [w, h] = [x1 - x0, y1 - y0],
       // A wall with the name on it, and below it the dark way in
@@ -3044,10 +3044,21 @@ export class GameMap {
       R(g, i, top - 0.5, 0.5, 0.5, '#2f2c2a')
       R(g, i, top + down, 0.5, 0.5, '#2f2c2a')
     }
+    // Open in the north: only the coping of its far mouth is seen from here.
+    if (tunnel.through)
+      for (let i = 0; i < w; i += 0.5) {
+        for (let m = 0; m < 5; m += 0.5)
+          R(g, i, m, 0.5, 0.5, concrete(x0 + i, m, 5))
+        R(g, i, 0, 0.5, 1.5, this.season === 'winter' ? '#ffffff' : '#d3d2cb')
+        R(g, i, 5, 0.5, 0.5, '#2f2c2a')
+      }
     nameplate(g, w / 2, top + 3, tunnel.name)
     return [
       { id: tunnel, c, x: x0, y: y0, base: 1e6 },
-      { id: {}, c: inside(tunnel), x: x0, y: y0, base: -0.25 },
+      // Nobody looks below the lid of a picture that stands still.
+      ...(still
+        ? []
+        : [{ id: {}, c: inside(tunnel), x: x0, y: y0, base: -0.25 }]),
       ...tunnel.steps.map((s) => ({
         id: {},
         c: stairs(tunnel, s),
@@ -3061,18 +3072,41 @@ export class GameMap {
   /* The railway bridge, drawn above cars and people */
   bridge(near: number, reach: number) {
     const out: Item[] = []
-    for (const [n, span] of this.world.railBridges.entries()) {
-      const [a, b, north, south] = span
+    for (const [n, [a, b]] of this.world.railBridges.entries()) {
       if (this.decks.has(n) || near < a * M - reach || near > b * M + reach)
         continue
       this.decks.add(n)
+      out.push(...this.deck(n))
+    }
+    return out
+  }
+
+  /** The bridges and tunnels that reach into a box, in units, for a picture that stands still. */
+  decksIn(x: number, y: number, w: number, h: number) {
+    return this.world.railBridges.flatMap(([a, b], n) =>
+      a * M > x + w || b * M + 12 < x
+        ? []
+        : this.deck(n, true).filter((d) => d.y < y + h && d.y + d.c.h > y),
+    )
+  }
+
+  private readonly spans = new Map<string, Item[]>()
+
+  /** The pictures of one railway bridge: its deck, or the lid of a tunnel and what is below it. */
+  private deck(n: number, still = false): Item[] {
+    const kept = this.spans.get(`${n},${still}`)
+    if (kept) return kept
+    const out: Item[] = []
+    this.spans.set(`${n},${still}`, out)
+    {
+      const [a, b, north, south] = this.world.railBridges[n]
       const tunnel = (this.world.underpasses ?? []).find(
         ({ box }) =>
           box[0] < b && box[2] > a && box[1] < south! && box[3] > north!,
       )
       if (tunnel) {
-        out.push(...this.underpass(tunnel))
-        continue
+        out.push(...this.underpass(tunnel, still))
+        return out
       }
       const lines = north === undefined ? this.through : this.world.rails,
         x0 = a * M,

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { GameMap, M, type World } from './map'
 import { fits } from './player'
+import { isBelow, wallsOf } from './underpass'
 import { grey, png } from './png'
 
 const world = JSON.parse(
@@ -58,4 +59,30 @@ test('railings close the platforms towards the square and the street', () => {
   const places = reached(false)
   expect(places.length).toBeGreaterThan(1000)
   for (const platform of [-1, -2]) expect(on(places, platform)).toEqual([])
+})
+
+test('the tunnel at the shopping centre leads below the tracks from end to end', () => {
+  const subway = world.underpasses!.find((t) => t.through)!,
+    [a, b, c, d] = subway.box,
+    x = (a + c) / 2
+  // It lies in the span of a railway bridge, which draws its lid.
+  expect(
+    world.railBridges.some(
+      ([w, e, n, s]) => w < c && e > a && n! < d && s! > b,
+    ),
+  ).toBe(true)
+  for (let y = d + 4; y > b - 4; y -= 0.25)
+    expect(fits(map, x * M, y * M), `${x}, ${y}`).toBe(true)
+  // Nobody leaves it sideways, and no wall closes its northern end.
+  const walls = wallsOf(subway)
+  expect(walls.every(([p, , q]) => p === q)).toBe(true)
+  expect(isBelow(subway, x * M, (b - 0.5) * M)).toBe(true)
+  expect(isBelow(subway, x * M, (b - 2) * M)).toBe(false)
+  expect(isBelow(tunnel, -2310 * M, (tunnel.box[1] - 0.5) * M)).toBe(false)
+})
+
+test('a picture that stands still holds the railway bridges', () => {
+  const [a, , , d] = world.underpasses!.find((t) => t.through)!.box
+  expect(map.decksIn(a * M, (d - 10) * M, 40, 40).length).toBeGreaterThan(0)
+  expect(map.decksIn(100 * M, 100 * M, 40, 40)).toEqual([])
 })

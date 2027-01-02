@@ -2657,6 +2657,11 @@ def underpass():
     return json.loads((HERE / "source" / "station_unna.json").read_text())["underpass"]
 
 
+def subway():
+    """The tunnel for pedestrians below the tracks north of the shopping centre of Unna."""
+    return json.loads((HERE / "source" / "station_unna.json").read_text())["subway"]
+
+
 def open_station(plan, tracks, edges, slabs, buildings, barriers, places, things):
     """Put a station on the finished map, so that nothing else in the village moves."""
     built = platforms(plan, tracks)
@@ -3024,7 +3029,7 @@ def assemble(home, beyond, downtown):
     world["shuttle"], switches = shuttle(*world["rails"][:2])
     world["rails"] += switches
     gravel(whole["land"])
-    world["underpasses"] = [underpass()]
+    world["underpasses"] = [underpass(), subway()]
     oldtown.pave(whole["land"], LAND, town.BEFORE)
     bus_station.build(world)
     bus_station.pave(whole["land"], LAND, town.BEFORE)
