@@ -30,6 +30,7 @@ import {
   cowHall,
   inByre,
 } from './byre'
+import { ageOf, wornFlat, wornWall, WEAR } from './wear'
 import { inShed, machineShed, SHED_LIGHTS, shedFloor } from './machineshed'
 import { painted, schoolHouse, schoolLights } from '../school/front'
 import { kitaHouse, kitaLights, track } from './kindergarten'
@@ -1785,6 +1786,11 @@ export class GameMap {
       const v = this.world.land[pixelOf(this.images.land, i, j)]
       return STRAIGHT.has(v) ? hard : v
     }
+    const weeds = list(
+      bare || this.season === 'herbst'
+        ? ['#5f6b2a', '#8a8434', '#b09a44', '#ffd24a']
+        : ['#4c6b2a', '#5f8f2f', '#86b043', '#ffd24a'],
+    )
     const gutter = list(win ? ['#a7b3c5', '#8f9cb0'] : ['#8f8b86', '#75716d']),
       stem =
         this.season === 'fruehling'
@@ -1955,6 +1961,38 @@ export class GameMap {
                   : h < 0.1
                     ? sl[0]
                     : kerb[0]
+        }
+        // Weeds in the joint between the street and its kerb, in blotches
+        if (WEAR.much && !win && r > -3.5 && r < 4 && coarse === 1) {
+          const b = Math.floor(Y / 7),
+            dX = (Fr[I + 1] - Fr[I]) / cell / 2,
+            dY = (Fr[I + NX] - Fr[I]) / cell / 2
+          for (let m = 0; m < 2; m++)
+            for (let n = 0; n < 2; n++) {
+              const a = Math.floor(X / 7) + n,
+                u = hash(a, b + m, 951)
+              if (u > 0.55 * WEAR.much) continue
+              const foot = (b + m) * 7 + ((hash(a, b + m, 952) * 5) | 0),
+                mid = a * 7 + ((hash(a, b + m, 953) * 5) | 0),
+                dx = X - mid,
+                up = foot - Y,
+                at0 = r - dx * dX + up * dY
+              if (at0 < -0.9 || at0 > 0.9) continue
+              if (noise(mid, foot, 46, 954) + u * 0.2 < 0.62) continue
+              const blade = Math.abs(dx),
+                tall =
+                  4 +
+                  hash(a, b + m, 957) * 6 -
+                  blade * 1.2 -
+                  hash(mid + dx, foot, 955) * 3
+              if (up < 0 || up > tall || blade > 4) continue
+              if (up > 1 && (dx + up) % 2 && blade > 1) continue
+              const gold = !bare && this.season !== 'herbst' && u < 0.07
+              k =
+                gold && up > 4 && blade < 2
+                  ? weeds[3]
+                  : weeds[up < 2 ? 0 : hash(X, Y, 956) < 0.5 ? 1 : 2]
+            }
         }
         if (!k)
           for (const island of islands) {
@@ -3430,7 +3468,7 @@ export class GameMap {
           mat,
         }
       if (b.form === 'garage' || b.form === 'halle')
-        return shed(b, w, h, solid, sn, this.chainOf(b, i))
+        return shed(b, w, h, solid, sn, this.chainOf(b, i), i)
       if (!isHouse(b)) {
         const gh = Math.round(w * 0.36),
           lights = this.chainOf(b, i)
@@ -4381,8 +4419,10 @@ function shed(
   mat: string,
   sn: boolean,
   lights?: Chain,
+  id = 0,
 ) {
   const form = b.form,
+    age = ageOf(id, true),
     tint = ['rot', 'braun', 'gruen'].includes(b.roof)
       ? TILES[b.roof]
       : b.roof === 'hell'
@@ -4421,6 +4461,7 @@ function shed(
               : '#8b857b',
     )
   if (tint) for (let x = 0; x < W; x += 4) R(g, x, 0, 0.5, D, tint[0])
+  if (!sn) wornFlat(g, 0, 0, W, D, id, age)
   if (b.solar && !sn && D > 20)
     panels(g, 8, W - 18, () => 7, Math.min(12, ((D - 12) / 11) | 0), 0)
   if (hall)
@@ -4442,6 +4483,17 @@ function shed(
     for (let x = 0; x < w; x += 6) R(g, ov + x, D + 1, 1, wh, '#aab0bb')
     R(g, ov, D + wh - 8, w, 8, '#7b8494')
   } else wall(g, ov, D + 1, w, wh, mat)
+  wornWall(
+    g,
+    ov,
+    D + 1,
+    w,
+    wh - 1,
+    id,
+    age,
+    mat === 'ziegel' ? 'brick' : 'other',
+    [],
+  )
   R(g, ov, D + 1, w, 3, 'rgba(60,30,20,.35)')
   if (lights) chain(g, lights, 1, W - 1, () => D + 2)
   const gate = (x: number, a: number, b: number) => {
