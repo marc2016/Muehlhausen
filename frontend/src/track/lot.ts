@@ -1,6 +1,6 @@
 import { hash } from '../map/art'
 import { M, type MapImages, type Point, type World } from '../map/map'
-import { type Drive, place } from '../vehicles/drive'
+import type { Drive } from '../vehicles/drive'
 import { GROUPS, groupOf } from '../vehicles/groups'
 import { type Kind, type KindName, KINDS } from '../vehicles/kinds'
 import type { Vehicle } from '../vehicles/parked'
@@ -224,6 +224,12 @@ const ground = (k: Kind): Pick<Drive, 'length' | 'width'> =>
     : // Horses go in front of a carriage, and somebody behind a barrow.
       k.size
 
+/** So much room a vehicle takes from left to right, as it stands there. */
+const across = (kind: KindName) => {
+  const { length, width } = ground(KINDS[kind])
+  return (length + width) * SLANT
+}
+
 const make = (kind: KindName, x: number, y: number, angle: number): Vehicle => {
   const k: Kind = KINDS[kind]
   return {
@@ -254,13 +260,17 @@ export function layOut(kinds = sorted(Object.keys(KINDS) as KindName[])): Lot {
     /** What stands in the line that is being filled, without its place up and down. */
     line: { kind: KindName; name: string; row: Row; x: number }[] = []
   let top = MARGIN + 7 * M,
-    /** The line along which the axis of the last vehicle runs, and half of its width. */
-    at = -Infinity,
-    half = 0
+    /** How far the last bay reaches to the right. */
+    at = -Infinity
   const finish = () => {
     if (!line.length) return
     const sizes = line.map(({ kind }) => ground(KINDS[kind])),
-      bottom = top + Math.max(...sizes.map((s) => (s.length + s.width) * SLANT))
+      bottom = top + Math.max(...line.map(({ kind }) => across(kind)))
+    const long = Math.max(
+      ...line.map(({ kind }) =>
+        (KINDS[kind] as Kind).flies ? 0 : across(kind),
+      ),
+    )
     line.forEach(({ kind, name, row, x }, i) => {
       const { length, width } = sizes[i],
         v = make(
@@ -269,30 +279,21 @@ export function layOut(kinds = sorted(Object.keys(KINDS) as KindName[])): Lot {
           bottom - ((length + width) / 2) * SLANT,
           ANGLE,
         )
-      if (!row.places.length) row.sign = { x: x - 4 * M, y: bottom + 1.5 * M }
+      if (!row.places.length)
+        row.sign = { x: x - across(kind), y: bottom + 1.5 * M }
       row.places.push({ name, vehicle: v })
-      // A white line on both sides, as long as the vehicle.
-      // What flies has a circle.
-      for (const side of v.home ? [] : [-1, 1]) {
-        const across = side * (width / 2 + GAP / 2),
-          [ax, ay] = place(v, length / 2, across),
-          [bx, by] = place(v, -length / 2, across)
-        marks.push([ax / M, ay / M, bx / M, by / M, 0.08, 0])
-      }
+      // A white line on both sides of the bay; what flies has a circle.
+      for (const a of v.home ? [] : [x + GAP / 2, x - across(kind) - GAP / 2])
+        marks.push([a / M, (bottom - long) / M, a / M, bottom / M, 0.08, 0])
     })
     top = bottom + LANE
     line.length = 0
     at = -Infinity
-    half = 0
   }
   /** Where the front of the next vehicle is, if it still has room in the line. */
   const next = (kind: KindName, apart: number) => {
-    const { length, width } = ground(KINDS[kind]),
-      x = Math.max(
-        at + (half + width / 2 + GAP) / SLANT + apart,
-        left + (length + width) * SLANT,
-      )
-    return x + width * SLANT < right ? x : undefined
+    const x = Math.max(at + GAP + apart, left) + across(kind)
+    return x < right ? x : undefined
   }
   const put = (kind: KindName, name: string, row: Row, apart: number) => {
     let x = next(kind, apart)
@@ -302,16 +303,12 @@ export function layOut(kinds = sorted(Object.keys(KINDS) as KindName[])): Lot {
     }
     line.push({ kind, name, row, x })
     at = x
-    half = ground(KINDS[kind]).width / 2
   }
   for (const [title, all] of kinds) {
     if (title === BOATS || title === SNOW) continue
     const row: Row = { title, places: [], sign: { x: 0, y: 0 } },
       // A short row goes on in the same line if all of it has room there, and its title.
-      need = all.reduce(
-        (sum, [kind]) => sum + (ground(KINDS[kind]).width + GAP) / SLANT,
-        4 * M,
-      )
+      need = all.reduce((sum, [kind]) => sum + across(kind) + GAP, 9 * M)
     if (line.length && at + Math.max(need, 22 * M) > right) finish()
     all.forEach(([kind, name], i) =>
       put(kind, name, row, !i && line.length ? 9 * M : 0),
