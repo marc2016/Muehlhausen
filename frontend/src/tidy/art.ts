@@ -10,7 +10,7 @@ import {
   type SeasonName,
 } from '../map/art'
 import { plain } from '../play/things'
-import { LARGE, SMALL } from './places'
+import { LARGE, LOOSE, SMALL } from './places'
 
 const kept = new Map<string, Canvas>()
 const once = (key: string, draw: () => Canvas): Canvas => {
@@ -75,6 +75,56 @@ export const pothole = (look: number, strokes: number, snow: boolean) =>
       if (grain > 0.93) return '#8d857a'
       return grain > 0.5 ? '#6a5846' : '#5d4d3e'
     })
+    return c
+  })
+
+/** The stones of a square, as the ground has them, and the sand below. */
+const PAVING = ['#b4afa4', '#beb9ae']
+const COBBLES = ['#8d8983', '#98948d']
+const SAND = ['#c2a06a', '#b08c58', '#d0b27c']
+/**
+ * Stones that have come loose and lie beside their gaps. With each of the first three
+ * strokes one goes back; the last makes them firm. Seen from above, so that a stone is
+ * as large as those of the ground: 10 x 5 pixels.
+ */
+export const looseStones = (look: number, strokes: number, round: boolean) =>
+  once(`stones${look},${strokes},${round}`, () => {
+    const { w, h } = LOOSE,
+      [c, g] = mk(w, h),
+      tones = round ? COBBLES : PAVING,
+      // Of one stone, in pixels
+      long = round ? 8 : 10,
+      deep = round ? 8 : 5,
+      corner = (i: number, j: number) =>
+        round && (i < 2 || i > 6) && (j < 2 || j > 6)
+    pixels(g, 0, 0, w, h, (X, Y) => {
+      const row = Math.floor(Y / deep),
+        u = X + ((row & 1) * long) / 2,
+        col = Math.floor(u / long),
+        // The middle of this stone, from that of the patch
+        x = (col + 0.5) * long - ((row & 1) * long) / 2 - w,
+        y = (row + 0.5) * deep - h
+      if (Math.hypot(x / 17, y / 9) + hash(col, row, 601 + look) * 0.4 > 1)
+        return null
+      const joint = Y % deep === 0 || u % long === 0,
+        grain = hash(X, Y, 602)
+      // From left to right the gaps are closed.
+      if (x < -17 + strokes * 12) {
+        if (joint || corner(u % long, Y % deep))
+          return SAND[grain > 0.5 ? 0 : 1]
+        return tones[hash(col, row, 603) > 0.6 ? 1 : 0]
+      }
+      if (Y % deep === 0) return '#6f5636'
+      return SAND[grain > 0.8 ? 2 : grain > 0.35 ? 0 : 1]
+    })
+    for (let k = strokes; k < 3; k++) {
+      const x = [20, 3, 21][k] + hash(look, k, 604) * 3,
+        y = [3, 13, 13][k] + hash(look, k, 605) * 2
+      R(g, x - 0.5, y - 0.5, 6.5, 5, '#3f3a3c')
+      R(g, x, y, 5.5, 2.5, '#c8c3bb')
+      R(g, x, y + 2.5, 5.5, 1.5, '#8a857f')
+      R(g, x + 1, y + 1, 1.5, 0.5, '#aaa59e')
+    }
     return c
   })
 

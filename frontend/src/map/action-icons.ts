@@ -132,6 +132,8 @@ const ICONS: Record<string, string> = {
   Jäten: 'flower',
   Leeren: 'trash',
   Überstreichen: 'pencil',
+  'Stein einsetzen': 'box',
+  Festklopfen: 'hammer',
   'Licht an': 'light',
   'Licht aus': 'light',
   'Los!': 'ball',

@@ -6,13 +6,14 @@ import type { Walker } from '../map/player'
 import type { Spot } from '../play/spots'
 import type { Effect } from '../sound/effects'
 import type { Task } from '../todo/todo'
-import { graffiti, litter, pothole, rubbish, weed } from './art'
+import { graffiti, litter, looseStones, pothole, rubbish, weed } from './art'
 import {
   atStreets,
   BEFORE,
   binsOf,
   type Finder,
   inJoints,
+  inPaving,
   inStreets,
   jointed,
   onWalls,
@@ -20,7 +21,14 @@ import {
 } from './places'
 
 /** What makes the village untidy. The order is that of the marks of what was tidied. */
-export const KINDS = ['pothole', 'litter', 'weeds', 'bin', 'graffiti'] as const
+export const KINDS = [
+  'pothole',
+  'litter',
+  'weeds',
+  'bin',
+  'graffiti',
+  'stones',
+] as const
 export type Kind = (typeof KINDS)[number]
 
 const MINUTE = 60
@@ -32,8 +40,9 @@ const TIMES: Record<Exclude<Kind, 'bin'>, { every: number; lasts: number }> = {
   litter: { every: 6 * MINUTE, lasts: 2 * HOUR },
   weeds: { every: 15 * MINUTE, lasts: 6 * HOUR },
   graffiti: { every: 15 * MINUTE, lasts: 6 * HOUR },
+  stones: { every: 20 * MINUTE, lasts: 5 * HOUR },
 }
-const TIMED = ['pothole', 'litter', 'weeds', 'graffiti'] as const
+const TIMED = ['pothole', 'litter', 'weeds', 'graffiti', 'stones'] as const
 /** A bin is emptied by others once in so many seconds, and is full for the last part. */
 const ROUND = 4 * HOUR
 const FULL = 1.5 * HOUR
@@ -77,6 +86,13 @@ const TEXTS: Record<
     how: 'Streich sie, bis nichts mehr zu sehen ist.',
     done: 'Die Wand ist wie neu!',
   },
+  stones: {
+    title: 'Pflastersteine einsetzen',
+    one: 'Stelle mit losen Steinen',
+    many: 'Stellen mit losen Steinen',
+    how: 'Setz die Steine wieder ein und klopf sie fest.',
+    done: 'Das Pflaster ist wieder fest!',
+  },
 }
 
 /** From so far away the player reaches something, in units. */
@@ -86,6 +102,8 @@ const STROKE = 450
 /** Strokes with the asphalt, and with the tamper after it. */
 const FILL = 2
 const TAMP = 1
+/** So many stones lie beside their gaps. */
+const STONES = 3
 /** Strokes with the paint roller for a large picture, and for a small one. */
 const ROLLS = { large: 4, small: 2 }
 /** So many tufts grow at most, this far from the first, and so many come out at once. */
@@ -159,7 +177,8 @@ export class Tidy {
 
   constructor(around: Around) {
     const { map, parked } = around,
-      walls = wallsOf(map)
+      walls = wallsOf(map),
+      paving = inPaving(map)
     this.around = around
     const both = (find: (town: boolean) => Finder): [Finder, Finder] => [
       find(false),
@@ -170,6 +189,8 @@ export class Tidy {
       litter: both((town) => atStreets(map, town)),
       weeds: both((town) => inJoints(map, town)),
       graffiti: both((town) => onWalls(walls, town)),
+      // Only the town has squares and yards of stones.
+      stones: both(() => paving),
     }
     this.bins = binsOf(map)
   }
@@ -268,10 +289,19 @@ export class Tidy {
           c = pothole(mess.salt % 3, strokes, wintry(season))
         add(this.idOf(mess.id), c, mess.x, mess.y + c.h / 2, -0.57)
       }
+      for (const mess of this.open) {
+        if (mess.kind !== 'stones' || !seen(mess)) continue
+        const c = looseStones(
+          mess.salt % 3,
+          this.works.get(mess.id)?.strokes ?? 0,
+          this.around.map.cover(mess.x, mess.y) === 'cobbles',
+        )
+        add(this.idOf(mess.id), c, mess.x, mess.y + c.h / 2, -0.57)
+      }
       return list
     }
     for (const mess of this.open) {
-      if (!seen(mess)) continue
+      if (!seen(mess) || mess.kind === 'stones') continue
       if (mess.kind === 'bin') {
         const full = (this.around.now() - mess.since) / FULL
         add(
@@ -453,9 +483,10 @@ export class Tidy {
     if (kind === 'weeds') return 'Jäten'
     if (kind === 'bin') return 'Leeren'
     if (kind === 'graffiti') return 'Überstreichen'
-    return (this.works.get(id)?.strokes ?? 0) < FILL
-      ? 'Auffüllen'
-      : 'Feststampfen'
+    const strokes = this.works.get(id)?.strokes ?? 0
+    if (kind === 'stones')
+      return strokes < STONES ? 'Stein einsetzen' : 'Festklopfen'
+    return strokes < FILL ? 'Auffüllen' : 'Feststampfen'
   }
 
   private work(mess: Mess, man: Worker) {
@@ -480,6 +511,9 @@ export class Tidy {
     } else if (mess.kind === 'pothole') {
       around.sound(work.strokes > FILL ? 'land' : 'strew')
       if (work.strokes < FILL + TAMP) return
+    } else if (mess.kind === 'stones') {
+      around.sound(work.strokes > STONES ? 'land' : 'clink')
+      if (work.strokes <= STONES) return
     } else if (mess.kind === 'graffiti') {
       man.side = 3
       around.sound('swish')

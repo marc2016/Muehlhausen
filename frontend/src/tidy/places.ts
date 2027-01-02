@@ -113,6 +113,50 @@ export const inJoints = (map: GameMap, town: boolean): Finder =>
     ),
   )
 
+/** So far from a street or pavement stones come loose at most, in units. */
+const OFF = 40 * M
+
+/** Places on the squares and in the yards of the town where stones have come loose. */
+export function inPaving(map: GameMap): Finder {
+  const wide = [-LOOSE.w / 2, 0, LOOSE.w / 2],
+    tall = [-LOOSE.h / 2, 0, LOOSE.h / 2],
+    stones = (x: number, y: number) =>
+      STONES.has(map.cover(x, y)) &&
+      map.edge(1, x, y) > 1 &&
+      map.walk(x, y) > 1,
+    suits = (x: number, y: number) =>
+      stones(x, y) &&
+      wide.every((u) =>
+        tall.every((v) => stones(x + u, y + v) && !map.blocked(x + u, y + v)),
+      ) &&
+      !map.hides(x, y, y) &&
+      // One gets there on foot from a street.
+      [0, 1, 2, 3, 4, 5, 6, 7].some((i) => {
+        const u = Math.cos((i * Math.PI) / 4),
+          v = Math.sin((i * Math.PI) / 4)
+        for (let far = 0; far < OFF; far += 3) {
+          const [a, b] = [x + u * far, y + v * far]
+          if (!fits(map, a, b)) return false
+          if (map.edge(1, a, b) < 0 || map.walk(a, b) < 0) return true
+        }
+        return false
+      }),
+    // The stones of the ground repeat after so many units.
+    grid = (v: number) => Math.round(v / 5) * 5
+  return (n) => {
+    for (let k = 0; k < 2000; k++) {
+      const x = grid(
+          (INNER.left + hash(n, k, 551) * (INNER.right - INNER.left)) * M,
+        ),
+        y = grid((INNER.top + hash(n, k, 552) * (INNER.bottom - INNER.top)) * M)
+      if (suits(x, y)) return { x, y }
+    }
+    return undefined
+  }
+}
+/** The size of such a place, in units. */
+export const LOOSE = { w: 30, h: 20 }
+
 /** The inner city of Unna, in metres. */
 const INNER = { left: -3130, top: 1280, right: -2250, bottom: 2000 }
 

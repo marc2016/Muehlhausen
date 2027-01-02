@@ -1267,6 +1267,7 @@ export const PAY = {
     weeds: 1,
     bin: 2,
     graffiti: 4,
+    stones: 4,
     // Whoever calls the fire brigade, the police or craftspeople
     report: 2,
   } as Partial<Record<string, number>>,

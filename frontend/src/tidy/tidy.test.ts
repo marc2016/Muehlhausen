@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
 import type { SeasonName } from '../map/art'
 import { GameMap, M, type World } from '../map/map'
-import { png } from '../map/png'
+import { grey, png } from '../map/png'
 import { Marks } from '../marks/marks'
 import { PAY } from '../play/goods'
 import { jointed, wallsOf } from './places'
@@ -16,9 +16,9 @@ const world = JSON.parse(
   map = new GameMap(
     world,
     {
-      land: png('public/map/land.png'),
+      land: grey('public/map/land.png'),
       edges: png('public/map/edges.png'),
-      walks: png('public/map/walks.png'),
+      walks: grey('public/map/walks.png'),
       heights: new Uint8ClampedArray(0),
     },
     'sommer',
@@ -163,6 +163,18 @@ test('a bin that was emptied gets full again', () => {
   expect(of('bin').some(({ x, y }) => x === bin.x && y === bin.y)).toBe(false)
 })
 
+test('loose stones lie on the paving of the town and are set again', () => {
+  const { tidy, of, finish, paid } = village(),
+    list = of('stones')
+  for (const { x, y } of list) {
+    expect(x).toBeLessThan(-960 * M)
+    expect(['paving', 'cobbles']).toContain(map.cover(x, y))
+  }
+  expect(tidy.deed(list[0])!.label).toBe('Stein einsetzen')
+  expect(finish(list[0])).toBe(4)
+  expect(paid).toEqual([['stones', 1]])
+})
+
 test('there are enough bare walls in the villages and in the town', () => {
   const walls = wallsOf(map)
   for (const town of [false, true])
@@ -188,6 +200,7 @@ test('each kind is one task that leads to the nearest place', () => {
     'Unkraut jäten',
     'Mülleimer leeren',
     'Graffiti überstreichen',
+    'Pflastersteine einsetzen',
   ])
   expect(tasks[0].at).toEqual({ x: hole.x, y: hole.y })
   expect(tasks[0].text).toContain(`${of('pothole').length} Schlaglöcher`)
