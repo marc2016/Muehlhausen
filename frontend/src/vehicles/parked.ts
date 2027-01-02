@@ -145,11 +145,18 @@ const BARROWS: [number, number, number, number][] = [
   [1148, 2042, 0, 2],
 ]
 
-/** Bicycles beside the racks of the stations: Mühlhausen Nord, Mühlhausen, Uelzen. */
-const AT_STATIONS: [x: number, y: number, colour: number][] = [
-  [700.2, 124.8, 1],
-  [1122.6, 1108.8, 0],
-  [-94.2, 1284.4, 2],
+/**
+ * Where a bicycle stands at a rack, from there in units: in front of the hoops, where
+ * one sees it from the side, else beside or behind them.
+ */
+const AT_RACK: Place[] = [
+  ...[5, 9, 13].flatMap((y) =>
+    [0, -8, 8, -16, 16].map((x): Place => [x, y, 0]),
+  ),
+  [-26, 0, DOWN],
+  [26, 0, DOWN],
+  [-12, 9, DOWN],
+  [0, -9, 0],
 ]
 
 /** A position in units and a direction. */
@@ -520,8 +527,13 @@ export function parked(ground: Ground, world: World): Vehicle[] {
         DOWN,
         i === 1 ? 1 : 0,
       )
-  for (const [x, y, colour] of AT_STATIONS)
-    add('bicycle', x * M, y * M, DOWN + 0.35, colour)
+  for (const [kind, x, y] of world.things)
+    if (kind === 'bicycle_parking') {
+      const colour = Math.floor(hash(x, y, 97) * 3)
+      AT_RACK.some(([dx, dy, angle]) =>
+        add('bicycle', x * M + dx, y * M + dy, angle, colour),
+      )
+    }
   for (const [kind, x, y] of STATIONS) add(kind, x * M, y * M, DOWN, 0)
   // At the rest areas of the motorway they stand slantwise.
   for (const [x, y, angle] of world.highway?.cars ?? [])

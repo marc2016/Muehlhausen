@@ -12,6 +12,7 @@ import { MapScene } from './MapScene'
 import { gameSize, pixelRatio } from './screen'
 import { sound } from './sound/sound'
 import { FONT, TitleScene } from './TitleScene'
+import { TrackScene } from './TrackScene'
 
 listenForErrors()
 // If it fails, the map tries again.
@@ -34,7 +35,7 @@ const game = new Game({
   // Otherwise each of the first 120 frames after the start, and all without the focus,
   // would count as 1/60 of a second at most, and slow devices would play in slow motion.
   fps: { smoothStep: false },
-  scene: [TitleScene, MapScene, HouseScene, DiveScene],
+  scene: [TitleScene, MapScene, HouseScene, DiveScene, TrackScene],
 })
 
 sound.listen()
