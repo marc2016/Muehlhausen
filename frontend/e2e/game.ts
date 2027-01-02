@@ -18,6 +18,22 @@ export function listen(page: Page): string[] {
 }
 
 /**
+ * Begins every run at the same moment. Those who work in the village drive by the real
+ * time, whatever the address says, and may stand just where a test wants to get in
+ * somewhere. Has to be called before the game is opened.
+ */
+export const startAt = (page: Page, time: string) =>
+  page.addInitScript((begin) => {
+    const now = Date.now.bind(Date),
+      shift = begin - now()
+    Date.now = () => now() + shift
+    window.Date = new Proxy(Date, {
+      construct: (what, args) =>
+        args.length ? Reflect.construct(what, args) : new what(what.now()),
+    })
+  }, Date.parse(time))
+
+/**
  * Opens the title and taps on it. Ends when the map is there, which shows in more than so
  * many colours. A plain field has fewer than any other place.
  */

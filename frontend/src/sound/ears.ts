@@ -38,6 +38,8 @@ const STROKES: Partial<Record<Tool, Effect>> = {
   rake: 'scrape',
   mower: 'tick',
   wrench: 'clink',
+  tongs: 'find',
+  hoe: 'scrape',
 }
 /** Trains are heard from further off, and their whistle further still. */
 const TRAIN = 55 * M
@@ -124,6 +126,7 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   dumper: 'deepHorn',
   unit: 'deepHorn',
   garbage: 'deepHorn',
+  cleaner: 'horn',
   taxi: 'horn',
   taxiVan: 'horn',
   kart: 'horn',
@@ -140,6 +143,7 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   gritter: 'deepHorn',
   smallGritter: 'deepHorn',
   sweeper: 'horn',
+  smallSweeper: 'horn',
   motorboat: 'horn',
   landau: 'neigh',
   prairie: 'neigh',

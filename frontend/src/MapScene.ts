@@ -84,6 +84,7 @@ import { winterService } from './jobs/winter'
 import { fireBrigade } from './jobs/fire'
 import { Jobs } from './jobs/jobs'
 import type { Village } from './jobs/places'
+import { cleaning, sweeping } from './jobs/cleaning'
 import { parcels } from './jobs/parcels'
 import { police } from './jobs/police'
 import { repairs } from './jobs/repairs'
@@ -186,7 +187,7 @@ import {
 import { reduce } from './map/reduce'
 import { Santa } from './map/santa'
 import type { Steps } from './map/scout'
-import { Service, SWEEPING } from './map/service'
+import { Service, SWEEPING, TOWN_SWEEPING, townRound } from './map/service'
 import { type Brush as Pen, Snow } from './map/snow'
 import { Stamina } from './map/stamina'
 import { Ground, groundAt, Prints } from './map/prints'
@@ -273,6 +274,7 @@ import { slopeAt } from './vehicles/sled'
 import { SnowCaps } from './vehicles/snowcaps'
 import { type Pocket, POCKETS, unpacked } from './vehicles/pocket'
 import { groupOf } from './vehicles/groups'
+import { isSweeper } from './vehicles/sweeper'
 import { type Kind, KINDS } from './vehicles/kinds'
 import { Wakes } from './vehicles/wake'
 import type { MotorhomeKind } from './vehicles/motorhomes'
@@ -455,6 +457,8 @@ export class MapScene extends Scene {
   private clearing!: Clearing
   /** Those who clean the streets all year. */
   private sweepers!: Service
+  /** The narrow sweeper of the old town. */
+  private townSweeper!: Service
   private gullies!: Gullies
   private tidy!: Tidy
   private navigation!: Navigation
@@ -1196,6 +1200,12 @@ export class MapScene extends Scene {
         carrying(pose(look, side, step), look, side, step, what, false),
     )
     this.sweepers = new Service(this.map, this.trains.closings(), SWEEPING)
+    this.townSweeper = new Service(
+      this.map,
+      [],
+      TOWN_SWEEPING,
+      townRound(this.map),
+    )
     this.garbage = new Garbage(
       this.map,
       this.sweepers.round,
@@ -1741,7 +1751,7 @@ export class MapScene extends Scene {
         if (!job && navigation.goal?.name === led) navigation.stop()
         if (!job) return
         led = job.title
-        navigation.start(job.title, job.at)
+        navigation.start(job.title, job.at, undefined, job.seated)
       },
       pay: (trade) => play.worked(trade),
       // Otherwise the list would say that it has solved itself.
@@ -1787,6 +1797,8 @@ export class MapScene extends Scene {
       kinds: ['sweeper'],
       next: (from) => this.gullies.next(from),
     })
+    this.jobs.add(cleaning(() => this.tidy))
+    this.jobs.add(sweeping(() => this.tidy))
     this.jobs.add(parcels(village, fleet, () => this.post.deliveries))
     this.jobs.add(
       farming(village, {
@@ -1927,7 +1939,8 @@ export class MapScene extends Scene {
 
   /** All who work on the round through the streets. */
   private get crews(): Service[] {
-    return this.service ? [this.service, this.sweepers] : [this.sweepers]
+    const { service, sweepers, townSweeper } = this
+    return [...(service ? [service] : []), sweepers, townSweeper]
   }
 
   /** What Christmas Eve needs of the village. */
@@ -2173,7 +2186,7 @@ export class MapScene extends Scene {
       called = sweeperCall.vehicle
     gullies.update(
       this.clock.real() / 1000,
-      driven?.kind === 'sweeper' ? driven : null,
+      driven && isSweeper(driven.kind) ? driven : null,
       called && fleet.hired.has(called)
         ? [...fleet.sweepersOfOthers, called]
         : fleet.sweepersOfOthers,
@@ -2189,6 +2202,7 @@ export class MapScene extends Scene {
     const { tidy, fleet } = this,
       { driven } = fleet
     tidy.update()
+    if (driven && isSweeper(driven.kind)) tidy.sweep(driven)
     if (!driven || fleet.flying || !tidy.bump(driven, driven.speed)) return
     driven.speed *= 0.7
     sound.effect('wood')
@@ -4965,6 +4979,7 @@ export class MapScene extends Scene {
             dumper: ' Erde laden: neben einem Erdhaufen halten',
             bus: ' An einer Haltestelle halten: Leute steigen ein und aus',
             sweeper: ' Langsam über verstopfte Gullys fahren',
+            smallSweeper: ' Langsam über Müll und Unkraut fahren',
             forklift:
               ' Fahr an eine Palette heran und halte. L1: anheben, abstellen und stapeln',
             telehandler:
@@ -5007,6 +5022,7 @@ export class MapScene extends Scene {
             kart: '. H: hupen',
             scooter: '. H: hupen',
             sweeper: '. Langsam über verstopfte Gullys fahren. H: hupen',
+            smallSweeper: '. Langsam über Müll und Unkraut fahren. H: hupen',
             alcove: LIVED_IN,
             sleek: LIVED_IN,
             liner: LIVED_IN,
@@ -5712,7 +5728,7 @@ export class MapScene extends Scene {
 
   /** All vehicles in the village but the player's own. */
   private rides(): Ride[] {
-    const { fleet, map, post, service, sweepers } = this,
+    const { fleet, map, post, service, sweepers, townSweeper } = this,
       rides: Ride[] = []
     for (const v of fleet.vehicles) {
       const kind = rideKind(v.kind)
@@ -5731,8 +5747,8 @@ export class MapScene extends Scene {
         kind:
           d.kind === 'van'
             ? 'craft'
-            : d.kind === 'garbage'
-              ? 'garbage'
+            : d.kind === 'garbage' || d.kind === 'cleaner'
+              ? d.kind
               : 'post',
         x: d.x,
         y: d.y,
@@ -5740,7 +5756,7 @@ export class MapScene extends Scene {
     service?.out.forEach(({ x, y }, i) =>
       rides.push({ id: `service${i}`, kind: 'service', x, y }),
     )
-    sweepers.out.forEach(({ x, y }, i) =>
+    ;[...sweepers.out, ...townSweeper.out].forEach(({ x, y }, i) =>
       rides.push({ id: `sweeper${i}`, kind: 'sweeper', x, y }),
     )
     return rides

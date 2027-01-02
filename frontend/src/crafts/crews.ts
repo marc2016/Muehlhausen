@@ -12,6 +12,7 @@ import type { Side, Walker } from '../map/player'
 import { Courier, Delivery, type Trade } from '../map/post'
 import { pose } from '../map/poses'
 import { Pictures } from '../jobs/art'
+import { litter, rubbish, weed } from '../tidy/art'
 import {
   barrier,
   bench,
@@ -33,6 +34,7 @@ import {
 } from './art'
 import {
   bushSites,
+  cleaningSites,
   colourOf,
   type Kind,
   lampSites,
@@ -82,6 +84,8 @@ interface Firm {
   from: number
   to: number
   always?: boolean
+  /** What they drive, if it is not a van. */
+  drives?: 'cleaner'
 }
 
 /** Each van belongs to people who can do different things. */
@@ -91,29 +95,51 @@ const FIRMS: Firm[] = [
   { name: 'craft2', kinds: ['bush', 'lawn'], from: 7, to: 17 },
   // Nobody wants to wait until Monday for these.
   { name: 'craft3', kinds: ['lamp', 'pipe'], from: 6, to: 22, always: true },
+  // The city cleaning
+  {
+    name: 'craft4',
+    kinds: ['litter', 'weeds'],
+    from: 6,
+    to: 20,
+    always: true,
+    drives: 'cleaner',
+  },
 ]
 /** On Saturdays they stop early. */
 const SATURDAY = 13
 
 const MODELS = { empty: build(VAN, false), driven: [build(VAN, true)] }
-const trade = (name: string, who: Craft): Trade => ({
-  name,
-  kind: 'van',
-  size: KINDS.van.size,
-  ...MODELS,
-  tones: { ...KINDS.van.colours[1], ...clothes(LOOKS[who]).tones },
-  look: LOOKS[who],
-  load: 'tools',
-  speed: 140,
-  walk: 34,
-  out: 14,
-  gap: GAP,
-  words: WORDS[who],
-  angry: 'Ich muss zum Kunden, lass mich durch!',
-  sound: 'horn',
-  hand: LASTS,
-  laps: LAPS,
-})
+const trade = ({ name, kinds, drives }: Firm): Trade => {
+  const who = WORKER[kinds[0]]
+  return {
+    name,
+    kind: drives ?? 'van',
+    size: KINDS[drives ?? 'van'].size,
+    ...(drives
+      ? { empty: KINDS[drives].empty, driven: KINDS[drives].driven }
+      : MODELS),
+    tones: {
+      ...(drives ? KINDS[drives].colours[0] : KINDS.van.colours[1]),
+      ...clothes(LOOKS[who]).tones,
+    },
+    look: LOOKS[who],
+    load: 'tools',
+    speed: 140,
+    walk: 34,
+    out: 14,
+    gap: GAP,
+    words: WORDS[who],
+    angry: drives
+      ? 'Ich muss noch sauber machen, lass mich durch!'
+      : 'Ich muss zum Kunden, lass mich durch!',
+    sound: 'horn',
+    hand: LASTS,
+    laps: LAPS,
+  }
+}
+
+/** In winter there are no weeds, but litter in their place. */
+const bare = (season: SeasonName) => wintry(season) || season === 'kahl'
 
 /** When nothing grows there are leaves and twigs to rake. */
 const rakes = (season: SeasonName) => season === 'herbst' || wintry(season)
@@ -127,6 +153,8 @@ const TOOLS: Record<Kind, Tool> = {
   lawn: 'mower',
   lamp: 'screwdriver',
   pipe: 'wrench',
+  litter: 'tongs',
+  weeds: 'hoe',
 }
 
 /** Somebody who works at a house or on the street. */
@@ -152,6 +180,11 @@ export class Worker extends Courier {
     return !this.atDoor || this.busy || this.faces !== null || this.step > 0
   }
 
+  /** In hand on the way to the work. */
+  private get carries(): Tool {
+    return this.who === 'picker' || this.who === 'weeder' ? this.tool : 'box'
+  }
+
   override look() {
     const { who, side, frame, tool, busy, down, colour, holds } = this
     return `craft${who}${side}${frame}${holds}${busy && tool}${busy && down}${busy && colour}`
@@ -159,7 +192,14 @@ export class Worker extends Courier {
   override draw(): Canvas {
     const { who, side, frame, tool, busy, down, colour, holds } = this
     return holds
-      ? withTool(who, side, frame, busy ? tool : 'box', busy && down, colour)
+      ? withTool(
+          who,
+          side,
+          frame,
+          busy ? tool : this.carries,
+          busy && down,
+          colour,
+        )
       : pose(LOOKS[who], side, frame)
   }
 
@@ -204,7 +244,7 @@ export class Crew extends Delivery {
     random: () => number,
     air: Air,
   ) {
-    const what = trade(firm.name, WORKER[firm.kinds[0]]),
+    const what = trade(firm),
       worker = new Worker(map, random, what, air)
     super(
       map,
@@ -283,7 +323,11 @@ export class Crew extends Delivery {
     worker.faces = at.side
     worker.busy = at.busy
     worker.tool =
-      kind === 'lawn' && rakes(this.map.season) ? 'rake' : TOOLS[kind]
+      kind === 'lawn' && rakes(this.map.season)
+        ? 'rake'
+        : kind === 'weeds' && bare(this.map.season)
+          ? 'tongs'
+          : TOOLS[kind]
   }
 
   /** Whether the van is out, and with whom; also when nobody is at a door. */
@@ -394,6 +438,7 @@ export class Crew extends Delivery {
         base = py,
       ) => list.push(sketches.at(`${i}${name}`, c, px, py, base))
       if (site.kind === 'pipe') this.water(site, routine, ago, time, add)
+      if (site.pieces) this.dirt(routine, ago, add)
       // Everything else is only there as long as somebody is.
       if (ago < 0 || ago >= LASTS) return
       const done = routine.done(ago)
@@ -403,7 +448,8 @@ export class Crew extends Delivery {
       }
       if (ago >= routine.starts - 6 && ago < LASTS - 4) {
         const side = site.stop.to.x < site.at.x ? -1 : 1
-        if (site.kind !== 'pipe')
+        if (site.pieces) add('sack', rubbish(1, 1), x - 12, y + 5)
+        else if (site.kind !== 'pipe')
           add(
             'box',
             box('#3f82d0', (g) => toolbox(g, 7, 10, '#3f82d0')),
@@ -459,6 +505,30 @@ export class Crew extends Delivery {
       }
     })
     return list
+  }
+
+  /** What the city cleaning removes, piece by piece. */
+  private dirt(
+    routine: Routine,
+    ago: number,
+    add: (n: string, c: Canvas, x: number, y: number, base?: number) => void,
+  ) {
+    const { pieces, kind, stop } = routine.site,
+      salt = Math.round(stop.far),
+      done = ago < 0 ? 0 : routine.done(ago)
+    if (done >= 1) return
+    const { season } = this.map,
+      grows = kind === 'weeds' && !bare(season)
+    pieces!.forEach(({ x, y }, i) => {
+      if (i >= Math.floor(done * pieces!.length))
+        add(
+          `piece${i}`,
+          grows ? weed(salt + i, season) : litter(salt + i),
+          x,
+          y + 2,
+          y,
+        )
+    })
   }
 
   private water(
@@ -608,6 +678,7 @@ export class Crafts {
         ...bushSites(map, stops),
         ...lampSites(map, lane, GRID),
         ...pipeSites(map, lane),
+        ...cleaningSites(map, lane),
       ]
     this.sites = all
     FIRMS.forEach((firm, i) => {

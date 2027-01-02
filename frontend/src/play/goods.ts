@@ -1268,6 +1268,8 @@ export const PAY = {
     bin: 2,
     graffiti: 4,
     stones: 4,
+    // As a job of the city cleaning, on top of these
+    clean: 6,
     // Whoever calls the fire brigade, the police or craftspeople
     report: 2,
   } as Partial<Record<string, number>>,

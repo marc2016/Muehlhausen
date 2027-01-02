@@ -23,6 +23,8 @@ export type Craft =
   | 'gardener'
   | 'sweep'
   | 'joiner'
+  | 'picker'
+  | 'weeder'
 
 export const LOOKS: Record<Craft, Look> = {
   roofer: {
@@ -108,6 +110,34 @@ export const LOOKS: Record<Craft, Look> = {
     apron: true,
     cut: 'bun',
   },
+  // The city cleaning
+  picker: {
+    skin: '#f2c39c',
+    hair: '#c8642c',
+    hl: '#e88a4a',
+    shirt: '#e0dc3a',
+    pants: '#f07c1c',
+    shoe: '#2a2420',
+    top: 'overall',
+    hat: '#f58220',
+    headgear: 'cap',
+    cut: 'tail',
+    gloves: '#4a4f5c',
+  },
+  weeder: {
+    skin: '#d99a70',
+    hair: '#3a2418',
+    hl: '#5a3a28',
+    shirt: '#f58220',
+    pants: '#4a4f5c',
+    shoe: '#2a2420',
+    top: 'vest',
+    vest: '#e0dc3a',
+    hat: '#f58220',
+    headgear: 'cap',
+    beard: true,
+    gloves: '#e0a050',
+  },
 }
 
 /** What they say at the door. */
@@ -119,6 +149,11 @@ export const WORDS: Record<Craft, string[]> = {
   gardener: ['Tach! Wird Zeit fürn Garten.', 'Dat wächst ja wie verrückt!'],
   sweep: ['Glück ins Haus! Der Schornsteinfeger!', 'Ich komm zum Kehren!'],
   joiner: ['Klopf klopf, der Tischler!', 'Dat Brett muss neu, ne?'],
+  picker: [
+    'Moin! Hier muss ma einer aufräumen.',
+    'Wer schmeißt denn sowat wech?',
+  ],
+  weeder: ['Tach! Dat Zeuch wächst überall.', 'So, dat kommt jetz wech!'],
 }
 
 /** What somebody has in hand. */
@@ -133,6 +168,8 @@ export type Tool =
   | 'rake'
   | 'brush'
   | 'saw'
+  | 'tongs'
+  | 'hoe'
 
 const WOOD = '#8a5230',
   LIGHT = '#c98f58',
@@ -252,6 +289,22 @@ const GRIPS: Record<Tool, Grip> = {
       R(g, x + 3 + i, -12 + i * 0.15, 0.5, 4.5 - i * 0.28, i % 1 ? STEEL : GREY)
     R(g, x - 1, -13, 4, 5, WOOD)
     arm(x - 2, -12)
+  },
+  tongs(g, arm, down) {
+    const x = down ? 15 : 13,
+      y = down ? -1 : -6
+    line(g, 8, -14, x, y - 2, 1, GREY)
+    R(g, x - 1, y - 2, 1, 2.5, RED)
+    R(g, x + 1, y - 2, 1, 2.5, RED)
+    // A piece of paper in it
+    if (!down) R(g, x - 0.5, y, 2, 2, '#f6f4ee')
+    arm(6, -14)
+  },
+  hoe(g, arm, down) {
+    const x = down ? 11 : 15
+    line(g, 5, -18, x, -1, 1, LIGHT)
+    R(g, x - 1, -1.5, 4, 1.5, GREY)
+    arm(6, -13)
   },
 }
 

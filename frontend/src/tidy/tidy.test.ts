@@ -227,3 +227,19 @@ test('finding the places does not take long', () => {
   took.sort((a, b) => b - a)
   expect(took[3]).toBeLessThan(60)
 })
+
+test('the brushes of a sweeper take litter along if it drives slowly', () => {
+  const { tidy, of, paid } = village(),
+    mess = of('litter')[0],
+    drive = (speed: number) => {
+      for (let u = -40; u <= 40; u += 8)
+        for (let v = -40; v <= 40; v += 8)
+          tidy.sweep({ x: mess.x + u - 19, y: mess.y + v, angle: 0, speed })
+    }
+  drive(90)
+  expect(tidy.state(mess.id)).toBe('open')
+  drive(30)
+  expect(tidy.state(mess.id)).toBe('done')
+  expect(paid).toContainEqual(['litter', 1])
+  expect(tidy.state('litter-0')).toBe('gone')
+})
