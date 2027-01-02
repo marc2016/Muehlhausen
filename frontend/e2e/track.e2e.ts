@@ -4,8 +4,9 @@ import { listen, start } from './game'
 
 const list = (page: Page) =>
     page.getByRole('button', { name: /^Fahrzeuge \(/ }),
+  /** On a phone the name begins with the button of the pad, as in "A Luke öffnen". */
   button = (page: Page, name: string) =>
-    page.getByRole('button', { name, exact: true })
+    page.getByRole('button', { name: new RegExp(`${name}$`) })
 
 test('a hidden hatch leads to the test ground with every vehicle', async ({
   page,
