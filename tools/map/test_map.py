@@ -12,6 +12,7 @@ from shapely.geometry import LineString, Point
 
 import build_map
 import bus_station
+import cow_hall
 import estate
 import firehouse
 import kindergarten
@@ -360,6 +361,21 @@ class MapTest(unittest.TestCase):
         self.assertEqual([], [t for t in world["things"] if way.contains(Point(t[1:3]))])
         self.assertEqual([], [line for _, line in world["barriers"] if LineString(line).intersects(way)])
         self.assertEqual(build_map.LAND.index("barn"), whole["land"][541, (LEFT + 1020) * 2])
+
+    def test_the_ways_to_both_gates_of_the_large_cowshed_are_free(self):
+        whole = self.map["whole"]
+        world = whole["world"]
+        plan = cow_hall.read()
+        [b] = [b for b in world["buildings"] if b.get("look") == "byre"]
+        self.assertEqual(b, world["buildings"][plan["building"]["number"]])
+        # The place that the owner marked on the map
+        self.assertTrue(b["x"] <= 1040.1 <= b["x"] + b["w"] and b["y"] <= 224.2 <= b["y"] + b["h"])
+        for left, top, right, bottom in plan["floors"]:
+            self.assertEqual(b["y"] + b["h"], bottom)
+            self.assertEqual(build_map.LAND.index("barn"), whole["land"][bottom * 2 - 1, (LEFT + left + 2) * 2])
+            way = shapely.box(left - 4, top, right + 4, bottom + 5)
+            self.assertEqual([], [t for t in world["things"] if way.contains(Point(t[1:3]))])
+            self.assertEqual([], [line for _, line in world["barriers"] if LineString(line).intersects(way)])
 
     def test_committed_map_is_up_to_date(self):
         self.assertEqual(self.committed, digest())

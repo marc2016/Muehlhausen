@@ -1399,6 +1399,7 @@ export class MapScene extends Scene {
     this.runGullies()
     meter.mark('Fahrzeuge')
     if (y < -Math.abs(x) && this.goIn()) return
+    if (Math.abs(x) > Math.abs(y) && this.goThrough(x)) return
     if (this.walkInto(x, y)) return
     this.offer()
     meter.mark('Bewegung')
@@ -4821,6 +4822,19 @@ export class MapScene extends Scene {
       : 'Laufen: Pfeiltasten oder WASD. Leertaste: springen. Umschalttaste: sprinten. Q: Tasche. P: Handy. J: Aufgaben. K: Job übernehmen. N: Karte. T: Gerät aus der Tasche. G: wegstecken. Z: Zelt. Was du an einem Ort tun kannst, steht mit seiner Taste rechts unten, zum Beispiel E: streicheln. Mausrad: weiter weg. Durch Haustüren geht es hinein.'
   }
 
+  /** Goes into the large cowshed if the player walks into one of its gates. */
+  private goThrough(way: number) {
+    if (this.fleet.ridden || this.trip || this.play.asking) return false
+    const { man, map } = this,
+      gate = map.gate(man.x, man.y, way)
+    if (!gate) return false
+    this.visit(gate)
+    this.hud!.help(
+      'Im großen Kuhstall: Der Gang führt bis zum Tor auf der anderen Seite.',
+    )
+    return true
+  }
+
   /** Goes into the house if the player stands at its door. */
   private goIn() {
     // Whoever asks for help at the door gets an answer first.
@@ -5031,6 +5045,13 @@ export class MapScene extends Scene {
       rain: this.weather.rain > 0.1,
       station: this.timetable(),
       company: this.company(place),
+      across: (door) => {
+        const at = this.map.outside(door)
+        if (!at) return
+        // Somebody may have parked in front of the gate.
+        const free = landing(this.fleet, at) ?? at
+        Object.assign(this.man, { ...free, side: door ? 2 : 1, step: 0 })
+      },
       tell: (text) => (text ? this.hud!.help(text) : this.hud!.hideHelp()),
     }
     this.scene.launch('house', visit)

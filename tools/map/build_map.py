@@ -35,6 +35,7 @@ from shapely.ops import substring, unary_union
 import area_town as town
 import area_west as west
 import bus_station
+import cow_hall
 import estate
 import firehouse
 import henhouse
@@ -2923,6 +2924,8 @@ def assemble(home, beyond, downtown):
     kindergarten.cover(whole["land"][:, west.GROWN * 2:], LAND)
     machine_shed.build(world["buildings"], world["things"])
     machine_shed.pave(whole["land"][:, west.GROWN * 2:], LAND)
+    cow_hall.build(world["buildings"], world["things"])
+    cow_hall.pave(whole["land"][:, west.GROWN * 2:], LAND)
     rails = world["rails"]
     line = sorted((rails[i] for i in branch(rails)), key=lambda track: min(track, key=lambda q: q[1])[0])
     world["loops"], world["through"] = ways(rails, *rails[2:5], *line)

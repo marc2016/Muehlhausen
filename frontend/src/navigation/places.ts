@@ -130,6 +130,9 @@ export function placesOf(map: GameMap): Place[] {
   for (const b of world.buildings)
     if (b.town?.kind === 'gym' && b.door)
       add('sport', 'Dreifachturnhalle', b.x + b.door[0], b.y + b.h + 1)
+  for (const b of world.buildings)
+    if (b.look === 'byre')
+      add('farm', 'Großer Kuhstall', b.x + 2, b.y + b.h + 1)
   for (const { name, x, y } of world.places)
     if (!DULL.test(name)) add(kindOf(name), name, x, y + 1)
   for (const [kind, x, y, more] of world.things) {

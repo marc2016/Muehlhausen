@@ -63,7 +63,15 @@ import {
 } from './map/player'
 import { pose } from './map/poses'
 import type { Yard } from './farm/yard'
-import { RAILS, Stable, type StableCow } from './map/stable'
+import {
+  CowHall,
+  Cowshed,
+  HALL,
+  RAILS,
+  Stable,
+  type Calf,
+  type StableCow,
+} from './map/stable'
 import {
   bar,
   brush,
@@ -76,6 +84,15 @@ import {
   stableCow,
   stableShell,
 } from './map/stableArt'
+import {
+  calfPicture,
+  feedRail,
+  hallFloor,
+  lowWall,
+  penFront,
+  penSide,
+  post,
+} from './map/cowHallArt'
 import type { Stamina } from './map/stamina'
 import { TextureStore } from './map/textures'
 import { footOf } from './sound/ears'
@@ -93,7 +110,7 @@ export interface House {
   building: Building
   /** The number of the building on the map. */
   id: number
-  /** Which of its doors. */
+  /** Which of its doors. In the large cowshed 0 is the gate in the west and 1 that in the east. */
   door: number
   /** What it is for, if nobody lives there. */
   use?: Use
@@ -137,6 +154,8 @@ export type Visit = (House | { home: Home }) & {
   station: Timetable
   /** Shows a line of help, or hides it if there is no text. */
   tell(text: string): void
+  /** The player goes out by this door, if it is not the one by which they came. */
+  across(door: number): void
   /** Who is at home, in a house where people live. */
   company: Company | null
 }
@@ -170,10 +189,15 @@ function layout(visit: Visit) {
   if (building.town?.kind === 'gym') return new SportsHall(shop.clock())
   if (building.shop) return new Shop(shop.clock())
   if (building.look === 'cows') return new Stable()
+  if (building.look === 'byre') return new CowHall()
   if (building.look === 'station') return new StationHall()
   if (building.look === 'school') return new School()
   return storeysOf(building, id, door, { children: company?.children, use })
 }
+
+/** Where somebody in the alley looks who cares for a cow. */
+const facing = ({ side, head }: StableCow, man: Walker) =>
+  side === 0 ? 3 : side === 3 ? 0 : head < man.x ? 1 : 2
 
 /** So long it takes to milk a cow, in seconds. */
 const MILKING = 3
@@ -191,7 +215,15 @@ let explained = false
 /** The inside of a house. The map sleeps until the player goes out again. */
 export class HouseScene extends Scene {
   private house!:
-    Interior | Shop | Stable | Brewery | Motorhome | StationHall | Pub | School
+    | Interior
+    | Shop
+    | Stable
+    | CowHall
+    | Brewery
+    | Motorhome
+    | StationHall
+    | Pub
+    | School
   private station!: Timetable
   /** The trains on the board of the station. */
   private lines: { goal: GameObjects.Image; digits: GameObjects.Image[] }[] = []
@@ -219,7 +251,8 @@ export class HouseScene extends Scene {
   /** The cow that is being milked, and for how long already, in seconds. */
   private milking: { cow: StableCow; time: number } | null = null
   private pail?: GameObjects.Image
-  private brush?: GameObjects.Image
+  private brushes: GameObjects.Image[] = []
+  private calves: { calf: Calf; image: GameObjects.Image }[] = []
   private heart?: GameObjects.Image
   /** Who is at home, and what they say. */
   private occupants?: Occupants
@@ -234,6 +267,7 @@ export class HouseScene extends Scene {
   /** The stairs from which the player came, while still in front of them. */
   private came?: Flight
   private tell!: Visit['tell']
+  private across!: Visit['across']
   private night = false
   private readonly family = new Map<
     Occupant,
@@ -278,7 +312,9 @@ export class HouseScene extends Scene {
     this.shelf = null
     this.since = 0
     this.herd.clear()
-    this.brush = this.heart = this.dog = undefined
+    this.brushes = []
+    this.calves = []
+    this.heart = this.dog = undefined
     this.occupants = undefined
     this.family.clear()
     this.snores = []
@@ -297,11 +333,21 @@ export class HouseScene extends Scene {
     // Whoever comes from the wheel stands behind the seats.
     if (visit.home?.inside && this.house instanceof Motorhome)
       Object.assign(this.man, { ...this.house.aisle, side: 1 })
+    if (this.house instanceof CowHall) {
+      const east = !visit.home && visit.door === 1
+      Object.assign(this.man, {
+        x: east ? this.house.w - 4 : 4,
+        y: this.house.alley,
+        side: east ? 1 : 2,
+      })
+    }
+    this.across = visit.across
     this.store = new TextureStore(this.textures)
     this.steps.clear()
     const { house } = this
     if (house instanceof Shop) this.fillShop(house, night)
     else if (house instanceof Stable) this.fillStable(house, night)
+    else if (house instanceof CowHall) this.fillCowHall(house, night)
     else if (house instanceof Brewery) this.fillBrewery(house, visit, night)
     else if (house instanceof Pub) this.fillPub(house, night)
     else if (house instanceof School) this.fillSchool(visit)
@@ -773,7 +819,32 @@ export class HouseScene extends Scene {
       // The rails lie over the necks of the cows.
       for (const up of [24, 9]) this.show(bar(h - 30), x - 1.5, 30 - up, 1e4)
     }
-    this.brush = this.show(brush(0), 105, stable.cows.at(-1)!.y - 38, 1e3)
+    this.brushes = [this.show(brush(0), 105, stable.cows.at(-1)!.y - 38, 1e3)]
+    this.settleHerd(stable)
+  }
+
+  /** The large cowshed: what stands along the alley, and the pen of the calves. */
+  private fillCowHall(hall: CowHall, night: boolean) {
+    const { w, h } = hall,
+      [back, front] = HALL.walls
+    this.show(hallFloor(hall, night), -EDGE, -EDGE - WALL, -1)
+    for (const y of [back, front]) this.show(lowWall(w), 0, y - 9, y - 0.5)
+    // The cows in the back put their heads through below the rail.
+    this.show(feedRail(w), 0, back - 28, back + 5.5)
+    this.show(feedRail(w), 0, front - 28, front)
+    for (const x of HALL.posts)
+      for (const y of [back - 1, front + 1]) this.show(post(), x - 4, y - 82, y)
+    this.brushes = HALL.brushes.map((x) => this.show(brush(0), x + 2, 46, 86))
+    this.show(penFront(HALL.pen), 0, HALL.fence - 14, HALL.fence)
+    this.show(penSide(h - HALL.fence), HALL.pen - 2, HALL.fence - 13, h)
+    this.calves = hall.calves.map((calf) => ({
+      calf,
+      image: this.show(calfPicture(calf, 0), 0, 0, calf.y),
+    }))
+    this.settleHerd(hall)
+  }
+
+  private settleHerd(stable: Cowshed) {
     for (const cow of stable.cows)
       this.herd.set(cow, this.show(stableCow(cow, 0), 0, 0, cow.y))
     this.heart = this.show(bubble(HEART), 0, 0, 1e5).setVisible(false)
@@ -782,7 +853,7 @@ export class HouseScene extends Scene {
   }
 
   /** The cows eat, chew and enjoy being petted. */
-  private graze(stable: Stable) {
+  private graze(stable: Cowshed) {
     this.heart!.setVisible(false)
     for (const [cow, image] of this.herd) {
       const c = this.cowPicture(cow, poseOf(cow, this.since))
@@ -795,15 +866,26 @@ export class HouseScene extends Scene {
       if (this.since < cow.happy)
         this.heart!.setVisible(true).setPosition(
           Math.floor((cow.head - 4) * PX),
-          Math.floor((cow.y - 48) * PX),
+          Math.floor((cow.side % 3 ? cow.y - 48 : cow.face - 46) * PX),
         )
     }
     const turn = Math.floor(this.since * 8) % 2
-    this.brush!.setTexture(
-      this.key(this.once(`brush${turn}`, () => brush(turn))),
-    )
+    const turned = this.key(this.once(`brush${turn}`, () => brush(turn)))
+    for (const image of this.brushes) image.setTexture(turned)
+    for (const { calf, image } of this.calves) {
+      const pose = Math.floor((this.since + calf.luck * 9) * 2) % 7 < 2 ? 1 : 0,
+        c = this.once(`calf${calf.lying}${calf.side}${pose}`, () =>
+          calfPicture(calf, pose),
+        )
+      image
+        .setTexture(this.key(c))
+        .setPosition(
+          Math.floor((calf.x - c.w / 2) * PX),
+          Math.floor((calf.y + 1 - c.h) * PX),
+        )
+    }
     const cow = stable.near(this.man),
-      next = cow && this.yard.next(stable.cows.indexOf(cow))
+      next = cow && this.yard.next(stable.number(cow))
     if (!cow || this.milking) return this.offer([])
     this.offer([
       ...(next
@@ -824,31 +906,31 @@ export class HouseScene extends Scene {
   }
 
   /** A cow that has eaten stands still to be milked. */
-  private care(stable: Stable, cow: StableCow, what: 'feed' | 'milk') {
-    this.man.side = cow.head < this.man.x ? 1 : 2
+  private care(stable: Cowshed, cow: StableCow, what: 'feed' | 'milk') {
+    this.man.side = facing(cow, this.man)
     if (what === 'milk') {
       this.milking = { cow, time: 0 }
       sound.effect('pour', 0.7)
       return
     }
-    this.yard.feed(stable.cows.indexOf(cow))
+    this.yard.feed(stable.number(cow))
     cow.happy = this.since + 2.5
   }
 
   /** The bucket under the cow fills. Whoever walks away stops. */
-  private fillPail(stable: Stable, seconds: number, moved: boolean) {
+  private fillPail(stable: Cowshed, seconds: number, moved: boolean) {
     const { milking } = this
     if (!milking) return
     const { cow } = milking
     milking.time += seconds
     const full = milking.time >= MILKING
-    if (full) this.yard.milk(stable.cows.indexOf(cow))
+    if (full) this.yard.milk(stable.number(cow))
     if (full || moved) this.milking = null
     const step = Math.min(3, Math.floor((milking.time / MILKING) * 4))
     this.pail!.setVisible(!!this.milking)
       .setTexture(this.key(this.once(`pail${step}`, () => pail(step))))
       .setPosition(
-        Math.floor((cow.x + (cow.side === 2 ? -10 : -2)) * PX),
+        Math.floor((cow.x + [8, -2, -10, 8][cow.side]) * PX),
         Math.floor((cow.y - 10) * PX),
       )
       .setDepth(cow.y + 0.5)
@@ -861,10 +943,10 @@ export class HouseScene extends Scene {
   }
 
   private pet() {
-    if (!(this.house instanceof Stable)) return
+    if (!(this.house instanceof Cowshed)) return
     const cow = this.house.near(this.man)
     if (!cow) return
-    this.man.side = cow.head < this.man.x ? 1 : 2
+    this.man.side = facing(cow, this.man)
     cow.happy = this.since + 2.5
     sound.effect('moo', 0.8)
   }
@@ -879,7 +961,7 @@ export class HouseScene extends Scene {
     const { house, man } = this
     this.since += Math.min(0.1, delta / 1000)
     choosing(man)
-    if (house instanceof Stable) {
+    if (house instanceof Cowshed) {
       this.graze(house)
       // Now and then one of them calls.
       if (Math.random() < delta / 14000)
@@ -902,13 +984,20 @@ export class HouseScene extends Scene {
         this.keys.SHIFT.isDown,
         held.gas,
       )
-    if (house instanceof Stable)
+    if (house instanceof Cowshed)
       this.fillPail(house, Math.min(0.1, delta / 1000), moves(x, y))
     for (let left = Math.min(0.1, delta / 1000); left > 0; left -= 1 / 60)
       walk(house, man, x, y, Math.min(left, 1 / 60), pace)
     fall(man, Math.min(0.1, delta / 1000))
     if (up && !jumping(man)) sound.effect('wood', 0.9)
     else if (footOf(man) && footOf(man) !== foot) sound.effect('wood', 0.5)
+    if (house instanceof CowHall) {
+      const gate = house.out(man.x)
+      if (gate !== null) {
+        this.across(gate)
+        return this.goOut()
+      }
+    }
     // At the end of the day the caretaker sees everybody out.
     if (man.y > house.h + 6 || this.lessons?.over) return this.goOut()
     if (house instanceof Shop) this.reach(house)
