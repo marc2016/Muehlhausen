@@ -81,6 +81,17 @@ export function shopDoors(map: GameMap): Spot[] {
     })
 }
 
+const TO_TRAIN = ['Muss zum Zug!', 'Der Zug wartet nich!']
+const FROM_TRAIN = ['Grad ausm Zug gestiegen.', 'War ganz schön voll im Zug.']
+
+/** The stations of the villages, as far as those who walk there have to know them. */
+export interface Stations {
+  /** Is the station near this home in view? */
+  awake(home: Spot): boolean
+  /** Where one gets onto the platform; undefined while the way is looked for. */
+  goal(home: Spot, id: number): Place | null | undefined
+}
+
 /** Somebody who would be in the streets now. */
 interface Walk {
   who: Villager
@@ -113,6 +124,8 @@ export class Life {
   private passers: Passer[] = []
   /** Those who come from elsewhere, such as the postman. */
   visitors: Creature[] = []
+  /** Where the villagers take the train. */
+  stations: Stations | null = null
   /** Horses that somebody leads. */
   led: Creature[] = []
   /** Horses that are not on their pasture, and those of them that graze elsewhere. */
@@ -123,8 +136,8 @@ export class Life {
   /** The time of year and the weather; the game keeps them up to date. */
   readonly air: Air = { ...FAIR }
   private now: Day = AFTERNOON
-  /** The front doors of the houses, and those of the shops. */
-  private readonly doors: readonly Spot[]
+  /** The front doors of the houses; `shops` has those of the shops. */
+  readonly doors: readonly Spot[]
   private readonly shops: Spot[]
   private readonly ways: Ways
   private readonly pictures = new Map<string, Canvas>()
@@ -469,6 +482,149 @@ export class Life {
     return this.passer(from, next, person)
   }
 
+  /** May somebody look for a way in this picture? Then nobody else does. */
+  look(): boolean {
+    if (this.looks.left <= 0) return false
+    this.looks.left--
+    return true
+  }
+
+  /** The place at the street that is reached first from a place beside it. */
+  way(from: Spot): Place | null {
+    return this.ways.door(this.map, from)
+  }
+
+  /** Those who have come to a platform; from now on they are on foot no longer. */
+  boarders(): Passer[] {
+    const there = this.passers.filter((p) => p.boarding)
+    if (there.length) this.passers = this.passers.filter((p) => !p.boarding)
+    return there
+  }
+
+  /**
+   * Somebody sets out for a platform, from out of view: whoever of those who live
+   * `here`, behind these doors, takes the train now, or else a guest. Does nothing if nobody can.
+   */
+  depart(goal: Place, view: View, here: readonly number[]) {
+    if (this.looks.left <= 0) return
+    // One after the other
+    if (this.passers.some((p) => p.headsFor(goal))) return
+    const start = this.net.filter((c) => {
+      const off = outside(view, c)
+      return off > NEAR && off < FAR && c.next.length
+    })
+    if (!start.length) return
+    const one = this.rider(here, 'out'),
+      from = this.pick(start),
+      to = this.pick(from.next),
+      p = this.passer(from, to, one?.who.who ?? this.grown())
+    if (!fits(this.map, p.x, p.y) || outside(view, p) < NEAR) return
+    if (one) p.villager = one.who.id
+    if (
+      !p.leave(
+        {
+          why: 'work',
+          stops: [{ place: goal, stay: 0 }],
+          words: [TO_TRAIN, null],
+          rail: true,
+        },
+        this.ways,
+        { from, to, along: Math.min(3 * M, far(from, to)) },
+      )
+    )
+      return
+    if (one) this.left.set(one.who.id, this.day.date * 24 + one.trip.from)
+    this.passers.push(p)
+  }
+
+  /** Somebody who waits on a platform that nobody has seen yet. */
+  waiter(
+    { from, to }: Place,
+    here: readonly number[],
+    unlike: Passer[],
+  ): Passer {
+    const one = this.rider(here, 'out'),
+      p = one
+        ? this.passer(from, to, one.who.who)
+        : this.stranger([from, to], unlike)
+    if (one) {
+      p.villager = one.who.id
+      this.left.set(one.who.id, this.day.date * 24 + one.trip.from)
+    }
+    p.travel()
+    return p
+  }
+
+  /** Somebody gets out of a train: one who lives `here` and goes home, or a guest. */
+  arrive(place: Place, here: readonly number[]) {
+    const one = this.rider(here, 'back'),
+      home = one && this.ways.door(this.map, this.doors[doorOf(one.who.id)]),
+      p = this.passer(place.from, place.to, home ? one.who.who : this.grown()),
+      why = home ? one.trip.why : 'visit'
+    let goal = home
+    if (!goal) {
+      const near = (c: Corner) => {
+          const way = far(c, place.door!)
+          return way > 60 * M && way < 250 * M && c.next.length
+        },
+        lively = this.corners.filter(near),
+        list = lively.length ? lively : this.net.filter(near)
+      if (!list.length) return
+      const from = this.pick(list)
+      goal = { from, to: from.next[0], along: 0 }
+    }
+    if (home) {
+      p.villager = one.who.id
+      // Whoever has got out does not do so again.
+      this.back.set(one.who.id, this.day.date * 24 + this.day.hour)
+    }
+    if (
+      p.leave(
+        {
+          why,
+          stops: [{ place: goal, stay: 0 }],
+          words: [null, (why === 'shop' && one?.trip.say?.[1]) || FROM_TRAIN],
+          back: true,
+          rail: true,
+        },
+        this.ways,
+        place,
+        why === 'shop',
+      )
+    )
+      this.passers.push(p)
+  }
+
+  /** Does one of those who live `here` come home by train now? */
+  returns(here: readonly number[]): boolean {
+    return !!this.rider(here, 'back')
+  }
+
+  /** Who of those who live `here` takes the train now, or comes back with it. */
+  private rider(here: readonly number[], leg: 'out' | 'back'): Walk | null {
+    const { date, hour } = this.day
+    for (const i of here)
+      for (const who of householdOf(i).villagers) {
+        const trip = this.trip(who)
+        if (!trip?.rail || legOf(trip, hour) !== leg) continue
+        if (leg === 'out' && this.left.get(who.id) === date * 24 + trip.from)
+          continue
+        if (this.passers.some((p) => p.villager === who.id)) continue
+        return { who, trip, back: leg === 'back', near: false }
+      }
+    return null
+  }
+
+  /** A guest who looks like nobody who is in the streets, as long as that is possible. */
+  private grown() {
+    const first = Math.floor(this.random() * PEOPLE.length),
+      all = PEOPLE.map((_, i) => (first + i) % PEOPLE.length)
+    return (
+      all.find((n) => !this.passers.some((p) => p.person === n && !p.gone)) ??
+      first
+    )
+  }
+
   /** Somebody is no longer on foot. */
   board(passer: Passer) {
     this.passers = this.passers.filter((p) => p !== passer)
@@ -581,7 +737,8 @@ export class Life {
       for (const who of householdOf(i).villagers) {
         if (this.passers.some((p) => p.villager === who.id)) continue
         const trip = this.trip(who)
-        if (!trip || (trip.why === 'shop' && !this.shops.length)) continue
+        if (!trip || (trip.why === 'shop' && !trip.rail && !this.shops.length))
+          continue
         const leg = party
             ? this.random() < 0.3
               ? 'back'
@@ -589,7 +746,12 @@ export class Life {
             : legOf(trip, hour),
           // Whoever has left for this already can only be on the way back.
           gone = this.left.get(who.id) === date * 24 + trip.from
-        if (leg === 'away' || (gone && leg === 'out' && trip.why === 'work'))
+        if (
+          leg === 'away' ||
+          (gone && leg === 'out' && (trip.why === 'work' || trip.rail)) ||
+          // They get out of the train before the eyes of the player.
+          (leg === 'back' && trip.rail && this.stations?.awake(door))
+        )
           continue
         const walk = {
           who,
@@ -619,10 +781,11 @@ export class Life {
       door = this.doors[doorOf(who.id)],
       home = this.placeOf(door)
     if (!home) return null
-    const stops = back ? [] : this.stops(trip, door)
+    const stops = back ? [] : this.stops(trip, door, who.id)
     if (!stops) return null
     // Whoever goes to work comes back much later.
-    const away = why === 'work' && !back
+    const away = (why === 'work' || !!trip.rail) && !back,
+      rail = away && !!stops.at(-1)?.place.platform
     if (!away) stops.push({ place: home, stay: 0 })
     let place = home
     if (back || !close || this.random() < 0.5) {
@@ -648,8 +811,9 @@ export class Life {
     const outing: Outing = {
       why,
       stops,
-      words: trip.say,
+      words: rail && why === 'work' ? [TO_TRAIN, null] : trip.say,
       back,
+      rail,
       away: away && !!stops.at(-1)?.place.door,
     }
     // Without a door the constructor has put them beside the street.
@@ -687,7 +851,11 @@ export class Life {
   }
 
   /** Where somebody goes before they come home again; null if there is nothing. */
-  private stops({ why, near }: Trip, home: Spot): Stop[] | null {
+  private stops(
+    { why, near, rail }: Trip,
+    home: Spot,
+    id: number,
+  ): Stop[] | null {
     const between = (least: number, most: number) => {
         const list = this.corners.filter((c) => {
           const way = far(c, home)
@@ -698,7 +866,13 @@ export class Life {
       at = (c: Corner | null, stay: number): Stop[] =>
         c ? [{ place: { from: c, to: c.next[0], along: 0 }, stay }] : [],
       inside = (place: Place | null, stay: number) => place && [{ place, stay }]
-    switch (why) {
+    if (rail) {
+      const goal = this.stations?.goal(home, id)
+      // The next picture knows more.
+      if (goal === undefined && this.stations) return null
+      if (goal) return [{ place: goal, stay: 0 }]
+    }
+    switch (rail ? 'work' : why) {
       case 'shop':
         // The one that is nearest to their home.
         return inside(

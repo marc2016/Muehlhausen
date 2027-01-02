@@ -353,6 +353,16 @@ export interface Departure {
   seconds: number
 }
 
+/** A stop of a train at a station, the last one or the one of this moment. */
+export interface Call {
+  platform: Platform
+  to: string
+  /** So many seconds ago it came to a stop. */
+  since: number
+  /** The number of this stop since the beginning of time. */
+  round: number
+}
+
 /** The doors close so many seconds before a train leaves. */
 const SHUT = 0.5
 /** News of others may be so old that they are this far behind their place, in units. */
@@ -617,6 +627,29 @@ export class Trains {
         }),
       )
       .sort((a, b) => a.seconds - b.seconds)
+  }
+
+  /** The last stop of each train that stops at a station. */
+  calls(name: string): Call[] {
+    // Before the first update nobody knows the time.
+    if (Number.isNaN(this.time)) return []
+    return this.halts.flatMap((halts, line) =>
+      halts.flatMap((halt): Call[] => {
+        if (halt.name !== name) return []
+        const late = this.since(line) - halt.at,
+          since = late - Math.floor(late / PERIOD) * PERIOD
+        return [
+          {
+            platform: halt.platform,
+            to: this.goal(line, halt),
+            since,
+            round: Math.round(
+              (this.time - TIMETABLE[line].at - halt.at - since) / PERIOD,
+            ),
+          },
+        ]
+      }),
+    )
   }
 
   /** The lines that take people along. `time` tells the seconds as for `update`. */

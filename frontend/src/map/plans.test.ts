@@ -151,3 +151,20 @@ test('on the way to work and back people are seen, in between they are not', () 
   expect(legOf(walk, 10.2)).toBe('out')
   expect(legOf(walk, 10.8)).toBe('back')
 })
+
+test('some take the train to work, and some to the town for a few hours', () => {
+  const rides = (date: number) =>
+      adults.flatMap((v) => planOf(v, date).filter(({ rail }) => rail)),
+    monday = rides(MONDAY)
+  for (const why of ['work', 'shop'] as const)
+    expect(monday.filter((t) => t.why === why).length).toBeGreaterThan(5)
+  expect(rides(SUNDAY)).toEqual([])
+  expect(children.some((v) => planOf(v, MONDAY).some(({ rail }) => rail))).toBe(
+    false,
+  )
+  // In the town nobody sees them.
+  const trip = monday.find((t) => t.why === 'shop')!
+  expect(legOf(trip, trip.from + 0.1)).toBe('out')
+  expect(legOf(trip, (trip.from + trip.to) / 2)).toBe('away')
+  expect(legOf(trip, trip.to - 0.1)).toBe('back')
+})
