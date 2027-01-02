@@ -38,12 +38,12 @@ def build(world):
     things.sort(key=lambda t: (t[2], t[1]))
     solid = shapely.union_all([box(b).buffer(0.5) for b in (*pieces, buildings[-1])])
     left = []
-    for kind, line in barriers:
-        line = LineString(line)
+    for barrier in barriers:
+        kind, line = barrier[0], LineString(barrier[1])
         if kind == "low_wall" and line.intersects(shapely.Polygon(plan["paved"])):  # Scraps of the steps there
             continue
         if not line.intersects(solid):
-            left.append([kind, [list(p) for p in line.coords]])
+            left.append(barrier)
             continue
         rest = line.difference(solid)
         left += [[kind, [[round(x, 1), round(y, 1)] for x, y in part.coords]] for part in getattr(rest, "geoms", [rest]) if part.length > 1]
