@@ -32,14 +32,14 @@ const WIDE = 82,
   WALL = 7,
   DARK = '#3a3228'
 
-const STONE = ['#7d6f58', '#a39274', '#bfae8c', '#d8caa8', '#efe5c8'],
+export const STONE = ['#7d6f58', '#a39274', '#bfae8c', '#d8caa8', '#efe5c8'],
   WATER = ['#2c7fa6', '#3d9abf', '#58b3d2', '#86cfe3'],
   ICE = ['#a9c8dc', '#bcd7e7', '#d0e5f0', '#e8f4fa'],
   FOAM = '#f3fcff',
   SNOW = '#f8fbff'
 
 /** How far out a place is in an octagon of this size, 1 at its edge. */
-const ring = (x: number, y: number, a: number, b: number) => {
+export const ring = (x: number, y: number, a: number, b: number) => {
   const u = Math.abs(x) / a,
     v = Math.abs(y) / b
   return Math.max(u, v, (u + v) / 1.38)
@@ -197,8 +197,8 @@ function foam(g: Ctx, y: number, r: number, beat: number) {
   }
 }
 
-/** A thin jet from the rim of the basin towards its middle; drops run along the bow. */
-function bow(
+/** A thin jet from one point to another; drops run along the bow. */
+export function bow(
   g: Ctx,
   [x0, y0]: readonly number[],
   [x1, y1]: readonly number[],
