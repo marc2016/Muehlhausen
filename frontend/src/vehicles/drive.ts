@@ -8,6 +8,14 @@ export interface Ground {
    * Returns how fast it can go meanwhile, or 0 if there is no room.
    */
   shove?(at: Motion, next: Motion, size: Drive): number
+  /** Does a closed gate stop a vehicle that moves so, with all that hangs on it? */
+  bars?(from: Parked[], to: Parked[]): boolean
+}
+
+/** Something on wheels and where it is. */
+export interface Parked {
+  at: Pick<Motion, 'x' | 'y' | 'angle'>
+  size: Pick<Drive, 'length' | 'width'>
 }
 
 /** How a kind of vehicle moves. Lengths are in units, times in seconds. */
@@ -250,8 +258,18 @@ export function drive(
     }
   const go = (next: Motion) => {
     if (!hasRoom(ground, next, size)) return false
-    if (towed) {
-      const behind = follow(next, size, towed)
+    const behind = towed && follow(next, size, towed)
+    if (
+      ground.bars?.(
+        [{ at, size }, ...(towed ? [towed] : [])],
+        [
+          { at: next, size },
+          ...(behind ? [{ at: behind, size: towed.size }] : []),
+        ],
+      )
+    )
+      return false
+    if (behind) {
       if (folded(next, behind) && way < 0) return false
       if (!hasRoom(ground, behind, towed.size)) return false
       Object.assign(towed.at, behind)

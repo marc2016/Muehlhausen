@@ -69,9 +69,50 @@ export function fits(map: Obstacles, x: number, y: number): boolean {
 }
 
 /**
+ * Turns to the direction (dx, dy) and makes steps. Whoever does not want to go
+ * anywhere stands still, and the answer is false.
+ */
+export function stride(
+  man: Walker,
+  dx: number,
+  dy: number,
+  seconds: number,
+  pace: number,
+): boolean {
+  if (Math.hypot(dx, dy) < 0.15) {
+    man.step = 0
+    return false
+  }
+  // On a diagonal the character keeps the side it shows.
+  if (Math.abs(dx) > Math.abs(dy) * 1.15) man.side = dx < 0 ? 1 : 2
+  else if (Math.abs(dy) > Math.abs(dx) * 1.15) man.side = dy < 0 ? 3 : 0
+  // In the air the legs keep still.
+  if (!jumping(man)) man.step += seconds * 8 * pace
+  return true
+}
+
+/**
+ * Moves the character so far. Against an obstacle it slides along it. Tells whether
+ * the way was free across and up or down.
+ */
+export function shift(
+  map: Obstacles,
+  man: Walker,
+  dx: number,
+  dy: number,
+): [across: boolean, along: boolean] {
+  const x = man.x + dx,
+    y = man.y + dy,
+    across = fits(map, x, man.y)
+  if (across) man.x = x
+  const along = fits(map, man.x, y)
+  if (along) man.y = y
+  return [across, along]
+}
+
+/**
  * Walks for `seconds` in the direction (dx, dy), whose length is at most 1,
  * `pace` times as fast as normal.
- * Against an obstacle the character slides along it.
  */
 export function walk(
   map: Obstacles,
@@ -81,19 +122,7 @@ export function walk(
   seconds: number,
   pace = 1,
 ) {
-  const length = Math.hypot(dx, dy)
-  if (length < 0.15) {
-    man.step = 0
-    return
-  }
-  const scale = (SPEED * pace * seconds) / Math.max(1, length),
-    x = man.x + dx * scale,
-    y = man.y + dy * scale
-  if (fits(map, x, man.y)) man.x = x
-  if (fits(map, man.x, y)) man.y = y
-  // On a diagonal the character keeps the side it shows.
-  if (Math.abs(dx) > Math.abs(dy) * 1.15) man.side = dx < 0 ? 1 : 2
-  else if (Math.abs(dy) > Math.abs(dx) * 1.15) man.side = dy < 0 ? 3 : 0
-  // In the air the legs keep still.
-  if (!jumping(man)) man.step += seconds * 8 * pace
+  if (!stride(man, dx, dy, seconds, pace)) return
+  const scale = (SPEED * pace * seconds) / Math.max(1, Math.hypot(dx, dy))
+  shift(map, man, dx * scale, dy * scale)
 }

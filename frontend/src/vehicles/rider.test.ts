@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { type Look, P, rgb } from '../map/art'
+import { type Look, P, rgb, TALL } from '../map/art'
 import { type Kind, KINDS, type KindName } from './kinds'
 import { HEADINGS, type Model, paint } from './model'
 import { clothes } from './rider'
@@ -32,6 +32,32 @@ test.each(riders)('the face on a %s fits its direction (%i)', (kind, _, m) => {
   expect(eyes(kind, m, 0)).toBe(10)
   expect(eyes(kind, m, quarter * 2)).toBe(10)
   expect(eyes(kind, m, quarter * 3)).toBe(0)
+})
+
+/** How high a picture is from its first to its last row, in units. */
+function high({ canvas }: ReturnType<typeof paint>) {
+  const { width, height } = canvas,
+    { data } = canvas.getContext('2d')!.getImageData(0, 0, width, height),
+    rows = Array.from({ length: height }, (_, y) => y).filter((y) =>
+      data
+        .subarray(y * width * 4, (y + 1) * width * 4)
+        .some((v, i) => i % 4 === 3 && v > 200),
+    )
+  return (rows.at(-1)! - rows[0] + 1) / 2
+}
+
+test.each([
+  ['skates', 2],
+  ['skateboard', 4],
+] as const)('on %s nobody has longer legs than on foot', (kind, wheels) => {
+  const { driven, colours }: Kind = KINDS[kind],
+    // The helmet, the edge around the figure and what is seen of the depth
+    more = 3.5
+  for (const model of driven)
+    for (let heading = 0; heading < HEADINGS; heading++)
+      expect(
+        high(paint(model, heading, colours[0], 'body')),
+      ).toBeLessThanOrEqual(TALL + wheels + more)
 })
 
 test('nobody sits on a vehicle that stands around', () => {
