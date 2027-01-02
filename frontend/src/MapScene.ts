@@ -138,15 +138,8 @@ import {
 import { shadeOf, upright } from './map/shade'
 import { sunAt } from './map/sun'
 import { Painter } from './map/painter'
-import {
-  fall,
-  fits,
-  height,
-  jump,
-  jumping,
-  type Walker,
-  walk,
-} from './map/player'
+import { fall, fits, height, jump, jumping, type Walker } from './map/player'
+import { IceWalk } from './map/icewalk'
 import { FELLABLE } from './marks/kinds'
 import { Marks, stageAt, type Stage } from './marks/marks'
 import { choosing } from './camp/panel'
@@ -277,6 +270,7 @@ import { createForecastPanel } from './forecast/panel'
 import { showBoard } from './timetable/board'
 import { createTimetable } from './timetable/panel'
 import { createTodoPanel, type TodoPanel } from './todo/panel'
+import { Tidy } from './tidy/tidy'
 import { bottleTasks, Chores, partyTasks } from './todo/chores'
 import { Todo } from './todo/todo'
 import type { Drive } from './vehicles/drive'
@@ -479,6 +473,7 @@ export class MapScene extends Scene {
   /** Those who clean the streets all year. */
   private sweepers!: Service
   private gullies!: Gullies
+  private tidy!: Tidy
   private navigation!: Navigation
   private errandWay!: ErrandWay
   /** What leads the player now: to a place of their choice, or else to their errand. */
@@ -700,6 +695,9 @@ export class MapScene extends Scene {
   private readonly splashes = new Splashes()
   private puddles!: Puddles
   private readonly filled = new Map<object, Shown>()
+  /** Potholes, and litter, weeds and full bins. */
+  private readonly holes = new Map<object, Shown>()
+  private readonly untidy = new Map<object, Shown>()
   /** The puddles over blocked gullies. */
   private readonly blocked = new Map<object, Shown>()
   /** What the player sees; it follows what the weather is meant to be. */
@@ -1117,6 +1115,7 @@ export class MapScene extends Scene {
       return hour < 5 || hour > 22 ? 0.35 : hour < 6 || hour > 20 ? 0.65 : 1
     })
     this.gates = new Gates(this.map)
+    this.fleet.gates = this.gates
     this.fireGate = new FireGate(this.map)
     this.traffic = new Traffic(
       this.map,
@@ -1225,6 +1224,16 @@ export class MapScene extends Scene {
     )
     this.later = this.settleIn()
     let warned = -Infinity
+    this.tidy = new Tidy({
+      map: this.map,
+      marks: this.marks,
+      parked: this.fleet.vehicles.map(({ x, y }) => ({ x, y })),
+      now: () => this.clock.real() / 1000,
+      season: () => this.moment.season,
+      say: (text) => this.play.say(text),
+      sound: (effect) => sound.effect(effect),
+      worked: (trade, times) => this.play.worked(trade, times),
+    })
     this.gullies = new Gullies(this.map, this.sweepers, this.fleet.vehicles, {
       freed: () => this.play.game.gullies?.last ?? [],
       reported: () => this.play.game.reports?.last ?? [],
@@ -1465,6 +1474,7 @@ export class MapScene extends Scene {
     )
     this.runPost(Math.min(0.1, delta / 1000))
     this.runGullies()
+    this.runTidy()
     meter.mark('Fahrzeuge')
     if (y < -Math.abs(x) && this.goIn()) return
     if (Math.abs(x) > Math.abs(y) && this.goThrough(x)) return
@@ -1988,6 +1998,7 @@ export class MapScene extends Scene {
     )
     this.todo.add(() => feastTasks(this.occasion))
     this.todo.add(() => bottleTasks(this.clock.real(), play.bottlesLeft))
+    this.todo.add(() => this.tidy.tasks(this.man))
     // The one that the player has a job for is in the list already.
     this.todo.add(() =>
       gullies.tasks().filter(({ id }) => id !== this.jobs.current?.id),
@@ -2188,6 +2199,16 @@ export class MapScene extends Scene {
     if (driven && Math.abs(driven.speed) > 60 && Math.random() < 0.3)
       if (gullies.at(driven.x, driven.y))
         this.splashes.burst(driven.x, driven.y + 6, 0.5)
+  }
+
+  /** The village gets untidy, and wheels hit potholes. */
+  private runTidy() {
+    const { tidy, fleet } = this,
+      { driven } = fleet
+    tidy.update()
+    if (!driven || fleet.flying || !tidy.bump(driven, driven.speed)) return
+    driven.speed *= 0.7
+    sound.effect('wood')
   }
 
   /** Whoever drives by and hears the whistle stops. */
@@ -3072,6 +3093,9 @@ export class MapScene extends Scene {
     )
     for (const { image } of filled.values())
       image.setAlpha(0.85 * Math.min(1, weather.wet * 1.5))
+    const near = this.coarse <= 4
+    this.drawMoving(near ? this.tidy.items(this.view, true) : [], this.holes)
+    this.drawMoving(near ? this.tidy.items(this.view, false) : [], this.untidy)
     const foot = footOf(man),
       up = jumping(man),
       landed = tread.up && !up
@@ -3264,6 +3288,8 @@ export class MapScene extends Scene {
   private move(x: number, y: number, seconds: number, pace: number) {
     const { fleet, man } = this
     fall(man, seconds)
+    if (this.trip || this.camping.asleep || this.sitting || fleet.ridden)
+      this.iceWalk.stop()
     if (this.trip) return
     if (this.camping.asleep) {
       const still = Math.hypot(x, y) < 0.15
@@ -3307,13 +3333,23 @@ export class MapScene extends Scene {
     return pedalled(this.fleet, this.keys)
   }
 
-  /** Walks, or swims in the lake. */
+  private readonly iceWalk = new IceWalk()
+
+  /** Walks, glides a little on ice, or swims in the lake. */
   private go(x: number, y: number, seconds: number, pace: number) {
     const { fleet, man } = this,
       swam = this.swimming,
       // A horse does not go into the water.
       ground = this.horses.leading ? fleet.sorted() : fleet.stepping()
-    walk(ground, man, x, y, seconds, swam ? pace * SLOW : pace)
+    this.iceWalk.walk(
+      ground,
+      this.map.ice(man.x, man.y),
+      man,
+      x,
+      y,
+      seconds,
+      swam ? pace * SLOW : pace,
+    )
     if (this.swimming === swam) return
     if (!swam) {
       // Nobody jumps out of the water, and what is in the hand goes into the bag.
@@ -3432,6 +3468,8 @@ export class MapScene extends Scene {
     const { deed } = this.jobs
     if (deed && !this.sitting)
       list.push({ label: deed.label, button: free(), run: () => deed.run() })
+    const chore = this.handsFree && this.tidy.deed(man)
+    if (chore && free() !== 'B') list.push({ ...chore, button: free() })
     if (this.harvest.deliverable)
       list.push({
         label: 'Abladen',
