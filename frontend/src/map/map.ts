@@ -21,6 +21,15 @@ import {
 } from './walls'
 import { UNNA } from './villages'
 import { FIRE_LIGHTS, fireHouse, forecourt, GATE, inBay } from './firehouse'
+import {
+  beforeGate,
+  byreFloor,
+  byreGate,
+  byreLights,
+  type ByrePlace,
+  cowHall,
+  inByre,
+} from './byre'
 import { inShed, machineShed, SHED_LIGHTS, shedFloor } from './machineshed'
 import { painted, schoolHouse, schoolLights } from '../school/front'
 import { kitaHouse, kitaLights, track } from './kindergarten'
@@ -391,6 +400,7 @@ export interface Building {
     | 'kita'
     | 'parish'
     | 'shed'
+    | 'byre'
     | 'toilets'
     | 'town'
     | 'mall'
@@ -803,6 +813,8 @@ export class GameMap {
   gateShut = false
   /** The left end of the front of the barn whose bays are open. */
   private readonly shed: { x: number; y: number } | null
+  /** The large cowshed with a gate at each end. */
+  private readonly byre: ByrePlace | null
   /** Frames around the lakes, in units. */
   private readonly lakes: number[][]
   /** The sides of bridges, by the square metres that they touch. */
@@ -894,6 +906,10 @@ export class GameMap {
       : null
     const shed = world.buildings.find((b) => b.look === 'shed')
     this.shed = shed ? { x: shed.x * M, y: (shed.y + shed.h) * M } : null
+    const byre = world.buildings.find((b) => b.look === 'byre')
+    this.byre = byre
+      ? { x: byre.x * M, y: (byre.y + byre.h) * M, w: byre.w * M }
+      : null
     this.W = world.width
     this.H = world.height
     this.left = -(world.west ?? 0)
@@ -2167,7 +2183,10 @@ export class GameMap {
             k = forecourt(x - a, y - b, rim, win)
             swept = true
           } else if (v === 'barn') {
-            k = shedFloor(x - this.shed!.x, y - this.shed!.y)
+            k =
+              this.byre && y <= this.byre.y
+                ? byreFloor(this.byre, x, y)
+                : shedFloor(x - this.shed!.x, y - this.shed!.y)
             swept = true
           } else if (v === 'paving') {
             // Small stones, laid in the pattern of bricks
@@ -3244,6 +3263,7 @@ export class GameMap {
     if (b.look === 'town') return townLights(b)
     if (b.look === 'mall') return mallLights(b)
     if (b.look === 'shed') return SHED_LIGHTS
+    if (b.look === 'byre') return byreLights(b)
     let all = this.windows.get(b)
     if (!all) {
       const base = (b.y + b.h) * M
@@ -3373,6 +3393,7 @@ export class GameMap {
         return toiletHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'shed')
         return machineShed(b, this.season === 'winter', !!lit)
+      if (b.look === 'byre') return cowHall(b, this.season === 'winter', !!lit)
       if (ofEstate(b)) return estateBuilding(b, this.season === 'winter', !!lit)
       if (b.look) return farmBuilding(b, this.season === 'winter')
       const w = b.w * M,
@@ -4104,13 +4125,15 @@ export class GameMap {
     return null
   }
   /**
-   * Is this place below a roof where vehicles stand: in the barn with the open bays, or
+   * Is this place below a roof where vehicles stand: in the barn with the open bays, at a
+   * gate of the large cowshed, or
    * in the garage of the fire brigade, behind its gate if that is `shut`?
    */
   garaged(x: number, y: number, shut = this.gateShut) {
     return (
       (!!this.gateway && inBay(this.gateway, x, y, shut)) ||
-      (!!this.shed && inShed(this.shed, x, y))
+      (!!this.shed && inShed(this.shed, x, y)) ||
+      (!!this.byre && inByre(this.byre, x, y))
     )
   }
   /**
@@ -4118,7 +4141,7 @@ export class GameMap {
    * garage stays below its lintel.
    */
   depthAt(x: number, y: number, north: number) {
-    for (const at of [this.gateway, this.shed])
+    for (const at of [this.gateway, this.shed, this.byre])
       if (at && Math.abs(at.y - y) < 80 && this.garaged(x, north, false))
         return Math.min(y, at.y - 1)
     return y
@@ -4172,6 +4195,17 @@ export class GameMap {
       if (roof) list.push(roof)
     }
     return list
+  }
+  /** The gate of the large cowshed at which somebody stands who walks that way. */
+  gate(x: number, y: number, way: number) {
+    const door = this.byre && byreGate(this.byre, x, y, way)
+    if (door === null) return null
+    const id = this.world.buildings.findIndex((b) => b.look === 'byre')
+    return { building: this.world.buildings[id], id, door }
+  }
+  /** Where somebody comes out who leaves the large cowshed by this gate. */
+  outside(gate: number) {
+    return this.byre && beforeGate(this.byre, gate)
   }
   /** The door of a home right in front of this point. */
   door(x: number, y: number) {

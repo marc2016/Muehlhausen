@@ -40,6 +40,7 @@ test('the farm has what its aerial image shows', () => {
         'toilets',
         'club',
         'changing',
+        'byre',
       ].includes(look)
         ? look
         : [],
