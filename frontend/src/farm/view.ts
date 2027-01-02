@@ -4,7 +4,12 @@ import type { Canvas, SeasonName } from '../map/art'
 import { blend, reduce } from '../map/reduce'
 import type { TextureStore } from '../map/textures'
 import { PX } from '../map/zoom'
-import { HEADINGS, type Model, paint, type Picture } from '../vehicles/model'
+import {
+  HEADINGS,
+  type Model,
+  paintFromAbove,
+  type Picture,
+} from '../vehicles/model'
 import { type Bale, type Fields, TILE, type Tile } from './fields'
 import { paintTile, spoil, tileCanvas } from './soil'
 
@@ -122,7 +127,7 @@ export class FieldsView {
       if (!picture)
         this.pictures.set(
           name,
-          (picture = paint(BALES[bale.crop], heading, {})),
+          (picture = paintFromAbove(BALES[bale.crop], heading, {})),
         )
       const canvas = reduce(picture.canvas, coarse)
       let shown = this.bales.get(bale)

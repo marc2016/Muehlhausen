@@ -68,7 +68,7 @@ test('most vehicles have windows', () => {
 
 test.each(closed)('the face is seen from the front in: %s', (_, kind) => {
   const { n, faces } = seen(kind, DOWN, look, [EYE])
-  // Both eyes; each has ten pixels, and a window may hide some.
+  // Both eyes; each has nine pixels, and a window may hide some.
   expect(n).toBeGreaterThanOrEqual(12)
   expect(faces).toHaveLength(1)
 })
@@ -91,7 +91,7 @@ test.each(['car', 'tractor', 'lorry', 'bus'] as const)(
   'two people are seen from the front in a %s',
   (kind) => {
     const { n, faces } = seen(KINDS[kind], DOWN, look, [EYE], other)
-    expect(n).toBeGreaterThanOrEqual(20)
+    expect(n).toBeGreaterThanOrEqual(18)
     expect(faces).toHaveLength(2)
   },
 )

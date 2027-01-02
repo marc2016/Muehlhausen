@@ -2132,26 +2132,6 @@ function mark(g: Ctx, p: Look, d: number, Y: number) {
   }
 }
 
-/**
- * What makes a face more than eyes and a mouth, for riders under a helmet: the
- * same as on foot, without what the helmet hides. Null if there is nothing.
- */
-export function faceOf(p: Look, d: 0 | 1 | 2): Canvas | null {
-  if (
-    !(p.beard || p.moustache || p.whiskers) &&
-    !(p.eyes || p.mark || p.ears || p.glasses)
-  )
-    return null
-  const [c, g] = mk(18, 24),
-    side = d > 0
-  eyesAndBeard(g, p, side, 0)
-  trimmings(g, p, d, 0)
-  if (!side) mouth(g, p, 0)
-  glasses(g, p, d, 0)
-  g.clearRect(0, 0, 18, 6.5)
-  return c
-}
-
 /** The colour of the eyes and the plain beards. */
 function eyesAndBeard(g: Ctx, p: Look, side: boolean, Y: number) {
   const beard = p.beardHair ?? p.hair
@@ -2192,14 +2172,24 @@ export function person(
   f: number,
   sitting = false,
   large = false,
-  /** Seen from the front: closed eyes. And arms that hold something, which is drawn elsewhere. */
-  { shut = false, bent = false } = {},
+  /**
+   * Seen from the front: closed eyes. And arms that hold something, which is drawn
+   * elsewhere. With `upper` only head and body are drawn, looking to the right from the
+   * side, without an edge and with three units of room above the head; it is called to
+   * draw more on top of them.
+   */
+  {
+    shut = false,
+    bent = false,
+    upper,
+  }: { shut?: boolean; bent?: boolean; upper?: (g: Ctx) => void } = {},
 ) {
   const high =
-      (p.hat
-        ? p.headgear
-        : p.cut &&
-          ['bun', 'buns', 'curls', 'mohawk', 'spikes'].includes(p.cut)) &&
+      (upper ||
+        (p.hat
+          ? p.headgear
+          : p.cut &&
+            ['bun', 'buns', 'curls', 'mohawk', 'spikes'].includes(p.cut))) &&
       !sitting
         ? 3
         : 0,
@@ -2215,7 +2205,7 @@ export function person(
     sleeve = p.top === 'tshirt' ? 3 : 6
   // Room above the head; the feet stay at the lower edge.
   g.translate(0, high)
-  legs(g, p, side, s, sitting)
+  if (!upper) legs(g, p, side, s, sitting)
   R(g, X + (side ? 4 : 3), Y + 13, side ? 9 : 11, 11, p.shirt)
   R(g, X + (side ? 4 : 3), Y + 21, side ? 9 : 11, 2, p.pants)
   pattern(g, p, d, Y)
@@ -2227,7 +2217,9 @@ export function person(
   if (thick) cover(g, p, d, Y)
   R(g, X + 11, Y + 13, 2, 10, DIM)
   if (p.apron && d !== 3) R(g, X + 5, Y + 16, 7, 8, '#fff3dc')
-  if (side) {
+  if (upper) {
+    // The arms reach for the vehicle and are drawn along with it.
+  } else if (side) {
     if (p.raised) {
       // The arm is bent, the hand in front of the chest.
       R(g, X + 7, Y + 14, 3, 4, p.shirt)
@@ -2309,7 +2301,9 @@ export function person(
     mouth(g, p, Y)
   }
   glasses(g, p, d, Y, shut)
+  upper?.(g)
   const drawing = p.child ? small(c, side, high, Y, sitting) : c
+  if (upper) return reduced(drawing, side, high, 0, 0, p.child)
   let o = outline(large ? drawing : reduced(drawing, side, high, Y, 0, p.child))
   if (d === 1) {
     const [m, h] = mk(o.w, o.h)
