@@ -251,7 +251,10 @@ export interface Building {
   wing?: number
   /** The street is behind the building; the side that one sees faces the garden. */
   back?: number
-  /** A shop is in here: 1 is the village shop, 2 the bakery in Uelzen, 3 the farm shop. */
+  /**
+   * A shop is in here: 1 is the village shop, 2 the bakery in Uelzen, 3 the farm shop. At the
+   * market place of Unna, 4 is the ice cream parlour, 5 the bookshop and 6 the florist.
+   */
   shop?: number
   /** Pizza is sold at the door, and brought from here. */
   pizzeria?: number
@@ -3691,6 +3694,21 @@ export class GameMap {
     return known
   }
   private readonly counters = new Map<string, { x: number; y: number } | null>()
+  /** The stalls of the weekly market in Unna: the middle of each, and the shelf it sells from. */
+  get marketStalls() {
+    return (this.market ??= this.world.things.flatMap(([kind, x, y]) =>
+      kind === 'stall_fruit' || kind === 'stall_flowers'
+        ? [
+            {
+              x: x * M,
+              y: y * M,
+              shelf: kind === 'stall_fruit' ? 'harvest' : 'flowers',
+            } as const,
+          ]
+        : [],
+    ))
+  }
+  private market?: { x: number; y: number; shelf: 'harvest' | 'flowers' }[]
   /** The door at which pizza is sold. */
   get pizzeria(): { x: number; y: number } | null {
     const b = this.world.buildings.find((one) => one.pizzeria)
