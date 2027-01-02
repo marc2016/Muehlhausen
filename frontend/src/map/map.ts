@@ -25,6 +25,7 @@ import { inShed, machineShed, SHED_LIGHTS, shedFloor } from './machineshed'
 import { painted, schoolHouse, schoolLights } from '../school/front'
 import { kitaHouse, kitaLights, track } from './kindergarten'
 import { PARISH_LIGHTS, parishHouse } from './parish'
+import { mallHouse, mallLights, type MallLook, roundShade } from './mall'
 import { townHouse, townLights, type TownLook } from './town'
 import { regrown } from '../marks/look'
 import type { Stage } from '../marks/marks'
@@ -283,6 +284,7 @@ export interface Building {
     | 'shed'
     | 'toilets'
     | 'town'
+    | 'mall'
     | 'club'
     | 'changing'
   /** The corners of the run around a hen house, and where grain is strewn in it. */
@@ -290,6 +292,8 @@ export interface Building {
   grain?: Point
   /** What a well-known building of the town shows. */
   town?: TownLook
+  /** Which piece of the shopping centre of Unna this is. */
+  mall?: MallLook
   /** The front and the roof of a hall on the industrial estate. */
   hall?: Hall
 }
@@ -2358,6 +2362,10 @@ export class GameMap {
       if ('b' in o) {
         const b = o.b
         g.fillStyle = '#1a2040'
+        if (b.mall?.part === 'entrance' || b.mall?.part === 'ramp') {
+          roundShade(g, b)
+          continue
+        }
         const t = b.form === 'haus' ? 7 + b.floors * 6 : 12,
           x1 = (b.x + b.w) * M,
           y0 = Math.max(b.y * M, o.base - 70)
@@ -3016,6 +3024,7 @@ export class GameMap {
     if (b.look === 'parish') return PARISH_LIGHTS
     if (b.look === 'toilets') return TOILET_LIGHTS
     if (b.look === 'town') return townLights(b)
+    if (b.look === 'mall') return mallLights(b)
     if (b.look === 'shed') return SHED_LIGHTS
     let all = this.windows.get(b)
     if (!all) {
@@ -3139,6 +3148,8 @@ export class GameMap {
         return parishHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'town')
         return townHouse(b, this.season === 'winter', !!lit)
+      if (b.look === 'mall')
+        return mallHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'toilets')
         return toiletHouse(b, this.season === 'winter', !!lit)
       if (b.look === 'shed')

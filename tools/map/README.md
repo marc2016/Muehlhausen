@@ -54,6 +54,9 @@ the one-way streets; `bus_stops` renames stops or leaves them out. `bus_station.
 the winding ones that take their place, round places, flower beds and what stands there. `parks.py` puts them in place after
 everything has been planted, so that nothing else moves.
 
+`mall.py` gives the shopping centre beside the station its look from `source/town/mall.json`, and lays its yard and the
+square in front of it. It runs last of all, as the ramp into its car park is one more building.
+
 `railway.py` leads the two through tracks of Uelzen on to the western rim along the tracks of the data. Where streets
 pass below them, `railBridges` in `world.json` has an entry. Streams run in pipes below the railway.
 
