@@ -27,6 +27,8 @@ export interface Line {
   /** Where it goes, if that is known; otherwise its stops tell. */
   towards?: string
   stops: Stop[]
+  /** Does it come back on the way that it went? */
+  returns?: boolean
   /** The way from each stop to the next one, and from the last to the first. */
   legs: Spot[][]
   now(): Moment

@@ -781,9 +781,11 @@ On the island where the Bruchstraße meets the Heerener Straße there SHALL be a
 - **THEN** the way leads over red clinker, and no plant stands on it
 
 ### Requirement: One-way streets have no line in the middle
-The map SHALL tell which streets are one-way and in which direction, and SHALL NOT draw a line in the middle of them.
+
+The map SHALL tell which streets are one-way and in which direction. It SHALL NOT draw a line in the middle of those with a single lane.
 
 #### Scenario: Arms beside the island
+
 - **WHEN** a player stands on the island in the Heerener Straße
 - **THEN** neither of the two arms beside it has a broken line in the middle
 
@@ -941,6 +943,15 @@ All winter, with snow and without, movable outdoor furniture of gardens, inns an
 - **WHEN** a player sits down on a public bench in winter
 - **THEN** that works as in summer
 
+### Requirement: The station of Unna has covered platforms
+
+East of its station building Unna SHALL have two platforms with roofs through which one sees trains and people, one of them joined to a paved square in front of the station. No building SHALL stand on its through tracks, and gravel SHALL lie between the tracks there.
+
+#### Scenario: Walk to the train
+
+- **WHEN** a player walks from the Bahnhofstraße over the square
+- **THEN** they reach the platform without crossing a track, and see the train through the roof
+
 ### Requirement: Unna has its bus station
 Beside the railway station of Unna the map SHALL show the bus station: a long paved platform between the two ways of the buses, with a roof along it, benches and a clock, and a yard in the east where buses stand. People SHALL be able to walk on the platform and below the roof.
 
@@ -978,6 +989,33 @@ No tree or bush SHALL stand in front of the gates of the ambulance station, and 
 - **WHEN** a player drives an ambulance from a gate to the Bundesstraße
 - **THEN** nothing stands in the way
 
+### Requirement: The ring around the old town of Unna
+
+The ring around the old town of Unna SHALL be a one-way street that is driven against the clock. White lines SHALL part its lanes: two, and three where the aerial images show three. Signs SHALL say at its junctions which way to turn and where not to enter.
+
+#### Scenario: Look at the ring
+
+- **WHEN** the player looks at the Ostring north of the Wasserstraße
+- **THEN** a broken line parts its two lanes, and the stop line goes across both of them
+
+### Requirement: The tunnel below the town hall
+
+Between the Ringtunnel and the Kantstraße the ring SHALL lead through a tunnel, with a ramp and walls at both ends. The town hall and the old post office SHALL stand above it, on a square for those on foot. Nobody SHALL get from the square onto the ramps, or the other way round, without going around the walls.
+
+#### Scenario: Walk over the tunnel
+
+- **WHEN** the player walks from the fountain in front of the town hall to the north
+- **THEN** they cross the tunnel on the square, and no street is in their way
+
+### Requirement: Crossings at traffic lights in Unna
+
+Where traffic lights in the town let people cross, two broken lines SHALL show where to walk. There SHALL be no zebra crossing and no sign for one.
+
+#### Scenario: Look at a junction with lights
+
+- **WHEN** the player looks at the junction of Ostring and Wasserstraße
+- **THEN** broken lines lead across the streets, and no signs for zebra crossings stand there
+
 ### Requirement: The small parks of Unna invite to stay
 
 The park at the Morgenstraße SHALL have a flower bed with slabs around it, and benches on both sides that face the bed. The Stadtgarten SHALL have winding paths, a round place with a flower bed, trees in loose groups and benches beside its paths. The flowers SHALL follow the seasons. No bench SHALL stand on a street or out of reach.
@@ -1000,3 +1038,17 @@ The fountain at the Rathausplatz SHALL have a large basin and two bowls, over wh
 
 - **WHEN** a player stands before the fountain in summer
 - **THEN** its water moves, and benches and flowers stand around it
+
+### Requirement: A tunnel leads to the platforms of Unna
+
+From the square in front of the station of Unna a tunnel for pedestrians SHALL lead below the tracks, with steps up to each platform. Railings SHALL close the platforms towards the square and the street. Whoever walks through the tunnel SHALL be seen in it.
+
+#### Scenario: Walk to the far platform
+
+- **WHEN** a player walks from the square into the tunnel and up the steps at its end
+- **THEN** they stand on the northern platform without having crossed a track
+
+#### Scenario: Try it from the street
+
+- **WHEN** a player walks from the square or the street straight towards a platform
+- **THEN** a railing stops them

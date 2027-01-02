@@ -235,6 +235,41 @@ const /** Right of way over oncoming traffic: theirs is red and points down. */
 
 const SIZE: [number, number] = [17, 37]
 
+/** An arrow that leads up and then to the right. */
+const BENT = `
+............#.......
+............###.....
+............#####...
+..###############...
+.##################.
+####################
+####################
+.##################.
+######......#####...
+#####.......###.....
+#####.......#.......
+#####...............
+#####...............
+#####...............
+#####...............
+#####...............
+#####...............
+#####...............`
+const LONG = Array.from({ length: 18 }, (_, y) => {
+  const head = Math.floor(18 - Math.abs(y - 8.5) * 2),
+    shaft = y > 2 && y < 15
+  return (
+    (shaft ? '#' : '.').repeat(33) +
+    '#'.repeat(Math.max(0, head)).padEnd(19, '.')
+  )
+}).join('\n')
+const flipped = (rows: string) =>
+  rows
+    .trim()
+    .split('\n')
+    .map((row) => [...row].reverse().join(''))
+    .join('\n')
+
 /** A round sign with a red ring. */
 function ring(g: Ctx, inner = WHITE) {
   post(g, 8.5, 16, 21)
@@ -310,6 +345,40 @@ export const SIGNS: Record<string, Draw> = {
   /** 250, no vehicles of any kind */
   closed_sign(g) {
     ring(g)
+    return SIZE
+  },
+  /** 209-20 and 209-10 */
+  turn_right: (g) => turn(g, false),
+  turn_left: (g) => turn(g, true),
+  /** 220 */
+  one_way: (g) => oneWay(g, false),
+  one_way_left: (g) => oneWay(g, true),
+  /** 267 */
+  no_entry(g) {
+    post(g, 8.5, 16, 21)
+    face(g, [[17, 17]], 17, [
+      [1.5, WHITE],
+      [99, RED],
+    ])
+    R(g, 3, 7, 11, 3, WHITE)
+    return SIZE
+  },
+  /** 327 */
+  tunnel_sign(g) {
+    post(g, 8.5, 16, 21)
+    face(g, box(34, 34), 2, [
+      [1.5, WHITE],
+      [99, BLUE],
+    ])
+    for (let y = 0; y < 24; y++)
+      for (let x = 0; x < 26; x++) {
+        // A hill with a round opening, and the street that leads into it
+        const hill = Math.hypot(x - 12.5, Math.min(0, y - 12) * 1.05),
+          hole = Math.hypot(x - 12.5, Math.min(0, y - 14)),
+          street = Math.abs(x - 12.5) < 2 + (y - 12) * 0.35 && y > 12
+        if ((hill < 12.5 && hole > 7.5) || street)
+          R(g, 2 + x / 2, 2.5 + y / 2, 0.5, 0.5, WHITE)
+      }
     return SIZE
   },
   /** 283 */
@@ -389,6 +458,36 @@ export const SIGNS: Record<string, Draw> = {
       }
     return SIZE
   },
+}
+
+/** 209, where one may go only one way at the next street: an arrow with a bend. */
+function turn(g: Ctx, mirrored: boolean) {
+  post(g, 8.5, 16, 21)
+  face(g, [[17, 17]], 17, [
+    [1.5, WHITE],
+    [99, BLUE],
+  ])
+  picture(g, mirrored ? flipped(BENT) : BENT, 7, 8, WHITE)
+  return SIZE
+}
+/** 220, a long arrow on a blue board. */
+function oneWay(g: Ctx, mirrored: boolean): [number, number] {
+  post(g, 16.5, 12, 19)
+  face(
+    g,
+    box(66, 26),
+    1.5,
+    [
+      [1.5, WHITE],
+      [99, BLUE],
+    ],
+    66,
+    26,
+  )
+  picture(g, mirrored ? flipped(LONG) : LONG, 7, 4, WHITE)
+  // The word is cut out of the arrow.
+  text(g, 'Einbahn', mirrored ? 18 : 15, 4.5, BLUE)
+  return [33, 31]
 }
 
 /** 308, above a traffic light where the road is narrow: 11 units wide and high */

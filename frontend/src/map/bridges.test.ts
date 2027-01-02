@@ -39,6 +39,17 @@ const both = (way: Point[]) => [way, way.toReversed()]
 /** The middle line of each bridge with sides, a bit longer than these. */
 const bridges = world.barriers
   .filter(([kind]) => kind === 'handrail' || kind === 'parapet')
+  // The walls beside the ramps of the tunnel in Unna belong to no bridge.
+  .filter(
+    ([, [[x, y]]]) =>
+      !map.tunnels.some(
+        ({ box }) =>
+          x * M > box.left - 60 * M &&
+          x * M < box.right + 60 * M &&
+          y * M > box.top - 60 * M &&
+          y * M < box.bottom + 60 * M,
+      ),
+  )
   .map(([, line]) => line)
   .flatMap((a, i, all): Point[][] => {
     if (i % 2) return []

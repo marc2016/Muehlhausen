@@ -19,6 +19,7 @@ import henhouse
 import machine_shed
 import oldtown
 import parks
+import ring
 import playground
 import restareas
 import school
@@ -57,6 +58,39 @@ class MapTest(unittest.TestCase):
         # Streets lead across the old border, and nothing there closes them.
         self.assertTrue(any(min(x for x, _ in line) < -100 and max(x for x, _ in line) > 100 for line in whole["streets"]["Uelzener Dorfstraße"]))
         self.assertEqual([], [c for c in whole["closures"] if abs(c[0]) < 40 and 40 < c[1] < HEIGHT - 40])
+
+    def test_the_ring_of_unna_is_one_way_and_leads_below_the_town_hall(self):
+        world = self.map["whole"]["world"]
+        (tunnel,) = world["tunnels"]
+        line = LineString(tunnel["line"])
+        # It begins and ends where the ramps do, and is driven to the west like they are.
+        ramps = world["streets"]["Ringtunnel"]
+        for end in (tunnel["line"][0], tunnel["line"][-1]):
+            self.assertTrue(any(end in (ramp[0], ramp[-1]) for ramp in ramps), end)
+        self.assertGreater(tunnel["line"][0][0], tunnel["line"][-1][0])
+        self.assertIn(tunnel["line"], world["oneWays"])
+        # The pieces of the ring follow each other from one to the next all around the old town.
+        starts = {tuple(piece[0]) for piece in world["oneWays"]}
+        ring_ = [piece for piece in world["oneWays"] if piece[0][0] < -2100]
+        self.assertGreater(sum(tuple(piece[-1]) in starts for piece in ring_), 0.9 * len(ring_))
+        self.assertGreater(sum(LineString(piece).length for piece in world["threeLanes"]), 400)
+        # Two houses stand above it, and nothing above the entrances.
+        above = {b["town"]["sign"] for b in world["buildings"] if "sign" in (b.get("town") or {}) and shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]).intersects(line.buffer(tunnel["half"]))}
+        self.assertEqual({"RATHAUS", "ALTE POST"}, above)
+        lids = ring.lids(line, tunnel["half"])
+        self.assertFalse([b for b in world["buildings"] if shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]).intersects(lids)])
+        self.assertFalse([t for t in world["things"] if lids.contains(Point(t[1], t[2]))])
+
+    def test_lights_in_unna_need_no_zebra_crossing(self):
+        world = self.map["whole"]["world"]
+        lights = [light for light in world["lights"] if light[0] < -2000]
+        self.assertGreater(len(lights), 20)
+        for kind, x, y, *_ in world["things"]:
+            if kind == "information" and x < -2000:
+                self.assertFalse(ring.signalled(x, y, lights), (x, y))
+        for x, y, _, _, _, *ford in world["zebras"]:
+            if x < -2000:
+                self.assertEqual(bool(ford), ring.signalled(x, y, lights), (x, y))
 
     def test_the_parks_of_unna_are_furnished(self):
         whole = self.map["whole"]
@@ -172,12 +206,38 @@ class MapTest(unittest.TestCase):
         for x, y in ((-2696, 1165), (-1889, 1265), (-2480, 1185), (-2836, 1160)):
             self.assertTrue(any(a <= x <= b and c <= y <= d for a, b, c, d in bridges), (x, y))
 
+    def test_a_train_turns_round_in_unna(self):
+        world = self.map["whole"]["world"]
+        rails = shapely.union_all([LineString(line) for line in world["rails"]]).buffer(0.1)
+        there, back = map(LineString, world["shuttle"])
+        self.assertEqual(there.coords[0], back.coords[-1])
+        self.assertEqual(there.coords[-1], back.coords[0])
+        middles = [Point((p[0] + p[2]) / 2, (p[1] + p[3]) / 2) for p in world["platforms"]]
+        houses = [shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]) for b in world["buildings"]]
+        for line in (there, back):
+            self.assertTrue(rails.contains(line))
+            self.assertTrue(line.is_simple)
+            self.assertEqual(3, len([q for q in middles if line.distance(q) < 0.3]))
+            self.assertGreater(min(line.distance(h) for h in houses), 3)
+            for a, b, c in zip(line.coords, line.coords[1:], line.coords[2:]):
+                turn = math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0])
+                self.assertLess(abs((turn + math.pi) % math.tau - math.pi), math.radians(6), b)
+        # The platform is paved, free and joined to the street.
+        slabs = self.map["whole"]["slabs"]
+        x0, y0, x1, y1, side, depth = world["platforms"][-2]
+        for t in (0.05, 0.3, 0.7, 0.95):
+            x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + side * (2 + depth / 2)
+            self.assertLess(slabs[int(y), int(x + LEFT)], 128)
+            self.assertFalse(any(h.distance(Point(x, y)) < 1 for h in houses))
+        for y in range(1227, 1239):
+            self.assertLess(slabs[y, int(-2302 + LEFT)], 128, y)
+
     def test_trains_stop_in_uelzen(self):
         world = self.map["whole"]["world"]
         place = next(p for p in world["places"] if p["name"] == "Bahnhof Uelzen")
         for line in map(LineString, world["rails"][:2]):
             self.assertLess(line.distance(Point(place["x"], place["y"])), 30)
-        self.assertEqual(6, len(world["platforms"]))
+        self.assertEqual(8, len(world["platforms"]))
 
     def test_photographed_houses_in_uelzen_have_their_real_look(self):
         world = self.map["whole"]["world"]

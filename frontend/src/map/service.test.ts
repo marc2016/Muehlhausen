@@ -92,7 +92,7 @@ test('the vehicles drive slowly, and come by at whole rounds of the trains', () 
 test('no vehicle is on the level crossing with a train', () => {
   // One on the main line, where all trains pass, those of the loops and of the line to Hamm
   expect(closings.map(({ busy }) => busy.length)).toEqual([
-    7, 6, 3, 3, 3, 1, 1, 4, 4, 4,
+    7, 8, 3, 3, 3, 1, 1, 4, 4, 4,
   ])
   expect(closings).toHaveLength(10)
   for (const c of closings) {

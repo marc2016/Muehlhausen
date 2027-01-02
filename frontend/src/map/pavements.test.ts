@@ -29,9 +29,11 @@ test('one gets past the lamps without leaving the pavement', () => {
     if (kind !== 'street_lamp') continue
     const x = a * M,
       y = b * M,
-      [u, v] = away(x, y),
-      // Across the pavement, from the lamp towards the street
-      across = Array.from({ length: 40 }, (_, i) => [x - u * i, y - v * i])
+      [u, v] = away(x, y)
+    // In the middle of a wide square there is no street to get past.
+    if (!u && !v) continue
+    // Across the pavement, from the lamp towards the street
+    const across = Array.from({ length: 40 }, (_, i) => [x - u * i, y - v * i])
     if (!across.some(([c, d]) => map.walk(c, d) < -4 && map.edge(1, c, d) > 4))
       continue
     beside++

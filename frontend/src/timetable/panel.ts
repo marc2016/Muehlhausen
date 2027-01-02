@@ -240,10 +240,18 @@ export function createTimetable(village: Timetables): () => void {
             // Where it goes from here, before it is back.
             after = [...stops.slice(i + 1), ...stops.slice(0, i)].map(
               (one) => one.name,
+            ),
+            // On a line that comes back, only as far as it goes on.
+            end = after.findIndex(
+              (one, k) => one === name || after.indexOf(one) < k,
             )
           row.append(
             chip(lines[n].name, n),
-            el('span', 'timetable-to', after.join(', ')),
+            el(
+              'span',
+              'timetable-to',
+              after.slice(0, end < 0 ? undefined : end).join(', '),
+            ),
             time,
           )
           texts.push([time, n, i])
