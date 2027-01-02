@@ -17,6 +17,7 @@ import kindergarten
 import henhouse
 import machine_shed
 import oldtown
+import parks
 import playground
 import restareas
 import school
@@ -55,6 +56,27 @@ class MapTest(unittest.TestCase):
         # Streets lead across the old border, and nothing there closes them.
         self.assertTrue(any(min(x for x, _ in line) < -100 and max(x for x, _ in line) > 100 for line in whole["streets"]["Uelzener Dorfstraße"]))
         self.assertEqual([], [c for c in whole["closures"] if abs(c[0]) < 40 and 40 < c[1] < HEIGHT - 40])
+
+    def test_the_parks_of_unna_are_furnished(self):
+        whole = self.map["whole"]
+        world, asphalt = whole["world"], whole["edges"][:, :, 1] < 128
+        gravel, slabs = whole["edges"][:, :, 2] < 128, whole["slabs"] < 128
+        things = {tuple(t[:3]) for t in world["things"]}
+        for park in parks.read():
+            for kind, x, y, *_ in park["things"]:
+                self.assertIn((kind, x, y), things)
+                at = int(y), int(x + LEFT)
+                self.assertFalse(asphalt[at], (kind, x, y))
+                if kind in ("tree", "spruce", "blossom", "bush"):
+                    self.assertFalse(gravel[at] or slabs[at], (kind, x, y))
+            # What the data had there is gone.
+            plot = shapely.Polygon(park["plot"])
+            benches = [t for t in world["things"] if t[0] == "bench" and plot.contains(Point(t[1:3]))]
+            self.assertEqual(len(benches), sum(t[0] == "bench" and plot.contains(Point(t[1:3])) for t in park["things"]))
+        self.assertEqual(parks.beds(), world["beds"])
+        for x, y, inner, outer in parks.each("rounds"):
+            self.assertFalse(gravel[int(y), int(x + LEFT)])
+            self.assertTrue(gravel[int(y), int(x + LEFT + (inner + outer) / 2)])
 
     def test_every_way_out_of_uelzen_and_unna_is_closed(self):
         world, asphalt = self.map["whole"]["world"], self.map["whole"]["edges"][:, :, 1] < 128

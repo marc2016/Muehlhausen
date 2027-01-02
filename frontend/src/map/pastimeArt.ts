@@ -4,6 +4,7 @@ import {
   type Canvas,
   type Ctx,
   line,
+  mirrored,
   type Look,
   mk,
   outline,
@@ -13,6 +14,7 @@ import {
 } from './art'
 import type { Seat } from './bench'
 import type { Item } from './map'
+import { SIDES } from './poses'
 
 // How those look who read or nod off on a bench.
 
@@ -102,12 +104,13 @@ function book(
   hands(6, y + 4)
 }
 
-/** The book seen from the side, before the chest or on the lap of somebody who looks to the left. */
+/** The book seen from the side, before the chest or on the lap of somebody who looks to a side. */
 function bookAside(
   g: Ctx,
   p: Look,
   asleep: boolean,
   [cover]: (typeof COVERS)[number],
+  looks: 'left' | 'right',
 ) {
   const [c, h] = mk(6, 7)
   if (asleep) {
@@ -118,7 +121,11 @@ function bookAside(
     R(h, 2.5, 0.5, 1, 5, PAPER)
     R(h, 2.5, 4, 3, 2, p.gloves ?? p.skin)
   }
-  put(g, outline(c), ASIDE - 1, NECK + (asleep ? 0 : -1))
+  const book = outline(c),
+    y = NECK + (asleep ? 0 : -1)
+  if (looks === 'left') put(g, book, ASIDE - 1, y)
+  // A figure is 18 units wide.
+  else put(g, mirrored(book), ASIDE + 19 - book.w, y)
 }
 
 /** Lets the head sink by `low` units. */
@@ -152,22 +159,22 @@ export function resting(
   pose: number | undefined,
   t: number,
   which: number,
-  /** Do they look to the left instead of towards the viewer? */
-  left = false,
+  /** To which side they look; without it, towards the viewer. */
+  looks?: 'left' | 'right',
 ): Canvas | undefined {
   if (pose !== POSES.read && pose !== POSES.doze && pose !== POSES.nod) return
   let pictures = drawn.get(look)
   if (!pictures) drawn.set(look, (pictures = new Map()))
   const frame = frameOf(pose, t),
     cover = which % COVERS.length,
-    key = `${pose}${frame}${cover}${left}`,
+    key = `${pose}${frame}${cover}${looks}`,
     known = pictures.get(key)
   if (known) return known
   const asleep = pose !== POSES.read,
     holds = pose !== POSES.doze,
     sunk = { tired: 0, low: 1, deep: 1.5 }[frame as string] ?? 0.5,
     body = bowed(
-      person(look, left ? 1 : 0, 0, true, false, {
+      person(look, SIDES[looks!] ?? 0, 0, true, false, {
         shut: asleep || frame === 'blink',
         bent: holds,
       }),
@@ -175,7 +182,7 @@ export function resting(
     ),
     [c, g] = mk(body.w + ASIDE * 2, body.h)
   put(g, body, ASIDE, 0)
-  if (holds && left) bookAside(g, look, asleep, COVERS[cover])
+  if (holds && looks) bookAside(g, look, asleep, COVERS[cover], looks)
   else if (holds) book(g, look, frame, asleep, c.w / 2, NECK + 1, COVERS[cover])
   pictures.set(key, c)
   return c
