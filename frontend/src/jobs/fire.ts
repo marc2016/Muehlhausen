@@ -7,7 +7,14 @@ import type { Spot } from '../play/spots'
 import type { KindName } from '../vehicles/kinds'
 import { FLAMES, flames, FUEL, fuel, ladder, perch, Pictures, TOP } from './art'
 import type { Job, Trade } from './jobs'
-import { beside, close, distance, newId, type Village } from './places'
+import {
+  beside,
+  close,
+  distance,
+  newId,
+  treesAround,
+  type Village,
+} from './places'
 
 const ENGINE: readonly KindName[] = ['fire']
 /** The hose is so long, and the ladder is carried as far. */
@@ -23,35 +30,16 @@ const SPLASH = 1.1
 /** So many splashes put out a fire. */
 const SPLASHES = 4
 
-/** Trees with a crown in which a cat can hide, by the part of the map they are in. */
-const trees = new WeakMap<Village['map'], Map<string, Spot[]>>()
-const CELL = 32
-function treesOf(map: Village['map']) {
-  let known = trees.get(map)
-  if (known) return known
-  trees.set(map, (known = new Map()))
-  for (const [kind, x, y] of map.world.things) {
-    if (kind !== 'tree' && kind !== 'blossom') continue
-    const key = `${Math.floor((x * M) / CELL)},${Math.floor((y * M) / CELL)}`
-    known.set(key, [...(known.get(key) ?? []), { x: x * M, y: y * M }])
-  }
-  return known
-}
-function treeAt(map: Village['map'], { x, y }: Spot): Spot | undefined {
-  const u = Math.floor(x / CELL),
-    v = Math.floor(y / CELL)
-  for (let i = u - 1; i <= u + 1; i++)
-    for (let j = v - 1; j <= v + 1; j++)
-      for (const tree of treesOf(map).get(`${i},${j}`) ?? [])
-        // From the front, where the ladder stands.
-        if (
-          distance(tree, { x, y }) < AT_TREE - 8 &&
-          y > tree.y + 4 &&
-          !map.stage(tree.x / M, tree.y / M)
-        )
-          return tree
-  return undefined
-}
+/** A tree with a crown in which a cat can hide. */
+const treeAt = (map: Village['map'], at: Spot): Spot | undefined =>
+  treesAround(map, at).find(
+    (tree) =>
+      tree.leafy &&
+      // From the front, where the ladder stands.
+      distance(tree, at) < AT_TREE - 8 &&
+      at.y > tree.y + 4 &&
+      !map.stage(tree.x / M, tree.y / M),
+  )
 
 /** A cat that does not dare to climb down again. */
 export function catInTree(village: Village, from: Spot): Job | null {

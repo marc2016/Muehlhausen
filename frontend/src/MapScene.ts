@@ -75,6 +75,7 @@ import { Hideout } from './dive/hideout'
 import type { Home, House, HouseScene, Visit } from './HouseScene'
 import { createJobButton } from './jobs/button'
 import { farming } from './jobs/farming'
+import { ambulances } from './jobs/rescue'
 import { fireBrigade } from './jobs/fire'
 import { Jobs } from './jobs/jobs'
 import type { Village } from './jobs/places'
@@ -1677,6 +1678,7 @@ export class MapScene extends Scene {
     this.jobs.add(troubles.first('fire', trades.fire(village)))
     this.jobs.add(troubles.first('police', trades.police(village)))
     this.jobs.add(troubles.first('craft', trades.craft(village)))
+    this.jobs.add(ambulances(village))
     this.jobs.add({
       name: 'sweeper',
       kinds: ['sweeper'],

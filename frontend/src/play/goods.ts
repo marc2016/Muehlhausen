@@ -889,6 +889,7 @@ export const PAY = {
   jobs: {
     fire: 10,
     police: 10,
+    rescue: 10,
     parcel: 10,
     craft: 10,
     grit: 3,
