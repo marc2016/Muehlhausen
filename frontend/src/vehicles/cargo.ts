@@ -8,7 +8,7 @@ import { covers, distance, place, rim, wrap } from './drive'
 import type { Fleet } from './fleet'
 import type { Fork } from './forklift'
 import { type Kind, KINDS } from './kinds'
-import { HEADINGS, paint, type Picture, prepare } from './model'
+import { HEADINGS, paintFromAbove, type Picture, prepare } from './model'
 import { isPallet, PALLET, PALLET_PLACES } from './opentrailer'
 import type { Vehicle } from './parked'
 import {
@@ -640,12 +640,11 @@ export class Cargo {
       if (!picture) {
         const model = wareModel(ware)
         if (performance.now() > until || !prepare(model, until)) return []
-        picture = paint(
+        picture = paintFromAbove(
           model,
           (turn * HEADINGS) / 2 / TURNS,
           wareTones(ware),
           rank ? 'body' : undefined,
-          undefined,
           top ? snow : 0,
         )
         this.pictures.set(key, picture)

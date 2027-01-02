@@ -59,7 +59,8 @@ import {
   headingOf,
   HEADINGS,
   type Model,
-  paint,
+  paintBlades,
+  paintFromAbove,
   painting,
   type Picture,
   prepare,
@@ -79,6 +80,7 @@ import { slidingSpot } from './boattrailer'
 import { CARRIAGE_TONES, GAITS, STRIDE, type Team, teamHorse } from './carriage'
 import { COATS } from './horsetrailer'
 import { riderTones, type Stowed, stowedSpot } from './opentrailer'
+import { lead, meant, NEAR, seenAt } from './squash'
 import { type Berthed, harbour, type Shore } from './harbour'
 import { type Body, shove } from './shove'
 import {
@@ -106,6 +108,15 @@ const FLASH = 0.28
 const COUPLING = 28
 /** From this far away the player walks into a motorhome. */
 const DOORSTEP = 11
+
+/** Is a vehicle on this place of the ground? */
+const lies = (v: Vehicle, x: number, y: number) => covers(v, v.size, x, y)
+/**
+ * Is it also seen there? Only then it is in the way of the player, who would run into
+ * something invisible otherwise.
+ */
+const stands = (v: Vehicle, x: number, y: number) =>
+  lies(v, x, y) && lies(v, x, meant(v, v.size.length, y))
 
 const workOf = (v: Vehicle) => (KINDS[v.kind] as Kind).work
 /** Lets a machine down for work or lifts it; some unfold and need more room. */
@@ -174,6 +185,9 @@ export type Lever =
 
 /** What the flight button does now; without room below, nothing. */
 export type FlightStep = 'start' | 'land' | 'full'
+
+/** A trailer that is hitched or left moves to its place in so many seconds. */
+const GLIDE = 0.4
 
 /** The turning rotor goes on by so many headings after so many seconds. */
 const SPIN = 3
@@ -325,6 +339,13 @@ export class Fleet implements Ground {
   private readonly hitching = new WeakMap<Vehicle, Harness>()
   /** New pictures are only begun before this time. */
   private until = Infinity
+  /** What each is hitched to or lies on, in this frame. */
+  private readonly hosts = new Map<Vehicle, Vehicle>()
+  /** So far down the screen they are drawn from where they are; see `shift`. */
+  private readonly shifts = new WeakMap<
+    Vehicle,
+    { host?: Vehicle; off: number; since: number; now: number }
+  >()
   /** When the frame before was drawn. */
   private drawnAt = 0
   /** Does every vehicle in the view look as it should? */
@@ -481,7 +502,15 @@ export class Fleet implements Ground {
 
   /** Obstacles for the player on foot, who can also swim. */
   readonly afoot: Obstacles = {
-    blocked: (x, y) => this.shut(this.vehicles, x, y, true),
+    blocked: (x, y) => this.shut(this.vehicles, x, y, true, stands),
+  }
+
+  /** The same for the player at the wheel. */
+  private readonly wheeled: Ground = {
+    blocked: (x, y) =>
+      this.slips(x, y) || this.shut(this.vehicles, x, y, false, stands),
+    road: (x, y) => this.road(x, y),
+    shove: (at, next, size) => this.shove(at, next, size),
   }
 
   /** The vehicles sorted by place, as long as none moves further than `DRIFT`. */
@@ -531,21 +560,27 @@ export class Fleet implements Ground {
     return !!driven && this.map.ice(x, y) !== (driven.kind === 'iceskates')
   }
 
-  private shut(vehicles: Vehicle[], x: number, y: number, swims = false) {
+  private shut(
+    vehicles: Vehicle[],
+    x: number,
+    y: number,
+    swims = false,
+    on = lies,
+  ) {
     return (
       this.map.blocked(x, y, swims) ||
       !!this.others?.covers(x, y) ||
-      this.occupied(vehicles, x, y) ||
+      this.occupied(vehicles, x, y, on) ||
       (!!this.sleigh && this.occupied([this.sleigh], x, y))
     )
   }
 
   /** Does one of the vehicles stand here that nobody moves? */
-  private occupied(vehicles: Vehicle[], x: number, y: number) {
+  private occupied(vehicles: Vehicle[], x: number, y: number, on = lies) {
     return vehicles.some(
       (v) =>
         // First, because it rules out nearly all of them at once
-        covers(v, v.size, x, y) &&
+        on(v, x, y) &&
         !v.high &&
         v !== this.driven &&
         v !== this.driven?.tows &&
@@ -585,8 +620,7 @@ export class Fleet implements Ground {
 
   /** Is any vehicle here, whoever drives it? */
   taken(x: number, y: number) {
-    const here = (v: Vehicle) =>
-      covers(v, v.size, x, y) && !v.high && !this.carried(v)
+    const here = (v: Vehicle) => lies(v, x, y) && !v.high && !this.carried(v)
     // Asked for many places, so without a list of its own.
     return (
       this.vehicles.some(here) ||
@@ -1473,7 +1507,7 @@ export class Fleet implements Ground {
         const [along, across, height] = (KINDS[v.kind] as Kind).beacons![
             this.phase
           ],
-          [x, y] = place(this.seen(v), along, across),
+          [x, y] = this.onPicture(v, along, across),
           load = this.cargo.get(v)?.load
         return [x, y - height - (load ? spot(load).high : 0)]
       })
@@ -1506,7 +1540,7 @@ export class Fleet implements Ground {
         high = v.high ?? 0,
         seen = this.seen(v)
       for (const across of light ? [0] : [-side, side]) {
-        const [x, y] = place(seen, front, across)
+        const [x, y] = this.onPicture(v, front, across)
         out.push({
           x,
           y: y - 6 - high,
@@ -1519,13 +1553,18 @@ export class Fleet implements Ground {
       for (const [x, y] of this.last[0].get(v)?.faces ?? [])
         out.push({
           x: v.x + x,
-          y: v.y + y - high,
+          y: v.y + this.shift(v) + y - high,
           size: 17,
           strength: 0.85,
           white: true,
         })
       // Enough to see the vehicle itself.
-      out.push({ x: v.x, y: v.y - 8 - high, size: 50, strength: 0.4 })
+      out.push({
+        x: v.x,
+        y: this.foot(v) - 8 - high,
+        size: 50,
+        strength: 0.4,
+      })
     }
     return out
   }
@@ -1578,7 +1617,7 @@ export class Fleet implements Ground {
   }
 
   private groundOf(v: Vehicle): Ground {
-    return boatOf(v) ? this.water : this
+    return boatOf(v) ? this.water : this.wheeled
   }
 
   /** The wind takes a sailing boat along, and horses make a car slower. */
@@ -2014,6 +2053,7 @@ export class Fleet implements Ground {
       y > view.y - border &&
       x < view.x + view.w + border &&
       y < view.y + view.h + border
+    this.join()
     this.drawRopes(coarse)
     this.pictures.next()
     for (const at of this.pads)
@@ -2030,7 +2070,7 @@ export class Fleet implements Ground {
         heap.left > 0 && seen(heap.x, heap.y, 40)
           ? [
               {
-                picture: this.keep('soil', () => paint(HEAP, 0, {})),
+                picture: this.keep('soil', () => paintFromAbove(HEAP, 0, {})),
                 ...heap,
                 depth: heap.y,
               },
@@ -2137,6 +2177,71 @@ export class Fleet implements Ground {
       }
   }
 
+  /** Finds out what belongs together and has to be seen so. */
+  private join() {
+    const { hosts } = this
+    hosts.clear()
+    for (const v of this.vehicles) if (v.tows) hosts.set(v.tows, v)
+    for (const unit of this.units) {
+      const semi = this.semiOn(unit)
+      if (semi) hosts.set(semi, unit)
+    }
+    for (const [car, truck] of this.cargo) hosts.set(car, truck)
+    for (const [v, { trailer }] of this.stowed) hosts.set(v, trailer)
+  }
+
+  /** How far down the screen the middle of its picture is from its place. */
+  private led(v: Vehicle) {
+    return (
+      this.last[0].get(v)?.lead ??
+      lead(v.size.length, Math.sin(this.seen(v).angle))
+    )
+  }
+
+  /**
+   * How far down the screen a vehicle is drawn from where it is. Pictures are short up
+   * and down the screen, so a trailer moves up to what pulls it. It glides there when
+   * it is hitched, and back when it is left.
+   */
+  private shift(v: Vehicle): number {
+    const host = this.hosts.get(v),
+      goal = host
+        ? host.y +
+          this.shift(host) +
+          this.led(host) +
+          (v.y - host.y) * NEAR -
+          this.led(v) -
+          v.y
+        : 0,
+      old = this.shifts.get(v)
+    if (!old && !host) return 0
+    if (!old || old.host !== host)
+      this.shifts.set(v, {
+        host,
+        off: old ? old.now - goal : 0,
+        since: this.time,
+        now: goal,
+      })
+    const at = this.shifts.get(v)!,
+      left = Math.max(0, 1 - (this.time - at.since) / GLIDE)
+    return (at.now = goal + at.off * left * left)
+  }
+
+  /** Where the middle of a vehicle is seen on the ground: what is below hides it. */
+  private foot(v: Vehicle) {
+    return v.y + this.shift(v) + this.led(v)
+  }
+
+  /** Where a place on a vehicle is seen, on the ground below it. */
+  private onPicture(
+    v: Vehicle,
+    along: number,
+    across: number,
+  ): [x: number, y: number] {
+    const [x, y] = place(this.seen(v), along, across)
+    return [x, this.foot(v) + (y - v.y) * NEAR]
+  }
+
   /** How far a vehicle reaches above its place, in units. */
   rise(v: Vehicle): number {
     return Math.max(
@@ -2190,16 +2295,16 @@ export class Fleet implements Ground {
       // On the bed it is part of the picture of the truck.
       if (aboard(load)) return []
       // Nothing of the truck hides the car that it pulls up.
-      const depth = Math.max(v.y, truck.y + 0.2),
-        y = v.y - spot(load).high
+      const depth = Math.max(this.foot(v), this.foot(truck) + 0.2),
+        y = v.y + this.shift(v) - spot(load).high
       return [{ picture: this.picture(v), x: v.x, y, depth }]
     }
     const stowed = this.stowed.get(v)
     if (stowed) {
       // Up there it is part of the picture of the trailer.
       if (stowed.part === 1) return []
-      const depth = Math.max(v.y, stowed.trailer.y + 0.2),
-        y = v.y - onTheWay(v, stowed).high
+      const depth = Math.max(this.foot(v), this.foot(stowed.trailer) + 0.2),
+        y = v.y + this.shift(v) - onTheWay(v, stowed).high
       return [{ picture: this.picture(v), x: v.x, y, depth }]
     }
     if (isWalked(v)) return this.pushing(v)
@@ -2213,8 +2318,8 @@ export class Fleet implements Ground {
         {
           picture: this.picture(v),
           x: v.x,
-          y: v.y,
-          depth: this.map.depthAt(v.x, v.y, north),
+          y: v.y + this.shift(v),
+          depth: this.map.depthAt(v.x, this.foot(v), north),
         },
       ]
     }
@@ -2222,7 +2327,7 @@ export class Fleet implements Ground {
     const high = v.high ?? 0,
       runs = v === this.driven || this.lent.has(v) || this.hired.has(v),
       depth = high ? SKY + v.y : v.y,
-      [rx, ry] = place(v, ROTOR.along, 0),
+      [rx, ry] = this.onPicture(v, ROTOR.along, 0),
       top = high + ROTOR.height,
       turn = runs
         ? Math.floor(this.time / BLINK) * SPIN
@@ -2234,7 +2339,7 @@ export class Fleet implements Ground {
       blades = (only: 'body' | 'shadow') =>
         prepare(rotor, this.until)
           ? this.keep(`rotor,${heading},${only}`, () =>
-              paint(rotor, heading, {}, only),
+              paintBlades(rotor, heading, only),
             )
           : undefined,
       parts: Piece[] = [
@@ -2267,9 +2372,18 @@ export class Fleet implements Ground {
       unit = pulled ? this.units.find((one) => this.semiOn(one) === v) : v,
       semi = pulled ? v : this.semiOn(v)
     if (!unit || !semi)
-      return [{ picture: this.picture(v), x: v.x, y: v.y, depth: v.y }]
-    const low = Math.min(unit.y, semi.y),
-      { x, y } = v,
+      return [
+        {
+          picture: this.picture(v),
+          x: v.x,
+          y: v.y + this.shift(v),
+          depth: this.foot(v),
+        },
+      ]
+    const low = Math.min(this.foot(unit), this.foot(semi)),
+      { x } = v,
+      y = v.y + this.shift(v),
+      depth = this.foot(v),
       // The shadows come last, or they would take the time while it turns.
       shadow = (): Piece => ({
         picture: this.picture(v, 'shadow'),
@@ -2278,7 +2392,7 @@ export class Fleet implements Ground {
         depth: low - 0.06,
       })
     if (pulled) {
-      const body = { picture: this.picture(v, 'body'), x, y, depth: y }
+      const body = { picture: this.picture(v, 'body'), x, y, depth }
       return [shadow(), body]
     }
     const front = Math.sin(shownAngle(headingOf(v))) > -0.01,
@@ -2292,7 +2406,7 @@ export class Fleet implements Ground {
         picture: this.picture(v, 'body', 'cab'),
         x,
         y,
-        depth: front ? Math.max(y, semi.y) + 0.02 : low - 0.04,
+        depth: front ? Math.max(depth, this.foot(semi)) + 0.02 : low - 0.04,
       }
     return [shadow(), frame, cab]
   }
@@ -2329,8 +2443,9 @@ export class Fleet implements Ground {
     const at = { ...v, angle: shownAngle(shown.heading) },
       [wagon, bar, ...animals] = [[body, 0], [pole.at, 0], ...horses].map(
         ([along, across], i): Piece => {
-          const [x, y] = place(at, along, across)
-          return { picture: shown.pictures[i], x, y, depth: y }
+          const picture = shown.pictures[i],
+            [x, y] = seenAt(at, v.size.length, along, across)
+          return { picture, x, y: y - picture.lead!, depth: y }
         },
       )
     animals.sort((a, b) => a.y - b.y)
@@ -2370,7 +2485,8 @@ export class Fleet implements Ground {
 
   /** Somebody on foot is behind it, or in front for the viewer, with the arms above all. */
   private pushing(v: Vehicle): Piece[] {
-    const own = { picture: this.picture(v), x: v.x, y: v.y, depth: v.y },
+    const y = v.y + this.led(v),
+      own = { picture: this.picture(v), x: v.x, y: v.y, depth: y },
       lent = this.lent.get(v),
       look =
         lent?.clothes.look ?? (v === this.driven ? this.worn?.look : undefined)
@@ -2384,19 +2500,19 @@ export class Fleet implements Ground {
       key = ((grips ? HEADINGS : 0) + heading) * 4 + step
     let man = drawn.get(key)
     if (!man) drawn.set(key, (man = pusher(look, heading, step, grips)))
-    const depth = v.y + (Math.abs(man.y) < 8 ? -0.1 : man.y)
+    const depth = y + (Math.abs(man.y) < 3 ? -0.1 : man.y)
     return [
-      { picture: man.figure, x: v.x + man.x, y: v.y + man.y, depth },
+      { picture: man.figure, x: v.x + man.x, y: y + man.y, depth },
       own,
       {
         picture: man.arms,
         x: v.x + man.x,
-        y: v.y + man.y,
+        y: y + man.y,
         // Somebody who sits before them hides them.
         depth:
-          this.companions.has(v) && man.y < -8
+          this.companions.has(v) && man.y < -3
             ? depth + 0.05
-            : Math.max(depth, v.y) + 0.05,
+            : Math.max(depth, y) + 0.05,
       },
     ]
   }
@@ -2474,15 +2590,15 @@ export class Fleet implements Ground {
       this.ropes ??= this.scene.add.graphics()
       const { high } = spot(load),
         front = ((load.turned ? -1 : 1) * car.size.length) / 2,
-        [x, y] = place(truck, WINCH[0], 0),
-        [a, b] = place(car, front, 0),
+        [x, y] = this.onPicture(truck, WINCH[0], 0),
+        [a, b] = this.onPicture(car, front, 0),
         from = [x * PX, (y - WINCH[1]) * PX],
         to = [a * PX, (b - high - 4) * PX],
         n = Math.ceil(
           Math.max(Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1])) /
             coarse,
         )
-      this.ropes.setDepth(truck.y + 0.1).fillStyle(0x34323c)
+      this.ropes.setDepth(this.foot(truck) + 0.1).fillStyle(0x34323c)
       for (let i = 0; i <= n; i++) {
         const [u, v] = [0, 1].map(
           (k) =>

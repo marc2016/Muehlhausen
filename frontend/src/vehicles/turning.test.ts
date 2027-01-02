@@ -149,3 +149,29 @@ test.each(['bus', 'landau'])(
     expect(new Set(angles.values()).size).toBe(6)
   },
 )
+
+test('a trailer is drawn close behind its tractor and glides when it is left', () => {
+  const { fleet, frame } = meadow(),
+    tractor = find(fleet, 'tractor'),
+    trailer = find(fleet, 'tipper'),
+    shift = (v: Vehicle) =>
+      (fleet as unknown as { shift(v: Vehicle): number }).shift(v)
+  only(fleet, tractor, trailer)
+  const far = tractor.size.hitch! - trailer.size.eye!
+  for (const v of [tractor, trailer]) v.angle = Math.PI / 2
+  Object.assign(trailer, { x: tractor.x, y: tractor.y + far })
+  tractor.tows = trailer
+  frame()
+  expect(shift(tractor)).toBe(0)
+  const hitched = shift(trailer)
+  // Seen from behind it is nearer than it is on the map.
+  expect(hitched).toBeGreaterThan(20)
+  tractor.tows = undefined
+  frame()
+  expect(shift(trailer)).toBeCloseTo(hitched)
+  ;(fleet as unknown as { time: number }).time += 0.2
+  expect(shift(trailer)).toBeLessThan(hitched)
+  expect(shift(trailer)).toBeGreaterThan(0)
+  ;(fleet as unknown as { time: number }).time += 0.3
+  expect(shift(trailer)).toBe(0)
+})

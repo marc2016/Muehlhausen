@@ -11,10 +11,17 @@ import {
   SCALE,
 } from '../map/art'
 import type { Drive } from './drive'
-import { HEADINGS, type Model, paint, type Picture, type Tones } from './model'
+import {
+  HEADINGS,
+  type Model,
+  paintFromAbove,
+  type Picture,
+  type Tones,
+} from './model'
 import { GOODS_TONES, type Pile, PILES, SHAPES } from './opentrailer'
 import { model } from './parts'
 import { ridden } from './rider'
+import { NEAR } from './squash'
 
 const { abs, hypot, max, min, sqrt } = Math
 type At = Model['at']
@@ -277,13 +284,13 @@ export function pusher(
     behind = ahead - BEHIND,
     x = c * behind,
     // A child stands a little further away, or its hands would be at its face.
-    y = s * behind + (along ? (look.child ? -1.5 : 1) : 2),
+    y = s * behind * NEAR + (along ? (look.child ? -1.5 : 1) : 2),
     shoulder = look.child ? 8.5 : 11.5,
     // The grips from the feet of the figure, and the nearer one first
     grips = [-1, 1]
       .map((k) => [
         c * ahead - s * across * k - x,
-        s * ahead + c * across * k - high - y,
+        (s * ahead + c * across * k) * NEAR - high - y,
       ])
       .sort((a, b) => (along ? b[1] - a[1] : a[0] - b[0])),
     X = SHEET.w / 2,
@@ -296,7 +303,7 @@ export function pusher(
     const from = along ? i : (i ? 1 : -1) * 4.5,
       hidden = along ? i > 0 : side === 3,
       // Walking away from the viewer, the body is before that hand, too.
-      away = hidden && y >= 8
+      away = hidden && y >= 3
     line(
       hidden ? f : g,
       X + from - 1,
@@ -358,7 +365,7 @@ export function heapPicture(pile: Pile, count: number): Canvas {
         }
         return undefined
       }
-  c = paint(model(28, 24, 18, shape), 0, BARROW_COLOURS[0]).canvas
+  c = paintFromAbove(model(28, 24, 18, shape), 0, BARROW_COLOURS[0]).canvas
   lying.set(key, c)
   return c
 }
