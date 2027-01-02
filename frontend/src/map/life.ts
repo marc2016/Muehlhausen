@@ -23,6 +23,7 @@ import { type Corner, corners, type Kid, Passer, PEOPLE } from './passers'
 import { fits, type Obstacles, type Walker } from './player'
 import { legOf, plansOf, type Trip, tripAt } from './plans'
 import { AFTERNOON, type Day } from './routine'
+import { Scout } from './scout'
 import { wildlife } from './wildlife'
 
 /** A part of the map in units. */
@@ -48,6 +49,13 @@ const FAR = 50 * M
 const HELP = 45 * M
 /** People from so far away come past on their ways. */
 const AROUND = 250 * M
+/**
+ * So many places are looked at in each picture when somebody looks for a way; that takes
+ * about a millisecond and a half.
+ */
+const SEARCHED = 400
+/** So many milliseconds of each frame are for new pictures of people and animals. */
+const DRAWING = 2
 /** So far somebody walks to work. */
 const WALK = 500 * M
 
@@ -128,6 +136,10 @@ export class Life {
   private readonly shops: Spot[]
   private readonly ways: Ways
   private readonly pictures = new Map<string, Canvas>()
+  /** What was last seen of each, until their next picture is drawn. */
+  private readonly last = new WeakMap<Creature, Canvas>()
+  /** Until then new pictures may still be drawn in this frame. */
+  private until = Infinity
   /** The identity of each bubble, as long as its speaker lives. */
   private readonly bubbles = new WeakMap<Creature, object>()
   private opened = false
@@ -141,7 +153,7 @@ export class Life {
   private readonly all: Obstacles
   private obstacles: Obstacles
   /** Looking for a way takes long, so only one of them does it in each picture. */
-  private readonly looks = { left: 0 }
+  private readonly scout = new Scout()
   /** How many in a row found no way to where help is needed. */
   private lost = 0
 
@@ -296,7 +308,7 @@ export class Life {
       return p.kid !== null && this.map.dark ? far < NEAR : far < FAR * 1.5
     })
     // Whoever was sent somewhere since the last picture has looked already.
-    this.looks.left = Math.max(0, Math.min(1, this.looks.left + 1))
+    this.scout.next()
     this.rest -= seconds
     this.invite(view)
     const cars = car ? [car, ...this.traffic] : this.traffic
@@ -310,7 +322,8 @@ export class Life {
   }
 
   /** The pictures of all who are awake, and of what they say. */
-  view(): Item[] {
+  view(until = performance.now() + DRAWING): Item[] {
+    this.until = until
     return this.creatures.flatMap((c) => (c.gone ? [] : this.items(c)))
   }
 
@@ -501,7 +514,7 @@ export class Life {
     // once is tried with another one, and after the map has opened in the next picture.
     let tries = this.opened ? 1 : 40
     while (this.passers.length < wanted) {
-      if (this.opened && this.looks.left <= 0) break
+      if (!this.scout.free) break
       if (this.doors.length) {
         const passer = this.rest > 0 ? null : this.outing(view, start)
         if (passer) this.passers.push(passer)
@@ -514,13 +527,13 @@ export class Life {
       // Off the corner the start may be in view or blocked; the next picture tries again.
       if (
         !fits(this.map, other.x, other.y) ||
-        (this.opened &&
-          (outside(view, other) < NEAR || this.looks.left <= 0)) ||
+        (this.opened && (outside(view, other) < NEAR || !this.scout.free)) ||
         !other.free()
       )
         break
       this.passers.push(other)
     }
+    if (!this.opened) this.scout.limit(SEARCHED)
     this.opened = true
   }
 
@@ -677,10 +690,9 @@ export class Life {
 
   /** The place in front of a door. If the way to it is new, only the next picture has it. */
   private placeOf(door: Spot): Place | null {
-    const { ways, looks } = this
+    const { ways, scout } = this
     if (this.opened && !ways.knows(door)) {
-      if (looks.left > 0) ways.door(this.map, door)
-      looks.left--
+      if (scout.free) ways.ask(this.map, door, scout)
       return null
     }
     return ways.door(this.map, door)
@@ -788,8 +800,8 @@ export class Life {
   }
 
   private passer(from: Corner, to: Corner, person: number | Look | Kid) {
-    const { map, random, air, looks } = this
-    return new Passer(map, random, from, to, person, air, looks)
+    const { map, random, air, scout } = this
+    return new Passer(map, random, from, to, person, air, scout)
   }
   private pick<T>(list: T[]): T {
     return list[Math.floor(this.random() * list.length)]
@@ -832,7 +844,7 @@ export class Life {
   }
 
   private items(c: Creature): Item[] {
-    const picture = this.picture(c.look(), () => c.draw()),
+    const picture = this.portrait(c),
       up = c.height,
       x = c.x - picture.w / 2,
       y = c.y + 1 - picture.h - up,
@@ -861,6 +873,16 @@ export class Life {
       })
     }
     return list
+  }
+  /** One picture after the other; whoever has to wait shows the one before for a moment. */
+  private portrait(c: Creature) {
+    const look = c.look(),
+      before = this.last.get(c)
+    if (before && !this.pictures.has(look) && performance.now() > this.until)
+      return before
+    const picture = this.picture(look, () => c.draw())
+    this.last.set(c, picture)
+    return picture
   }
   private picture(key: string, draw: () => Canvas) {
     let c = this.pictures.get(key)

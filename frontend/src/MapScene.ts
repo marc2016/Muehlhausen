@@ -1583,7 +1583,13 @@ export class MapScene extends Scene {
     this.drawSanta(delta)
     meter.mark('Tiere und Passanten')
     this.drawGround(delta)
-    this.streets?.draw(this.view, this.coarse, this.fallen, time)
+    this.streets?.draw(
+      this.view,
+      this.coarse,
+      this.fallen,
+      time,
+      this.hidden !== undefined,
+    )
     this.drawPrints(time, Math.min(0.1, delta / 1000))
     this.drawCleared(time)
     meter.mark('Boden')
@@ -3156,7 +3162,7 @@ export class MapScene extends Scene {
     const { fleet, man } = this,
       swam = this.swimming,
       // A horse does not go into the water.
-      ground = this.horses.leading ? fleet : fleet.afoot
+      ground = this.horses.leading ? fleet.sorted() : fleet.stepping()
     walk(ground, man, x, y, seconds, swam ? pace * SLOW : pace)
     if (this.swimming === swam) return
     if (!swam) {

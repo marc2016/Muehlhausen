@@ -471,6 +471,46 @@ test('covers what stands behind a house only with the part in front of it', () =
   expect(at(house.y + house.h + 2)).toHaveLength(0)
 })
 
+test('what hides somebody is remembered only as long as it looks the same', () => {
+  const map = meadow({ buildings: [house] }),
+    ask = () =>
+      map.covers(
+        [
+          {
+            x: 12 * M,
+            y: (house.y + 2) * M - 20,
+            w: 12,
+            h: 20,
+            base: (house.y + 2) * M,
+          },
+        ],
+        4,
+        Infinity,
+      )[0],
+    first = ask()
+  expect(ask().c).toBe(first.c)
+  expect(ask().over).toEqual(first.over)
+  map.repainted(new Map([[0, 'blau']]))
+  expect(ask().c).not.toBe(first.c)
+})
+
+test('what changes by itself is found in every part of the map', () => {
+  const things: World['things'] = [
+      ['traffic_light', 10, 12],
+      ['traffic_light', 30, 33],
+      ['traffic_light', 12, 40],
+      ['tree', 14, 14],
+    ],
+    map = meadow({ things }),
+    lively = (x: number, y: number, w: number, h: number) =>
+      map.lively(x * M, y * M, w * M, h * M, 4, Infinity).length
+  expect(lively(0, 0, 48, 48)).toBe(3)
+  expect(lively(5, 5, 10, 10)).toBe(1)
+  // Its foot is below the view, and its top reaches into it.
+  expect(lively(25, 20, 10, 12)).toBe(1)
+  expect(lively(19, 0, 4, 48)).toBe(0)
+})
+
 test('without workers the pieces are drawn one by one', () => {
   const map = meadow({ buildings: [house] }),
     painter = new Painter(map, map.world, {} as Surface, false),

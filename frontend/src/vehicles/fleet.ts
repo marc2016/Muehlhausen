@@ -519,16 +519,31 @@ export class Fleet implements Ground {
     blocked: (x, y) => this.shut(this.vehicles, x, y, true, stands),
   }
 
+  /** The same for one step, without a look at every vehicle of the map. */
+  stepping(): Obstacles {
+    const at = this.sort()
+    return { blocked: (x, y) => this.shut(at(x, y), x, y, true, stands) }
+  }
+
   /** The same for the player at the wheel. */
-  private readonly wheeled: Ground = {
-    blocked: (x, y) =>
-      this.slips(x, y) || this.shut(this.vehicles, x, y, false, stands),
-    road: (x, y) => this.road(x, y),
-    shove: (at, next, size) => this.shove(at, next, size),
+  private get wheeled(): Ground {
+    const near = this.sort()
+    return {
+      blocked: (x, y) =>
+        this.slips(x, y) || this.shut(near(x, y), x, y, false, stands),
+      road: (x, y) => this.road(x, y),
+      shove: (at, next, size) => this.shove(at, next, size),
+    }
   }
 
   /** The vehicles sorted by place, as long as none moves further than `DRIFT`. */
   sorted(): Obstacles {
+    const at = this.sort()
+    return { blocked: (x, y) => this.shut(at(x, y), x, y) }
+  }
+
+  /** Tells which vehicles may be at a place now. */
+  private sort(): (x: number, y: number) => Vehicle[] {
     const { cells, places } = this.squares,
       cell = (a: number) => Math.floor(a / CELL),
       none: Vehicle[] = [],
@@ -559,12 +574,9 @@ export class Fleet implements Ground {
       // One of them is gone.
       cells.clear()
       places.clear()
-      return this.sorted()
+      return this.sort()
     }
-    return {
-      blocked: (x, y) =>
-        this.shut(cells.get(cell(y) * ROW + cell(x)) ?? none, x, y),
-    }
+    return (x, y) => cells.get(cell(y) * ROW + cell(x)) ?? none
   }
 
   /** Vehicles stay off the ice, and ice skates stay on it. A sled goes anywhere. */
