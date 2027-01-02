@@ -99,6 +99,7 @@ export class Sound {
 
   choose(mode: Mode): Mode {
     this.mode = mode
+    if (mode === 'off') this.hush()
     try {
       localStorage.setItem(KEY, this.mode)
     } catch {
@@ -142,6 +143,34 @@ export class Sound {
     side.pan.value = Math.max(-1, Math.min(1, pan))
     gain.connect(side).connect(r.effects)
     EFFECTS[name]({ ctx: r.ctx, to: gain, at: at + 0.005, noise: r.noise })
+  }
+
+  /**
+   * Says something in German with the voice of the device. A voice that would send the
+   * words to a server is not used, so some devices stay silent.
+   */
+  speak(words: string, volume = 1) {
+    if (!this.heard || volume <= 0.05 || !('speechSynthesis' in globalThis))
+      return
+    const voice = speechSynthesis
+      .getVoices()
+      .find(({ lang, localService }) => /^de\b/.test(lang) && localService)
+    if (!voice) return
+    const said = new SpeechSynthesisUtterance(words)
+    said.voice = voice
+    said.lang = voice.lang
+    said.volume = Math.min(1, volume) * 0.6
+    said.rate = 0.95
+    speechSynthesis.cancel()
+    speechSynthesis.speak(said)
+  }
+  /** Browsers only look for their voices once they are asked for them. */
+  prepare() {
+    if ('speechSynthesis' in globalThis) speechSynthesis.getVoices()
+  }
+  /** Breaks off what is being said. */
+  hush() {
+    if ('speechSynthesis' in globalThis) speechSynthesis.cancel()
   }
 
   motor(kind: KindName | null, pace = 0, going?: Going) {

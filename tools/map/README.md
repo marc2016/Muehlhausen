@@ -55,6 +55,7 @@ pass below them, `railBridges` in `world.json` has an entry. Streams run in pipe
 
 `source/station_unna.json` holds the platforms of the town with their roofs, the paved square and the gravel between the
 tracks. Its `underpass` is the tunnel that leads to the platforms, and `fences` keep everybody else off them.
+What goes on there, such as people with suitcases, is in `frontend/src/map/stationLife.ts`.
 `shuttle` in `source/loop.json` is the way of the train between Unna and Mühlhausen with its two switches.
 Post, winter service and errands stay in the villages (`UNNA` in `frontend/src/map/villages.ts`).
 

@@ -320,13 +320,14 @@ test('a train gets louder as it comes near, and whistles', () => {
       } as unknown as Sound,
       map,
     ),
-    at = (far: number, steam?: boolean) => {
+    at = (far: number, steam?: boolean, stands?: boolean) => {
       const here = { x: man.x + far, y: man.y }
       ears.rail(
         {
           near: () => ({ far, dx: far, pace: 1 }),
           whistles: steam === undefined ? [] : [{ ...here, steam }],
           puffs: steam ? [here] : [],
+          brakes: stands === undefined ? [] : [{ ...here, stands }],
         },
         man,
       )
@@ -339,6 +340,10 @@ test('a train gets louder as it comes near, and whistles', () => {
   expect(heard).toEqual(['whistle'])
   at(5 * M, true)
   expect(heard.slice(1)).toEqual(['puff', 'steam'])
+  at(5 * M, undefined, false)
+  at(5 * M, undefined, true)
+  at(80 * M, undefined, true)
+  expect(heard.slice(3)).toEqual(['brakes', 'air'])
 })
 
 test('a jump is heard when it ends, not in the air', () => {
