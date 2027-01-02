@@ -20,7 +20,16 @@ export interface Place extends Spot {
 }
 
 export type Kind =
-  'roof' | 'sweep' | 'paint' | 'joiner' | 'bush' | 'lawn' | 'lamp' | 'pipe'
+  | 'roof'
+  | 'sweep'
+  | 'paint'
+  | 'joiner'
+  | 'bush'
+  | 'lawn'
+  | 'lamp'
+  | 'pipe'
+  | 'litter'
+  | 'weeds'
 
 export const WORKER: Record<Kind, Craft> = {
   roof: 'roofer',
@@ -31,6 +40,8 @@ export const WORKER: Record<Kind, Craft> = {
   lawn: 'gardener',
   lamp: 'electrician',
   pipe: 'plumber',
+  litter: 'picker',
+  weeds: 'weeder',
 }
 
 /** What somebody does at a moment of their work. */
@@ -55,6 +66,8 @@ export interface Site {
   /** Where the roof is open: its upper left corner and its size. */
   patch?: { x: number; y: number; w: number; h: number }
   /** The front of the house: from where to where, its foot and its storeys. */
+  /** What lies or grows there, in the order in which it is removed. */
+  pieces?: Spot[]
   front?: { left: number; right: number; foot: number; floors: number }
 }
 
@@ -382,6 +395,63 @@ export function pipeSites(map: GameMap, lane: Lane): Site[] {
         busy: true,
       }),
     })
+  }
+  return out
+}
+
+/** Every so many units of the lane somebody may clean the pavement. */
+const SWEPT = 170
+/** From one piece to the next, and how many there are. */
+const PIECE = 9
+const PIECES = 6
+/** The pavement is at most so far from the lane, in units. */
+const ASIDE = 4.5 * M
+/** Rarer places get their turn first, so few with litter leave room for the weeds. */
+const LITTER = 0.14
+/** So far beside a piece one stands. */
+const ARM = 11
+
+/** Pavements along the lane where litter lies or weeds grow. */
+export function cleaningSites(map: GameMap, lane: Lane): Site[] {
+  const out: Site[] = [],
+    open = (x: number, y: number) =>
+      map.walk(x, y) < -1 &&
+      map.edge(1, x, y) > 1 &&
+      fits(map, x, y) &&
+      !map.onRails(x, y)
+  for (let n = 0, far = 300; far < lane.long - 300; n++, far += SWEPT) {
+    const from = before(lane, far),
+      { angle } = lane.at(far),
+      c = Math.cos(angle),
+      s = Math.sin(angle)
+    for (let aside = 6; aside < ASIDE; aside += 3) {
+      const first = { x: from.x - s * aside, y: from.y + c * aside }
+      if (!open(first.x, first.y)) continue
+      const pieces = Array.from({ length: PIECES }, (_, i) => ({
+          x: Math.round(first.x + c * i * PIECE),
+          y: Math.round(first.y + s * i * PIECE),
+        })),
+        to = { x: pieces[0].x - ARM, y: pieces[0].y },
+        last = pieces[PIECES - 1]
+      if (
+        !pieces.every(({ x, y }) => open(x, y) && !map.hides(x, y, y)) ||
+        !straight(map, from, to) ||
+        !straight(map, to, { x: last.x - ARM, y: last.y })
+      )
+        break
+      out.push({
+        kind: hash(n, 0, 561) < LITTER ? 'litter' : 'weeds',
+        stop: { far, from, to },
+        at: pieces[0],
+        way: [],
+        work(p) {
+          const { x, y } = pieces[Math.min(PIECES - 1, Math.floor(p * PIECES))]
+          return { ...on({ x: x - ARM, y }), side: 2, busy: true }
+        },
+        pieces,
+      })
+      break
+    }
   }
   return out
 }

@@ -41,8 +41,17 @@ const turn = (from: number, to: number) => {
   return d > Math.PI ? d - 2 * Math.PI : d <= -Math.PI ? d + 2 * Math.PI : d
 }
 
+/** A part of the map, in metres, and the names of streets there that are left out. */
+export interface District {
+  left: number
+  top: number
+  right: number
+  bottom: number
+  without: readonly string[]
+}
+
 /** The connected paved streets as points and the ways between them. */
-function network(map: GameMap) {
+function network(map: GameMap, district?: District) {
   const points: Pair[] = [],
     ids = new Map<string, number>(),
     ways: Way[] = [],
@@ -54,10 +63,11 @@ function network(map: GameMap) {
     return i
   }
   const paved = (x: number, y: number) =>
-    x < Math.max(map.left, UNNA) * M ||
-    y < 0 ||
-    x > map.right * M ||
-    y > map.H * M ||
+    (!district &&
+      (x < Math.max(map.left, UNNA) * M ||
+        y < 0 ||
+        x > map.right * M ||
+        y > map.H * M)) ||
     map.edge(1, x, y) < -8
   const solid = ([ax, ay]: Pair, [bx, by]: Pair) => {
     const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 16) + 1
@@ -83,7 +93,8 @@ function network(map: GameMap) {
     left = Math.max(map.left, UNNA) * M,
     h = map.H * M,
     out = ([x, y]: Pair) => Math.max(left - x, -y, x - w, y - h) - OUTSIDE
-  for (const lines of Object.values(map.world.streets))
+  for (const [name, lines] of Object.entries(map.world.streets)) {
+    if (district?.without.includes(name)) continue
     for (const line of lines)
       for (let i = 1; i < line.length; i++) {
         const at = (p: Point): Pair => [p[0] * M, p[1] * M],
@@ -91,7 +102,12 @@ function network(map: GameMap) {
         if (!part) continue
         let a = at(part[0]),
           b = at(part[1])
-        if (out(a) > 0 && out(b) > 0) continue
+        if (
+          district &&
+          ![a, b].every(([x, y]) => inside(district, x / M, y / M))
+        )
+          continue
+        if (!district && out(a) > 0 && out(b) > 0) continue
         // Cut off what is far outside.
         const cut = (far: Pair, near: Pair): Pair => {
           for (let t = 0; t < 1; t += 0.02) {
@@ -103,11 +119,12 @@ function network(map: GameMap) {
           }
           return near
         }
-        if (out(a) > 0) a = cut(a, b)
-        if (out(b) > 0) b = cut(b, a)
+        if (!district && out(a) > 0) a = cut(a, b)
+        if (!district && out(b) > 0) b = cut(b, a)
         if (!solid(a, b)) continue
         add(id([a[0] / M, a[1] / M]), id([b[0] / M, b[1] / M]))
       }
+  }
   // Which points are connected
   const group = points.map((_, i) => i),
     top = (i: number): number =>
@@ -149,6 +166,9 @@ function network(map: GameMap) {
   const [main] = [...size].reduce((a, b) => (b[1] > a[1] ? b : a), [-1, 0])
   return { points, ways, used: ways.map(({ from }) => top(from) === main) }
 }
+
+const inside = (d: District, x: number, y: number) =>
+  x > d.left && x < d.right && y > d.top && y < d.bottom
 
 /** One closed way that takes every street once in each direction. */
 function circuit({ ways, used }: ReturnType<typeof network>): number[] {
@@ -268,8 +288,9 @@ export class Round {
     map: GameMap,
     lasts: (length: number) => number,
     closings: Closing[] = [],
+    district?: District,
   ) {
-    const net = network(map)
+    const net = network(map, district)
     if (!net.used.includes(true)) {
       this.period = lasts(0)
       this.x = this.y = this.time = this.angle = new Float32Array(0)

@@ -10,7 +10,13 @@ import type { KindName } from '../vehicles/kinds'
 import type { Regular } from '../vehicles/loans'
 import type { Model, Tones } from '../vehicles/model'
 import { gritter, SERVICE, smallGritter } from '../vehicles/service'
-import { SWEEPER_LIGHTS, SWEEPER_TONES, SWEEPERS } from '../vehicles/sweeper'
+import {
+  SMALL_SWEEPER_LIGHTS,
+  SMALL_SWEEPERS,
+  SWEEPER_LIGHTS,
+  SWEEPER_TONES,
+  SWEEPERS,
+} from '../vehicles/sweeper'
 import { type Look, mk } from './art'
 import type { Car } from './creatures'
 import type { Lamp } from './darkness'
@@ -108,6 +114,8 @@ interface Crew {
   between?: true
   /** They keep to the kerb where the street is wide. */
   kerb?: true
+  /** Half of what one takes across the street, if it is not as wide as the others. */
+  half?: number
 }
 
 const WINTER: Crew = {
@@ -137,6 +145,37 @@ export const SWEEPING: Crew = {
   between: true,
   kerb: true,
 }
+
+/** A narrow one that cleans the old town of Unna. */
+export const TOWN_SWEEPING: Crew = {
+  name: 'small',
+  count: 1,
+  shapes: [
+    {
+      kind: 'smallSweeper',
+      models: SMALL_SWEEPERS.driven,
+      shift: 0,
+      front: 24,
+      rear: -21,
+      beacon: SMALL_SWEEPER_LIGHTS,
+    },
+  ],
+  tones: SWEEPER_TONES,
+  look: { ...DRIVER, hat: undefined },
+  half: 11,
+}
+/** So many units it drives in a second: people are on foot there. */
+const STROLL = 42
+/** Inside the ring, in metres, and the streets of the ring itself. */
+const OLD_TOWN = { left: -2735, top: 1345, right: -2330, bottom: 1830 }
+const RING = ['Nordring', 'Ostring', 'Südring', 'Westring', 'Ringtunnel']
+
+/** The round through the streets of the old town. */
+export const townRound = (map: GameMap) =>
+  new Round(map, (length) => length / STROLL, [], {
+    ...OLD_TOWN,
+    without: RING,
+  })
 
 interface Vehicle extends Regular {
   id: object
@@ -177,6 +216,8 @@ export class Service {
   /** How much later than the first of the winter service the first one comes. */
   private readonly shift: number
   readonly vehicles: Vehicle[]
+  /** Half of what one of them takes across the street. */
+  private readonly half: number
   private time = 0
   private player: Part | null = null
   /** Open holes in the streets. */
@@ -193,6 +234,7 @@ export class Service {
     this.map = map
     this.closings = closings
     this.crew = crew
+    this.half = crew.half ?? HALF
     const turns = (length: number) =>
       Math.max(1, Math.round(length / PACE / VEHICLES / TRAINS))
     this.round =
@@ -212,7 +254,7 @@ export class Service {
   private make(i: number): Vehicle {
     const { crew } = this,
       shape = crew.shapes[i % crew.shapes.length],
-      size = { length: shape.front - shape.rear, width: 2 * HALF },
+      size = { length: shape.front - shape.rear, width: 2 * this.half },
       closings = () => this.closings,
       now = () => this.time,
       place = () => this.place(v, 0),
@@ -327,7 +369,7 @@ export class Service {
         this.crew.kerb
           ? Math.max(
               0,
-              Math.min(KERB, -this.map.edge(1, spot.x, spot.y) - HALF),
+              Math.min(KERB, -this.map.edge(1, spot.x, spot.y) - this.half),
             )
           : 0,
       )
@@ -345,7 +387,7 @@ export class Service {
     for (const hole of this.holes) {
       const along = Math.abs((hole.x - x) * c + (hole.y - y) * s),
         across = (hole.y - y) * c - (hole.x - x) * s,
-        room = HALF + hole.size.length / 2 + BESIDE
+        room = this.half + hole.size.length / 2 + BESIDE
       if (along > SWING + 60 || Math.abs(across - right) > room) continue
       // Towards the middle of the street, where the hole is not.
       const t = Math.min(1, Math.max(0, (SWING + 60 - along) / SWING)),
@@ -376,7 +418,7 @@ export class Service {
         y,
         angle: v.spot.angle,
         speed: v.spot.speed,
-        size: { length: front - rear, width: 2 * HALF },
+        size: { length: front - rear, width: 2 * this.half },
       }
     })
   }
@@ -450,7 +492,7 @@ export class Service {
       wide: b,
       gap: along - a - shape.front,
       behind: shape.rear - along - a,
-      beside: Math.abs(across) - b - HALF,
+      beside: Math.abs(across) - b - this.half,
     }
   }
 
@@ -477,7 +519,13 @@ export class Service {
         if (beside < 0 && behind < 0 && gap < (waits ? 0 : AHEAD)) hit = true
       }
       if (!hit) continue
-      const way = sidestep([HALF - left, -HALF - right], u, v, seconds, free)
+      const way = sidestep(
+        [this.half - left, -this.half - right],
+        u,
+        v,
+        seconds,
+        free,
+      )
       if (way) return way
     }
     return null

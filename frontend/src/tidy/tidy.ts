@@ -114,6 +114,12 @@ const HANDFUL = 3
 const WHEELS = 11
 const SLOW = 35
 
+/** So far in front of its middle a sweeper has its brushes, and so wide they reach. */
+const BRUSHES = 19
+const WIDE = 15
+/** Faster than this they miss everything. */
+const BRUSHING = 60
+
 /** One untidy place. */
 export interface Mess extends Spot {
   /** Never used again for another one, and the same in every game. */
@@ -209,6 +215,15 @@ export class Tidy {
     return this.open
   }
 
+  /** Is it still untidy there, has the player tidied it, or did it end without them? */
+  state(id: string): 'open' | 'done' | 'gone' {
+    if (this.ended.has(id)) return 'done'
+    return this.open.some((mess) => mess.id === id) ? 'open' : 'gone'
+  }
+
+  /** What is to be done about such a place. */
+  about = (kind: Kind) => TEXTS[kind]
+
   /** One task for each kind, which leads to the nearest place. */
   tasks(from: Spot): Task[] {
     const day = Math.floor(this.around.now() / 86400)
@@ -255,6 +270,25 @@ export class Tidy {
       before = this.bumped
     this.bumped = hole?.id ?? null
     return !!hole && hole.id !== before && Math.abs(speed) > SLOW
+  }
+
+  /** The brushes of a sweeper take along what lies or grows under them. */
+  sweep({ x, y, angle, speed }: Spot & { angle: number; speed: number }) {
+    if (Math.abs(speed) < 3 || Math.abs(speed) > BRUSHING) return
+    const brush = {
+      x: x + Math.cos(angle) * BRUSHES,
+      y: y + Math.sin(angle) * BRUSHES,
+    }
+    for (const mess of this.open) {
+      if (mess.kind !== 'litter' && mess.kind !== 'weeds') continue
+      if (far(mess, brush) > SPREAD + WIDE) continue
+      if (!this.pieces(mess)!.some((piece) => far(piece, brush) < WIDE))
+        continue
+      const work = this.begin(mess)
+      work.left = work.left!.filter((piece) => far(piece, brush) >= WIDE)
+      this.around.sound('swish')
+      if (!work.left.length) this.finish(mess, work)
+    }
   }
 
   /** What lies on the ground (`flat`), or stands on it, in this part of the map. */
@@ -490,11 +524,7 @@ export class Tidy {
     return strokes < FILL ? 'Auffüllen' : 'Feststampfen'
   }
 
-  private work(mess: Mess, man: Worker) {
-    const time = performance.now(),
-      { around } = this
-    if (time < this.stroke || this.ended.has(mess.id)) return
-    this.stroke = time + STROKE
+  private begin(mess: Mess): Work {
     let work = this.works.get(mess.id)
     if (!work) {
       // From now on no more tufts come up.
@@ -502,6 +532,15 @@ export class Tidy {
       work = { strokes: 0, left, all: left?.length ?? 0 }
       this.works.set(mess.id, work)
     }
+    return work
+  }
+
+  private work(mess: Mess, man: Worker) {
+    const time = performance.now(),
+      { around } = this
+    if (time < this.stroke || this.ended.has(mess.id)) return
+    this.stroke = time + STROKE
+    const work = this.begin(mess)
     work.strokes++
     const { left } = work
     if (left) {
@@ -520,6 +559,12 @@ export class Tidy {
       around.sound('swish')
       if (work.strokes < rolls(mess)) return
     } else around.sound('clatter')
+    this.finish(mess, work)
+  }
+
+  /** It is tidy there, and the player gets something for it. */
+  private finish(mess: Mess, work: Work) {
+    const { around } = this
     this.ended.add(mess.id)
     this.open = this.open.filter((one) => one !== mess)
     if (mess.kind === 'pothole') this.mended.push(mess)

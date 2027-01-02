@@ -72,7 +72,9 @@ const ROWS: [title: string, names: Record<string, string>][] = [
       gritter: 'Räumfahrzeug',
       smallGritter: 'Kleiner Räumer',
       sweeper: 'Kehrmaschine',
+      smallSweeper: 'Kleine Kehrmaschine',
       garbage: 'Müllwagen',
+      cleaner: 'Stadtreinigung',
     },
   ],
   [

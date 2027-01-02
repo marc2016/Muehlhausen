@@ -67,6 +67,7 @@ export function overview(map: GameMap): Flat {
       gravel: snow ? g[3] : '#b9b39c',
       concrete: snow ? g[3] : '#b9b39c',
       paving: snow ? g[3] : '#b9b39c',
+      cobbles: snow ? g[3] : '#8d8983',
       forecourt: '#c6beb0',
       barn: '#8b857c',
       sand: path[2],

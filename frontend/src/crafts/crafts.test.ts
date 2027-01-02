@@ -17,6 +17,8 @@ const ALL: Kind[] = [
   'lawn',
   'lamp',
   'pipe',
+  'litter',
+  'weeds',
 ]
 
 let map: GameMap, crafts: Crafts
@@ -145,14 +147,14 @@ test('a burst pipe is in the way of cars until it is mended', () => {
   expect(hole(at + LASTS + 10)).toBe(false)
 })
 
-test('on holidays only the emergency service comes', () => {
+test('on holidays only the emergency service and the city cleaning come', () => {
   const open = (day: Crew['day'], hour: number) =>
     crafts.crews
       .filter((crew) => ((crew.day = day), crew.opens(hour)))
       .map(({ name }) => name)
-  expect(open('work', 10)).toHaveLength(4)
-  expect(open('saturday', 10)).toHaveLength(4)
-  expect(open('saturday', 14)).toEqual(['craft3'])
-  expect(open('free', 10)).toEqual(['craft3'])
+  expect(open('work', 10)).toHaveLength(5)
+  expect(open('saturday', 10)).toHaveLength(5)
+  expect(open('saturday', 14)).toEqual(['craft3', 'craft4'])
+  expect(open('free', 10)).toEqual(['craft3', 'craft4'])
   expect(open('work', 23)).toEqual([])
 })

@@ -273,6 +273,8 @@ export const regulars = (): Map<string, Vehicle> =>
         ['sweeper1', 'sweeper'],
         ...Array.from({ length: 4 }, (_, i) => [`craft${i}`, 'van']),
         ...Array.from({ length: TRUCKS }, (_, i) => [`garbage${i}`, 'garbage']),
+        ['craft4', 'cleaner'],
+        ['small0', 'smallSweeper'],
       ] as [string, KindName][]
     ).map(([id, kind], i) => [
       id,
@@ -567,5 +569,10 @@ export function parked(ground: Ground, world: World): Vehicle[] {
   // At the rest areas of the motorway they stand slantwise.
   for (const [x, y, angle] of world.highway?.cars ?? [])
     car(hash(x, y, 93), () => [x * M, y * M, (angle / 180) * Math.PI])
+  // The trucks of the city cleaning: one near the start, one in the old town of Unna,
+  // where a narrow sweeper waits at the market, too.
+  add('cleaner', 866 * M, 813 * M, DOWN, 0)
+  add('cleaner', -2580 * M, 1632 * M, DOWN, 0)
+  add('smallSweeper', -2554 * M, 1650 * M, 0, 0)
   return all
 }

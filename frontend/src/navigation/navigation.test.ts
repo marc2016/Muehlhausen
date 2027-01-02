@@ -301,3 +301,10 @@ test('a goal that is gone is given up while the way to it is still looked for', 
   expect(nav.goal).toBeNull()
   expect(said).toEqual(['Bus ist nicht mehr da.'])
 })
+
+test('nobody is told to walk who can do it from the vehicle', () => {
+  const { nav, said } = guide(village())
+  nav.start('Müll', at(50, 50), undefined, true)
+  travel(nav, { ...at(30, 20), means: 'car', u: 1, v: 0 }, 30)
+  expect(said).toEqual([])
+})

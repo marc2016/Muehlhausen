@@ -1,4 +1,5 @@
 import { falling } from '../map/cast'
+import { FLASHING, isSweeper } from './sweeper'
 import type { GameObjects, Scene } from 'phaser'
 
 import type { Working } from '../farm/fields'
@@ -969,17 +970,18 @@ export class Fleet implements Ground {
 
   /** The sweepers that other players drive. */
   get sweepersOfOthers(): Vehicle[] {
-    return [...this.lent.keys()].filter(({ kind }) => kind === 'sweeper')
+    return [...this.lent.keys()].filter(({ kind }) => isSweeper(kind))
   }
 
-  /** The yellow lights of the sweepers that somebody drives, in units. */
+  /** The yellow lights of those who clean the streets and are driven by somebody, in units. */
   ambers(seconds: number): [number, number][] {
     const { driven } = this,
-      own = driven?.kind === 'sweeper' ? [driven] : [],
-      [along, high] = KINDS.sweeper.amber,
+      own = driven && FLASHING.has(driven.kind) ? [driven] : [],
+      others = [...this.lent.keys()].filter(({ kind }) => FLASHING.has(kind)),
       side = Math.floor(seconds / 0.35) % 2 ? 5.5 : -5.5
-    return [...own, ...this.sweepersOfOthers].map((v) => {
-      const [x, y] = place(v, along, side)
+    return [...own, ...others].map((v) => {
+      const [along, high] = (KINDS[v.kind] as Kind).amber!,
+        [x, y] = place(v, along, side)
       return [x, y - high]
     })
   }

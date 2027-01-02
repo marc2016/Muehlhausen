@@ -202,6 +202,16 @@ const SORTS: Partial<Record<KindName, Sort>> = {
     roll: 0.26,
     rollAt: 1500,
   },
+  smallSweeper: {
+    beeps: true,
+    idle: 30,
+    full: 66,
+    beat: 0.4,
+    volume: 0.11,
+    dull: 700,
+    roll: 0.22,
+    rollAt: 1700,
+  },
   // Nothing of it is heard but the bell and the wheel.
   postBike: {
     idle: 1,
