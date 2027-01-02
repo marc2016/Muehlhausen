@@ -471,9 +471,10 @@ export class Buses {
       u = (b.x - a.x) / long,
       v = (b.y - a.y) / long,
       spots: Spot[] = []
-    // Beside the sign, away from the street, and not too close to each other.
+    // Beside the sign and not too close to each other; where it stands on the grass,
+    // nearer to the street.
     for (const along of [-14, -28, 14, -42, 28, -56, 42, -70])
-      for (const out of [2, 0, 4, -2, 6, -4]) {
+      for (const out of [2, 0, 4, -2, 6, -4, -8, -12, -16, -20, -24]) {
         const x = stop.x + u * along - v * out,
           y = stop.y + v * along + u * out
         if (spots.length >= WAIT) break

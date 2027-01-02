@@ -37,6 +37,34 @@ def wall():
     return ring
 
 
+def number(p):
+    return p["osm"].split("@")[0]
+
+
+def corrected(p):
+    """A street with the name and the class that the plan gives it."""
+    roads = plan()["roads"]
+    if number(p) in roads["names"]:
+        p = {**p, "name": roads["names"][number(p)]}
+    return {**p, "class": roads["class"].get(number(p), p["class"])} if p["subtype"] == "road" else p
+
+
+def one_ways(roads, points):
+    """Streets that are driven in one direction only, from their first point to their last, in metres of this part."""
+    wanted = set(plan()["roads"]["one_ways"])
+    found = [(number(p), points(line)) for g, p in roads if p.get("osm") and number(p) in wanted
+             for line in getattr(g, "geoms", [g])]
+    assert {osm for osm, _ in found} == wanted, "a one-way street of the plan is not on the map"
+    return [line for _, line in found]
+
+
+def stops(features):
+    """The bus stops with the names of the plan, and without those that it leaves out."""
+    names, out = plan()["bus_stops"]["names"], [shapely.Point(x + BEFORE, y) for x, y in plan()["bus_stops"]["left_out"]]
+    return [(g, {**p, "name": names.get(p.get("name"), p.get("name"))} if p["class"] == "bus_stop" else p)
+            for g, p in features if p["class"] != "bus_stop" or all(g.distance(q) > 6 for q in out)]
+
+
 def size(polygon):
     """Width and depth of a building that is turned upright by less than 45 degrees."""
     ring = list(polygon.minimum_rotated_rectangle.exterior.coords)

@@ -11,6 +11,7 @@ from shapely.ops import unary_union
 from shapely.geometry import LineString, Point
 
 import build_map
+import bus_station
 import estate
 import firehouse
 import kindergarten
@@ -100,6 +101,26 @@ class MapTest(unittest.TestCase):
             # Footpaths lead right up to the walls of the church.
             self.assertFalse((road[at] & (town["ground"][at] != build_map.G["paving"]) if b.get("town") else road[at]).any(), b)
         self.assertGreater(town["report"]["reachable by car"], 0.97)
+
+    def test_bus_station_of_unna_is_paved_and_has_its_roof(self):
+        whole, plan = self.map["whole"], bus_station.read()
+        x, y = -2258.5, 1262.9  # Once a meadow with a house on it
+        self.assertEqual("paving", build_map.LAND[whole["land"][int(y * 2), int((x + LEFT) * 2)]])
+        self.assertLess(whole["slabs"][int(y), int(x + LEFT)], 128)
+        platform = shapely.Polygon(plan["platform"])
+        self.assertEqual([], [b for b in whole["world"]["buildings"] if platform.intersects(shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]))])
+        for kind, *at in plan["things"]:
+            self.assertTrue(platform.contains(Point(at)), (kind, at))
+        self.assertTrue(any(t[0] == "bus_stop" and t[3] == "Bahnhof Unna" and platform.contains(Point(t[1:3])) for t in whole["world"]["things"]))
+
+    def test_roundabouts_of_unna_join_their_streets(self):
+        world = self.map["whole"]["world"]
+        corners = {tuple(p) for name in ("Kantstraße", "Hammer Straße") for line in world["streets"][name] for p in line}
+        for line in world["oneWays"]:
+            self.assertGreater(len(line), 1)
+        for name, x, y in (("Hansastraße", -2679, 988), ("Viktoriastraße", -2649, 978), ("Viktoriastraße", -2402, 994)):
+            end = min((p for line in world["streets"][name] for p in line), key=lambda p: math.dist(p, (x, y)))
+            self.assertIn(tuple(end), corners, name)
 
     def test_through_tracks_lead_on_through_unna(self):
         world = self.map["whole"]["world"]
