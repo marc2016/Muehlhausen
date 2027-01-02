@@ -36,3 +36,18 @@ test('a plough clears where its blade was, and only forwards', () => {
   for (let i = 0; i < 40; i++) drive(-5)
   expect(clearing.age(400, 300)).toBeGreaterThan(50)
 })
+
+test('a plough clears west of the old edge of the map, too', () => {
+  const v = { ...plough(), x: -900, y: 250 },
+    clearing = new Clearing(1e9),
+    fleet = { clearing: () => [v] } as unknown as Fleet
+  let now = 1e9
+  for (let i = 0; i < 60; i++) {
+    clearing.update(fleet, (now += 0.1))
+    v.x += 5
+  }
+  // Also where one sheet ends and the next one begins.
+  for (const x of [-770, -768, -700])
+    for (let y = 240; y < 268; y++) expect(clearing.age(x, y)).toBeLessThan(10)
+  expect(clearing.age(-700, 300)).toBe(Infinity)
+})

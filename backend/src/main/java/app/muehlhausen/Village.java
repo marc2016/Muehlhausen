@@ -221,8 +221,8 @@ class Village extends TextWebSocketHandler {
         /** The nickname of the account, which everybody sees above the figure. */
         volatile String name;
         volatile long lastHeard = System.nanoTime();
-        /** When the player last changed something. */
-        volatile long lastChange = System.nanoTime() - CHANGE_NANOS;
+        /** When the next change is due at the usual pace. */
+        volatile long nextChange = System.nanoTime();
         /** The messages since then. Only the connection's own thread counts them. */
         long countedSince = lastHeard;
         /** The list of positions this player got last, and when. Only the scheduler's thread uses them. */
@@ -292,6 +292,8 @@ class Village extends TextWebSocketHandler {
     private static final int SEND_BUFFER_BYTES = 64 * 1024;
     /** Nobody works faster than this. */
     private static final long CHANGE_NANOS = Duration.ofMillis(200).toNanos();
+    /** Messages may be held up on their way and then arrive together; so far ahead of that pace is fine. */
+    private static final long CHANGE_AHEAD_NANOS = Duration.ofMillis(800).toNanos();
     /** Players within so many units of the map, 500 metres, are told about each other at once. */
     private static final double NEAR = 4000;
     /** What happens further away is told after this time at the latest. */
@@ -481,10 +483,10 @@ class Village extends TextWebSocketHandler {
     /** Tells everybody at once. What is too far away or too fast is left out. */
     private void change(Player player, Change change) {
         long now = System.nanoTime();
-        if (now - player.lastChange < CHANGE_NANOS || !change.near(player.position)) {
+        if (player.nextChange - now > CHANGE_AHEAD_NANOS || !change.near(player.position)) {
             return;
         }
-        player.lastChange = now;
+        player.nextChange = now + Math.max(0, player.nextChange - now) + CHANGE_NANOS;
         Marks.News news = marks.add(accountOf(player), change.kind(), change.sort(), change.x(), change.y());
         if (news == null) {
             return;

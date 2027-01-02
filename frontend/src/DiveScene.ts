@@ -49,13 +49,14 @@ export interface Dive {
   goOn(): void
 }
 
-/** About so many pixels the picture has, whatever the screen: they are large on all. */
-const PIXELS = 400
+/** About so many pixels the picture is wide and high, so that much of the caves is in view. */
+const PIXELS = 800
 /** So near a large find has to be to be entered, and a small one for the arm, in units. */
 const SEEN = 120,
   ARM = 62
-/** So far up the view goes. */
-const SKY = -170
+/** So far up the view goes, and further on a high screen: the submarine is never above this part of it. */
+const SKY = -170,
+  HIGHEST = 0.34
 /** So long the claw is closed, in seconds. */
 const GRIP = 0.5
 /** How much faster it goes with all its strength. */
@@ -190,7 +191,10 @@ export class DiveScene extends Scene {
       Math.max(0, Math.min(WIDE - w, middle.x - w / 2)),
     )
     picture.view.y = Math.round(
-      Math.max(SKY, Math.min(DEEP - h, middle.y - h * up)),
+      Math.max(
+        Math.min(SKY, START.y - h * HIGHEST),
+        Math.min(DEEP - h, middle.y - h * up),
+      ),
     )
     picture.prepare(4)
     picture.draw({
