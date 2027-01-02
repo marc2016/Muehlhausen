@@ -4,9 +4,12 @@ import {
   disc,
   hash,
   line,
+  type Look,
   mk,
   outline,
+  person,
   pixels,
+  put,
   R,
   type SeasonName,
 } from './art'
@@ -600,19 +603,20 @@ const parasol = (tone: string, light: string) => (sn: boolean) =>
     R(g, 19.5, 0.5, 1.5, 3, '#6b4e39')
   })
 
-/** A stall of the weekly market. */
-const stall = (tone: string, goods: string[]) => (sn: boolean) =>
-  edged(52, 46, (g) => {
-    for (const x of [3, 47]) R(g, x, 14, 2, 31, '#8a6a46')
-    R(g, 3, 29, 46, 15, '#8a5a34')
-    for (let x = 4; x < 48; x += 5) R(g, x, 30, 0.5, 14, '#5d3b22')
+/** A stall of the weekly market, with somebody behind it. */
+const stall = (tone: string, goods: string[], seller: Look) => (sn: boolean) =>
+  edged(52, 52, (g) => {
+    for (const x of [3, 47]) R(g, x, 14, 2, 37, '#8a6a46')
+    put(g, person(seller, 0, 0), 17, 15)
+    R(g, 3, 35, 46, 15, '#8a5a34')
+    for (let x = 4; x < 48; x += 5) R(g, x, 36, 0.5, 14, '#5d3b22')
     for (let i = 0; i < 5; i++) {
-      R(g, 4 + i * 9, 24, 8, 6, '#b98a54')
+      R(g, 4 + i * 9, 30, 8, 6, '#b98a54')
       for (let k = 0; k < 9; k++)
         disc(
           g,
           5.5 + i * 9 + (k % 3) * 2.5,
-          24 + ((k / 3) | 0) * 1.5,
+          30 + ((k / 3) | 0) * 1.5,
           1.5,
           1.5,
           k % 4 === 3 ? '#ffffff55' : goods[i % goods.length],
@@ -630,6 +634,26 @@ const stall = (tone: string, goods: string[]) => (sn: boolean) =>
     R(g, 0, 3, 52, 1, '#ffffff88')
     R(g, 0, 15, 52, 1, 'rgba(0,0,0,.2)')
   })
+/** Who sells there; both are invented. */
+const GREENGROCER: Look = {
+    skin: '#e8b08a',
+    hair: '#8a8580',
+    hl: '#b0aaa4',
+    shirt: '#3f6b4b',
+    pants: '#4a4d55',
+    shoe: '#2a2420',
+    apron: true,
+    beard: true,
+  },
+  FLOWER_SELLER: Look = {
+    skin: '#c68a62',
+    hair: '#2f2220',
+    hl: '#4a3830',
+    shirt: '#c9609f',
+    pants: '#3f6b4b',
+    shoe: '#2a2420',
+    long: true,
+  }
 
 const thing = (
   solid: [number, number],
@@ -648,12 +672,16 @@ export const TOWN_THINGS = {
   parasol_green: thing([1.8, 1], [22, 46], parasol('#3f7a4a', '#f1e3bd')),
   stall_fruit: thing(
     [3, 1.6],
-    [28, 50],
-    stall('#3f8a4a', ['#d8342a', '#f2a63c', '#8fbf3f', '#f2d22e']),
+    [28, 56],
+    stall('#3f8a4a', ['#d8342a', '#f2a63c', '#8fbf3f', '#f2d22e'], GREENGROCER),
   ),
   stall_flowers: thing(
     [3, 1.6],
-    [28, 50],
-    stall('#c8432f', ['#e46aa0', '#f6d55c', '#ffffff', '#9a6ad0']),
+    [28, 56],
+    stall(
+      '#c8432f',
+      ['#e46aa0', '#f6d55c', '#ffffff', '#9a6ad0'],
+      FLOWER_SELLER,
+    ),
   ),
 }

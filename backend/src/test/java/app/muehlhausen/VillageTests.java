@@ -708,6 +708,8 @@ class VillageTests {
     void whoIsMutedReadsButDoesNotWrite() throws Exception {
         Accounts.Account other = accounts.register("Ben", "password");
         Client anna = connect(), ben = connect(other);
+        // The connection is open a little before the village knows him.
+        ben.id();
         accounts.setMuted(account.id(), 60);
         village.hush(account.id());
         ben.await("{\"type\":\"hush\",\"account\":%d}".formatted(account.id())::equals);

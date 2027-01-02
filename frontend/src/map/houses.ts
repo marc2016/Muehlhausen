@@ -3,6 +3,7 @@ import { pizzaTable, pizzeriaFront } from './pizzeria'
 import { barrelTable, beerTable } from './pubArt'
 import { TERRACE } from './tavernaArt'
 import { farmFront, farmSign } from './farmShop'
+import { bookFront, flowerFront, iceFront } from './marketShops'
 import { bakeryFront, crates, pavementBoard, shopFront } from './shop'
 import type { Building, Goal } from './map'
 import type { Lit } from './lights'
@@ -567,13 +568,9 @@ export function house(
     for (let f = 1; f < b.floors; f++)
       R(g, ov, H - 5 - f * 23 + 1, w, 1, BRICK[b.wall]![0])
   if (b.shop)
-    [shopFront, bakeryFront, farmFront][b.shop - 1](
-      g,
-      ov,
-      H - 1,
-      frontOf(b),
-      typeof night === 'boolean' ? night : night[0],
-    )
+    [shopFront, bakeryFront, farmFront, iceFront, bookFront, flowerFront][
+      b.shop - 1
+    ](g, ov, H - 1, frontOf(b), typeof night === 'boolean' ? night : night[0])
   for (const [i, d] of b.shop ? [] : doors.entries()) {
     const x = ov + Math.round(d)
     if (b.back) terraceDoor(g, x, H - 1, sn)

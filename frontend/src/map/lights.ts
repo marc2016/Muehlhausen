@@ -39,6 +39,22 @@ const SHOPS: Record<number, [from: number, to: number][]> = {
     [8, 16],
     [8, 11],
   ],
+  // At the market place of Unna; ice cream is wanted on Sundays most of all.
+  4: [
+    [10, 22],
+    [10, 22],
+    [10, 22],
+  ],
+  5: [
+    [9, 18.5],
+    [9, 16],
+    [0, 0],
+  ],
+  6: [
+    [8, 18.5],
+    [8, 15],
+    [10, 12],
+  ],
 }
 
 /** The same for the known buildings of Unna, by their signs; those without one are churches and a tower. */
