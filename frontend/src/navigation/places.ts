@@ -44,6 +44,7 @@ const KINDS: [RegExp, PlaceKind][] = [
   [/^(Krankenhaus|Rettungswache)/, 'rescue'],
   [/kirche$/, 'church'],
   [/^Markt /, 'market'],
+  [/^Einkaufszentrum/, 'shop'],
   [/^Lindenbrauerei/, 'beer'],
   [/[Ss]chule|^Schulzentrum|^Gymnasium/, 'school'],
   [/^(Freibad|Sporthalle)/, 'sport'],

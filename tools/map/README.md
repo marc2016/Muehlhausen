@@ -46,6 +46,9 @@ a lane there. `source/town/town.json`, written by hand in metres on the map, hol
 `landmarks` with a look of their own, the fountains, stalls and trees of the squares, the `places` for the navigation
 and the buildings that are left out. The fronts, the signs and the stalls are made up.
 
+`mall.py` gives the shopping centre beside the station its look from `source/town/mall.json`, and lays its yard and the
+square in front of it. It runs last of all, as the ramp into its car park is one more building.
+
 `railway.py` leads the two through tracks of Uelzen on to the western rim along the tracks of the data. Where streets
 pass below them, `railBridges` in `world.json` has an entry. Streams run in pipes below the railway.
 

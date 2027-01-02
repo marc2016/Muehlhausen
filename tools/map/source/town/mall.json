@@ -1,0 +1,102 @@
+{
+  "note": "The shopping centre Neue Mühle in metres on the map, after the map data and the aerial image; its fronts are invented. `buildings` names each piece by a point inside the building that the map data gave it. `ramp` is the way into the car park and comes last of all buildings. `clear` is where nothing made up may stand, `asphalt` the yard for deliveries with its planted `island`, `paved` the square around the entrance.",
+  "place": { "name": "Einkaufszentrum Neue Mühle", "x": -2500, "y": 1247 },
+  "buildings": [
+    {
+      "in": [-2590, 1209],
+      "x": -2640,
+      "y": 1195,
+      "w": 105,
+      "h": 44,
+      "mall": { "part": "shops" }
+    },
+    {
+      "in": [-2500, 1222],
+      "x": -2535,
+      "y": 1213,
+      "w": 42,
+      "h": 33,
+      "mall": { "part": "entrance" }
+    },
+    {
+      "in": [-2660, 1200],
+      "x": -2671,
+      "y": 1187,
+      "w": 31,
+      "h": 24,
+      "mall": { "part": "deck" }
+    }
+  ],
+  "ramp": {
+    "x": -2687,
+    "y": 1185,
+    "w": 16,
+    "h": 11,
+    "mall": { "part": "ramp" }
+  },
+  "clear": [
+    [-2688, 1184, -2640, 1197],
+    [-2671, 1187, -2640, 1215],
+    [-2640, 1194, -2535, 1242],
+    [-2535, 1213, -2492, 1249],
+    [-2580, 1239, -2535, 1259]
+  ],
+  "keep": ["bicycle_parking", "street_sign", "information"],
+  "asphalt": [
+    [-2641, 1239],
+    [-2580, 1239],
+    [-2580, 1262],
+    [-2588, 1271],
+    [-2602, 1270],
+    [-2612, 1264],
+    [-2619, 1255],
+    [-2623, 1247],
+    [-2641, 1247]
+  ],
+  "island": [
+    [-2614, 1252],
+    [-2602, 1250.5],
+    [-2592, 1254],
+    [-2591, 1260],
+    [-2597, 1264],
+    [-2606, 1262]
+  ],
+  "paved": [
+    [-2580, 1238],
+    [-2500, 1238],
+    [-2494, 1226],
+    [-2490, 1214],
+    [-2485, 1204],
+    [-2478, 1204],
+    [-2474, 1236],
+    [-2470, 1253],
+    [-2471, 1261],
+    [-2506, 1261],
+    [-2562, 1258],
+    [-2580, 1256]
+  ],
+  "things": [
+    ["planter", -2486, 1244],
+    ["planter", -2482, 1222],
+    ["planter", -2528, 1250],
+    ["planter", -2518, 1250],
+    ["bench", -2523, 1250],
+    ["bench", -2486, 1248.5],
+    ["bench", -2543, 1250],
+    ["waste_basket", -2514.5, 1250],
+    ["waste_basket", -2546, 1250],
+    ["yard_lamp", -2532, 1256],
+    ["yard_lamp", -2508, 1256],
+    ["yard_lamp", -2556, 1256],
+    ["yard_lamp", -2484, 1232],
+    ["taverna_parasol", -2564, 1246.5],
+    ["taverna_parasol", -2557.5, 1246.5],
+    ["taverna_parasol", -2551, 1246.5],
+    ["tree", -2604, 1258],
+    ["bush", -2597, 1258],
+    ["bush", -2609, 1256],
+    ["pallets", -2599.5, 1241],
+    ["bins_steel", -2617, 1241],
+    ["parking_sign", -2686, 1201]
+  ]
+}
