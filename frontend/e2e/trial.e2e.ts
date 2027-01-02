@@ -14,7 +14,7 @@ test('an admin measures the game and can stop it', async ({ page }) => {
 
   // The page starts again and nobody has to tap.
   const board = page.getByRole('dialog', { name: 'Messung' })
-  await expect(board).toContainText('Messung 1 von 2', { timeout: 60_000 })
+  await expect(board).toContainText('Messung 1 von 3', { timeout: 60_000 })
   expect(page.url()).toContain('wetter=gewitter')
   await board.getByRole('button', { name: 'Abbrechen' }).click()
   await page.waitForURL(before)
