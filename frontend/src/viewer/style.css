@@ -13,6 +13,8 @@ body {
   background: #2a1712;
   -webkit-user-select: none;
   user-select: none;
+  /* Two fingers on a button must not magnify the page itself. */
+  touch-action: none;
 }
 
 [hidden] {
@@ -33,7 +35,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   min-height: 44px;
   padding: 8px 14px;
   font: inherit;
@@ -101,6 +104,8 @@ header > * {
   min-height: 0;
   padding: 4px;
   background: none;
+  /* Fingers reach the map through it, which sees a tap on the cross itself. */
+  pointer-events: none;
   transform: translate(-50%, -50%);
 }
 
@@ -187,6 +192,7 @@ header > * {
 #list {
   max-height: calc(100% - 200px);
   overflow-y: auto;
+  touch-action: pan-y;
 }
 
 #list ol {
@@ -233,6 +239,16 @@ footer {
   align-items: center;
   gap: 6px;
   pointer-events: none;
+}
+
+footer div {
+  display: flex;
+  gap: 8px;
+}
+
+#places {
+  width: 110px;
+  border-radius: 0;
 }
 
 footer > *,
