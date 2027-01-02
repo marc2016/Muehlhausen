@@ -1,3 +1,4 @@
+import { furnish } from './roofs'
 import { breweryFront } from './breweryArt'
 import { pubFront } from './pubArt'
 import { tavernaFront } from './tavernaArt'
@@ -4067,6 +4068,13 @@ function shed(
   if (hall)
     for (let x = 24; x < W; x += 48)
       R(g, x, 0, 1, D, sn ? '#c3d2e4' : '#7a7e8b')
+  // A long roof has something to look at: glass on a hall, and the joints between garages.
+  if (hall && D > 88 && !b.solar) furnish(g, 4, 4, W - 8, D - 8, b.x + b.y, sn)
+  if (!hall)
+    for (let y = D - 48; y > 20; y -= 48) {
+      R(g, 3, y, W - 6, 1.5, sn ? '#fff' : '#c4c0b6')
+      R(g, 3, y + 1.5, W - 6, 1, 'rgba(30,25,45,.35)')
+    }
   R(g, 0, 0, W, 3, sn ? '#fff' : '#c4c0b6')
   R(g, 0, 0, 3, D, sn ? '#fff' : '#c4c0b6')
   R(g, W - 3, 0, 3, D, '#6f6b66')
