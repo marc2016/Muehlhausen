@@ -1463,12 +1463,6 @@ export const PROPS: Record<string, Draw> = {
       R(g, i * 9 + 5, 4, 1, 10, '#8a8f98')
       R(g, i * 9, 3, 6, 1, '#c4c8d0')
     }
-    disc(g, 6, 11, 4, 4, '#26242c')
-    disc(g, 18, 11, 4, 4, '#26242c')
-    disc(g, 6, 11, 2, 2, '#c4c8d0')
-    disc(g, 18, 11, 2, 2, '#c4c8d0')
-    line(g, 6, 10, 12, 5, 2, '#d2432f')
-    line(g, 12, 5, 18, 10, 2, '#d2432f')
     return [36, 16]
   },
   gate(g: Ctx) {

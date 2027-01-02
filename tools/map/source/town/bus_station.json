@@ -1,0 +1,29 @@
+{
+  "about": "The bus station beside the railway station of Unna, in metres of the map. The shape of the platform, its roof and the yard follow the aerial image; what stands on it is invented.",
+  "platform": [[-2303, 1249.5], [-2298, 1246], [-2291, 1246.9], [-2235, 1266.9], [-2213, 1275], [-2211, 1279.5], [-2215, 1283.2], [-2231, 1279], [-2249, 1274], [-2274, 1267.2], [-2295, 1262], [-2302, 1259.5]],
+  "yard": [[-2217, 1262], [-2160, 1268], [-2160, 1306], [-2197, 1306], [-2199, 1292], [-2204, 1278]],
+  "paved": [[-2312, 1240], [-2268, 1240], [-2215, 1255], [-2160, 1264], [-2160, 1269], [-2217, 1264], [-2204, 1275], [-2203, 1291], [-2212, 1292], [-2231, 1290], [-2275, 1278], [-2312, 1268]],
+  "keep": ["bus_stop", "crossing", "street_sign", "vending_machine"],
+  "things": [
+    ["bus_roof_west", -2291, 1257.8],
+    ["bus_roof_dome", -2283, 1259.8],
+    ["bus_roof", -2275, 1261.8],
+    ["bus_roof_dome", -2267, 1263.8],
+    ["bus_roof", -2259, 1265.8],
+    ["bus_roof_dome", -2251, 1267.8],
+    ["bus_roof", -2243, 1269.8],
+    ["bus_roof_dome", -2235, 1271.8],
+    ["bus_roof", -2227, 1273.8],
+    ["bus_roof_east", -2219, 1275.8],
+    ["bench", -2283, 1261.5],
+    ["bench", -2267, 1265.5],
+    ["bench", -2251, 1269.5],
+    ["bench", -2227, 1275.5],
+    ["waste_basket", -2279, 1262.6],
+    ["waste_basket", -2247, 1270.6],
+    ["station_clock", -2259, 1267.6],
+    ["information", -2243, 1271.6],
+    ["bollard", -2301, 1255],
+    ["bollard", -2301, 1258]
+  ]
+}

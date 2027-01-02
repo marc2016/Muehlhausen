@@ -159,6 +159,8 @@ import { isMovable } from '../vehicles/wares'
 // One metre is eight units of two pixels. The ground is drawn in chunks when they come into view.
 /** Units per metre. */
 export const M = 8
+/** Buildings are looked up by strips of the map of this width, in units. */
+const STRIP = 256
 /** All patterns of the ground repeat after so many pixels. */
 const PATTERNS = 95_760
 /** Asphalt and the slabs of pavements without snow. */
@@ -2966,7 +2968,9 @@ export class GameMap {
           if (this.advent)
             for (const aside of CANOPY_LIGHTS)
               out.push({ x: at + aside, y: o.base - 43, size: 16 })
-        } else if (kind === 'beacon')
+        } else if (kind.startsWith('bus_roof'))
+          out.push({ x: at, y: o.base - 14, size: 84, strength: 0.8 })
+        else if (kind === 'beacon')
           out.push({ x: at, y: o.base - 23, size: 18, strength: 0.7 })
         else if (FLASHING.has(kind))
           out.push({ x: at, y: o.base - 26, size: 52, white: true })
@@ -3022,10 +3026,34 @@ export class GameMap {
     return seen
   }
 
+  /** The numbers of the buildings that reach into the same strip of the map as `x`. */
+  private strip(x: number): readonly number[] {
+    const { buildings } = this.world
+    if (this.stripsOf !== buildings) {
+      this.stripsOf = buildings
+      this.strips.clear()
+      buildings.forEach((b, i) => {
+        for (
+          let n = Math.floor((b.x * M - 4) / STRIP);
+          n <= ((b.x + b.w) * M + 4) / STRIP;
+          n++
+        ) {
+          const list = this.strips.get(n)
+          if (list) list.push(i)
+          else this.strips.set(n, [i])
+        }
+      })
+    }
+    return this.strips.get(Math.floor(x / STRIP)) ?? []
+  }
+  private stripsOf?: readonly Building[]
+  private readonly strips = new Map<number, number[]>()
+
   /** Whether a building in front of `foot` hides a place; all in units. */
   hides(x: number, y: number, foot: number) {
-    return this.world.buildings.some((b, i) => {
-      // Nearly all of them are ruled out by this.
+    const { buildings } = this.world
+    return this.strip(x).some((i) => {
+      const b = buildings[i]
       if (x <= b.x * M - 4 || x >= (b.x + b.w) * M + 4) return false
       const base = (b.y + b.h) * M
       return (
@@ -3267,7 +3295,10 @@ export class GameMap {
       this.coarse = coarse
     }
   }
+  /** The groups of bins of which one stands at the street now, by their places. */
+  binsOut: ReadonlySet<string> = new Set()
   thing(kind: string, x: number, y: number, more?: string[] | string | number) {
+    if (kind.startsWith('bins') && this.binsOut.has(`${x},${y}`)) kind += '_out'
     const v = ((x * 7 + y) | 0) % 6,
       sn = this.season === 'winter',
       names: Record<string, string> = {
@@ -3778,13 +3809,16 @@ export class GameMap {
   /** The middle of the counter where hot cocoa is sold, as long as the lake is frozen. */
   get cocoaHut(): { x: number; y: number } | null {
     if (!wintry(this.season) || !this.lakes.length) return null
-    const hut = this.world.things.find(([kind]) => kind === 'boat_hut')
-    return hut ? { x: hut[1] * M, y: hut[2] * M } : null
+    return this.first('boat_hut')
   }
   /** The middle of a counter on the sports ground: that of the kiosk or of the ticket booth. */
   sportsCounter(
     kind: 'sports_kiosk' | 'sports_booth',
   ): { x: number; y: number } | null {
+    return this.first(kind)
+  }
+  /** The place of the only thing of a kind. */
+  private first(kind: string): { x: number; y: number } | null {
     // Asked in every frame, and there are tens of thousands of things.
     let known = this.counters.get(kind)
     if (known === undefined) {

@@ -14,29 +14,18 @@ const world: World = JSON.parse(readFileSync('public/map/world.json', 'utf8')),
     false,
   )
 
-test('a bicycle stands beside the rack of every station', () => {
+test('a bicycle stands at every rack', () => {
   // Only what is built counts here, as there are no pictures of streets and water.
   const ground = {
       blocked: (x: number, y: number) => map.built(x, y),
       road: () => false,
     },
     bicycles = parked(ground, world).filter(({ kind }) => kind === 'bicycle'),
-    stations = world.buildings.filter(({ look }) => look === 'station')
-  expect(stations).toHaveLength(3)
-  for (const { x, y, w, h } of stations) {
-    const rack = world.things.find(
-      ([kind, a, b]) =>
-        kind === 'bicycle_parking' &&
-        Math.hypot(a - x - w / 2, b - y - h / 2) < 25,
-    )!
+    racks = world.things.filter(([kind]) => kind === 'bicycle_parking')
+  expect(racks.length).toBeGreaterThan(40)
+  for (const [, x, y] of racks)
     expect(
-      bicycles.filter(
-        (v) => Math.hypot(v.x / M - rack[1], v.y / M - rack[2]) < 5,
-      ),
-    ).toHaveLength(1)
-  }
-  // In Unna the rack stands beside the platform, away from the building.
-  expect(
-    bicycles.filter((v) => Math.hypot(v.x / M + 2292, v.y / M - 1237.6) < 1),
-  ).toHaveLength(1)
+      bicycles.some((v) => Math.hypot(v.x / M - x, v.y / M - y) < 4),
+      `${x}, ${y}`,
+    ).toBe(true)
 })
