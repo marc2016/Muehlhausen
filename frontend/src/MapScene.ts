@@ -1444,6 +1444,7 @@ export class MapScene extends Scene {
       !this.play.ordering &&
       !this.atCocoaHut &&
       !this.atSports &&
+      !this.atTunnelKiosk &&
       !this.atPizzeria &&
       !this.atFeast &&
       !this.atMarket
@@ -3457,7 +3458,7 @@ export class MapScene extends Scene {
         button: free(),
         run: () => this.play.browse(this.play.browsing ? null : sports),
       })
-    if (this.before(this.stationLife.counter, 2.2) && free() !== 'B')
+    if (this.atTunnelKiosk && free() !== 'B')
       list.push({
         label: 'Kaufen',
         button: free(),
@@ -4448,6 +4449,11 @@ export class MapScene extends Scene {
   /** Does the player stand at the counter of the hut that sells hot cocoa? */
   private get atCocoaHut() {
     return this.before(this.map.cocoaHut, 2.6)
+  }
+
+  /** Does the player stand at the kiosk below the station of Unna? */
+  private get atTunnelKiosk() {
+    return this.before(this.stationLife.counter, 2.2)
   }
 
   /** The shelf at which the player stands on the sports ground. */
