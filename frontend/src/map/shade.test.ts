@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 
+import { mk } from './art'
 import type { Cast } from './cast'
-import { LONGEST, Shade, shadeOf } from './shade'
+import { Shade, shadeOf } from './shade'
 
 const WEST: Cast = { x: -1, y: 0, key: 'west' },
   EAST: Cast = { x: 1, y: 0, key: 'east' }
@@ -43,19 +44,70 @@ test('pieces side by side fit together', () => {
       )
 })
 
-test('the shadow of somebody begins at the feet and turns with the sun', () => {
-  const side = (cast: Cast) => {
-    const c = shadeOf(11, 29, cast),
-      { width, height } = c,
-      { data } = c.getContext('2d')!.getImageData(0, 0, width, height)
-    // Pictures of those who move have two pixels for each unit.
-    expect(width).toBe(c.w * 2)
-    let sum = 0
-    for (let i = 0; i < width * height; i++)
-      if (data[i * 4 + 3]) sum += (i % width) - width / 2
-    return sum
+/** Somebody with a hat that is wider to the right. */
+function picture() {
+  const [c, g] = mk(12, 30)
+  g.fillRect(4, 0, 4, 30)
+  g.fillRect(4, 0, 8, 4)
+  return c
+}
+
+test('the shadow of somebody has their outline and turns with the sun', () => {
+  const at = (cast: Cast, x: number, y: number) => {
+    const { c, dx, dy } = shadeOf(picture(), 1, cast),
+      i = Math.round((dx + x) * 2),
+      j = Math.round((dy - 1 + y) * 2)
+    if (i < 0 || j < 0 || i >= c.width || j >= c.height) return false
+    return c.getContext('2d')!.getImageData(i, j, 1, 1).data[3] > 0
   }
-  expect(side(EAST)).toBeGreaterThan(0)
-  expect(side(WEST)).toBeLessThan(0)
-  expect(LONGEST).toBeGreaterThan(29)
+  for (const [cast, side] of [
+    [EAST, 1],
+    [WEST, -1],
+  ] as const) {
+    expect(at(cast, side * 15, 0)).toBe(true)
+    expect(at(cast, side * -5, 0)).toBe(false)
+    // The hat is at the far end, to one side only, and nothing beside the body.
+    expect(
+      at(cast, side * 28, 5 * side) || at(cast, side * 28, -5 * side),
+    ).toBe(true)
+    expect(at(cast, side * 15, 5)).toBe(false)
+    expect(at(cast, side * 15, -5)).toBe(false)
+  }
+})
+
+test('what is wide stays along the picture', () => {
+  const [bench, g] = mk(40, 12)
+  g.fillRect(0, 0, 40, 12)
+  const { c } = shadeOf(bench, 1, EAST)
+  expect(c.w).toBeGreaterThan(44)
+  expect(c.h).toBeLessThan(10)
+})
+
+test('somebody with an arm stretched out keeps their outline', () => {
+  const [c, g] = mk(40, 30)
+  g.fillRect(16, 0, 8, 30)
+  g.fillRect(16, 12, 20, 2)
+  const shade = shadeOf(c, 1, EAST).c,
+    { data } = shade
+      .getContext('2d')!
+      .getImageData(0, 0, shade.width, shade.height)
+  let dark = 0
+  for (let i = 3; i < data.length; i += 4) if (data[i]) dark++
+  expect(dark / (shade.width * shade.height)).toBeLessThan(0.65)
+})
+
+test('a shadow starts at the feet, also if the picture is empty below them', () => {
+  const [c, g] = mk(40, 40)
+  g.fillRect(16, 0, 8, 30)
+  const f = shadeOf(c, 0, EAST)
+  expect(f.under).toBe(10)
+  expect(f.dx).toBeLessThan(2)
+  expect(f.c.w).toBeLessThan(33)
+  const { data, width } = f.c
+    .getContext('2d')!
+    .getImageData(0, 0, f.c.width, f.c.height)
+  const row = Math.floor(f.c.height / 2)
+  expect(
+    data[(row * width + Math.round((f.dx + 2) * 2)) * 4 + 3],
+  ).toBeGreaterThan(0)
 })

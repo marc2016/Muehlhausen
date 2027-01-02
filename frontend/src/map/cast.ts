@@ -48,6 +48,8 @@ export const DULL: Cast = { x: 0.12, y: 0.1, key: 'dull' }
 export const AFTERNOON: Cast = { x: 0.6, y: -0.2, key: 'afternoon' }
 /** How dark shadows are when the sun shines clearly. */
 export const SUNNY = 0.36
+/** And without sun. */
+export const OVERCAST = 0.16
 /** As long as nobody has set the sun, for pictures outside the village. */
 let now: Cast = { x: 0.35, y: 0.2, key: '' }
 

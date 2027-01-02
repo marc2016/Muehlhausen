@@ -132,6 +132,7 @@ import {
   falling,
   shine,
   sunCast,
+  OVERCAST,
   SUNNY,
 } from './map/cast'
 import { shadeOf, upright } from './map/shade'
@@ -399,8 +400,6 @@ const LEVELS: Record<Layer, [now: number, before: number]> = {
 }
 /** The shadows of people lie here. */
 const SHADED = -0.36
-/** How wide and high somebody on foot is, in units. */
-const BODY = { wide: 11, high: 29 }
 /** When days are short, shadows still stay for so many milliseconds as they are. */
 const SUN_REST = 4000
 /** What flies is higher than this, and nothing on the ground hides it. */
@@ -3150,7 +3149,7 @@ export class MapScene extends Scene {
       changed = this.map.setNight(night > 0.5, lit, at)
     const { season, advent, thaw } = moment
     this.painter.wear(
-      { season, advent, thaw, lit, at, cast: this.cast },
+      { season, advent, thaw, lit, at, cast: this.shading },
       changed,
     )
     glow.clear()
@@ -5615,6 +5614,7 @@ export class MapScene extends Scene {
   private nextCast = 0
   /** Whether those of vehicles and people fall like that too, or there is only a little shade. */
   private sunny = false
+  private shading: Cast = DULL
 
   /** The sun moves on. */
   private followSun() {
@@ -5629,11 +5629,13 @@ export class MapScene extends Scene {
       }
     }
     // Passing clouds do not change them back and forth.
+    // Without sun there is still a little shade around the foot of everything.
     this.sunny = this.clear > (this.sunny ? 0.25 : 0.4)
-    shine((this.sunny && this.cast) || DULL)
+    this.shading = (this.sunny && this.cast) || DULL
+    shine(this.shading)
   }
 
-  /** The shadows of all who are on foot. */
+  /** The shadows of all who are on foot; `whole` says that y is the lower edge of the picture. */
   private shadows(moving: Item[]): Item[] {
     // In a wide view they are too small, and all houses are one picture there.
     if (this.coarse >= WIDE) return []
@@ -5641,33 +5643,36 @@ export class MapScene extends Scene {
       cast = falling(),
       add = (
         id: object,
+        picture: Canvas,
         x: number,
         y: number,
-        { wide, high, up }: NonNullable<Item['casts']>,
+        up: number,
+        whole = false,
       ) => {
         let own = this.shadowOf.get(id)
         if (!own) this.shadowOf.set(id, (own = {}))
-        const c = shadeOf(wide, high, cast)
+        const { c, dx, dy, under } = shadeOf(picture, 1, cast)
         list.push({
           id: own,
           c,
-          x: x + cast.x * up - c.w / 2,
-          y: y + cast.y * up - c.h / 2,
+          x: x + cast.x * up - dx,
+          y: y + cast.y * up - dy + 1 - (whole ? under : 0),
           base: SHADED,
         })
       }
     for (const { id, x, y, c, casts } of moving)
-      if (casts) add(id, x + c.w / 2, y + c.h + casts.up - 1, casts)
-    const all: [Guest, boolean][] = [
-      [this.man, this.figure.image.visible],
-      ...[...this.walkers].map(([id, guest]): [Guest, boolean] => [
+      if (casts !== undefined)
+        add(id, c, x + c.w / 2, y + c.h + casts - 1, casts, true)
+    const all: [Guest, Shown | undefined][] = [
+      [this.man, this.figure],
+      ...[...this.walkers].map(([id, guest]): [Guest, Shown | undefined] => [
         guest,
-        !!this.guests.get(id)?.image.visible,
+        this.guests.get(id),
       ]),
     ]
-    for (const [man, seen] of all)
-      if (seen && !man.lift && !depthAt(this.map, man.x, man.y))
-        add(man, man.x, man.y, { ...BODY, up: height(man) })
+    for (const [man, shown] of all)
+      if (shown?.image.visible && !man.lift && !depthAt(this.map, man.x, man.y))
+        add(man, shown.canvas, man.x, man.y, height(man))
     return list
   }
 
@@ -6002,10 +6007,8 @@ export class MapScene extends Scene {
       rows = Math.ceil((map.H * M) / span),
       layers: Layer[] = [
         'ground',
-        // They come once the village is there, and not at night.
-        ...(this.clear && this.cast && this.hidden === undefined
-          ? (['shade'] as const)
-          : []),
+        // They come once the village is there.
+        ...(this.hidden === undefined ? (['shade'] as const) : []),
         ...(coarse < WIDE ? [] : (['standing'] as const)),
       ],
       all: Piece[] = [],
@@ -6110,9 +6113,10 @@ export class MapScene extends Scene {
       if (old) shown.image.setDepth(LEVELS[piece.layer][1])
       if (piece.layer === 'shade')
         shown.image
-          .setVisible(this.clear > 0 && (old || !turning))
+          .setVisible(old || !turning)
           .setAlpha(
-            this.clear * SUNNY * (this.moment.season === 'winter' ? 0.75 : 1),
+            Math.max(OVERCAST, this.clear * SUNNY) *
+              (this.moment.season === 'winter' ? 0.75 : 1),
           )
       if (
         // The trees of a wide view go when each of them stands there by itself.

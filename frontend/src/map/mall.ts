@@ -977,29 +977,6 @@ export function mallHouse(
   return draw(b, sn, lit)
 }
 
-/** The shadow of the round pieces on the ground, which a rectangle would not fit. */
-export function roundShade(g: Ctx, b: Building) {
-  if (b.mall!.part === 'ramp') {
-    const wide = b.w * 4,
-      deep = ARRIVES - 2
-    for (let u = -wide; u < wide; u++) {
-      const low = deep * Math.sqrt(1 - (u / wide) ** 2)
-      g.fillRect(
-        b.x * 8 + wide + u + 10,
-        (b.y + b.h) * 8 - deep + low - 36,
-        1,
-        40,
-      )
-    }
-    return
-  }
-  const flat = (b.x + b.w) * 8 - BEND,
-    base = (b.y + b.h) * 8
-  g.fillRect(b.x * 8, base - 4, b.w * 8 - BEND + 10, 9)
-  for (let u = 0; u < BEND; u++)
-    g.fillRect(flat + u + 10, base - back(u / BEND) - 40, 1, 45)
-}
-
 /** What is lit at night: from the left and above the ground. */
 export function mallLights(b: Building): [number, number][] {
   const w = b.w * 8,

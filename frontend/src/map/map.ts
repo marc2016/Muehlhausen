@@ -1,5 +1,5 @@
 import type { Cast } from './cast'
-import { LONGEST, Shade } from './shade'
+import { LONGEST, mannerOf, Shade } from './shade'
 import { shadeOfBuilding, shadeOfFence } from './bulk'
 import { furnish } from './roofs'
 import { breweryFront } from './breweryArt'
@@ -37,7 +37,7 @@ import { inShed, machineShed, SHED_LIGHTS, shedFloor } from './machineshed'
 import { painted, schoolHouse, schoolLights } from '../school/front'
 import { kitaHouse, kitaLights, track } from './kindergarten'
 import { PARISH_LIGHTS, parishHouse } from './parish'
-import { mallHouse, mallLights, type MallLook, roundShade } from './mall'
+import { mallHouse, mallLights, type MallLook } from './mall'
 import { marketHouse, type MarketLook, marketLights } from './market'
 import { townHouse, townLights, type TownLook } from './town'
 import { regrown } from '../marks/look'
@@ -53,7 +53,7 @@ import {
   onIsland,
   SNOWY_CLINKER,
 } from './islands'
-import { DECOR, SMALL } from './decor'
+import { DECOR } from './decor'
 import {
   type Chain,
   chain,
@@ -139,7 +139,7 @@ import {
   stationHouse,
   stationSign,
 } from './station'
-import { STATION_THINGS } from './stationThings'
+import {} from './stationThings'
 import { inside, lampsOf, stairs, type Underpass, wallsOf } from './underpass'
 import { Marked } from './marked'
 import {
@@ -631,8 +631,8 @@ const TREES = new Set([
   'pollard',
   'ivy_tree',
 ])
-/** What is about as deep as it is wide. */
-const ROUND = new Set([...TREES, 'bush', 'thuja', 'hydrangea', 'boulder'])
+/** These look the same from all sides, too. */
+const SHRUBS = new Set(['bush', 'thuja', 'hydrangea'])
 /** What lies level with the ground or is so low that it throws no shadow. */
 const LEVEL = new Set([
   'flowerbed',
@@ -787,8 +787,8 @@ export interface Item {
   changes?: boolean
   /** Can one stand below it? Then it turns transparent, so that one sees oneself. */
   below?: (x: number, y: number) => boolean
-  /** Somebody who throws a shadow: how wide and high, and how far above the ground. */
-  casts?: { wide: number; high: number; up: number }
+  /** It throws a shadow, and is so far above the ground. */
+  casts?: number
 }
 
 /** Stands for a picture that is not drawn yet. */
@@ -2525,96 +2525,11 @@ export class GameMap {
           }
         }
       }
-    // A little shade right beside what stands here; the sun throws the rest, see `shade`.
+    // The walls of buildings meet the ground; all other shade is in `shade`.
     g.globalAlpha = 0.16
-    // One path for all hedges, so that the shade is even where pieces meet.
     g.fillStyle = '#1a2040'
-    g.beginPath()
     for (const o of this.between(oy - 20, oy + span + 20))
-      if ('hedge' in o)
-        for (const { x, y, r, low } of o.hedge.own)
-          if (low && x > ox - 20 && x < ox + span + 20)
-            g.rect(half(x - r + 3), half(y + r * 0.75 - 3), half(r * 2 + 1), 6)
-    g.fill()
-    // The same for walls: the higher, the further to the right.
-    g.beginPath()
-    for (const o of this.between(oy - 20, oy + span + 20))
-      if ('wall' in o) {
-        const [x, y] = o.wall.from,
-          [bx, by] = o.wall.to
-        if (x < ox - 40 || x > ox + span + 40) continue
-        const n = Math.max(1, Math.ceil(Math.hypot(bx - x, by - y)))
-        for (let i = 0; i <= n; i++)
-          g.rect(
-            half(x + ((bx - x) * i) / n),
-            half(y + ((by - y) * i) / n - 1),
-            2 + o.wall.wall.kind.high * 0.4,
-            4,
-          )
-      }
-    g.fill()
-    for (const o of this.between(oy - 20, oy + span + 20)) {
-      if ('f' in o || 'hedge' in o || 'wall' in o || 'goal' in o || 'span' in o)
-        continue
-      if ('b' in o) {
-        const b = o.b
-        g.fillStyle = '#1a2040'
-        if (b.mall?.part === 'entrance' || b.mall?.part === 'ramp')
-          roundShade(g, b)
-        else g.fillRect(b.x * M, o.base - 4, b.w * M, 7)
-      } else if (
-        [
-          'flowerbed',
-          'vegetables',
-          'pond',
-          'pool',
-          'pool_square',
-          'station_canopy',
-        ].includes(o.t[0])
-      )
-        continue
-      else if (Math.abs(o.t[1] * M - ox - span / 2) < span / 2 + 64) {
-        const big =
-          !this.stage(o.t[1], o.t[2]) &&
-          ![
-            'boulder',
-            'reeds',
-            'bush',
-            'street_lamp',
-            'waste_basket',
-            'delineator',
-            'bollard',
-            'hydrant_sign',
-            'street_sign',
-            'direction_sign',
-            'wooden_pole',
-            'letterbox',
-            'box',
-            'thuja',
-            'hydrangea',
-            'water_butt',
-            'fire_bowl',
-            ...SMALL,
-            ...Object.keys(SIGNS),
-            ...fineSigns,
-            ...Object.keys(STATION),
-            ...Object.keys(STATION_THINGS),
-            'station_sign',
-            'platform_roof',
-          ].includes(o.t[0])
-        if (isTurned(o.t))
-          disc(g, (o.t[1] * M) | 0, (o.base + 15) | 0, 9, 17, '#1a2040')
-        else if (!['reeds', 'iris', 'butterbur', 'fern'].includes(o.t[0]))
-          disc(
-            g,
-            (o.t[1] * M) | 0,
-            (o.base - 1) | 0,
-            big ? 18 : 9,
-            big ? 6 : 3,
-            '#1a2040',
-          )
-      }
-    }
+      if ('b' in o && !o.b.mall) g.fillRect(o.b.x * M, o.base - 4, o.b.w * M, 7)
     g.restore()
     return c
   }
@@ -2662,31 +2577,25 @@ export class GameMap {
   ) {
     const [kind, x] = o.t,
       tree = TREES.has(kind)
+    // From further away all but the trees are too small.
     if (LEVEL.has(kind) || (coarse >= 4 && !tree)) return
-    if (coarse >= 4) {
-      // From so far away all crowns look alike.
-      if (this.stage(o.t[1], o.t[2])) return
-      for (const up of [18, 30, 42])
-        shade.disc(x * M + cast.x * up, o.base + cast.y * up, 17, 11)
-      return
-    }
-    const { c, x: left } = this.item(o),
-      foot = x * M - left,
-      deep = tree
-        ? 0
-        : Math.min(
-            c.h * 0.6,
-            ((YARD[kind]?.solid ?? SOLID[kind])?.[1] ?? 0.4) * M,
-          ),
-      bare =
-        tree && wintry(this.season) && !['spruce', 'ivy_tree'].includes(kind)
+    const { c, x: left, y: top } = this.item(o),
+      manner = tree || SHRUBS.has(kind) ? 'turning' : mannerOf(c)
     shade.thing(
       c,
       x * M,
-      o.base,
-      foot,
-      deep,
-      bare ? 'bare' : ROUND.has(kind) ? 'round' : 'upright',
+      // Of a turned bench the far end is its place.
+      isTurned(o.t) ? top + c.h - 1 : o.base,
+      x * M - left,
+      manner === 'turning'
+        ? 0
+        : Math.min(
+            c.h * 0.6,
+            isTurned(o.t)
+              ? LENGTH * M
+              : ((YARD[kind]?.solid ?? SOLID[kind])?.[1] ?? 0.4) * M,
+          ),
+      manner,
       cast,
     )
   }

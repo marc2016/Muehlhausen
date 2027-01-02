@@ -114,9 +114,6 @@ interface Walk {
 /** How far in front words are drawn: before everything else. */
 export const SAID = 1e7
 
-/** How wide the body in a picture is: people stand upright, animals on four legs do not. */
-const bodyOf = ({ w, h }: Canvas) => (h > w ? Math.min(11, w * 0.6) : w * 0.7)
-
 /** Everything that moves by itself near the player: animals and passers-by. */
 export class Life {
   private readonly map: GameMap
@@ -1056,10 +1053,7 @@ export class Life {
         y,
         // High in the air it is in front of the trees that it flies past.
         base: up > 10 ? c.y + up * 2 : c.y,
-        casts:
-          c.swims || up > 40
-            ? undefined
-            : { wide: bodyOf(picture), high: picture.h * 0.9, up },
+        casts: c.swims || up > 40 ? undefined : up,
       },
     ]
     if (c.words) {

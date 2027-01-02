@@ -1,19 +1,20 @@
-import { type Canvas, hash, raw } from './art'
-import type { Cast } from './cast'
+import { type Canvas, mk, raw } from './art'
+import { type Cast, DULL } from './cast'
 import type { Item } from './map'
 import { PX } from './zoom'
 
-/** Strips of shade: row, from, to; in units from the foot of what throws them. */
+/** Strips of shade: row, from, to; in pixels from the foot of what throws them. */
 type Stamp = Int16Array
 
 /** How a thing stands there, which decides how its picture becomes a shadow. */
 export type Manner =
-  /** Round all about, as the crown of a tree. */
-  | 'round'
-  /** A tree without leaves. */
-  | 'bare'
-  /** Upright and thin, as a sign. */
-  | 'upright'
+  /**
+   * From all sides it looks about as it does from the front, as a tree, a lamp or a
+   * person. So its outline lies on the ground and turns with the sun.
+   */
+  | 'turning'
+  /** It stands along the picture, as a bench or a shed: each part is moved by its height. */
+  | 'still'
 
 /** No shadow of a thing reaches further than this, in units. */
 export const LONGEST = 130
@@ -22,83 +23,103 @@ const COLOUR = [26, 32, 64]
 /** How dark the shadows of those are who move; the same as those of vehicles. */
 const FAINT = 62
 
-/** For each row of a picture, from the top: from where to where something is, in units. */
-function runsOf(c: Canvas): [from: number, to: number][][] {
+/** What is clearly higher than wide. */
+export const mannerOf = ({ w, h }: Canvas): Manner =>
+  h > w * 1.4 ? 'turning' : 'still'
+
+/** Which pixels of a picture are solid; shadows in the picture itself throw none. */
+function solidOf(c: Canvas, fine: number) {
   const { width, height } = c,
-    fine = width / c.w,
+    w = Math.round(c.w * fine),
+    h = Math.round(c.h * fine),
     { data } = c.getContext('2d')!.getImageData(0, 0, width, height),
-    rows: [number, number][][] = []
-  for (let y = 0; y < Math.floor(c.h); y++) {
-    const line = Math.min(height - 1, Math.floor((y + 0.5) * fine)) * width,
-      row: [number, number][] = []
-    let from = -1
-    for (let x = 0; x <= width; x++) {
-      // Shadows in the picture itself throw none.
-      const solid = x < width && data[(line + x) * 4 + 3] > 140
-      if (solid && from < 0) from = x
-      else if (!solid && from >= 0) {
-        row.push([from / fine, x / fine])
-        from = -1
-      }
-    }
-    rows.push(row)
+    solid = new Uint8Array(w * h)
+  for (let y = 0; y < h; y++) {
+    const line = Math.floor(((y + 0.5) * height) / h) * width
+    for (let x = 0; x < w; x++)
+      if (data[(line + Math.floor(((x + 0.5) * width) / w)) * 4 + 3] > 140)
+        solid[y * w + x] = 1
   }
-  return rows
+  return { solid, w, h }
 }
 
-/** The shadow of a picture whose foot is at (`foot`, its lower edge), `deep` units deep. */
+/**
+ * The shadow of a picture whose foot is `foot` from its left edge and on its lower one.
+ * The thing is `deep`, and the picture empty for `under` at its lower edge; all in
+ * units, which have `fine` pixels each.
+ */
 function stamp(
   c: Canvas,
   foot: number,
   deep: number,
   manner: Manner,
   cast: Cast,
+  fine: number,
+  under = 0,
 ): Stamp {
-  const rows = runsOf(c),
+  const { solid, w, h: all } = solidOf(c, fine),
+    h = all - Math.round(under * fine),
     far = Math.hypot(cast.x, cast.y),
-    most = far ? LONGEST / far : Infinity,
-    // For each row of ground the strips that are in the shade.
-    strips = new Map<number, [number, number][]>(),
-    lay = (y: number, a: number, b: number) => {
-      const row = Math.round(y),
-        from = Math.round(a),
-        to = Math.max(from + 1, Math.round(b)),
-        list = strips.get(row)
-      if (list) list.push([from, to])
-      else strips.set(row, [[from, to]])
+    most = (far ? LONGEST / far : Infinity) * fine,
+    left = Math.round(foot * fine),
+    out: number[] = []
+  if (manner === 'turning') {
+    // Without sun the outline lies flat right behind the foot.
+    const dull = cast.key === DULL.key,
+      [lx, ly] = dull ? [0.04, -0.2] : [cast.x, cast.y],
+      [ax, ay] = dull ? [1, 0] : [-ly / far, lx / far],
+      det = ax * ly - ay * lx,
+      high = Math.min(h, most),
+      corners = [-left, w - left].flatMap((d) =>
+        [0, high].map((k) => [d * ax + k * lx, d * ay + k * ly]),
+      ),
+      xs = corners.map(([x]) => x),
+      ys = corners.map(([, y]) => y),
+      x0 = Math.floor(Math.min(...xs)),
+      x1 = Math.ceil(Math.max(...xs))
+    for (let y = Math.floor(Math.min(...ys)); y <= Math.max(...ys); y++) {
+      let from = NaN
+      for (let x = x0; x <= x1 + 1; x++) {
+        // Which place of the picture throws its shadow here?
+        const px = x + 0.5,
+          py = y + 0.5,
+          u = Math.floor((px * ly - py * lx) / det) + left,
+          k = Math.floor((ax * py - ay * px) / det),
+          dark =
+            u >= 0 && u < w && k >= 0 && k < high && solid[(h - 1 - k) * w + u]
+        if (dark && Number.isNaN(from)) from = x
+        else if (!dark && !Number.isNaN(from)) {
+          out.push(y, from, x)
+          from = NaN
+        }
+      }
     }
-  for (let y = 0; y < rows.length; y++) {
-    const row = rows[y],
-      // What stands on deep ground is seen from above, too.
-      up = Math.max(0, rows.length - 1 - y - deep)
-    if (!row.length || up > most) continue
-    const dx = cast.x * up - foot,
-      dy = cast.y * up - deep / 2
-    if (manner === 'round') {
-      // Every second one is enough, they overlap.
-      if (y % 2) continue
-      const a = row[0][0],
-        b = row[row.length - 1][1],
-        half = (b - a) / 2,
-        flat = half * 0.6
-      for (let v = Math.ceil(-flat); v <= flat; v++) {
-        const wide = half * Math.sqrt(1 - (v / (flat || 1)) ** 2)
-        lay(dy + v, (a + b) / 2 - wide + dx, (a + b) / 2 + wide + dx)
+    return Int16Array.from(out)
+  }
+  const depth = deep * fine,
+    thick = Math.max(2 * fine, depth * 0.8),
+    strips = new Map<number, [number, number][]>()
+  for (let y = 0; y < h; y++) {
+    // What stands on deep ground is seen from above, too.
+    const up = Math.max(0, h - 1 - y - depth)
+    if (up > most) continue
+    const dx = Math.round(cast.x * up) - left,
+      dy = cast.y * up - depth / 2 - thick / 2
+    let from = -1
+    for (let x = 0; x <= w; x++) {
+      const on = x < w && solid[y * w + x]
+      if (on && from < 0) from = x
+      else if (!on && from >= 0) {
+        for (let v = 0; v < thick; v++) {
+          const row = Math.round(dy + v),
+            list = strips.get(row)
+          if (list) list.push([from + dx, x + dx])
+          else strips.set(row, [[from + dx, x + dx]])
+        }
+        from = -1
       }
-    } else if (manner === 'bare')
-      for (const [a, b] of row) {
-        // Branches reach to the front and the back as far as to the sides.
-        const aside = ((a + b) / 2 - foot) * 0.55,
-          v = dy + aside * (hash(y >> 2, a, 7) < 0.5 ? 1 : -1)
-        lay(v, a + dx, b + dx)
-      }
-    else {
-      const thick = Math.max(2, deep * 0.8)
-      for (const [a, b] of row)
-        for (let v = 0; v < thick; v++) lay(dy + v - thick / 2, a + dx, b + dx)
     }
   }
-  const out: number[] = []
   for (const [row, list] of strips) {
     list.sort((one, other) => one[0] - other[0])
     let [from, to] = list[0]
@@ -157,7 +178,7 @@ export class Shade {
       stamped = cast.key
     }
     let s = stamps.get(c)
-    if (!s) stamps.set(c, (s = stamp(c, foot, deep, manner, cast)))
+    if (!s) stamps.set(c, (s = stamp(c, foot, deep, manner, cast, 1)))
     const { fine } = this,
       a = (x - this.ox) * fine,
       b = Math.floor((y - this.oy) * fine)
@@ -240,11 +261,11 @@ export class Shade {
   }
 
   /** The picture of it, which the game shows half transparent. */
-  picture(span: number, alpha = 255): Canvas {
+  picture(span: number): Canvas {
     const { n, dark } = this,
       [c, g] = raw(n, n),
       id = g.createImageData(n, n),
-      colour = [...COLOUR, alpha]
+      colour = [...COLOUR, 255]
     for (let i = 0; i < dark.length; i++)
       if (dark[i]) id.data.set(colour, i * 4)
     g.putImageData(id, 0, 0)
@@ -253,54 +274,91 @@ export class Shade {
   }
 }
 
-const people = new Map<string, Canvas>()
-let peopled = ''
+interface Figure {
+  c: Canvas
+  /** Where the foot is in it, in units. */
+  dx: number
+  dy: number
+  /** So much of the picture of who throws it is empty below the feet. */
+  under: number
+}
+let figures = new WeakMap<Canvas, Figure>(),
+  figured = ''
 
 /**
- * The shadow of somebody who is `wide` and `high`, in units, with the foot in the
- * middle of the picture. Everybody of about this size shares it.
+ * People stand on narrow feet, also with a hammer or a torch in the outstretched hand,
+ * which makes their picture wide. Animals seen from the side stand on a wide one.
  */
-export function shadeOf(wide: number, high: number, cast: Cast): Canvas {
-  if (peopled !== cast.key) {
-    people.clear()
-    peopled = cast.key
+function stance(c: Canvas): { manner: Manner; under: number } {
+  const { solid, w, h } = solidOf(c, 1)
+  let top = h,
+    low = 0
+  for (let i = 0; i < solid.length; i++)
+    if (solid[i]) {
+      const y = Math.floor(i / w)
+      top = Math.min(top, y)
+      low = y
+    }
+  const high = low + 1 - top
+  let left = w,
+    right = 0
+  for (let y = Math.max(0, Math.floor(low + 1 - high * 0.2)); y <= low; y++)
+    for (let x = 0; x < w; x++)
+      if (solid[y * w + x]) {
+        left = Math.min(left, x)
+        right = Math.max(right, x + 1)
+      }
+  return {
+    manner: high > (right - left) * 1.4 ? 'turning' : 'still',
+    under: Math.max(0, h - 1 - low),
   }
-  const w = Math.max(2, Math.round(wide / 3) * 3),
-    h = Math.max(3, Math.round(high / 4) * 4),
-    key = `${w},${h}`
-  let c = people.get(key)
-  if (c) return c
-  const size = 2 * Math.ceil(h * Math.hypot(cast.x, cast.y) + w / 2 + 3),
-    // In the fine pixels of whoever throws it.
-    shade = new Shade(-size / 2, -size / 2, size, size * PX)
-  for (let up = 0; up <= h; up++) {
-    // Narrower at the legs and at the head of whoever walks upright.
-    const r =
-      (w / 2) * (h > w ? (up < h * 0.4 ? 0.7 : up > h * 0.68 ? 0.8 : 1) : 1)
-    shade.disc(
-      cast.x * up,
-      cast.y * up,
-      r,
-      Math.max(1.2, Math.min(r * 0.55, 4)),
+}
+
+/** The shadow of somebody who moves, from their own picture; `foot` is above its lower edge. */
+export function shadeOf(picture: Canvas, foot: number, cast: Cast): Figure {
+  if (figured !== cast.key) {
+    figures = new WeakMap()
+    figured = cast.key
+  }
+  let f = figures.get(picture)
+  if (f) return f
+  const { manner, under } = stance(picture),
+    s = stamp(
+      picture,
+      picture.w / 2,
+      manner === 'still' ? picture.h * 0.25 : 0,
+      manner,
+      cast,
+      PX,
+      under,
     )
+  let x0 = 0,
+    y0 = 0,
+    x1 = 1,
+    y1 = 1
+  for (let i = 0; i < s.length; i += 3) {
+    y0 = Math.min(y0, s[i])
+    y1 = Math.max(y1, s[i] + 1)
+    x0 = Math.min(x0, s[i + 1])
+    x1 = Math.max(x1, s[i + 2])
   }
-  c = shade.picture(size, FAINT)
-  people.set(key, c)
-  return c
+  const [c, g] = mk((x1 - x0) / PX, (y1 - y0) / PX),
+    id = g.createImageData(c.width, c.height)
+  for (let i = 0; i < s.length; i += 3)
+    for (let x = s[i + 1]; x < s[i + 2]; x++)
+      id.data.set([...COLOUR, FAINT], ((s[i] - y0) * c.width + x - x0) * 4)
+  g.putImageData(id, 0, 0)
+  f = { c, dx: -x0 / PX, dy: foot - y0 / PX, under }
+  figures.set(picture, f)
+  return f
 }
 
 /**
- * Gives the people and things among these pictures a shadow by their size; what floats
+ * Gives the people and things among these pictures a shadow of their own; what floats
  * above the map, such as words, gets none.
  */
 export const upright = (item: Item): Item => {
   const { w, h } = item.c
   if (item.base <= 0 || item.base > 1e5 || h < 20 || w > 120) return item
-  return {
-    ...item,
-    casts:
-      h > w
-        ? { wide: Math.min(11, w * 0.6), high: h * 0.9, up: 0 }
-        : { wide: w * 0.75, high: h * 0.7, up: 0 },
-  }
+  return { ...item, casts: 0 }
 }
