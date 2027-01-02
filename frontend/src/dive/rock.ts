@@ -17,7 +17,7 @@ import {
 /** The rock is painted in squares of this size, and only where somebody looks. */
 const SIZE = 128
 /** So many squares are kept. */
-const KEPT = 90
+const KEPT = 200
 /** Deeper in the rock than this, all is the same dark. */
 const DARK = 46
 const NIGHT = '#1a141f'
