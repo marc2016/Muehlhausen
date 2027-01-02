@@ -3171,7 +3171,10 @@ export class GameMap {
       this.coarse = coarse
     }
   }
+  /** The groups of bins of which one stands at the street now, by their places. */
+  binsOut: ReadonlySet<string> = new Set()
   thing(kind: string, x: number, y: number, more?: string[] | string | number) {
+    if (kind.startsWith('bins') && this.binsOut.has(`${x},${y}`)) kind += '_out'
     const v = ((x * 7 + y) | 0) % 6,
       sn = this.season === 'winter',
       names: Record<string, string> = {

@@ -50,7 +50,7 @@ const MEMBERS: Partial<Record<GroupName, KindName[]>> = {
   police: ['police', 'policeVan'],
   rescue: ['ambulance', 'doctor'],
   helicopter: ['policeHelicopter', 'rescueHelicopter'],
-  lorry: ['lorry', 'dumper', 'unit', 'tow'],
+  lorry: ['lorry', 'dumper', 'unit', 'tow', 'garbage'],
   forklift: ['forklift', 'heavyForklift', 'palletJack'],
   bus: ['bus'],
   post: ['parcelVan', 'postBike'],

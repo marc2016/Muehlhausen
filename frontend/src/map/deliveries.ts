@@ -4,7 +4,7 @@ import type { Corner } from './passers'
 import { fits } from './player'
 
 /** So many units are between two points of a lane. */
-const GRID = 6
+export const GRID = 6
 /** Over so many points to both sides a corner is rounded off. */
 const ROUND = 4
 /** Houses further from the street than this get nothing. */
@@ -15,14 +15,41 @@ const HAND = 2.6
 /** A parcel lies at the door for so many seconds. */
 const LEFT = 180
 
-/** Where somebody who delivers drives, on the right-hand side of the street. */
-export class Lane {
-  readonly points: { x: number; y: number }[] = []
+/** A closed way with points at equal distances. */
+export class Ring {
+  readonly points: readonly { x: number; y: number }[]
   readonly long: number
 
+  constructor(points: { x: number; y: number }[]) {
+    this.points = points
+    this.long = points.length * GRID
+  }
+
+  /** The place and the direction so far along the lane, which is a closed ring. */
+  at(far: number) {
+    const { points } = this,
+      n = points.length,
+      i = Math.floor(far / GRID),
+      part = far / GRID - i,
+      p = (k: number) => points[(((i + k) % n) + n) % n],
+      [a, b, c, d] = [p(-1), p(0), p(1), p(2)]
+    return {
+      x: b.x + (c.x - b.x) * part,
+      y: b.y + (c.y - b.y) * part,
+      angle: Math.atan2(
+        (c.y - a.y) * (1 - part) + (d.y - b.y) * part,
+        (c.x - a.x) * (1 - part) + (d.x - b.x) * part,
+      ),
+    }
+  }
+}
+
+/** Where somebody who delivers drives, on the right-hand side of the street. */
+export class Lane extends Ring {
   /** `half` is half the width of the vehicle, `out` how far from the middle it goes. */
   constructor(map: GameMap, corners: Corner[], half: number, out: number) {
-    const raw: { x: number; y: number }[] = []
+    const raw: { x: number; y: number }[] = [],
+      points: { x: number; y: number }[] = []
     let left = 0
     for (let i = 1; i < corners.length; i++) {
       const a = corners[i - 1],
@@ -56,27 +83,9 @@ export class Lane {
         y += p.y
       }
       const all = 2 * ROUND + 1
-      this.points.push({ x: x / all, y: y / all })
+      points.push({ x: x / all, y: y / all })
     }
-    this.long = n * GRID
-  }
-
-  /** The place and the direction so far along the lane, which is a closed ring. */
-  at(far: number) {
-    const { points } = this,
-      n = points.length,
-      i = Math.floor(far / GRID),
-      part = far / GRID - i,
-      p = (k: number) => points[(((i + k) % n) + n) % n],
-      [a, b, c, d] = [p(-1), p(0), p(1), p(2)]
-    return {
-      x: b.x + (c.x - b.x) * part,
-      y: b.y + (c.y - b.y) * part,
-      angle: Math.atan2(
-        (c.y - a.y) * (1 - part) + (d.y - b.y) * part,
-        (c.x - a.x) * (1 - part) + (d.x - b.x) * part,
-      ),
-    }
+    super(points)
   }
 }
 
@@ -192,7 +201,7 @@ export class Timetable {
 
   /** The way is as long as `lane`, which may be several rounds. */
   constructor(
-    lane: Pick<Lane, 'long'>,
+    lane: Pick<Ring, 'long'>,
     stops: Stop[],
     {
       speed,

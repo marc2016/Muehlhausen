@@ -160,6 +160,7 @@ import { Passer } from './map/passers'
 import { recall, remember } from './storage'
 import { Crafts, type Worker } from './crafts/crews'
 import { dayOf, free as holiday } from './map/routine'
+import { Garbage } from './map/garbage'
 import { Courier, Post } from './map/post'
 import { Pastime } from './map/pastime'
 import { bookAt, resting, snoring } from './map/pastimeArt'
@@ -435,6 +436,7 @@ export class MapScene extends Scene {
   private buses!: Buses
   private post!: Post
   private crafts!: Crafts
+  private garbage!: Garbage
   /** The day on which a chimney sweep has brought luck. */
   private luckyDay = recall('luck')
   private loans!: Loans
@@ -1168,6 +1170,15 @@ export class MapScene extends Scene {
         carrying(pose(look, side, step), look, side, step, what, false),
     )
     this.sweepers = new Service(this.map, this.trains.closings(), SWEEPING)
+    this.garbage = new Garbage(
+      this.map,
+      this.sweepers.round,
+      this.play.doors,
+      this.fleet.parkedAtFirst(),
+      Math.random,
+      this.life.air,
+    )
+    this.post.deliveries.push(...this.garbage.trucks)
     let warned = -Infinity
     this.gullies = new Gullies(this.map, this.sweepers, this.fleet.vehicles, {
       freed: () => this.play.game.gullies?.last ?? [],
@@ -1551,6 +1562,8 @@ export class MapScene extends Scene {
         ...this.revellers.items(),
         ...this.party.items(this.view),
         ...this.post.view(this.view),
+        // From further away they are too small to be told apart.
+        ...(this.coarse < WIDE ? this.garbage.view(this.view) : []),
         ...this.crafts.view(this.clock.real() / 1000, this.view),
         ...this.loans.view(this.man),
         ...this.shadows(),
@@ -1784,6 +1797,7 @@ export class MapScene extends Scene {
       ...this.post.couriers,
       ...this.buses.waiting,
       ...this.neighbours(),
+      ...this.garbage.people,
       ...this.celebrants(seconds),
       ...this.pupils(seconds),
       ...this.feasting(seconds),
@@ -2264,6 +2278,7 @@ export class MapScene extends Scene {
         ),
       },
     )
+    this.garbage.update(this.clock.real() / 1000, now.getUTCHours(), this.view)
     life.traffic = [...post.out, ...this.traffic.pushing, ...fleet.sliding]
   }
 
@@ -5494,7 +5509,12 @@ export class MapScene extends Scene {
     for (const d of post.out)
       rides.push({
         id: d,
-        kind: d.kind === 'van' ? 'craft' : 'post',
+        kind:
+          d.kind === 'van'
+            ? 'craft'
+            : d.kind === 'garbage'
+              ? 'garbage'
+              : 'post',
         x: d.x,
         y: d.y,
       })
