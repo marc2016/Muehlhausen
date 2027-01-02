@@ -10,7 +10,7 @@ Fences, hedges and walls shut one square metre for each piece of 1.5 metres, so 
 ## What Changes
 
 - Fences, hedges and walls stop the player along their whole line.
-- 83 gardens, yards and meadows that only these holes led to get a real opening in their fence, which can be seen.
+- 84 gardens, yards and meadows that only these holes led to get a real opening in their fence, which can be seen.
 - The grill of the Christmas feast stands 30 centimetres further south, clear of the fence behind it.
 
 ## Capabilities

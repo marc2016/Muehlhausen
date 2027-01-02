@@ -47,6 +47,7 @@ import parks
 import playground
 import railway
 import restareas
+import ring
 import school
 import sports
 from area import BEFORE, HEIGHT, HOME, OLD_EAST, PART, SOURCE, VILLAGE, WIDTH, to_tiles
@@ -676,10 +677,11 @@ def around_houses():
 def paint_land():
     if UELZEN:
         for kind, rings in (("yard", uelzen()["yards"]), ("meadow", uelzen()["meadows"]), ("sand", uelzen()["sand"])):
-            for ring in rings:
-                yield 0, shapely.Polygon(ring), G[kind]
+            for line in rings:
+                yield 0, shapely.Polygon(line), G[kind]
     if TOWN:
         yield -1, oldtown.wall(), G["yard"]
+        yield 2, ring.paved(), G["yard"]
         near = [g.buffer(10) for g, p in load("segment") if p["subtype"] == "road" and p["class"] != "alley" and g.intersects(oldtown.wall())]
         near += [g.buffer(8) for g, p in load("land_use") if p["class"] == "pedestrian"]
         for court in polygons(oldtown.wall().difference(unary_union(near)).buffer(-2).buffer(2)):
@@ -708,8 +710,8 @@ def paint_land():
         elif p.get("name") == "Gut Bimberg":
             yield 0, geometry, G["meadow"]
             for kind in ("concrete", "sand"):
-                for ring in valley()[kind]:
-                    yield 0, shapely.Polygon(ring), G[kind]
+                for line in valley()[kind]:
+                    yield 0, shapely.Polygon(line), G[kind]
         elif code is not None:
             order = 1 if kind in ("residential", "industrial", "school", "kindergarten") else 0
             yield order, geometry, code
@@ -744,6 +746,8 @@ def build_ground():
     rails = [(g, p) for g, p in segments if p["subtype"] == "rail"]
     roads = turning_circles([(g, p) for g, p in segments if p["subtype"] == "road" and g.length > 0 and p["class"] != "motorway"])
     roads += [(g, {"class": "motorway", "osm": f"a44/{i}"}) for i, g in enumerate(motorway()[0])]
+    if TOWN:
+        roads, _ = ring.cut(roads)
     for g, _ in rails:
         paint(ground, g.buffer(2.4), G["gravel"])
     for geometry, p in load("infrastructure"):
@@ -2321,6 +2325,8 @@ def signs(roads, zebras, lights, beside, clear):
                     e = a.distance(b) or 1
                     put("priority", beside(a.x, a.y, (b.x - a.x) / e, (b.y - a.y) / e, widths[id(cross)]), 110)
     for x, y, u, v, width in zebras:
+        if TOWN and ring.signalled(x, y, lights):
+            continue
         for way in (1, -1):
             put("crossing", beside(x, y, u * way, v * way, width, -2.6), 5)
     for g, p in load("infrastructure"):
@@ -2783,6 +2789,9 @@ def build_part():
     rails_of_bridges = bridge_rails(roads, ground)
     crossed = shapely.STRtree([LineString(line) for _, line in rails_of_bridges])
     barriers = [b for b in barriers if not len(crossed.query(LineString(b[1]), "crosses"))] + rails_of_bridges + pipe_walls()
+    tunnel = ring.covered(load("segment")) if TOWN else None
+    if TOWN:
+        barriers = ring.fence(barriers, [g for g, p in roads if p.get("name") == ring.plan()["tunnel"]["name"]], tunnel, ROADS["secondary"][1] / 2)
     bridges = rail_bridges(roads, rails)
     zebras, lights = road_marks(roads, [] if TOWN else bridges)
 
@@ -2806,6 +2815,12 @@ def build_part():
         paint(pavement, Point(x, y).buffer(r + 1), 255)
     slabs = np.minimum(pavement, paved_paths(kinds["slabs"], roads, edges[:, :, 2]))
     things = plant(ground, taken, roads, rails, paths, driven, buildings, barriers, lights, zebras, village, np.dstack([edges, slabs]), gardens)
+    if TOWN:
+        shut = ring.lids(tunnel, ROADS["secondary"][1] / 2)
+        # Boards have no place among the traffic lights, where one looks for signs.
+        things = [t for t in things if not shut.contains(Point(t[1], t[2])) and not (t[0] == "information" and ring.signalled(t[1], t[2], lights))]
+        things += ring.signs(roads, lights, lambda p: ROADS[p["class"]][1]) + ring.tunnel_signs(tunnel, ROADS["secondary"][1] / 2)
+        things += ring.bollards(tunnel, ROADS["secondary"][1] / 2, buildings)
     roads += lay_ways(ground, edges, barriers, things, roads, kinds["dirt"])
     if TOWN:  # The ways of the parks come after the planting too, so that nothing else moves.
         roads = parks.without_old_ways(roads)
@@ -2831,6 +2846,10 @@ def build_part():
                 main.append(points(line))
             if p["class"] == "tertiary":
                 through.append(points(line))
+    three = []
+    if TOWN:
+        main, three = ([points(line) for line in lines] for lines in ring.lanes(roads))
+        zebras = [[*z, *([1] if ring.signalled(*z[:2], lights) else [])] for z in zebras]
     tracks = [points(line) for g, _ in rails for line in getattr(g.intersection(frame), "geoms", [g.intersection(frame)])]
     tracks = sorted(tracks, key=lambda t: abs(t[0][0] - t[-1][0]) < WIDTH)  # through tracks first
     if TOWN:
@@ -2896,6 +2915,8 @@ def build_part():
     middles = [line for g, p in roads if p["class"] in PAVED for line in getattr(g, "geoms", [g])]
     lost = to_the_roadside(edges, pavement, slabs, middles, np.isin(ground, list(ROAD)), taken, tracks, buildings, barriers, things, works, doors, gates, PARKED if HOME else [])
     lost += off_the_pavement(edges, slabs, taken, buildings, barriers, things, works, doors)
+    if TOWN:  # Without one of its many signs the ring is as clear as before.
+        things[:] = [t for t in things if t not in lost or t[0] not in ring.KINDS]
     if HOME:
         unlit(things)
     works.sort(key=lambda t: (t[2], t[1]))
@@ -2919,7 +2940,8 @@ def build_part():
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
         "mainRoads": main, "throughRoads": unlined(through) if HOME else through, "fieldWays": field_ways, "tarred": tarred(roads, ROADS, WALK), "marks": marks(roads, ROADS, width_of, by_eye=HOME), "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "bays": bays, "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]] if HOME else [],
-        "jetties": east()["jetties"] if HOME else [], "slipways": [east()["slipway"]] if HOME else [], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "oneWays": one_ways(roads) if HOME else oldtown.one_ways(roads, points) if TOWN else [], "buildings": buildings, "things": things, "animals": animals,
+        "jetties": east()["jetties"] if HOME else [], "slipways": [east()["slipway"]] if HOME else [], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "oneWays": one_ways(roads) if HOME else ring.all_one_ways(roads, tunnel, points) if TOWN else [], "threeLanes": three,
+        "tunnels": [{"name": ring.plan()["tunnel"]["name"], "line": points(tunnel), "half": ROADS["secondary"][1] / 2, "lid": ring.plan()["tunnel"]["lid"]}] if TOWN else [], "buildings": buildings, "things": things, "animals": animals,
         "closures": closures, "works": works, "guards": guards,
         "islands": planted_islands() if HOME else [],
     }
