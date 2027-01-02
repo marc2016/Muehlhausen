@@ -885,6 +885,7 @@ export class GameMap {
           beach_chair: [1.2, 1],
           station_sign: [3.2, 0.4],
           luggage_cart: [1.6, 0.8],
+          buffer_stop: [1, 2.6],
           fallen_tree: [5, 1.6],
           fallen_tree_down: [0.9, 9],
           pizza_table: [2, 1],
@@ -3440,10 +3441,7 @@ export class GameMap {
         canopy(sn, this.advent, more as string | undefined),
       )
     if (kind === 'platform_roof')
-      return this.sprite(kind + more, () => {
-        const [slope, deep] = `${more}`.split(':').map(Number)
-        return platformRoof(sn, slope!, deep)
-      })
+      return this.sprite(kind + more, () => platformRoof(sn, Number(more)))
     if (kind === 'station_sign')
       return this.sprite(kind + (more ?? ''), () => {
         const [c, g] = mk(120, 40),
@@ -3749,7 +3747,6 @@ export class GameMap {
             // The name of a bus stop is not written on it, that of a station is.
             typeof names === 'string' &&
               k !== 'bench' &&
-              k !== 'platform_roof' &&
               !k.startsWith('station')
               ? undefined
               : names,

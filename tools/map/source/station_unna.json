@@ -1,8 +1,23 @@
 {
-  "note": "The platforms of Unna, east of the station building, drawn by hand in metres on the map. The building and its place come from town.json. The data have roofs over the real platforms, which would be houses on the tracks: in the box `without` they are taken out. A `roof` is the distance of its posts from the track; `forecourt` is paved, and between the tracks lies `gravel`. `underpass` is the tunnel for pedestrians: the outer sides of its walls from x, y to x, y, and its steps up to the platforms, each from the eastern side of the tunnel to x, from y to y. `fences` close the platforms and the tracks towards the square, so that one gets there only through the tunnel; how the tunnel looks and where its steps are is invented.",
+  "note": "The platforms of Unna, east of the station building, drawn by hand in metres on the map. The building and its place come from town.json. The data have roofs over the real platforms, which would be houses on the tracks: in the box `without` they are taken out. A `roof` is the distance of its posts from the track; `forecourt` is paved, and between the tracks lies `gravel`. `underpass` is the tunnel for pedestrians: the outer sides of its walls from x, y to x, y, and its steps up to the platforms, each from the eastern side of the tunnel to x, from y to y. Its steps fall to the south along the platform by their fourth value. A platform with `island` has a track on both sides; `roof_from` is where the first post of its roof stands. `fences` are the railings beside the steps, and `station_fences` the green fence that closes the platforms and the tracks towards the square and the street, so that one gets there only through the tunnel. A `buffer_stop` ends a siding; its last value is 1 if the track leads on to the east. The platforms are wider than the real ones, and how the tunnel, its steps and the fences look is invented (Marc, 2027-01-02: it may differ from the real station).",
   "platforms": [
-    { "track": 1, "from": -2306, "to": -2249, "depth": 3.5, "roof": 4.6 },
-    { "track": 0, "from": -2306, "to": -2249, "depth": 4, "roof": 4.8 }
+    {
+      "track": 1,
+      "from": -2306,
+      "to": -2249,
+      "depth": 6.5,
+      "roof": 5.25,
+      "roof_from": -2296.5
+    },
+    {
+      "track": 0,
+      "from": -2306,
+      "to": -2249,
+      "depth": 6.7,
+      "island": true,
+      "roof": 4.95,
+      "roof_from": -2296.5
+    }
   ],
   "without": [-2347, 1215, -2215, 1240],
   "square": [-2346, 1229.5, -2285, 1239.5],
@@ -13,35 +28,29 @@
     ]
   ],
   "underpass": {
-    "box": [-2315, 1207, -2306, 1228],
+    "box": [-2315, 1205.5, -2306, 1230],
     "steps": [
-      [-2302, 1209.4, 1212.3],
-      [-2302, 1222.5, 1225.2]
+      [-2300, 1208.71, 1211.71, 0.8],
+      [-2300, 1223.5, 1226.5, 0.79]
     ],
     "name": "Gleise"
   },
   "fences": [
     [
-      [-2346, 1222],
-      [-2315, 1224.5]
-    ],
-    [
-      [-2306, 1225.4],
-      [-2249, 1232.9],
-      [-2249, 1229.6]
-    ],
-    [
-      [-2306, 1222.4],
-      [-2302, 1222.4]
-    ],
-    [
-      [-2306, 1212.4],
-      [-2302, 1212.4]
-    ],
-    [
       [-2306, 1208.8],
-      [-2249, 1216.4],
-      [-2249, 1219.8]
+      [-2300, 1209.6]
+    ],
+    [
+      [-2306, 1212.0],
+      [-2300, 1212.8]
+    ],
+    [
+      [-2306, 1223.6],
+      [-2300, 1224.4]
+    ],
+    [
+      [-2306, 1226.8],
+      [-2300, 1227.6]
     ]
   ],
   "forecourt": [
@@ -80,24 +89,24 @@
   "road": [-2307, 1240.5, -2292, 1245],
   "gates": [],
   "things": [
-    ["station_sign", -2297, 1226.5, "Unna"],
-    ["station_sign", -2259, 1231.6, "Unna"],
-    ["station_clock", -2274.5, 1229.5],
-    ["bench", -2291, 1226.7],
-    ["bench", -2272, 1228.8],
-    ["luggage_cart", -2254, 1231.1],
-    ["waste_basket", -2287.5, 1227.3],
-    ["station_sign", -2294, 1214.2, "Unna"],
-    ["station_sign", -2262, 1218.4, "Unna"],
-    ["bench", -2284, 1214.1],
-    ["bench", -2270, 1216.0],
-    ["bench", -2298, 1231.6],
+    ["station_sign", -2297, 1228.7, "Unna"],
+    ["station_sign", -2259, 1233.8, "Unna"],
+    ["station_clock", -2274.5, 1231.7],
+    ["bench", -2291, 1228.5],
+    ["bench", -2272, 1230.4],
+    ["luggage_cart", -2254, 1232.7],
+    ["waste_basket", -2287.5, 1229.2],
+    ["station_sign", -2294, 1213.5, "Unna"],
+    ["station_sign", -2262, 1217.7, "Unna"],
+    ["bench", -2284, 1213.8],
+    ["bench", -2270, 1215.7],
+    ["bench", -2298, 1233.1],
     ["bench", -2320, 1231.6],
     ["waste_basket", -2317, 1231.6],
     ["bicycle_parking", -2296, 1236.6],
     ["street_lamp", -2324, 1232],
     ["street_lamp", -2288, 1236],
-    ["planter", -2303.5, 1232],
+    ["planter", -2303.5, 1233.5],
     ["planter", -2317, 1236],
     ["planter", -2389, 1236.8],
     ["planter", -2376, 1236.8],
@@ -112,23 +121,71 @@
     ["planter", -2316, 1244.5],
     ["tunnel_kiosk", -2311.7, 1217.6],
     ["train_board", -2280.5, 1229.3],
-    ["train_board", -2280.5, 1214.6],
-    ["station_clock", -2273.4, 1215.1],
-    ["ticket_machine", -2267.5, 1230.3],
-    ["ticket_machine", -2290, 1213.4],
+    ["train_board", -2280.5, 1214.3],
+    ["station_clock", -2273.4, 1214.9],
+    ["ticket_machine", -2267.5, 1232.4],
+    ["ticket_machine", -2290, 1213.0],
     ["ticket_machine", -2317.5, 1227.2],
     ["ticket_machine", -2319.5, 1227.2],
-    ["waste_basket", -2264.5, 1230.6],
-    ["waste_basket", -2287.6, 1213.6],
-    ["waste_basket", -2266, 1216.6],
-    ["station_lamp", -2299, 1226.4],
-    ["station_lamp", -2284.5, 1228.3],
-    ["station_lamp", -2269.5, 1230.3],
-    ["station_lamp", -2256, 1232.0],
-    ["station_lamp", -2299, 1211.9],
-    ["station_lamp", -2275.3, 1215.0],
-    ["station_lamp", -2256, 1217.6],
+    ["waste_basket", -2264.5, 1232.6],
+    ["waste_basket", -2287.6, 1213.3],
+    ["waste_basket", -2266, 1216.2],
+    ["station_lamp", -2299, 1228.7],
+    ["station_lamp", -2284.5, 1230.5],
+    ["station_lamp", -2269.5, 1232.5],
+    ["station_lamp", -2256, 1234.2],
+    ["station_lamp", -2296.5, 1211.5],
+    ["station_lamp", -2275.3, 1214.7],
+    ["station_lamp", -2256, 1217.3],
     ["station_lamp", -2316, 1229.8],
-    ["station_lamp", -2305.2, 1229.8]
+    ["station_lamp", -2305.2, 1229.8],
+    ["buffer_stop", -2274.9, 1236.6, 1],
+    ["buffer_stop", -2231.9, 1253.1, 1],
+    ["buffer_stop", -2303.6, 1185.0, 1],
+    ["buffer_stop", -2428.6, 1172.3, 1],
+    ["buffer_stop", -2431.4, 1176.7, 1]
+  ],
+  "station_fences": [
+    [
+      [-2346, 1222],
+      [-2315, 1224.5]
+    ],
+    [
+      [-2306, 1226.9],
+      [-2306, 1228.8],
+      [-2249, 1236.4],
+      [-2249, 1230.5]
+    ],
+    [
+      [-2306, 1222.2],
+      [-2306, 1223.4]
+    ],
+    [
+      [-2284, 1231.7],
+      [-2284, 1239.5],
+      [-2262, 1246],
+      [-2240, 1253],
+      [-2200, 1261],
+      [-2172, 1264]
+    ],
+    [
+      [-2306, 1207.2],
+      [-2306, 1208.6]
+    ],
+    [
+      [-2306, 1212.1],
+      [-2306, 1213.2]
+    ],
+    [
+      [-2249, 1215.7],
+      [-2249, 1219.8]
+    ],
+    [
+      [-2412, 1170.8],
+      [-2392, 1172.8],
+      [-2340, 1179.6],
+      [-2304, 1180.8],
+      [-2250, 1187.6]
+    ]
   ]
 }

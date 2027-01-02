@@ -336,8 +336,8 @@ const PANE = { wide: 76, deep: 26, high: 34 }
  * A piece of the glass roof over a platform with its post. One looks through it
  * at the train and the people below. It falls by `slope`, as the track does.
  */
-export function platformRoof(sn: boolean, slope: number, deep = PANE.deep) {
-  const { wide, high } = PANE,
+export function platformRoof(sn: boolean, slope: number) {
+  const { wide, deep, high } = PANE,
     half = Math.ceil((wide / 2) * Math.abs(slope)) + 1,
     [c, g] = mk(wide, half * 2 + deep + high),
     cx = wide / 2,
@@ -417,6 +417,20 @@ export const STATION: Record<string, Draw> = {
     R(g, 14, 2, 9, 9, '#3f6a94')
     R(g, 14, 5, 9, 1, '#e8c896')
     return [26, 20]
+  },
+  /** The end of a siding: a red and white beam across the track on two struts of old rail. */
+  buffer_stop(g, _, sn) {
+    for (const y of [5, 19]) {
+      R(g, 6, y, 9, 2, '#6b4a36')
+      R(g, 6, y, 9, 0.5, '#9a7458')
+      R(g, 3, y - 3, 4, 6, '#4a3a30')
+    }
+    R(g, 2, 1, 5, 24, INK)
+    for (let y = 2; y < 24; y += 4)
+      R(g, 3, y, 3, 4, (y / 2) % 4 ? '#c8402e' : '#f1ede2')
+    R(g, 3, 2, 0.5, 22, 'rgba(255,255,255,.3)')
+    if (sn) R(g, 2, 0, 5, 1.5, '#fff')
+    return [16, 26]
   },
 }
 
