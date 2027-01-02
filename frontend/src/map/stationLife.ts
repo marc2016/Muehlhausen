@@ -32,7 +32,7 @@ const PLACES = [-121, 62, -52, 118, 8, -88, 92, 34]
 /** So many wait by day, and at night, when hardly anybody is out. */
 const WAITING = [1, 8] as const
 /** So many get out. */
-const ARRIWING = [1, 6] as const
+const ARRIVING = [1, 6] as const
 /** The last one is at the platform so many seconds before the train. */
 const LAST = 22
 /** They come over so many seconds. */
@@ -482,7 +482,7 @@ export class StationLife {
           else show(key, wave, n).wait(way.at(0), platform[4] > 0 ? 3 : 0)
         }
       })
-    for (let n = 0; n < ARRIWING[1]; n++) {
+    for (let n = 0; n < ARRIVING[1]; n++) {
       const key = `a${round},${n}`,
         door = DOORS[n],
         out = (since - 0.8 - n * 0.35) * WALK,
@@ -490,7 +490,7 @@ export class StationLife {
         path = this.way(platform, door),
         far = out - step
       if (out < 0 || far >= path.long) continue
-      if (!shown(key, n, many(ARRIWING), out)) continue
+      if (!shown(key, n, many(ARRIVING), out)) continue
       const one = show(key, -round, n)
       if (far < 0)
         one.move(
