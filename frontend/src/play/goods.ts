@@ -1261,6 +1261,13 @@ export const PAY = {
     poems: 10,
     // For each find on a dive
     dive: 5,
+    // Potholes, litter, each handful of weeds and full bins
+    pothole: 5,
+    litter: 2,
+    weeds: 1,
+    bin: 2,
+    graffiti: 4,
+    stones: 4,
     // Whoever calls the fire brigade, the police or craftspeople
     report: 2,
   } as Partial<Record<string, number>>,
