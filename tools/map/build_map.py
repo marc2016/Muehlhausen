@@ -40,6 +40,7 @@ import firehouse
 import henhouse
 import kindergarten
 import machine_shed
+import mall
 import oldtown
 import parks
 import playground
@@ -2937,6 +2938,8 @@ def assemble(home, beyond, downtown):
     station[:] = np.minimum(station, edge_field([(shapely.transform(g, lambda c: c + [town.BEFORE, 0]), half) for g, half in bus_station.slabs()])[:, :town.GROWN])
     world["beds"] = parks.beds()
     oldtown.yard(world["things"], whole["land"], LAND, world["west"])
+    mall.build(world)
+    mall.pave(whole["edges"], whole["slabs"], world["west"], edge_field)
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()
     Image.fromarray(whole["land"]).save(OUT / "land.png", optimize=True)

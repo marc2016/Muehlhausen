@@ -6,7 +6,7 @@ const { abs, hypot, max, cos, sin } = Math
 type At = Model['at']
 
 /** A cab over the engine, as on European lorries; its front is at x1. */
-const cabin =
+export const cabin =
   (
     driven: boolean,
     x0: number,
@@ -75,7 +75,7 @@ const lump = (x: number, y: number) =>
   abs(
     sin(Math.floor(x / 1.5) * 12.9898 + Math.floor(y / 1.5) * 78.233) * 43758.5,
   ) % 1
-const wheels = (x: number, b: number, z: number, at: number[]) => {
+export const wheels = (x: number, b: number, z: number, at: number[]) => {
   for (const c of at) {
     const w = wheel(x, b, z, c, 4.8, 6, 10.2)
     if (w) return w

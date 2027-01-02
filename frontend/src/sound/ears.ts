@@ -123,6 +123,7 @@ export const HORNS: Partial<Record<KindName, Effect>> = {
   lorry: 'deepHorn',
   dumper: 'deepHorn',
   unit: 'deepHorn',
+  garbage: 'deepHorn',
   taxi: 'horn',
   taxiVan: 'horn',
   kart: 'horn',

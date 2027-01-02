@@ -211,6 +211,14 @@ export const PURSE: Thing = {
 /** Pictures by name, each with an identity of its own as the scene needs it. */
 export class Pictures {
   private readonly ids = new Map<string, object>()
+  private readonly kept = new Map<string, Canvas>()
+
+  /** Draws a picture once, as it is asked for in every frame, also far out of view. */
+  keep(key: string, draw: () => Canvas): Canvas {
+    let c = this.kept.get(key)
+    if (!c) this.kept.set(key, (c = draw()))
+    return c
+  }
 
   /** The middle of the picture is at `x` and its lower edge at `y`. */
   at(name: string, c: Canvas, x: number, y: number, base = y): Item {

@@ -14,6 +14,7 @@ import {
   place,
   rim,
 } from './drive'
+import { TRUCKS } from './garbage'
 import { BUSES } from './line'
 import type { Load } from './haul'
 import { type Kind, type KindName, KINDS } from './kinds'
@@ -254,6 +255,7 @@ export const regulars = (): Map<string, Vehicle> =>
         ['sweeper0', 'sweeper'],
         ['sweeper1', 'sweeper'],
         ...Array.from({ length: 4 }, (_, i) => [`craft${i}`, 'van']),
+        ...Array.from({ length: TRUCKS }, (_, i) => [`garbage${i}`, 'garbage']),
       ] as [string, KindName][]
     ).map(([id, kind], i) => [
       id,
