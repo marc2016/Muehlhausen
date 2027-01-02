@@ -19,7 +19,7 @@ import { clock, LINE, row, Shop, sign, type Stand } from './shop'
 
 /**
  * The large restaurant at the market place of Unna: a café by day and a bar in the evening. A
- * restaurant stands there in reality; its front and its room are invented, and it has no name.
+ * restaurant stands there in reality; its front and its room are invented, and so is its name.
  */
 
 const GLASS = '#dff0f6'

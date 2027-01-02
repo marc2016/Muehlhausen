@@ -11,7 +11,7 @@ export const RED = ['#6e1f22', '#94302f', '#b8443e', '#d8685a'],
   BRASS = ['#8a6a2a', '#d8a53a', '#ffe08a']
 
 export const bistroFront = front({
-  sign: 'CAFÉ RESTAURANT',
+  sign: 'CAFÉ SONDERAUSGABE',
   band: '#3a2224',
   ink: '#ffe08a',
   frame: '#5a3428',

@@ -16,7 +16,7 @@ The house behind the parasols at the market place of Unna (point 52 of the owner
 
 ### Assumptions (not confirmed by the owner)
 
-- The sign says CAFÉ RESTAURANT. The real name is not shown until the owner decides on it.
+- The sign says CAFÉ SONDERAUSGABE, an invented name that the owner asked for instead of the real one.
 - Front, room, staff, card and prices are invented. It is always open, like the other shops.
 
 ## Capabilities
