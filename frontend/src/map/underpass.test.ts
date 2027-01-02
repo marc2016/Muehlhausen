@@ -16,7 +16,8 @@ const world = JSON.parse(
   [tunnel] = world.underpasses!
 
 /**
- * All places that one reaches on foot from the square, half a metre apart. Nobody walks
+ * All places that one reaches on foot from the square, a quarter of a metre apart, so that
+ * no step is longer than a fence is thick. Nobody walks
  * around the station here: across the open tracks east of it that is possible.
  */
 function reached(through: boolean) {
@@ -33,7 +34,7 @@ function reached(through: boolean) {
     if (!fits(map, x * M, y * M)) continue
     seen.add(key)
     places.push([x, y])
-    for (const s of [-0.5, 0.5]) queue.push([x + s, y], [x, y + s])
+    for (const s of [-0.25, 0.25]) queue.push([x + s, y], [x, y + s])
   }
   return places
 }

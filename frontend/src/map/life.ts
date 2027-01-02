@@ -1,5 +1,5 @@
 import { type Air, FAIR } from './greetings'
-import { Animal, Deer, type Home, Horse, homes } from './animals'
+import { Animal, Deer, type Home, Horse, moving } from './animals'
 import { search, type Spot } from './footway'
 import { type Canvas, hash, type Look } from './art'
 import { fewer } from './crowd'
@@ -23,8 +23,8 @@ import { type Corner, corners, type Kid, Passer, PEOPLE } from './passers'
 import { fits, type Obstacles, type Walker } from './player'
 import { legOf, plansOf, type Trip, tripAt } from './plans'
 import { AFTERNOON, type Day } from './routine'
-import { Scout } from './scout'
-import { wildlife } from './wildlife'
+import { Scout, type Steps, whole } from './scout'
+import { settling } from './wildlife'
 
 /** A part of the map in units. */
 export interface View {
@@ -56,6 +56,8 @@ const AROUND = 250 * M
 const SEARCHED = 400
 /** So many milliseconds of each frame are for new pictures of people and animals. */
 const DRAWING = 2
+/** So many of these pictures are kept, about 15 MB. */
+const MOST = 600
 /** So far somebody walks to work. */
 const WALK = 500 * M
 
@@ -116,12 +118,12 @@ export const SAID = 1e7
 export class Life {
   private readonly map: GameMap
   private readonly random: () => number
-  private readonly homes: Home[]
+  private homes: Home[] = []
   /** In which square of the map each home is, and its place in the list. */
   private squares: Map<number, number[]> | null = null
   private readonly places = new Map<Home, number>()
   /** Homes whose animals depend on the season and the time of day. */
-  private readonly wild: Set<Home>
+  private wild = new Set<Home>()
   /** Those whose animals belong to another time and are still there. */
   private readonly late = new Set<Home>()
   private time = ''
@@ -176,6 +178,7 @@ export class Life {
     obstacles: Obstacles = map,
     random: () => number = Math.random,
     doors: readonly Spot[] = [],
+    later = false,
   ) {
     this.doors = doors
     this.shops = doors.length ? shopDoors(map) : []
@@ -191,13 +194,20 @@ export class Life {
     this.random = random
     this.net = corners(map)
     this.ways = new Ways(this.net)
-    const wild = fewer(wildlife(this.map)),
-      tame = fewer(homes(this.map))
-    this.homes = [...tame, ...wild]
-    this.wild = new Set([...wild, ...tame.filter((home) => home.changes)])
+    if (!later) whole(this.settle())
     this.corners = this.net.filter(
       (c) => c.lively && c.next.some((n) => n.lively),
     )
+  }
+
+  /** Finds out where animals live. Until it is done there are none, apart from led horses. */
+  *settle(): Steps<void> {
+    const wild = fewer(yield* settling(this.map)),
+      tame = fewer(yield* moving(this.map))
+    // Horses may have been put on other meadows meanwhile.
+    this.homes = [...tame, ...wild, ...this.homes]
+    this.wild = new Set([...wild, ...tame.filter((home) => home.changes)])
+    this.squares = null
   }
 
   /** What the villagers do at this time of day; the game keeps it up to date. */
@@ -1070,8 +1080,12 @@ export class Life {
     return picture
   }
   private picture(key: string, draw: () => Canvas) {
-    let c = this.pictures.get(key)
-    if (!c) this.pictures.set(key, (c = draw()))
+    const c = this.pictures.get(key) ?? draw()
+    // The last ones seen stay; a day in the village has thousands of them.
+    this.pictures.delete(key)
+    this.pictures.set(key, c)
+    if (this.pictures.size > MOST)
+      this.pictures.delete(this.pictures.keys().next().value!)
     return c
   }
 }

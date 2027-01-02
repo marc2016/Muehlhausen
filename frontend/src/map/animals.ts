@@ -22,6 +22,7 @@ import { Guard } from './guards'
 import { skaters } from './skaters'
 import { type GameMap, M } from './map'
 import type { Walker } from './player'
+import { type Steps, whole } from './scout'
 
 interface Point {
   x: number
@@ -857,17 +858,24 @@ function guards(map: GameMap): Home[] {
   })
 }
 
-export function homes(map: GameMap): Home[] {
+export const homes = (map: GameMap): Home[] => whole(moving(map))
+
+/** The same, one kind after the other. */
+export function* moving(map: GameMap): Steps<Home[]> {
   const cows = herds(map),
-    all = [
-      ...guards(map),
-      ...skaters(map),
-      ...residents(map),
-      ...cows,
-      ...families(map, cows),
-      ...pets(map),
-      ...frogs(map),
-    ]
+    all: Home[] = []
+  for (const some of [
+    guards,
+    skaters,
+    residents,
+    () => cows,
+    () => families(map, cows),
+    pets,
+    frogs,
+  ]) {
+    all.push(...some(map))
+    yield 1
+  }
   // Every game counts the horses in the same way.
   all
     .filter(({ horses }) => horses)

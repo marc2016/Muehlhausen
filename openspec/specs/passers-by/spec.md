@@ -193,3 +193,12 @@ The plans of some commuters SHALL take them to work and back by train, and some 
 #### Scenario: Come home
 - **WHEN** the player stands at a station late in the afternoon
 - **THEN** villagers get out of the trains and walk home
+
+### Requirement: Pictures of people do not pile up
+
+The game SHALL keep only the pictures of people and animals that were seen last, up to a fixed number, so that a long visit takes no more memory than a short one.
+
+#### Scenario: Play for hours
+
+- **WHEN** hundreds of different people in all kinds of clothes have come past
+- **THEN** only the last 600 pictures are kept, and everybody in view is drawn as before

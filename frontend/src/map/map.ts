@@ -234,6 +234,7 @@ const SOLID: Record<string, [aside: number, deep: number]> = {
   beach_chair: [1.2, 1],
   station_sign: [3.2, 0.4],
   luggage_cart: [1.6, 0.8],
+  buffer_stop: [1, 2.6],
   fallen_tree: [5, 1.6],
   fallen_tree_down: [0.9, 9],
   pizza_table: [2, 1],
@@ -502,6 +503,8 @@ export interface World {
     y1: number,
     side: number,
     depth: number,
+    /** 1 if a track runs along both of its sides. */
+    island?: number,
   ][]
   /**
    * Gates of level crossings: the post, the way (1 east, -1 west, 2 south), the length
@@ -1035,9 +1038,14 @@ export class GameMap {
             )
           // A square metre on both sides would close a narrow bridge.
           if (
-            ['handrail', 'pipe_rail', 'parapet', 'culvert', 'pencils'].includes(
-              kind,
-            ) ||
+            [
+              'handrail',
+              'pipe_rail',
+              'station_fence',
+              'parapet',
+              'culvert',
+              'pencils',
+            ].includes(kind) ||
             kind in FENCES
           )
             this.addRail([x, y, x + dx, y + dy])

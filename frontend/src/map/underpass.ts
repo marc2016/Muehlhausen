@@ -6,7 +6,7 @@ import { type Canvas, hash, mk, R } from './art'
 /** Units per metre, as in map.ts, which needs this file first. */
 const M = 8
 /** Steps lead from the tunnel to the east, up to a platform: to `x`, from `y0` to `y1`. */
-type Steps = [x: number, y0: number, y1: number]
+type Steps = [x: number, y0: number, y1: number, fall?: number]
 /** The outer sides of its walls and its steps, in metres. In the south it opens to the square. */
 export interface Underpass {
   box: [x0: number, y0: number, x1: number, y1: number]
@@ -28,10 +28,10 @@ export function wallsOf({ box, steps }: Underpass) {
       [left, top, right, top],
     ]
   let from = top
-  for (const [x, a, b] of [...steps].sort((p, q) => p[1] - q[1])) {
+  for (const [x, a, b, fall = 0] of [...steps].sort((p, q) => p[1] - q[1])) {
     if (a * M > from) out.push([right, from, right, a * M])
     // The steps lie between two walls up to the platform.
-    for (const y of [a * M, b * M]) out.push([right, y, x * M, y])
+    for (const y of [a * M, b * M]) out.push([right, y, x * M, y + fall * M])
     from = b * M
   }
   out.push([right, from, right, y1])
@@ -100,25 +100,42 @@ export function inside({ box, steps }: Underpass): Canvas {
   return c
 }
 
-/** Steps up to the east, seen from above, with a dark side where they begin. */
-export function stairs({ box }: Underpass, [x, y0, y1]: Steps): Canvas {
+/** How thick the low walls beside the steps are, in units. */
+const CURB = 2.5
+
+/**
+ * Steps up to the east, seen from above, between two low walls. They lie along the
+ * platform, so they fall to the south by `fall` metres, and get lighter towards the top.
+ */
+export function stairs(
+  { box }: Underpass,
+  [x, y0, y1, fall = 0]: Steps,
+): Canvas {
   const w = (x - box[2]) * M,
     h = (y1 - y0) * M,
-    [c, g] = mk(w, h),
-    count = 8
-  for (let i = 0; i < count; i++) {
-    const a = (w * i) / count,
-      light = 70 + (i * 110) / count,
+    [c, g] = mk(w, h + fall * M + 4),
+    count = Math.round(w / 4)
+  for (let i = 0; i < w; i += 0.5) {
+    const y = Math.round(((fall * M * i) / w) * 2) / 2,
+      n = Math.floor((i * count) / w),
+      at = i - (n * w) / count,
+      light = 52 + (n * 120) / count,
       grey = (d: number) => {
-        const n = Math.round(Math.min(255, light + d))
-        return `rgb(${n},${n - 3},${n - 9})`
+        const v = Math.round(Math.min(255, light + d))
+        return `rgb(${v},${v - 3},${v - 9})`
       }
-    R(g, a, 0, w / count, h, grey(0))
-    // The edge of each step is white, as at real stations.
-    R(g, a + w / count - 1, 0, 1, h, grey(55))
-    R(g, a, 0, 0.5, h, grey(-35))
+    R(g, i, y, 0.5, h, grey(at < 0.5 ? -30 : at >= w / count - 1 ? 50 : 0))
+    // The shadow of the wall in the south, and of the lid where they begin
+    R(g, i, y + h - CURB - 3, 0.5, 3, 'rgba(20,20,28,.22)')
+    if (i < 10)
+      R(g, i, y, 0.5, h, `rgba(20,20,28,${(0.6 - i * 0.06).toFixed(2)})`)
+    for (const top of [y, y + h - CURB]) {
+      R(g, i, top, 0.5, CURB, i % 16 < 0.5 ? '#a9a59b' : '#c9c5ba')
+      R(g, i, top, 0.5, 0.5, '#e4e1d8')
+      R(g, i, top + CURB, 0.5, 0.5, '#3a3836')
+    }
+    R(g, i, y + h, 0.5, 3, i % 16 < 0.5 ? '#77736b' : '#8d897f')
+    R(g, i, y + h + 3, 0.5, 0.5, '#3a3836')
   }
-  R(g, 0, 0, w, 1, '#3a3836')
-  R(g, 0, h - 1, w, 1, '#3a3836')
   return c
 }

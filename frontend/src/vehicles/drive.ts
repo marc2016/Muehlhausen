@@ -126,7 +126,7 @@ export function covers(at: Motion, size: Drive, x: number, y: number) {
 }
 
 /** Points on the edge are at most so far apart, so that no post slips in between. */
-const GAP = 6.5
+export const GAP = 6.5
 /** Points on the edge, close enough to each other that nothing is missed. */
 export function rim(at: Motion, size: Drive): [number, number][] {
   const { length, width } = size,
