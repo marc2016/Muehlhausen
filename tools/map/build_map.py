@@ -34,6 +34,7 @@ from shapely.ops import substring, unary_union
 
 import area_town as town
 import area_west as west
+import bus_station
 import estate
 import firehouse
 import henhouse
@@ -41,6 +42,7 @@ import kindergarten
 import machine_shed
 import mall
 import oldtown
+import parks
 import playground
 import railway
 import restareas
@@ -154,8 +156,11 @@ def load(kind):
     if kind == "segment" and TOWN:
         # These are names of ways in and out of a car park.
         out = [(g, {**p, "name": None} if "fahrt" in (p.get("name") or "") else p) for g, p in out]
+        out = [(g, oldtown.corrected(p)) for g, p in out]
         calm = {"pedestrian": "plaza", "living_street": "plaza", "service": "alley", **dict.fromkeys(FOOT, "alley")}
         out = [(g, {**p, "class": calm.get(p["class"], p["class"])} if p["subtype"] == "road" and oldtown.wall().contains(g.centroid) else p) for g, p in out]
+    if kind == "infrastructure" and TOWN:
+        out = oldtown.stops(out)
     if kind == "building" and TOWN:
         out = [(g, p) for g, p in out if p["osm"] not in oldtown.plan()["left_out"]]
     if kind == "water" and UELZEN:
@@ -2747,6 +2752,10 @@ def build_part():
     slabs = np.minimum(pavement, paved_paths(kinds["slabs"], roads, edges[:, :, 2]))
     things = plant(ground, taken, roads, rails, paths, driven, buildings, barriers, lights, zebras, village, np.dstack([edges, slabs]), gardens)
     roads += lay_ways(ground, edges, barriers, things, roads, kinds["dirt"])
+    if TOWN:  # The ways of the parks come after the planting too, so that nothing else moves.
+        roads = parks.without_old_ways(roads)
+        edges[..., 2] = edge_field([(g, ROADS[p["class"]][1] / 2) for g, p in roads if surface_of(p) == "dirt"] + parks.gravel())
+        slabs = np.minimum(pavement, paved_paths(kinds["slabs"] + parks.paving(), roads, edges[:, :, 2]))
     seen, fits, car = reachable(ground, taken, roads)
     start = tree = None
     animals, bays = [], []
@@ -2844,6 +2853,7 @@ def build_part():
         slabs = np.minimum(slabs, edge_field(open_taverna(ground, buildings, things)))
     if TOWN:
         furnish_town(buildings, things)
+        parks.build(things, barriers)
     if HOME:
         x0, y0, x1, y1 = firehouse.read()["bare"]
         edges[y0:y1, x0:x1, 1] = edge_field(firehouse.without_drive(kinds["asphalt"]))[y0:y1, x0:x1]
@@ -2853,14 +2863,17 @@ def build_part():
         "motorway": [[ROADS["motorway"][1] / 2, points(g)] for g in motorway()[0]],
         "viaducts": [[points(a), points(b)] for a, b in viaducts()],
         "mainRoads": main, "throughRoads": unlined(through) if HOME else through, "fieldWays": field_ways, "tarred": tarred(roads, ROADS, WALK), "marks": marks(roads, ROADS, width_of, by_eye=HOME), "edged": edged, "zebras": zebras, "drains": gullies, "manholes": covers, "lowest": LOW, "lights": lights, "pitches": pitches(), "bays": bays, "lakes": [[math.floor(v) if i < 2 else math.ceil(v) for i, v in enumerate(lake().bounds)]] if HOME else [],
-        "jetties": east()["jetties"] if HOME else [], "slipways": [east()["slipway"]] if HOME else [], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "oneWays": one_ways(roads) if HOME else [], "buildings": buildings, "things": things, "animals": animals,
+        "jetties": east()["jetties"] if HOME else [], "slipways": [east()["slipway"]] if HOME else [], "goals": goals(pitches()), "barriers": barriers, "places": places, "streets": dict(sorted(names.items())), "oneWays": one_ways(roads) if HOME else oldtown.one_ways(roads, points) if TOWN else [], "buildings": buildings, "things": things, "animals": animals,
         "closures": closures, "works": works, "guards": guards,
         "islands": planted_islands() if HOME else [],
     }
     report = {"buildings": len(placed), "without room": dropped, "parts": Counter(b["form"] for b in buildings),
               "things": Counter(t[0] for t in things), "barriers": Counter(b[0] for b in barriers), "zebras": len(zebras), "streets": len(names), "start": start, "signs on a street": lost,
               "rail bridges": world["railBridges"], "reachable by car": round(float(seen.sum() / fits.sum()), 4)}
-    return {"ground": ground, "taken": taken, "pavement": (pavement_of(roads), streets), "edges": edges, "slabs": slabs, "land": land_cover(rails, buildings), "world": world, "gardens": gardens, "seen": seen, "report": report}
+    land = land_cover(rails, buildings)
+    if TOWN:
+        parks.cover(land, LAND)
+    return {"ground": ground, "taken": taken, "pavement": (pavement_of(roads), streets), "edges": edges, "slabs": slabs, "land": land, "world": world, "gardens": gardens, "seen": seen, "report": report}
 
 
 def build_beyond(area):
@@ -2919,6 +2932,11 @@ def assemble(home, beyond, downtown):
     numbered = len(world["buildings"])
     whole = join(downtown, whole, town.BEFORE, -west.GROWN)
     world = whole["world"]
+    bus_station.build(world)
+    bus_station.pave(whole["land"], LAND, town.BEFORE)
+    station = whole["slabs"][:, :town.GROWN]
+    station[:] = np.minimum(station, edge_field([(shapely.transform(g, lambda c: c + [town.BEFORE, 0]), half) for g, half in bus_station.slabs()])[:, :town.GROWN])
+    world["beds"] = parks.beds()
     oldtown.yard(world["things"], whole["land"], LAND, world["west"])
     mall.build(world)
     mall.pave(whole["edges"], whole["slabs"], world["west"], edge_field)

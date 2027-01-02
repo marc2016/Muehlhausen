@@ -352,6 +352,7 @@ export function habitat(map: GameMap, x: number, y: number): Habitat | null {
     if (map.beds.hides(x, y)) return null
     return map.beds.bed(x, y) ? 'bed' : 'lawn'
   }
+  if (map.beds.near(x, y) && map.beds.bed(x, y)) return 'bed'
   for (const [dx, dy] of [
     [14, 0],
     [-14, 0],

@@ -14,7 +14,14 @@ export interface Timetables {
   lead(name: string, to: Spot): void
 }
 
-const COLOURS = ['#b8321f', '#2458a8', '#1f7a4a', '#8a4fa0', '#a8641a']
+const COLOURS = [
+  '#b8321f',
+  '#2458a8',
+  '#1f7a4a',
+  '#8a4fa0',
+  '#a8641a',
+  '#b02a6f',
+]
 export const colour = (n: number) => COLOURS[n % COLOURS.length]
 /** The size of the names in the drawing. */
 const TEXT = 9

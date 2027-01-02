@@ -1,4 +1,5 @@
 import { type Ctx, disc, hash, line, R, type SeasonName } from './art'
+import { BUS_STATION } from './busstation'
 import { FIRE_THINGS } from './firehouse'
 import { KITA_THINGS } from './kindergarten'
 import { PARISH_THINGS } from './parish'
@@ -362,6 +363,7 @@ export const YARD: Record<string, YardThing> = {
   ...KITA_THINGS,
   ...PARISH_THINGS,
   ...TOWN_THINGS,
+  ...BUS_STATION,
   ...REST_THINGS,
   ...POEM_BOARD,
   ...SPORTS_THINGS,

@@ -11,12 +11,14 @@ from shapely.ops import unary_union
 from shapely.geometry import LineString, Point
 
 import build_map
+import bus_station
 import estate
 import firehouse
 import kindergarten
 import henhouse
 import machine_shed
 import oldtown
+import parks
 import playground
 import restareas
 import school
@@ -55,6 +57,27 @@ class MapTest(unittest.TestCase):
         # Streets lead across the old border, and nothing there closes them.
         self.assertTrue(any(min(x for x, _ in line) < -100 and max(x for x, _ in line) > 100 for line in whole["streets"]["Uelzener Dorfstraße"]))
         self.assertEqual([], [c for c in whole["closures"] if abs(c[0]) < 40 and 40 < c[1] < HEIGHT - 40])
+
+    def test_the_parks_of_unna_are_furnished(self):
+        whole = self.map["whole"]
+        world, asphalt = whole["world"], whole["edges"][:, :, 1] < 128
+        gravel, slabs = whole["edges"][:, :, 2] < 128, whole["slabs"] < 128
+        things = {tuple(t[:3]) for t in world["things"]}
+        for park in parks.read():
+            for kind, x, y, *_ in park["things"]:
+                self.assertIn((kind, x, y), things)
+                at = int(y), int(x + LEFT)
+                self.assertFalse(asphalt[at], (kind, x, y))
+                if kind in ("tree", "spruce", "blossom", "bush"):
+                    self.assertFalse(gravel[at] or slabs[at], (kind, x, y))
+            # What the data had there is gone.
+            plot = shapely.Polygon(park["plot"])
+            benches = [t for t in world["things"] if t[0] == "bench" and plot.contains(Point(t[1:3]))]
+            self.assertEqual(len(benches), sum(t[0] == "bench" and plot.contains(Point(t[1:3])) for t in park["things"]))
+        self.assertEqual(parks.beds(), world["beds"])
+        for x, y, inner, outer in parks.each("rounds"):
+            self.assertFalse(gravel[int(y), int(x + LEFT)])
+            self.assertTrue(gravel[int(y), int(x + LEFT + (inner + outer) / 2)])
 
     def test_every_way_out_of_uelzen_and_unna_is_closed(self):
         world, asphalt = self.map["whole"]["world"], self.map["whole"]["edges"][:, :, 1] < 128
@@ -100,6 +123,26 @@ class MapTest(unittest.TestCase):
             # Footpaths lead right up to the walls of the church.
             self.assertFalse((road[at] & (town["ground"][at] != build_map.G["paving"]) if b.get("town") else road[at]).any(), b)
         self.assertGreater(town["report"]["reachable by car"], 0.97)
+
+    def test_bus_station_of_unna_is_paved_and_has_its_roof(self):
+        whole, plan = self.map["whole"], bus_station.read()
+        x, y = -2258.5, 1262.9  # Once a meadow with a house on it
+        self.assertEqual("paving", build_map.LAND[whole["land"][int(y * 2), int((x + LEFT) * 2)]])
+        self.assertLess(whole["slabs"][int(y), int(x + LEFT)], 128)
+        platform = shapely.Polygon(plan["platform"])
+        self.assertEqual([], [b for b in whole["world"]["buildings"] if platform.intersects(shapely.box(b["x"], b["y"], b["x"] + b["w"], b["y"] + b["h"]))])
+        for kind, *at in plan["things"]:
+            self.assertTrue(platform.contains(Point(at)), (kind, at))
+        self.assertTrue(any(t[0] == "bus_stop" and t[3] == "Bahnhof Unna" and platform.contains(Point(t[1:3])) for t in whole["world"]["things"]))
+
+    def test_roundabouts_of_unna_join_their_streets(self):
+        world = self.map["whole"]["world"]
+        corners = {tuple(p) for name in ("Kantstraße", "Hammer Straße") for line in world["streets"][name] for p in line}
+        for line in world["oneWays"]:
+            self.assertGreater(len(line), 1)
+        for name, x, y in (("Hansastraße", -2679, 988), ("Viktoriastraße", -2649, 978), ("Viktoriastraße", -2402, 994)):
+            end = min((p for line in world["streets"][name] for p in line), key=lambda p: math.dist(p, (x, y)))
+            self.assertIn(tuple(end), corners, name)
 
     def test_through_tracks_lead_on_through_unna(self):
         world = self.map["whole"]["world"]

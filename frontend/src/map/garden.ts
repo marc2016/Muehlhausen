@@ -4,7 +4,7 @@ import { doorsOf } from './houses'
 import { type GameMap, M } from './map'
 
 // Decides where the gardens have beds: along fences and hedges, at the walls of the houses
-// and in the lawn. It follows from the map alone, as does what grows in them (flora.ts).
+// and in the lawn. Those of the parks are on the map. It follows from the map alone, as does what grows in them (flora.ts).
 
 /** `wall` is for low plants, because of the windows above it. */
 export type BedKind = 'wall' | 'border' | 'island'
@@ -79,6 +79,16 @@ export class Gardens {
             this.lay('border', x, y, x, y + PIECE / 2, 6)
     })
     this.islands()
+    // Those of the parks are laid out by hand.
+    for (const [ax, ay, bx, by, r] of world.beds ?? [])
+      this.add({
+        kind: 'border',
+        ax: ax * M,
+        ay: ay * M,
+        bx: bx * M,
+        by: by * M,
+        r: r * M,
+      })
   }
 
   /** Beds in the lawn, at most one in each square of seven metres */
