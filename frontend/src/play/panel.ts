@@ -1,3 +1,5 @@
+import { BOOKS, isBook } from '../books/books'
+import { showBook } from '../books/panel'
 import { stores } from '../camp/camping'
 import { foodIcon, supplyIcon } from '../camp/food'
 import type { Album } from '../gear/album'
@@ -15,7 +17,7 @@ import {
 import type { Canvas } from '../map/art'
 import { addApp } from '../phone/apps'
 import type { FlowerName } from '../map/plants'
-import { COIN } from './goods'
+import { COIN, PIXELS } from './goods'
 import type { Game } from './game'
 import { FEED, type Food, FOODS, SNACKS } from './pantry'
 import { rocketsOf } from './rockets'
@@ -116,6 +118,10 @@ export function createPanel(actions: Actions): Panel {
       <p class="play-picked"></p>
       <ul class="play-flowers"></ul>
       <button type="button" class="play-bind" data-icon="flower">Strauß binden</button>
+      <div class="play-library">
+        <strong>Bücher</strong>
+        <div class="play-devices play-books"></div>
+      </div>
       <strong>Fundstücke</strong>
       <ul class="play-finds"></ul>
       <details>
@@ -194,6 +200,23 @@ export function createPanel(actions: Actions): Panel {
       }),
     )
     get('.play-bind').hidden = !canBind(game)
+    const books = (game.shop?.gear ?? []).filter(isBook)
+    get('.play-library').hidden = !books.length
+    get('.play-books').replaceChildren(
+      ...books.map((name) => {
+        const open = document.createElement('button')
+        open.type = 'button'
+        open.append(
+          icon({ name, pixels: PIXELS[name] }),
+          `${BOOKS[name].title} lesen`,
+        )
+        open.onclick = () => {
+          show(false)
+          showBook(name)
+        }
+        return open
+      }),
+    )
     const { presents = 0, pumpkins = 0 } = game.supplies ?? {},
       items = ([...Object.keys(SNACKS), FEED] as Food[])
         .filter((food) => game.pantry?.[food])
