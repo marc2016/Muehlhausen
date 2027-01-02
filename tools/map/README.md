@@ -56,7 +56,7 @@ the winding ones that take their place, round places, flower beds and what stand
 everything has been planted, so that nothing else moves.
 
 `mall.py` gives the shopping centre beside the station its look from `source/town/mall.json`, and lays its yard and the
-square in front of it. It runs last of all, as the ramp into its car park is one more building.
+square in front of it. It runs after the other buildings, as the ramp into its car park is one more building.
 
 `railway.py` leads the two through tracks of Uelzen on to the western rim along the tracks of the data. Where streets
 pass below them, `railBridges` in `world.json` has an entry. Streams run in pipes below the railway.
@@ -176,3 +176,8 @@ appends the porch of the changing rooms, so that every other building keeps its 
 
 `cow_hall.py` gives the large hall in the north of the village its look, clears the ways to its two gates and sets out its
 yards, from `source/cow_hall.json`.
+
+## Openings in fences
+
+`openings.py` runs at the very end and cuts the gaps listed in `source/openings.json` into fences, hedges and garden walls.
+A fence stops the player everywhere, so a garden that it closes on all sides needs an entry there.

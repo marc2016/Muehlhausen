@@ -1065,10 +1065,7 @@ export class GameMap {
             kind in FENCES
           )
             this.addRail([x, y, x + dx, y + dy])
-          else
-            this.solids.add(
-              Math.floor((y - 2) / M) * this.W + Math.floor(x / M),
-            )
+          else this.fence(x, y - 2, x + dx, y + dy - 2)
         }
       }
     for (const tunnel of world.underpasses ?? [])
@@ -3983,6 +3980,24 @@ export class GameMap {
       ([a, b]) =>
         Math.abs(x - a) < POST.half && y > b - POST.up && y < b + POST.down,
     )
+  }
+  /** Shuts every square metre that this line touches, so that nobody slips through. */
+  private fence(ax: number, ay: number, bx: number, by: number) {
+    const dx = Math.sign(bx - ax),
+      dy = Math.sign(by - ay),
+      u = Math.floor(bx / M),
+      v = Math.floor(by / M)
+    let i = Math.floor(ax / M),
+      j = Math.floor(ay / M)
+    this.solids.add(j * this.W + i)
+    for (let n = Math.abs(u - i) + Math.abs(v - j); n > 0; n--) {
+      // How much of the line lies before the next column, and before the next row.
+      const s = i === u ? 2 : ((i + (dx > 0 ? 1 : 0)) * M - ax) / (bx - ax),
+        t = j === v ? 2 : ((j + (dy > 0 ? 1 : 0)) * M - ay) / (by - ay)
+      if (s < t) i += dx
+      else j += dy
+      this.solids.add(j * this.W + i)
+    }
   }
   private addRail(rail: Rail) {
     const [ax, ay, bx, by] = rail,
