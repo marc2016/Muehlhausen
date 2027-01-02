@@ -12,8 +12,8 @@ import {
   type Picture,
   prepare,
   type Tones,
-  trimmed,
 } from './model'
+import { seenAt } from './squash'
 
 /**
  * The traffic on the motorway. Where everybody is follows from the time alone, so all players
@@ -340,7 +340,6 @@ export class Highway {
     name: string
     looks: Looks
     go: (until: number) => Picture | undefined
-    trim: (p: Picture) => Picture
   }
   /** Of whom there are pictures, and who comes along as one of them. */
   private readonly looks: Looks[] = []
@@ -731,18 +730,19 @@ export class Highway {
     return this.shown
       .filter(({ speed }) => speed > 4)
       .flatMap(({ x, y, angle, driver }) => {
-        const c = Math.cos(angle),
-          s = Math.sin(angle),
-          front = driver.size.length / 2 - 2
+        const { length } = driver.size,
+          at = { x, y, angle, speed: 0 },
+          [a, b] = seenAt(at, length, length / 2 - 2, 0),
+          [, foot] = seenAt(at, length, 0, 0)
         return [
           {
-            x: x + c * front,
-            y: y + s * front - 6,
+            x: a,
+            y: b - 6,
             size: 230,
             strength: 0.85,
             angle,
           },
-          { x, y: y - 8, size: 50, strength: 0.4 },
+          { x, y: foot - 8, size: 50, strength: 0.4 },
         ]
       })
   }
@@ -785,7 +785,9 @@ export class Highway {
         c: picture.canvas,
         x: one.x - picture.dx,
         y: one.y - picture.dy,
-        base: deck ? deck.foot(one.x) + ON_DECK + one.y / 1e4 : one.y,
+        base: deck
+          ? deck.foot(one.x) + ON_DECK + one.y / 1e4
+          : one.y + picture.lead!,
       })
     }
     for (const id of this.stand.keys()) if (!seen.has(id)) this.stand.delete(id)
@@ -846,7 +848,6 @@ export class Highway {
         name,
         looks,
         go: painting(driver.model, at, tones),
-        trim: (p) => trimmed(p, driver.model, at),
       }
     }
     return this.finish(until)
@@ -854,10 +855,9 @@ export class Highway {
 
   /** Goes on with the picture that was begun. */
   private finish(until: number): Picture | undefined {
-    const { name, looks, go, trim } = this.begun!,
-      done = go(until)
-    if (!done) return undefined
-    const p = trim(done)
+    const { name, looks, go } = this.begun!,
+      p = go(until)
+    if (!p) return undefined
     this.pictures.set(name, p)
     if (this.pictures.size > KEPT)
       this.pictures.delete(this.pictures.keys().next().value!)

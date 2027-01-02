@@ -5,16 +5,16 @@ import { fits, type Obstacles } from './player'
 export interface Seat {
   x: number
   y: number
-  /** Whoever sits here looks to the left; without it, towards the viewer. */
-  left?: boolean
+  /** To which side whoever sits here looks; without it, towards the viewer. */
+  looks?: 'left' | 'right'
 }
 
 /** A bench that stands from north to south is so many metres long. */
 export const LENGTH = 3.6
 
-/** Does this bench stand from north to south, with its back in the east? */
+/** Does this bench stand from north to south? It faces the `west` or the `east`. */
 export const isTurned = ([kind, , , way]: Thing) =>
-  kind === 'bench' && way === 'west'
+  kind === 'bench' && (way === 'west' || way === 'east')
 
 /** From this many units away the player can sit down. */
 const REACH = 20
@@ -25,13 +25,13 @@ const REACH = 20
  */
 export function seatsOf(world: World, metre: number): Seat[] {
   return world.things.flatMap((thing) => {
-    const [kind, x, y] = thing
+    const [kind, x, y, way] = thing
     if (kind !== 'bench') return []
     if (isTurned(thing))
       return [-20, -4].map((up) => ({
-        x: Math.round(x * metre) - 1,
+        x: Math.round(x * metre) + (way === 'east' ? 1 : -1),
         y: Math.ceil(y * metre) + up,
-        left: true,
+        looks: way === 'east' ? 'right' : 'left',
       }))
     return [-7, 7].map((aside) => ({
       x: Math.round(x * metre) + aside,
@@ -58,16 +58,26 @@ export function freeSeat(
 }
 
 /** Where someone stands who gets up: in front of the bench if there is room. */
-export function standUp(map: Obstacles, { x, y, left }: Seat): Seat {
-  // Every direction in turn, first forwards, ever further away.
-  for (let far = 4; far < 200; far += 2)
-    for (const turn of [2, 1, 3, 0, 4, 5, 7, 6]) {
-      const way = ((turn + (left ? 2 : 0)) * Math.PI) / 4,
-        spot = {
+export function standUp(map: Obstacles, { x, y, looks }: Seat): Seat {
+  const ahead = { left: 2, right: -2 }[looks!] ?? 0,
+    spot = (far: number, turn: number) => {
+      const way = ((turn + ahead) * Math.PI) / 4,
+        at = {
           x: Math.round(x + far * Math.cos(way)),
           y: Math.round(y + far * Math.sin(way)),
         }
-      if (fits(map, spot.x, spot.y)) return spot
+      return fits(map, at.x, at.y) ? at : undefined
+    }
+  // Past the end of a turned bench it is often nearer, but nobody gets up that way.
+  for (let far = 4; looks && far <= REACH; far += 2) {
+    const at = spot(far, 2)
+    if (at) return at
+  }
+  // Every direction in turn, first forwards, ever further away.
+  for (let far = 4; far < 200; far += 2)
+    for (const turn of [2, 1, 3, 0, 4, 5, 7, 6]) {
+      const at = spot(far, turn)
+      if (at) return at
     }
   return { x, y }
 }

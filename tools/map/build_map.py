@@ -40,6 +40,7 @@ import henhouse
 import kindergarten
 import machine_shed
 import oldtown
+import parks
 import playground
 import railway
 import restareas
@@ -2746,6 +2747,10 @@ def build_part():
     slabs = np.minimum(pavement, paved_paths(kinds["slabs"], roads, edges[:, :, 2]))
     things = plant(ground, taken, roads, rails, paths, driven, buildings, barriers, lights, zebras, village, np.dstack([edges, slabs]), gardens)
     roads += lay_ways(ground, edges, barriers, things, roads, kinds["dirt"])
+    if TOWN:  # The ways of the parks come after the planting too, so that nothing else moves.
+        roads = parks.without_old_ways(roads)
+        edges[..., 2] = edge_field([(g, ROADS[p["class"]][1] / 2) for g, p in roads if surface_of(p) == "dirt"] + parks.gravel())
+        slabs = np.minimum(pavement, paved_paths(kinds["slabs"] + parks.paving(), roads, edges[:, :, 2]))
     seen, fits, car = reachable(ground, taken, roads)
     start = tree = None
     animals, bays = [], []
@@ -2843,6 +2848,7 @@ def build_part():
         slabs = np.minimum(slabs, edge_field(open_taverna(ground, buildings, things)))
     if TOWN:
         furnish_town(buildings, things)
+        parks.build(things, barriers)
     if HOME:
         x0, y0, x1, y1 = firehouse.read()["bare"]
         edges[y0:y1, x0:x1, 1] = edge_field(firehouse.without_drive(kinds["asphalt"]))[y0:y1, x0:x1]
@@ -2859,7 +2865,10 @@ def build_part():
     report = {"buildings": len(placed), "without room": dropped, "parts": Counter(b["form"] for b in buildings),
               "things": Counter(t[0] for t in things), "barriers": Counter(b[0] for b in barriers), "zebras": len(zebras), "streets": len(names), "start": start, "signs on a street": lost,
               "rail bridges": world["railBridges"], "reachable by car": round(float(seen.sum() / fits.sum()), 4)}
-    return {"ground": ground, "taken": taken, "pavement": (pavement_of(roads), streets), "edges": edges, "slabs": slabs, "land": land_cover(rails, buildings), "world": world, "gardens": gardens, "seen": seen, "report": report}
+    land = land_cover(rails, buildings)
+    if TOWN:
+        parks.cover(land, LAND)
+    return {"ground": ground, "taken": taken, "pavement": (pavement_of(roads), streets), "edges": edges, "slabs": slabs, "land": land, "world": world, "gardens": gardens, "seen": seen, "report": report}
 
 
 def build_beyond(area):
@@ -2918,6 +2927,7 @@ def assemble(home, beyond, downtown):
     numbered = len(world["buildings"])
     whole = join(downtown, whole, town.BEFORE, -west.GROWN)
     world = whole["world"]
+    world["beds"] = parks.beds()
     oldtown.yard(world["things"], whole["land"], LAND, world["west"])
     OUT.mkdir(parents=True, exist_ok=True)
     write_heights()
