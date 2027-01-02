@@ -5,7 +5,7 @@
     <title>Flache Fahrzeuge</title>
     <meta
       name="claude:search"
-      content="Spielbare Mini-Demo im Pixel-Look: ein großer Parkplatz, auf dem Fahrrad, Skateboard, Autos, Lkw, Traktoren, Kutschen, Hubschrauber und Boote nebeneinander stehen. Man steigt ein, fährt mit Finger oder Tastatur herum und schaltet zwischen flacher 2D-Ansicht und der heutigen 3D-Ansicht um."
+      content="Spielbare Mini-Demo im Pixel-Look: ein großer Parkplatz, auf dem Fahrrad, Skateboard, Autos, Lkw, Traktoren, Kutschen, Hubschrauber und Boote nebeneinander stehen. Man steigt ein, fährt mit Finger oder Tastatur herum und schaltet zwischen flacher 2D-Ansicht, flacher Ansicht mit weichem Drehen und der heutigen 3D-Ansicht um."
     />
     <meta
       name="viewport"
@@ -241,6 +241,11 @@
         image-rendering: pixelated;
       }
       @media (max-width: 360px) {
+        header .btn {
+          padding: 0 9px;
+          font-size: 16px;
+        }
+
         #sheet h1 {
           font-size: 19px;
         }
@@ -249,7 +254,8 @@
           font-size: 16px;
         }
         #mode button {
-          padding: 0 10px;
+          padding: 0 7px;
+          font-size: 16px;
         }
       }
       @media (hover: hover) and (pointer: fine) {
@@ -267,8 +273,9 @@
     ></canvas>
     <header>
       <div id="mode" class="wood" role="group" aria-label="Ansicht">
-        <button id="flat" aria-pressed="true">Flach</button
-        ><button id="now" aria-pressed="false">Wie heute</button>
+        <button id="flat" aria-pressed="false">Flach</button
+        ><button id="soft" aria-pressed="true">Weich</button
+        ><button id="now" aria-pressed="false">Heute</button>
       </div>
       <button id="all" class="btn wood">Fahrzeuge</button>
     </header>

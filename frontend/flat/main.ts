@@ -24,6 +24,7 @@ import { fly } from '../src/vehicles/helicopter'
 import { type Kind, KINDS, type KindName } from '../src/vehicles/kinds'
 import { headingOf, prepare } from '../src/vehicles/model'
 import { type Dir, flat, frames, type Pic, shade } from './flat'
+import { drawn, NEAR, soft, type Soft } from './soft'
 import { type Part, today, type Want } from './heute'
 
 const ROWS: [string, Partial<Record<KindName, string>>][] = [
@@ -386,7 +387,9 @@ const letter = () => {
 }
 document.fonts.load("500 13px 'Pixelify Sans'").then(letter, letter)
 
-let flatMode = true,
+type Mode = 'flat' | 'soft' | 'now'
+let mode: Mode = 'soft',
+  flatMode = true,
   me = { x: LOT.x + 62, y: all[0].y + 24, side: 0 as Dir, gone: 0 },
   cur: V | undefined,
   free = new Set<V>(),
@@ -522,9 +525,21 @@ function board(v: V) {
   if (cur.k.drawn) lastSide = 2
   ui()
 }
+/** Flach gesehen liegt der Anhänger nach oben und unten näher am Fahrzeug. */
+function shownY(t: V) {
+  const p = t.towedBy
+  if (!p) return t.y
+  return (
+    p.y +
+    (t.y - p.y) *
+      (mode === 'soft' ? NEAR : 1 - 0.68 * Math.abs(Math.sin(p.angle)))
+  )
+}
 function drop(v: V) {
   const t = v.tows
   if (t) {
+    // Er bleibt stehen, wo man ihn sieht.
+    if (flatMode) t.y = shownY(t)
     t.towedBy = undefined
     v.tows = undefined
     free.add(t)
@@ -636,13 +651,14 @@ $('extra').onclick = () => {
   extra?.()
   ui()
 }
-const setMode = (f: boolean) => {
-  flatMode = f
-  $('flat').setAttribute('aria-pressed', String(f))
-  $('now').setAttribute('aria-pressed', String(!f))
+const setMode = (m: Mode) => {
+  mode = m
+  flatMode = m !== 'now'
+  for (const id of ['flat', 'soft', 'now'])
+    $(id).setAttribute('aria-pressed', String(id === m))
 }
-$('flat').onclick = () => setMode(true)
-$('now').onclick = () => setMode(false)
+for (const id of ['flat', 'soft', 'now'] as Mode[])
+  $(id).onclick = () => setMode(id)
 const thumbs: [HTMLElement, V][] = []
 const list = $('list')
 ROWS.forEach(([title], r) => {
@@ -766,7 +782,8 @@ addEventListener('keydown', (e) => {
     $('extra').click()
     e.preventDefault()
   }
-  if (k === 'v') setMode(!flatMode)
+  if (k === 'v')
+    setMode(mode === 'flat' ? 'soft' : mode === 'soft' ? 'now' : 'flat')
 })
 addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()))
 addEventListener('blur', () => keys.clear())
@@ -830,7 +847,7 @@ function step(dt: number) {
             ? { speed: Math.max(v.size.speed, v.size.offroad) }
             : {}),
         // Flach gezeichnet dreht es einfach um, statt rückwärts zu fahren.
-        ...(flatMode && !v.tows ? { light: true as const } : {}),
+        ...(mode === 'flat' && !v.tows ? { light: true as const } : {}),
       },
       t = v.tows
     drive(g, v, size, dx, dy, dt, undefined, undefined, { fast: () => true })
@@ -877,7 +894,17 @@ function ready(v: V, driven: boolean, until: number) {
   warm.add(key)
   return true
 }
-let spare = true
+let spare = true,
+  ahead: Soft | undefined
+/** Zeichnet die nächsten Richtungen schon vor, während noch Zeit ist. */
+function prepareTurn(until: number) {
+  if (!ahead) return
+  for (const by of [1, -1, 2, -2, 3, -3, 4, -4, 6, -6, 8, -8]) {
+    if (performance.now() > until) return
+    const p = { ...ahead, heading: (ahead.heading + by + 32) % 32 }
+    if (!drawn(p)) soft(p, look)
+  }
+}
 /** Auch auf langsamen Handys kommt in jedem Bild mindestens ein Fahrzeug voran. */
 const more = (until: number) => {
   const now = performance.now()
@@ -904,8 +931,35 @@ function partsOf(v: V, until: number): Part[] {
       v.k.jump.length - 1,
       Math.floor((v.jump / 0.55) * v.k.jump.length),
     )
+  if (mode === 'soft' && !v.k.drawn) {
+    if (
+      !warm.has(v.kind + driven) &&
+      !ready(v, driven, driven ? performance.now() + 14 : more(until))
+    )
+      return v.last ?? []
+    const p: Soft = {
+      kind: v.kind,
+      heading: headingOf(v),
+      f,
+      driven,
+      jump,
+      blue,
+    }
+    // Je Bild nur so viel zeichnen, dass nichts ruckelt; das alte Bild steht so lange.
+    if (
+      !drawn(p) &&
+      v.last?.length &&
+      performance.now() >= (driven ? until + 40 : more(until))
+    )
+      return v.last
+    if (driven) ahead = p
+    return (v.last = [[soft(p, look), 0, 0]])
+  }
   if (flatMode || v.k.drawn) {
-    if (!warm.has(v.kind + driven) && !ready(v, driven, more(until)))
+    if (
+      !warm.has(v.kind + driven) &&
+      !ready(v, driven, driven ? performance.now() + 14 : more(until))
+    )
       return v.last ?? []
     const d = v.k.drawn ? (driven ? lastSide : v.dir === 1 ? 1 : 2) : v.dir
     return (v.last = [
@@ -932,6 +986,7 @@ let shown = true,
   missing = false
 function draw() {
   spare = true
+  ahead = undefined
   const g = ctx,
     until = performance.now() + 9,
     big = cur ? sideLength(cur.k) + (cur.tows ? cur.tows.size.length : 0) : 0
@@ -1006,11 +1061,12 @@ function draw() {
       continue
     }
     // Flach gesehen ist alles nach oben und unten kürzer, auch der Abstand zum Anhänger.
-    if (flatMode && p)
-      yy = p.y + (v.y - p.y) * (1 - 0.68 * Math.abs(Math.sin(p.angle)))
+    if (flatMode) yy = shownY(v)
     const high = v.high ?? 0,
       hop = v.jump ? Math.sin((v.jump / 0.55) * Math.PI) * 13 : 0,
-      side = v.dir === 1 || v.dir === 2
+      side = v.dir === 1 || v.dir === 2,
+      c = Math.abs(Math.cos(v.angle)),
+      turn = Math.abs(Math.sin(v.angle))
     items.push([
       yy + (p && side ? 0.1 : 0),
       () => {
@@ -1021,12 +1077,20 @@ function draw() {
             g,
             x,
             b + 1,
-            side
-              ? v.k.pushed || v.k.walked
+            v.k.pushed || v.k.walked
+              ? side
                 ? 15
-                : v.size.length / 2
-              : v.size.width / 2 + 2,
-            side ? 2.5 : 4,
+                : 7
+              : mode === 'soft'
+                ? (c * v.size.length + turn * v.size.width) / 2 + 2 * turn
+                : side
+                  ? v.size.length / 2
+                  : v.size.width / 2 + 2,
+            mode === 'soft'
+              ? 2.5 + turn * c * Math.min(8, v.size.length / 9) + turn * 1.5
+              : side
+                ? 2.5
+                : 4,
           )
         for (const [q, a, c] of parts)
           put(
@@ -1107,6 +1171,7 @@ function loop(now: number) {
       $('say').hidden = true
     }
   }
+  if (!paused && !missing) prepareTurn(now + 11)
   if (paused || !missing) thumb(performance.now() + (paused ? 12 : 3))
 }
 const touch = matchMedia('(pointer:coarse)').matches
@@ -1119,14 +1184,14 @@ say(
 // Nach einer neuen Fassung geht es dort weiter, wo man war.
 const hot = (window as any).claude?.hot
 hot?.snapshot?.(() => ({
-  f: flatMode,
+  f: mode,
   me,
   kind: cur?.kind,
   at: cur && [cur.x, cur.y, cur.angle],
 }))
 const start = (d: any) => {
   if (d?.me) {
-    setMode(d.f)
+    if (['flat', 'soft', 'now'].includes(d.f)) setMode(d.f)
     me = { ...me, x: d.me.x, y: d.me.y }
     const v = all.find((o) => o.kind === d.kind)
     if (v) {

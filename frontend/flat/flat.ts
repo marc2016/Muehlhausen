@@ -41,7 +41,7 @@ export interface Pic {
 }
 /** So viel der Tiefe ist zu sehen: von der Seite fast nichts, von vorn etwas Dach. */
 export const DEPTH = [0.3, 0.12, 0.12, 0.3]
-const NAMES: Record<string, string> = {
+export const NAMES: Record<string, string> = {
   face: 'skin',
   locks: 'locks',
   hatTop: 'black',
@@ -92,7 +92,7 @@ function helmet(
 }
 
 /** Kopf und Rumpf, so groß wie auf der Karte. Die Hüfte ist an der Unterkante. */
-function bust(
+export function bust(
   look: Look,
   d: Dir,
   head: 'bare' | 'helmet' | 'visor',
@@ -111,7 +111,7 @@ function bust(
   put(k, o, -o.w, 0)
   return m
 }
-const headOf = (f: Figure) =>
+export const headOf = (f: Figure) =>
   !f.face ? 'visor' : f.model.height > 18 ? 'hat' : 'helmet'
 
 /** Ein Modell aus einer der vier Richtungen. Ohne Umriss, damit sich Teile zusammensetzen lassen. */
@@ -295,7 +295,7 @@ function view(
   return { c, dx: W / 4, dy: (h - (N * D) / 2) / 2 }
 }
 /** In offenen Autos und Kutschen trägt niemand einen Helm. */
-const bareHead = new WeakSet<Model>()
+export const bareHead = new WeakSet<Model>()
 for (const n of [
   'cabrio',
   'landau',
@@ -307,13 +307,13 @@ for (const n of [
 ] as KindName[])
   for (const m of (KINDS[n] as Kind).driven) bareHead.add(m)
 
-const bordered = ({ c, dx, dy }: Pic): Pic => ({
+export const bordered = ({ c, dx, dy }: Pic): Pic => ({
   c: outline(c, '#241a24'),
   dx: dx + 1,
   dy: dy + 1,
 })
 /** Mehrere Bilder in einem; jedes mit seiner Stelle vom Mittelpunkt aus. */
-function join(parts: [Pic, number, number][]): Pic {
+export function join(parts: [Pic, number, number][]): Pic {
   let l = 0,
     t = 0,
     r = 0,
@@ -395,7 +395,7 @@ function team(
           ],
   )
 }
-function rotor(d: Dir, f: number): Pic {
+export function rotor(d: Dir, f: number): Pic {
   const long = [40, 30, 22, 30][f % 4],
     [c, g] = mk(84, 4)
   R(g, 42 - long, 1, long * 2, 1.5, '#3a3844')
