@@ -111,7 +111,14 @@ import { minuteOf } from './map/lights'
 import { FireGate } from './map/firehouse'
 import { Gates } from './map/gates'
 import { Gullies } from './map/gullies'
-import { type Building, GameMap, type Item, M, type World } from './map/map'
+import {
+  type Building,
+  GameMap,
+  isStation,
+  type Item,
+  M,
+  type World,
+} from './map/map'
 import { sheetOf, type Shows, type Sign } from './map/minimap'
 import { landing } from './map/village'
 import { type Layer, spanOf, type Piece, WIDE } from './map/paint'
@@ -190,6 +197,7 @@ import { Fallen, StreetSnow } from './map/streetsnow'
 import { type Shared, TextureStore } from './map/textures'
 import { type Departure, type Seat, Trains } from './map/trains'
 import { Highway } from './vehicles/highway'
+import { isBelow, LIFTED, type Underpass } from './map/underpass'
 import { Undergrowth } from './map/undergrowth'
 import { Glide } from './map/glide'
 import {
@@ -668,6 +676,8 @@ export class MapScene extends Scene {
   /** The foam behind boats. */
   private readonly wakes = new Wakes()
   private foam!: GameObjects.Graphics
+  /** What lies on the tunnels to the platforms. */
+  private lids: { tunnel: Underpass; image: GameObjects.Image }[] = []
   private flakes!: GameObjects.Graphics
   /** The far and the near drops of the rain, each one picture that repeats. */
   private showers: GameObjects.TileSprite[] = []
@@ -720,6 +730,7 @@ export class MapScene extends Scene {
       )
       return
     }
+    this.lids = []
     this.moment = this.clock.moment()
     this.meant = this.forecast()
     this.weather = { ...this.meant }
@@ -2434,7 +2445,7 @@ export class MapScene extends Scene {
       if (!near(v) || v.high || fleet.carried(v)) continue
       if (v === fleet.driven && fleet.jumping) continue
       const tyres = tyresOf(v.kind, KINDS[v.kind])
-      if (tyres) prints.roll(v, v, tyres)
+      if (tyres) prints.roll(v, v, tyres, ...fleet.seenAs(v))
     }
     for (const d of this.post.out)
       if (near(d)) {
@@ -4857,9 +4868,9 @@ export class MapScene extends Scene {
       this.hud!.help(
         'In der Kneipe: Am Tresen gibt es etwas zu trinken und zu essen. Die Treppe links hinten führt hinunter zur Kegelbahn.',
       )
-    if (door.building.look === 'station')
+    if (isStation(door.building))
       this.hud!.help(
-        'Im Bahnhof: Die Tafel zeigt die nächsten Züge, am Schalter gibt es Auskunft. Hinaus geht es auf den Bahnsteig.',
+        `Im Bahnhof: Die Tafel zeigt die nächsten Züge, am Schalter gibt es Auskunft. Hinaus geht es ${door.building.town ? 'auf den Vorplatz, der Bahnsteig liegt rechts vom Gebäude' : 'auf den Bahnsteig'}.`,
       )
     if (door.use) this.hud!.help(INSIDE[door.use])
     if (door.building.town?.kind === 'gym')
@@ -6145,7 +6156,19 @@ export class MapScene extends Scene {
   private showBridges() {
     const { centerX, width } = this.cameras.main.worldView
     for (const x of [this.man.x, centerX])
-      for (const d of this.map.bridge(x, width + 200 * M)) this.showItem(d)
+      for (const d of this.map.bridge(x, width + 200 * M)) {
+        const { image } = this.showItem(d),
+          tunnel = this.map.world.underpasses?.find((t) => t === d.id)
+        if (tunnel) this.lids.push({ tunnel, image })
+      }
+    // Whoever walks below sees the tunnel instead of what lies on it.
+    this.map.lifted = null
+    for (const { tunnel, image } of this.lids) {
+      const below = isBelow(tunnel, this.man.x, this.man.y),
+        to = below ? LIFTED : 1
+      if (below) this.map.lifted = tunnel
+      image.setAlpha(image.alpha + (to - image.alpha) * 0.2)
+    }
   }
 
   private showItem(item: Item) {

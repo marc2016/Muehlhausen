@@ -135,10 +135,18 @@ export function planOf(lines: Line[]): Plan {
     ),
     // Lines that go round the same way lie beside each other, the others on the other side.
     turns = straight.map((legs) => clockwise(legs.flat())),
-    place = turns.map((right, i) => {
-      const before = turns.slice(0, i).filter((one) => one === right).length
+    beside = turns.map((right, i) => {
+      const before = turns
+        .slice(0, i)
+        .filter((one, k) => one === right && !lines[k].returns).length
       return right ? before : -1 - before
     }),
+    // One that comes back on its own way lies outside of them all.
+    place = beside.map((n, i) =>
+      lines[i].returns
+        ? Math.min(0, ...beside.filter((_, k) => !lines[k].returns)) - 1
+        : n,
+    ),
     centre = lines.length ? (Math.max(...place) + Math.min(...place)) / 2 : 0
   return {
     high: 2 * TOP + (edge(Math.max, 'y') - top) * scale,
@@ -147,7 +155,20 @@ export function planOf(lines: Line[]): Plan {
       // The end of each leg is the start of the next one.
       const way = legs.flatMap((leg) => leg.slice(0, -1)),
         by = (place[i] - centre) * GAP * (turns[i] ? 1 : -1),
-        moved = shifted(way, by)
+        // Where no other line stops, it runs through the middle of the stop.
+        alone = stops.filter(({ name }) =>
+          lines.every(
+            (one, k) => k === i || one.stops.every((s) => s.name !== name),
+          ),
+        ),
+        moved = lines[i].returns
+          ? way.map((p) => ({
+              x: p.x,
+              y: alone.some((s) => s.x === p.x && s.y === p.y)
+                ? p.y
+                : p.y + (centre - place[i]) * GAP,
+            }))
+          : shifted(way, by)
       let from = 0
       return legs.map((leg) => {
         const to = from + leg.length - 1,

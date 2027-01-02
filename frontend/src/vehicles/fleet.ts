@@ -2254,6 +2254,11 @@ export class Fleet implements Ground {
     return (at.now = goal + at.off * left * left)
   }
 
+  /** At which angle a vehicle is drawn, and how far down the screen from its place. */
+  seenAs(v: Vehicle): [angle: number, shift: number] {
+    return [this.seen(v).angle, isWalked(v) ? 0 : this.shift(v)]
+  }
+
   /** Where the middle of a vehicle is seen on the ground: what is below hides it. */
   private foot(v: Vehicle) {
     return v.y + this.shift(v) + this.led(v)

@@ -61,8 +61,10 @@ square in front of it. It runs last of all, as the ramp into its car park is one
 `railway.py` leads the two through tracks of Uelzen on to the western rim along the tracks of the data. Where streets
 pass below them, `railBridges` in `world.json` has an entry. Streams run in pipes below the railway.
 
-Trains do not stop in the town yet, and post, winter service and errands stay in the villages (`UNNA` in
-`frontend/src/map/villages.ts`).
+`source/station_unna.json` holds the platforms of the town with their roofs, the paved square and the gravel between the
+tracks. Its `underpass` is the tunnel that leads to the platforms, and `fences` keep everybody else off them.
+`shuttle` in `source/loop.json` is the way of the train between Unna and Mühlhausen with its two switches.
+Post, winter service and errands stay in the villages (`UNNA` in `frontend/src/map/villages.ts`).
 
 ## Licence of the data
 
