@@ -39,6 +39,14 @@ import {
   type Season,
   type SeasonName,
 } from './art'
+import {
+  behindRidge,
+  flatRoof,
+  gableRoof,
+  roofPlan,
+  shaded,
+  SIDE,
+} from './roofs'
 import { pencils } from './kindergarten'
 import { post, rightOfWay, text, textWidth } from './signs'
 import { FENCES, fence } from './works'
@@ -309,6 +317,9 @@ function frameOf(b: Building, id: number) {
     D = front
       ? Math.max(22, h - gh - Math.round(wh * 0.45))
       : Math.max(flat ? 16 : 26, h - Math.round(wh * 0.5) + (flat ? 0 : 6)),
+    plan = roofPlan(W, D, front, flat, id),
+    /** Where the ridge is; one that runs to the back begins there. */
+    ridge = top + D - plan.front,
     /** The upper left corner of the chimney. */
     chimney =
       flat || b.wing
@@ -317,7 +328,7 @@ function frameOf(b: Building, id: number) {
             x: Math.round(
               front ? W / 2 + 9 : W * (0.68 + hash(id, 6, 77) * 0.12),
             ),
-            y: front ? Math.round(top + D * 0.25) - 6 : 2,
+            y: front ? Math.round(ridge + plan.front * 0.25) - 6 : ridge - 12,
           }
   return {
     w,
@@ -329,6 +340,8 @@ function frameOf(b: Building, id: number) {
     gh,
     top,
     D,
+    plan,
+    ridge,
     H: top + D + gh + wh,
     chimney,
   }
@@ -366,7 +379,7 @@ export function glowsOf(
 }
 /** Where the Christmas lights on a house shine. */
 export function festiveGlow(b: Building, id: number): Glow[] {
-  const { w, W, H, ov, top } = frameOf(b, id),
+  const { w, W, H, ov, ridge, plan } = frameOf(b, id),
     on = festiveOn(b, id),
     out: Glow[] = []
   if (on.chain)
@@ -377,8 +390,12 @@ export function festiveGlow(b: Building, id: number): Glow[] {
       })),
     )
   if (on.ridge)
-    for (let x = 6; x < w; x += 12)
-      out.push({ at: x, up: H - top, size: 12, strength: 0.7 })
+    for (
+      let x = plan.kind === 'crown' ? SIDE + 6 : 6;
+      x < (plan.kind === 'crown' ? w - SIDE : w);
+      x += 12
+    )
+      out.push({ at: x, up: H - ridge, size: 12, strength: 0.7 })
   if (on.windows)
     for (const { x, f } of windowsOf(b, id))
       out.push({ at: x, up: 17 + f * 23, size: 17, strength: 0.7 })
@@ -478,15 +495,15 @@ export function roofOf(b: Building, id: number): Roof | null {
   }
   // Barns have a picture of their own.
   if (b.form !== 'haus') return null
-  const { ov, W, D, H, front, top, chimney } = frameOf(b, id),
+  const { ov, W, D, H, front, top, plan, chimney } = frameOf(b, id),
     up = foot - H
   return {
     x: left + b.w * 4,
-    y: up + top + D / 2,
+    y: up + top + D - plan.front / 2,
     low: up + top + D,
     // The roof of a gable that looks to the street falls to both sides.
     w: front ? 0 : W,
-    h: front ? 0 : D,
+    h: front ? 0 : plan.front,
     chimney: chimney && {
       x: left - ov + chimney.x + 4.5,
       y: up + chimney.y + 1,
@@ -508,7 +525,8 @@ export function house(
   /** At night the lights of each window; `true`: wherever somebody is at home. */
   night: Lit = false,
 ) {
-  const { w, ov, W, flat, front, gh, top, D, H, chimney } = frameOf(b, id),
+  const { w, ov, W, flat, front, gh, top, D, plan, ridge, H, chimney } =
+      frameOf(b, id),
     sn = season === 'winter',
     r = (n: number) => hash(id, n, 77),
     p = TILES[sn ? 'snow' : b.roof],
@@ -615,15 +633,18 @@ export function house(
       for (const s of [-1, 1])
         pane(g, cx + s * 24 - 5, top + D + gh - 9, 10, 10, sn, 0)
     for (let x = 0; x < W; x++) g.clearRect(x, 0, 1, top + D + slope(x))
-    const dk = [p[3], p[0], p[1], p[3]]
-    pixels(g, 0, 0, W, H, (X: number, Y: number) => {
-      const x = X / 2,
-        y = Y / 2,
-        e = top + D + Math.abs(x + 0.25 - cx) * 0.68
-      return y < e && y >= e - D
-        ? rpix(x < cx ? x : W - x, y - e + D * 4 + 6, x < cx ? p : dk)
-        : null
-    })
+    if (plan.rest) {
+      // A lower part of the house behind the front one
+      if (plan.part === 'gable') gableRoof(g, ov, w, plan.rest + 8, top, p)
+      else flatRoof(g, ov, top, w, plan.rest + Math.round(W * 0.34), id, sn)
+      // The roof in front throws its shadow onto it.
+      for (let x = ov; x < W - ov; x++) {
+        const Y = ridge + slope(x) - 3
+        if (plan.part === 'flat' || Y > top + slope(x))
+          R(g, x, Y, 1, 3, 'rgba(30,25,45,.4)')
+      }
+    }
+    gableRoof(g, 0, W, plan.front, ridge, p)
     for (let x = 0; x < W; x += 0.5) {
       const Y = half(top + D + Math.abs(x + 0.25 - cx) * 0.68)
       R(g, x, Y, 0.5, 2, sn ? '#fff' : '#e8e4da')
@@ -631,16 +652,13 @@ export function house(
       R(g, x, Y + 2, 0.5, 1, '#8c887e')
       if (x >= ov && x < W - ov) R(g, x, Y + 3, 0.5, 2, 'rgba(40,25,25,.3)')
     }
-    R(g, cx - 1, top, 2, D, p[2])
-    R(g, cx + 0.5, top, 0.5, D, p[0])
-    for (let y = 0; y < D; y += 3) R(g, cx - 1, top + y, 2, 0.5, p[0])
-    if (b.solar && !sn && D > 26)
+    if (b.solar && !sn && plan.front > 26)
       panels(
         g,
         8,
         W / 2 - 12,
-        (x: number) => top + D + slope(x) - D + 7,
-        Math.min(3, ((D - 12) / 11) | 0),
+        (x: number) => ridge + slope(x) + 7,
+        Math.min(3, ((plan.front - 12) / 11) | 0),
         0.68,
       )
   } else if (flat) {
@@ -664,25 +682,37 @@ export function house(
       R(g, W * 0.6, top + D * 0.3, 12, 2, '#fff')
     }
   } else {
-    const hip = b.shape === 'hipped' ? Math.min(W * 0.28, D * 0.8) : 0
-    pixels(g, 0, top, W, D, (X: number, Y: number) => {
+    const F = plan.front,
+      hip =
+        plan.kind === 'crown'
+          ? SIDE
+          : b.shape === 'hipped'
+            ? Math.min(W * 0.28, F * 0.8)
+            : 0,
+      // The sides of a roof that goes on behind its ridge are seen as well.
+      whole = plan.kind !== 'slope',
+      dk = shaded(p)
+    if (whole) behindRidge(g, plan, W, ov, top, ridge, hip, p, id, sn)
+    pixels(g, 0, ridge, W, F, (X: number, Y: number) => {
       const x = X / 2,
-        inset = hip * (1 - Y / 2 / D)
-      return x < inset || x >= W - inset ? null : rpix(x, Y / 2, p)
+        y = Y / 2,
+        inset = hip * (1 - y / F)
+      if (x >= inset && x < W - inset) return rpix(x, y, p)
+      return whole ? (x < inset ? rpix(y, x, p) : rpix(y, W - x, dk)) : null
     })
-    for (let y = 0; y < D; y++) {
-      const inset = Math.round(hip * (1 - y / D))
+    for (let y = 0; y < F; y++) {
+      const inset = Math.round(hip * (1 - y / F))
       if (hip) {
-        R(g, inset, top + y, 2, 1, p[2])
-        R(g, W - inset - 2, top + y, 2, 1, p[3])
+        R(g, inset, ridge + y, 2, 1, p[2])
+        R(g, W - inset - 2, ridge + y, 2, 1, p[3])
       }
     }
-    R(g, hip, top, W - hip * 2, 2, p[2])
-    R(g, hip, top + 1.5, W - hip * 2, 0.5, p[0])
-    for (let x = hip; x < W - hip; x += 3) R(g, x, top, 0.5, 2, p[0])
+    R(g, hip, ridge, W - hip * 2, 2, p[2])
+    R(g, hip, ridge + 1.5, W - hip * 2, 0.5, p[0])
+    for (let x = hip; x < W - hip; x += 3) R(g, x, ridge, 0.5, 2, p[0])
     if (!hip) {
-      R(g, 0, top, 1, D, sn ? '#fff' : '#d8d4ca')
-      R(g, W - 1, top, 1, D, '#6a655f')
+      R(g, 0, ridge, 1, F, sn ? '#fff' : '#d8d4ca')
+      R(g, W - 1, ridge, 1, F, '#6a655f')
     }
     R(g, 0, y0 - 1, W, 1, sn ? '#fff' : '#cfd2d6')
     R(g, 0, y0, W, 2, '#8a8f97')
@@ -690,16 +720,16 @@ export function house(
     // Dormers, roof windows and solar panels.
     const k = r(5),
       room = W - hip * 2 - 40
-    if (b.solar && !sn && D > 24)
+    if (b.solar && !sn && F > 24)
       panels(
         g,
         hip + 10,
         W - hip - 24,
-        () => top + 6,
-        Math.min(4, ((D - 10) / 11) | 0),
+        () => ridge + 6,
+        Math.min(4, ((F - 10) / 11) | 0),
         0,
       )
-    else if (D > 38 && b.floors < 3 && k < 0.34 && room > 30) {
+    else if (F > 38 && b.floors < 3 && k < 0.34 && room > 30) {
       const n = room > 90 ? 2 : 1
       for (let i = 0; i < n; i++)
         dormer(
@@ -710,7 +740,7 @@ export function house(
           b.wall,
           sn,
         )
-    } else if (k < 0.72 && D > 32)
+    } else if (k < 0.72 && F > 32)
       for (let x = hip + 16; x < W - hip - 40; x += 34) {
         R(g, x, y0 - 24, 9, 12, '#2f333b')
         R(g, x + 1, y0 - 23, 7, 10, sn ? '#eef5fc' : '#7fa9c0')
@@ -746,11 +776,12 @@ export function house(
     icicles(g, W - 4, id, (x) => eaveOf(b, id, x) - (front ? 1 : 0))
   if (on?.chain) chain(g, on.chain, 1, W - 1, (x) => eaveOf(b, id, x))
   if (on?.ridge) {
-    for (let y = top + 4; y < y0 - 2; y += 4)
+    const inset = plan.kind === 'crown' ? SIDE : 0
+    for (let y = ridge + 4; !inset && y < y0 - 2; y += 4)
       for (const x of [0.5, W - 1.5]) bulb(g, x, y, y % 8 < 4)
-    for (let x = 2; x < W - 2; x += 4)
+    for (let x = inset + 2; x < W - inset - 2; x += 4)
       if (!chimney || x < chimney.x - 2 || x > chimney.x + 11)
-        bulb(g, x, top, x % 8 < 4)
+        bulb(g, x, ridge, x % 8 < 4)
   }
   R(g, ov + 1, y0, 2, H - y0 - 1, '#9aa0a8')
   R(g, ov + 2, y0, 1, H - y0 - 1, '#6f757e') // downpipe
