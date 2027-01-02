@@ -8,7 +8,7 @@ const shoot = async (page: Page, name: string) => {
 }
 
 /** Starts at a place at the market of Unna, in metres, with ten Taler for each errand. */
-async function at(page: Page, x: number, y: number) {
+async function at(page: Page, x: number, y: number, when?: string) {
   await page.addInitScript(
     (saved) => localStorage.setItem('muehlhausen.game', JSON.stringify(saved)),
     {
@@ -21,7 +21,7 @@ async function at(page: Page, x: number, y: number) {
   )
   await start(
     page,
-    `/?datum=${process.env.WHEN ?? '2026-07-10T14:00'}&wetter=sonne`,
+    `/?datum=${when ?? process.env.WHEN ?? '2026-07-10T13:00'}&wetter=sonne`,
   )
 }
 
@@ -64,6 +64,17 @@ test('the stalls of the market sell flowers', async ({ page }) => {
   await expect(page.getByText('Bund Lavendel gekauft.')).toBeVisible()
   await expect(page.locator('.shop-coins')).toHaveText('7')
   await shoot(page, 'blumen')
+  expect(errors).toEqual([])
+})
+
+test('on other days there is no market', async ({ page }) => {
+  const errors = listen(page)
+  // A Saturday; where a stall stands on market days one can walk now.
+  await at(page, -2521, 1715, '2026-07-11T10:00')
+  await shoot(page, 'kein-markt')
+  await expect(page.getByRole('button', { name: 'Blumen kaufen' })).toHaveCount(
+    0,
+  )
   expect(errors).toEqual([])
 })
 
