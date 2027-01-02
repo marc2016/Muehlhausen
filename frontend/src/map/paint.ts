@@ -1,6 +1,6 @@
 import type { Stage } from '../marks/marks'
 import type { Canvas, SeasonName } from './art'
-import { CHUNK, type GameMap, type World } from './map'
+import { CHUNK, type Flat, type GameMap, type World } from './map'
 import type { Surface } from './squares'
 import { standing } from './standing'
 
@@ -60,12 +60,20 @@ export type Order =
   | { dress: Dress }
   | { id: number; piece: Piece }
   | { id: number; building: number; coarse: number }
+  | { survey: true }
 
 /** What the worker answers. */
 export interface Painted {
   id: number
   width: number
   pixels: ArrayBuffer
+}
+
+/** The whole village from above: what a wide view shows at first, and the mini map. */
+export interface Survey {
+  season: SeasonName
+  plain: Flat
+  sheet: Flat
 }
 
 /** The picture of one building, as `GameMap.building` makes it, reduced for a wide view. */

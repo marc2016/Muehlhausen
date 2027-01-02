@@ -110,13 +110,24 @@ export interface Corner {
   /** People go here: there is a house nearby and it is not at the rim of the map. */
   lively: boolean
   next: Corner[]
+  /** The same through a tunnel, for cars only. */
+  below?: Corner[]
 }
 
 /** So near to a house, in metres, people are on the street. */
 const NEIGHBOURS = 35
 
+const nets = new WeakMap<GameMap, readonly Corner[]>()
+
+/** The net of the streets of a map. All who ask get the same one, so nobody may change it. */
+export function corners(map: GameMap): readonly Corner[] {
+  let net = nets.get(map)
+  if (!net) nets.set(map, (net = joined(map)))
+  return net
+}
+
 /** Joins the centre lines of the streets, and of `more`; lines that meet share a point. */
-export function corners(map: GameMap, more: Point[][] = []): Corner[] {
+export function joined(map: GameMap, more: Point[][] = []): Corner[] {
   const net = new Map<string, Corner>(),
     // The middles of the houses by squares of the map, as there are thousands of them.
     houses = new Map<string, [number, number][]>(),
@@ -163,6 +174,13 @@ export function corners(map: GameMap, more: Point[][] = []): Corner[] {
         a.next.push(b)
         b.next.push(a)
       }
+  // Only cars use the ways below the ground.
+  for (const { line } of map.world.tunnels ?? [])
+    for (let i = 1; i < line.length; i++) {
+      const [a, b] = [line[i - 1], line[i]].map(corner)
+      ;(a.below ??= []).push(b)
+      ;(b.below ??= []).push(a)
+    }
   return [...net.values()]
 }
 
@@ -228,6 +246,8 @@ export class Passer extends Creature {
   late = false
   /** Has gone in at home and does not come out again. */
   home = false
+  /** Has gone in where they work, and stays there for hours. */
+  away = false
   dog: LeashedDog | null = null
   /** The number of this one in the village, if they live behind a door of the map. */
   villager: number | null = null
@@ -350,7 +370,8 @@ export class Passer extends Creature {
     else {
       this.gone = true
       if (!this.outing!.stops.length) {
-        this.home = true
+        if (this.outing!.away) this.away = true
+        else this.home = true
         return
       }
       this.indoors = stop.stay
@@ -492,22 +513,28 @@ export class Passer extends Creature {
     const hour = hourOf(this.sky),
       { outing, kid } = this,
       child = kid !== null,
-      own =
+      // After the last stop but one they are on the way home.
+      homeward =
+        outing?.why === 'work'
+          ? (outing.back ?? hour >= 12)
+          : !!outing && outing.stops.length <= 1,
+      usual =
         !outing || (child && outing.why !== 'work')
           ? null
           : outing.why === 'dog'
             ? DOINGS.dog
-            : outing.stops.length > 1 || outing.why === 'work'
-              ? hour < 12 || outing.why !== 'work'
+            : !homeward
+              ? child
+                ? TO_SCHOOL
+                : DOINGS[outing.why]
+              : outing.why === 'work'
                 ? child
-                  ? TO_SCHOOL
-                  : DOINGS[outing.why]
-                : child
                   ? SCHOOL_OUT
                   : KNOCKED_OFF
-              : this.bag
-                ? SHOPPED
-                : HOMEWARD
+                : this.bag
+                  ? SHOPPED
+                  : HOMEWARD,
+      own = outing?.words?.[homeward ? 1 : 0] ?? usual
     return greeting(this.sky, this.random, { child, own })
   }
 

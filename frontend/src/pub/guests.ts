@@ -37,9 +37,10 @@ export function guestsAt(
   seats: readonly Seat[],
   clock: Date,
   salt = 0,
+  /** So many of the seats are taken, from 0 to 1. */
+  full = fullness(clock),
 ): Guest[] {
   const date = Math.floor(+clock / 864e5),
-    full = fullness(clock),
     first = Math.floor(hash(date, salt, 211) * PEOPLE.length)
   return seats.flatMap((seat, n) =>
     hash(date + n * 17, salt, 223) < full

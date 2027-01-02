@@ -1,11 +1,13 @@
 /**
- * Reads the numbers in a PNG with eight bits per channel: one for each pixel of
- * a picture in shades of grey, otherwise four.
+ * Reads the numbers in a PNG with eight bits per channel, and how many there are for
+ * each pixel: one in a picture in shades of grey, otherwise three or four.
  *
  * Not with a canvas, although that is shorter: Safari changes a little what is
  * read from one, and in the pictures of the map every number has a meaning.
  */
-export async function unpack(file: ArrayBuffer): Promise<Uint8ClampedArray> {
+export async function channels(
+  file: ArrayBuffer,
+): Promise<[all: Uint8ClampedArray, size: number]> {
   const bytes = new Uint8Array(file),
     view = new DataView(file),
     width = view.getUint32(16),
@@ -37,37 +39,61 @@ export async function unpack(file: ArrayBuffer): Promise<Uint8ClampedArray> {
       for (let i = from + size; i < to; i++) raw[i] += raw[i - size]
     else if (filter === 2 && up)
       for (let i = from; i < to; i++) raw[i] += raw[i - up]
-    else if (filter === 3 || filter === 4)
-      for (let i = from; i < to; i++) {
-        const first = i < from + size,
-          a = first ? 0 : raw[i - size],
-          b = up ? raw[i - up] : 0
-        if (filter === 3) {
-          raw[i] += (a + b) >> 1
-          continue
-        }
-        const c = first || !up ? 0 : raw[i - up - size],
-          pa = Math.abs(b - c),
+    else if (filter === 3)
+      for (let i = from; i < to; i++)
+        raw[i] +=
+          ((i < from + size ? 0 : raw[i - size]) + (up ? raw[i - up] : 0)) >> 1
+    else if (filter === 4) paeth(raw, from, to, size, up)
+  }
+  // The rows without what stood before each of them
+  for (let y = 0; y < height; y++) {
+    const from = y * (row + 1) + 1
+    raw.copyWithin(y * row, from, from + row)
+  }
+  return [new Uint8ClampedArray(raw.buffer, 0, row * height), size]
+}
+
+/** What is most of the work: a pixel is like the one to the left, above, or between. */
+function paeth(
+  raw: Uint8Array,
+  from: number,
+  to: number,
+  size: number,
+  up: number,
+) {
+  for (let channel = 0; channel < size; channel++) {
+    let a = 0,
+      c = 0
+    for (let i = from + channel; i < to; i += size) {
+      const b = up ? raw[i - up] : 0
+      let like = a
+      // Where two are the same, it is always the third: that is so nearly everywhere.
+      if (a === c) like = b
+      else if (b !== c) {
+        const pa = Math.abs(b - c),
           pb = Math.abs(a - c),
           pc = Math.abs(a + b - 2 * c)
-        raw[i] += pa <= pb && pa <= pc ? a : pb <= pc ? b : c
+        like = pa <= pb && pa <= pc ? a : pb <= pc ? b : c
       }
+      const own = raw[i]
+      a = own ? (raw[i] = own + like) & 255 : (raw[i] = like)
+      c = b
+    }
   }
-  const bytesOut = size === 1 ? 1 : 4,
-    all = new Uint8ClampedArray(width * height * bytesOut)
-  for (let y = 0; y < height; y++) {
-    const from = y * (row + 1) + 1,
-      to = y * width * bytesOut
-    if (size !== 3) all.set(raw.subarray(from, from + row), to)
-    else
-      for (let i = from, o = to; i < from + row; i += 3, o += 4) {
-        all[o] = raw[i]
-        all[o + 1] = raw[i + 1]
-        all[o + 2] = raw[i + 2]
-        all[o + 3] = 255
-      }
+}
+
+/** The numbers in a PNG: one for each pixel of a picture in shades of grey, otherwise four. */
+export async function unpack(file: ArrayBuffer): Promise<Uint8ClampedArray> {
+  const [all, size] = await channels(file)
+  if (size !== 3) return all
+  const out = new Uint8ClampedArray((all.length / 3) * 4)
+  for (let i = 0, o = 0; i < all.length; i += 3, o += 4) {
+    out[o] = all[i]
+    out[o + 1] = all[i + 1]
+    out[o + 2] = all[i + 2]
+    out[o + 3] = 255
   }
-  return all
+  return out
 }
 
 /** The width and the height of a PNG in pixels. */

@@ -61,6 +61,7 @@ export const SHELVES = {
   cafe: 'Kaffee und Kuchen',
   books: 'Bücher',
   flowers: 'Blumen',
+  bistro: 'Speisekarte',
 } as const
 export type Shelf = keyof typeof SHELVES
 
@@ -836,6 +837,40 @@ export const PIXELS: Record<GoodName | Beer | 'coin', string[]> = {
     'ssssssssss',
     '.SSSSSSSS.',
   ],
+  breakfast: [
+    '...ww.....',
+    '..wyyw....',
+    '..wyyw.rr.',
+    '...ww.rrrr',
+    '.ttt...rr.',
+    'tTTTt.yy..',
+    '.ttt..yyy.',
+    'wwwwwwwwww',
+    '.ssssssss.',
+  ],
+  burger: [
+    '..tttttt..',
+    '.twttwttT.',
+    'ttttwttttT',
+    'gGggGggGgg',
+    'rrrrrrrrrr',
+    'yyBByyBByy',
+    'BBBBBBBBBB',
+    'tttttttttT',
+    '.tTTTTTTT.',
+  ],
+  bowlPasta: [
+    '....gg....',
+    '...rRrr...',
+    '..rrrRrr..',
+    '.ytyrrytyy',
+    'yytytyytyt',
+    'wwwwwwwwww',
+    'wwwwwwwwwW',
+    '.wwwwwwwW.',
+    '..wwwwWW..',
+    '...ssss...',
+  ],
   ticket: [
     '..........',
     'wwwwwwwlww',
@@ -926,6 +961,9 @@ export const GOODS: Record<GoodName, readonly [price: number, shelf: Shelf]> = {
   coffee: [2, 'cafe'],
   cherryCake: [2, 'cafe'],
   waffle: [2, 'cafe'],
+  breakfast: [4, 'bistro'],
+  burger: [4, 'bistro'],
+  bowlPasta: [4, 'bistro'],
   donkeyBook: [5, 'books'],
   trainBook: [5, 'books'],
   starBook: [6, 'books'],
@@ -988,6 +1026,21 @@ export const STALLS: Partial<Record<Shelf, (clock: Date) => GoodName[]>> = {
     'cherryCake',
     'chocolate',
     'lemonade',
+  ],
+  // The large restaurant in Unna serves breakfast until noon, like the real ones of its kind.
+  bistro: (clock) => [
+    ...(clock.getUTCHours() >= 5 && clock.getUTCHours() < 12
+      ? (['breakfast'] as const)
+      : []),
+    'burger',
+    'bowlPasta',
+    'schnitzel',
+    'fries',
+    'greekSalad',
+    'waffle',
+    'coffee',
+    'lemonade',
+    'lager',
   ],
 }
 

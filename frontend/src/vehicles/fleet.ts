@@ -13,6 +13,8 @@ import type { Ride } from '../online/connection'
 import type { Guest } from '../online/others'
 import { reduce } from '../map/reduce'
 import type { TextureStore } from '../map/textures'
+import { forDrivers, type Tunnel, tunnelled, tunnelsOf } from '../map/tunnel'
+import { DOWN } from '../map/tunnelview'
 import { PX } from '../map/zoom'
 import {
   covers,
@@ -52,6 +54,7 @@ import { sleighPicture, sleighPose, sleighShadow } from './sleigh'
 import { HORSES } from '../map/creatures'
 import type { Fork } from './forklift'
 import { type Kind, type KindName, KINDS } from './kinds'
+import { deckWith } from './shapes'
 import { wareTones } from './wares'
 import { type Clothes, clothes } from './rider'
 import { secondTones, withCompanion } from './companion'
@@ -164,6 +167,16 @@ export const isWalked = (v: Vehicle) => {
   const { pushed, walked } = KINDS[v.kind] as Kind
   return !!pushed || walked !== undefined
 }
+/**
+ * Does it go through a tunnel, and never over the square above it? Whoever walks, rides a
+ * bicycle or lands there is always on top.
+ */
+export const heavy = (v: Car) => {
+  if ('light' in v.size && v.size.light) return false
+  if (!('kind' in v)) return true
+  const one = v as Vehicle
+  return !flies(one) && !isWalked(one) && !boatOf(one)
+}
 const forkOf = (v: Vehicle) => (KINDS[v.kind] as Kind).fork
 
 /** The horses in front of it; see `Kind`. */
@@ -255,8 +268,11 @@ const OWN = 0.7
 const FORESEEN = 3
 /** ... of which so many for those that nobody sees yet ... */
 const UNSEEN = 2
-/** ... and while the map is still dark, so that nobody sees it stop. */
-const LOADING = 40
+/**
+ * ... and while the map is still dark, so that nobody sees it stop. With less, everything
+ * else in the game would be done again and again before the village can be seen.
+ */
+const LOADING = 400
 /** So far outside the view, in units, vehicles get ready to be drawn. */
 const AHEAD = 800
 
@@ -371,6 +387,10 @@ export class Fleet implements Ground {
       this.occupied(this.vehicles, x, y),
     road: () => true,
   }
+  /** Is the player in the tunnel, and sees what drives there? */
+  get down() {
+    return !!this.ridden && this.sunk(this.ridden)
+  }
   /** Is the lake frozen? See `freeze`. */
   private frozen = false
   /** How hard the wind blows, from 0 to 1. */
@@ -429,6 +449,9 @@ export class Fleet implements Ground {
   private readonly scene: Scene
   private readonly store: TextureStore
   private readonly map: GameMap
+  /** The map as it is for what is heavy, and the tunnels in it. */
+  private readonly streets: GameMap
+  private readonly tunnels: readonly Tunnel[]
 
   /** The vehicles by squares, and where each was when it was put there, see `sorted`. */
   private readonly squares = {
@@ -447,13 +470,18 @@ export class Fleet implements Ground {
     this.scene = scene
     this.store = store
     this.map = map
+    this.streets = forDrivers(map, world)
+    this.tunnels = tunnelsOf(world)
     this.vehicles = []
     // The same ones have room in every season.
     this.vehicles =
       lot ??
       parked(
         {
-          blocked: (x, y) => this.blocked(x, y) || map.tabled(x, y),
+          blocked: (x, y) =>
+            this.blocked(x, y) ||
+            map.tabled(x, y) ||
+            tunnelled(this.tunnels, x, y),
           road: (x, y) => this.road(x, y),
         },
         world,
@@ -563,6 +591,25 @@ export class Fleet implements Ground {
     }
   }
 
+  /** The same for what is heavy, which is down in the tunnel where others are above it. */
+  readonly below: Ground = {
+    blocked: (x, y) =>
+      tunnelled(this.tunnels, x, y)
+        ? this.streets.blocked(x, y) ||
+          this.occupied(this.vehicles, x, y, stands, true)
+        : // In front of the tunnel there is a wall only for those who walk.
+          this.slips(x, y) ||
+          this.streets.blocked(x, y) ||
+          this.crowded(this.vehicles, x, y, stands),
+    road: (x, y) => this.road(x, y) || this.streets.edge(1, x, y) < 4,
+    shove: (at, next, size) => this.shove(at, next, size),
+  }
+
+  /** Is it in a tunnel? */
+  sunk(v: Vehicle) {
+    return heavy(v) && tunnelled(this.tunnels, v.x, v.y)
+  }
+
   /** Vehicles stay off the ice, and ice skates stay on it. A sled goes anywhere. */
   private slips(x: number, y: number) {
     const { driven } = this
@@ -577,8 +624,12 @@ export class Fleet implements Ground {
     swims = false,
     on = lies,
   ) {
+    return this.map.blocked(x, y, swims) || this.crowded(vehicles, x, y, on)
+  }
+
+  /** Is anything here but what belongs to the map? */
+  private crowded(vehicles: Vehicle[], x: number, y: number, on = lies) {
     return (
-      this.map.blocked(x, y, swims) ||
       !!this.others?.covers(x, y) ||
       this.occupied(vehicles, x, y, on) ||
       (!!this.sleigh && this.occupied([this.sleigh], x, y))
@@ -586,7 +637,14 @@ export class Fleet implements Ground {
   }
 
   /** Does one of the vehicles stand here that nobody moves? */
-  private occupied(vehicles: Vehicle[], x: number, y: number, on = lies) {
+  private occupied(
+    vehicles: Vehicle[],
+    x: number,
+    y: number,
+    on = lies,
+    /** Is it asked by somebody in the tunnel? */
+    down = false,
+  ) {
     return vehicles.some(
       (v) =>
         // First, because it rules out nearly all of them at once
@@ -596,7 +654,8 @@ export class Fleet implements Ground {
         v !== this.driven?.tows &&
         !this.lent.has(v) &&
         !this.carried(v) &&
-        !this.beneath(v, x, y),
+        !this.beneath(v, x, y) &&
+        (heavy(v) === down || !tunnelled(this.tunnels, x, y)),
     )
   }
 
@@ -1247,6 +1306,8 @@ export class Fleet implements Ground {
       if (dx * dx + dy * dy > far * far) continue
       // Nobody can ride in a trailer.
       if (v.size.eye || this.carried(v)) continue
+      // Nobody gets through the ceiling of the tunnel.
+      if (this.sunk(v)) continue
       const boat = boatOf(v)
       if (boat && this.frozen) continue
       // It is only passing overhead.
@@ -1538,6 +1599,7 @@ export class Fleet implements Ground {
       // A trailer has none.
       // The nose of Rudolf shines all the time.
       if (v.size.eye || isWalked(v) || !(this.moved(v) || isDrawn(v))) continue
+      if (this.sunk(v)) continue
       if (isDrawn(v)) {
         const y = v.y - 20 - (v.high ?? 0)
         for (const x of [-40, 0, 40])
@@ -1584,6 +1646,8 @@ export class Fleet implements Ground {
    * rides along waits a little for the driver to stop.
    */
   stop() {
+    // Nobody gets out in a tunnel.
+    if (this.down) return
     if (this.seat) this.seat.wait ??= PATIENCE
     else this.leaving = true
   }
@@ -1627,7 +1691,7 @@ export class Fleet implements Ground {
   }
 
   private groundOf(v: Vehicle): Ground {
-    return boatOf(v) ? this.water : this.wheeled
+    return boatOf(v) ? this.water : heavy(v) ? this.below : this.wheeled
   }
 
   /** The wind takes a sailing boat along, and horses make a car slower. */
@@ -1671,6 +1735,7 @@ export class Fleet implements Ground {
           !own.has(v) &&
           !hanging.has(v) &&
           !this.lent.has(v) &&
+          (heavy(v) || !tunnelled(this.tunnels, v.x, v.y)) &&
           Math.abs(v.x - next.x) + Math.abs(v.y - next.y) < 400,
       ),
       // A helicopter or a boat on land stays where it is.
@@ -1688,7 +1753,7 @@ export class Fleet implements Ground {
           }),
       ),
       blocked = (x: number, y: number) =>
-        this.map.blocked(x, y) ||
+        this.streets.blocked(x, y) ||
         this.map.ice(x, y) ||
         !!this.others?.covers(x, y) ||
         still.some((v) => covers(v, v.size, x, y))
@@ -1746,7 +1811,7 @@ export class Fleet implements Ground {
       const all = [v, v.tows, v.load?.car].filter((one) => !!one),
         // Its own old place does not count as taken.
         ground: Ground = {
-          blocked: (x, y) => this.map.blocked(x, y),
+          blocked: (x, y) => this.streets.blocked(x, y),
           road: () => true,
         },
         way = trains.aside(all, seconds, (dx, dy) =>
@@ -1815,7 +1880,7 @@ export class Fleet implements Ground {
       others: Ground = {
         road: () => false,
         blocked: (x, y) =>
-          this.map.blocked(x, y) ||
+          this.streets.blocked(x, y) ||
           this.vehicles.some(
             (v) =>
               v !== truck &&
@@ -1994,7 +2059,7 @@ export class Fleet implements Ground {
     const [x, y] = this.door(v)
     v.speed = 0
     this.driven = null
-    const at = fits(this, x, y) ? { x, y } : this.beside(v)
+    const at = !this.sunk(v) && fits(this, x, y) ? { x, y } : this.beside(v)
     // Without any room they sit at the wheel again.
     if (at) Object.assign(man, at)
     else this.driven = v
@@ -2002,6 +2067,8 @@ export class Fleet implements Ground {
 
   /** Where somebody can get out, on their own side if there is room. */
   beside(v: Vehicle, right = false): { x: number; y: number } | null {
+    // In the tunnel everybody stays in the car.
+    if (this.sunk(v)) return null
     const side = (v.size.width / 2 + 8) * (right ? -1 : 1),
       end = v.size.length / 2 + 8
     for (const [along, across] of [
@@ -2092,7 +2159,8 @@ export class Fleet implements Ground {
     for (const v of this.packed.splice(0)) this.show(v, [], coarse)
     const start = performance.now(),
       budget = loading
-        ? LOADING
+        ? // At first the shapes that the helper has worked out meanwhile still have to arrive.
+          this.drawnAt && LOADING
         : Math.max(BUDGET, Math.min(LONGEST, (start - this.drawnAt) * SHARE)),
       whole = start + budget
     this.drawnAt = start
@@ -2237,6 +2305,11 @@ export class Fleet implements Ground {
     return (at.now = goal + at.off * left * left)
   }
 
+  /** At which angle a vehicle is drawn, and how far down the screen from its place. */
+  seenAs(v: Vehicle): [angle: number, shift: number] {
+    return [this.seen(v).angle, isWalked(v) ? 0 : this.shift(v)]
+  }
+
   /** Where the middle of a vehicle is seen on the ground: what is below hides it. */
   private foot(v: Vehicle) {
     return v.y + this.shift(v) + this.led(v)
@@ -2260,10 +2333,21 @@ export class Fleet implements Ground {
     )
   }
 
+  /** What shows of a vehicle that is going into a tunnel, for whoever is not in there. */
+  private outside(v: Vehicle): [number, number] | null {
+    if (this.down || !heavy(v)) return null
+    for (const t of this.tunnels) {
+      const shows = t.outside(v.x, v.y, v.size.length)
+      if (shows) return shows
+    }
+    return null
+  }
+
   private show(what: object, parts: Part[], coarse: number) {
     const snap = (units: number) => Math.floor((units * PX) / coarse) * coarse,
       before = this.shown.get(what) ?? []
     if (!parts.length && !before.length) return
+    const shows = 'kind' in what ? this.outside(what as Vehicle) : null
     const now = parts.map(({ picture, x, y, depth }, i) => {
       const old = before[i],
         canvas = reduce(picture.canvas, coarse)
@@ -2275,10 +2359,17 @@ export class Fleet implements Ground {
           : this.scene.add.image(0, 0, ...key).setOrigin(0, 0)
         if (old) this.store.release(old.canvas)
       }
+      const left = snap(x - picture.dx)
       image
         .setScale(coarse)
-        .setPosition(snap(x - picture.dx), snap(y - picture.dy))
+        .setPosition(left, snap(y - picture.dy))
         .setDepth(depth)
+      if (shows) {
+        // What is in the tunnel already is gone.
+        const from = Math.max(0, (shows[0] * PX - left) / coarse),
+          to = Math.min(canvas.width, (shows[1] * PX - left) / coarse)
+        image.setCrop(from, 0, Math.max(0, to - from), canvas.height)
+      } else if (image.isCropped) image.setCrop()
       return { image, canvas }
     })
     for (const { image, canvas } of before.slice(now.length)) {
@@ -2291,8 +2382,14 @@ export class Fleet implements Ground {
 
   /** Those pictures of a vehicle that are ready. */
   private parts(v: Vehicle): Part[] {
+    // Nobody sees what is in the tunnel from above, and so its picture can wait.
+    const sunk = this.sunk(v)
+    if (sunk && !this.down && !this.tunnels.some((t) => t.shows(v))) return []
     const pieces = this.pieces(v),
-      ready = pieces.filter((part): part is Part => !!part.picture)
+      up = sunk && this.down ? DOWN : 0,
+      ready = pieces
+        .filter((part): part is Part => !!part.picture)
+        .map((part) => (up ? { ...part, depth: part.depth + up } : part))
     // Nobody sees a tractor unit without its cabin.
     return v.size.plate && ready.length < pieces.length ? [] : ready
   }
@@ -2785,14 +2882,19 @@ export class Fleet implements Ground {
       return ['stored', kind.boat.stored]
     if (kind.tips) return this.tipped(v, kind.tips, own || !!lent || hired)
     if (kind.bed) return this.truck(v, own || !!lent || hired)
-    if (kind.pushed)
-      return this.piled(v, (piles) =>
-        kind.pushed!.model(piles, v.colour === WOODEN),
+    if (kind.pushed) {
+      const { model, bare } = kind.pushed,
+        wooden = v.colour === WOODEN
+      return this.piled(
+        v,
+        (piles) => model(piles, wooden),
+        wooden ? bare : empty,
       )
+    }
     if (kind.fork) return this.lifting(v, kind.fork, own || !!lent)
     if (kind.horses) return this.stable(v, kind.horses.model)
-    if (kind.piles) return this.piled(v, kind.piles.model)
-    if (kind.deck) return this.decked(v, kind.deck)
+    if (kind.piles) return this.piled(v, kind.piles.model, empty)
+    if (kind.deck) return this.decked(v)
     if (kind.harvest) return this.heaped(v, kind.harvest.model)
     const sled = this.snowy && kind.team?.sled,
       used = own || !!lent || hired
@@ -2835,9 +2937,12 @@ export class Fleet implements Ground {
   private piled(
     { kind, colour, piles = [] }: Vehicle,
     build: NonNullable<Kind['piles']>['model'],
+    bare: Model,
   ): [string, Model] {
-    const name = piles.join(),
-      key = `${kind},${kind === 'barrow' && colour === WOODEN},${name}`
+    const name = piles.join()
+    // The helper knows this one, so the game does not have to work it out.
+    if (!piles.length) return [name, bare]
+    const key = `${kind},${kind === 'barrow' && colour === WOODEN},${name}`
     let model = this.shapes.get(key)
     if (!model) this.shapes.set(key, (model = build(piles)))
     return [name, model]
@@ -2848,11 +2953,12 @@ export class Fleet implements Ground {
     { kind, harvest }: Vehicle,
     build: NonNullable<Kind['harvest']>['model'],
   ): [string, Model] {
-    const name = harvest?.step ? `${harvest.crop}${harvest.step}` : '',
+    if (!harvest?.step) return ['', KINDS[kind].empty]
+    const name = `${harvest.crop}${harvest.step}`,
       key = `${kind},${name}`
     let model = this.shapes.get(key)
     if (!model)
-      this.shapes.set(key, (model = build(harvest?.step ?? 0, harvest?.crop)))
+      this.shapes.set(key, (model = build(harvest.step, harvest.crop)))
     return [name, model]
   }
 
@@ -2864,30 +2970,20 @@ export class Fleet implements Ground {
   }
 
   /** A trailer with the vehicles on it. */
-  private decked(
-    v: Vehicle,
-    build: NonNullable<Kind['deck']>,
-  ): [string, Model] {
+  private decked(v: Vehicle): [string, Model] {
     const on = this.ridersOn(v),
       open = !!v.open,
       { frozen } = this,
       key = `${v.kind},${open},${frozen},${on.map(([{ kind }, { slot }]) => kind + slot).join()}`
-    let model = this.shapes.get(key)
-    if (!model) {
-      const riders = on.map(([{ kind }, { slot }]) => ({
-        shape: this.shapeOn(kind),
-        slot,
-        own: (KINDS[kind] as Kind).colours[0],
-      }))
-      this.shapes.set(key, (model = build(riders, open)))
-    }
-    return [`${key},${on.map(([{ colour }]) => colour).join()}`, model]
-  }
-
-  /** What a vehicle looks like on a trailer; a boat shows its keel there. */
-  private shapeOn(kind: Vehicle['kind']): Model {
-    const { empty, boat }: Kind = KINDS[kind]
-    return boat ? (this.frozen ? boat.covered : boat.dry) : empty
+    return [
+      `${key},${on.map(([{ colour }]) => colour).join()}`,
+      deckWith(
+        v.kind,
+        on.map(([{ kind }, { slot }]) => ({ kind, slot })),
+        open,
+        frozen,
+      ),
+    ]
   }
 
   /** A horse trailer with those horses that are in it. */
@@ -2896,8 +2992,9 @@ export class Fleet implements Ground {
     build: NonNullable<Kind['horses']>['model'],
   ): [string, Model] {
     const coats = horses.map((id) => id % HORSES.length),
-      name = `${coats.join('')},${open}`,
-      key = `${kind},${name}`
+      name = `${coats.join('')},${open}`
+    if (!coats.length && !open) return [name, KINDS[kind].empty]
+    const key = `${kind},${name}`
     let model = this.shapes.get(key)
     if (!model) this.shapes.set(key, (model = build(coats, open)))
     return [name, model]
@@ -2912,7 +3009,9 @@ export class Fleet implements Ground {
     const up = Math.ceil(raised * TIP_STEPS) / TIP_STEPS,
       left = Math.ceil(soil * SOIL_STEPS) / SOIL_STEPS,
       name = `${driven ? 'driven' : 'empty'},${up},${left}`,
-      key = `${kind},${name}`
+      key = `${kind},${name}`,
+      { empty, driven: used } = KINDS[kind]
+    if (!up && left === 1) return [name, driven ? used[0] : empty]
     let model = this.shapes.get(key)
     if (!model) this.shapes.set(key, (model = build(driven, up, left)))
     return [name, model]
@@ -2924,6 +3023,8 @@ export class Fleet implements Ground {
       out = step / STEPS,
       on = load && aboard(load) ? load : undefined,
       name = `${driven},${step},${on ? `${on.car.kind},${on.turned}` : ''}`
+    if (!step && !on)
+      return [name, driven ? KINDS.tow.driven[0] : KINDS.tow.empty]
     let model = this.shapes.get(name)
     if (!model) {
       model = towTruck(driven, out)

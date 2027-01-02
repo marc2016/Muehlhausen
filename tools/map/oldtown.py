@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 import shapely
+from PIL import Image, ImageDraw
 
 from area_town import BEFORE
 
@@ -35,6 +36,14 @@ def wall():
     ring = shapely.Polygon(moved(plan()["wall"]))
     shapely.prepare(ring)
     return ring
+
+
+def pave(land, names, left):
+    """Lays the paving that the data lack; `land` is that of the whole map, two pixels per metre, which begins `left` metres west of the origin."""
+    img = Image.new("1", land.shape[::-1])
+    for ring in plan()["paving"]:
+        ImageDraw.Draw(img).polygon([((x + left) * 2 - 0.5, y * 2 - 0.5) for x, y in ring], fill=1)
+    land[np.array(img)] = names.index("paving")
 
 
 def number(p):
