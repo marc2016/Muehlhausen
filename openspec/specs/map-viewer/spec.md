@@ -65,3 +65,12 @@ The viewer SHALL move and zoom the map also when a finger starts on the cross, a
 
 - **WHEN** two fingers open and one of them starts on the cross
 - **THEN** the map gets larger, and the buttons keep their size
+
+### Requirement: What moves is shown standing still
+
+The viewer SHALL show fountains, springs, traffic lights and whatever else changes its picture by itself in the game, as in one moment.
+
+#### Scenario: Look at the fountain
+
+- **WHEN** the owner looks at the square in front of the town hall of Unna
+- **THEN** the fountain is there, with its water
