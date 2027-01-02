@@ -145,7 +145,7 @@ test('people leave their houses, shop and go in at home', () => {
     cameHome = 0,
     bought = 0
   // What a few people do in some minutes is chance, so look at several mornings.
-  for (const seed of MORNINGS) {
+  for (const seed of [...MORNINGS, 6, 7, 8, 9, 10]) {
     const { people, inView, run } = around(
         655,
         612,
@@ -184,7 +184,7 @@ test('people leave their houses, shop and go in at home', () => {
 test('in the morning those who have a dog walk it on a leash', () => {
   const walkers = new Set<Passer>()
   for (const seed of MORNINGS) {
-    const { life, run } = around(655, 612, dayOf(at('2026-07-08T05:30')), seed)
+    const { life, run } = around(655, 612, dayOf(at('2026-07-08T07:00')), seed)
     run(120, () => {
       for (const [who, dog] of life.leashes()) {
         walkers.add(who)

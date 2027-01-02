@@ -233,6 +233,8 @@ export interface Kind {
   pushed?: {
     model: (piles: readonly number[], wooden: boolean) => Model
     passenger: (wooden: boolean) => Model
+    /** The one of wood with nothing in it; the other is `empty`. */
+    bare: Model
   }
   /** It lifts pallets or containers. */
   fork?: Fork
@@ -963,7 +965,7 @@ export const KINDS = {
     size: BARROW,
     empty: barrow([], false),
     driven: [barrow([], false)],
-    pushed: { model: barrow, passenger },
+    pushed: { model: barrow, passenger, bare: barrow([], true) },
     colours: BARROW_COLOURS,
   },
   forklift: {

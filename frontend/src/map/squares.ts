@@ -30,6 +30,28 @@ export interface Surface {
   heights: Uint8ClampedArray
 }
 
+/** The number that is everywhere in a square, or -1 if there are several. */
+function flat(
+  all: Uint8ClampedArray,
+  width: number,
+  height: number,
+  left: number,
+  top: number,
+  row: number,
+  step: number,
+  first: number,
+) {
+  const right = Math.min(width, left + row),
+    bottom = Math.min(height, top + row),
+    v = all[(top * width + left) * step + first]
+  for (let y = top; y < bottom; y++) {
+    const to = (y * width + right) * step + first
+    for (let o = (y * width + left) * step + first; o < to; o += step)
+      if (all[o] !== v) return -1
+  }
+  return v
+}
+
 /** Keeps every `step`th number of a picture, beginning with the one at `first`. */
 export function squares(
   all: Uint8ClampedArray,
@@ -47,11 +69,19 @@ export function squares(
     one = new Uint8Array(size),
     /** The squares with the same sum of their content. */
     known = new Map<number, number[]>()
+  /** The squares that are the same all over, by their number: nearly all of them are. */
+  const even = new Map<number, number>()
   let data = new Uint8Array(all.length ? size * 64 : 0),
     end = 0
   for (let n = 0; n < from.length; n++) {
     const left = (n % across) * SIDE,
-      top = Math.floor(n / across) * SIDE
+      top = Math.floor(n / across) * SIDE,
+      v = flat(all, width, height, left, top, row, step, first),
+      alike = even.get(v)
+    if (alike !== undefined) {
+      from[n] = alike
+      continue
+    }
     let sum = 0
     for (let j = 0, o = 0; j < row; j++) {
       const y = Math.min(height - 1, top + j) * width
@@ -78,6 +108,7 @@ export function squares(
       end += size
     }
     from[n] = at
+    if (v >= 0) even.set(v, at)
   }
   return { across, row, from, data: data.slice(0, end) }
 }
@@ -126,10 +157,11 @@ export const edgeSquares = (
   all: Uint8ClampedArray,
   w: number,
   h: number,
+  size = 4,
 ): Surface['edges'] => [
-  squares(all, w, h, true, 4, 0),
-  squares(all, w, h, true, 4, 1),
-  squares(all, w, h, true, 4, 2),
+  squares(all, w, h, true, size, 0),
+  squares(all, w, h, true, size, 1),
+  squares(all, w, h, true, size, 2),
 ]
 
 export const buffersOf = ({ land, edges, walks, heights }: Surface) => [

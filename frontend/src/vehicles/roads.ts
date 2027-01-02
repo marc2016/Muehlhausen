@@ -34,7 +34,7 @@ export class Roads {
   private readonly lanes = new Map<Corner, Map<Corner, number>>()
   private readonly tracks = new Map<Corner, Map<Corner, boolean>>()
 
-  constructor(map: GameMap, net: Corner[]) {
+  constructor(map: GameMap, net: readonly Corner[]) {
     this.map = map
     for (const c of net)
       this.next.set(
