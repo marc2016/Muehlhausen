@@ -26,24 +26,29 @@ test('the player drives a carriage with horses, or a coachman does', async ({
   const drive = page.getByRole('button', { name: /(^| )Fahren$/ }),
     off = page.getByRole('button', { name: 'Absteigen' }),
     choice = page.getByRole('dialog', { name: 'Kutsche' })
+  // First the player: where the coachman gets to depends on how fast the machine is.
+  await drive.click()
+  await page.getByRole('button', { name: 'Wiehern' }).click()
+  await page.keyboard.down('ArrowDown')
+  // Held until it is far enough: a slow machine takes longer.
+  await expect
+    .poll(
+      () =>
+        page.evaluate((from) => {
+          const { place } = JSON.parse(
+            localStorage.getItem('muehlhausen.game')!,
+          )
+          return Math.hypot(place.x - from.x, place.y - from.y)
+        }, PLACE),
+      { timeout: 30_000 },
+    )
+    .toBeGreaterThan(40)
+  await page.keyboard.up('ArrowDown')
+  await off.click()
+  await expect(drive).toBeVisible()
   await page.getByRole('button', { name: 'Mitfahren' }).click()
   await choice.getByRole('button', { name: 'Einfach herumfahren' }).click()
   await expect(page.getByRole('button', { name: 'Wohin?' })).toBeVisible()
   await off.click()
-  await drive.click()
-  await page.getByRole('button', { name: 'Wiehern' }).click()
-  await page.keyboard.down('ArrowDown')
-  await page.waitForTimeout(3000)
-  await page.keyboard.up('ArrowDown')
-  await off.click()
-  await expect(drive).toBeVisible()
-  await expect
-    .poll(() =>
-      page.evaluate((from) => {
-        const { place } = JSON.parse(localStorage.getItem('muehlhausen.game')!)
-        return Math.hypot(place.x - from.x, place.y - from.y)
-      }, PLACE),
-    )
-    .toBeGreaterThan(40)
   expect(errors).toEqual([])
 })

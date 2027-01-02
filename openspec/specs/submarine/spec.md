@@ -8,7 +8,7 @@ A submarine hidden in the lake, and the dive with it through the caves below.
 
 ### Requirement: A hidden submarine
 
-Only the periscope of a submarine SHALL look out of the lake at the west side of the island. Players who swim, come by boat or walk on the ice SHALL be able to let it come up and get in. It SHALL hide again when nobody is near.
+Only the periscope of a submarine SHALL look out of the lake at the west side of the island. Players who swim or come by boat SHALL be able to let it come up and get in. It SHALL hide again when nobody is near. While the lake is frozen, the submarine SHALL look out of a small hole in the ice, and players who walk there SHALL be able to get in at once.
 
 #### Scenario: Getting in
 
@@ -17,8 +17,13 @@ Only the periscope of a submarine SHALL look out of the lake at the west side of
 
 #### Scenario: Winter
 
-- **WHEN** the lake is frozen
-- **THEN** a hole stays open at the periscope, and nobody walks over it
+- **WHEN** the lake is frozen, with or without snow
+- **THEN** the tower of the submarine looks out of a small hole in the ice, and nobody walks over the hole
+
+#### Scenario: Getting in from the ice
+
+- **WHEN** a player walks over the ice to the hole and presses "Einsteigen"
+- **THEN** the view changes to the dive below the ice
 
 ### Requirement: The dive
 

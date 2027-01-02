@@ -1618,7 +1618,12 @@ export class MapScene extends Scene {
     this.drawMoving(this.sleepers(), this.snores)
     this.drawMoving(
       this.coarse < TINY
-        ? this.hideout.items(this.view, time / 1000, wintry(this.moment.season))
+        ? this.hideout.items(
+            this.view,
+            time / 1000,
+            wintry(this.moment.season),
+            this.moment.season === 'winter',
+          )
         : [],
       this.hideoutShown,
     )
@@ -3422,6 +3427,7 @@ export class MapScene extends Scene {
       for (const deed of this.hideout.deeds(
         man,
         boat,
+        wintry(this.moment.season),
         () => this.dive(),
         () => sound.effect('bubble'),
       ))
