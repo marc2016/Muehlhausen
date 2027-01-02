@@ -593,6 +593,13 @@ const LARGE_GROUND = 200
 const isHouse = (b: Building) =>
   !b.look && b.form !== 'garage' && b.form !== 'halle' && !hasGate(b)
 
+/** A picture of the whole map, four bytes for each pixel. */
+export interface Flat {
+  w: number
+  h: number
+  data: Uint8ClampedArray<ArrayBuffer>
+}
+
 export class GameMap {
   readonly world: World
   /** The size in metres. */
@@ -619,6 +626,10 @@ export class GameMap {
   private readonly rows = new Map<number, Placed[]>()
   /** The same things by squares, see `covers`. */
   private readonly cells = new Map<number, Placed[]>()
+  /** The picture for the mini map and the map of the village, once a helper has drawn it. */
+  sheet?: { season: SeasonName; canvas: HTMLCanvasElement }
+  /** A helper draws it, so nobody here has to, see `Painter.survey`. */
+  surveying = false
   private readonly changing: Placed[] = []
   /** So far below the view a building may stand and still reach into it, in units. */
   private deepest = 400
@@ -2459,11 +2470,10 @@ export class GameMap {
     }
   }
   /** The whole map in plain colours, a pixel for every second metre. */
-  overview(): Canvas {
+  plain(): Flat {
     const w = this.W / 2,
       h = this.H / 2,
-      [c, g] = raw(w, h),
-      id = g.createImageData(w, h),
+      data = new Uint8ClampedArray(w * h * 4),
       { g: green, path } = SEASONS[this.season],
       winter = this.season === 'winter',
       plain: Record<string, string> = {
@@ -2486,8 +2496,7 @@ export class GameMap {
       } = this.images,
       street = [103, 101, 109],
       earth = rgb(path[0]),
-      blue = [63, 143, 196],
-      { data } = id
+      blue = [63, 143, 196]
     // Millions of pixels, so nothing is put into lists here.
     for (let y = 0, o = 0; y < h; y++)
       for (let x = 0; x < w; x++, o += 4) {
@@ -2504,7 +2513,12 @@ export class GameMap {
         data[o + 2] = k[2]
         data[o + 3] = 255
       }
-    g.putImageData(id, 0, 0)
+    return { w, h, data }
+  }
+  /** The same as a picture, with what spans the streets and the rails. */
+  overview({ w, h, data } = this.plain()): Canvas {
+    const [c, g] = raw(w, h)
+    g.putImageData(new ImageData(data, w, h), 0, 0)
     g.strokeStyle = '#67656d'
     g.lineWidth = 6
     for (const line of (this.world.viaducts ?? []).flat()) {

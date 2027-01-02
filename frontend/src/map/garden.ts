@@ -21,6 +21,12 @@ interface Bed {
 
 /** Units of the squares by which beds and things are looked up. */
 const CELL = 32
+/** So many squares along each side are laid out together, as soon as somebody asks for one. */
+const BLOCK = 16
+/** No bed reaches further than this from the barrier, the wall or the middle it belongs to. */
+const ROOM = 40
+/** There is at most one bed in the lawn in each square of this size. */
+const STEP = 56
 /** The distance to a bed that is not near. */
 const FAR = 99
 /** Beds beside a barrier or a wall consist of pieces of this length. */
@@ -36,8 +42,26 @@ const BORDERED = new Set([
 /** Between these, beds may lie. */
 const WILD = new Set(['tree', 'spruce', 'bush', 'blossom', 'hydrangea', 'box'])
 
+/** What a bed is laid along, before it is known whether there is room for it. */
+type Source = (block: Block) => void
+
+interface Block {
+  cells: Map<number, Bed[]>
+  /** Its first square. */
+  u: number
+  v: number
+}
+
+/**
+ * The beds are laid out in blocks, only where somebody asks for them: in the whole village
+ * that would take as long as everything else that is asked about a map.
+ */
 export class Gardens {
-  private readonly cells = new Map<number, Bed[]>()
+  /** The beds along barriers and walls, and below those with all others. */
+  private readonly fixed = new Map<number, Block>()
+  private readonly blocks = new Map<number, Block>()
+  private readonly sources = new Map<number, Source[]>()
+  private readonly lawns = new Map<number, Bed | null>()
   private readonly things = new Map<number, [x: number, y: number][]>()
   /** Things that stand between the flowers */
   private readonly small = new Map<number, [x: number, y: number][]>()
@@ -55,79 +79,161 @@ export class Gardens {
     world.barriers.forEach(([kind, line], n) => {
       if (!BORDERED.has(kind) || hash(n, 1, 131) > 0.8) return
       const r = 5.5 + hash(n, 2, 131) * 3
-      for (let i = 1; i < line.length; i++)
-        for (const side of [-1, 1])
-          this.beside(line[i - 1], line[i], side * (r + 1), r)
+      for (let i = 1; i < line.length; i++) {
+        const [ax, ay] = line[i - 1],
+          [bx, by] = line[i]
+        this.plan(ax * M, ay * M, bx * M, by * M, (block) => {
+          for (const side of [-1, 1])
+            this.beside(block, line[i - 1], line[i], side * (r + 1), r)
+        })
+      }
     })
     world.buildings.forEach((b, n) => {
       if (b.form !== 'haus') return
       const left = b.x * M,
         right = left + b.w * M,
-        foot = (b.y + b.h) * M,
+        foot = (b.y + b.h) * M
+      this.plan(left, b.y * M, right, foot, (block) => {
         // On the side of the garden, all doors are in the same places.
-        doors = doorsOf(b)
-      if (hash(n, 3, 131) < 0.8)
-        for (let x = left + 5; x < right - 4; x += PIECE)
-          if (doors.every((d) => Math.abs(left + d - x) > 17))
-            this.lay('wall', x, foot + 6, x + PIECE / 2, foot + 6, 5)
-      for (const [x, side] of [
-        [left - 9, 4],
-        [right + 9, 5],
-      ])
-        if (hash(n, side, 131) < 0.5)
-          for (let y = b.y * M + 8; y < foot - 4; y += PIECE)
-            this.lay('border', x, y, x, y + PIECE / 2, 6)
-    })
-    this.islands()
-    // Those of the parks are laid out by hand.
-    for (const [ax, ay, bx, by, r] of world.beds ?? [])
-      this.add({
-        kind: 'border',
-        ax: ax * M,
-        ay: ay * M,
-        bx: bx * M,
-        by: by * M,
-        r: r * M,
+        const doors = doorsOf(b)
+        if (hash(n, 3, 131) < 0.8)
+          for (let x = left + 5; x < right - 4; x += PIECE)
+            if (doors.every((d) => Math.abs(left + d - x) > 17))
+              this.lay(block, 'wall', x, foot + 6, x + PIECE / 2, foot + 6, 5)
+        for (const [x, side] of [
+          [left - 9, 4],
+          [right + 9, 5],
+        ])
+          if (hash(n, side, 131) < 0.5)
+            for (let y = b.y * M + 8; y < foot - 4; y += PIECE)
+              this.lay(block, 'border', x, y, x, y + PIECE / 2, 6)
       })
+    })
   }
 
-  /** Beds in the lawn, at most one in each square of seven metres */
-  private islands() {
-    const step = 56,
-      { map } = this
-    for (let v = 0; v * step < map.H * M; v++)
+  /** Notes in which blocks something between these corners may have beds. */
+  private plan(ax: number, ay: number, bx: number, by: number, source: Source) {
+    const side = CELL * BLOCK,
+      block = (n: number) => Math.floor(n / side)
+    for (
+      let v = block(Math.min(ay, by) - ROOM);
+      v <= block(Math.max(ay, by) + ROOM);
+      v++
+    )
       for (
-        let u = Math.floor((map.left * M) / step);
-        u * step < map.right * M;
+        let u = block(Math.min(ax, bx) - ROOM);
+        u <= block(Math.max(ax, bx) + ROOM);
         u++
-      ) {
-        if (hash(u, v, 132) > 0.5) continue
-        const x = (u + 0.2 + hash(u, v, 133) * 0.6) * step,
-          y = (v + 0.2 + hash(u, v, 134) * 0.6) * step,
-          long = 3 + hash(u, v, 135) * 9,
-          rise = (hash(u, v, 136) - 0.5) * 7,
-          r = 6 + hash(u, v, 137) * 3
-        if (
-          map.homely(x / M, y / M) &&
-          this.edge(x, y) > 26 &&
-          [-1, 0, 1].every((s) =>
-            [-1, 1].every((t) =>
-              this.free(x + s * (long + r), y + t * (r + 3), 20),
-            ),
-          )
-        )
-          this.add({
-            kind: 'island',
-            ax: x - long,
-            ay: y - rise,
-            bx: x + long,
-            by: y + rise,
-            r,
-          })
+      )
+        push(this.sources, v * WIDEST + u, source)
+  }
+
+  /** The block of a place with its beds along barriers and walls. */
+  private bordersAt(x: number, y: number): Block {
+    const u = Math.floor(x / CELL / BLOCK),
+      v = Math.floor(y / CELL / BLOCK),
+      at = v * WIDEST + u
+    let block = this.fixed.get(at)
+    if (!block) {
+      block = { cells: new Map(), u: u * BLOCK, v: v * BLOCK }
+      this.fixed.set(at, block)
+      for (const source of this.sources.get(at) ?? []) source(block)
+    }
+    return block
+  }
+
+  /** All beds that reach into the square of a place. */
+  private bedsAt(x: number, y: number): readonly Bed[] | undefined {
+    const at =
+      Math.floor(y / CELL / BLOCK) * WIDEST + Math.floor(x / CELL / BLOCK)
+    let block = this.blocks.get(at)
+    if (!block) {
+      const { cells, u, v } = this.bordersAt(x, y)
+      // Only beds along barriers and walls keep those in the lawn away.
+      block = {
+        cells: new Map([...cells].map(([at, beds]) => [at, [...beds]])),
+        u,
+        v,
       }
+      this.blocks.set(at, block)
+      const first = (n: number) => Math.floor((n * CELL - ROOM) / STEP) - 1,
+        last = (n: number) => Math.floor(((n + BLOCK) * CELL + ROOM) / STEP)
+      for (let j = first(v); j <= last(v); j++)
+        for (let i = first(u); i <= last(u); i++) {
+          const bed = this.island(i, j)
+          if (bed) add(block, bed)
+        }
+      // Those of the parks are laid out by hand.
+      for (const [ax, ay, bx, by, r] of this.map.world.beds ?? [])
+        add(block, {
+          kind: 'border',
+          ax: ax * M,
+          ay: ay * M,
+          bx: bx * M,
+          by: by * M,
+          r: r * M,
+        })
+    }
+    return block.cells.get(key(x, y))
+  }
+
+  /** The bed in the lawn in a square of seven metres, if there is one. */
+  private island(u: number, v: number): Bed | null {
+    const at = v * WIDEST + u
+    let bed = this.lawns.get(at)
+    if (bed === undefined) this.lawns.set(at, (bed = this.dig(u, v)))
+    return bed
+  }
+
+  private dig(u: number, v: number): Bed | null {
+    const { map } = this
+    if (
+      v < 0 ||
+      v * STEP >= map.H * M ||
+      u < Math.floor((map.left * M) / STEP) ||
+      u * STEP >= map.right * M ||
+      hash(u, v, 132) > 0.5
+    )
+      return null
+    const x = (u + 0.2 + hash(u, v, 133) * 0.6) * STEP,
+      y = (v + 0.2 + hash(u, v, 134) * 0.6) * STEP,
+      long = 3 + hash(u, v, 135) * 9,
+      rise = (hash(u, v, 136) - 0.5) * 7,
+      r = 6 + hash(u, v, 137) * 3
+    if (!map.homely(x / M, y / M)) return null
+    // Those before it, in rows from the north, have been there first.
+    const others = (this.bordersAt(x, y).cells.get(key(x, y)) ?? []).concat(
+      [
+        [u - 1, v - 1],
+        [u, v - 1],
+        [u + 1, v - 1],
+        [u - 1, v],
+      ].flatMap(([a, b]) => {
+        const bed = this.island(a, b)
+        return bed && covers(bed, x, y) ? [bed] : []
+      }),
+    )
+    if (
+      frayed(nearest(others, x, y)[0], x, y) <= 26 ||
+      ![-1, 0, 1].every((s) =>
+        [-1, 1].every((t) =>
+          this.free(x + s * (long + r), y + t * (r + 3), 20),
+        ),
+      )
+    )
+      return null
+    return {
+      kind: 'island',
+      ax: x - long,
+      ay: y - rise,
+      bx: x + long,
+      by: y + rise,
+      r,
+    }
   }
 
   private beside(
+    block: Block,
     [ax, ay]: readonly number[],
     [bx, by]: readonly number[],
     off: number,
@@ -140,11 +246,20 @@ export class Gardens {
       y = ay * M + u * off
     for (let t = 0; t < long; t += PIECE) {
       const end = Math.min(t + PIECE, long)
-      this.lay('border', x + u * t, y + v * t, x + u * end, y + v * end, r)
+      this.lay(
+        block,
+        'border',
+        x + u * t,
+        y + v * t,
+        x + u * end,
+        y + v * end,
+        r,
+      )
     }
   }
 
   private lay(
+    block: Block,
     kind: BedKind,
     ax: number,
     ay: number,
@@ -152,8 +267,9 @@ export class Gardens {
     by: number,
     r: number,
   ) {
-    if (this.free((ax + bx) / 2, (ay + by) / 2, 15))
-      this.add({ kind, ax, ay, bx, by, r })
+    const bed = { kind, ax, ay, bx, by, r }
+    if (inside(block, bed) && this.free((ax + bx) / 2, (ay + by) / 2, 15))
+      add(block, bed)
   }
 
   /** Is this place lawn, away from ways and from what stands in the garden? */
@@ -183,22 +299,6 @@ export class Gardens {
     return true
   }
 
-  private add(bed: Bed) {
-    const { ax, ay, bx, by } = bed,
-      r = bed.r + 6
-    for (
-      let v = Math.floor((Math.min(ay, by) - r) / CELL);
-      v * CELL <= Math.max(ay, by) + r;
-      v++
-    )
-      for (
-        let u = Math.floor((Math.min(ax, bx) - r) / CELL);
-        u * CELL <= Math.max(ax, bx) + r;
-        u++
-      )
-        push(this.cells, v * 1000 + u, bed)
-  }
-
   /** Would a plant here hide a small thing behind it? */
   hides(x: number, y: number) {
     for (const [dx, dy] of [
@@ -214,46 +314,88 @@ export class Gardens {
 
   /** Is there a bed anywhere around? Quicker than the others. */
   near(x: number, y: number) {
-    return this.cells.has(key(x, y))
-  }
-
-  /** The nearest bed and how far its edge is, less than 0 inside it. */
-  private nearest(x: number, y: number): [number, BedKind] {
-    let best = FAR,
-      kind: BedKind = 'island'
-    for (const bed of this.cells.get(key(x, y)) ?? []) {
-      const u = bed.bx - bed.ax,
-        v = bed.by - bed.ay,
-        t = Math.max(
-          0,
-          Math.min(
-            1,
-            ((x - bed.ax) * u + (y - bed.ay) * v) / (u * u + v * v || 1),
-          ),
-        ),
-        d = Math.hypot(x - bed.ax - u * t, y - bed.ay - v * t) - bed.r
-      if (d < best) {
-        best = d
-        kind = bed.kind
-      }
-    }
-    return [best, kind]
+    return !!this.bedsAt(x, y)
   }
 
   /** Units to the edge of the nearest bed, less than 0 inside it. */
   edge(x: number, y: number) {
-    const [d] = this.nearest(x, y)
-    return d === FAR ? d : d + (noise(x, y, 13, 138) - 0.5) * 4
+    return frayed(nearest(this.bedsAt(x, y), x, y)[0], x, y)
   }
 
   /** In which kind of bed is this place? */
   bed(x: number, y: number): BedKind | null {
-    return this.edge(x, y) < 0 ? this.nearest(x, y)[1] : null
+    return this.edge(x, y) < 0 ? nearest(this.bedsAt(x, y), x, y)[1] : null
   }
 }
 
+/** More squares than lie beside each other on any map. */
+const WIDEST = 10_000
+
 const key = (x: number, y: number) =>
-  Math.floor(y / CELL) * 1000 + Math.floor(x / CELL)
+  Math.floor(y / CELL) * WIDEST + Math.floor(x / CELL)
+
+/** The squares into which a bed reaches: the first and the last column, and the same for the rows. */
+function squaresOf({ ax, ay, bx, by, r }: Bed) {
+  const at = (n: number) => Math.floor(n / CELL),
+    far = r + 6
+  return [
+    at(Math.min(ax, bx) - far),
+    at(Math.max(ax, bx) + far),
+    at(Math.min(ay, by) - far),
+    at(Math.max(ay, by) + far),
+  ]
+}
+
+function covers(bed: Bed, x: number, y: number) {
+  const [left, right, top, bottom] = squaresOf(bed),
+    u = Math.floor(x / CELL),
+    v = Math.floor(y / CELL)
+  return u >= left && u <= right && v >= top && v <= bottom
+}
+
+function inside({ u, v }: Block, bed: Bed) {
+  const [left, right, top, bottom] = squaresOf(bed)
+  return right >= u && left < u + BLOCK && bottom >= v && top < v + BLOCK
+}
+
+/** Notes a bed in the squares of a block that it reaches. */
+function add({ cells, u, v }: Block, bed: Bed) {
+  const [left, right, top, bottom] = squaresOf(bed)
+  for (let j = Math.max(v, top); j <= Math.min(v + BLOCK - 1, bottom); j++)
+    for (let i = Math.max(u, left); i <= Math.min(u + BLOCK - 1, right); i++)
+      push(cells, j * WIDEST + i, bed)
+}
+
+/** The nearest of these beds and how far its edge is, less than 0 inside it. */
+function nearest(
+  beds: readonly Bed[] | undefined,
+  x: number,
+  y: number,
+): [number, BedKind] {
+  let best = FAR,
+    kind: BedKind = 'island'
+  for (const bed of beds ?? []) {
+    const u = bed.bx - bed.ax,
+      v = bed.by - bed.ay,
+      t = Math.max(
+        0,
+        Math.min(
+          1,
+          ((x - bed.ax) * u + (y - bed.ay) * v) / (u * u + v * v || 1),
+        ),
+      ),
+      d = Math.hypot(x - bed.ax - u * t, y - bed.ay - v * t) - bed.r
+    if (d < best) {
+      best = d
+      kind = bed.kind
+    }
+  }
+  return [best, kind]
+}
+
+/** The edges of the beds are not quite even. */
+const frayed = (d: number, x: number, y: number) =>
+  d === FAR ? d : d + (noise(x, y, 13, 138) - 0.5) * 4
 
 function push<T>(all: Map<number, T[]>, at: number, one: T) {
   const list = all.get(at)

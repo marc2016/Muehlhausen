@@ -95,7 +95,7 @@ export class Life {
   private time = ''
   private readonly corners: Corner[]
   /** All streets, also those where nobody lives. */
-  readonly net: Corner[]
+  readonly net: readonly Corner[]
   private readonly awake = new Map<Home, Creature[]>()
   private passers: Passer[] = []
   /** Those who come from elsewhere, such as the postman. */
