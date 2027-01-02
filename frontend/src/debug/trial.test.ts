@@ -49,8 +49,12 @@ test('tells when the browser has closed the page', () => {
     ],
     'iPhone',
   )
-  expect(text).toContain('Volle Auflösung:\n- Der Browser hat die Seite')
-  expect(text).toContain('Halbe Auflösung (585 x 1266):\n- 57 Bilder/s')
+  expect(text).toContain(
+    'Gewitter, volle Auflösung:\n- Der Browser hat die Seite',
+  )
+  expect(text).toContain(
+    'Gewitter, halbe Auflösung (585 x 1266):\n- 57 Bilder/s',
+  )
   expect(text).toContain('Boden 3 ms')
   expect(text).toContain('Gerät: iPhone')
 })

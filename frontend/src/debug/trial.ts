@@ -6,8 +6,9 @@ import { forget, recall, remember } from '../storage'
 import { meter, type Part as Work, PARTS, STUTTER } from './meter'
 
 /**
- * Measures the game on a device by itself: the same flight over the village at full and
- * at half the drawing size, each after the page has started anew. What has to outlast
+ * Measures the game on a device by itself: the same flight over the village on a stormy
+ * evening at full and at half the drawing size, and in the sun, each after the page has
+ * started anew. What has to outlast
  * the page is kept in the browser.
  */
 
@@ -26,8 +27,10 @@ const ROUTE = [
   [655, 612],
   [700, 700],
 ] as const
-/** A thunderstorm in the evening: lights, rain and wet streets, the most there is to draw. */
-const ADDRESS = '?datum=2026-10-15T20:30&wetter=gewitter'
+/** A thunderstorm in the evening: lights, rain and wet streets. */
+const STORM = '?datum=2026-10-15T20:30&wetter=gewitter'
+/** Everything casts a shadow then, which it does not in the storm. */
+const SUN = '?datum=2026-07-10T14:00&wetter=sonne'
 /** Whoever has closed the page meanwhile is not sent on the flight much later, in milliseconds. */
 const LATE = 10 * 60_000
 const MB = 1024 * 1024
@@ -39,8 +42,17 @@ const PRE_STEP = 'prestep',
   HIDDEN = 'hidden',
   VISIBLE = 'visible'
 
-const SIZES = ['full', 'half'] as const
-type Size = (typeof SIZES)[number]
+/** One after the other. */
+const FLIGHTS = [
+  { size: 'full', address: STORM },
+  { size: 'half', address: STORM },
+  { size: 'sun', address: SUN },
+] as const
+type Size = (typeof FLIGHTS)[number]['size']
+
+/** Starts the page for a flight. */
+const begin = (n: number) =>
+  leave(FLIGHTS[n].size === 'half', FLIGHTS[n].address)
 
 /** How one flight went; lengths are in milliseconds, memory is in bytes. */
 export interface Result {
@@ -77,7 +89,11 @@ interface State {
 function going(now = Date.now()): State | null {
   try {
     const state = JSON.parse(recall('trial') ?? 'null') as State | null
-    if (state && now - state.began < LATE && state.results.length < 2)
+    if (
+      state &&
+      now - state.began < LATE &&
+      state.results.length < FLIGHTS.length
+    )
       return state
   } catch {
     // Damaged: as if there were none.
@@ -132,8 +148,9 @@ export function sumUp(near: number[], wide: number[]) {
 }
 
 const NAMES: Record<Size, string> = {
-  full: 'Volle Auflösung',
-  half: 'Halbe Auflösung',
+  full: 'Gewitter, volle Auflösung',
+  half: 'Gewitter, halbe Auflösung',
+  sun: 'Sonne, volle Auflösung',
 }
 const n = (value = 0) =>
   value.toLocaleString('de-DE', { maximumFractionDigits: value < 10 ? 1 : 0 })
@@ -210,14 +227,14 @@ function done(state: State) {
 export function goOnTrial(game: Game, ground: Ground): () => void {
   const state = going()
   if (!state) return () => {}
-  const size = SIZES[state.results.length]
+  const { size } = FLIGHTS[state.results.length]
   /** Keeps how it went; then comes the next flight or the end. */
   const end = (result: Partial<Result>) => {
     delete state.flying
     state.results.push({ size, ...result })
-    if (state.results.length < SIZES.length) {
+    if (state.results.length < FLIGHTS.length) {
       keep(state)
-      leave(true, ADDRESS)
+      begin(state.results.length)
     } else {
       forget('trial')
       done(state)
@@ -286,7 +303,7 @@ export function goOnTrial(game: Game, ground: Ground): () => void {
     memory = Math.max(memory, seen.memory)
     kept = Math.max(kept, seen.kept)
     works.push(PARTS.map((part) => parts[part]))
-    words.textContent = `Messung ${state.results.length + 1} von 2, noch ${Math.ceil(FLIGHT - at)} Sekunden. Bitte nicht berühren.`
+    words.textContent = `Messung ${state.results.length + 1} von ${FLIGHTS.length}, noch ${Math.ceil(FLIGHT - at)} Sekunden. Bitte nicht berühren.`
   }
   const stop = () => {
     if (measures) meter.stop()
@@ -322,7 +339,7 @@ export const trialPart: Part = () => {
   const part = document.createElement('section')
   part.innerHTML = `
     <h2>Messung</h2>
-    <p>Misst etwa drei Minuten lang von selbst, wie flüssig das Spiel auf diesem Gerät läuft. Das Spiel startet dabei zweimal neu. Am Ende kannst du das Ergebnis kopieren.</p>
+    <p>Misst etwa vier Minuten lang von selbst, wie flüssig das Spiel auf diesem Gerät läuft. Das Spiel startet dabei dreimal neu. Am Ende kannst du das Ergebnis kopieren.</p>
     <button type="button" data-icon="clock">Messen</button>`
   part.querySelector('button')!.onclick = () => {
     const state: State = {
@@ -332,7 +349,7 @@ export const trialPart: Part = () => {
       results: [],
     }
     // Without a memory of the browser it would end after the first start.
-    if (keep(state)) leave(false, ADDRESS)
+    if (keep(state)) begin(0)
   }
   return part
 }
