@@ -2354,7 +2354,7 @@ export class GameMap {
       if ('b' in o) {
         const b = o.b
         g.fillStyle = '#1a2040'
-        if (b.mall?.part === 'entrance') {
+        if (b.mall?.part === 'entrance' || b.mall?.part === 'ramp') {
           roundShade(g, b)
           continue
         }

@@ -1,5 +1,5 @@
 {
-  "note": "The shopping centre Neue Mühle in metres on the map, after the map data and the aerial image; its fronts are invented. `buildings` names each piece by a point inside the building that the map data gave it. `ramp` is the way into the car park and comes last of all buildings. `clear` is where nothing made up may stand, `asphalt` the yard for deliveries with its planted `island`, `paved` the square around the entrance.",
+  "note": "The shopping centre Neue Mühle in metres on the map, after the map data and the aerial image; its fronts are invented. `buildings` names each piece by a point inside the building that the map data gave it. `ramp` is the way into the car park and comes last of all buildings. `clear` is where nothing made up may stand, `asphalt` the yard for deliveries with its planted `island`, `apron` the ground before the gate, `paved` the square around the entrance.",
   "place": { "name": "Einkaufszentrum Neue Mühle", "x": -2500, "y": 1247 },
   "buildings": [
     {
@@ -20,22 +20,22 @@
     },
     {
       "in": [-2660, 1200],
-      "x": -2671,
+      "x": -2665,
       "y": 1187,
-      "w": 31,
+      "w": 25,
       "h": 24,
       "mall": { "part": "deck" }
     }
   ],
   "ramp": {
-    "x": -2687,
-    "y": 1185,
-    "w": 16,
-    "h": 11,
+    "x": -2685,
+    "y": 1187,
+    "w": 20,
+    "h": 22,
     "mall": { "part": "ramp" }
   },
   "clear": [
-    [-2688, 1184, -2640, 1197],
+    [-2686, 1186, -2664, 1212],
     [-2671, 1187, -2640, 1215],
     [-2640, 1194, -2535, 1242],
     [-2535, 1213, -2492, 1249],
@@ -52,6 +52,14 @@
     [-2619, 1255],
     [-2623, 1247],
     [-2641, 1247]
+  ],
+  "apron": [
+    [-2682, 1207],
+    [-2668.5, 1207],
+    [-2668.5, 1212],
+    [-2670.5, 1216],
+    [-2676, 1213],
+    [-2681, 1210]
   ],
   "island": [
     [-2614, 1252],
@@ -97,6 +105,6 @@
     ["bush", -2609, 1256],
     ["pallets", -2599.5, 1241],
     ["bins_steel", -2617, 1241],
-    ["parking_sign", -2686, 1201]
+    ["parking_sign", -2683, 1213]
   ]
 }

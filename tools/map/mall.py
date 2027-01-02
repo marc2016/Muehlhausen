@@ -59,7 +59,7 @@ def pave(edges, slabs, west, edge_field):
         return shapely.transform(shapely.Polygon(plan[name]), lambda at: at - [LEFT, 0])
 
     x = west + LEFT
-    for raster, ground in ((edges[:, x:, 1], shape("asphalt").difference(shape("island"))), (slabs[:, x:], shape("paved"))):
+    for raster, ground in ((edges[:, x:, 1], shape("asphalt").difference(shape("island")).union(shape("apron"))), (slabs[:, x:], shape("paved"))):
         new = edge_field([(ground, 0)])
         part = raster[:, :new.shape[1]]
         part[:] = np.minimum(part, new)

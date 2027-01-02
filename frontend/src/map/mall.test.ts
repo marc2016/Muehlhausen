@@ -46,10 +46,10 @@ test('one reaches the main entrance on foot and the car park by car', () => {
     expect(map.blocked(x * M, (door.y + door.h + 2) * M)).toBe(false)
   // The drive from the south up to the gate
   for (const [x, y] of [
-    [-2675, 1211],
-    [-2681, 1206],
-    [-2683, 1202],
-    [-2682, gate.y + gate.h + 1],
+    [-2650, 1235],
+    [-2667, 1219],
+    [-2672, 1214],
+    [gate.x + gate.w / 2, gate.y + gate.h + 1.5],
   ])
     expect(map.blocked(x * M, y * M), `${x}, ${y}`).toBe(false)
 })

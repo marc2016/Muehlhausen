@@ -10,7 +10,7 @@ The large building beside the station of Unna is the town's shopping centre, but
 ## What Changes
 
 - The centre has several storeys: shops on the ground floor and the first floor, two decks of the car park above them, and cars on the roof.
-- In the north-west, where the drive ends, two lanes lead into the car park below a winding ramp.
+- In the north-west, where the drive ends, two lanes lead into a round tower, in which a ramp winds up to the decks and the roof.
 - The eastern end is round, of glass, and has the main entrance.
 - In front of it lie a square with benches and a café, and a yard for deliveries.
 - The centre is among the places on the map, and its windows are lit in the evening.
